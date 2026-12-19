@@ -10,10 +10,11 @@ from annotated_types import Ge
 from pydantic import PositiveInt
 
 from gbkfit.config import Choices, FinitePositive, Seed, check_options
-from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
+from gbkfit.fitting.base import FitRun
 from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
-from gbkfit.fitting.fitters._detail import FitterWalkers, start_walkers
+from gbkfit.fitting.fitters._detail import (
+    FitterWalkers, library_seed, start_walkers)
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 
@@ -44,7 +45,7 @@ class FitterEmcee(FitterWalkers):
     MCMC sampling with emcee (Foreman-Mackey et al. 2013): an ensemble
     of walkers, moved by differential evolution (default) or by
     stretches. It gives the posterior (the chain after the burn-in); its
-    best solution is the point with the highest likelihood it evaluated.
+    best solution is the point with the lowest chi-square it evaluated.
 
     The free elements take a prior, and optionally where the walkers
     start (see FitParamEmcee). The walkers are evaluated in batches.
@@ -65,7 +66,7 @@ class FitterEmcee(FitterWalkers):
         'stretch' the affine-invariant stretch move (slower to mix).
         (Not emcee's DESnookerMove: in emcee 3.1.6 its step is not along
         a unit vector, and it samples correlated posteriors too
-        narrowly, by 12% on a 10-parameter fit.)
+        narrowly.)
     width : float, optional
         The width of the box of the starts of the walkers around the
         values of the free elements without their own
@@ -79,8 +80,18 @@ class FitterEmcee(FitterWalkers):
     ------
     ValueError
         If nwalkers, nsteps or thin is not positive, burnin is not in
-        [0, nsteps), thin keeps no step after the burn-in, or width is
-        not finite and positive.
+        [0, nsteps), thin keeps no step after the burn-in, width is not
+        finite and positive, or (when it runs) the walkers are fewer
+        than twice the free elements, or cannot start where the
+        posterior density is positive.
+
+    References
+    ----------
+    Foreman-Mackey, D., Hogg, D. W., Lang, D., & Goodman, J. 2013, PASP,
+        125, 306 (emcee)
+    Goodman, J., & Weare, J. 2010, CAMCoS, 5, 65 (stretch move)
+    ter Braak, C. J. F. 2006, Stat. Comput., 16, 239 (differential
+        evolution)
     """
 
     info = FitterWalkers.info._replace(fit_param_class=FitParamEmcee)
@@ -136,7 +147,7 @@ class FitterEmcee(FitterWalkers):
             nwalkers, ndim, problem.log_posterior_batch, moves=moves,
             vectorize=True)
         sampler.random_state = np.random.RandomState(
-            int(rng.integers(2 ** 31))).get_state()
+            library_seed(rng)).get_state()
         # Each step of the chain goes to the log of the fit as it runs,
         # and counts in its progress; a fit asked to stop keeps the
         # chain so far (half of it burn-in, if shorter than the burn-in)
@@ -153,12 +164,16 @@ class FitterEmcee(FitterWalkers):
         nsteps = sampler.iteration
         if burnin >= nsteps:
             burnin = nsteps // 2
-        if nsteps - burnin < 1:
+        kept = nsteps - burnin
+        if kept < 1:
             raise Stopped("emcee was stopped before its first steps")
-        samples = sampler.get_chain(discard=burnin, thin=self._thin, flat=True)
+        # emcee keeps steps thin - 1, 2 thin - 1, ... after the burn-in:
+        # none of a stopped chain shorter than thin
+        thin = min(self._thin, kept)
+        samples = sampler.get_chain(discard=burnin, thin=thin, flat=True)
         tau = sampler.get_autocorr_time(discard=burnin, quiet=True)
         return self._result(
-            problem, samples, tau, nsteps - burnin, nwalkers, nsteps, stopped,
+            problem, samples, tau, kept, nwalkers, nsteps, stopped,
             dict(acceptance_fraction=float(np.mean(
                 sampler.acceptance_fraction))), sampler)
 

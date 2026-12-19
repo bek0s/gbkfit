@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+import scipy.stats
 from astropy.table import Table
 
 from gbkfit.outputs import Run, RunWriter
@@ -29,6 +30,11 @@ __all__ = [
 ]
 
 
+# The percentiles of the summaries of samples: the median and a 68%
+# interval
+_PERCENTILES = (0.16, 0.5, 0.84)
+
+
 def weighted_quantiles(
         samples: np.ndarray,
         q: npt.ArrayLike,
@@ -37,7 +43,10 @@ def weighted_quantiles(
     """
     Return quantiles of weighted samples, along the first axis, of the
     values that are not NaN in each column (e.g. a row of a table that a
-    sample does not use).
+    sample does not use): those of the weighted CDF that puts the k-th
+    of n sorted samples at the weight of the k - 1 before it, over that
+    of the n - 1 first (as dynesty); with equal weights, those of
+    np.quantile.
 
     Parameters
     ----------
@@ -52,12 +61,15 @@ def weighted_quantiles(
     -------
     np.ndarray
         The quantiles of each column: shape (len(q), ncolumns); nan for
-        a column without values.
+        a column without values (e.g. of a table without rows: Laplace
+        samples that all fell outside the bounds).
+
+    References
+    ----------
+    Speagle, J. S. 2020, MNRAS, 493, 3132 (dynesty)
     """
     q = np.atleast_1d(np.asarray(q, dtype=float))
     samples = np.asarray(samples, dtype=float)
-    # A table keeps its columns without rows, e.g. Laplace samples that
-    # all fell outside the bounds
     if samples.ndim == 1:
         samples = samples[:, None]
     elif samples.ndim > 2:
@@ -69,13 +81,13 @@ def weighted_quantiles(
         kept = ~np.isnan(samples[:, j])
         if not np.any(kept):
             continue
-        if np.all(weights[kept] == weights[kept][0]):
-            result[:, j] = np.quantile(samples[kept, j], q)
-            continue
         order = np.argsort(samples[kept, j])
-        cdf = np.cumsum(weights[kept][order])
-        cdf /= cdf[-1]
-        result[:, j] = np.interp(q, cdf, samples[kept, j][order])
+        values = samples[kept, j][order]
+        cdf = np.cumsum(weights[kept][order])[:-1]
+        if len(cdf) == 0:
+            result[:, j] = values[0]
+            continue
+        result[:, j] = np.interp(q, np.append(0, cdf / cdf[-1]), values)
     return result
 
 
@@ -106,7 +118,7 @@ def periodic_quantiles(
     Returns
     -------
     np.ndarray
-        The quantiles: from the start of the largest gap on, so within a
+        The quantiles: from the end of the largest gap on, so within a
         period of each other (they may leave the range of the samples by
         up to a period, e.g. 359 to 361).
     """
@@ -119,17 +131,6 @@ def periodic_quantiles(
     start = phases[(np.argmax(gaps) + 1) % len(phases)]
     unwrapped = start + np.mod(samples - start, period)
     return weighted_quantiles(unwrapped, q, weights)[:, 0]
-
-
-def periodic_std(samples: np.ndarray, period: float) -> float:
-    """
-    Return the circular standard deviation of samples of a periodic
-    value, sqrt(-2 ln R) of the mean resultant length R, in its units
-    (the standard deviation of samples close together).
-    """
-    angles = 2 * np.pi * np.asarray(samples, dtype=float) / period
-    length = np.hypot(np.mean(np.cos(angles)), np.mean(np.sin(angles)))
-    return float(np.sqrt(-2 * np.log(length)) * period / (2 * np.pi))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -249,21 +250,15 @@ class Posterior:
         dict
             The quantiles of each element.
         """
-        values = weighted_quantiles(self.samples, q, self.weights)
-        return {
-            name: values[:, i] if name not in self.periods
-            else periodic_quantiles(
-                self.samples[:, i], q, self.periods[name], self.weights)
-            for i, name in enumerate(self.names)}
+        return _quantiles(
+            self.names, self.samples, q, self.periods, self.weights)
 
     def summary(self) -> dict[str, tuple[float, float, float]]:
         """
         Return the 16th, 50th and 84th percentiles of each element (the
         median and a 68% interval).
         """
-        return {
-            name: (float(v[0]), float(v[1]), float(v[2]))
-            for name, v in self.quantiles([0.16, 0.5, 0.84]).items()}
+        return _summary(self.quantiles(_PERCENTILES))
 
     def table(self) -> Table:
         """
@@ -314,16 +309,17 @@ class Bootstrap:
         """
         Return the standard deviation of each element over the refits
         that have it (e.g. not a derived value that cannot be evaluated
-        in one), NaN with fewer than two: of the periodic ones, on the
-        circle (see periodic_std; refits at 1 and 359 degrees are 2
-        apart).
+        in one), NaN with fewer than two: of the periodic ones, the
+        circular one (see scipy.stats.circstd; refits at 1 and 359
+        degrees are 2 apart).
         """
         def std(name: str, values: np.ndarray) -> float:
             values = values[~np.isnan(values)]
             if len(values) < 2:
                 return np.nan
             if name in self.periods:
-                return periodic_std(values, self.periods[name])
+                return float(scipy.stats.circstd(
+                    values, high=self.periods[name], low=0))
             return float(np.std(values, ddof=1))
         return {
             name: std(name, self.samples[:, i])
@@ -335,15 +331,8 @@ class Bootstrap:
         the refits (the median and a 68% interval): of the periodic
         ones, on the circle (see periodic_quantiles).
         """
-        q = [0.16, 0.5, 0.84]
-        values = weighted_quantiles(self.samples, q)
-        quantiles = {
-            name: values[:, i] if name not in self.periods
-            else periodic_quantiles(self.samples[:, i], q, self.periods[name])
-            for i, name in enumerate(self.names)}
-        return {
-            name: (float(v[0]), float(v[1]), float(v[2]))
-            for name, v in quantiles.items()}
+        return _summary(_quantiles(
+            self.names, self.samples, _PERCENTILES, self.periods))
 
     def info(self) -> dict[str, Any]:
         """
@@ -416,13 +405,13 @@ class FitSolution:
     dof : float
         The degrees of freedom: the number of independent residuals
         (see Objective.nindependent; nresiduals, but fewer for
-        correlated noise), but those of censored values
-        (see Objective.censored_chi2), less nfitted.
+        correlated noise), minus those of censored values
+        (see Objective.censored_chi2) and nfitted.
     reduced_chi2 : float
         The chi-square of the data alone (without the residuals of the
         priors of solved values, the noise residuals of a fitted noise
-        and the residuals of censored values) over dof (nan if dof <=
-        0).
+        and the residuals of censored values) over dof (nan if
+        dof <= 0).
     log_likelihood : float
         The log-likelihood (-chi2 / 2, unless the objective has nuisance
         parameters; see Objective.log_likelihood).
@@ -442,8 +431,7 @@ class FitSolution:
         The Bayesian information criterion, -2 ln L + k ln n, of the L
         and k of aic and the number n of independent values
         (see Objective.nindependent: of correlated noise, e.g. the
-        pixels within a beam, fewer than the residuals), as the dof
-        takes them.
+        pixels within a beam, fewer than the residuals).
     aicp : float
         The AICp (Lipka & Thomas 2021): the chi-square of the data
         (see Objective.aicp) plus twice the number of fitted quantities
@@ -582,7 +570,7 @@ class FitResult:
                 _read_solution(run, f'{folder}/solutions/{i}', x, periods)
                 for i, x in enumerate(info['solutions'])),
             posterior=None if posterior is None
-            else _posterior(posterior, False, periods),
+            else _read_posterior(posterior, False, periods),
             evidence=None if info['evidence'] is None
             else Evidence(**info['evidence']),
             nevals=info['nevals'],
@@ -591,7 +579,7 @@ class FitResult:
             message=info['message'],
             diagnostics=info['diagnostics'],
             bootstrap=None if bootstrap is None
-            else _bootstrap(bootstrap, info['bootstrap'], periods),
+            else _read_bootstrap(bootstrap, info['bootstrap'], periods),
             units=info['units'],
             periods=periods)
 
@@ -614,14 +602,18 @@ class FitResult:
             f"{best.reduced_chi2:.6g}; AICp: {best.aicp:.6g}"]
         if self.evidence is not None:
             lines.append(f"log Z: {self.evidence.log_z:.6g}")
-        posterior = self.posterior or best.laplace
-        columns = [posterior.summary() if posterior else {}]
-        labels = ['posterior' if self.posterior else 'laplace']
-        if self.bootstrap is not None:
-            columns.append(self.bootstrap.summary())
-            labels.append('bootstrap')
-        std = best.covariance.element_std | best.covariance.derived_std \
-            if best.covariance else {}
+        # The percentiles of the samples there are
+        columns, labels = [], []
+        for label, samples in (
+                ('posterior', self.posterior),
+                ('laplace', None if self.posterior else best.laplace),
+                ('bootstrap', self.bootstrap)):
+            if samples is not None:
+                columns.append(samples.summary())
+                labels.append(label)
+        std = (
+            best.covariance.element_std | best.covariance.derived_std
+            if best.covariance else {})
         lines.append(
             f"{'name':<16} {'best':>12} {'std':>12} "
             + ' '.join(f"{label + ' 16/50/84':>38}" for label in labels)
@@ -718,6 +710,34 @@ class FitResult:
         return table
 
 
+def _quantiles(
+        names: Sequence[str],
+        samples: np.ndarray,
+        q: Sequence[float],
+        periods: dict[str, float],
+        weights: np.ndarray | None = None
+) -> dict[str, np.ndarray]:
+    """
+    Return quantiles of each element of samples (one per row, a column
+    of each name): of the periodic ones, on the circle
+    (see periodic_quantiles).
+    """
+    values = weighted_quantiles(samples, q, weights)
+    return {
+        name: values[:, i] if name not in periods
+        else periodic_quantiles(samples[:, i], q, periods[name], weights)
+        for i, name in enumerate(names)}
+
+
+def _summary(
+        quantiles: dict[str, np.ndarray]
+) -> dict[str, tuple[float, float, float]]:
+    """Return the quantiles of each element (see _PERCENTILES)."""
+    return {
+        name: (float(v[0]), float(v[1]), float(v[2]))
+        for name, v in quantiles.items()}
+
+
 def _samples_table(names: Sequence[str], samples: np.ndarray) -> Table:
     """
     Return samples (one per row) as a table, a column of each name.
@@ -801,10 +821,10 @@ def _read_solution(
         aic=_number(info['aic']),
         bic=_number(info['bic']),
         aicp=_number(info['aicp']),
-        covariance=None if 'covariance' not in info else _covariance(
+        covariance=None if 'covariance' not in info else _read_covariance(
             _read(run, f'{folder}/covariance.ecsv'), info['covariance']),
         laplace=None if laplace is None
-        else _posterior(laplace, True, periods))
+        else _read_posterior(laplace, True, periods))
 
 
 def _values(elements: dict[str, float]) -> ParamValues:
@@ -825,7 +845,7 @@ def _values(elements: dict[str, float]) -> ParamValues:
         for name, value in values.items()}
 
 
-def _covariance(table: Table, info: dict[str, Any]) -> Covariance:
+def _read_covariance(table: Table, info: dict[str, Any]) -> Covariance:
     """
     Return a covariance of its table (see Covariance.table) and its
     summary in result.json.
@@ -852,17 +872,17 @@ def _samples(table: Table, *others: str) -> tuple[tuple[str, ...], np.ndarray]:
     return names, np.column_stack([np.asarray(table[n]) for n in names])
 
 
-def _posterior(
+def _read_posterior(
         table: Table, approximate: bool, periods: dict[str, float]
 ) -> Posterior:
     """Return a posterior of its table (see Posterior.table)."""
     names, samples = _samples(table, 'weight')
-    weights = np.asarray(table['weight']) \
-        if 'weight' in table.colnames else None
+    weights = (
+        np.asarray(table['weight']) if 'weight' in table.colnames else None)
     return Posterior(names, samples, weights, approximate, periods)
 
 
-def _bootstrap(
+def _read_bootstrap(
         table: Table, info: dict[str, Any], periods: dict[str, float]
 ) -> Bootstrap:
     """

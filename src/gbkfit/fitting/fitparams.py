@@ -8,9 +8,8 @@ its class of them (see Fitter.load_fit_params).
 import abc
 import copy
 import math
-import typing
 from collections.abc import Mapping
-from typing import Any, ClassVar, Self, TypeAlias
+from typing import Any, ClassVar, Self, TypeAlias, cast
 
 import numpy as np
 
@@ -25,39 +24,6 @@ __all__ = [
     'FitParamPrior',
     'FitParamWalkers'
 ]
-
-
-def _check_value(value: float, minimum: float, maximum: float) -> None:
-    """Check that a value is finite and in a range."""
-    if not math.isfinite(value):
-        raise ValueError(f"option 'value' must be finite; it is {value}")
-    if not minimum <= value <= maximum:
-        raise ValueError(
-            f"option 'value' ({value}) must be in the range [{minimum}, "
-            f"{maximum}]")
-
-
-def _value(element: FreeElement) -> float:
-    """
-    Return the starting value of a free element for an optimizer; raise
-    ConfigError if it has none.
-    """
-    if (value := element.value()) is None:
-        raise ValueError(
-            "an optimizer needs option 'value' (where it starts)")
-    return value
-
-
-def _scale(minimum: float, maximum: float, width: float) -> float:
-    """
-    Return the typical scale of a value in a range (see FitParam.scale):
-    the smallest magnitude it can take, if the range excludes 0 (so that
-    the steps are relative to the value, even in ranges of decades), or
-    else 1% of a width (1 if infinite).
-    """
-    if minimum > 0 or maximum < 0:
-        return min(abs(minimum), abs(maximum))
-    return 0.01 * width if math.isfinite(width) else 1.0
 
 
 class FitParam(abc.ABC):
@@ -352,7 +318,40 @@ class FitParamWalkers(FitParamPrior):
         """Return the starting values of the walkers."""
         if self._width is None:
             return self.prior().sample(rng, size)
-        value = typing.cast(float, self.value())
+        value = cast(float, self.value())
         lo = max(value - self._width / 2, self.minimum())
         hi = min(value + self._width / 2, self.maximum())
         return rng.uniform(lo, hi, size)
+
+
+def _check_value(value: float, minimum: float, maximum: float) -> None:
+    """Check that a value is finite and in a range."""
+    if not math.isfinite(value):
+        raise ValueError(f"option 'value' must be finite; it is {value}")
+    if not minimum <= value <= maximum:
+        raise ValueError(
+            f"option 'value' ({value}) must be in the range [{minimum}, "
+            f"{maximum}]")
+
+
+def _value(element: FreeElement) -> float:
+    """
+    Return the starting value of a free element for an optimizer; raise
+    ValueError if it has none.
+    """
+    if (value := element.value()) is None:
+        raise ValueError(
+            "an optimizer needs option 'value' (where it starts)")
+    return value
+
+
+def _scale(minimum: float, maximum: float, width: float) -> float:
+    """
+    Return the typical scale of a value in a range (see FitParam.scale):
+    the smallest magnitude it can take, if the range excludes 0 (so that
+    the steps are relative to the value, even in ranges of decades), or
+    else 1% of a width (1 if infinite).
+    """
+    if minimum > 0 or maximum < 0:
+        return min(abs(minimum), abs(maximum))
+    return 0.01 * width if math.isfinite(width) else 1.0

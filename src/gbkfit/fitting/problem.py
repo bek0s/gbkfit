@@ -6,22 +6,20 @@ values.
 import logging
 import math
 import time
-import typing
 from collections.abc import Callable, Iterator, Sequence
-from typing import TYPE_CHECKING, NamedTuple
+from typing import (
+    TYPE_CHECKING, Literal, NamedTuple, TypeAlias, cast, get_args)
 
 import numpy as np
 import numpy.typing as npt
 
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import EvaluationLog, SubFitLog, fingerprint
-from gbkfit.params.joint_priors import joint_prior_residuals
-from gbkfit.params.priors import Prior
 from gbkfit.fitting.progress import FitProgress, ProgressObserver
 from gbkfit.objective import Merits, Objective
 from gbkfit.params import (
     EvaluationError, ModelEvaluationError, ParamEvaluationError, ParamSpace,
-    ParamValues)
+    ParamValues, Prior, joint_prior_residuals)
 from gbkfit.utils import threadutils
 
 if TYPE_CHECKING:
@@ -38,9 +36,10 @@ __all__ = [
 ]
 
 
-# What optimizers may minimise (see FitProblem.cost): the fields of
-# Merits
-MERITS = ('chi2', 'aicp')
+# What optimizers may minimise (see FitProblem.cost): fields of Merits
+Merit: TypeAlias = Literal['chi2', 'aicp']
+MERITS: tuple[Merit, ...] = get_args(Merit)
+
 
 class FitCounts(NamedTuple):
     """
@@ -56,7 +55,7 @@ class FitCounts(NamedTuple):
 
 
 # The numbers of a point whose parameters cannot be evaluated
-_UNEVALUATED = Merits(math.inf, -math.inf, math.inf)
+_UNEVALUATED = Merits(chi2=math.inf, log_likelihood=-math.inf, aicp=math.inf)
 
 
 class FitProblem:
@@ -68,9 +67,10 @@ class FitProblem:
 
     Values for which the parameters cannot be evaluated (e.g. outside
     their valid range; see ParamEvaluationError) give a chi-square of
-    inf and a log-likelihood of -inf; residuals raises the error. So do
-    the values for which the priors on several parameters cannot be
-    (e.g. where a derived value that they read is not finite;
+    inf and a log-likelihood of -inf; residuals give infinities, or
+    raise the error at the start (see residuals_batch). So do the values
+    for which the priors on several parameters cannot be (e.g. where a
+    derived value that they read is not finite;
     see ParamSpace.expression): a cost of inf, a log-prior and what
     nested samplers integrate of -inf.
 
@@ -155,7 +155,7 @@ class FitProblem:
             control: StopControl | None = None,
             log: EvaluationLog | None = None,
             pool: WorkerPool | None = None,
-            merit: str = 'chi2'
+            merit: Merit = 'chi2'
     ):
         if missing := set(objective.pdescs()) - set(params.pdescs()):
             raise ValueError(
@@ -188,8 +188,9 @@ class FitProblem:
             params, objective.group_plan().functions())
         # What the cost of optimizers is: the chi-square, or else a
         # cost of its own, see cost
-        self._cost_merit = 'chi2' if merit == 'chi2' \
-            and self._priors is None and not self._joint else 'cost'
+        self._cost_merit = (
+            'chi2' if merit == 'chi2' and self._priors is None
+            and not self._joint else 'cost')
         # What the chi-squares recorded are, see FitProgress.merit
         self._recorded = 'chi2'
         self._precision = max(
@@ -274,8 +275,8 @@ class FitProblem:
 
     def best(self) -> tuple[np.ndarray, float] | None:
         """
-        Return the point with the lowest chi-square so far, and it (of
-        optimizers: the lowest cost, see cost).
+        Return the point with the lowest chi-square so far, and its
+        chi-square (of optimizers: the lowest cost, see cost).
         """
         if self._best_x is None:
             return None
@@ -287,8 +288,9 @@ class FitProblem:
         point (in JSON values: e.g. for the log of the sub-fits of a
         fit).
         """
-        best = None if self._best_x is None \
-            else (self._best_x.tolist(), float(self._best_chi2))
+        best = (
+            None if self._best_x is None
+            else (self._best_x.tolist(), float(self._best_chi2)))
         return FitCounts(
             self._nevals, self._nan_nevals, self._failed_nevals, best)
 
@@ -356,8 +358,10 @@ class FitProblem:
 
         Raises
         ------
-        ParamEvaluationError
-            If the parameters cannot be evaluated there.
+        EvaluationError
+            If the parameters, the model, a solve or the priors on
+            several parameters fail there, before any point was
+            evaluated (after it, see residuals_batch).
         TypeError
             If a prior has no residual (see Prior.has_residual).
         Stopped
@@ -368,17 +372,17 @@ class FitProblem:
     def residuals_batch(self, xs: npt.ArrayLike) -> list[np.ndarray]:
         """
         Return the residuals at each point (one per row; see residuals):
-        infinities at a point where the parameters cannot be evaluated
-        or the model or a solve fails (counted as by the other fitters,
-        see failed_nevals), so that least squares take it as a bad step
-        (e.g. scipy's trust region shrinks), once they had a point they
-        could evaluate (the start).
+        infinities at a point where the parameters cannot be evaluated,
+        the model or a solve fails, or the priors on several parameters
+        do (counted as by the other fitters, see failed_nevals), so that
+        least squares take it as a bad step (e.g. scipy's trust region
+        shrinks), once they had a point they could evaluate (the start).
 
         Raises
         ------
         EvaluationError
-            If the parameters, the model or a solve fail at a point
-            before any point was evaluated.
+            If one of those fails at a point before any point was
+            evaluated.
         """
         xs = _points(xs)
         values = []
@@ -392,25 +396,38 @@ class FitProblem:
             if not isinstance(value, ParamEvaluationError)])
         batch = []
         for x, value in zip(xs, values):
-            result = value if isinstance(value, ParamEvaluationError) \
-                else next(evaluated)
+            result = (
+                value if isinstance(value, ParamEvaluationError)
+                else next(evaluated))
             if isinstance(result, EvaluationError):
                 batch.append(self._unevaluated_residuals(x, result))
+                if self._log is not None:
+                    self._log.append(x, _UNEVALUATED)
                 continue
             residuals, merits = result
-            self._nresiduals = residuals.size
             if self._log is not None:
                 self._log.append(x, merits)
             if self._priors is not None or self._joint:
-                residuals = np.concatenate(
-                    [residuals, self.prior_residuals(x, strict=True)])
+                try:
+                    residuals = np.concatenate(
+                        [residuals, self.prior_residuals(x, strict=True)])
+                except ParamEvaluationError as e:
+                    # A prior on several parameters fails: a bad step,
+                    # of a model evaluated (see cost_batch)
+                    batch.append(self._unevaluated_residuals(x, e))
+                    self._record(x, math.inf, self._cost_merit)
+                    continue
+            self._nresiduals = residuals.size
             # A multithreaded dot product leaves the BLAS threads
             # spinning into the next evaluation
             with threadutils.single_threaded_blas():
                 cost = float(residuals @ residuals)
+            # Not a number: counted as by the other functions, not as an
+            # evaluation
             if math.isnan(cost):
                 self._count_nan(x)
-            self._record(x, cost, self._cost_merit)
+            else:
+                self._record(x, cost, self._cost_merit)
             batch.append(residuals)
         return batch
 
@@ -420,14 +437,13 @@ class FitProblem:
         """
         Return the residuals of a point that cannot be evaluated
         (see residuals_batch): infinities, of the number of those of the
-        points evaluated before, counted and logged as by the other
-        fitters (see _merits); or raise the failure if there were none.
+        points evaluated before (with those of the priors), counted as
+        by the other fitters (see _merits); or raise the failure if
+        there were none.
         """
         if self._nresiduals is None:
             raise failure
         self._count_failed(x, failure)
-        if self._log is not None:
-            self._log.append(x, _UNEVALUATED)
         return np.full(self._nresiduals, np.inf)
 
     def chi2(self, x: npt.ArrayLike) -> float:
@@ -495,8 +511,8 @@ class FitProblem:
     def log_prior(self, x: npt.ArrayLike) -> float:
         """
         Return the log of the prior density at the given free values:
-        with priors on several parameters, up to a constant (their -chi2
-        / 2; see JointPrior); -inf where the parameters cannot be
+        with priors on several parameters, up to a constant (their
+        -chi2 / 2; see JointPrior); -inf where the parameters cannot be
         evaluated.
 
         Raises
@@ -605,8 +621,8 @@ class FitProblem:
         log_prior = np.array([self.log_prior(x) for x in xs])
         inside = np.isfinite(log_prior)
         log_posterior = np.full(len(xs), -math.inf)
-        log_posterior[inside] = \
-            log_prior[inside] + self.log_likelihood_batch(xs[inside])
+        log_posterior[inside] = (
+            log_prior[inside] + self.log_likelihood_batch(xs[inside]))
         return log_posterior
 
     def has_joint_priors(self) -> bool:
@@ -634,8 +650,7 @@ class FitProblem:
         alone).
 
         Their evidence is then that of these priors unnormalised, C
-        times the evidence: see joint_prior_log_density_batch and
-        fitters._detail.corrected_evidence.
+        times the evidence (see joint_prior_log_density_batch).
         """
         xs = _points(xs)
         log_likelihood = self.log_likelihood_batch(xs)
@@ -666,7 +681,8 @@ class FitProblem:
         see ParamSpace.derived_values): nested samplers integrate it
         over the priors of the elements, which gives the normalisation
         that their evidence lacks (see nested_log_likelihood_batch). It
-        does not count, keep or log the points.
+        does not count, keep or log the points, but those where the
+        priors fail (see failed_nevals).
         """
         log_density = []
         for x in _points(xs):
@@ -714,7 +730,7 @@ class FitProblem:
         """
         if self._priors is None or None in self._priors:
             raise RuntimeError("not every free element has a prior")
-        return typing.cast(tuple[Prior, ...], self._priors)
+        return cast(tuple[Prior, ...], self._priors)
 
     def _joint_residuals(self, x: npt.ArrayLike) -> np.ndarray:
         """
@@ -893,8 +909,8 @@ class FitProblem:
         if chi2 < self._best_chi2:
             self._best_chi2 = chi2
             self._best_x = np.array(x, dtype=float)
-        if self._observers \
-                and time.perf_counter() - self._last_report >= self._interval:
+        if (self._observers and time.perf_counter() - self._last_report
+                >= self._interval):
             self._report()
 
     def _report(self, final: bool = False) -> None:
@@ -903,8 +919,9 @@ class FitProblem:
         self._last_report = now
         if not self._observers:
             return
-        best = None if self._best_x is None \
-            else dict(zip(self._names, self._best_x.tolist()))
+        best = (
+            None if self._best_x is None
+            else dict(zip(self._names, self._best_x.tolist())))
         done, total, unit = self._done or (None, None, None)
         progress = FitProgress(
             self._stage, self._nevals, now - self._start, self._last_chi2,

@@ -363,8 +363,31 @@ def test_minpack_refuses_points_the_objective_cannot_evaluate():
     functions = LeastSquaresFunctions(
         lambda xs: [np.full(3, np.inf) for _ in xs], np.full(1, -1.0),
         np.full(1, 1.0), np.ones(1), 'forward', 1e-3, takes_bad_points=False)
-    with pytest.raises(ModelEvaluationError, match="use 'trf'"):
+    with pytest.raises(ModelEvaluationError, match="use scipy's 'trf'"):
         functions.residuals(np.zeros(1))
+
+
+def test_lm_steps_values_with_one_bound_by_their_scale(monkeypatch):
+    # 'lm' works on internal values: those of values with one bound
+    # have their units, and take their scale (here the bound, 2); those
+    # of values with both bounds are angles
+    import gbkfit.fitting.fitters.scipy as module
+    from gbkfit.fitting import fitter_parser
+    scales = []
+    functions = module.LeastSquaresFunctions
+
+    def recording(func_batch, lower, upper, s, *args, **kwargs):
+        scales.append(s)
+        return functions(func_batch, lower, upper, s, *args, **kwargs)
+    monkeypatch.setattr(module, 'LeastSquaresFunctions', recording)
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(),
+        bounded_properties() | dict(rpt_s=dict(value=3.0, min=2)))
+    fitter = fitter_parser.load(
+        dict(type='scipy.least_squares', method='lm', max_nfev=2))
+    fitter.fit(objective, params)
+    assert sorted(scales[0]) == [1, 1, 1, 1, 1, 2]
 
 
 def test_a_prior_chosen_by_the_aicp_needs_fits_of_the_aicp():
@@ -538,6 +561,78 @@ def test_points_where_a_prior_cannot_be_evaluated_are_rejected():
     assert problem.joint_prior_log_density(outside) == -math.inf
     with pytest.raises(ParamEvaluationError, match="'w' is nan"):
         problem.residuals(outside)
+
+
+def failing_params(objective):
+    """
+    Parameters whose tie fails where xpos < 0 (posa), and whose prior
+    on a derived value fails where xpos < 0.5 (w), with the free
+    elements other than posa.
+    """
+    params = ParamSpace.from_properties(
+        objective.pdescs(),
+        bounded_properties() | dict(posa='40 + np.log(xpos)'),
+        priors=[dict(type='gauss', expr='w', mean=1, std=0.5)],
+        derived=dict(w='xpos if xpos > 0.5 else np.nan'))
+    return params, [name for name in START if name != 'posa']
+
+
+def test_least_squares_take_points_they_cannot_evaluate_as_bad_steps():
+    # After the start: infinities as many as the residuals of a point
+    # with those of the priors, where the tie fails (xpos < 0) and where
+    # the prior on several parameters does (0 < xpos < 0.5), counted
+    objective = mock_objective(DriverHost())
+    params, free = failing_params(objective)
+    problem = FitProblem(objective, params, [
+        PriorGauss(START[name][0], 1.0) for name in free])
+    x = np.array([TRUE[name] for name in free])
+    residuals = problem.residuals(x)
+    for xpos in (0.3, -0.5):
+        x[free.index('xpos')] = xpos
+        bad = problem.residuals(x)
+        assert bad.shape == residuals.shape and np.all(np.isinf(bad))
+    assert problem.failed_nevals() == 2
+
+
+def test_residuals_that_are_not_numbers_count_as_chi_squares_do(
+        monkeypatch):
+    # Counted as not numbers, and not as evaluations, by both
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), bounded_properties())
+    problem = FitProblem(objective, params)
+    x = np.array([TRUE[name] for name in START])
+    problem.residuals(x)
+    nan = Merits(math.nan, math.nan, math.nan)
+    monkeypatch.setattr(
+        objective, 'residuals_and_merits',
+        lambda values: (np.full(3, math.nan), nan))
+    monkeypatch.setattr(objective, 'merits', lambda values: nan)
+    problem.residuals(x)
+    problem.chi2(x)
+    assert (problem.nevals(), problem.nan_nevals()) == (1, 2)
+
+
+def test_a_covariance_steps_to_the_side_the_parameters_take():
+    # At xpos just above 0, the tie fails a step below: the difference
+    # is one-sided there, not the end of the covariance
+    from gbkfit.fitting import UncertaintyOptions, covariance, fitter_parser
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(),
+        bounded_properties() | dict(posa='40 + np.log(xpos)'))
+    free = [name for name in START if name != 'posa']
+    problem = FitProblem(objective, params)
+    fit_params = fitter_parser.load(
+        dict(type='scipy.least_squares')).load_fit_params(params).values()
+    x = np.array([TRUE[name] for name in free])
+    x[free.index('xpos')] = 1e-4
+    cov, _ = covariance(
+        problem, x, np.array([p.minimum() for p in fit_params]),
+        np.array([p.maximum() for p in fit_params]),
+        np.array([p.scale() for p in fit_params]),
+        UncertaintyOptions(), 1.0)
+    assert all(np.isfinite(error) for error in cov.std.values())
 
 
 class StopAfter(StopControl):
@@ -874,6 +969,68 @@ def test_zeus_is_seeded_and_leaves_the_global_random_numbers_alone():
         FitterZeus(nsteps=10, burnin=0, moves='global')
 
 
+def test_cmaes_leaves_the_global_random_numbers_alone():
+    # pycma seeds NumPy's global random numbers
+    pytest.importorskip('cma')
+    from gbkfit.fitting.fitters.cmaes import FitterCMAES
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), bounded_properties())
+    np.random.seed(7)
+    expected = np.random.random()
+    np.random.seed(7)
+    FitterCMAES(maxfevals=30).fit(objective, params)
+    assert np.random.random() == expected
+
+
+class StopAfterSteps(EvaluationLog):
+    """A log of evaluations that stops a fit after n steps."""
+
+    def __init__(self, filename, control, n):
+        super().__init__(filename)
+        self._control = control
+        self._n = n
+
+    def record_chain(self, positions, log_probs):
+        super().record_chain(positions, log_probs)
+        self._n -= 1
+        if not self._n:
+            self._control.stop()
+
+
+def test_a_zeus_stopped_after_its_burn_in_keeps_its_chain(tmp_path):
+    # Stopped before the first step of its global move, it keeps the
+    # second half of the burn-in, as one stopped within it
+    pytest.importorskip('zeus')
+    from gbkfit.fitting.fitters.zeus import FitterZeus
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), prior_properties(10))
+    control = StopControl()
+    fitter = FitterZeus(nwalkers=16, nsteps=40, burnin=20, moves='global')
+    result = fitter.fit(
+        objective, params, control=control,
+        log=StopAfterSteps(str(tmp_path / 'evaluations.bin'), control, 20))
+    assert not result.success and result.diagnostics['nsteps'] == 20
+    assert len(result.posterior.samples) == 10 * 16
+
+
+def test_a_stopped_emcee_thins_the_chain_it_kept(tmp_path):
+    # Two steps after the burn-in, fewer than thin: thinned to one
+    pytest.importorskip('emcee')
+    from gbkfit.fitting.fitters.emcee import FitterEmcee
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), prior_properties(10))
+    control = StopControl()
+    fitter = FitterEmcee(nwalkers=16, nsteps=100, burnin=5, thin=10)
+    result = fitter.fit(
+        objective, params, control=control,
+        log=StopAfterSteps(str(tmp_path / 'evaluations.bin'), control, 7))
+    assert not result.success and result.diagnostics['nsteps'] == 7
+    assert len(result.posterior.samples) == 16
+
+
 def test_a_grid_maps_the_chi2_of_two_free_elements():
     # The others fixed at the truth, which is on the grid: its lowest
     # point, to the noise
@@ -939,6 +1096,9 @@ def test_a_stopped_grid_keeps_the_points_it_evaluated():
     chi2 = np.array(result.diagnostics['grid']['cost'])
     assert not result.success and result.message.startswith('stopped')
     assert np.count_nonzero(np.isfinite(chi2)) == 20
+    # Stopped before its first point: stopped, not without finite costs
+    with pytest.raises(RuntimeError, match="stopped before any point"):
+        FitterGrid(batch=10).fit(objective, params, control=StopAfter(0))
     with pytest.raises(ValueError, match="more than max_points"):
         FitterGrid(max_points=50).fit(objective, params)
     from gbkfit.fitting.fitters.grid import FitParamGrid
@@ -1181,10 +1341,59 @@ def test_a_stopped_bootstrap_resumes_from_its_log(tmp_path):
                   log)
     log.close()
     assert sorted(SubFitLog.resume(filename).outcomes()) == [0, 1]
+    log = SubFitLog.resume(filename)
     resumed = run_bootstrap(
-        objective, params, start, fitter, options,
-        log=SubFitLog.resume(filename))
+        objective, params, start, fitter, options, log=log)
+    log.close()
     np.testing.assert_array_equal(resumed.samples, whole.samples)
+
+
+def test_a_resumed_log_of_sub_fits_is_appended_to(tmp_path):
+    # Its outcomes stay as they were (a line cut short too), the new
+    # ones follow on lines of their own; an empty file (a fit killed
+    # before its first outcome) is a log without any
+    filename = str(tmp_path / 'subfits.jsonl')
+    log = SubFitLog(filename)
+    log.append(0, dict(a=1))
+    log.close()
+    with open(filename, 'a', encoding='utf-8') as file:
+        file.write('{"index": 1, "outc')
+    with open(filename, encoding='utf-8') as file:
+        before = file.read()
+    log = SubFitLog.resume(filename)
+    log.append(2, dict(a=3))
+    log.close()
+    with open(filename, encoding='utf-8') as file:
+        assert file.read().startswith(before)
+    assert SubFitLog.resume(filename).outcomes() == {0: dict(a=1), 2: dict(a=3)}
+    open(filename, 'w', encoding='utf-8').close()
+    log = SubFitLog.resume(filename)
+    assert log.outcomes() == {}
+    log.append(0, dict(a=1))
+    log.close()
+    assert SubFitLog.resume(filename).outcomes() == {0: dict(a=1)}
+
+
+def test_weighted_quantiles_are_those_of_numpy_at_equal_weights():
+    # And do not jump off them
+    from gbkfit.fitting import weighted_quantiles
+    samples = np.array([1.0, 2.0, 3.0, 4.0])
+    q = [0.16, 0.5, 0.84]
+    equal = weighted_quantiles(samples, q)[:, 0]
+    np.testing.assert_allclose(equal, np.quantile(samples, q))
+    nearly = weighted_quantiles(samples, q, np.array([1, 1, 1, 1 + 1e-9]))
+    np.testing.assert_allclose(nearly[:, 0], equal, rtol=1e-6)
+    assert list(weighted_quantiles(np.array([5.0]), q)[:, 0]) == [5.0] * 3
+
+
+def test_refits_of_one_periodic_value_have_no_spread():
+    # E.g. a fixed position angle: 0 on the circle, not NaN
+    from gbkfit.fitting import Bootstrap
+    bootstrap = Bootstrap(
+        names=('posa',), samples=np.full((20, 1), 45.0),
+        converged=np.ones(20, dtype=bool), failures=(), options={},
+        periods=dict(posa=360.0))
+    assert bootstrap.std() == dict(posa=0.0)
 
 
 def run_until_stopped(objective, item, control):
@@ -1489,6 +1698,10 @@ class LogStoppingAfterStarts(EvaluationLog):
     def subfits(self):
         return self._stopping
 
+    def close(self):
+        super().close()
+        self._stopping.close()
+
 
 def test_a_stopped_multistart_resumes_from_the_starts_of_its_log(tmp_path):
     # Stopped after two starts, it resumes with them, and runs the
@@ -1502,13 +1715,15 @@ def test_a_stopped_multistart_resumes_from_the_starts_of_its_log(tmp_path):
     whole = fitter_parser.load(fitter).fit(objective, params)
     filename = str(tmp_path / 'evaluations.bin')
     control = StopControl()
+    log = LogStoppingAfterStarts(filename, control, 2)
     stopped = fitter_parser.load(fitter).fit(
-        objective, params, control=control,
-        log=LogStoppingAfterStarts(filename, control, 2))
+        objective, params, control=control, log=log)
+    log.close()
     assert not stopped.success
     log = EvaluationLog.resume(filename)
     assert sorted(log.subfits().outcomes()) == [0, 1]
     resumed = fitter_parser.load(fitter).fit(objective, params, log=log)
+    log.close()
     assert resumed.best().free == whole.best().free
     assert resumed.nevals == whole.nevals
 

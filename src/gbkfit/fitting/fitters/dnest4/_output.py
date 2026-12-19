@@ -8,14 +8,7 @@ import os
 import warnings
 
 import numpy as np
-
-
-__all__ = [
-    'DNest4Files',
-    'DNest4Output',
-    'DNest4Posterior',
-    'posterior'
-]
+import scipy.special
 
 
 @dataclasses.dataclass(frozen=True)
@@ -98,17 +91,17 @@ def posterior(
             log_x_max = levels[i, 0]
             log_x_min = levels[i + 1, 0] if i < len(levels) - 1 else -np.inf
             u_min = np.exp(log_x_min - log_x_max)
-            u = np.linspace(1, len(which), len(which)) / (len(which) + 1) \
-                if rng is None else rng.uniform(size=len(which))
+            u = (np.linspace(1, len(which), len(which)) / (len(which) + 1)
+                 if rng is None else rng.uniform(size=len(which)))
             # In order of likelihood, decreasing log X
             log_x = np.sort(log_x_max + np.log(u_min + (1 - u_min) * u))[::-1]
             right = np.concatenate([[log_x_max], log_x[:-1]])
             left = np.concatenate([log_x[1:], [log_x_min]])
             order = which[np.lexsort((info[which, 2], log_l[which]))]
             log_p[z, order] = np.log(0.5) + _log_diff_exp(right, left)
-    log_p -= _log_sum_exp(log_p)
+    log_p -= scipy.special.logsumexp(log_p, axis=1, keepdims=True)
     log_post = log_p + log_l
-    log_z = _log_sum_exp(log_post)
+    log_z = scipy.special.logsumexp(log_post, axis=1, keepdims=True)
     p = np.exp(log_post - log_z)
     information = -log_z[:, 0] + np.sum(p * log_l, axis=1)
     weights = p.mean(axis=0)
@@ -126,18 +119,10 @@ def _above(info: np.ndarray, levels: np.ndarray) -> np.ndarray:
     """
     log_l, tie = info[:, 1:2], info[:, 2:3]
     level_log_l, level_tie = levels[1:, 1], levels[1:, 2]
-    reaches = (log_l > level_log_l) \
-        | ((log_l == level_log_l) & (tie >= level_tie))
+    reaches = ((log_l > level_log_l)
+               | ((log_l == level_log_l) & (tie >= level_tie)))
     return np.maximum(info[:, 0].astype(int), reaches.sum(axis=1))
 
-
-def _log_sum_exp(values: np.ndarray) -> np.ndarray:
-    """
-    Return the log of the sum of the exp of each row (kept as column).
-    """
-    biggest = values.max(axis=1, keepdims=True)
-    return np.log(np.exp(values - biggest).sum(axis=1, keepdims=True)) \
-        + biggest
 
 
 def _log_diff_exp(x1: np.ndarray, x2: np.ndarray) -> np.ndarray:

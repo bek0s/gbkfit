@@ -13,7 +13,8 @@ from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
-from gbkfit.fitting.fitters._detail import corrected_evidence
+from gbkfit.fitting.fitters._detail import (
+    LOWEST_LOG_LIKELIHOOD, corrected_evidence, library_seed, seeded_globals)
 from gbkfit.fitting.fitparams import FitParam, FitParamPrior
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Evidence
@@ -25,39 +26,6 @@ __all__ = [
 ]
 
 
-# The log-likelihood UltraNest gets for points where the parameters
-# cannot be evaluated: it takes only finite values (UltraNest's
-# documentation suggests a very low one), and their posterior weight
-# underflows to 0
-_REJECTED = -1e300
-
-
-@contextlib.contextmanager
-def _seeded_global_rng(seed: int) -> Generator[None]:
-    """
-    Seed numpy's global random numbers, which UltraNest draws from (it
-    takes no generator), and restore their state afterwards.
-    """
-    state = np.random.get_state()
-    np.random.seed(seed)
-    try:
-        yield
-    finally:
-        np.random.set_state(state)
-
-
-@contextlib.contextmanager
-def _log_level(name: str, level: int) -> Generator[None]:
-    """Set the level of a logger, and restore it afterwards."""
-    logger = logging.getLogger(name)
-    previous = logger.level
-    logger.setLevel(level)
-    try:
-        yield
-    finally:
-        logger.setLevel(previous)
-
-
 class FitterUltraNest(Fitter):
     """
     Nested sampling with UltraNest (Buchner 2021): MLFriends regions,
@@ -66,7 +34,10 @@ class FitterUltraNest(Fitter):
     best solution is the sample with the highest likelihood.
 
     The free elements take a prior (or min and max for a uniform prior;
-    see FitParamPrior). The likelihood is evaluated in batches.
+    see FitParamPrior). The likelihood is evaluated in batches. Priors
+    on several parameters go into the likelihood (a nested sampler
+    draws each element alone), and a second run, on them alone,
+    normalises the evidence.
 
     Parameters
     ----------
@@ -80,7 +51,8 @@ class FitterUltraNest(Fitter):
     min_ess : int, optional
         The fewest effective samples of the posterior.
     max_ncalls : int, optional
-        The most likelihood evaluations (by default, no limit).
+        The most likelihood evaluations of each run (by default, no
+        limit).
     verbose : bool, optional
         Whether UltraNest reports its progress.
     seed : int, optional
@@ -92,6 +64,13 @@ class FitterUltraNest(Fitter):
     ------
     ValueError
         If a number is not positive.
+
+    References
+    ----------
+    Buchner, J. 2016, Stat. Comput., 26, 383 (RadFriends)
+    Buchner, J. 2019, PASP, 131, 108005 (MLFriends)
+    Buchner, J. 2021, JOSS, 6, 3001 (UltraNest)
+    Skilling, J. 2006, Bayesian Anal., 1, 833 (nested sampling)
     """
 
     info = FitterInfo(
@@ -154,16 +133,20 @@ class FitterUltraNest(Fitter):
         result = self._sample(
             problem, problem.nested_log_likelihood_batch, rng)
         evidence = _evidence(result)
+        stopped = self._stopped(result)
+        message = 'stopped by max_ncalls' if stopped else 'converged'
         if problem.has_joint_priors():
-            evidence = corrected_evidence(evidence, _evidence(self._sample(
-                problem, problem.joint_prior_log_density_batch, rng)))
+            normalisation = self._sample(
+                problem, problem.joint_prior_log_density_batch, rng)
+            evidence = corrected_evidence(evidence, _evidence(normalisation))
+            if not stopped and self._stopped(normalisation):
+                stopped = True
+                message = 'the run on the joint priors stopped by max_ncalls'
         weighted = result['weighted_samples']
-        stopped = self._max_ncalls is not None \
-            and result['ncall'] >= self._max_ncalls
         return FitRun(
             solutions=[np.asarray(result['maximum_likelihood']['point'])],
             success=not stopped,
-            message='stopped by max_ncalls' if stopped else 'converged',
+            message=message,
             samples=np.asarray(weighted['points']),
             weights=np.asarray(weighted['weights']),
             evidence=evidence,
@@ -183,14 +166,18 @@ class FitterUltraNest(Fitter):
         over the priors of the problem; return its result.
         """
         import ultranest
+
+        # UltraNest takes only finite values
         def finite(xs: np.ndarray) -> np.ndarray:
             values = log_likelihood(xs)
-            return np.where(np.isfinite(values), values, _REJECTED)
+            return np.where(
+                np.isfinite(values), values, LOWEST_LOG_LIKELIHOOD)
 
         sampler = ultranest.ReactiveNestedSampler(
             list(problem.names()), finite, problem.prior_transform,
             vectorized=True, log_dir=None)
-        with (_seeded_global_rng(int(rng.integers(2 ** 31))),
+        # UltraNest draws NumPy's global random numbers
+        with (seeded_globals(library_seed(rng)),
               _log_level('ultranest', logging.INFO if self._verbose
                          else logging.WARNING)):
             return sampler.run(
@@ -199,8 +186,25 @@ class FitterUltraNest(Fitter):
                 min_ess=self._min_ess, max_ncalls=self._max_ncalls,
                 show_status=self._verbose, viz_callback=False)
 
+    def _stopped(self, result: dict[str, Any]) -> bool:
+        """Return whether a run was stopped by max_ncalls."""
+        return (self._max_ncalls is not None
+                and result['ncall'] >= self._max_ncalls)
+
 
 def _evidence(result: dict[str, Any]) -> Evidence:
     """Return the evidence of the result of a run."""
     return Evidence(
         log_z=float(result['logz']), log_z_error=float(result['logzerr']))
+
+
+@contextlib.contextmanager
+def _log_level(name: str, level: int) -> Generator[None]:
+    """Set the level of a logger, and restore it afterwards."""
+    logger = logging.getLogger(name)
+    previous = logger.level
+    logger.setLevel(level)
+    try:
+        yield
+    finally:
+        logger.setLevel(previous)

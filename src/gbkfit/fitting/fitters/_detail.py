@@ -2,8 +2,10 @@
 Helpers shared by the fitters.
 """
 
+import contextlib
 import math
-from collections.abc import Callable, Sequence
+import random
+from collections.abc import Callable, Generator, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
@@ -19,6 +21,13 @@ from gbkfit.utils import threadutils
 
 if TYPE_CHECKING:
     from gbkfit.fitting.problem import FitProblem
+
+
+# The log-likelihood that samplers which take only finite values
+# (UltraNest, DNest4) get where the parameters cannot be evaluated: so
+# low that its posterior weight underflows to 0 (UltraNest's
+# documentation suggests a very low value)
+LOWEST_LOG_LIKELIHOOD = -1e300
 
 
 class FitterWalkers(Fitter):
@@ -129,17 +138,12 @@ class FitterWalkers(Fitter):
         Return the result of a run: its best point, and the chain after
         the burn-in (kept steps of nwalkers), converged if it is longer
         than 50 autocorrelation times (tau) and the run was not stopped.
-
-        Raises
-        ------
-        RuntimeError
-            If the run found no point with a finite chi2.
         """
         converged = not stopped and kept > 50 * np.max(tau)
+        # The walkers started at finite posteriors (see start_walkers),
+        # so at finite chi-squares
         best = problem.best()
-        if best is None:
-            raise RuntimeError(
-                f"{self.type()} found no point with a finite chi2")
+        assert best is not None
         if stopped:
             message = f'stopped after {nsteps} of {self._nsteps} steps'
         elif converged:
@@ -193,6 +197,32 @@ def start_walkers(
         "positive")
 
 
+def library_seed(rng: np.random.Generator) -> int:
+    """
+    Return a seed drawn from rng for a library that takes an integer
+    seed (below 2**31, which every one takes).
+    """
+    return int(rng.integers(2 ** 31))
+
+
+@contextlib.contextmanager
+def seeded_globals(seed: int) -> Generator[None]:
+    """
+    Seed the global random numbers of NumPy and of the module random,
+    which some libraries draw (zeus, UltraNest) or seed (pycma), and
+    restore their states afterwards: a fit leaves them as it found
+    them.
+    """
+    numpy_state, random_state = np.random.get_state(), random.getstate()
+    np.random.seed(seed)
+    random.seed(seed)
+    try:
+        yield
+    finally:
+        np.random.set_state(numpy_state)
+        random.setstate(random_state)
+
+
 def relative_step(
         precision: float,
         scheme: Literal['forward', 'central']
@@ -223,8 +253,8 @@ def corrected_evidence(
     priors alone, not on the data (a strong smoothness prior over 30
     rings can make it 1e-20). C is the evidence of a run of the same
     sampler on the priors alone
-    (FitProblem.joint_prior_log_density_batch; no models, so cheap): log
-    Z = log Z' - log C, with the errors added in quadrature.
+    (FitProblem.joint_prior_log_density_batch; no models, so cheap):
+    log Z = log Z' - log C, with the errors added in quadrature.
 
     Parameters
     ----------
@@ -286,7 +316,7 @@ class LeastSquaresFunctions:
         The typical scales of the variables (see FitParam.scale).
     scheme : {'forward', 'central'}
         The finite differences.
-    relative_step : float
+    relative : float
         The relative step (see relative_step).
     takes_bad_points : bool, optional
         Whether the library takes residuals that are not finite, at a
@@ -303,7 +333,7 @@ class LeastSquaresFunctions:
             upper: np.ndarray,
             scales: np.ndarray,
             scheme: Literal['forward', 'central'],
-            relative_step: float,
+            relative: float,
             takes_bad_points: bool = True
     ):
         self._func_batch = func_batch
@@ -312,7 +342,7 @@ class LeastSquaresFunctions:
         self._upper = upper
         self._scales = scales
         self._scheme: Literal['forward', 'central'] = scheme
-        self._relative_step = relative_step
+        self._relative = relative
         self._last_x: np.ndarray | None = None
         self._last_residuals: np.ndarray | None = None
         self._last_jacobian_x: np.ndarray | None = None
@@ -342,8 +372,8 @@ class LeastSquaresFunctions:
             raise ModelEvaluationError(
                 f"the objective cannot be evaluated at the free values "
                 f"{np.asarray(x).tolist()}, which MINPACK (scipy's 'lm', "
-                f"lmfit's 'leastsq') cannot take: use 'trf', which takes "
-                f"them as bad steps")
+                f"lmfit's 'leastsq') cannot take: use scipy's 'trf' or "
+                f"lmfit's 'least_squares', which take them as bad steps")
         self._last_x = np.array(x, dtype=float)
         self._last_residuals = residuals
         # See FitProblem.residuals
@@ -361,10 +391,10 @@ class LeastSquaresFunctions:
         """
         x = np.array(x, dtype=float)
         if not np.array_equal(x, self._last_jacobian_x):
-            f0 = self._last_residuals \
-                if np.array_equal(x, self._last_x) else None
+            f0 = (self._last_residuals if np.array_equal(x, self._last_x)
+                  else None)
             steps = finite_difference_steps(
-                x, self._scales, self._relative_step)
+                x, self._scales, self._relative)
             self._last_jacobian = jacobian(
                 self._func_batch, x, steps, self._lower, self._upper,
                 self._scheme, f0)

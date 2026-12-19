@@ -13,8 +13,8 @@ from pydantic import PositiveInt
 
 from gbkfit.config import FinitePositive, Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
-from gbkfit.fitting.fitparams import (
-    FitParam, FitParamBounded)
+from gbkfit.fitting.fitparams import FitParam, FitParamBounded
+from gbkfit.fitting.fitters._detail import seeded_globals
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 from gbkfit.params import FreeElement, Prior
@@ -29,6 +29,7 @@ __all__ = [
 # The stops of a run of CMA-ES that mean it converged (the others: the
 # budget of evaluations or iterations, or a run that went wrong)
 _CONVERGED = frozenset({'tolfun', 'tolfunhist', 'tolx'})
+
 
 class FitParamCMAES(FitParamBounded):
     """
@@ -95,8 +96,8 @@ class FitterCMAES(Fitter):
     """
     The covariance matrix adaptation evolution strategy: a global,
     derivative-free optimizer, with optional restarts. It runs with
-    pycma (Hansen 2016), minimises the chi-square (or the AICp;
-    see merit), and restarts with growing populations (IPOP or BIPOP).
+    pycma, minimises the chi-square (or the AICp; see merit), and
+    restarts with growing populations (IPOP or BIPOP).
 
     The free elements take a value, optional min and max, and sigma
     (see FitParamCMAES; the option sigma of the fitter is the default).
@@ -147,6 +148,14 @@ class FitterCMAES(Fitter):
         If a number is not positive (restarts: negative), sigma is not
         finite, or the merit and the uncertainty do not go together
         (see Fitter).
+
+    References
+    ----------
+    Auger, A., & Hansen, N. 2005, IEEE CEC 2005, 2, 1769 (IPOP)
+    Hansen, N. 2009, GECCO 2009, 2389 (BIPOP)
+    Hansen, N., Akimoto, Y., & Baudis, P. 2019, CMA-ES/pycma, Zenodo,
+        doi:10.5281/zenodo.2559634
+    Hansen, N., & Ostermeier, A. 2001, Evol. Comput., 9, 159
     """
 
     info = FitterInfo('optimizer', fit_param_class=FitParamCMAES)
@@ -226,27 +235,31 @@ class FitterCMAES(Fitter):
         def cost(zs: list[np.ndarray]) -> list[float]:
             return problem.cost_batch(x0 + scale * np.array(zs)).tolist()
 
+        # pycma takes a seed of 0 for one from the clock
+        seed = int(rng.integers(1, 2 ** 31))
         options: dict[str, Any] = dict(
             bounds=[
                 [z if math.isfinite(z) else None for z in lower],
                 [z if math.isfinite(z) else None for z in upper]],
-            seed=int(rng.integers(1, 2 ** 31)), tolfun=self._tolfun,
+            seed=seed, tolfun=self._tolfun,
             tolx=self._tolx, verbose=1 if self._verbose else -9,
             verb_log=0, verb_disp=100 if self._verbose else 0)
         if self._popsize is not None:
             options['popsize'] = self._popsize
         if self._maxfevals is not None:
             options['maxfevals'] = self._maxfevals
-        zbest, es = cma.fmin2(
-            None, np.zeros(len(params)), 1.0, options,
-            restarts=self._restarts, bipop=self._bipop,
-            parallel_objective=cost)
+        # pycma seeds NumPy's global random numbers with the seed
+        with seeded_globals(seed):
+            zbest, es = cma.fmin2(
+                None, np.zeros(len(params)), 1.0, options,
+                restarts=self._restarts, bipop=self._bipop,
+                parallel_objective=cost)
         if problem.best() is None:
             raise RuntimeError("CMA-ES found no point with a finite chi2")
         stop = {str(k): v for k, v in es.stop().items()}
         # The best point of its runs (not that of the problem: e.g. a
-        # multistart runs it from many starts on one problem); a success
-        # if the last run converged
+        # multistart runs it from many starts on one problem); its
+        # success, stop and iterations are those of the last run
         return FitRun(
             solutions=[x0 + scale * np.asarray(zbest)],
             success=bool(_CONVERGED & set(stop)),

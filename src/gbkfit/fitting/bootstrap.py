@@ -115,6 +115,12 @@ class BootstrapBlocks(BootstrapScheme):
     ------
     ValueError
         If the size is not of positive numbers.
+
+    References
+    ----------
+    Carlstein, E. 1986, Ann. Statist., 14, 1171 (blocks that do not
+        overlap)
+    Kunsch, H. R. 1989, Ann. Statist., 17, 1217
     """
 
     @staticmethod
@@ -254,20 +260,17 @@ class BootstrapOptions(Serializable):
           scheme:
             hi:
               type: blocks
-              size:
-                - 4
-                - 4
-                - 2
+              size: [4, 4, 2]
             halpha:
               type: gauss
     """
 
     def dump(self) -> dict[str, Any]:
-        scheme = {
-            name: bootstrap_scheme_parser.dump(item)
-            for name, item in self._scheme.items()} \
-            if isinstance(self._scheme, dict) \
-            else bootstrap_scheme_parser.dump(self._scheme)
+        scheme = (
+            {name: bootstrap_scheme_parser.dump(item)
+             for name, item in self._scheme.items()}
+            if isinstance(self._scheme, dict)
+            else bootstrap_scheme_parser.dump(self._scheme))
         info: dict[str, Any] = dict(nsamples=self._nsamples, scheme=scheme)
         if self._fitter is not None:
             info['fitter'] = self._fitter.dump()
@@ -284,8 +287,8 @@ class BootstrapOptions(Serializable):
     ):
         check_options(BootstrapOptions.__init__, locals())
         self._nsamples = nsamples
-        self._scheme = dict(scheme) if isinstance(scheme, Mapping) \
-            else scheme
+        self._scheme = (
+            dict(scheme) if isinstance(scheme, Mapping) else scheme)
         self._fitter = fitter
         self._seed = seed
 
@@ -322,10 +325,10 @@ class BootstrapOptions(Serializable):
     def check(self, likelihoods: Likelihoods, params: ParamSpace) -> None:
         """
         Raise ValueError unless the options suit the observations with
-        data of the group of some likelihoods, and its parameters: their
-        schemes their data (see Likelihoods.datasets and
-        BootstrapScheme.check), and the free properties of the
-        parameters the fitter of the refits, if given
+        data of the group of some likelihoods, and its parameters: the
+        scheme of each suits its data (see Likelihoods.datasets and
+        BootstrapScheme.check), and the fitter of the refits, if given,
+        the free properties of the parameters
         (see Fitter.load_fit_params).
         """
         observations = likelihoods.group().observations()
@@ -333,8 +336,9 @@ class BootstrapOptions(Serializable):
         with config_path('scheme'):
             schemes = self.schemes(likelihoods)
         for i, scheme in schemes.items():
-            name = [observations[i].name()] \
-                if isinstance(self._scheme, dict) else []
+            name = (
+                [observations[i].name()] if isinstance(self._scheme, dict)
+                else [])
             with config_path('scheme', *name):
                 scheme.check(datasets[i], params)
         if self._fitter is not None:
@@ -361,10 +365,10 @@ def run_bootstrap(
 
     The data of each refit are m + sigma r*, of the model m of the best
     fit (with the values of its solved elements; see Objective), the
-    noise sigma of each value (its error, or its fitted noise;
-    see Likelihood.noise), and the residuals in units of it, r = (d - m)
-    / sigma, redrawn by the scheme of each observation with data
-    (see BootstrapScheme; those without data have none): a residual
+    noise sigma of each value (its error, or its fitted noise; see
+    Likelihood.noise), and the residuals in units of it,
+    r = (d - m) / sigma, redrawn by the scheme of each observation with
+    data (see BootstrapScheme; those without data have none): a residual
     moved from a noisy value to a quiet one takes the noise of the
     latter. The values without a residual keep their data (the masked
     values stay masked, and those missing from the model keep theirs).
@@ -382,14 +386,13 @@ def run_bootstrap(
     those of the best fit, not of the median of the posterior; and a
     local fitter keeps to the minimum of the fit.
 
-    The refits are the sub-fits of the bootstrap (see run_subfits): they
-    run at once on workers (see WorkerPool), or one after the other, and
-    the bootstrap can be stopped (it raises Stopped once the running
-    refits stop) and resumed from its log. The residuals of each refit
-    are drawn with a random stream of its own (of the seed of the
-    options, or else of the refits' fitter), and its fitter has a seed
-    of its own (of another stream of it): in any order, the refits refit
-    the same data alike.
+    The refits are the sub-fits of the bootstrap: they run at once on
+    workers (see WorkerPool), or one after the other, and the bootstrap
+    can be stopped (it raises Stopped once the running refits stop) and
+    resumed from its log. The residuals of each refit are drawn with a
+    random stream of its own (of the seed of the options, or else of the
+    refits' fitter), and its fitter has a seed of its own (of another
+    stream of it): in any order, the refits refit the same data alike.
 
     Parameters
     ----------
@@ -427,6 +430,13 @@ def run_bootstrap(
         cannot be redrawn by its scheme (see BootstrapScheme.resample).
     Stopped
         If it was asked to stop (see control).
+
+    References
+    ----------
+    Davison, A. C., & Hinkley, D. V. 1997, Bootstrap Methods and their
+        Application (residual and parametric bootstraps)
+    Efron, B., & Tibshirani, R. J. 1993, An Introduction to the
+        Bootstrap
     """
     options.check(objective.likelihoods(), params)
     refitter = (options.fitter() or fitter).without_uncertainty()
@@ -489,13 +499,13 @@ def run_bootstrap(
         refit = f"bootstrap refit {k + 1}/{options.nsamples()}" + (
             " (from the log)" if logged else "")
         if 'error' in outcome:
-            _log.warning(f"{refit} failed: {outcome['error']}")
+            _log.warning("%s failed: %s", refit, outcome['error'])
         elif outcome['success']:
-            _log.info(f"{refit}: chi2 {outcome['chi2']:.6g}")
+            _log.info("%s: chi2 %.6g", refit, outcome['chi2'])
         else:
             _log.warning(
-                f"{refit}: chi2 {outcome['chi2']:.6g}, kept, but the fitter "
-                f"did not converge: {outcome['message']}")
+                "%s: chi2 %.6g, kept, but the fitter did not converge: %s",
+                refit, outcome['chi2'], outcome['message'])
     outcomes = run_subfits(
         objective, _refit, make, options.nsamples(), pool, control, log,
         report)
@@ -548,7 +558,9 @@ def _refit(
         with objective.with_datasets(refit.datasets) as refit_objective:
             result = refit.fitter.fit(
                 refit_objective, refit.params, control=control)
-    except (ParamEvaluationError, RuntimeError) as e:
+    # EvaluationError (the parameters fail at the start) is one, and so
+    # is a fitter that finds no point with a finite chi-square
+    except RuntimeError as e:
         if control.stopped():
             raise Stopped("the bootstrap was asked to stop") from e
         return dict(error=str(e))

@@ -15,7 +15,8 @@ from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Covariance, Posterior
 from gbkfit.objective import Objective
 from gbkfit.params import (
-    ModelEvaluationError, ParamEvaluationError, ParamKind)
+    EvaluationError, ModelEvaluationError, ParamEvaluationError, ParamKind,
+    ParamValues)
 
 
 __all__ = [
@@ -52,7 +53,7 @@ class UncertaintyOptions(Serializable):
         constrain those directions, which are listed instead of given
         errors of numerical noise. By default, 10 times the precision of
         the models to the power 2/3, the relative error of the central
-        differences (2.4e-4 for float32 models, 5e-10 for float64).
+        differences (2.4e-4 for float32 models, 4e-10 for float64).
 
     Raises
     ------
@@ -134,6 +135,10 @@ def finite_difference_steps(
     -------
     np.ndarray
         The steps.
+
+    References
+    ----------
+    Press, W. H., et al. 2007, Numerical Recipes, 3rd ed., sec. 5.7
     """
     return relative * np.maximum(np.abs(x), scales)
 
@@ -204,8 +209,8 @@ def jacobian(
         else:
             differences.append((None, down, h))
     points = [p for a, b, _ in differences for p in (a, b) if p is not None]
-    needs_f0 = f0 is None \
-        and any(a is None or b is None for a, b, _ in differences)
+    needs_f0 = f0 is None and any(
+        a is None or b is None for a, b, _ in differences)
     values = iter(func_batch(np.array(([x] if needs_f0 else []) + points)))
     if needs_f0:
         f0 = next(values)
@@ -213,7 +218,10 @@ def jacobian(
     for a, b, d in differences:
         fa = f0 if a is None else next(values)
         fb = f0 if b is None else next(values)
-        columns.append((fa - fb) / d)
+        # Of a point the function cannot take, not finite (inf - inf):
+        # taken on the other side below
+        with np.errstate(invalid='ignore'):
+            columns.append((fa - fb) / d)
         sides.append((fa, fb))
     bad = [i for i, column in enumerate(columns)
            if not np.all(np.isfinite(column))]
@@ -270,9 +278,9 @@ def _other_sides(
             raise failure(i)
         plans.append((i, point, sign, d, None))
     points = [point for _, point, _, _, f in plans if f is None]
-    values = iter(func_batch(np.array(
-        ([x] if f0 is None else []) + points))) \
-        if f0 is None or points else iter(())
+    values = (
+        iter(func_batch(np.array(([x] if f0 is None else []) + points)))
+        if f0 is None or points else iter(()))
     if f0 is None:
         f0 = next(values)
     for i, _, sign, h, f in plans:
@@ -359,9 +367,8 @@ def covariance(
 
     The errors of a fitted noise (its scale and jitter, nuisances;
     see LikelihoodGauss) are approximate: J^T J of its noise residual is
-    not the information of the noise, and makes them larger (by some
-    30-40% in the audit of 2026-10-26). The errors of the other elements
-    do not depend on them.
+    not the information of the noise, and makes them larger. The errors
+    of the other elements do not depend on them.
 
     Parameters
     ----------
@@ -390,25 +397,37 @@ def covariance(
 
     Raises
     ------
-    ParamEvaluationError
-        If the parameters cannot be evaluated at a step (e.g. out of
-        their valid range).
+    EvaluationError
+        If the parameters, the model, a solve or the priors on several
+        parameters fail on both sides of the solution along a free
+        value (see jacobian).
     Stopped
         If the fit was asked to stop (see FitProblem.map_objective).
+
+    References
+    ----------
+    Press, W. H., et al. 2007, Numerical Recipes, 3rd ed. (the
+        covariance of nonlinear least squares, by SVD)
     """
     params = problem.params()
     nevals = 0
+    size: int | None = None
 
-    # With those of the priors: the covariance of the posterior; on the
-    # pool of the problem, if any
+    # With those of the priors: the covariance of the posterior.
+    # Infinities where a step fails: jacobian takes the other side there
     def residuals(points: np.ndarray) -> list[np.ndarray]:
-        nonlocal nevals
+        nonlocal nevals, size
         nevals += len(points)
-        evaluated = problem.map_objective(
-            Objective.residuals, [params.evaluate(p) for p in points])
+        batch = _residuals_or_failures(problem, points)
+        if size is None:
+            size = next((
+                r.size for r in batch if not isinstance(r, EvaluationError)),
+                None)
+        if size is None:
+            raise batch[0]
         return [
-            np.concatenate([r, problem.prior_residuals(p)])
-            for p, r in zip(points, evaluated)]
+            np.full(size, np.inf) if isinstance(r, EvaluationError) else r
+            for r in batch]
 
     steps = finite_difference_steps(
         x, scales, problem.precision() ** (1 / 3))
@@ -440,10 +459,17 @@ def covariance(
     # samples, and have NaN errors)
     element_names = list(params.element_values(params.evaluate(x)))
     valued = np.isfinite(sample_values(problem, x, derived))
-    jac_elements = jacobian(
-        lambda points: [
-            sample_values(problem, p, derived)[valued] for p in points],
-        x, steps, lower, upper)
+
+    def element_values(points: np.ndarray) -> list[np.ndarray]:
+        rows = []
+        for point in points:
+            try:
+                rows.append(sample_values(problem, point, derived)[valued])
+            except ParamEvaluationError:
+                rows.append(np.full(np.count_nonzero(valued), np.inf))
+        return rows
+
+    jac_elements = jacobian(element_values, x, steps, lower, upper)
     element_std = np.full(valued.size, np.nan)
     element_std[valued] = np.where(
         _along(jac_elements / norms, vt[~keep]), np.inf,
@@ -463,6 +489,53 @@ def covariance(
             name for name, xi, lo, hi, h in zip(names, x, lower, upper, steps)
             if xi - lo < h or hi - xi < h),
         scaled=bool(scaled)), nevals
+
+
+def _residuals_or_failures(
+        problem: FitProblem, points: np.ndarray
+) -> list[np.ndarray | EvaluationError]:
+    """
+    Return the residuals at each point (one per row), with those of the
+    priors that have them (see FitProblem.prior_residuals), or the
+    failure of the parameters, the model, a solve or the priors on
+    several parameters there; on the pool of the problem, if any. The
+    problem does not count them.
+    """
+    params = problem.params()
+    values: list[ParamValues | EvaluationError] = []
+    for point in points:
+        try:
+            values.append(params.evaluate(point))
+        except ParamEvaluationError as e:
+            values.append(e)
+    evaluated = problem.map_objective(_residuals, [
+        value for value in values if not isinstance(value, EvaluationError)])
+    batch: list[np.ndarray | EvaluationError] = []
+    for point, value in zip(points, values):
+        result = (
+            value if isinstance(value, EvaluationError) else next(evaluated))
+        if not isinstance(result, EvaluationError):
+            try:
+                result = np.concatenate(
+                    [result, problem.prior_residuals(point)])
+            except ParamEvaluationError as e:
+                result = e
+        batch.append(result)
+    return batch
+
+
+def _residuals(
+        objective: Objective, values: ParamValues
+) -> np.ndarray | ModelEvaluationError:
+    """
+    Return the residuals of an objective at the values of the
+    parameters, or the failure of its model or a solve there, which a
+    point of a batch must not raise for the others.
+    """
+    try:
+        return objective.residuals(values)
+    except ModelEvaluationError as e:
+        return e
 
 
 def _along(gradients: np.ndarray, directions: np.ndarray) -> np.ndarray:
@@ -510,6 +583,11 @@ def laplace_posterior(
     -------
     Posterior
         The samples (approximate).
+
+    References
+    ----------
+    MacKay, D. J. C. 2003, Information Theory, Inference, and Learning
+        Algorithms (Laplace's method)
     """
     params = problem.params()
     free = rng.multivariate_normal(

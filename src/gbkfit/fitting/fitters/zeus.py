@@ -2,10 +2,7 @@
 The zeus ensemble slice sampler.
 """
 
-import contextlib
-import random
 import typing
-from collections.abc import Generator
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
@@ -14,10 +11,11 @@ from pydantic import PositiveInt
 
 from gbkfit.config import (
     Choices, FinitePositive, Seed, check_options, config_path)
-from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
+from gbkfit.fitting.base import FitRun
 from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
-from gbkfit.fitting.fitters._detail import FitterWalkers, start_walkers
+from gbkfit.fitting.fitters._detail import (
+    FitterWalkers, library_seed, seeded_globals, start_walkers)
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 
@@ -40,22 +38,6 @@ class FitParamZeus(FitParamWalkers):
     """
 
 
-@contextlib.contextmanager
-def _seeded_globals(seed: int) -> Generator[None]:
-    """
-    Seed the global random numbers of NumPy and of the module random,
-    which zeus draws, and restore their states afterwards.
-    """
-    numpy_state, random_state = np.random.get_state(), random.getstate()
-    np.random.seed(seed)
-    random.seed(seed)
-    try:
-        yield
-    finally:
-        np.random.set_state(numpy_state)
-        random.setstate(random_state)
-
-
 class FitterZeus(FitterWalkers):
     """
     MCMC sampling with zeus (Karamanis & Beutler 2021; Karamanis,
@@ -64,7 +46,7 @@ class FitterZeus(FitterWalkers):
     sampling along it, whose scale zeus tunes as it runs: there is no
     step size to choose, and every step moves, at a few evaluations of
     each walker. It gives the posterior (the chain after the burn-in);
-    its best solution is the point with the highest likelihood it
+    its best solution is the point with the lowest chi-square it
     evaluated.
 
     The free elements take a prior, and optionally where the walkers
@@ -107,8 +89,17 @@ class FitterZeus(FitterWalkers):
     ValueError
         If nwalkers is not even and positive, nsteps or thin is not
         positive, burnin is not in [0, nsteps), thin keeps no step after
-        the burn-in, the moves are 'global' without a burn-in, or width
-        is not finite and positive.
+        the burn-in, the moves are 'global' without a burn-in, width is
+        not finite and positive, or (when it runs) the walkers are fewer
+        than twice the free elements, or cannot start where the
+        posterior density is positive.
+
+    References
+    ----------
+    Karamanis, M., & Beutler, F. 2021, Stat. Comput., 31, 61 (ensemble
+        slice sampling)
+    Karamanis, M., Beutler, F., & Peacock, J. A. 2021, MNRAS, 508, 3589
+        (zeus)
     """
 
     config_titles = dict(light_mode='Light mode')
@@ -189,17 +180,18 @@ class FitterZeus(FitterWalkers):
         # Each step of the chain goes to the log of the fit as it runs,
         # and counts in its progress (the steps of every stage); a fit
         # asked to stop keeps the chain so far (half of it burn-in, if
-        # shorter than the burn-in). The chain is that of the last
-        # stage.
+        # shorter than the burn-in)
         stopped = False
         nsteps = ncall = 0
+        samplers = []
         problem.set_done(0, self._nsteps, 'steps')
-        with _seeded_globals(int(rng.integers(2 ** 31))):
+        with seeded_globals(library_seed(rng)):
             for move, steps in self._stages():
                 sampler = zeus.EnsembleSampler(
                     nwalkers, ndim, problem.log_posterior_batch, moves=move,
                     vectorize=True, light_mode=self._light_mode,
                     verbose=False)
+                samplers.append(sampler)
                 try:
                     for x, z, _ in sampler.sample(
                             coords, log_prob0=log_prob, iterations=steps,
@@ -215,13 +207,16 @@ class FitterZeus(FitterWalkers):
                     break
                 coords = sampler.get_last_sample()
                 log_prob = sampler.get_last_log_prob()
+        # The chain is that of the last stage with steps (that of the
+        # burn-in, if stopped before the first step of the global move)
+        sampler = next((s for s in reversed(samplers) if s.iteration), None)
+        if sampler is None:
+            raise Stopped("zeus was stopped before its first steps")
         # A fit stopped within the burn-in keeps half of its chain
         burnin = self._burnin_steps()
         burnin = burnin if burnin < nsteps else nsteps // 2
-        # The steps of the burn-in in the chain of the last stage
+        # The steps of the burn-in in the chain of that stage
         discard = max(0, burnin - (nsteps - sampler.iteration))
-        if sampler.iteration - discard < 1:
-            raise Stopped("zeus was stopped before its first steps")
         samples = sampler.get_chain(
             flat=True, discard=discard, thin=self._thin)
         tau = zeus.AutoCorrTime(sampler.get_chain(discard=discard))

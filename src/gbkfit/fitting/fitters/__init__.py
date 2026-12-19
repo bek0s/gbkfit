@@ -20,8 +20,6 @@ from .ultranest import FitterUltraNest
 from .zeus import FitterZeus
 
 
-# The fitters (those that need optional packages too: see their
-# requires)
 fitter_parser.register([
     FitterCMAES,
     FitterDNest4,

@@ -16,12 +16,6 @@ if TYPE_CHECKING:
     from gbkfit.parallel import WorkerPool
 
 
-__all__ = [
-    'Outcome',
-    'run_subfits'
-]
-
-
 # The outcome of a sub-fit: a dictionary of JSON values (see SubFitLog)
 Outcome: TypeAlias = dict[str, Any]
 

@@ -9,17 +9,17 @@ from collections.abc import Sequence
 from typing import Annotated, Any, NamedTuple
 
 import numpy as np
-from pydantic import PositiveInt
 import scipy.stats
 from annotated_types import Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options, config_path
+from gbkfit.control import StopControl
 from gbkfit.fitting._subfits import Outcome, run_subfits
 from gbkfit.fitting.base import (
     Bounds, FitRun, Fitter, FitterInfo, fitter_parser)
-from gbkfit.control import StopControl
-from gbkfit.fitting.fitparams import (
-    FitParam, FitParamBounded, FitParamClass)
+from gbkfit.fitting.fitparams import FitParam, FitParamBounded, FitParamClass
+from gbkfit.fitting.fitters._detail import library_seed
 from gbkfit.fitting.problem import FitCounts, FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 from gbkfit.objective import Objective
@@ -47,12 +47,12 @@ class FitterMultiStart(Fitter):
     between them. Each start runs the optimizer with these options, at
     another initial value (see FitParamBounded.with_value).
 
-    The starts are the sub-fits of the fit (see run_subfits), each with
-    a fit problem and a random stream of its own: they run at once on
-    the workers of the fit, if any (see Fitter.fit), or one after the
-    other, and a fit that resumes takes those that finished from its
-    log. The fit counts their model evaluations, and its raw results are
-    the outcomes of the starts.
+    The starts are the sub-fits of the fit, each with a fit problem and
+    a random stream of its own: they run at once on the workers of the
+    fit, if any (see Fitter.fit), or one after the other, and a fit that
+    resumes takes those that finished from its log. The fit counts their
+    model evaluations, and its raw results are the outcomes of the
+    starts.
 
     Parameters
     ----------
@@ -79,8 +79,11 @@ class FitterMultiStart(Fitter):
     ------
     ValueError
         If the local fitter is not an optimizer, a number is not
-        positive, or the merit and the uncertainty do not go together
-        (see Fitter).
+        positive, the merit and the uncertainty do not go together
+        (see Fitter), or a free element has no min or max (when it
+        runs).
+    RuntimeError
+        If every start fails (when it runs).
     """
 
     info = FitterInfo('multistart')
@@ -157,7 +160,7 @@ class FitterMultiStart(Fitter):
         starts = [np.array([p.value() for p in params])]
         if self._nstarts > 1:
             sobol = scipy.stats.qmc.Sobol(
-                problem.ndim(), seed=int(rng.integers(2 ** 31)))
+                problem.ndim(), rng=library_seed(rng))
             # Sobol points are balanced in powers of 2; drawing a few
             # more and keeping the first is fine
             nsobol = 2 ** math.ceil(math.log2(self._nstarts - 1))
@@ -259,10 +262,11 @@ def _run_start(
             cost=float(problem.cost(x)), success=bool(run.success),
             message=str(run.message))
     except (RuntimeError, ValueError) as e:
-        # A start whose parameters cannot be evaluated,
-        # see EvaluationError, or whose fitter fails, e.g. CMA-ES
-        # without a point of a finite chi2: a failed start, not a failed
-        # fit
+        # A failed start, not a failed fit: one whose parameters cannot
+        # be evaluated (see EvaluationError), or whose fitter fails
+        # (e.g. CMA-ES without a point of a finite chi2, or a
+        # ValueError of scipy's least_squares at a start whose
+        # residuals are not finite)
         outcome = dict(error=str(e))
     finally:
         problem.close()

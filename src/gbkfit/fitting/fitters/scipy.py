@@ -6,9 +6,9 @@ import typing
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
-from pydantic import PositiveInt
 import scipy.optimize
 from annotated_types import Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
@@ -38,42 +38,6 @@ _Loss: TypeAlias = Annotated[
     Literal['linear', 'soft_l1', 'huber', 'cauchy', 'arctan'], Choices(
         linear='Linear (least squares)', soft_l1='Soft L1', huber='Huber',
         cauchy='Cauchy', arctan='Arctangent')]
-
-
-class _BoundsTransform:
-    """
-    The map from unbounded internal values to bounded ones (as MINUIT
-    and lmfit do), for the 'lm' method, which takes no bounds:
-    x = lo + (sin(p) + 1) (hi - lo) / 2 with both bounds, and
-    x = lo - 1 + sqrt(p^2 + 1) (or hi + 1 - sqrt(p^2 + 1)) with one.
-    """
-
-    def __init__(self, lower: np.ndarray, upper: np.ndarray):
-        self._lower = lower
-        self._upper = upper
-        self._both = np.isfinite(lower) & np.isfinite(upper)
-        self._low = np.isfinite(lower) & ~self._both
-        self._high = np.isfinite(upper) & ~self._both
-
-    def to_bounded(self, p: np.ndarray) -> np.ndarray:
-        """Return the bounded values of internal ones."""
-        lo, hi = self._lower, self._upper
-        x = p.copy()
-        x[self._both] = (lo + (np.sin(p) + 1) * (hi - lo) / 2)[self._both]
-        x[self._low] = (lo - 1 + np.sqrt(p * p + 1))[self._low]
-        x[self._high] = (hi + 1 - np.sqrt(p * p + 1))[self._high]
-        return x
-
-    def to_internal(self, x: np.ndarray) -> np.ndarray:
-        """Return the internal values of bounded ones."""
-        lo, hi = self._lower, self._upper
-        with np.errstate(invalid='ignore', divide='ignore'):
-            p = x.copy()
-            p[self._both] = np.arcsin(
-                np.clip(2 * (x - lo) / (hi - lo) - 1, -1, 1))[self._both]
-            p[self._low] = np.sqrt((x - lo + 1) ** 2 - 1)[self._low]
-            p[self._high] = np.sqrt((hi - x + 1) ** 2 - 1)[self._high]
-        return p
 
 
 class FitterScipyLeastSquares(Fitter):
@@ -114,8 +78,7 @@ class FitterScipyLeastSquares(Fitter):
         The relative step of the finite differences (by default, the
         square root, or the cube root for '3-point', of the precision of
         the models). GBKFIT computes the Jacobian: scipy's steps fall
-        back to a step for float64 models at 0
-        (see LeastSquaresFunctions).
+        back to a step for float64 models at 0.
     seed : int, optional
         The seed of the Laplace samples.
     uncertainty : UncertaintyOptions, optional
@@ -125,6 +88,15 @@ class FitterScipyLeastSquares(Fitter):
     ------
     ValueError
         If a number is not positive, or 'lm' is given a robust loss.
+
+    References
+    ----------
+    Branch, M. A., Coleman, T. F., & Li, Y. 1999, SIAM J. Sci. Comput.,
+        21, 1 (trust region reflective)
+    More, J. J. 1978, Lecture Notes in Math., 630, 105
+        (Levenberg-Marquardt)
+    Voglis, C., & Lagaris, I. E. 2004, WSEAS Int. Conf. on Applied
+        Mathematics (dogbox)
     """
 
     info = FitterInfo(
@@ -203,8 +175,8 @@ class FitterScipyLeastSquares(Fitter):
         params = typing.cast(list[FitParamBounded], fit_params)
         x0 = np.array([p.value() for p in params])
         lower, upper, scales = Bounds.of(params)
-        scheme: Literal['forward', 'central'] = \
-            'central' if self._jac == '3-point' else 'forward'
+        scheme: Literal['forward', 'central'] = (
+            'central' if self._jac == '3-point' else 'forward')
         step = self._step or relative_step(problem.precision(), scheme)
         options: dict[str, Any] = dict(
             method=self._method, x_scale=self._x_scale, loss=self._loss,
@@ -220,12 +192,12 @@ class FitterScipyLeastSquares(Fitter):
             # 'lm' takes no bounds: it works on unbounded internal
             # values
             transform = _BoundsTransform(lower, upper)
-            ones = np.ones_like(x0)
+            unbounded = np.full_like(x0, np.inf)
             functions = LeastSquaresFunctions(
                 lambda ps: problem.residuals_batch(
                     [transform.to_bounded(p) for p in ps]),
-                -np.inf * ones, np.inf * ones, ones, scheme, step,
-                takes_bad_points=False)
+                -unbounded, unbounded, transform.internal_scales(scales),
+                scheme, step, takes_bad_points=False)
             result = scipy.optimize.least_squares(
                 functions.residuals, transform.to_internal(x0),
                 jac=functions.jacobian, **options)
@@ -241,3 +213,47 @@ class FitterScipyLeastSquares(Fitter):
             solutions=[x], success=bool(result.success),
             message=str(result.message),
             diagnostics=dict(status=int(result.status)), raw=result)
+
+
+class _BoundsTransform:
+    """
+    The map from unbounded internal values to bounded ones (as MINUIT
+    and lmfit do), for the 'lm' method, which takes no bounds:
+    x = lo + (sin(p) + 1) (hi - lo) / 2 with both bounds, and
+    x = lo - 1 + sqrt(p^2 + 1) (or hi + 1 - sqrt(p^2 + 1)) with one.
+    """
+
+    def __init__(self, lower: np.ndarray, upper: np.ndarray):
+        self._lower = lower
+        self._upper = upper
+        self._both = np.isfinite(lower) & np.isfinite(upper)
+        self._low = np.isfinite(lower) & ~self._both
+        self._high = np.isfinite(upper) & ~self._both
+
+    def to_bounded(self, p: np.ndarray) -> np.ndarray:
+        """Return the bounded values of internal ones."""
+        lo, hi = self._lower, self._upper
+        x = p.copy()
+        x[self._both] = (lo + (np.sin(p) + 1) * (hi - lo) / 2)[self._both]
+        x[self._low] = (lo - 1 + np.sqrt(p * p + 1))[self._low]
+        x[self._high] = (hi + 1 - np.sqrt(p * p + 1))[self._high]
+        return x
+
+    def to_internal(self, x: np.ndarray) -> np.ndarray:
+        """Return the internal values of bounded ones."""
+        lo, hi = self._lower, self._upper
+        with np.errstate(invalid='ignore', divide='ignore'):
+            p = x.copy()
+            p[self._both] = np.arcsin(
+                np.clip(2 * (x - lo) / (hi - lo) - 1, -1, 1))[self._both]
+            p[self._low] = np.sqrt((x - lo + 1) ** 2 - 1)[self._low]
+            p[self._high] = np.sqrt((hi - x + 1) ** 2 - 1)[self._high]
+        return p
+
+    def internal_scales(self, scales: np.ndarray) -> np.ndarray:
+        """
+        Return the typical scales of the internal values of values of
+        these scales: theirs, but 1 for values with both bounds (whose
+        internal values are angles).
+        """
+        return np.where(self._both, 1.0, scales)

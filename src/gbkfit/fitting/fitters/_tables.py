@@ -12,13 +12,6 @@ import numpy as np
 from gbkfit.params import ParamSpace, param_tables
 
 
-__all__ = [
-    'TableLayout',
-    'VariedTable',
-    'table_layout'
-]
-
-
 @dataclasses.dataclass(frozen=True)
 class VariedTable:
     """
@@ -146,7 +139,7 @@ def table_layout(
             and tuple(c for c in columns if cells[c][i] in index) == free]
         if not varied or not free:
             continue
-        name = next(iter(columns.values()))[:-len(next(iter(columns))) - 1]
+        name = _table_name(columns)
         named.add(name)
         least = min_rows.get(name, 0)
         if least > size:
@@ -173,3 +166,13 @@ def table_layout(
     fixed = np.array(
         [i for i in range(len(names)) if i not in in_tables], dtype=int)
     return TableLayout(len(names), fixed, tuple(tables))
+
+
+def _table_name(columns: Mapping[str, str]) -> str:
+    """
+    Return the name of a table, of the names of the parameters of its
+    columns (by column name): that of a parameter without its column
+    (e.g. 'rpt2' of 'rpt2_r').
+    """
+    column, name = next(iter(columns.items()))
+    return name.removesuffix(f'_{column}')

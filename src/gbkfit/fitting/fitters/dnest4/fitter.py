@@ -6,6 +6,7 @@ rows of tables of parameters.
 import math
 import tempfile
 import time
+import typing
 from collections.abc import Mapping
 from typing import Annotated, Any
 
@@ -14,9 +15,11 @@ from annotated_types import Ge, Gt
 from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options, config_path
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.control import Stopped
+from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitparams import FitParam, FitParamPrior
+from gbkfit.fitting.fitters._detail import (
+    LOWEST_LOG_LIKELIHOOD, library_seed)
 from gbkfit.fitting.fitters._tables import TableLayout, table_layout
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Evidence
@@ -30,10 +33,6 @@ __all__ = [
     'FitterDNest4'
 ]
 
-
-# The log-likelihood that DNest4 gets for points that cannot be
-# evaluated: finite, as DNest4 sums and compares them
-_IMPOSSIBLE = -1e300
 
 # The least time between two reports of the progress (s)
 _PROGRESS_INTERVAL = 10.0
@@ -66,7 +65,7 @@ class FitterDNest4(Fitter):
     'rows': the probability of each number of rows used, from none to
     all), and the evidence (without priors on several parameters; with
     them, it is not given). Its best solution is the point with the
-    highest likelihood it evaluated. It reports how far it is in saves
+    lowest chi-square it evaluated. It reports how far it is in saves
     (e.g. 300 of 4000; see FitProgress.done).
 
     Parameters
@@ -82,7 +81,7 @@ class FitterDNest4(Fitter):
         The steps between two updates of the levels.
     max_levels : int, optional
         The number of levels; 0 (by default): as many as the evidence
-        needs (more with negative numbers: see DNest4).
+        needs.
     backtracking : float, optional
         How far the particles go back down the levels (lambda in Brewer
         et al. 2011).
@@ -108,8 +107,17 @@ class FitterDNest4(Fitter):
     ------
     ValueError
         If a number of particles, steps, saves or new_level_interval is
-        not positive, backtracking is not positive, beta is negative, or
-        a value of min_rows is negative.
+        not positive, backtracking is not positive, max_levels or beta
+        is negative, a value of min_rows is negative, or (when it runs)
+        min_rows names a table whose rows cannot vary, or asks for more
+        rows than a table has.
+
+    References
+    ----------
+    Brewer, B. J., Partay, L. B., & Csanyi, G. 2011, Stat. Comput.,
+        21, 649 (diffusive nested sampling)
+    Brewer, B. J., & Foreman-Mackey, D. 2018, J. Stat. Softw., 86, 7
+        (DNest4)
     """
 
     info = FitterInfo(
@@ -189,9 +197,10 @@ class FitterDNest4(Fitter):
             fit_params: list[FitParam],
             rng: np.random.Generator
     ) -> FitRun:
+        params = typing.cast(list[FitParamPrior], fit_params)
         layout = table_layout(
             problem.params(), problem.names(),
-            [float(p.prior().ppf(0.5)) for p in fit_params], self._min_rows)
+            [float(p.prior().ppf(0.5)) for p in params], self._min_rows)
         unused_values = layout.unused_values()
         stopped = False
         with tempfile.TemporaryDirectory(prefix='gbkfit-dnest4-') as path:
@@ -210,7 +219,9 @@ class FitterDNest4(Fitter):
                 unused = layout.unused([len(r) for r in rows])
                 x[unused] = unused_values[unused]
                 value = problem.nested_log_likelihood(x)
-                return value if math.isfinite(value) else _IMPOSSIBLE
+                # DNest4 takes only finite values
+                return (value if math.isfinite(value)
+                        else LOWEST_LOG_LIKELIHOOD)
 
             try:
                 _dnest4.run(
@@ -222,7 +233,7 @@ class FitterDNest4(Fitter):
                     thread_steps=self._thread_steps,
                     max_levels=self._max_levels, lambda_=self._backtracking,
                     beta=self._beta, max_saves=self._max_saves,
-                    seed=int(rng.integers(2 ** 31)),
+                    seed=library_seed(rng),
                     sample_file=files.sample(),
                     sample_info_file=files.sample_info(),
                     levels_file=files.levels())
@@ -240,8 +251,9 @@ class FitterDNest4(Fitter):
         evidence = None
         if not problem.has_joint_priors():
             evidence = Evidence(post.log_z, post.log_z_error)
-        message = f'stopped after {nsaves} of {self._max_saves} saves' \
-            if stopped else f'ran {nsaves} saves'
+        message = (
+            f'stopped after {nsaves} of {self._max_saves} saves' if stopped
+            else f'ran {nsaves} saves')
         return FitRun(
             solutions=[best[0]],
             success=not stopped,

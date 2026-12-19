@@ -185,14 +185,13 @@ class EvaluationLog:
                 self._next += 1
                 return Merits(*row[-_NNUMBERS:].tolist())
             _log.warning(
-                f"{self._filename}: the fit asked for another point than "
-                f"the log at evaluation {self._next + 1} (of "
-                f"{len(self._rows)} logged): it goes on from there without "
-                f"the log")
+                "%s: the fit asked for another point than the log at "
+                "evaluation %d (of %d logged): it goes on from there without "
+                "the log", self._filename, self._next + 1, len(self._rows))
         else:
             _log.info(
-                f"{self._filename}: {self._next} evaluations replayed; the "
-                f"fit goes on")
+                "%s: %d evaluations replayed; the fit goes on",
+                self._filename, self._next)
         self._end_replay()
         return None
 
@@ -392,6 +391,99 @@ def fingerprint(datasets: Sequence[Dataset]) -> str:
     return digest.hexdigest()
 
 
+class SubFitLog:
+    """
+    A file of the outcomes of the sub-fits of a fit (e.g. the refits of
+    a bootstrap, or the starts of multistart), each written as its
+    sub-fit finishes: a fit that resumes from it takes them as they are,
+    and runs only the others. Writes can come from several threads.
+
+    The file: a line of JSON naming the format, then one per outcome,
+    {index, outcome}. A line cut short (a fit killed while writing it)
+    is ignored.
+
+    Parameters
+    ----------
+    filename : str
+        The file, written anew (on the first outcome; see resume).
+    """
+
+    def __init__(self, filename: str):
+        self._filename = filename
+        self._outcomes: dict[int, dict[str, Any]] = {}
+        self._file: TextIO | None = None
+        self._lock = threading.Lock()
+        # Whether the file is that of a log it resumes, appended to
+        self._resumed = False
+
+    @classmethod
+    def resume(cls, filename: str) -> SubFitLog:
+        """
+        Return the log of a fit to resume: its outcomes (none if the
+        file does not exist or is empty, e.g. of a fit killed before its
+        first outcome), to which the new ones are appended.
+
+        Raises
+        ------
+        ValueError
+            If the file is not a log of sub-fits (of this version).
+        """
+        log = cls(filename)
+        if os.path.exists(filename) and os.path.getsize(filename) > 0:
+            log._outcomes = _read_subfits(filename)
+            log._resumed = True
+        return log
+
+    def filename(self) -> str:
+        """Return the file of the log."""
+        return self._filename
+
+    def outcomes(self) -> dict[int, dict[str, Any]]:
+        """Return the outcomes, by the index of their sub-fit."""
+        return dict(self._outcomes)
+
+    def append(self, index: int, outcome: Mapping[str, Any]) -> None:
+        """
+        Write the outcome of a sub-fit (a dictionary of JSON values).
+        """
+        with self._lock:
+            if self._file is None:
+                self._file = self._open()
+            self._outcomes[index] = dict(outcome)
+            self._write(index, outcome)
+            self._file.flush()
+
+    def close(self) -> None:
+        """Close the file."""
+        with self._lock:
+            if self._file is not None:
+                self._file.close()
+            self._file = None
+
+    def _open(self) -> TextIO:
+        """
+        Open the file: that of the log it resumes, to append to (after
+        a line cut short, on a line of its own; its outcomes are never
+        rewritten, which a fit killed meanwhile would lose), or anew.
+        """
+        if not self._resumed:
+            file = open(self._filename, 'w', encoding='utf-8')
+            file.write(json.dumps(_SUBFITS_HEADER) + '\n')
+            return file
+        with open(self._filename, 'rb') as file:
+            file.seek(-1, os.SEEK_END)
+            ends_line = file.read(1) == b'\n'
+        file = open(self._filename, 'a', encoding='utf-8')
+        if not ends_line:
+            file.write('\n')
+        return file
+
+    def _write(self, index: int, outcome: Mapping[str, Any]) -> None:
+        """Write a line of an outcome."""
+        assert self._file is not None
+        self._file.write(json.dumps(dict(index=index, outcome=outcome)) + '\n')
+
+
 def _read(
         filename: str,
         chain: bool,
@@ -417,90 +509,15 @@ def _read(
             raise ValueError(f"{filename} is not a log of {kind}")
         size = file.tell()
         nfree = len(header['names'])
-        width = header['nwalkers'] * (nfree + 1) if chain \
-            else nfree + _NNUMBERS
+        width = (
+            header['nwalkers'] * (nfree + 1) if chain else nfree + _NNUMBERS)
         offset = size + start * width * 8
-        count = max(0, os.fstat(file.fileno()).st_size - offset) \
-            // (width * 8) * width
+        count = (
+            max(0, os.fstat(file.fileno()).st_size - offset)
+            // (width * 8) * width)
         file.seek(offset)
         values = np.fromfile(file, dtype=np.float64, count=count)
     return header, values.reshape(-1, width), size
-
-
-class SubFitLog:
-    """
-    A file of the outcomes of the sub-fits of a fit (e.g. the refits of
-    a bootstrap, or the starts of multistart; see run_subfits), each
-    written as its sub-fit finishes: a fit that resumes from it takes
-    them as they are, and runs only the others. Writes can come from
-    several threads.
-
-    The file: a line of JSON naming the format, then one per outcome,
-    {index, outcome}. A line cut short (a fit killed while writing it)
-    is ignored.
-
-    Parameters
-    ----------
-    filename : str
-        The file, written anew (on the first outcome).
-    """
-
-    def __init__(self, filename: str):
-        self._filename = filename
-        self._outcomes: dict[int, dict[str, Any]] = {}
-        self._file: TextIO | None = None
-        self._lock = threading.Lock()
-
-    @classmethod
-    def resume(cls, filename: str) -> SubFitLog:
-        """
-        Return the log of a fit to resume: its outcomes (none if the
-        file does not exist), to which the new ones are added.
-
-        Raises
-        ------
-        ValueError
-            If the file is not a log of sub-fits (of this version).
-        """
-        log = cls(filename)
-        if os.path.exists(filename):
-            log._outcomes = _read_subfits(filename)
-        return log
-
-    def filename(self) -> str:
-        """Return the file of the log."""
-        return self._filename
-
-    def outcomes(self) -> dict[int, dict[str, Any]]:
-        """Return the outcomes, by the index of their sub-fit."""
-        return dict(self._outcomes)
-
-    def append(self, index: int, outcome: Mapping[str, Any]) -> None:
-        """
-        Write the outcome of a sub-fit (a dictionary of JSON values).
-        """
-        with self._lock:
-            if self._file is None:
-                # Anew, with the outcomes of the log it resumes
-                self._file = open(self._filename, 'w', encoding='utf-8')
-                self._file.write(json.dumps(_SUBFITS_HEADER) + '\n')
-                for i, previous in self._outcomes.items():
-                    self._write(i, previous)
-            self._outcomes[index] = dict(outcome)
-            self._write(index, outcome)
-            self._file.flush()
-
-    def close(self) -> None:
-        """Close the file."""
-        with self._lock:
-            if self._file is not None:
-                self._file.close()
-            self._file = None
-
-    def _write(self, index: int, outcome: Mapping[str, Any]) -> None:
-        """Write a line of an outcome."""
-        assert self._file is not None
-        self._file.write(json.dumps(dict(index=index, outcome=outcome)) + '\n')
 
 
 def _read_subfits(filename: str) -> dict[int, dict[str, Any]]:

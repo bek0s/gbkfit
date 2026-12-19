@@ -12,8 +12,8 @@ from annotated_types import Ge
 from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
 from gbkfit.control import Stopped
+from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
 from gbkfit.fitting.fitparams import FitParam
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
@@ -141,6 +141,11 @@ class FitterGrid(Fitter):
         at least 2, the merit and the uncertainty do not go together
         (see Fitter), or the grid has more than max_points points (when
         it runs).
+
+    References
+    ----------
+    Di Teodoro, E. M., & Fraternali, F. 2015, MNRAS, 451, 3021
+        (3D Barolo)
     """
 
     info = FitterInfo('grid', fit_param_class=FitParamGrid)
@@ -215,11 +220,14 @@ class FitterGrid(Fitter):
                 break
             problem.set_done(end, npoints, 'points')
         best = problem.best()
+        if best is None and stopped:
+            raise Stopped("the grid was stopped before a finite cost")
         if best is None:
             raise RuntimeError("the grid found no point with a finite cost")
         nevaluated = int(np.count_nonzero(~np.isnan(costs)))
-        message = f'stopped after {nevaluated} of {npoints} points' \
-            if stopped else f'evaluated the {npoints} points of the grid'
+        message = (
+            f'stopped after {nevaluated} of {npoints} points' if stopped
+            else f'evaluated the {npoints} points of the grid')
         return FitRun(
             solutions=[best[0]],
             success=not stopped,

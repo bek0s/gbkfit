@@ -8,6 +8,7 @@ anything: every one of them evaluates the models through the problem.
 
 import dataclasses
 from collections.abc import Callable
+from typing import TypeAlias
 
 
 __all__ = [
@@ -67,4 +68,4 @@ class FitProgress:
 
 
 # A function that receives the progress of a fit
-ProgressObserver = Callable[[FitProgress], None]
+ProgressObserver: TypeAlias = Callable[[FitProgress], None]

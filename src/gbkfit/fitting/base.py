@@ -21,7 +21,7 @@ from gbkfit.config import (
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import EvaluationLog
 from gbkfit.fitting.fitparams import FitParam, FitParamClass
-from gbkfit.fitting.problem import MERITS, FitProblem
+from gbkfit.fitting.problem import FitProblem, Merit
 from gbkfit.fitting.progress import ProgressObserver
 from gbkfit.fitting.result import (
     Evidence, FitResult, FitSolution, Posterior)
@@ -51,7 +51,7 @@ __all__ = [
 
 # The option of what an optimizer minimises (see MERITS)
 MeritChoice: TypeAlias = Annotated[
-    Literal[MERITS], Choices(chi2='Chi-square', aicp='AICp')]
+    Merit, Choices(chi2='Chi-square', aicp='AICp')]
 
 
 class FitterInfo(NamedTuple):
@@ -174,9 +174,9 @@ class Fitter(TypedSerializable, abc.ABC):
     seed : int
         The seed of the random numbers (of the fitter, if random, and of
         the Laplace samples).
-    uncertainty : UncertaintyOptions, optional
-        How to work out the uncertainty of the solutions (by default, of
-        merit 'aicp': none).
+    uncertainty : UncertaintyOptions or None
+        How to work out the uncertainty of the solutions; None for the
+        default (none of merit 'aicp'; see _fit_uncertainty).
     merit : {'chi2', 'aicp'}, optional
         What the fitter minimises: the chi-square (samplers and least
         squares, which take the likelihood or the residuals), or the
@@ -205,8 +205,8 @@ class Fitter(TypedSerializable, abc.ABC):
             merit: MeritChoice = 'chi2'
     ):
         check_options(Fitter.__init__, locals())
-        if merit == 'aicp' and uncertainty is not None \
-                and uncertainty.covariance():
+        if (merit == 'aicp' and uncertainty is not None
+                and uncertainty.covariance()):
             raise ValueError(
                 "the AICp is not a likelihood: the solutions of a fit of "
                 "merit 'aicp' have no covariance; give uncertainty "
@@ -382,8 +382,9 @@ class Fitter(TypedSerializable, abc.ABC):
             raise ValueError("no parameter is free")
         if pool is not None and pool.size() > 1 and not self.info.batches:
             _log.warning(
-                f"the fitter {self.type()} evaluates one point at a time: "
-                f"{pool.size() - 1} of its {pool.size()} workers will wait")
+                "the fitter %s evaluates one point at a time: %d of its %d "
+                "workers will wait", self.type(), pool.size() - 1,
+                pool.size())
         uncertainty = self._fit_uncertainty(objective.gives_residuals())
         problem = FitProblem(
             objective, params, [p.prior() for p in fit_params.values()],
@@ -400,8 +401,9 @@ class Fitter(TypedSerializable, abc.ABC):
         """
         Check that it can fit the parameters of the observations of a
         group under their likelihoods, as far as their descriptions tell
-        (without devices): the rules of the start of a fit (see fit),
-        which describe and load check too (see gbkfit.setup).
+        (without devices): the rules that a fit checks at its start
+        (see fit), which the setup checks too when it describes and
+        loads a fit (see gbkfit.setup).
 
         Parameters
         ----------
@@ -479,9 +481,10 @@ class Fitter(TypedSerializable, abc.ABC):
         fit rather than after it.
         """
         if self._uncertainty is None:
-            return UncertaintyOptions() \
-                if self._merit == 'chi2' and gives_residuals \
-                else _NO_UNCERTAINTY
+            return (
+                UncertaintyOptions()
+                if self._merit == 'chi2' and gives_residuals
+                else _NO_UNCERTAINTY)
         if self._uncertainty.covariance() and not gives_residuals:
             raise ValueError(
                 "a likelihood that is a function of the log-likelihood has "
@@ -521,8 +524,8 @@ class Fitter(TypedSerializable, abc.ABC):
         diagnostics['uncertainty_nevals'] = uncertainty_nevals
         diagnostics['nan_nevals'] = problem.nan_nevals()
         diagnostics['failed_nevals'] = problem.failed_nevals()
-        if run.evidence is not None \
-                and (profiled := _profiled(problem.objective())):
+        if (run.evidence is not None
+                and (profiled := _profiled(problem.objective()))):
             note = (
                 f"the evidence is not one: the likelihood takes the best "
                 f"values of the solved elements of {profiled} (likelihood "
@@ -625,11 +628,11 @@ class Fitter(TypedSerializable, abc.ABC):
         # conditional (they count by their m_eff, and the residuals of
         # their prior, a penalty, are not of the likelihood; Vaida &
         # Blanchard 2005, Hastie & Tibshirani 1990, sec. 6.8)
-        deviance = -2 * merits.log_likelihood \
-            - evaluation.profiled_prior_chi2
+        deviance = (
+            -2 * merits.log_likelihood - evaluation.profiled_prior_chi2)
         ncounted = problem.ndim() + evaluation.profiled_nnuisance
-        log_prior = None if problem.priors() is None \
-            else problem.log_prior(x)
+        log_prior = (
+            None if problem.priors() is None else problem.log_prior(x))
         cov = laplace = None
         options = uncertainty
         if options.covariance():
@@ -644,8 +647,8 @@ class Fitter(TypedSerializable, abc.ABC):
                 problems.append((
                     'uncertainty_errors',
                     "no covariance: the fit was asked to stop"))
-        if cov is not None and cov.unconstrained \
-                and options.laplace_samples() > 0:
+        if (cov is not None and cov.unconstrained
+                and options.laplace_samples() > 0):
             problems.append((
                 'uncertainty_errors',
                 f"no Laplace samples: the data do not constrain "

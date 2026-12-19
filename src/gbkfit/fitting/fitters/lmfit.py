@@ -38,7 +38,8 @@ class FitterLMFitLeastSquares(Fitter):
     reflective. The methods are MINPACK's Levenberg-Marquardt (method
     'leastsq'; lmfit maps bounded values to unbounded ones) and scipy's
     trust region reflective (method 'least_squares'). GBKFIT computes
-    the Jacobian by forward differences (see LeastSquaresFunctions).
+    the Jacobian by forward differences, with steps of the scale of
+    each value.
 
     The free elements take a value (where to start), and optional min,
     max and a Gaussian or uniform prior (see FitParamLeastSquares).
@@ -49,8 +50,8 @@ class FitterLMFitLeastSquares(Fitter):
         The method.
     max_nfev : int, optional
         The most evaluations of the residuals by the method, not
-        counting those of the Jacobians (by default, lmfit's: 2000 times
-        (the number of free elements + 1)).
+        counting those of the Jacobians (by default, lmfit's:
+        2000 times (the number of free elements + 1)).
     ftol, xtol, gtol : float, optional
         The tolerances of the relative change of the chi-square, of the
         relative change of the values, and of the gradient (by default,
@@ -68,6 +69,15 @@ class FitterLMFitLeastSquares(Fitter):
     ------
     ValueError
         If max_nfev or a tolerance or the step is not positive.
+
+    References
+    ----------
+    Branch, M. A., Coleman, T. F., & Li, Y. 1999, SIAM J. Sci. Comput.,
+        21, 1 (trust region reflective)
+    More, J. J. 1978, Lecture Notes in Math., 630, 105
+        (Levenberg-Marquardt)
+    Newville, M., Stensitzki, T., Allen, D. B., & Ingargiola, A. 2014,
+        LMFIT, Zenodo, doi:10.5281/zenodo.11813
     """
 
     info = FitterInfo(
@@ -133,8 +143,8 @@ class FitterLMFitLeastSquares(Fitter):
         lower, upper, scales = Bounds.of(params)
         step = self._step or relative_step(problem.precision(), 'forward')
         # MINPACK's own steps (sqrt(epsfcn) times the value) are too
-        # small for float32 models at small values, and scipy's at 0:
-        # GBKFIT computes the Jacobian (see LeastSquaresFunctions)
+        # small for float32 models at small values, and scipy's at 0
+        # (see LeastSquaresFunctions)
         minpack = self._method == 'leastsq'
         functions = LeastSquaresFunctions(
             problem.residuals_batch, lower, upper, scales, 'forward', step,
@@ -166,8 +176,8 @@ class FitterLMFitLeastSquares(Fitter):
         # A run stopped by max_nfev ends at its last evaluation (e.g. a
         # rejected step): take its best one instead
         best = functions.best()
-        x = best if result.aborted and best is not None \
-            else values(result.params)
+        x = (best if result.aborted and best is not None
+             else values(result.params))
         return FitRun(
             solutions=[x], success=bool(result.success),
             message=self._message(result, minimizer.max_nfev),
