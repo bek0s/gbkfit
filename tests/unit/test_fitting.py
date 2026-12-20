@@ -325,10 +325,10 @@ def test_least_squares_step_around_points_where_the_model_fails(
         objective.pdescs(), bounded_properties())
     residuals_and_merits = objective.residuals_and_merits
 
-    def failing(values, out_extra=None):
+    def failing(values, out_extra=None, counted_only=False):
         if 45 < values['incl'] < 46:
             raise ModelEvaluationError("no model here")
-        return residuals_and_merits(values, out_extra)
+        return residuals_and_merits(values, out_extra, counted_only)
     monkeypatch.setattr(objective, 'residuals_and_merits', failing)
     result = fitter_parser.load(fitter).fit(objective, params)
     best = result.best()
@@ -608,7 +608,7 @@ def test_residuals_that_are_not_numbers_count_as_chi_squares_do(
     nan = Merits(math.nan, math.nan, math.nan)
     monkeypatch.setattr(
         objective, 'residuals_and_merits',
-        lambda values: (np.full(3, math.nan), nan))
+        lambda values, counted_only=False: (np.full(3, math.nan), nan))
     monkeypatch.setattr(objective, 'merits', lambda values: nan)
     problem.residuals(x)
     problem.chi2(x)

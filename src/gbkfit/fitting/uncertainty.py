@@ -528,12 +528,13 @@ def _residuals(
         objective: Objective, values: ParamValues
 ) -> np.ndarray | ModelEvaluationError:
     """
-    Return the residuals of an objective at the values of the
-    parameters, or the failure of its model or a solve there, which a
-    point of a batch must not raise for the others.
+    Return the residuals that count of an objective at the values of
+    the parameters (see Objective.residuals), or the failure of its
+    model or a solve there, which a point of a batch must not raise for
+    the others.
     """
     try:
-        return objective.residuals(values)
+        return objective.residuals(values, counted_only=True)
     except ModelEvaluationError as e:
         return e
 

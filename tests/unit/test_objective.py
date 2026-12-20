@@ -266,6 +266,26 @@ def test_masked_values_do_not_count(driver):
     np.testing.assert_array_equal(residuals[:5], 0)
 
 
+def test_solvers_get_the_residuals_that_count_only(driver):
+    # Those of the masked values, always 0, are left out: the rows of
+    # the Jacobian of a masked cube would be mostly zeros
+    mask = np.ones((24, 32))
+    mask[:5] = 0
+    mask[:, -3:] = 0
+    data = Data(np.ones((24, 32)), mask=mask)
+    objective, params = make_objective(driver, data)
+    full = objective.residuals(params).reshape(24, 32)
+    counted = objective.residuals(params, counted_only=True)
+    np.testing.assert_array_equal(counted, full[5:, :-3].ravel())
+    assert counted.size == objective.nresiduals()
+    residuals, merits = objective.residuals_and_merits(
+        params, counted_only=True)
+    np.testing.assert_array_equal(residuals, counted)
+    assert merits.chi2 == pytest.approx(np.sum(counted ** 2), rel=1e-6)
+    np.testing.assert_allclose(
+        objective.pointwise_log_likelihood(params), -0.5 * counted ** 2)
+
+
 def test_masked_values_with_an_upper_limit_are_non_detections(driver):
     # Below the limit L, of noise e: -2 log Phi((L - model) / e) each,
     # and they count as residuals
