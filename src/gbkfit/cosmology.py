@@ -27,13 +27,13 @@ __all__ = [
     'Cosmology',
     'CosmologyFlatLambdaCDM',
     'CosmologyPublished',
-    'Distance',
+    'DistanceMpc',
     'cosmology_parser'
 ]
 
 
-# A distance (e.g. of a galaxy)
-Distance: TypeAlias = Annotated[float, Gt(0), Unit('Mpc')]
+# A distance (e.g. of a galaxy), in Mpc
+DistanceMpc: TypeAlias = Annotated[float, Gt(0), Unit('Mpc')]
 
 _PUBLISHED = tuple(astropy.cosmology.realizations.available)
 

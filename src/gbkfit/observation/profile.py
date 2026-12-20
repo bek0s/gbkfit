@@ -13,7 +13,7 @@ from astropy.table import Table
 
 import gbkfit.units
 from gbkfit.config import Unit, check_options
-from gbkfit.cosmology import Distance
+from gbkfit.cosmology import DistanceMpc
 from gbkfit.dataset import Data, Dataset, DatasetProfile, check_profile_radii
 from gbkfit.driver import Driver
 from gbkfit.grid import make_grid
@@ -209,7 +209,7 @@ class ObservationProfile(Observation):
             self,
             functions: Sequence[str] | None = None,
             radii: u.Quantity | None = None,
-            assumed_distance: Distance | None = None,
+            assumed_distance: DistanceMpc | None = None,
             inclination: _Inclination | None = None,
             noise: Noise | None = None,
             name: str | None = None

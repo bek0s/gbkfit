@@ -15,7 +15,7 @@ import scipy.interpolate
 import gbkfit.units
 from .._capabilities import Need
 from gbkfit.config import Column, FilePath, Unit, check_options, config_path
-from gbkfit.cosmology import Distance
+from gbkfit.cosmology import DistanceMpc
 from gbkfit.io import read_column, read_table
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
@@ -116,7 +116,7 @@ class MassTable(MassComponent):
             velocity: Column,
             format: str | None = None,
             assumed_distance:
-            Distance | None = None
+            DistanceMpc | None = None
     ) -> Self:
         """
         Read a mass table from a table file (see read_table).
@@ -168,7 +168,7 @@ class MassTable(MassComponent):
             radii: u.Quantity,
             velocities: Annotated[Sequence[float] | np.ndarray, Unit('km/s')],
             assumed_distance:
-            Distance | None = None
+            DistanceMpc | None = None
     ):
         check_options(MassTable.__init__, locals())
         super().__init__(name)
