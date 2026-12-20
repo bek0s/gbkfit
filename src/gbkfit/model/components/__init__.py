@@ -36,8 +36,8 @@ from .disks import (
 from .spheroids import (
     AnisotropyFormula, ContinuumJeansSpheroid, ContinuumOrbitSpheroid,
     ContinuumSpheroid, DustSpheroid, JeansSpheroid, LightMGE, LightNodewise,
-    LightSersic, LineJeansSpheroid, LineSpheroid, OrbitSpheroid, Spheroid,
-    TraitSpheroid)
+    LightSersic, LineJeansSpheroid, LineSpheroid, OrbitLibraryState,
+    OrbitSpheroid, Spheroid, TraitSpheroid)
 
 
 component_parser = TypedParser(Component, [
@@ -89,6 +89,7 @@ __all__ = [
     'LineSpheroid',
     'LineThickDisk',
     'LineThinDisk',
+    'OrbitLibraryState',
     'OrbitSpheroid',
     'Spheroid',
     'ThickDisk',

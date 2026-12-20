@@ -1,5 +1,5 @@
 """
-Tests of the orbits of the stars of spheroids (spheroids/_orbits.py, on
+Tests of the orbits of the stars of spheroids (gbkfit.model.orbits, on
 the native orbit kernels): the table of the potential against the
 gravity it is made of, the energy of the orbits, and their records on
 the sky in the geometry of the spheroids.
@@ -10,7 +10,7 @@ import pytest
 import scipy.sparse
 
 from gbkfit.constants import G
-from gbkfit.model.components.spheroids._orbits import (
+from gbkfit.model.orbits import (
     OrbitIntegrator, PotentialTable, SkyGrid, potential_at, potential_table)
 from gbkfit.model.gravity import GravityNewton
 from gbkfit.model.mass import (

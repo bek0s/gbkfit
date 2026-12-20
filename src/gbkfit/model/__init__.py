@@ -12,7 +12,7 @@ data of a dataset.
 
 from . import (
     components, distance, extras, galaxy, geometries, gravity, linearity,
-    mass, scenes)
+    mass, orbits, scenes)
 from ._capabilities import Capability, Need
 from ._functions import GalaxyFunctions
 from ._galaxy_stage import GalaxyStage, GalaxyState

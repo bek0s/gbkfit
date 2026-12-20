@@ -26,7 +26,8 @@ from .._native import ParamBuffer
 from ..stage import ComponentState, GalaxyMass
 from ._light import SpheroidLight
 from ._motion import SpheroidMotion
-from ._orbits import OrbitIntegrator, PotentialTable, SkyGrid, potential_table
+from ...orbits import (
+    OrbitIntegrator, PotentialTable, SkyGrid, potential_table)
 
 
 # The table of the potential (see potential_table): its radii, geometric

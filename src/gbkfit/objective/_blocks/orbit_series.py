@@ -15,9 +15,9 @@ import numpy as np
 
 from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
-from gbkfit.model import GalaxyState, orbit_weights
-from gbkfit.model.components.spheroids import (
-    OrbitIntegrator, OrbitLibraryState, SkyGrid, Spheroid)
+from gbkfit.model import (
+    GalaxyState, OrbitLibraryState, Spheroid, orbit_weights)
+from gbkfit.model.orbits import OrbitIntegrator, SkyGrid
 from gbkfit.moments import gauss_hermite_norm, moment_item
 from gbkfit.observation import ModelData, ModelItem
 from gbkfit.params import ModelEvaluationError, ParamValues

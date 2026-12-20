@@ -16,7 +16,7 @@ from gbkfit.grid import GridData, Rota, Rpix, Rval, Size, SpectralAxis, Step
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
-from gbkfit.model.components.spheroids import SkyGrid
+from gbkfit.model.orbits import SkyGrid
 from gbkfit.moments import (
     FluxFloor, Method, MomentOrders, MomentsPlan, split_moments)
 from .._scene import SeenScenes

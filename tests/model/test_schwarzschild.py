@@ -323,7 +323,7 @@ def test_bins_of_stars_on_orbits_have_a_positive_sigma(driver):
 def test_orbits_cut_by_the_most_steps_are_warned_of(
         driver, monkeypatch, caplog):
     # They lose the light of the rest of their time, which was silent
-    from gbkfit.model.components.spheroids import OrbitLibraryState
+    from gbkfit.model import OrbitLibraryState
     monkeypatch.setattr(OrbitLibraryState, 'max_steps', lambda self: 10)
     group = ObservationGroup([galaxy()], [observation(bins())])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(

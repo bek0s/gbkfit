@@ -221,6 +221,7 @@ type = 'layers'
 containers = ['gbkfit.model']
 layers = [
     'components',
+    'orbits',
     'gravity',
     'mass']
 

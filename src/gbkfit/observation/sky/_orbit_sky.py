@@ -15,7 +15,7 @@ import scipy.sparse
 from gbkfit.dataset import Regions
 from gbkfit.grid import Grid, sky_to_pixel
 from gbkfit.instrument import Instrument
-from gbkfit.model.components.spheroids import SkyGrid
+from gbkfit.model.orbits import SkyGrid
 
 
 # The smallest share of a bin in the light of a point of the sky that

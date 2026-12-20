@@ -11,7 +11,7 @@ import numpy as np
 from gbkfit.driver import Driver
 from gbkfit.grid import Coords, Grid, GridData, SpectralCoords
 from gbkfit.model import Extras, SceneState, orbit_weights
-from gbkfit.model.components.spheroids import OrbitIntegrator
+from gbkfit.model.orbits import OrbitIntegrator
 from gbkfit.moments import MomentsPlan
 from gbkfit.params import ParamValues
 from . import _moments, _orbit_outputs
@@ -19,10 +19,9 @@ from ._orbit_sky import PixelCube
 from ..plan import HostModelData, ModelData, ModelItem, ObservationPlan
 
 if TYPE_CHECKING:
-    from gbkfit.model import Scene
+    from gbkfit.model import OrbitLibraryState, Scene
+    from gbkfit.model.orbits import OrbitRecords
     from .._scene import SeenScenes
-    from gbkfit.model.components.spheroids import (
-        OrbitLibraryState, OrbitRecords)
     from ..noise import Noise
     from .base import SkyOptions
     from .region_moments import ObservationRegionMoments

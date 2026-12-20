@@ -1,9 +1,9 @@
 """
-The orbits of the stars of a spheroid in the gravity of its galaxy (of
-its Schwarzschild models): the potential of the gravity as a table
-(PotentialTable, see potential_table), and the integration of orbits in
-it and their records, as they are seen in cells of the spheroid and in
-targets of the sky (OrbitIntegrator, on the native kernels).
+The orbits of stars in the gravity of a galaxy (e.g. of the
+Schwarzschild models of spheroids): the potential of the gravity as a
+table (PotentialTable, see potential_table), and the integration of
+orbits in it and their records, as they are seen in cells of a spheroid
+and in targets of the sky (OrbitIntegrator, on the native kernels).
 """
 
 import dataclasses
@@ -15,7 +15,17 @@ import scipy.interpolate
 import scipy.sparse
 
 from gbkfit.driver import DeviceArray, Driver
-from ...gravity import GravityField
+from .gravity import GravityField
+
+
+__all__ = [
+    'OrbitIntegrator',
+    'OrbitRecords',
+    'PotentialTable',
+    'SkyGrid',
+    'potential_at',
+    'potential_table'
+]
 
 
 # The most memory of the samples that an integrator keeps of its orbits

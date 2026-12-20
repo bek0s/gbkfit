@@ -16,7 +16,7 @@ import astropy.units as u
 import numpy as np
 from astropy.table import Table
 
-from gbkfit.model.components.spheroids import OrbitLibraryState
+from gbkfit.model import OrbitLibraryState
 
 
 _KMS = u.km / u.s
