@@ -426,7 +426,7 @@ def _add_prep(
         metavar='SIGMA',
         help=_SCLIP_SIGMA_HELP)
     parser_prep_clip_1.add_argument(
-        '--sclip-iters', type=_number_range(int, 1, None), default=5,
+        '--sclip-iters', type=_number_range(int, 1, None),
         metavar='ITERS',
         help=_SCLIP_ITERS_HELP)
     # ...
@@ -445,7 +445,6 @@ def _add_prep(
         help=_SCLIP_SIGMA_HELP)
     parser_prep_clip_n.add_argument(
         '--sclip-iters', type=_number_range(int, 1, None), nargs='+',
-        default=5,
         metavar='ITERS',
         help=_SCLIP_ITERS_HELP)
     # ...
@@ -728,10 +727,13 @@ def _run_prep(args: argparse.Namespace) -> None:
             roi_spat=args.roi_spat, clip_min=args.clip_min,
             clip_max=args.clip_max, ccl_lcount=args.ccl_lcount,
             ccl_pcount=args.ccl_pcount, ccl_lratio=args.ccl_lratio,
-            sclip_sigma=args.sclip_sigma, sclip_iters=args.sclip_iters,
-            minify=args.minify, nanpad=args.nanpad, dtype=args.dtype,
+            sclip_sigma=args.sclip_sigma, minify=args.minify,
+            nanpad=args.nanpad, dtype=args.dtype,
             error_kind=args.error_kind, mask_kind=args.mask_kind,
             unit=args.unit, file_f=args.footprint)
+        if args.sclip_iters is not None:
+            # (none given: the default of the task)
+            options['sclip_iters'] = args.sclip_iters
     elif task in ('region_moments', 'region_spectra'):
         options = dict(
             file_bins=args.bins, bins_plane=args.bins_plane,

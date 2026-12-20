@@ -227,7 +227,10 @@ def test_prep_reads_at_its_options(tmp_path):
         ['spectral', 'convention'], ['unit']]
     with pytest.raises(ExceptionGroup) as e:
         prep_pixel_spectra(
-            path, None, None, *[None] * 9, False, None, 'float32')
+            path, None, None, **dict.fromkeys([
+                'roi_spat', 'roi_spec', 'clip_min', 'clip_max',
+                'ccl_lcount', 'ccl_pcount', 'ccl_lratio', 'sclip_sigma',
+                'nanpad']), minify=False, dtype='float32')
     assert [error.config_path for error in e.value.exceptions] == [
         ['velocity'], ['unit']]
     arrays = FitsArrays.read(path, convention='radio', unit='Jy/beam')

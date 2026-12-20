@@ -779,7 +779,6 @@ export function prepRequest({ kind, draft, arrays, footprint }: Resolved, projec
     ccl_lcount: integerOf(edits.regions),
     ccl_pcount: integerOf(edits.pixels),
     ccl_lratio: numberOf(edits.ratio),
-    sclip_iters: SIGMA_ITERATIONS,
     minify: edits.minify,
     nanpad: integerOf(edits.pad),
     dtype: 'float32',
@@ -844,10 +843,6 @@ export function prepRequest({ kind, draft, arrays, footprint }: Resolved, projec
     },
   };
 }
-
-// The sigma clipping of prep iterates this many times (as the command
-// line does)
-export const SIGMA_ITERATIONS = 5;
 
 // The files that a job of prep wrote, by the options of their files (of
 // moment maps, a list of each, one for each map)

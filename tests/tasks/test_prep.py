@@ -33,6 +33,15 @@ HEADER = {
     'BUNIT': 'Jy/beam'}
 
 
+# The options of the prep of data that leave them as they are: no crop,
+# clipping or padding; and those of spectra, which have channels too
+UNCHANGED = dict.fromkeys([
+    'roi_spat', 'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount',
+    'ccl_lratio', 'sclip_sigma', 'nanpad'], None) | dict(
+        minify=False, dtype='float32')
+UNCHANGED_SPECTRA = UNCHANGED | dict(roi_spec=None)
+
+
 def write_cube(filename, header=HEADER):
     # A bright blob away from the centre, on a faint background
     z, y, x = np.indices(SHAPE[1:])
@@ -42,11 +51,8 @@ def write_cube(filename, header=HEADER):
 
 
 def prep_pixel_spectra(filename, **options):
-    defaults = dict.fromkeys([
-        'roi_spat', 'roi_spec', 'clip_min', 'clip_max', 'ccl_lcount',
-        'ccl_pcount', 'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
-    options = defaults | dict(minify=False, dtype='float32') | options
-    prep.prep_pixel_spectra(filename, None, None, **options)
+    prep.prep_pixel_spectra(
+        filename, None, None, **(UNCHANGED_SPECTRA | options))
     return fits.getdata('prep_cube.fits'), fits.getheader('prep_cube.fits')
 
 
@@ -116,9 +122,7 @@ def test_image_crop_keeps_the_world_coordinates(nanpad):
         if k[-1] in '12' or k == 'BUNIT'}
     image = np.ones((20, 24), np.float32)
     fits.writeto('image.fits', image, fits.Header(header_in))
-    prep.prep_pixel_brightness(
-        'image.fits', None, None, [4, 20, 3, 17], None, None,
-        None, None, None, None, None, False, nanpad, 'float32')
+    prep_pixel_brightness('image.fits', roi_spat=[4, 20, 3, 17], nanpad=nanpad)
     header = fits.getheader('prep_image.fits')
     pad = nanpad or 0
     pixel = np.array([[0, 0], [5, 7]], float).T
@@ -133,9 +137,8 @@ def test_pixel_moments_crop_and_nanpad_keep_the_world_coordinates():
         k: v for k, v in HEADER.items() if k[-1] in '12'})
     for name in ['moment0', 'moment1']:
         fits.writeto(f'{name}.fits', np.ones((20, 24), np.float32), header_in)
-    prep.prep_pixel_moments(
-        ['moment0.fits', 'moment1.fits'], None, None, [4, 20, 3, 17],
-        None, None, None, None, None, None, None, False, 1, 'float32')
+    prep_pixel_moments(
+        ['moment0.fits', 'moment1.fits'], roi_spat=[4, 20, 3, 17], nanpad=1)
     pixel = np.array([[0, 0], [5, 7]], float).T
     world_in = astropy.wcs.WCS(header_in).pixel_to_world_values(
         *(pixel + np.c_[[3, 2]]))
@@ -149,13 +152,14 @@ def test_pixel_moments_crop_and_nanpad_keep_the_world_coordinates():
 
 
 def prep_pixel_brightness(filename, **options):
-    defaults = dict.fromkeys([
-        'roi_spat', 'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount',
-        'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
-    options = defaults | dict(minify=False, dtype='float32') | options
+    options = UNCHANGED | options
     file_m = options.pop('file_m', None)
     prep.prep_pixel_brightness(filename, None, file_m, **options)
     return fits.getdata('prep_image.fits')
+
+
+def prep_pixel_moments(filenames, **options):
+    prep.prep_pixel_moments(filenames, None, None, **(UNCHANGED | options))
 
 
 def test_sigma_clipping_removes_the_outliers():
@@ -215,10 +219,9 @@ def test_pixel_moments_use_the_sigma_clipping_of_each_map():
         data = rng.normal(size=(32, 32)).astype(np.float32)
         data[5, 5] = 50
         fits.writeto(f'{name}.fits', data)
-    prep.prep_pixel_moments(
-        ['moment0.fits', 'moment1.fits'], None, None, None,
-        None, None, None, None, None, [3, 3], [5, 5], False, None,
-        'float32')
+    prep_pixel_moments(
+        ['moment0.fits', 'moment1.fits'], sclip_sigma=[3, 3],
+        sclip_iters=[5, 5])
     for name in ['moment0', 'moment1']:
         prepared = fits.getdata(f'prep_{name}.fits')
         assert np.isnan(prepared[5, 5])
@@ -359,12 +362,9 @@ def test_error_and_mask_are_reversed_with_the_data():
     mask = np.ones_like(data)
     mask[0, 0] = 0
     fits.writeto('mask.fits', mask)
-    defaults = dict.fromkeys([
-        'roi_spat', 'roi_spec', 'clip_min', 'clip_max', 'ccl_lcount',
-        'ccl_pcount', 'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
     prep.prep_pixel_spectra(
-        'cube.fits', 'error.fits', 'mask.fits', **defaults, minify=False,
-        dtype='float32', velocity_rest='1420.405752 MHz')
+        'cube.fits', 'error.fits', 'mask.fits', **UNCHANGED_SPECTRA,
+        velocity_rest='1420.405752 MHz')
     data_out = fits.getdata('prep_cube.fits')
     error_out = fits.getdata('prep_cube_error.fits')
     mask_out = fits.getdata('prep_cube_mask.fits')
@@ -391,9 +391,7 @@ def test_inputs_of_one_name_are_an_error():
         os.makedirs(folder)
         fits.writeto(f'{folder}/vel.fits', np.ones((4, 5), np.float32))
     with pytest.raises(ConfigError, match="two inputs"):
-        prep.prep_pixel_moments(
-            ['a/vel.fits', 'b/vel.fits'], None, None, *[None] * 8, False,
-            None, 'float32')
+        prep_pixel_moments(['a/vel.fits', 'b/vel.fits'])
 
 
 def test_data_in_an_extension_keep_their_world_coordinates():
@@ -424,9 +422,8 @@ def test_data_and_errors_can_be_hdus_of_one_file():
             2 * data, fits.Header(dict(BUNIT='Jy2 / beam2')),
             name='STAT')]).writeto('cube.fits')
     files = ('cube.fits', 'DATA'), ('cube.fits', 'STAT'), None
-    options = [None] * 9, False, None, 'float32'
     prep.prep_pixel_spectra(
-        *files, *options[0], *options[1:], error_kind='variance')
+        *files, **UNCHANGED_SPECTRA, error_kind='variance')
     data_out, error_out, _, _ = prep.output_files('.', *files)
     assert (data_out, error_out) == (
         './prep_cube_DATA.fits', './prep_cube_DATA_error.fits')
@@ -434,7 +431,7 @@ def test_data_and_errors_can_be_hdus_of_one_file():
     np.testing.assert_allclose(fits.getdata(error_out), np.sqrt(2))
     assert fits.getheader(error_out)['BUNIT'] == 'Jy beam-1'
     with pytest.raises(ValueError, match="error_kind: variance"):
-        prep.prep_pixel_spectra(*files, *options[0], *options[1:])
+        prep.prep_pixel_spectra(*files, **UNCHANGED_SPECTRA)
 
 
 def test_the_footprint_of_the_sky_of_a_cube_is_cropped_with_it():
@@ -568,12 +565,7 @@ def test_integer_data_are_prepared():
     error = np.ones((20, 24), np.int16)
     error[0, 0] = 0
     fits.writeto('error.fits', error)
-    defaults = dict.fromkeys([
-        'roi_spat', 'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount',
-        'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
-    prep.prep_pixel_brightness(
-        'image.fits', 'error.fits', None, **defaults, minify=False,
-        dtype='float32')
+    prep.prep_pixel_brightness('image.fits', 'error.fits', None, **UNCHANGED)
     data = fits.getdata('prep_image.fits')
     assert np.isnan(data[0, 0]) and data[0, 1] == 1
 
@@ -586,12 +578,9 @@ def test_slit_spectra_crops_positions_and_channels():
         CTYPE2='VRAD', CUNIT2='km/s', CRVAL2=1500.0, CRPIX2=4.5,
         CDELT2=10.0))
     fits.writeto('slit.fits', np.ones((8, 40), np.float32), header)
-    defaults = dict.fromkeys([
-        'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount', 'ccl_lratio',
-        'sclip_sigma', 'sclip_iters', 'nanpad'])
     prep.prep_slit_spectra(
-        'slit.fits', None, None, roi_spat=[10, 30], roi_spec=[2, 6],
-        **defaults, minify=False, dtype='float32')
+        'slit.fits', None, None,
+        **UNCHANGED_SPECTRA | dict(roi_spat=[10, 30], roi_spec=[2, 6]))
     assert fits.getdata('prep_slit.fits').shape == (4, 20)
     _, coords_in = read_data('slit.fits')
     _, coords_out = read_data('prep_slit.fits')
@@ -966,8 +955,8 @@ def test_the_errors_of_a_prepared_cube_can_be_its_noise():
         fits.getdata('prep_cube_error.fits'), 0.05, rtol=0.3)
     with pytest.raises(ConfigError, match="one of"):
         prep.prep_pixel_spectra(
-            'cube.fits', 'errors.fits', None, *[None] * 9, False, None,
-            'float32', noise_error=True)
+            'cube.fits', 'errors.fits', None, **UNCHANGED_SPECTRA,
+            noise_error=True)
 
 
 def test_noise_can_be_added_to_a_cube_without_it():

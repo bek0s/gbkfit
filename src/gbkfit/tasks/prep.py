@@ -118,6 +118,7 @@ def prep_pixel_brightness(
         file_d: DataFile,
         file_e: DataFile | None,
         file_m: DataFile | None,
+        *,
         roi_spat: _Range | None,
         clip_min: float | None,
         clip_max: float | None,
@@ -125,7 +126,7 @@ def prep_pixel_brightness(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: float | None,
-        sclip_iters: int | None,
+        sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
         dtype: npt.DTypeLike,
@@ -165,7 +166,8 @@ def prep_pixel_brightness(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
@@ -214,6 +216,7 @@ def prep_slit_spectra(
         file_d: DataFile,
         file_e: DataFile | None,
         file_m: DataFile | None,
+        *,
         roi_spat: _Range | None,
         roi_spec: _Range | None,
         clip_min: float | None,
@@ -222,7 +225,7 @@ def prep_slit_spectra(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: float | None,
-        sclip_iters: int | None,
+        sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
         dtype: npt.DTypeLike,
@@ -269,7 +272,8 @@ def prep_slit_spectra(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
@@ -311,6 +315,7 @@ def prep_pixel_spectra(
         file_d: DataFile,
         file_e: DataFile | None,
         file_m: DataFile | None,
+        *,
         roi_spat: _Range | None,
         roi_spec: _Range | None,
         clip_min: float | None,
@@ -319,7 +324,7 @@ def prep_pixel_spectra(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: float | None,
-        sclip_iters: int | None,
+        sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
         dtype: npt.DTypeLike,
@@ -374,7 +379,8 @@ def prep_pixel_spectra(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
@@ -437,6 +443,7 @@ def prep_pixel_moments(
         file_d: Sequence[DataFile],
         file_e: Sequence[DataFile | None] | None,
         file_m: Sequence[DataFile | None] | None,
+        *,
         roi_spat: _Range | None,
         clip_min: Sequence[float | None] | None,
         clip_max: Sequence[float | None] | None,
@@ -444,7 +451,7 @@ def prep_pixel_moments(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: Sequence[float | None] | None,
-        sclip_iters: int | Sequence[int] | None,
+        sclip_iters: int | Sequence[int] | None = 5,
         minify: bool,
         nanpad: int | None,
         dtype: npt.DTypeLike,
@@ -481,7 +488,8 @@ def prep_pixel_moments(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional

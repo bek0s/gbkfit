@@ -17,7 +17,6 @@ import {
   NO_VALUE_EDITS,
   presentSlots,
   rangeOf,
-  SIGMA_ITERATIONS,
   type Edits,
   type Range,
   type Resolved,
@@ -154,7 +153,7 @@ export function PrepareForm({
                 </div>
               )
             )}
-            <span className="ds-label" title={`Sigma clipping: the values beyond this many standard deviations of them all, ${SIGMA_ITERATIONS} times`}>
+            <span className="ds-label" title="Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it">
               Outliers
             </span>
             <NumberField value={own.sigma} placeholder="none" label={`Outliers of ${slot.title} beyond`} onChange={(sigma) => setValues(slot.key, { sigma })} />
