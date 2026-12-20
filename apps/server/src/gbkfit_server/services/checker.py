@@ -8,9 +8,9 @@ problems on its lines:
 It reads {path, text} (JSON) from stdin, and writes {diagnostics:
 [{line, severity, message}]} (JSON; lines from 1) to stdout; its log
 goes to stderr. A configuration (e.g. a setup) is checked itself; a
-piece of a project is checked in each setup that names it, with its text
-in place, for the problems in it; a piece that no setup names is only
-read.
+piece of a project is checked in each setup that uses it
+(see Project.uses), with its text in place, for the problems in it; a
+piece that no setup uses is only read.
 """
 
 import json
@@ -23,22 +23,7 @@ import ruamel.yaml
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 
-# The sections (or options) of the configurations that name the pieces
-# of a folder; the pieces of the options of observations are only read
-# (see _uses)
-_SECTIONS = dict(
-    galaxies='galaxies',
-    lenses='lenses',
-    observations='observations',
-    datasets='datasets',
-    psfs='psf',
-    lsfs='lsf',
-    noise='noise',
-    params='params',
-    fitters='fitter')
-
 _yaml = ruamel.yaml.YAML()
-_safe_yaml = ruamel.yaml.YAML(typ='safe')
 
 
 def main() -> None:
@@ -67,22 +52,16 @@ def diagnose(path: str, text: str) -> list[dict[str, Any]]:
         project = gbkfit.project.find(path)
     except ValueError as e:
         return [_diagnostic(0, 'error', str(e))]
-    folder = None if project is None else _piece_folder(project.path, path)
-    if folder is None:
+    piece = None if project is None else project.piece_ref(path)
+    if piece is None or piece.folder == 'setups':
         return [
             _diagnostic(_line(document, p.path), p.severity, _text(p))
             for p in describe(path, {path: text}).problems]
-    name = Path(path).relative_to(
-        Path(project.path, folder)).with_suffix('').as_posix()
     diagnostics = {}
-    for setup in (
-            Path(project.piece_file('setups', setup))
-            for setup in project.names('setups')):
-        prefixes = _uses(setup, _SECTIONS[folder], name)
-        if not prefixes:
-            continue
-        via = setup.relative_to(project.path).as_posix()
-        for problem in describe(str(setup), {path: text}).problems:
+    for setup, prefixes in project.uses(*piece).items():
+        filename = project.piece_file('setups', setup)
+        via = Path(filename).relative_to(project.path).as_posix()
+        for problem in describe(filename, {path: text}).problems:
             for prefix in prefixes:
                 if problem.path[:len(prefix)] == prefix:
                     diagnostic = _diagnostic(
@@ -91,36 +70,6 @@ def diagnose(path: str, text: str) -> list[dict[str, Any]]:
                     diagnostics[diagnostic['line'], _text(problem)] = \
                         diagnostic
     return list(diagnostics.values())
-
-
-def _piece_folder(project: str, path: str) -> str | None:
-    """Return the folder of the pieces that a file is in, if any."""
-    parts = Path(path).relative_to(project).parts
-    return parts[0] if len(parts) > 1 and parts[0] in _SECTIONS else None
-
-
-def _uses(setup: Path, section: str, name: str) -> list[list[str | int]]:
-    """
-    Return the paths in a setup of the items of a section that name a
-    piece (e.g. [['galaxies', 1]]); none if it cannot be read.
-    """
-    try:
-        value = _safe_yaml.load(setup).get(section)
-    except (ruamel.yaml.YAMLError, AttributeError):
-        return []
-    if section in ('fitter', 'params') and (
-            value == name or isinstance(value, list) and name in value):
-        # The layers of params are merged: their paths are those of
-        # all
-        return [[section]]
-    if isinstance(value, str):
-        value = [value]
-    if not isinstance(value, list):
-        return []
-    # By name, or under a name of the setup: {name, use}
-    return [
-        [section, i] for i, item in enumerate(value)
-        if item == name or isinstance(item, dict) and item.get('use') == name]
 
 
 def _line(document: Any, path: list[str | int]) -> int:

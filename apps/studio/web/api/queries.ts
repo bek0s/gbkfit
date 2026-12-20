@@ -638,6 +638,12 @@ export function useSchema() {
   return useQuery({ queryKey: ['schema'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/schema')) });
 }
 
+// The folders of the pieces and setups of projects, each with the family
+// of its pieces in the schema, if any (see the server's /piece-folders)
+export function usePieceFolders() {
+  return useQuery({ queryKey: ['piece-folders'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/piece-folders')) });
+}
+
 // The emission lines of the catalogue of GBKFIT ({name, rest}; see the
 // server's /lines), which emissions name
 export function useLines() {

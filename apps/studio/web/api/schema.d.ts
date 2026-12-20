@@ -973,6 +973,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/piece-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Piece Folders
+         * @description Return the folders of the pieces and setups of projects, each with
+         *     the family of its pieces in the schema, if any (see the route
+         *     /schema).
+         */
+        get: operations["piece_folders_api_v1_piece_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lines": {
         parameters: {
             query?: never;
@@ -2546,6 +2568,18 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * PieceFolder
+         * @description A folder of the pieces (or the setups) of projects (see
+         *     gbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of
+         *     its pieces in the schema, if they are members of one (e.g. 'psf').
+         */
+        PieceFolder: {
+            /** Name */
+            name: string;
+            /** Family */
+            family?: string | null;
         };
         /**
          * PieceLink
@@ -4642,6 +4676,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    piece_folders_api_v1_piece_folders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceFolder"][];
                 };
             };
         };

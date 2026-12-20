@@ -2587,6 +2587,29 @@
         }
       }
     },
+    "/api/v1/piece-folders": {
+      "get": {
+        "summary": "Piece Folders",
+        "description": "Return the folders of the pieces and setups of projects, each with\nthe family of its pieces in the schema, if any (see the route\n/schema).",
+        "operationId": "piece_folders_api_v1_piece_folders_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PieceFolder"
+                  },
+                  "type": "array",
+                  "title": "Response Piece Folders Api V1 Piece Folders Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lines": {
       "get": {
         "summary": "Catalogue Lines",
@@ -6008,6 +6031,31 @@
         ],
         "title": "PieceContent",
         "description": "The content of a piece (its options; e.g. those of a dataset)."
+      },
+      "PieceFolder": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PieceFolder",
+        "description": "A folder of the pieces (or the setups) of projects (see\ngbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of\nits pieces in the schema, if they are members of one (e.g. 'psf')."
       },
       "PieceLink": {
         "properties": {

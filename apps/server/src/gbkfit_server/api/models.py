@@ -46,6 +46,7 @@ __all__ = [
     'PSFRequest',
     'PSFViewInfo',
     'ParamInfo',
+    'PieceFolder',
     'PieceLink',
     'PieceReference',
     'PieceRename',
@@ -98,6 +99,16 @@ class PieceLink(BaseModel):
     source: PieceReference
     target: PieceReference
     missing: bool
+
+
+class PieceFolder(BaseModel):
+    """
+    A folder of the pieces (or the setups) of projects (see
+    gbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of
+    its pieces in the schema, if they are members of one (e.g. 'psf').
+    """
+    name: str
+    family: str | None = None
 
 
 class ProjectInfo(BaseModel):

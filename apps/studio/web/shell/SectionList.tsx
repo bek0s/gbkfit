@@ -10,7 +10,7 @@
 // not), as wide as its edge is dragged.
 import { useEffect, useState, type KeyboardEvent as KeyEvent, type PointerEvent as DragEvent, type ReactNode } from 'react';
 import type { components } from '../api/schema';
-import { useProject, useSchema } from '../api/queries';
+import { usePieceFolders, useProject, useSchema } from '../api/queries';
 import { PinIcon } from '../components/icons';
 import { titleOf, type Defs } from '../components/SchemaForm';
 import { Button, IconButton, NavItem, TextField } from '../components/ui/basics';
@@ -170,6 +170,7 @@ function Group({
   const { screen, go, startAdding } = useStudio();
   const info = useProject(project);
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  const family = usePieceFolders().data?.find((folder) => folder.name === group.folder)?.family;
   const [all, setAll] = useState(false);
   const names = (info.data?.pieces[group.folder] ?? []).filter((name) => name.toLowerCase().includes(find));
   const shown = find || all ? names : names.slice(0, SHOWN);
@@ -195,7 +196,7 @@ function Group({
           <NavItem
             label={name}
             mono
-            right={info.data && detailOf(group.folder, name, info.data, defs)}
+            right={info.data && detailOf(group.folder, name, info.data, defs, family)}
             active={screen.kind === 'block' && screen.folder === group.folder && screen.name === name}
             onClick={() => {
               go({ kind: 'block', folder: group.folder, name });
@@ -216,16 +217,12 @@ function Group({
   );
 }
 
-// The families of the schema of the blocks of a folder that are told by
-// their type
-const FAMILIES: Record<string, string> = { datasets: 'dataset', observations: 'observation', psfs: 'psf', lsfs: 'lsf', noise: 'noise', fitters: 'fitter' };
-
 // What a block of the list is, in a word or two (none where its name says
-// enough): a dataset, an observation, a PSF, LSF, noise or fitter its
+// enough): a member of a family (e.g. a PSF; see usePieceFolders) its
 // type, a fit how its latest run went
-function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined): ReactNode {
+function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined, family: string | null | undefined): ReactNode {
   const type = info.types?.[folder]?.[name];
-  if (folder in FAMILIES) return detail(type ? titleOf(defs, FAMILIES[folder], type) : null);
+  if (family) return detail(type ? titleOf(defs, family, type) : null);
   if (folder === 'setups') {
     const status = info.latest?.[name];
     if (status === undefined) return null;

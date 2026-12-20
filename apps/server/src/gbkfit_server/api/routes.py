@@ -23,6 +23,7 @@ from starlette.requests import HTTPConnection
 import gbkfit
 import gbkfit.config
 import gbkfit.model
+import gbkfit.project
 from gbkfit.grid import (
     AIR_MIN_WAVELENGTH, DopplerConvention, Medium, SpectralKind,
     VelocityConvention, air_refractive_index)
@@ -47,7 +48,8 @@ from .models import (
     ObservationMeritsInfo, ObservedArrayInfo, ObservedInfo, ObservedRequest,
     PartInfo, PartRequest,
     PSFRequest, PSFViewInfo,
-    PieceContent, PieceReference, PieceRename, PieceRequest, PlacementInfo,
+    PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
+    PlacementInfo,
     PreferencesInfo,
     PreparationInfo, Problem, ProfilesView,
     ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RotationInfo,
@@ -871,6 +873,18 @@ def config_schema() -> dict[str, Any]:
     are made of it.
     """
     return _schema()
+
+
+@router.get('/piece-folders')
+def piece_folders() -> list[PieceFolder]:
+    """
+    Return the folders of the pieces and setups of projects, each with
+    the family of its pieces in the schema, if any (see the route
+    /schema).
+    """
+    return [
+        PieceFolder(name=folder, family=gbkfit.project.piece_family(folder))
+        for folder in gbkfit.project.FOLDERS]
 
 
 @router.get('/lines')

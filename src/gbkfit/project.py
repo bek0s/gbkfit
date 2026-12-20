@@ -61,6 +61,7 @@ __all__ = [
     'create',
     'find',
     'open',
+    'piece_family',
     'piece_folder',
     'piece_sections',
     'resolve'
@@ -92,6 +93,20 @@ _OPTIONS = {
 # The folder of the pieces that each section or option names
 _FOLDER_OF = _SECTIONS | {
     path[-1]: folder for path, folder in _OPTIONS.items()}
+
+# The sections of setups that are lists once resolved: an item alone is
+# the first (see resolve)
+_LISTS = ('galaxies', 'lenses', 'observations', 'datasets')
+
+# The families of the pieces of folders, of those that are members of
+# one (see gbkfit.config.families)
+_FAMILIES = dict(
+    observations='observation',
+    datasets='dataset',
+    fitters='fitter',
+    noise='noise',
+    psfs='psf',
+    lsfs='lsf')
 
 # The folders of the files of pieces and of setups
 FOLDERS = (*_FOLDER_OF.values(), 'setups')
@@ -311,11 +326,20 @@ class _Place(NamedTuple):
     """
     The place of the name of a piece in the content of a piece or a
     setup (see _name_places): the parent (a mapping or a list) whose
-    item of the key is the name, and the folder of the piece it names.
+    item of the key is the name, the folder of the piece it names, and
+    the path of the piece in the content once resolved (see resolve):
+    that of the item it is (e.g. ['galaxies', 1]), or ['params'] for a
+    layer, as the layers are merged.
     """
     parent: Any
     key: Any
     folder: str
+    path: list[str | int]
+
+    @property
+    def target(self) -> PieceRef:
+        """The piece it names."""
+        return PieceRef(self.folder, self.parent[self.key])
 
 
 class Project:
@@ -454,8 +478,7 @@ class Project:
 
     def setup_name(self, filename: str) -> str | None:
         """
-        Return the name of a setup by its file: its path in the folder
-        setups, without the extension.
+        Return the name of a setup by its file (see piece_ref).
 
         Parameters
         ----------
@@ -467,11 +490,32 @@ class Project:
         str or None
             The name; None for a file outside the folder setups.
         """
-        path = os.path.relpath(
-            os.path.abspath(filename), os.path.join(self._path, 'setups'))
-        if path.startswith(os.pardir + os.sep):
+        ref = self.piece_ref(filename)
+        return ref.name if ref is not None and ref.folder == 'setups' \
+            else None
+
+    def piece_ref(self, filename: str) -> PieceRef | None:
+        """
+        Return the piece (or the setup) of a file: its folder, and its
+        name, the path of the file in the folder without the extension.
+
+        Parameters
+        ----------
+        filename : str
+            The file.
+
+        Returns
+        -------
+        PieceRef or None
+            The piece; None for a file outside the folders of pieces and
+            setups.
+        """
+        parts = Path(os.path.relpath(
+            os.path.abspath(filename), self._path)).parts
+        if len(parts) < 2 or parts[0] not in FOLDERS:
             return None
-        return os.path.splitext(path)[0]
+        return PieceRef(
+            parts[0], Path(*parts[1:]).with_suffix('').as_posix())
 
     def runs_path(self, name: str) -> str:
         """
@@ -545,14 +589,43 @@ class Project:
         found: dict[Link, None] = {}
         for folder in ('observations', 'setups'):
             for name in self.names(folder):
-                try:
-                    content = self._load(self.piece_file(folder, name))
-                except (OSError, ValueError, ruamel.yaml.YAMLError):
-                    continue
-                for place in _name_places(folder, content):
-                    target = PieceRef(place.folder, place.parent[place.key])
-                    found[Link(PieceRef(folder, name), target)] = None
+                for place in self._name_places(folder, name):
+                    found[Link(PieceRef(folder, name), place.target)] = None
         return list(found)
+
+    def uses(self, folder: str, name: str) -> dict[str, list[list]]:
+        """
+        Return where the setups of the project use a piece: each setup
+        that names it, or names an observation that names it (e.g. a
+        PSF), with the paths of the piece in the setup once resolved
+        (see resolve): those of the items it is (e.g. ['galaxies', 1]),
+        or ['params'] for a layer, as the layers are merged. A file that
+        cannot be read names none.
+
+        Parameters
+        ----------
+        folder, name : str
+            See piece.
+
+        Returns
+        -------
+        dict of str to list of list
+            The paths, by the names of the setups, in their order.
+        """
+        found = {}
+        for setup in self.names('setups'):
+            paths = []
+            for place in self._name_places('setups', setup):
+                if place.target == (folder, name):
+                    paths.append(place.path)
+                elif place.folder == 'observations':
+                    paths += [
+                        place.path + inner.path
+                        for inner in self._name_places(*place.target)
+                        if inner.target == (folder, name)]
+            if paths:
+                found[setup] = paths
+        return found
 
     def references(self, folder: str, name: str) -> list[PieceRef]:
         """
@@ -717,7 +790,7 @@ class Project:
             filename = self.piece_file(other, other_name)
             content = _load_editable(filename)
             for place in _name_places(other, content):
-                if place.folder == folder and place.parent[place.key] == name:
+                if place.target == (folder, name):
                     place.parent[place.key] = new
             _save(filename, content)
         return target
@@ -799,6 +872,17 @@ class Project:
             raise FileNotFoundError(
                 f"the project has no piece '{name}' of {folder}")
         return filename
+
+    def _name_places(self, folder: str, name: str) -> list[_Place]:
+        """
+        Return the places of the names of pieces in a piece or a setup
+        (see _name_places); none if it cannot be read.
+        """
+        try:
+            content = self._load(self.piece_file(folder, name))
+        except (OSError, ValueError, ruamel.yaml.YAMLError):
+            return []
+        return list(_name_places(folder, content))
 
     def _load(self, filename: str) -> Any:
         """
@@ -937,6 +1021,34 @@ def piece_sections() -> tuple[str, ...]:
     pieces (see piece_folder).
     """
     return tuple(_FOLDER_OF)
+
+
+def piece_family(folder: str) -> str | None:
+    """
+    Return the family of the pieces of a folder, if they are members of
+    one (see gbkfit.config.families): e.g. 'psf', of psfs; None of
+    galaxies.
+
+    Parameters
+    ----------
+    folder : str
+        The folder (see FOLDERS).
+
+    Returns
+    -------
+    str or None
+        The name of the family.
+
+    Raises
+    ------
+    ValueError
+        If the folder is not one of pieces or setups.
+    """
+    if folder not in FOLDERS:
+        raise ValueError(
+            f"the folders of pieces and setups are {list(FOLDERS)}; not "
+            f"{folder!r}")
+    return _FAMILIES.get(folder)
 
 
 def piece_folder(section: str) -> str:
@@ -1254,44 +1366,64 @@ def _name_places(folder: str, content: Any) -> Iterator[_Place]:
     if not isinstance(content, Mapping):
         return
     if folder == 'observations':
-        yield from _observation_places(content)
+        yield from _observation_places(content, [])
     elif folder == 'setups':
         for section, target in _SECTIONS.items():
-            yield from _places(content, section, target)
-        for observation in listify(content.get('observations')):
-            yield from _observation_places(observation)
+            for place in _places(content, section, target, [section]):
+                yield place._replace(path=_resolved_path(place.path))
+        for i, observation in enumerate(
+                listify(content.get('observations'))):
+            yield from _observation_places(observation, ['observations', i])
 
 
-def _observation_places(options: Any) -> Iterator[_Place]:
+def _resolved_path(path: list[str | int]) -> list[str | int]:
     """
-    Yield the places of the names of pieces in an observation
+    Return the path of an item of a section of a setup once resolved
+    (see resolve): an item alone of a list is its first, and a layer of
+    params is the section, as the layers are merged.
+    """
+    section = path[0]
+    if section == 'params':
+        return [section]
+    if section in _LISTS and len(path) == 1:
+        return [section, 0]
+    return path
+
+
+def _observation_places(
+        options: Any, path: list[str | int]
+) -> Iterator[_Place]:
+    """
+    Yield the places of the names of pieces in an observation at a path
     (see _name_places).
     """
     for (*outer, key), folder in _OPTIONS.items():
         parent = options
         for step in outer:
             parent = parent.get(step) if isinstance(parent, Mapping) else None
-        yield from _places(parent, key, folder)
+        yield from _places(parent, key, folder, [*path, *outer, key])
 
 
-def _places(parent: Any, key: Any, folder: str) -> Iterator[_Place]:
+def _places(
+        parent: Any, key: Any, folder: str, path: list[str | int]
+) -> Iterator[_Place]:
     """
     Yield the places of the names of pieces of a folder in the option of
-    a parent (see _name_places): a name, a list of them, a piece under a
-    name of the setup, or the parameters of an item from pieces
-    (see resolve).
+    a parent at a path (see _name_places): a name, a list of them, a
+    piece under a name of the setup, or the parameters of an item from
+    pieces (see resolve).
     """
     value = parent.get(key) if isinstance(parent, Mapping) else None
     if isinstance(value, str):
-        yield _Place(parent, key, folder)
+        yield _Place(parent, key, folder, path)
     elif isinstance(value, Mapping):
-        yield from _places(value, 'use', folder)
+        yield from _places(value, 'use', folder, path)
     elif isinstance(value, list):
         for i, item in enumerate(value):
             if isinstance(item, str):
-                yield _Place(value, i, folder)
+                yield _Place(value, i, folder, [*path, i])
             elif isinstance(item, Mapping):
-                yield from _places(item, 'use', folder)
+                yield from _places(item, 'use', folder, [*path, i])
 
 
 def _inside(folder: str, name: str) -> str:

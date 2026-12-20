@@ -9,7 +9,7 @@
 // the spectral axis) is shown as it is, and kept.
 import { NumberInput, Slider } from '@mantine/core';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { useDescription } from '../api/queries';
+import { useDescription, usePieceFolders } from '../api/queries';
 import { arrayRef } from './arrays';
 import { significant, withArticle } from './format';
 import { ArrayButton, FileLine, SourceButton, sourceEntries } from './FileEditor';
@@ -35,14 +35,14 @@ interface FormContext {
   firstTypes: Record<string, string>;
   // The blocks of the project by folder (their names), and how one opens
   blocks: Record<string, string[]>;
+  // The folders of the blocks of families (e.g. 'psfs' of 'psf'): an
+  // option of one of them can be a block of the project instead, by its
+  // name (see usePieceFolders)
+  blockFolders: Record<string, string>;
   openBlock?: (folder: string, name: string) => void;
   // Whether numbers have sliders too (see sliderOf)
   sliders: boolean;
 }
-
-// The families whose options can be a block of the project instead, by
-// its name, and the folders of those blocks (see gbkfit.project)
-const BLOCK_FOLDERS: Record<string, string> = { dataset: 'datasets', psf: 'psfs', lsf: 'lsfs', noise: 'noise' };
 
 const Context = createContext<FormContext | null>(null);
 
@@ -50,6 +50,12 @@ function useForm(): FormContext {
   const form = useContext(Context);
   if (form === null) throw new Error('a field of a schema is used out of a SchemaForm');
   return form;
+}
+
+// The folders of the blocks of families (see FormContext)
+function useBlockFolders(): Record<string, string> {
+  const folders = usePieceFolders().data ?? [];
+  return Object.fromEntries(folders.flatMap((folder) => (folder.family ? [[folder.family, folder.name]] : [])));
 }
 
 // The form of a definition of the schema (e.g. 'psf'), or of a node of it
@@ -77,10 +83,11 @@ export function SchemaForm({
   openBlock?: (folder: string, name: string) => void;
   sliders?: boolean;
 }) {
+  const blockFolders = useBlockFolders();
   const node = given ?? (def === undefined ? undefined : defs[def]);
   if (node === undefined) return <p className="error">The schema has no {def}.</p>;
   return (
-    <Context.Provider value={{ defs, project, firstTypes, blocks, openBlock, sliders }}>
+    <Context.Provider value={{ defs, project, firstTypes, blocks, blockFolders, openBlock, sliders }}>
       <div className="schema-form">
         <Field node={node} family={def} value={value} onChange={(next) => onChange(next as Options)} />
       </div>
@@ -103,8 +110,9 @@ export function SchemaField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const blockFolders = useBlockFolders();
   return (
-    <Context.Provider value={{ defs, project, firstTypes: {}, blocks: {}, sliders: false }}>
+    <Context.Provider value={{ defs, project, firstTypes: {}, blocks: {}, blockFolders, sliders: false }}>
       <Field node={node} value={value} onChange={onChange} />
     </Context.Provider>
   );
@@ -221,10 +229,10 @@ function Field({
   // The slider of a number, if it has one
   slider?: SliderSpec | null;
 }) {
-  const { defs } = useForm();
+  const { defs, blockFolders } = useForm();
   const resolved = resolve(node, defs);
   const name = family ?? familyOf(node);
-  if (typeof value === 'string' && name && BLOCK_FOLDERS[name]) return <BlockField family={name} value={value} onChange={onChange} />;
+  if (typeof value === 'string' && name && blockFolders[name]) return <BlockField family={name} value={value} onChange={onChange} />;
   if (membersOf(resolved, defs).length > 0 && resolved.oneOf) {
     return <MemberField members={membersOf(resolved, defs)} family={name ?? ''} nullable={nullable} value={value} onChange={onChange} />;
   }
@@ -237,8 +245,8 @@ function Field({
 // instrument): its name, which can be another, or options in place
 // instead; it opens
 function BlockField({ family, value, onChange }: { family: string; value: string; onChange: (value: unknown) => void }) {
-  const { defs, blocks, firstTypes, openBlock } = useForm();
-  const folder = BLOCK_FOLDERS[family];
+  const { defs, blocks, blockFolders, firstTypes, openBlock } = useForm();
+  const folder = blockFolders[family];
   const names = blocks[folder] ?? [];
   return (
     <div className="schema-block">
@@ -276,9 +284,9 @@ function MemberField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
-  const { blocks } = useForm();
+  const { blocks, blockFolders } = useForm();
   // (a family of blocks of the project can name one instead)
-  const named = BLOCK_FOLDERS[family] ? (blocks[BLOCK_FOLDERS[family]] ?? []) : [];
+  const named = blockFolders[family] ? (blocks[blockFolders[family]] ?? []) : [];
   const options = isObject(value) ? value : {};
   const type = typeof options.type === 'string' ? options.type : undefined;
   // (a type of several members, e.g. of options or of a file: that whose
@@ -473,7 +481,7 @@ function AnyField({
   onChange: (value: unknown) => void;
   slider?: SliderSpec | null;
 }) {
-  const { defs } = useForm();
+  const { defs, blockFolders } = useForm();
   const resolved = branches.map((b) => resolve(b, defs));
   const nullable = resolved.some((b) => b.type === 'null');
   const kinds = resolved.map((_, i) => i).filter((i) => resolved[i].type !== 'null');
@@ -488,7 +496,7 @@ function AnyField({
   }
   // (a name: of a block of the project, or a choice)
   if (typeof value === 'string' || value === undefined) {
-    const family = kinds.map((i) => familyOf(branches[i])).find((f) => f && BLOCK_FOLDERS[f]);
+    const family = kinds.map((i) => familyOf(branches[i])).find((f) => f && blockFolders[f]);
     if (typeof value === 'string' && family) return <BlockField family={family} value={value} onChange={onChange} />;
     const choice = find((b) => choicesOf(b) !== null && (value === undefined || choicesOf(b)!.some((c) => c.value === value)));
     if (choice !== undefined) return <PlainField node={{ ...resolved[choice], default: node.default }} value={value} onChange={onChange} />;

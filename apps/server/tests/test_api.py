@@ -181,6 +181,22 @@ def test_a_lens_is_checked_in_the_setups_that_name_it(client, root, setup):
     assert diagnostic['message'].endswith('(in setups/disk.yaml)')
 
 
+def test_a_psf_is_checked_in_the_setups_that_use_it(client, root, setup):
+    # Through the observation that names it
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='psfs', name='beam'))
+    observation = 'study/observations/image.yaml'
+    content = client.get(f'/api/v1/pieces/{observation}').json()
+    client.put(f'/api/v1/pieces/{observation}', json=content | dict(
+        instrument=dict(psf='beam')))
+    piece = 'study/psfs/beam.yaml'
+    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
+    (diagnostic,) = client.post('/api/v1/check', json=dict(
+        path=piece, text=text)).json()['diagnostics']
+    assert "'bogus'" in diagnostic['message']
+    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
+
+
 def test_a_piece_used_under_a_name_of_a_setup_is_checked_in_it(
         client, root, setup):
     content = client.get(f'/api/v1/pieces/{setup}').json()
@@ -2236,6 +2252,15 @@ def test_invalid_renders_are_refused(client, galaxy, request_, message):
     assert response.status_code in (400, 422)
     if message is not None:
         assert message in response.text
+
+
+def test_the_folders_of_pieces_are_served_with_their_families(client):
+    folders = {
+        folder['name']: folder['family']
+        for folder in client.get('/api/v1/piece-folders').json()}
+    assert folders['psfs'] == 'psf'
+    assert folders['galaxies'] is None
+    assert 'setups' in folders
 
 
 def test_the_lines_of_the_catalogue_are_served(client):
