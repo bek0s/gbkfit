@@ -237,7 +237,7 @@ def test_the_rays_of_a_galaxy_of_stars_and_a_halo(driver):
     alpha_x, alpha_y = MassDeflections(driver).deflection(sky, points)
     shear = LensShear().deflection(
         points, dict(gamma=0.05, posa=10), driver)
-    factor = group.tracer().factor(0, 1)
+    factor = group.multiplane().factor(0, 1)
     # Of the shear, its second piece
     quoted = group.lenses()[0].quoted_factors(LENS_Z, group.cosmology())[1]
     np.testing.assert_allclose(

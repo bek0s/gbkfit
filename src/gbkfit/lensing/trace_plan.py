@@ -18,7 +18,7 @@ from gbkfit.params import (
 from ._mass_deflections import MassBending, MassDeflections
 from .pieces import SkyPoints
 from .source_grids import SourceGrid, source_step
-from .tracer import Tracer, stretch
+from .multiplane import MultiPlane, stretch
 
 
 __all__ = [
@@ -31,7 +31,7 @@ _log = logging.getLogger(__name__)
 
 class TracePlan:
     """
-    The rays of an observation through the lenses (see Tracer), on a
+    The rays of an observation through the lenses (see MultiPlane), on a
     driver: where the rays of the pixels of its footprint (those whose
     light can reach its data) cross each plane behind lenses that it
     draws, in the pixels of the grid of the plane (see SourceGrid), laid
@@ -59,14 +59,16 @@ class TracePlan:
 
     Parameters
     ----------
-    tracer : Tracer
+    multiplane : MultiPlane
         The paths of the light of the planes.
     lens_names : Sequence of Mapping
-        The names of the parameters of each lens of the tracer among
-        those of the evaluations, by its own names (see Lens.pdescs).
+        The names of the parameters of each lens of the multi-plane
+        among those of the evaluations, by its own names
+        (see Lens.pdescs).
     planes : Sequence of int
-        The planes (by index in the tracer) whose rays it gives, near to
-        far: those whose light is bent that the observation draws.
+        The planes (by index in the multi-plane) whose rays it gives,
+        near to far: those whose light is bent that the observation
+        draws.
     grid : Grid
         The high-resolution grid of the observation (its x and y axes).
     footprint : np.ndarray
@@ -102,7 +104,7 @@ class TracePlan:
 
     def __init__(
             self,
-            tracer: Tracer,
+            multiplane: MultiPlane,
             lens_names: Sequence[Mapping[str, str]],
             planes: Sequence[int],
             grid: Grid,
@@ -118,7 +120,7 @@ class TracePlan:
         planes = tuple(planes)
         if not planes:
             raise ValueError("a trace plan needs planes whose light is bent")
-        if unlensed := [q for q in planes if not tracer.lensed(q)]:
+        if unlensed := [q for q in planes if not multiplane.lensed(q)]:
             raise ValueError(
                 f"the light of planes {unlensed} is not bent: no lens is in "
                 f"front of them")
@@ -130,7 +132,7 @@ class TracePlan:
                 f"{spatial.size[::-1]}; it is of {footprint.shape}")
         if not footprint.any():
             raise ValueError("the footprint has no pixels")
-        self._tracer = tracer
+        self._multiplane = multiplane
         self._lens_names = tuple(dict(names) for names in lens_names)
         self._planes = planes
         self._spatial = spatial
@@ -147,8 +149,8 @@ class TracePlan:
         self._galaxies = {
             p: tuple(
                 name for i in plane.lenses
-                for name in tracer.lenses()[i].galaxies())
-            for p, plane in enumerate(tracer.planes())}
+                for name in multiplane.lenses()[i].galaxies())
+            for p, plane in enumerate(multiplane.planes())}
         self._grids = self._layout(reference, source_grid)
         self._init_caches()
         # The positions of the rays on each plane, in the pixels of its
@@ -163,7 +165,7 @@ class TracePlan:
         self._rays: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
     def planes(self) -> tuple[int, ...]:
-        """Return its planes, by index in the tracer."""
+        """Return its planes, by index in the multi-plane."""
         return self._planes
 
     def grid(self, plane: int) -> Grid:
@@ -173,7 +175,7 @@ class TracePlan:
         Parameters
         ----------
         plane : int
-            The plane, by index in the tracer.
+            The plane, by index in the multi-plane.
 
         Returns
         -------
@@ -205,7 +207,7 @@ class TracePlan:
         Returns
         -------
         dict
-            The positions on each plane, by index in the tracer.
+            The positions on each plane, by index in the multi-plane.
 
         Raises
         ------
@@ -243,7 +245,7 @@ class TracePlan:
         Parameters
         ----------
         plane : int
-            The plane, by index in the tracer.
+            The plane, by index in the multi-plane.
 
         Returns
         -------
@@ -265,7 +267,7 @@ class TracePlan:
         Parameters
         ----------
         plane : int
-            The plane, by index in the tracer.
+            The plane, by index in the multi-plane.
 
         Returns
         -------
@@ -292,7 +294,7 @@ class TracePlan:
         Parameters
         ----------
         plane : int
-            The plane, by index in the tracer.
+            The plane, by index in the multi-plane.
 
         Returns
         -------
@@ -325,9 +327,9 @@ class TracePlan:
             self, params: ParamView | ParamValues, lenses: Sequence[int]
     ) -> list[dict[str, float]]:
         """
-        Return the values of the parameters of each lens of the tracer
-        by its own names: those of the given lenses, and none of the
-        others.
+        Return the values of the parameters of each lens of the
+        multi-plane by its own names: those of the given lenses, and
+        none of the others.
         """
         values = [{} for _ in self._lens_names]
         for i in lenses:
@@ -348,7 +350,7 @@ class TracePlan:
             If the reference has no mass of a galaxy whose mass a lens
             is.
         """
-        tracer = self._tracer
+        multiplane = self._multiplane
         if missing := sorted(
                 {name for names in self._galaxies.values() for name in names}
                 - set(reference.masses)):
@@ -357,7 +359,7 @@ class TracePlan:
                 f"{missing}, which the reference lacks")
         shift = self._shift(reference.values)
         points = self._group_points(shift)
-        lenses = [i for plane in tracer.planes() for i in plane.lenses]
+        lenses = [i for plane in multiplane.planes() for i in plane.lenses]
         values = self._values(reference.values, lenses)
         # Deflected once each: their layers kept for no evaluation
         galaxies = {
@@ -366,12 +368,12 @@ class TracePlan:
         substep = float(min(np.abs(self._spatial.coords.step[:2])))
         grids = {}
         try:
-            rays = tracer.trace(
+            rays = multiplane.trace(
                 points, values, self._driver, max(self._planes), galaxies)
             for q in self._planes:
                 step = source_grid.step()
                 if step == 'auto':
-                    step = source_step(substep, stretch(tracer.jacobian(
+                    step = source_step(substep, stretch(multiplane.jacobian(
                         q, points, values, substep / 2, self._driver,
                         galaxies)))
                 grids[q] = source_grid.layout(
@@ -384,7 +386,7 @@ class TracePlan:
                 f"{e}") from e
         for q, grid in grids.items():
             _log.info(
-                f"plane {q} (z = {tracer.planes()[q].redshift:g}): a grid "
+                f"plane {q} (z = {multiplane.planes()[q].redshift:g}): a grid "
                 f"of {grid.size[0]} x {grid.size[1]} pixels of "
                 f"{grid.coords.step[0]:.4g} arcsec")
         return grids
@@ -396,7 +398,7 @@ class TracePlan:
         evaluation, and where the deflections of their layers are kept),
         and of the positions of the rays on each of them.
         """
-        tracer = self._tracer
+        multiplane = self._multiplane
         farthest = max(self._planes)
         offsets = tuple(name for name in self._offsets if name is not None)
         self._held: dict[int, tuple[SkyMass, ...]] = {}
@@ -406,7 +408,7 @@ class TracePlan:
             for p in range(farthest)}
         self._lens_caches: dict[int, StageCache] = {}
         for p in range(farthest):
-            lenses = tracer.planes()[p].lenses
+            lenses = multiplane.planes()[p].lenses
             if not lenses:
                 continue
             reads = [
@@ -432,14 +434,14 @@ class TracePlan:
         front and the masses on the sky of the galaxies whose masses
         they are.
         """
-        tracer = self._tracer
-        ray = tracer.ray(
+        multiplane = self._multiplane
+        ray = multiplane.ray(
             plane, self._group_points(self._shift(view)), deflections)
         galaxies = {
             name: MassBending(masses[name], kept)
             for name, kept in self._kept[plane].items()}
-        return tracer.deflection(
-            plane, ray, self._values(view, tracer.planes()[plane].lenses),
+        return multiplane.deflection(
+            plane, ray, self._values(view, multiplane.planes()[plane].lenses),
             self._driver, galaxies)
 
     def _place(
@@ -454,7 +456,8 @@ class TracePlan:
         front; and return the rays (see rays).
         """
         shift = self._shift(view)
-        ray = self._tracer.ray(plane, self._group_points(shift), deflections)
+        ray = self._multiplane.ray(
+            plane, self._group_points(shift), deflections)
         x = ray.x + shift[0]
         y = ray.y + shift[1]
         host = self._host[plane]

@@ -13,8 +13,8 @@ from gbkfit.cosmology import DEFAULT
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.grid import make_grid, sky_positions, sky_to_pixel
 from gbkfit.lensing import (
-    Lens, LensDeflectionMap, LensSIE, SkyPoints, SourceGrid, TracePlan,
-    Tracer, plane_layout, source_step, stretch)
+    Lens, LensDeflectionMap, LensSIE, MultiPlane, SkyPoints, SourceGrid,
+    TracePlan, plane_layout, source_step, stretch)
 from gbkfit.lensing.source_grids import MAX_STRETCH
 from gbkfit.model import Reference
 
@@ -37,21 +37,21 @@ PARAMS = {NAMES[name]: value for name, value in LENS.items()} \
     | dict(obs_dx=0.0, obs_dy=0.0)
 
 
-def tracer_of(lens):
+def multiplane_of(lens):
     planes = plane_layout(
         [('deflector', 0.35), ('arc', 2.1)], [(lens.name(), lens.redshift())])
-    return Tracer(planes, [lens], DEFAULT)
+    return MultiPlane(planes, [lens], DEFAULT)
 
 
-def sie_tracer():
-    return tracer_of(Lens('lens', 0.35, LensSIE(), source_redshift=2.1))
+def sie_multiplane():
+    return multiplane_of(Lens('lens', 0.35, LensSIE(), source_redshift=2.1))
 
 
-def trace_plan(driver, tracer=None, footprint=FOOTPRINT, offsets=(None, None),
-               alignment=(0.0, 0.0), source_grid=SourceGrid(), reference=PARAMS,
-               names=NAMES):
+def trace_plan(driver, multiplane=None, footprint=FOOTPRINT,
+               offsets=(None, None), alignment=(0.0, 0.0),
+               source_grid=SourceGrid(), reference=PARAMS, names=NAMES):
     return TracePlan(
-        tracer or sie_tracer(), [names], [1], GRID, footprint, ORIGIN,
+        multiplane or sie_multiplane(), [names], [1], GRID, footprint, ORIGIN,
         alignment, offsets, Reference(reference, {}), source_grid, driver,
         np.float64)
 
@@ -62,7 +62,7 @@ def expected_rays(params, shift=(0.0, 0.0)):
     """
     x, y = sky_positions(GRID)
     points = SkyPoints(x - shift[0], y - shift[1], ORIGIN)
-    ray = sie_tracer().trace(
+    ray = sie_multiplane().trace(
         points, [{name: params[group] for name, group in NAMES.items()}],
         DriverHost())[1]
     return ray.x + shift[0], ray.y + shift[1]
@@ -113,12 +113,13 @@ def test_the_lenses_move_with_the_offsets_of_the_observation(driver):
 
 def test_the_rays_are_traced_again_only_when_they_change(
         driver, monkeypatch):
-    tracer = sie_tracer()
-    plan = trace_plan(driver, tracer=tracer, offsets=('obs_dx', 'obs_dy'))
+    multiplane = sie_multiplane()
+    plan = trace_plan(
+        driver, multiplane=multiplane, offsets=('obs_dx', 'obs_dy'))
     calls = []
-    deflection = tracer.deflection
+    deflection = multiplane.deflection
     monkeypatch.setattr(
-        tracer, 'deflection',
+        multiplane, 'deflection',
         lambda *args: calls.append(1) or deflection(*args))
     plan.positions(PARAMS, {})
     plan.positions(PARAMS | dict(other=3.0), {})
@@ -150,10 +151,10 @@ def test_the_magnification_of_an_isothermal_sphere(driver):
 def test_the_automatic_step_resolves_the_stretch(driver):
     # The pixels of the image over the stretch of their rays (its high
     # quantile, see source_step)
-    tracer = sie_tracer()
-    plan = trace_plan(driver, tracer=tracer)
+    multiplane = sie_multiplane()
+    plan = trace_plan(driver, multiplane=multiplane)
     x, y = sky_positions(GRID)
-    jacobian = tracer.jacobian(
+    jacobian = multiplane.jacobian(
         1, SkyPoints(x, y, ORIGIN), [LENS], 0.1, driver)
     expected = source_step(0.2, stretch(jacobian))
     assert 0.2 / MAX_STRETCH <= expected < 0.2
@@ -165,16 +166,16 @@ def test_the_automatic_step_resolves_the_stretch(driver):
 def test_maps_must_cover_the_footprint_at_the_reference_values(driver):
     small = LensDeflectionMap(
         np.zeros((3, 3)), np.zeros((3, 3)), step=0.2, rval=ORIGIN)
-    tracer = tracer_of(Lens('lens', 0.35, small))
+    multiplane = multiplane_of(Lens('lens', 0.35, small))
     with pytest.raises(ValueError, match="reference values"):
-        trace_plan(driver, tracer=tracer, names={})
+        trace_plan(driver, multiplane=multiplane, names={})
 
 
 def test_the_planes_and_footprints_of_a_trace_plan(driver):
-    tracer = sie_tracer()
+    multiplane = sie_multiplane()
     with pytest.raises(ValueError, match="not bent"):
         TracePlan(
-            tracer, [NAMES], [0], GRID, FOOTPRINT, ORIGIN, (0, 0),
+            multiplane, [NAMES], [0], GRID, FOOTPRINT, ORIGIN, (0, 0),
             (None, None), Reference(PARAMS, {}), SourceGrid(), driver,
             np.float64)
     with pytest.raises(ValueError, match="shape of the grid"):

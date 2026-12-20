@@ -105,9 +105,9 @@ class LensedPlane(NamedTuple):
     A plane of a lensed scene (see LensedScene): the scene of its
     galaxies, their indices among the galaxies of the evaluations (whose
     states its plan takes; see LensedScenePlan.evaluate), and its index
-    among the planes of the tracer (see Tracer), or None for the plane
-    of the image: the galaxies in front of every lens, and those of the
-    plane of the first lens, which it does not bend.
+    among the planes of the multi-plane (see MultiPlane), or None for
+    the plane of the image: the galaxies in front of every lens, and
+    those of the plane of the first lens, which it does not bend.
     """
     scene: Scene
     galaxies: tuple[int, ...]
@@ -116,8 +116,8 @@ class LensedPlane(NamedTuple):
 
 class LensedScene:
     """
-    Galaxies in planes of the sky, some behind lenses (see Tracer): the
-    scene of each plane (see Scene), drawn on a grid of its own
+    Galaxies in planes of the sky, some behind lenses (see MultiPlane):
+    the scene of each plane (see Scene), drawn on a grid of its own
     (see SourceGrid) and lensed onto the grid of the image, back to
     front, through the transmission of the planes in front
     (see LensedScenePlan).
@@ -168,8 +168,8 @@ class LensedScene:
 
     def lensed(self) -> tuple[int, ...]:
         """
-        Return the indices among the planes of the tracer of its planes
-        behind lenses, near to far.
+        Return the indices among the planes of the multi-plane of its
+        planes behind lenses, near to far.
         """
         return tuple(
             plane.index for plane in self._planes if plane.index is not None)
@@ -264,7 +264,7 @@ class LensedScenePlan:
 
     With extra outputs, it adds those of the galaxies of each plane
     behind lenses with the id 'plane' ('plane{index}', by index in the
-    tracer), on its grid, and for each such plane its light
+    multi-plane), on its grid, and for each such plane its light
     ('source_cube', on its grid), the positions of the rays on it
     ('ray_x' and 'ray_y') and the magnification of its image
     ('magnification'), on the grid of the image.

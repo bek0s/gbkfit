@@ -23,7 +23,7 @@ from gbkfit.dataset import Data, Dataset, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import GridData, SpectraData
 from gbkfit.io import Beam
-from gbkfit.lensing import Tracer
+from gbkfit.lensing import MultiPlane
 from gbkfit.model import DataUnit, DepthUnit, Galaxy, Reference
 from gbkfit.params import ParamDesc
 from .noise import Noise
@@ -102,16 +102,17 @@ class SeenPlane(NamedTuple):
     among those the observation sees, their order along the line of
     sight, front to back (in units of their positions among those of the
     plane, see DepthUnit; None if not given), and the plane of the
-    tracer of the group whose rays draw them (see Tracer), or None for
-    the image plane.
+    multi-plane of the group whose rays draw them (see MultiPlane), or
+    None for the image plane.
 
     Without lenses, an observation sees one plane, of all the galaxies
     it sees, in the depth order of the group. With lenses, the planes of
-    the tracer up to the first with lenses are one, the image plane,
-    whose light no lens bends: their galaxies by redshift, those of each
-    in the depth order. Each plane of the tracer behind it is a plane of
-    its own, whose light the lenses in front bend (see Tracer.lensed).
-    The planes without galaxies seen are left out.
+    the multi-plane up to the first with lenses are one, the image
+    plane, whose light no lens bends: their galaxies by redshift, those
+    of each in the depth order. Each plane of the multi-plane behind it
+    is a plane of its own, whose light the lenses in front bend
+    (see MultiPlane.lensed). The planes without galaxies seen are left
+    out.
     """
     galaxies: tuple[int, ...]
     order: tuple[DepthUnit, ...] | None
@@ -129,10 +130,10 @@ class SeenGalaxies(NamedTuple):
     of their parameters (that of the first observation on the sky; None
     without one), their cosmology (see ObservationGroup), the paths of
     the light of the planes of the group through its lenses, if it has
-    any (see Tracer), the mapping of the parameters of each lens of the
-    tracer to those of the group, and how the observation moves what it
-    sees into its frame (see FrameShift): the rays of its pixels meet
-    the lenses moved as the galaxies.
+    any (see MultiPlane), the mapping of the parameters of each lens of
+    the multi-plane to those of the group, and how the observation moves
+    what it sees into its frame (see FrameShift): the rays of its pixels
+    meet the lenses moved as the galaxies.
     """
     galaxies: tuple[Galaxy, ...]
     components: tuple[tuple[int, ...] | None, ...]
@@ -141,7 +142,7 @@ class SeenGalaxies(NamedTuple):
     planes: tuple[SeenPlane, ...]
     sky_origin: tuple[float, float] | None
     cosmology: Cosmology
-    tracer: Tracer | None
+    multiplane: MultiPlane | None
     lens_mappings: tuple[dict[str, str], ...]
     shift: FrameShift
 

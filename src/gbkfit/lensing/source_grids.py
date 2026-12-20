@@ -175,9 +175,9 @@ def source_step(substep: float, stretch: np.ndarray) -> float:
     Return the automatic size of the pixels of the grid of a plane
     (see SourceGrid): that of the pixels of the image (substep) over how
     much the image stretches the plane where its rays cross it
-    (see stretch, of Tracer.jacobian; its STRETCH_QUANTILE quantile),
-    from 1 (no finer than the image) to MAX_STRETCH; so that the
-    stretched light is as well sampled on the plane as the image is.
+    (see stretch, of MultiPlane.jacobian; its STRETCH_QUANTILE
+    quantile), from 1 (no finer than the image) to MAX_STRETCH; so that
+    the stretched light is as well sampled on the plane as the image is.
 
     Parameters
     ----------

@@ -39,12 +39,12 @@ class LensGalaxyMass(LensPiece):
     of the surface density Sigma of the mass on the sky, D_l the
     distance of the galaxy (its length of an arcsec, the distance its
     mass is built at): the distance of the plane of its lens enters only
-    the factors D_ls / D_s of the planes behind (see Tracer), as with
-    the other pieces. Each layer of the mass deflects by its integral (a
-    point, a round layer by its projected mass within each radius, an
-    elliptical layer by the integrals over the ellipses within each
-    point, a band of rings in closed form; see SkyMass), never by a map
-    of the mass cut at an edge.
+    the factors D_ls / D_s of the planes behind (see MultiPlane), as
+    with the other pieces. Each layer of the mass deflects by its
+    integral (a point, a round layer by its projected mass within each
+    radius, an elliptical layer by the integrals over the ellipses
+    within each point, a band of rings in closed form; see SkyMass),
+    never by a map of the mass cut at an edge.
 
     It has no parameters: those of the mass are those of the galaxy (its
     mass, distance and components, and where its mass is on the sky,
@@ -54,7 +54,7 @@ class LensGalaxyMass(LensPiece):
     their mass on the sky (not tables or user components;
     see Galaxy.gives): a galaxy of mass alone too (e.g. a dark lens). It
     must be at the plane of its lens, and no other piece may be its
-    mass; it bends no light of its own plane (see Tracer).
+    mass; it bends no light of its own plane (see MultiPlane).
 
     A shape beside it (e.g. an NFW halo in its lens) is mass that no
     model of a galaxy holds (e.g. the halo of a group): do not give the

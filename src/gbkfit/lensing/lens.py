@@ -44,7 +44,8 @@ class Lens(Serializable):
     plane, at a redshift, with no light of its own (a galaxy's light is
     that of a galaxy at the redshift; see Galaxy). It is made of pieces
     (see LensPiece), whose deflections add up, and bends the light of
-    the galaxies behind it, of every observation of them (see Tracer).
+    the galaxies behind it, of every observation of them
+    (see MultiPlane).
 
     The strengths of its quoted pieces (see Normalisation; e.g. the
     Einstein radius of an SIE) are those of a source at the

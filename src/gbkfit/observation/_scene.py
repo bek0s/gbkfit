@@ -388,7 +388,7 @@ def plan_scenes(
     _check_dust_behind(scenes, grid)
     seen = scenes.seen
     trace = TracePlan(
-        seen.tracer, seen.lens_mappings,
+        seen.multiplane, seen.lens_mappings,
         [plane.traced for plane in scenes.planes if plane.traced is not None],
         grid, footprint(), seen.sky_origin, seen.shift.alignment,
         seen.shift.offsets[:2], reference, source_grid, driver, dtype)

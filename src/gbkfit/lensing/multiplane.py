@@ -1,7 +1,7 @@
 """
 The paths of the light of the planes of a lensed sky to the observer
-(see Tracer): where each ray of an image crosses each plane, bent by the
-lenses of the planes in front of it.
+(see MultiPlane): where each ray of an image crosses each plane, bent by
+the lenses of the planes in front of it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -19,12 +19,12 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    'Tracer',
+    'MultiPlane',
     'stretch'
 ]
 
 
-class Tracer:
+class MultiPlane:
     """
     The paths of the light of planes (see plane_layout) to the observer:
     the ray of each point of the image crosses each plane at a point,
@@ -346,7 +346,7 @@ class Tracer:
 def stretch(jacobian: np.ndarray) -> np.ndarray:
     """
     Return how much the image stretches the plane of a Jacobian
-    (see Tracer.jacobian) at each point, along the direction it
+    (see MultiPlane.jacobian) at each point, along the direction it
     stretches most: 1 over the smallest singular value of the Jacobian
     (the Jacobian of several planes is not symmetric); infinite on a
     critical curve.

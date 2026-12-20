@@ -12,8 +12,8 @@ import pytest
 from gbkfit.cosmology import DEFAULT
 from gbkfit.grid import make_grid, sky_positions
 from gbkfit.lensing import (
-    Lens, LensedPlane, LensedScene, LensSheet, LensSIE, SourceGrid,
-    TracePlan, Tracer, plane_layout)
+    Lens, LensedPlane, LensedScene, LensSheet, LensSIE, MultiPlane,
+    SourceGrid, TracePlan, plane_layout)
 from gbkfit.model import (
     AdditiveScenePlan, ContinuumTracer, DepthAxis, Extras, Reference, Scene,
     SceneEvaluation, SceneState, View, galaxy_parser)
@@ -29,10 +29,10 @@ CUBE = make_grid(
     (16, 12, 3), (STEP, STEP, 20.0), rval=ORIGIN + (0.0,), spectral_axis=2)
 
 
-def tracer_of(lens):
+def multiplane_of(lens):
     planes = plane_layout(
         [('front', 0.3), ('arc', 1.5)], [(lens.name(), lens.redshift())])
-    return Tracer(planes, [lens], DEFAULT)
+    return MultiPlane(planes, [lens], DEFAULT)
 
 
 # A lens of no deflection, and a grid of the plane behind it of the
@@ -43,12 +43,12 @@ NO_LENS = Lens('lens', 0.3, LensSheet(), source_redshift=1.5)
 ALIGNED = SourceGrid(step=STEP, extent=[-2.375, 2.375, -1.875, 1.875])
 
 
-def trace_plan(driver, grid, tracer=None, names=None, params=None,
+def trace_plan(driver, grid, multiplane=None, names=None, params=None,
                source_grid=ALIGNED, footprint=None):
     if footprint is None:
         footprint = np.ones(grid.size[1::-1], dtype=bool)
     return TracePlan(
-        tracer or tracer_of(NO_LENS),
+        multiplane or multiplane_of(NO_LENS),
         [names or dict(sheet_kappa='lens_sheet_kappa')], [1], grid,
         footprint, ORIGIN, (0.0, 0.0), (None, None),
         Reference(params or dict(lens_sheet_kappa=0.0), {}), source_grid,
@@ -300,7 +300,7 @@ def test_an_isothermal_sphere_makes_an_einstein_ring(driver, caplog):
         lens_sie_theta_e=1.2, lens_sie_q=1.0, lens_sie_posa=0.0,
         lens_sie_xpos=0.0, lens_sie_ypos=0.0)
     trace = trace_plan(
-        driver, IMAGE, tracer_of(lens), names, params, SourceGrid())
+        driver, IMAGE, multiplane_of(lens), names, params, SourceGrid())
     lensed = LensedScene([LensedPlane(scene_of([1], False), (1,), 1)])
     plan = lensed.plan(planner_of(driver), trace, driver, IMAGE, np.float64)
     extras = Extras()
