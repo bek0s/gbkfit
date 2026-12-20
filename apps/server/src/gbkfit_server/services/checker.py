@@ -28,6 +28,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 # (see _uses)
 _SECTIONS = dict(
     galaxies='galaxies',
+    lenses='lenses',
     observations='observations',
     datasets='datasets',
     psfs='psf',

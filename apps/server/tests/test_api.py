@@ -167,6 +167,20 @@ def test_a_dataset_is_checked_in_the_setups_that_pair_it(
     assert diagnostic['message'].endswith('(in setups/disk.yaml)')
 
 
+def test_a_lens_is_checked_in_the_setups_that_name_it(client, root, setup):
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='lenses', name='cluster'))
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
+        lenses=['cluster']))
+    piece = 'study/lenses/cluster.yaml'
+    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
+    (diagnostic,) = client.post('/api/v1/check', json=dict(
+        path=piece, text=text)).json()['diagnostics']
+    assert "'bogus'" in diagnostic['message']
+    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
+
+
 def test_a_piece_used_under_a_name_of_a_setup_is_checked_in_it(
         client, root, setup):
     content = client.get(f'/api/v1/pieces/{setup}').json()
