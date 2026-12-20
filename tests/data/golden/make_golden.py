@@ -11,7 +11,7 @@ The data are mock data of the model at the true values, with noise of a
 fixed seed: made once from the recipe of the case (see RECIPE_MODULES)
 and frozen.
 
-tests/model/test_golden.py computes the golden values again on each
+tests/evaluation/test_golden.py computes the golden values again on each
 driver and compares them with its reference (see reference_file and
 compare), at the tolerance of the driver (see TOLERANCES): a change that
 must not change the results (e.g. a refactor) is checked not to, end to
@@ -136,7 +136,7 @@ class Case:
         drivers differ beyond their tolerance by design (see REFERENCE).
     per_dtype : str, optional
         Why its models in float32 and in float64 differ beyond rounding,
-        if they do (see tests/model/test_golden.py).
+        if they do (see tests/evaluation/test_golden.py).
     """
     name: str
     doc: str

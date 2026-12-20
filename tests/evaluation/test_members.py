@@ -50,18 +50,19 @@ OTHER_FAMILIES = {
     'joint_prior': ('unit/test_joint_priors.py',),
     'param_mode': ('unit/test_paramspace.py',),
     'pdesc': ('unit/test_paramspace.py',),
-    'solve': ('model/test_solved_light.py', 'model/test_flux_scales.py'),
-    'likelihood': ('model/test_golden.py', 'unit/test_objective.py'),
-    'noise': ('unit/test_noise.py', 'model/test_mocks.py'),
+    'solve': (
+        'evaluation/test_solved_light.py', 'evaluation/test_flux_scales.py'),
+    'likelihood': ('evaluation/test_golden.py', 'unit/test_objective.py'),
+    'noise': ('unit/test_noise.py', 'evaluation/test_mocks.py'),
     # The kinds of observation and of data, their regions, slits and
     # lenses, are checked end to end by the golden cases, and alone by
     # these
-    'observation': ('model/test_golden.py',),
-    'dataset': ('model/test_golden.py', 'unit/test_dataset.py'),
+    'observation': ('evaluation/test_golden.py',),
+    'dataset': ('evaluation/test_golden.py', 'unit/test_dataset.py'),
     'regions': ('unit/test_regions.py',),
     'aperture': ('unit/test_regions.py',),
-    'slit_mask': ('model/test_slitless_spectra.py',),
-    'trace': ('model/test_slitless_spectra.py',),
+    'slit_mask': ('evaluation/test_slitless_spectra.py',),
+    'trace': ('evaluation/test_slitless_spectra.py',),
     'lens_piece': ('lensing/test_pieces.py',),
 }
 
