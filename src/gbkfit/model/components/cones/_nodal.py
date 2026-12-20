@@ -16,7 +16,7 @@ from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
 from ...geometries import GEOMETRY_UNITS, geometry_pdesc
 from .._native import BufferedPlan
-from .._nodal import NodalComponent, evaluate_native_traits, native_traits
+from .._nodal import Nodal, evaluate_native_traits, native_traits
 from ..plan import NativeGrid
 from ..stage import ComponentState
 from ..traits import Trait
@@ -43,7 +43,7 @@ GEOMETRY_PDESCS = {
         min=0, max=90, unit='deg', default=30))
 
 
-class NodalCone(NodalComponent):
+class NodalCone(Nodal):
     """
     A cone: its sides, its radial nodes (shells, spheres around its
     apex) and its traits (see traits), whose parameters are those of its
@@ -66,8 +66,7 @@ class NodalCone(NodalComponent):
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         """
-        sides is one of SIDES; the others are as those of
-        NodalComponent.
+        sides is one of SIDES; the others are as those of Nodal.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,

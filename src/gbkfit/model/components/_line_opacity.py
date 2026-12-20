@@ -205,7 +205,7 @@ def nodal_options(
 ) -> dict[str, Any]:
     """
     Return the options of a component of traits on radial nodes
-    (see NodalComponent) that its traits by kind and its roles give: its
+    (see Nodal) that its traits by kind and its roles give: its
     traits with the coefficient traits of its line opacity, if any, and
     their prefixes, lines and places (see line_opacity_traits), and the
     units of its densities (see density_unit and line_opacity_unit).

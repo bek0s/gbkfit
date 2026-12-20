@@ -728,7 +728,7 @@ def evaluate_native_traits(
     return np.asarray(driver.mem_copy_d2h(out)).reshape((ntraits,) + shape)
 
 
-class NodalComponent(abc.ABC):
+class Nodal(abc.ABC):
     """
     A component of traits on radial nodes (a disk or a cone;
     see NodalTraits): its nodes, the subnodes it is evaluated on

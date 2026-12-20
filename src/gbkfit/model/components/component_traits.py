@@ -14,7 +14,7 @@ from gbkfit.config import TypedParser
 from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from . import traits
-from ._nodal import MAX_TRAITS, NodalComponent, with_default_height_traits
+from ._nodal import MAX_TRAITS, Nodal, with_default_height_traits
 from ._profiles import traited_families
 from .base import Component, FrameParams
 from .nodes import Nodes
@@ -362,12 +362,12 @@ class KinematicTraits:
         return result
 
 
-class NodalShape[N: NodalComponent](Component, abc.ABC):
+class NodalShape[N: Nodal](Component, abc.ABC):
     """
     A component made of one shape of traits on radial nodes (N, see
-    NodalComponent): the base of disks and cones. It moves if it has
-    kinematic traits; rnodes are its nodes in the form they were given,
-    which its configuration keeps.
+    Nodal): the base of disks and cones. It moves if it has kinematic
+    traits; rnodes are its nodes in the form they were given, which its
+    configuration keeps.
     """
 
     def __init__(

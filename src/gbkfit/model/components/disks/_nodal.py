@@ -21,7 +21,7 @@ from ..._capabilities import Capability, Need
 from ...geometries import GEOMETRY_PARAMS, geometry_pdesc
 from .._native import BufferedPlan
 from .._nodal import (
-    NodalComponent, TraitParams, evaluate_native_traits, fill_param_values,
+    Nodal, TraitParams, evaluate_native_traits, fill_param_values,
     native_traits)
 from ..plan import NativeGrid
 from ..stage import ComponentState
@@ -74,10 +74,10 @@ class DiskState(ComponentState):
             | self.waves | self.image_light
 
 
-class NodalDisk(NodalComponent):
+class NodalDisk(Nodal):
     """
     A disk of rings as the kernels evaluate it: its geometry, its nodes
-    and traits (see NodalComponent), and its equilibria (see __init__).
+    and traits (see Nodal), and its equilibria (see __init__).
     Its centre and systemic velocity are node-wise if it is loose, and
     its position angle and inclination if it is tilted.
     """
@@ -102,8 +102,8 @@ class NodalDisk(NodalComponent):
     ):
         """
         traits_, prefixes, density_units and opacity_lines are as those
-        of NodalComponent. equilibrium is its vertical equilibrium, if
-        any (see traits.DispersionEquilibrium; not in traits_, as the
+        of Nodal. equilibrium is its vertical equilibrium, if any
+        (see traits.DispersionEquilibrium; not in traits_, as the
         kernels do not evaluate it), height the vertical equilibrium of
         its thickness, if any (see traits.RHTraitEquilibrium: that of
         its density height traits, if thick, and not drawn, if thin),
@@ -112,7 +112,7 @@ class NodalDisk(NodalComponent):
         the mass disks whose densities they take, if given (see Disk).
         With velocity traits, it has a systemic velocity if systemic
         (not dust, which moves only for the vertical equilibrium of its
-        thickness). places are as those of NodalComponent.
+        thickness). places are as those of Nodal.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
@@ -152,7 +152,7 @@ class NodalDisk(NodalComponent):
     def geometry_pdescs(self) -> dict[str, ParamDesc]:
         """
         Return the descriptions of the parameters of its geometry, by
-        name (see NodalComponent.geometry_pdescs): of its value, or of
+        name (see Nodal.geometry_pdescs): of its value, or of
         its values at the nodes (see geometry_nodewise).
         """
         return self._geometry_pdescs
