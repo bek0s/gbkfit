@@ -222,8 +222,8 @@ class Jobs:
         """
         Keep the files of a preview of prep (see submit) into the folder
         of its output_dir, as the files of a job of prep are kept
-        (see Workspace.keep_data), and record how they were prepared;
-        the job is then one of prep like the others, of the files kept.
+        (see Workspace.keep_prepared); the job is then one of prep like
+        the others, of the files kept.
 
         Raises
         ------
@@ -239,14 +239,10 @@ class Jobs:
                 f"there (complete, and not removed)")
         folder = self._prep_folder(job)
         target = self._workspace.path(job.options['output_dir'])
-
-        def keep(output: str) -> str:
-            return self._workspace.keep_data(
-                self._workspace.path(output), target)
         try:
-            job.files = with_files(job.files, PreparedFiles, keep)
-            self._workspace.record_preparation(
-                job.task, job.options, job.files)
+            job.files = self._workspace.keep_prepared(
+                with_files(job.files, PreparedFiles, self._workspace.path),
+                target)
         except OSError as e:
             raise Invalid(f"cannot keep the prepared files: {e}") from e
         finally:
@@ -408,28 +404,22 @@ class Jobs:
         Keep the files that a complete job of prep wrote (files, as it
         returned them) in a folder of its own (see _prepare: its
         options) into that of its option output_dir, as imported files
-        are kept (see Workspace.keep_data), as its files, record how
-        they were prepared, and remove its folder; of a preview, its
-        files stay in its folder (see keep), and the older previews of
-        that output_dir go.
+        are kept, with the record of how they were prepared
+        (see Workspace.keep_prepared), as its files, and remove its
+        folder; of a preview, its files stay in its folder (see keep),
+        and the older previews of that output_dir go.
         """
         folder = options['output_dir']
         previewed = False
         try:
-            if job.state == 'complete':
-                target = self._workspace.path(job.options['output_dir'])
-
-                def keep(output: str) -> str:
-                    if job.preview:
-                        return self._workspace.relative(output)
-                    return self._workspace.keep_data(output, target)
-                job.files = with_files(files, PreparedFiles, keep)
-                if job.preview:
-                    previewed = True
-                    self._prune_previews(job)
-                else:
-                    self._workspace.record_preparation(
-                        job.task, job.options, job.files)
+            if job.state == 'complete' and job.preview:
+                job.files = with_files(
+                    files, PreparedFiles, self._workspace.relative)
+                previewed = True
+                self._prune_previews(job)
+            elif job.state == 'complete':
+                job.files = self._workspace.keep_prepared(
+                    files, self._workspace.path(job.options['output_dir']))
         except (Invalid, OSError) as e:
             job.state = 'failed'
             job.output += f"\ncannot keep the prepared files: {e}"

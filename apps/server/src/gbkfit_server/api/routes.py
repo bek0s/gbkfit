@@ -1107,9 +1107,8 @@ async def keep_job(server: ServerDep, id_: str) -> JobInfo:
 @router.get('/preparations/{path:path}')
 def preparation(server: ServerDep, path: str) -> PreparationInfo | None:
     """
-    Return how a file of data was prepared by a job of prep
-    (see PreparationInfo); null if it was not (e.g. a file imported as
-    it is).
+    Return how a file of data was prepared (see PreparationInfo); null
+    if it has no record of it (e.g. a file imported as it is).
     """
     info = server.workspace.preparation(path)
     return None if info is None else PreparationInfo.model_validate(info)

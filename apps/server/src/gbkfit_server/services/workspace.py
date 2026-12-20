@@ -12,10 +12,8 @@ import itertools
 import json
 import os
 import shutil
-import threading
 import uuid
-from collections.abc import (
-    AsyncIterator, Callable, Iterator, Mapping, Sequence)
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -28,12 +26,12 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    DATA_FORMATS, ConfigError, config_leaves, config_text, option_types,
-    paths_relative_to, with_files)
+    DATA_FORMATS, ConfigError, config_leaves, config_text, paths_relative_to,
+    with_files)
 import gbkfit.model
 import gbkfit.project
-import gbkfit.tasks
-from gbkfit.tasks.prep import PreparedFiles
+from gbkfit.tasks.prep import (
+    PreparedFiles, preparation_path, read_preparation, write_preparation)
 import gbkfit.units
 
 from .errors import Invalid, NotFound
@@ -57,17 +55,6 @@ _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 # those of FITS files
 _DATA_FILES = next(
     format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
-
-# The record of how the files of a folder of data were prepared
-# (see Workspace.record_preparation), in that folder, and its version:
-# 2 (2026-12-20) has the options of prep of the spectral axis as the
-# option spectral of a dataset, which version 1 had apart, by these
-# names (see _read_records)
-_PREPARED = '.prepared.json'
-_PREPARED_VERSION = 2
-_SPECTRAL_OPTIONS_1 = dict(
-    velocity_rest='rest', velocity='convention', spectral_kind='kind',
-    spectral_unit='unit')
 
 # The folders of the pieces of the Studio, which the library does not
 # know: comparisons, of the results of fits of one dataset side by side
@@ -147,9 +134,6 @@ class Workspace:
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
-        # The records of preparations are read and written one at a
-        # time
-        self._records = threading.Lock()
 
     @property
     def root(self) -> str:
@@ -669,73 +653,37 @@ class Workspace:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
 
-    def record_preparation(
-            self, task: str, options: dict[str, Any], files: PreparedFiles
-    ) -> None:
-        """
-        Record how files of data were prepared: the task of prep, its
-        options (those of its files, paths relative to the workspace)
-        and the files it prepared (as it returned them, relative to the
-        workspace; see PreparedFiles), with the time, in
-        the record of the folder of the prepared files, under the name
-        of each prepared file of data (see preparation). Its paths are
-        kept relative to that folder, so that the record follows the
-        project as it moves.
-        """
-        # Of moment maps, one of each map
-        data = files['file_d']
-        names = [data] if isinstance(data, str) else data
-        folder = Path(self.path(names[0])).parent
-
-        def kept(path: str) -> str:
-            return Path(os.path.relpath(self.path(path), folder)).as_posix()
-        entry = dict(
-            task=task,
-            options={
-                key: value for key, value
-                in _with_prep_files(task, options, kept).items()
-                if key not in ('output_dir', 'if_exists')},
-            files=with_files(files, PreparedFiles, kept),
-            time=datetime.datetime.now(datetime.UTC).isoformat(
-                timespec='seconds'))
-        with self._records:
-            records = _read_records(folder)
-            for name in names:
-                records[Path(name).name] = entry
-            _write_records(folder, records)
-
     def preparation(self, relative: str) -> dict[str, Any] | None:
         """
-        Return how a file of data was prepared, if a record of its
-        folder has it (see record_preparation): the task, its options
-        and the files it prepared (paths relative to the workspace), and
-        when; None if the file was not prepared by the server (e.g. an
-        imported file, or one prepared by the command line).
+        Return how a file of data was prepared, from the record that
+        prep wrote beside it (see gbkfit.tasks.prep.read_preparation):
+        the task, its options and the files it prepared (paths relative
+        to the workspace), and when; None if it has none (e.g. an
+        imported file).
 
         Raises
         ------
         NotFound
             If the file does not exist.
+        Invalid
+            If the record is of a newer gbkfit.
         """
-        path = Path(self.file(relative))
-        entry = _read_records(path.parent).get(path.name)
-        if entry is None:
+        try:
+            found = read_preparation(self.file(relative))
+        except ValueError as e:
+            raise Invalid(str(e)) from e
+        if found is None:
             return None
-
-        def workspace(name: str) -> str:
-            return self.relative(os.path.normpath(path.parent / name))
+        found = found.with_paths(self.relative)
         return dict(
-            task=entry['task'],
-            options=_with_prep_files(
-                entry['task'], entry['options'], workspace),
-            files=with_files(entry['files'], PreparedFiles, workspace),
-            time=entry['time'])
+            task=found.task, options=found.options, files=found.files,
+            time=found.created)
 
     def delete_data(self, relative: str) -> None:
         """
         Delete a file of data of a project (one of its folder data), if
         no piece, setup or run of the project names it (by its name, as
-        a careful check), and forget how it was prepared.
+        a careful check), and the record of how it was prepared.
 
         Raises
         ------
@@ -759,18 +707,17 @@ class Workspace:
                 f"'{relative}' is not a file of data of a project") from e
         texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
         for text in texts:
-            if any(part.startswith('.') for part in
-                   text.relative_to(project).parts):
+            # (but the records of preparations, which name their files)
+            parts = text.relative_to(project).parts
+            if parts[0] == 'data' or any(p.startswith('.') for p in parts):
                 continue
             if path.name in text.read_text(errors='replace'):
                 raise Invalid(
                     f"'{relative}' is in use: "
                     f"{text.relative_to(project).as_posix()} names it")
+        if read_preparation(str(path)) is not None:
+            os.remove(preparation_path(str(path)))
         path.unlink()
-        with self._records:
-            records = _read_records(path.parent)
-            if records.pop(path.name, None) is not None:
-                _write_records(path.parent, records)
 
     def import_data(self, project: str, relative: str) -> str:
         """
@@ -821,6 +768,29 @@ class Workspace:
             temporary.unlink(missing_ok=True)
             raise
         return self._keep(temporary, name)
+
+    def keep_prepared(
+            self, files: PreparedFiles, folder: str) -> PreparedFiles:
+        """
+        Move the files that a task of prep wrote (files, as it returned
+        them) into a folder, each as keep_data keeps it, with the record
+        of how they were prepared (see gbkfit.tasks.prep.Preparation)
+        following them, and return their paths.
+        """
+        data = files['file_d']
+        preparation = read_preparation(
+            data if isinstance(data, str) else data[0])
+        moved = {}
+
+        def keep(path: str) -> str:
+            relative = self.keep_data(path, folder)
+            moved[os.path.abspath(path)] = self.path(relative)
+            return relative
+        kept = with_files(files, PreparedFiles, keep)
+        if preparation is not None:
+            write_preparation(
+                preparation.with_paths(lambda path: moved.get(path, path)))
+        return kept
 
     def keep_data(self, filename: str, folder: str) -> str:
         """
@@ -1224,62 +1194,6 @@ def _numbered(folder: Path, name: str) -> Iterator[Path]:
     yield folder / name
     for number in itertools.count(2):
         yield folder / f'{stem}-{number}{ending}'
-
-
-def _with_prep_files(
-        task: str, options: Mapping[str, Any], change: Callable[[str], str]
-) -> dict[str, Any]:
-    """
-    Return the options of a task of prep with the files they name
-    changed (by the annotations of its options; see with_files).
-    """
-    types = option_types(gbkfit.tasks.task_function(task))
-    return {
-        key: with_files(value, types.get(key), change)
-        for key, value in options.items()}
-
-
-def _read_records(folder: Path) -> dict[str, Any]:
-    """
-    Return the records of the preparations of the files of a folder, by
-    the names of their files (none if it has none, or if they cannot be
-    read); those of version 1 as version 2 has them.
-    """
-    try:
-        records = json.loads((folder / _PREPARED).read_text())
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(records, dict):
-        return {}
-    files = records.get('files', {})
-    if records.get('version') == 1:
-        for entry in files.values():
-            entry['options'] = _options_of_version_1(entry['options'])
-    return files
-
-
-def _options_of_version_1(options: dict[str, Any]) -> dict[str, Any]:
-    """
-    Return the options of prep of a record of version 1 as version 2 has
-    them: those of the spectral axis as the option spectral
-    (e.g. velocity_rest as spectral.rest).
-    """
-    spectral = {
-        name: options[old] for old, name in _SPECTRAL_OPTIONS_1.items()
-        if options.get(old) is not None}
-    kept = {
-        key: value for key, value in options.items()
-        if key not in _SPECTRAL_OPTIONS_1}
-    return kept | (dict(spectral=spectral) if spectral else {})
-
-
-def _write_records(folder: Path, records: dict[str, Any]) -> None:
-    """Write the records of the preparations of a folder, atomically."""
-    path = folder / _PREPARED
-    temporary = _temporary(path)
-    temporary.write_text(json.dumps(
-        dict(version=_PREPARED_VERSION, files=records), indent=1))
-    os.replace(temporary, path)
 
 
 def _readable_unit(text: str | None) -> str | None:

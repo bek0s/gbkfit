@@ -3244,7 +3244,7 @@
     "/api/v1/preparations/{path}": {
       "get": {
         "summary": "Preparation",
-        "description": "Return how a file of data was prepared by a job of prep\n(see PreparationInfo); null if it was not (e.g. a file imported as\nit is).",
+        "description": "Return how a file of data was prepared (see PreparationInfo); null\nif it has no record of it (e.g. a file imported as it is).",
         "operationId": "preparation_api_v1_preparations__path__get",
         "parameters": [
           {
@@ -6295,7 +6295,7 @@
           "time"
         ],
         "title": "PreparationInfo",
-        "description": "How a file of data was prepared by a job of prep: the task, its\noptions (their files: a path, or {file, hdu}; of moment maps,\nlists), the files it prepared (by the options of their files, as\nthose of a job), with their paths relative to the workspace, and\nwhen (ISO 8601, UTC)."
+        "description": "How a file of data was prepared, by a job of prep or the command\nline (see gbkfit.tasks.prep.Preparation): the task, its options\n(their files: a path, or {file, hdu}; of moment maps, lists), the\nfiles it prepared (by the options of their files, as those of a\njob), with their paths relative to the workspace, and when\n(ISO 8601, UTC)."
       },
       "Problem": {
         "properties": {

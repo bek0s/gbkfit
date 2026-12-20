@@ -1352,27 +1352,6 @@ def test_a_preview_of_prep_is_kept_and_its_preparation_recorded(
     assert record['options']['file_d'] == 'moved/data/image.fits'
 
 
-def test_a_record_of_version_1_has_the_option_spectral(client, root):
-    # Its options of the spectral axis were apart then
-    fits.writeto(
-        pathlib.Path(root, 'study/data/prep_cube.fits'),
-        np.ones((2, 3, 4), np.float32))
-    options = dict(
-        file_d='cube.fits', velocity_rest='6562.8 Angstrom', velocity=None,
-        spectral_kind='air_wavelength', spectral_unit=None)
-    version_1 = dict(version=1, files={'prep_cube.fits': dict(
-        task='prep_pixel_spectra', options=options,
-        files=dict(file_d='prep_cube.fits'),
-        time='2026-12-01T00:00:00+00:00')})
-    pathlib.Path(root, 'study/data/.prepared.json').write_text(
-        json.dumps(version_1), encoding='utf-8')
-    record = client.get(
-        '/api/v1/preparations/study/data/prep_cube.fits').json()
-    assert record['options'] == dict(
-        file_d='study/data/cube.fits',
-        spectral=dict(rest='6562.8 Angstrom', kind='air_wavelength'))
-
-
 def test_previews_not_kept_are_removed_as_newer_ones_end(client, root):
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
@@ -1728,14 +1707,24 @@ def test_a_job_prepares_a_cube_into_the_project(client, root):
     assert prepare(0)['file_d'] == 'study/data/prep_cube.fits'
     assert prepare(None)['file_d'] == 'study/data/prep_cube-2.fits'
     assert sorted(os.listdir(pathlib.Path(root, 'study/data'))) == [
-        '.prepared.json', 'cube.fits', 'prep_cube-2.fits', 'prep_cube.fits',
-        'prep_cube_error-2.fits', 'prep_cube_error.fits']
+        'cube.fits', 'prep_cube-2.fits', 'prep_cube-2.json',
+        'prep_cube.fits', 'prep_cube.json', 'prep_cube_error-2.fits',
+        'prep_cube_error.fits']
     # How each was prepared is recorded
     record = client.get(
         '/api/v1/preparations/study/data/prep_cube-2.fits').json()
     assert record['options']['clip_min'] is None
     assert record['options']['file_e'] == dict(
         file='study/data/cube.fits', hdu='STAT')
+    assert record['files'] == dict(
+        file_d='study/data/prep_cube-2.fits',
+        file_e='study/data/prep_cube_error-2.fits')
+    # Its record goes with it, and names no file in use
+    assert client.delete(
+        '/api/v1/data/study/data/prep_cube-2.fits').status_code == 204
+    assert not pathlib.Path(root, 'study/data/prep_cube-2.json').exists()
+    assert client.delete(
+        '/api/v1/data/study/data/cube.fits').status_code == 204
 
 
 def test_a_job_prepares_a_flux_map_into_the_project(client, root):
@@ -1794,6 +1783,9 @@ def test_a_job_prepares_moment_maps_with_one_mask(client, root):
     assert job['files'] == dict(
         file_d=['study/data/prep_mom0.fits', 'study/data/prep_mom1.fits'],
         file_e=[None, 'study/data/prep_mom1_error.fits'])
+    for name in ['prep_mom0.fits', 'prep_mom1.fits']:
+        record = client.get(f'/api/v1/preparations/study/data/{name}').json()
+        assert record['files'] == job['files']
     # A pixel left out of one map, as NaN or out of its range, is left
     # out of all
     prepared = fits.getdata(folder / 'prep_mom0.fits')

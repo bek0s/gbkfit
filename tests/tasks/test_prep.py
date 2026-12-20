@@ -3,7 +3,9 @@ Tests for the data preparation tasks (gbkfit.tasks.prep): the prepared
 files keep the world coordinates of the data they were cut from.
 """
 
+import json
 import os
+from pathlib import Path
 
 import astropy.io.fits as fits
 import astropy.wcs
@@ -451,6 +453,57 @@ def test_data_in_an_extension_keep_their_world_coordinates():
     prep_pixel_spectra('cube.fits', roi_spat=[2, 22, 2, 18])
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.step, (1, 1, 10))
+
+def test_each_prepared_file_of_data_has_the_record_of_its_preparation():
+    # Beside it, with paths relative to it, so that it follows the files
+    # as they move; read, its paths are absolute, and its files of data
+    # as configurations give them
+    write_cube('cube.fits')
+    os.mkdir('out')
+    prep.prep_pixel_spectra(
+        ('cube.fits', 0), None, None,
+        **(UNCHANGED_SPECTRA | dict(roi_spec=(2, 8), output_dir='out')))
+    record = json.loads(
+        Path('out/prep_cube_0.json').read_text(encoding='utf-8'))
+    assert record['format'] == 'gbkfit-prep'
+    assert record['task'] == 'prep_pixel_spectra'
+    assert record['options']['file_d'] == {'file': '../cube.fits', 'hdu': 0}
+    assert 'output_dir' not in record['options']
+    assert record['files'] == {'file_d': 'prep_cube_0.fits'}
+    os.rename('out', 'moved')
+    preparation = prep.read_preparation('moved/prep_cube_0.fits')
+    assert preparation.options['file_d'] == {
+        'file': os.path.abspath('cube.fits'), 'hdu': 0}
+    assert preparation.options['roi_spec'] == [2, 8]
+    assert preparation.files == written(file_d='moved/prep_cube_0.fits')
+    assert prep.read_preparation('cube.fits') is None
+
+
+def test_each_moment_map_has_the_record_of_their_preparation():
+    header = fits.Header({k: v for k, v in HEADER.items() if k[-1] in '12'})
+    for name in ['mom0', 'mom1']:
+        fits.writeto(f'{name}.fits', np.ones((20, 24), np.float32), header)
+    files = prep.prep_pixel_moments(
+        ['mom0.fits', 'mom1.fits'], None, None, **UNCHANGED)
+    first, second = (
+        prep.read_preparation(file) for file in files['file_d'])
+    assert first == second
+    assert first.files == files
+
+
+def test_the_files_written_have_their_preparation_in_their_history():
+    # With no time: the files of a preparation done again are the same
+    write_cube('cube.fits')
+    options = UNCHANGED_SPECTRA | dict(roi_spec=[2, 8])
+    files = prep.prep_pixel_spectra('cube.fits', None, None, **options)
+    history = list(fits.getheader(files['file_d'])['HISTORY'])
+    assert history[0].startswith('GBKFIT ')
+    assert history[0].endswith(': prep_pixel_spectra')
+    assert {'file_d: "cube.fits"', 'roi_spec: [2, 8]'} <= set(history)
+    before = Path(files['file_d']).read_bytes()
+    prep.prep_pixel_spectra('cube.fits', None, None, **options)
+    assert Path(files['file_d']).read_bytes() == before
+
 
 def test_data_and_errors_can_be_hdus_of_one_file():
     # The data and their variances, in extensions (as in MUSE cubes):

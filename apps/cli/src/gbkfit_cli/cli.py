@@ -7,12 +7,13 @@ import argparse
 import logging
 import re
 from collections.abc import Callable, Sequence
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, get_args
 
 from gbkfit.grid import Medium, SpectralKind
 from gbkfit.io import AIPS_CONVENTIONS
 from gbkfit.outputs import IfExists
 from gbkfit.tasks import exit_on_user_errors, log_to_console, run
+from gbkfit.tasks.prep import DataType
 
 _log = logging.getLogger(__name__)
 
@@ -294,7 +295,7 @@ def _add_prep(
     # ...
     parser_prep_dtype = argparse.ArgumentParser(add_help=False)
     parser_prep_dtype.add_argument(
-        '--dtype', type=str, default='float32', choices=['float32', 'float64'],
+        '--dtype', type=str, default='float32', choices=get_args(DataType),
         help="data type of the output")
     parser_prep_minify = argparse.ArgumentParser(add_help=False)
     parser_prep_minify.add_argument(

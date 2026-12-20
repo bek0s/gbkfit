@@ -1297,9 +1297,8 @@ export interface paths {
         };
         /**
          * Preparation
-         * @description Return how a file of data was prepared by a job of prep
-         *     (see PreparationInfo); null if it was not (e.g. a file imported as
-         *     it is).
+         * @description Return how a file of data was prepared (see PreparationInfo); null
+         *     if it has no record of it (e.g. a file imported as it is).
          */
         get: operations["preparation_api_v1_preparations__path__get"];
         put?: never;
@@ -2669,11 +2668,12 @@ export interface components {
         };
         /**
          * PreparationInfo
-         * @description How a file of data was prepared by a job of prep: the task, its
-         *     options (their files: a path, or {file, hdu}; of moment maps,
-         *     lists), the files it prepared (by the options of their files, as
-         *     those of a job), with their paths relative to the workspace, and
-         *     when (ISO 8601, UTC).
+         * @description How a file of data was prepared, by a job of prep or the command
+         *     line (see gbkfit.tasks.prep.Preparation): the task, its options
+         *     (their files: a path, or {file, hdu}; of moment maps, lists), the
+         *     files it prepared (by the options of their files, as those of a
+         *     job), with their paths relative to the workspace, and when
+         *     (ISO 8601, UTC).
          */
         PreparationInfo: {
             /** Task */

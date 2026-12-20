@@ -259,13 +259,14 @@ class FitsArrays(Arrays):
             error: str | None = None,
             mask: str | None = None,
             footprint: str | None = None,
-            dtype: npt.DTypeLike = np.float32
+            dtype: npt.DTypeLike = np.float32,
+            history: Sequence[str] = ()
     ) -> None:
         """
         Write the data, errors, mask and footprint (if given filenames)
         as FITS files, with the header of the data (of their sky, for
         the footprint of the sky of a cube) and their unit (the mask and
-        the footprint without one).
+        the footprint without one), and HISTORY cards.
 
         Parameters
         ----------
@@ -275,11 +276,14 @@ class FitsArrays(Arrays):
             The files of the errors, the mask and the footprint.
         dtype : DTypeLike, optional
             The type of the values.
+        history : sequence of str, optional
+            The HISTORY of each file (e.g. how it was prepared).
         """
         # Each file is of one array, which an HDU name of the input,
         # e.g. SCI, would misname
         header = self.header.copy()
         header.remove('EXTNAME', ignore_missing=True)
+        _with_history(header, history)
         for filename, array, unit in (
                 (data, self.data, self.unit),
                 (error, self.error, self.unit),
@@ -292,5 +296,15 @@ class FitsArrays(Arrays):
             sky = self.footprint.ndim < self.data.ndim
             write_image(
                 footprint, self.footprint.astype(dtype),
-                astropy.wcs.WCS(header).celestial.to_header() if sky
-                else header, overwrite=True)
+                _with_history(
+                    astropy.wcs.WCS(header).celestial.to_header(), history)
+                if sky else header, overwrite=True)
+
+
+def _with_history(
+        header: fits.Header, history: Sequence[str]
+) -> fits.Header:
+    """Return a header with HISTORY cards added (in place)."""
+    for line in history:
+        header.add_history(line)
+    return header

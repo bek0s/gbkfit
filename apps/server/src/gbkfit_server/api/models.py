@@ -1035,11 +1035,12 @@ class JobInfo(BaseModel):
 
 class PreparationInfo(BaseModel):
     """
-    How a file of data was prepared by a job of prep: the task, its
-    options (their files: a path, or {file, hdu}; of moment maps,
-    lists), the files it prepared (by the options of their files, as
-    those of a job), with their paths relative to the workspace, and
-    when (ISO 8601, UTC).
+    How a file of data was prepared, by a job of prep or the command
+    line (see gbkfit.tasks.prep.Preparation): the task, its options
+    (their files: a path, or {file, hdu}; of moment maps, lists), the
+    files it prepared (by the options of their files, as those of a
+    job), with their paths relative to the workspace, and when
+    (ISO 8601, UTC).
     """
     task: str
     options: dict[str, Any]

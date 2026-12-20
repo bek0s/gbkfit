@@ -11,13 +11,24 @@ with its HDU (e.g. prep_cube_SCI.fits). Two inputs of one name (e.g. in
 two directories) are an error. Each task returns the files it wrote:
 those of data by the options of their inputs (see PreparedFiles), and a
 table its path.
+
+The tasks of prep of data record how they prepared their files: beside
+each prepared file of data, a record of its task, its options and the
+files it wrote (prep_<name>.json, see Preparation), and the task and
+its options in the HISTORY of each file written, as the pipelines of
+CASA and ESO write theirs.
 """
 
+import collections.abc
 import dataclasses
+import datetime
+import json
 import logging
 import os
-from collections.abc import Mapping, Sequence
-from typing import Any, TypeAlias
+import typing
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Literal, TypeAlias
 
 import astropy.table
 import astropy.units
@@ -26,9 +37,11 @@ import numpy.typing as npt
 from astropy.io import fits
 
 import gbkfit.units
+from gbkfit import __version__
 from gbkfit.config import (
-    ConfigError, DataFile, FilePath, InputError, config_path, config_text,
-    parse_options, split_data_file)
+    ConfigError, DataFile, FilePath, InputError, config_form, config_path,
+    config_text, dump_data_file, option_types, parse_options,
+    split_data_file, union_members, with_files)
 from gbkfit.instrument import psf_parser
 from gbkfit.io import (
     ErrorKind, MaskKind, SpectralReading, casa_beam_table, read_column,
@@ -37,9 +50,15 @@ import gbkfit.moments
 import gbkfit.outputs
 from gbkfit import prep
 from gbkfit.prep import FitsArrays
+from gbkfit.tasks._run import task_function
+from gbkfit.utils import pathutils
 
 
 __all__ = [
+    'PREPARATION_FORMAT',
+    'PREPARATION_VERSION',
+    'DataType',
+    'Preparation',
     'PreparedFiles',
     'prep_gauss_hermite_moments',
     'prep_lsf_kmos3d',
@@ -53,7 +72,10 @@ __all__ = [
     'prep_psf_muse',
     'prep_region_moments',
     'prep_region_spectra',
-    'prep_slit_spectra'
+    'prep_slit_spectra',
+    'preparation_path',
+    'read_preparation',
+    'write_preparation'
 ]
 
 
@@ -79,6 +101,150 @@ _TASK_OPTIONS = {('footprint',): 'file_f'}
 _SPECTRAL_OPTIONS = tuple(
     field.name for field in dataclasses.fields(SpectralReading))
 
+# The types of the values of the prepared files of data
+DataType: TypeAlias = Literal['float32', 'float64']
+
+# The name and the version of the format of the records of preparations
+# (see Preparation)
+PREPARATION_FORMAT = 'gbkfit-prep'
+PREPARATION_VERSION = 1
+
+# The options of the tasks of where they write, which the place of the
+# record of a preparation says
+_WHERE = ('output_dir', 'if_exists')
+
+
+@dataclasses.dataclass(frozen=True)
+class Preparation:
+    """
+    How files of data were prepared: the task of prep, its options but
+    where it wrote (output_dir and if_exists), the files it wrote, when
+    and by which version of gbkfit. Each task of prep of data records
+    it beside each file of data it writes (see write_preparation).
+
+    Attributes
+    ----------
+    task : str
+        The task (e.g. 'prep_pixel_spectra').
+    options : dict
+        Its options, as a configuration gives them (its files of data as
+        filenames or {file, hdu}, see dump_data_file).
+    files : PreparedFiles
+        The files it wrote.
+    created : str
+        When (UTC, ISO 8601).
+    gbkfit_version : str
+        The version of gbkfit.
+    """
+    task: str
+    options: dict[str, Any]
+    files: PreparedFiles
+    created: str
+    gbkfit_version: str
+
+    def with_paths(self, change: Callable[[str], str]) -> 'Preparation':
+        """
+        Return it with the paths of the files of its options and of the
+        files it wrote changed (e.g. made absolute, or of files moved).
+        """
+        # (a record of an older gbkfit may have options that the task
+        # no longer takes: they are kept as they are)
+        types = option_types(task_function(self.task))
+        return dataclasses.replace(
+            self,
+            options={
+                key: with_files(value, types.get(key), change)
+                for key, value in self.options.items()},
+            files=with_files(self.files, PreparedFiles, change))
+
+
+def preparation_path(file: str) -> str:
+    """
+    Return the file of the record of how a file of data was prepared
+    (see Preparation): beside it, of its name with the extension .json
+    (e.g. prep_cube.json of prep_cube.fits).
+
+    Parameters
+    ----------
+    file : str
+        The file of data.
+
+    Returns
+    -------
+    str
+        The file of its record.
+    """
+    return os.path.splitext(file)[0] + '.json'
+
+
+def read_preparation(file: str) -> Preparation | None:
+    """
+    Return how a file of data was prepared, from its record
+    (see preparation_path), with absolute paths.
+
+    Parameters
+    ----------
+    file : str
+        The file of data.
+
+    Returns
+    -------
+    Preparation or None
+        How it was prepared; None if it has no record (or the file of
+        one is not a record of gbkfit).
+
+    Raises
+    ------
+    ValueError
+        If the record is of a newer version of the format.
+    """
+    path = preparation_path(os.path.abspath(file))
+    try:
+        record = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict) \
+            or record.get('format') != PREPARATION_FORMAT:
+        return None
+    if record['version'] > PREPARATION_VERSION:
+        raise ValueError(
+            f"{path} is of version {record['version']} of the format of the "
+            f"records of preparations, newer than this gbkfit reads "
+            f"({PREPARATION_VERSION})")
+    folder = os.path.dirname(path)
+    preparation = Preparation(
+        record['task'], record['options'], record['files'],
+        record['created'], record['gbkfit_version'])
+    return preparation.with_paths(
+        lambda name: os.path.normpath(os.path.join(folder, name)))
+
+
+def write_preparation(preparation: Preparation) -> None:
+    """
+    Write the record of a preparation beside each file of data it wrote
+    (see preparation_path), atomically, with its paths relative to that
+    file, so that it follows the files as they move.
+
+    Parameters
+    ----------
+    preparation : Preparation
+        The preparation, with absolute paths.
+    """
+    data = preparation.files['file_d']
+    for file in [data] if isinstance(data, str) else data:
+        folder = os.path.dirname(file)
+        relative = preparation.with_paths(
+            lambda name: Path(os.path.relpath(name, folder)).as_posix())
+        record = dict(
+            format=PREPARATION_FORMAT, version=PREPARATION_VERSION,
+            **dataclasses.asdict(relative))
+        # (values of no form in JSON, e.g. a rest as a Quantity, as
+        # their text, which their options read)
+        text = json.dumps(record, indent=1, ensure_ascii=False, default=str)
+        pathutils.write_atomic(
+            preparation_path(file),
+            lambda f: Path(f).write_text(text + '\n', encoding='utf-8'))
+
 
 def prep_pixel_brightness(
         file_d: DataFile,
@@ -95,7 +261,7 @@ def prep_pixel_brightness(
         sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
@@ -138,8 +304,8 @@ def prep_pixel_brightness(
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -163,6 +329,7 @@ def prep_pixel_brightness(
         If both add_noise and an errors file are given, or add_noise is
         not above 0.
     """
+    provenance = _Provenance(prep_pixel_brightness, locals())
     _errors_once(file_e, False, add_noise)
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
@@ -178,8 +345,8 @@ def prep_pixel_brightness(
     output_dir = _output_dir(output_dir, if_exists)
     files = _output_files(
         output_dir, file_d, file_e, file_m, add_noise is not None, file_f)
-    _write(arrays, minify, nanpad, files, dtype)
-    return files
+    _write(arrays, minify, nanpad, files, dtype, provenance.history)
+    return provenance.recorded(files)
 
 
 def prep_slit_spectra(
@@ -198,7 +365,7 @@ def prep_slit_spectra(
         sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
@@ -242,8 +409,8 @@ def prep_slit_spectra(
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     spectral : Mapping, optional
         How the spectral axis is read where its header does not say, as
         the option spectral of a dataset: its rest (to convert it to
@@ -264,6 +431,7 @@ def prep_slit_spectra(
     PreparedFiles
         The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_slit_spectra, locals())
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
         unit=unit, spectral=spectral, file_f=file_f)
@@ -274,8 +442,8 @@ def prep_slit_spectra(
         sclip_iters, ccl_lcount, ccl_pcount, ccl_lratio)
     output_dir = _output_dir(output_dir, if_exists)
     files = _output_files(output_dir, file_d, file_e, file_m, file_f=file_f)
-    _write(arrays, minify, nanpad, files, dtype)
-    return files
+    _write(arrays, minify, nanpad, files, dtype, provenance.history)
+    return provenance.recorded(files)
 
 
 def prep_pixel_spectra(
@@ -294,7 +462,7 @@ def prep_pixel_spectra(
         sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
@@ -345,8 +513,8 @@ def prep_pixel_spectra(
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     spectral : Mapping, optional
         How the spectral axis is read where its header does not say, as
         the option spectral of a dataset: its rest (to convert it to
@@ -378,6 +546,7 @@ def prep_pixel_spectra(
         If more than one of an errors file, noise_error and add_noise
         are given, or add_noise is not above 0.
     """
+    provenance = _Provenance(prep_pixel_spectra, locals())
     _errors_once(file_e, noise_error, add_noise)
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
@@ -398,8 +567,8 @@ def prep_pixel_spectra(
     files = _output_files(
         output_dir, file_d, file_e, file_m,
         noise_error or add_noise is not None, file_f)
-    _write(arrays, minify, nanpad, files, dtype)
-    return files
+    _write(arrays, minify, nanpad, files, dtype, provenance.history)
+    return provenance.recorded(files)
 
 
 def prep_pixel_moments(
@@ -417,7 +586,7 @@ def prep_pixel_moments(
         sclip_iters: int | Sequence[int] | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
@@ -457,8 +626,8 @@ def prep_pixel_moments(
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -474,6 +643,7 @@ def prep_pixel_moments(
     PreparedFiles
         The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_pixel_moments, locals())
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -515,7 +685,8 @@ def prep_pixel_moments(
         arrays = arrays.masked(mask)
         if box is not None:
             arrays = arrays.crop(box)
-        _write(arrays, False, nanpad, outputs[-1], dtype)
+        _write(
+            arrays, False, nanpad, outputs[-1], dtype, provenance.history)
     # Of each map, a list; the footprint, one for all, that of the first
     files: PreparedFiles = {
         key: [output.get(key) for output in outputs]
@@ -523,7 +694,7 @@ def prep_pixel_moments(
         if any(key in output for output in outputs)}
     if file_f is not None:
         files['file_f'] = outputs[0]['file_f']
-    return files
+    return provenance.recorded(files)
 
 
 def prep_region_moments(
@@ -531,7 +702,7 @@ def prep_region_moments(
         file_d: Sequence[DataFile],
         file_e: Sequence[DataFile | None] | None,
         file_m: Sequence[DataFile | None] | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
@@ -562,8 +733,8 @@ def prep_region_moments(
         The map of the bin of each pixel.
     file_d, file_e, file_m : DataFile
         The data, and their errors and mask, if any.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -579,6 +750,7 @@ def prep_region_moments(
     PreparedFiles
         The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_region_moments, locals())
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -601,7 +773,8 @@ def prep_region_moments(
                 f"pixels of {file_d[0]}")
     output_dir = _output_dir(output_dir, if_exists)
     files: PreparedFiles = dict(
-        file_bins=_write_bins(bins_header, index, file_bins, output_dir),
+        file_bins=_write_bins(
+            bins_header, index, file_bins, output_dir, provenance.history),
         file_d=[], file_e=[])
     for i, arrays in enumerate(maps):
         # The errors are in the unit of the map, see read_arrays
@@ -616,12 +789,12 @@ def prep_region_moments(
                     raise InputError(f"{filename}: {e}") from e
                 output = _output(output_dir, file_d[i], role)
                 write_image(
-                    output, values.astype(dtype), unit=arrays.unit,
-                    overwrite=True)
+                    output, values.astype(dtype), provenance.header(),
+                    unit=arrays.unit, overwrite=True)
             files[key].append(output)
     if not any(files['file_e']):
         del files['file_e']
-    return files
+    return provenance.recorded(files)
 
 
 def prep_region_spectra(
@@ -630,7 +803,7 @@ def prep_region_spectra(
         file_e: DataFile | None,
         file_m: DataFile | None,
         roi_spec: _Range | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
@@ -670,8 +843,8 @@ def prep_region_spectra(
         The data, and their errors and mask, if any.
     roi_spec : sequence of int, optional
         The channels to crop to: from and to.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     spectral : Mapping, optional
         How the spectral axis is read where its header does not say, as
         the option spectral of a dataset: its rest (to convert it to
@@ -692,6 +865,7 @@ def prep_region_spectra(
     PreparedFiles
         The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_region_spectra, locals())
     _check_distinct(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
     cube = _read_arrays(
@@ -717,18 +891,21 @@ def prep_region_spectra(
         unit = fluxes[1]
     output_dir = _output_dir(output_dir, if_exists)
     files: PreparedFiles = dict(
-        file_bins=_write_bins(bins_header, index, file_bins, output_dir),
+        file_bins=_write_bins(
+            bins_header, index, file_bins, output_dir, provenance.history),
         **_output_files(output_dir, file_d, file_e, None),
         valid=_output(output_dir, file_d, 'valid'))
     FitsArrays(
         spectra, errors, np.isfinite(spectra).astype(float), header,
-        unit).write(files['file_d'], files.get('file_e'), dtype=dtype)
+        unit).write(
+            files['file_d'], files.get('file_e'), dtype=dtype,
+            history=provenance.history)
     valid = cube.header.copy()
     valid.remove('EXTNAME', ignore_missing=True)
     write_image(
-        files['valid'], (cube.mask != 0).astype(np.uint8), valid,
-        overwrite=True)
-    return files
+        files['valid'], (cube.mask != 0).astype(np.uint8),
+        provenance.header(valid), overwrite=True)
+    return provenance.recorded(files)
 
 
 def prep_gauss_hermite_moments(
@@ -1035,6 +1212,62 @@ def prep_psf_casa_beams(
     return filename
 
 
+class _Provenance:
+    """
+    The provenance of the files that a call of a task of prep of data
+    writes: its options as a configuration gives them, the HISTORY of
+    the files (its task and its options given, with no time, so that
+    the files of one preparation done again are the same), and the
+    record of the files once written (see Preparation).
+    """
+
+    def __init__(self, task: Callable, arguments: Mapping[str, Any]):
+        types = option_types(task)
+        self._task = task.__name__
+        self._options = {
+            key: _in_config(value, types[key])
+            for key, value in arguments.items() if key not in _WHERE}
+        self.history = [f"GBKFIT {__version__}: {self._task}", *(
+            f"{key}: {json.dumps(value, default=str)}"
+            for key, value in self._options.items() if value is not None)]
+
+    def header(self, header: fits.Header | None = None) -> fits.Header:
+        """Return a header (a copy; a new one) with the HISTORY."""
+        header = fits.Header() if header is None else header.copy()
+        for line in self.history:
+            header.add_history(line)
+        return header
+
+    def recorded(self, files: PreparedFiles) -> PreparedFiles:
+        """
+        Record the files written (see write_preparation); return them.
+        """
+        created = datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec='seconds')
+        preparation = Preparation(
+            self._task, self._options, files, created, __version__)
+        write_preparation(preparation.with_paths(os.path.abspath))
+        return files
+
+
+def _in_config(value: Any, type_: Any) -> Any:
+    """
+    Return the value of an option of a task as a configuration gives it:
+    its files of data as filenames or {file, hdu} (see dump_data_file),
+    of the option alone or in a list.
+    """
+    if value is None:
+        return None
+    for member in union_members(type_):
+        if config_form(member) == 'data_file':
+            return dump_data_file(value)
+        if typing.get_origin(member) in (list, collections.abc.Sequence) \
+                and isinstance(value, list | tuple):
+            (item,) = typing.get_args(member)
+            return [_in_config(x, item) for x in value]
+    return value
+
+
 def _read_arrays(
         file_d: DataFile,
         file_e: DataFile | None,
@@ -1226,12 +1459,14 @@ def _write(
         minify: bool,
         nanpad: int | None,
         files: Mapping[str, str],
-        dtype: npt.DTypeLike
+        dtype: npt.DTypeLike,
+        history: Sequence[str]
 ) -> None:
     """
     Crop the arrays to their valid pixels (minify), pad them (nanpad),
     and write them in the prepared files of the data, errors, mask and
-    footprint, by their options (see _output_files).
+    footprint, by their options (see _output_files), with the HISTORY
+    of their preparation (see _Provenance).
     """
     if minify:
         arrays = arrays.crop(_minify_box(arrays.mask))
@@ -1239,7 +1474,7 @@ def _write(
         arrays = arrays.padded(nanpad)
     arrays.write(
         files['file_d'], files.get('file_e'), files.get('file_m'),
-        files.get('file_f'), dtype=dtype)
+        files.get('file_f'), dtype=dtype, history=history)
 
 
 def _minify_box(mask: np.ndarray) -> tuple[slice, ...]:
@@ -1276,14 +1511,16 @@ def _write_bins(
         header: fits.Header,
         index: np.ndarray,
         filename: str,
-        output_dir: str
+        output_dir: str,
+        history: Sequence[str]
 ) -> str:
     """
-    Write the bins numbered from 0 (prep_<bins>.fits); return its path.
+    Write the bins numbered from 0 (prep_<bins>.fits), with the HISTORY
+    of their preparation (see _Provenance); return its path.
     """
     output = _output(output_dir, filename)
     FitsArrays(index, None, np.ones(index.shape), header).write(
-        output, dtype=np.int32)
+        output, dtype=np.int32, history=history)
     return output
 
 
