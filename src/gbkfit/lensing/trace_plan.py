@@ -16,9 +16,10 @@ from gbkfit.model.mass import SkyMass
 from gbkfit.params import (
     ModelEvaluationError, ParamValues, ParamView, StageCache)
 from ._mass_deflections import MassBending, MassDeflections
+from .curves import mapping_determinant
+from .multiplane import MultiPlane, stretch
 from .pieces import SkyPoints
 from .source_grids import SourceGrid, source_step
-from .multiplane import MultiPlane, stretch
 
 
 __all__ = [
@@ -262,7 +263,8 @@ class TracePlan:
         Return the magnification of the image of a plane at the last
         evaluation (see positions): 1 / det of the Jacobian of its rays
         against the pixels of the image, by central differences between
-        the pixels of the high-resolution grid.
+        the pixels of the high-resolution grid
+        (see mapping_determinant).
 
         Parameters
         ----------
@@ -276,14 +278,10 @@ class TracePlan:
             (negative where the image is mirrored), NaN off the
             footprint and at its edges.
         """
-        x, y = self._rays[plane]
-        dx_dj, dx_di = np.gradient(x)
-        dy_dj, dy_di = np.gradient(y)
-        # The pixels of the image span step_x step_y arcsec^2, whatever
-        # their rotation
         step_x, step_y = self._spatial.coords.step[:2]
+        determinant = mapping_determinant(*self._rays[plane], step_x, step_y)
         with np.errstate(divide='ignore', invalid='ignore'):
-            return step_x * step_y / (dx_di * dy_dj - dx_dj * dy_di)
+            return 1 / determinant
 
     def off_grid(self, plane: int) -> int:
         """

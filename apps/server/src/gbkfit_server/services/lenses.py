@@ -11,7 +11,6 @@ import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
-import contourpy
 import numpy as np
 
 from gbkfit.config import ConfigError, error_message
@@ -19,7 +18,7 @@ from gbkfit.cosmology import DEFAULT
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.lensing import (
     Deflects, Lens, LensEPL, LensNFW, LensSIE, OfGalaxy, SkyPoints,
-    quoted_factor)
+    critical_curves, quoted_factor)
 from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit.setup import describe_lens
 
@@ -187,24 +186,20 @@ class Lenses:
             # E.g. deflection maps that do not cover the field
             raise Invalid(error_message(e)) from None
         ax, ay = ax.reshape(x.shape), ay.reshape(x.shape)
-        # The critical curves: where the determinant of the Jacobian of
-        # the lens mapping, beta = theta - alpha, is 0; the caustics,
-        # those points mapped to the source plane
-        step = axis_x[1] - axis_x[0]
-        daxdy, daxdx = np.gradient(ax, step)
-        daydy, daydx = np.gradient(ay, step)
-        det = (1 - daxdx) * (1 - daydy) - daxdy * daydx
-        lines = contourpy.contour_generator(axis_x, axis_y, det).lines(0.0)
-        critical, caustics = [], []
-        for line in lines:
-            if len(line) < 3:
-                continue
-            bx, by = deflection(line[:, 0], line[:, 1])
-            critical.append(_points(line[:, 0], line[:, 1]))
-            caustics.append(_points(line[:, 0] - bx, line[:, 1] - by))
+
+        def mapping(
+                x: np.ndarray, y: np.ndarray
+        ) -> tuple[np.ndarray, np.ndarray]:
+            # The lens equation: beta = theta - alpha
+            ax, ay = deflection(x, y)
+            return x - ax, y - ay
+
+        curves = critical_curves(axis_x, axis_y, mapping, (x - ax, y - ay))
         return LensView(
             float(half), (float(centre[0]), float(centre[1])), source, size,
-            _rounded(ax), _rounded(ay), critical, caustics,
+            _rounded(ax), _rounded(ay),
+            [_points(*curve.T) for curve in curves.critical],
+            [_points(*curve.T) for curve in curves.caustics],
             [piece.name() for piece in shown
              if not isinstance(piece, Deflects)])
 

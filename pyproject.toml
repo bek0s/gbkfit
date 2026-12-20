@@ -35,6 +35,7 @@ dependencies = [
     'asdf',
     'astropy',
     'cachetools',
+    'contourpy',
     'gwcs',
     'numpy>=2.5',
     'pydantic>=2',
