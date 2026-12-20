@@ -13,7 +13,7 @@ import astropy.units
 
 import gbkfit.units
 from gbkfit.config import ConfigProblem, InputError
-from gbkfit.grid import Coords
+from gbkfit.grid import Coords, Medium
 from .arrays import ErrorKind
 from .beams import Beam, header_beam
 from .coords import coords_from_header
@@ -23,7 +23,7 @@ from .headers import (
     parse_wcs)
 from .orientation import model_axis_order, model_header
 from .spectral import (
-    SpectralReading, header_spectral_axis, missing_unit,
+    SpectralReading, header_spectral_axis, missing_unit, spectral_quantity,
     velocity_is_ambiguous)
 from .statements import blocks_reading, statement_errors
 
@@ -81,6 +81,13 @@ class HDUDescription:
         None if they cannot be read, or not without what is not stated
         (e.g. the convention of ambiguous velocities, or a missing
         CRPIXn).
+    spectral_quantity : str or None
+        What the values of its spectral axis are, as read
+        (see spectral_quantity): 'wavelength', 'frequency' or
+        'velocity'; None if it has no spectral axis that can be read.
+    spectral_medium : Medium or None
+        The medium of the wavelengths of its spectral axis, as its type
+        says (None for the others).
     sky_step : tuple of float or None
         The size of its pixels on the sky (arcsec; x, then y), as coords
         gives it, also while its spectral axis cannot be read
@@ -118,6 +125,8 @@ class HDUDescription:
     unit: str | None
     beam: Beam | None
     coords: Coords | None
+    spectral_quantity: str | None
+    spectral_medium: Medium | None
     sky_step: tuple[float, float] | None
     rms: float | None
     ambiguous_velocity: bool
@@ -284,6 +293,8 @@ def _describe(
         (float(header[key]) for key in _RMS_KEYS
          if isinstance(header.get(key), (int, float))
          and not isinstance(header.get(key), bool)), None)
+    quantity, medium = spectral_quantity(
+        filename, header, file_shape, spectral.kind) or (None, None)
     error_kind = None
     if str(header.get('HDUCLAS2', '')).strip().upper() == 'ERROR':
         error_kind = _ERROR_CLASSES.get(
@@ -292,7 +303,8 @@ def _describe(
         index=index, name=name, shape=shape, axes=axes,
         axis_units=axis_units,
         unit=unit if unit is not None else header_unit(header),
-        beam=beam, coords=coords, sky_step=sky_step, rms=rms,
+        beam=beam, coords=coords, spectral_quantity=quantity,
+        spectral_medium=medium, sky_step=sky_step, rms=rms,
         ambiguous_velocity=velocity_is_ambiguous(header),
         problems=tuple(problems), error_kind=error_kind)
 

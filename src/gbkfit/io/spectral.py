@@ -37,6 +37,7 @@ __all__ = [
     'AIPS_CONVENTIONS',
     'SpectralReading',
     'spectral_points',
+    'spectral_quantity',
     'unstated_spectral_axis'
 ]
 
@@ -277,6 +278,50 @@ def header_spectral_axis(
         found = unstated_spectral_axis(header, shape)
         axis = None if found is None else found[0]
     return axis
+
+
+def spectral_quantity(
+        source: str,
+        header: astropy.io.fits.Header,
+        shape: tuple[int, ...],
+        kind: SpectralKind | None = None
+) -> tuple[str, Medium | None] | None:
+    """
+    Return what the values of the spectral axis of a header (of an array
+    of the given shape, numpy order) are, as they are read: by its type,
+    or by the kind given if its type does not say
+    (see unstated_spectral_axis).
+
+    Parameters
+    ----------
+    source : str
+        The name of the file of the header, for messages.
+    header : Header
+        The header.
+    shape : tuple of int
+        The shape of its array (numpy order).
+    kind : SpectralKind, optional
+        The kind of an axis whose type does not say.
+
+    Returns
+    -------
+    tuple of str and Medium or None, or None
+        The quantity of its values ('wavelength', 'frequency' or
+        'velocity') and the medium of its wavelengths (None for the
+        others); None if it has no spectral axis, or one that cannot be
+        read as one (e.g. of a type FITS does not define, without a
+        kind).
+    """
+    try:
+        header = _with_spectral_kind(source, header, shape, kind)
+    except InputError:
+        return None
+    axis = _spectral_axis_index(header, shape)
+    if axis is None:
+        return None
+    ctype = header_ctype(header, axis + 1)
+    quantity = _QUANTITIES_OF_TYPES.get(ctype[:4])
+    return None if quantity is None else (quantity, _type_medium(ctype))
 
 
 def warn_of_missing_unit(

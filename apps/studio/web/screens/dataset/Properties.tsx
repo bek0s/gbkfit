@@ -52,7 +52,7 @@ function PropertyList({
   const flat = array.shape.map((size, i) => [size, array.axes[i]] as const).filter(([size]) => size === 1);
   const [nx, ny, nz] = kept(array);
   const axis = keptAxes(array)[2];
-  const spectrum = spectrumOf(array, spectralKind);
+  const spectrum = spectrumOf(array);
   const step = array.step;
   return (
     <>

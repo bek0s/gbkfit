@@ -555,7 +555,8 @@ class Workspace:
         while its spectral axis cannot be read: velocities of no
         convention, or wavelengths without a rest), beam, the noise its
         header states, whether its velocities are ambiguous, problems,
-        and the rest of its spectral axis as text, if any).
+        the rest of its spectral axis as text, if any, and what the
+        values of that axis are, see gbkfit.io.spectral_quantity).
 
         Raises
         ------
@@ -600,7 +601,10 @@ class Workspace:
                           message=p.message.replace(path, relative))
                      for p in hdu.problems],
                  holds=hdu.error_kind,
-                 rest=_rest_text(hdu.coords))
+                 rest=_rest_text(hdu.coords),
+                 spectral_quantity=hdu.spectral_quantity,
+                 spectral_medium=None if hdu.spectral_medium is None
+                 else hdu.spectral_medium.value)
             for hdu in hdus]
 
     def check_dataset(

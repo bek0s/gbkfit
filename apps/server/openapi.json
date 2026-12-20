@@ -2590,19 +2590,79 @@
     "/api/v1/lines": {
       "get": {
         "summary": "Catalogue Lines",
-        "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of (in vacuum or in air, as its type says).",
+        "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of; if given, with their rests in the unit of such an\naxis and the medium of its wavelengths (vacuum by default), and\ntheir velocities from a rest of it (near, e.g. '6562.8 Angstrom',\nin that medium; see CatalogueLine).\n\nRaises\n------\nInvalid\n    If the unit is not one of wavelengths or frequencies, or near is\n    not a rest of them (see gbkfit's make_rest).",
         "operationId": "catalogue_lines_api_v1_lines_get",
+        "parameters": [
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Medium"
+            }
+          },
+          {
+            "name": "near",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Near"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/CatalogueLine"
                   },
-                  "type": "array",
                   "title": "Response Catalogue Lines Api V1 Lines Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3605,6 +3665,37 @@
               }
             ],
             "title": "Rest"
+          },
+          "spectral_quantity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "wavelength",
+                  "frequency",
+                  "velocity"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral Quantity"
+          },
+          "spectral_medium": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vacuum",
+                  "air"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral Medium"
           }
         },
         "type": "object",
@@ -3622,7 +3713,7 @@
           "problems"
         ],
         "title": "ArrayInfo",
-        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the\nrest of its spectral axis (e.g. '6562.8 Angstrom': its header's,\nRESTWAV or RESTFRQ, or that given; none if none, or while the axis\ncannot be read)."
+        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the\nrest of its spectral axis (e.g. '6562.8 Angstrom': its header's,\nRESTWAV or RESTFRQ, or that given; none if none, or while the axis\ncannot be read), and what the values of its spectral axis are, as\nGBKFIT reads them, and the medium of its wavelengths (see gbkfit's\nspectral_quantity; none without one)."
       },
       "ArrayProblem": {
         "properties": {
@@ -3672,7 +3763,7 @@
             "type": "string",
             "title": "Rest"
           },
-          "wavelength": {
+          "value": {
             "anyOf": [
               {
                 "type": "number"
@@ -3681,9 +3772,9 @@
                 "type": "null"
               }
             ],
-            "title": "Wavelength"
+            "title": "Value"
           },
-          "air": {
+          "velocity": {
             "anyOf": [
               {
                 "type": "number"
@@ -3692,30 +3783,16 @@
                 "type": "null"
               }
             ],
-            "title": "Air"
-          },
-          "frequency": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frequency"
+            "title": "Velocity"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "rest",
-          "wavelength",
-          "air",
-          "frequency"
+          "rest"
         ],
         "title": "CatalogueLine",
-        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and\nas a number: its rest wavelength in vacuum (m) and in air (m; above\n2000 Angstrom, where air wavelengths are used), or its rest\nfrequency (Hz), as the catalogue gives it."
+        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);\nand if asked (see the route /lines), its rest in the unit of a\nspectral axis, its wavelength in the medium of the axis (none of a\nrest of the other kind, or in air below 2000 Angstrom), and its\nvelocity from a rest (km/s, of the convention of that rest: optical\nof a wavelength, radio of a frequency)."
       },
       "ChannelsInfo": {
         "properties": {

@@ -8,13 +8,14 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import type { ArrayProblem } from '../../api/client';
-import { useLines, useSchema } from '../../api/queries';
+import type { CatalogueLine } from '../../api/client';
+import { useLineRests, useLineVelocities, useSchema } from '../../api/queries';
 import { keptAxes, keptAxisUnits } from '../../components/arrays';
 import { ProblemField } from '../../components/Problems';
 import { choicesOf, type Defs, type Schema } from '../../components/SchemaForm';
 import { Choice, NumberField } from '../../components/ui/inputs';
 import type { Velocity } from '../../api/queries';
-import { catalogueLineOf, catalogueRests, LINE_UNITS, mediumOf, mediumOfKind, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';
+import { catalogueLineOf, catalogueRests, LINE_UNITS, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';
 import { significant } from '../../components/format';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
@@ -35,7 +36,7 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   const { draft, arrays } = resolved;
   const { spectral } = draft;
   const data = arrays.cube?.found.data;
-  const spectrum = spectrumOf(data, spectral.kind);
+  const spectrum = spectrumOf(data);
   // (the type of the axis in its header, and the kind given, if any)
   const axis = data ? keptAxes(data)[2] : '';
   const kinds = useAxisChoices('kind');
@@ -49,16 +50,18 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   useEffect(() => {
     if (!onChange || !spectrum) return;
     if (spectral.unit === '') onChange({ ...spectral, unit: listed[0] });
-    else if (LINE_UNITS[spectrum === 'wave' ? 'freq' : 'wave'].includes(spectral.unit)) onChange({ ...spectral, unit: listed[0], line: '' });
+    else if (LINE_UNITS[spectrum === 'wavelength' ? 'frequency' : 'wavelength'].includes(spectral.unit)) onChange({ ...spectral, unit: listed[0], line: '' });
   });
-  // (the lines of the catalogue, in the medium of the axis, and the one
-  // whose rest is typed)
-  const catalogue = useLines().data ?? [];
-  const medium = spectral.kind !== null ? mediumOfKind(spectral.kind) : mediumOf(axis);
+  // (the lines of the catalogue, in the units and the medium of the axis,
+  // the one whose rest is typed, and their velocities from it)
+  const medium = data?.spectral_medium ?? null;
   const unit = spectral.unit || units[0];
-  const restsIn = (unit: string) => (spectrum ? catalogueRests(catalogue, spectrum, medium, unit) : []);
+  const inUnits = useLineRests(spectrum ? units : [], medium);
+  const restsIn = (unit: string) => catalogueRests(inUnits[unit] ?? []);
   const rests = restsIn(unit);
   const chosen = catalogueLineOf(rests, spectral.line);
+  const line = Number(spectral.line);
+  const velocities = useLineVelocities(spectrum && line > 0 ? `${spectral.line} ${unit}` : null, medium).data ?? [];
   // (another unit keeps a line of the catalogue, in that unit)
   const setUnit = (unit: string) => {
     const kept = chosen === null ? undefined : restsIn(unit).find(({ name }) => name === chosen);
@@ -68,8 +71,8 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   const at = (option: string) => problemAt(data.problems, option);
   const [kindProblem, unitProblem, conventionProblem, restProblem] = ['spectral.kind', 'spectral.unit', 'spectral.convention', 'spectral.rest'].map(at);
   const rest = restOf(spectral);
-  const restWord = spectrum === 'wave' ? 'wavelength' : 'frequency';
-  const others = spectrum ? othersNear(rests, chosen, Number(spectral.line), spectrum) : [];
+  const restWord = spectrum === 'wavelength' ? 'wavelength' : 'frequency';
+  const others = othersNear(rests, velocities, chosen, line);
   const fixed = (text: string) => <span className="sp-fixed">{text || '—'}</span>;
   return (
     <div className="sp-rows">
@@ -193,19 +196,19 @@ const AXIS_UNITS = [
   ...['GHz', 'MHz', 'kHz', 'Hz'].map((value) => ({ value, label: value, group: 'Frequencies' })),
 ];
 
-// The speed of light (km/s)
-const LIGHT = 299792.458;
-
 // The lines of the catalogue near the line chosen (within NEAR km/s of it,
 // as the velocities of the axis read them: optical of wavelengths, radio
-// of frequencies), but it, nearest first
+// of frequencies; see useLineVelocities), but it, nearest first
 const NEAR = 2500;
 
-function othersNear(rests: { name: string; rest: string }[], chosen: string | null, line: number, spectrum: 'wave' | 'freq'): { name: string; velocity: number }[] {
-  if (!(line > 0)) return [];
+function othersNear(rests: { name: string; rest: string }[], velocities: CatalogueLine[], chosen: string | null, line: number): { name: string; velocity: number }[] {
+  const velocityOf = new Map(velocities.map(({ name, velocity }) => [name, velocity]));
   return rests
     .filter(({ name, rest }) => name !== chosen && Number(rest) !== line)
-    .map(({ name, rest }) => ({ name, velocity: spectrum === 'wave' ? LIGHT * (Number(rest) / line - 1) : LIGHT * (1 - Number(rest) / line) }))
+    .flatMap(({ name }) => {
+      const velocity = velocityOf.get(name);
+      return typeof velocity === 'number' ? [{ name, velocity }] : [];
+    })
     .filter(({ velocity }) => Math.abs(velocity) <= NEAR)
     .sort((a, b) => Math.abs(a.velocity) - Math.abs(b.velocity))
     .slice(0, 4);

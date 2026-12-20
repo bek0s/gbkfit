@@ -984,7 +984,16 @@ export interface paths {
          * Catalogue Lines
          * @description Return the emission lines of the catalogue of GBKFIT, which
          *     emissions name and a spectral axis of wavelengths or frequencies
-         *     takes the rest of (in vacuum or in air, as its type says).
+         *     takes the rest of; if given, with their rests in the unit of such an
+         *     axis and the medium of its wavelengths (vacuum by default), and
+         *     their velocities from a rest of it (near, e.g. '6562.8 Angstrom',
+         *     in that medium; see CatalogueLine).
+         *
+         *     Raises
+         *     ------
+         *     Invalid
+         *         If the unit is not one of wavelengths or frequencies, or near is
+         *         not a rest of them (see gbkfit's make_rest).
          */
         get: operations["catalogue_lines_api_v1_lines_get"];
         put?: never;
@@ -1441,7 +1450,9 @@ export interface components {
          *     'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
          *     rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
          *     RESTWAV or RESTFRQ, or that given; none if none, or while the axis
-         *     cannot be read).
+         *     cannot be read), and what the values of its spectral axis are, as
+         *     GBKFIT reads them, and the medium of its wavelengths (see gbkfit's
+         *     spectral_quantity; none without one).
          */
         ArrayInfo: {
             /** Index */
@@ -1474,6 +1485,10 @@ export interface components {
             holds?: ("sigma" | "variance" | "inverse_variance") | null;
             /** Rest */
             rest?: string | null;
+            /** Spectral Quantity */
+            spectral_quantity?: ("wavelength" | "frequency" | "velocity") | null;
+            /** Spectral Medium */
+            spectral_medium?: ("vacuum" | "air") | null;
         };
         /**
          * ArrayProblem
@@ -1497,22 +1512,22 @@ export interface components {
         /**
          * CatalogueLine
          * @description An emission line of the catalogue of GBKFIT (see its LineCatalogue):
-         *     its name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and
-         *     as a number: its rest wavelength in vacuum (m) and in air (m; above
-         *     2000 Angstrom, where air wavelengths are used), or its rest
-         *     frequency (Hz), as the catalogue gives it.
+         *     its name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);
+         *     and if asked (see the route /lines), its rest in the unit of a
+         *     spectral axis, its wavelength in the medium of the axis (none of a
+         *     rest of the other kind, or in air below 2000 Angstrom), and its
+         *     velocity from a rest (km/s, of the convention of that rest: optical
+         *     of a wavelength, radio of a frequency).
          */
         CatalogueLine: {
             /** Name */
             name: string;
             /** Rest */
             rest: string;
-            /** Wavelength */
-            wavelength: number | null;
-            /** Air */
-            air: number | null;
-            /** Frequency */
-            frequency: number | null;
+            /** Value */
+            value?: number | null;
+            /** Velocity */
+            velocity?: number | null;
         };
         /**
          * ChannelsInfo
@@ -4543,7 +4558,11 @@ export interface operations {
     };
     catalogue_lines_api_v1_lines_get: {
         parameters: {
-            query?: never;
+            query?: {
+                unit?: string | null;
+                medium?: components["schemas"]["Medium"] | null;
+                near?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4557,6 +4576,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogueLine"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

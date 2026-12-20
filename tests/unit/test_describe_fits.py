@@ -44,6 +44,9 @@ def test_fits_files_are_described_from_their_headers(tmp_path):
         (0, 'PRIMARY'), (1, 'MOM1'), (3, 'CASA')]
     first, second, third = hdus
     assert first.shape == (7, 6, 5) and first.axes[2] == 'VRAD'
+    assert (first.spectral_quantity, first.spectral_medium) == (
+        'velocity', None)
+    assert second.spectral_quantity is None
     assert (first.unit, first.rms, first.problems) == ('Jy/beam', 0.002, ())
     np.testing.assert_allclose(first.beam[:3], (2, 1, 30))
     np.testing.assert_allclose(first.coords.step, (1, 1, 10))
@@ -110,7 +113,7 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
     filename = str(tmp_path / 'califa.fits')
     (hdu,) = describe_fits(
         filename, spectral=SpectralReading(rest='6562.8 Angstrom'))
-    assert hdu.coords is None
+    assert hdu.coords is None and hdu.spectral_quantity is None
     assert hdu.problems == (ConfigProblem(
         'error', ['spectral', 'kind'], "CTYPE3 'WAVELENGTH' not FITS"),)
     (hdu,) = describe_fits(
@@ -120,6 +123,9 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
     assert hdu.problems == () and hdu.coords.spectral.medium == 'air'
     np.testing.assert_allclose(
         hdu.coords.step[2], 299792.458 * 2 / 6562.8, rtol=1e-6)
+    # Its values as said: wavelengths in air
+    assert (hdu.spectral_quantity, hdu.spectral_medium) == (
+        'wavelength', 'air')
     # Read as data, as describe reads them; a type not of FITS refused
     with pytest.raises(ValueError, match="'WAVELENGTH' not FITS"):
         read_data(filename, spectral=SpectralReading(rest='6562.8 Angstrom'))

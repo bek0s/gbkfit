@@ -10,7 +10,7 @@
 // and its mask, each an array of a FITS file.
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
-import { arrayRef, kept, keptAxes, sameShape } from '../../components/arrays';
+import { arrayRef, kept, sameShape } from '../../components/arrays';
 import type { Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
@@ -353,21 +353,19 @@ export function errorKindOf(item: Item, arrays: Arrays): ErrorKind | null {
 // ---------------------------------------------------------------------------
 // The spectral axis
 
-export type Spectrum = 'wave' | 'freq';
+export type Spectrum = 'wavelength' | 'frequency';
 
 // The units of the rest of a line offered, by what the axis is (those of
 // the units of an axis offered)
-export const LINE_UNITS: Record<Spectrum, string[]> = { wave: ['Angstrom', 'nm', 'um', 'm'], freq: ['GHz', 'MHz', 'kHz', 'Hz'] };
+export const LINE_UNITS: Record<Spectrum, string[]> = { wavelength: ['Angstrom', 'nm', 'um', 'm'], frequency: ['GHz', 'MHz', 'kHz', 'Hz'] };
 
 // Whether the channels of an array are of wavelengths or frequencies,
-// which a rest makes velocities (null: velocities, no spectral axis, or
-// one of no type): by the kind given (of an axis whose own type does not
-// say what it is), or else by the type of its header
-export function spectrumOf(array: ArrayInfo | undefined, kind: SpectralKind | null): Spectrum | null {
-  if (array === undefined) return null;
-  if (kind !== null) return kind.endsWith('wavelength') ? 'wave' : kind === 'frequency' ? 'freq' : null;
-  const axis = keptAxes(array)[2]?.slice(0, 4);
-  return axis === 'WAVE' || axis === 'AWAV' ? 'wave' : axis === 'FREQ' ? 'freq' : null;
+// which a rest makes velocities, as the library reads them (see the
+// server's ArrayInfo.spectral_quantity; null: velocities, or no spectral
+// axis that can be read)
+export function spectrumOf(array: ArrayInfo | undefined): Spectrum | null {
+  const quantity = array?.spectral_quantity;
+  return quantity === 'wavelength' || quantity === 'frequency' ? quantity : null;
 }
 
 
@@ -377,39 +375,17 @@ export function restOf(spectral: Spectral): string | null {
   const line = numberOf(spectral.line);
   const z = numberOf(spectral.redshift) ?? 0;
   if (line === null || !(line > 0) || !Number.isFinite(z) || !spectral.unit) return null;
-  const isFrequency = LINE_UNITS.freq.includes(spectral.unit);
+  const isFrequency = LINE_UNITS.frequency.includes(spectral.unit);
   const rest = isFrequency ? line / (1 + z) : line * (1 + z);
   return `${Number(rest.toPrecision(10))} ${spectral.unit}`;
 }
 
-// The medium of the wavelengths of a spectral axis, by the type of its
-// header (FITS: AWAV in air, WAVE in vacuum; as GBKFIT reads them); null
-// for others
-export function mediumOf(axis: string): 'air' | 'vacuum' | null {
-  return axis.startsWith('AWAV') ? 'air' : axis.startsWith('WAVE') ? 'vacuum' : null;
-}
-
-// The medium of the wavelengths of a spectral axis of a kind; null for
-// others
-export function mediumOfKind(kind: SpectralKind): 'air' | 'vacuum' | null {
-  return kind.includes('air_') ? 'air' : kind.endsWith('wavelength') ? 'vacuum' : null;
-}
-
-// The size of each unit of a line (see LINE_UNITS, and micron, which the
-// Studio wrote before), in m or Hz
-const UNIT_SIZES: Record<string, number> = { Angstrom: 1e-10, nm: 1e-9, um: 1e-6, micron: 1e-6, m: 1, GHz: 1e9, MHz: 1e6, kHz: 1e3, Hz: 1 };
-
-// The lines of the catalogue (see the server's /lines) that a spectral
-// axis of wavelengths in a medium, or of frequencies, takes, each with
-// its rest in a unit of the axis (as the rest of a line is typed: 8
-// digits, within 0.015 km/s)
-export function catalogueRests(catalogue: CatalogueLine[], spectrum: Spectrum, medium: 'air' | 'vacuum' | null, unit: string): { name: string; rest: string }[] {
-  const size = UNIT_SIZES[unit];
-  if (size === undefined || unit.endsWith('Hz') !== (spectrum === 'freq')) return [];
-  return catalogue.flatMap((line) => {
-    const value = spectrum === 'freq' ? line.frequency : medium === 'air' ? line.air : line.wavelength;
-    return value === null ? [] : [{ name: line.name, rest: String(Number((value / size).toPrecision(8))) }];
-  });
+// The lines of the catalogue that a spectral axis takes, each with its
+// rest in a unit and medium of the axis, as the server gives them (see
+// useLineRests), as the rest of a line is typed: 8 digits, within 0.015
+// km/s
+export function catalogueRests(lines: CatalogueLine[]): { name: string; rest: string }[] {
+  return lines.flatMap(({ name, value }) => (typeof value === 'number' ? [{ name, rest: String(Number(value.toPrecision(8))) }] : []));
 }
 
 // The line of the catalogue whose rest a typed rest is, if any
@@ -439,7 +415,7 @@ function spectralOfOptions(options: unknown): Spectral {
 // axis of a draft: a rest only of channels of wavelengths or frequencies
 // (see spectrumOf), of the array of its data
 export function spectralOptions(spectral: Spectral, data: ArrayInfo | undefined): SpectralOptions {
-  const rest = spectrumOf(data, spectral.kind) !== null ? restOf(spectral) : null;
+  const rest = spectrumOf(data) !== null ? restOf(spectral) : null;
   return {
     ...(rest !== null ? { rest } : {}),
     ...(spectral.convention !== null ? { convention: spectral.convention } : {}),

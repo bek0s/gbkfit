@@ -644,6 +644,32 @@ export function useLines() {
   return useQuery({ queryKey: ['lines'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/lines')) });
 }
 
+// The lines of the catalogue with their rests in each of some units of a
+// spectral axis, of wavelengths in a medium (see the server's /lines), by
+// unit (none of a line of the other kind of rest)
+export function useLineRests(units: string[], medium: Medium | null): Record<string, components['schemas']['CatalogueLine'][]> {
+  const results = useQueries({
+    queries: units.map((unit) => ({
+      queryKey: ['lines', unit, medium ?? ''],
+      staleTime: Infinity,
+      queryFn: () => data(api.GET('/api/v1/lines', { params: { query: { unit, ...(medium ? { medium } : {}) } } })),
+    })),
+  });
+  return Object.fromEntries(units.map((unit, i) => [unit, results[i].data ?? []]));
+}
+
+// The velocities (km/s) of the lines of the catalogue from a rest of a
+// spectral axis (e.g. '6562.8 Angstrom', in the medium of its
+// wavelengths), in its convention (see the server's /lines)
+export function useLineVelocities(near: string | null, medium: Medium | null) {
+  return useQuery({
+    queryKey: ['lines', 'near', near ?? '', medium ?? ''],
+    enabled: near !== null,
+    staleTime: Infinity,
+    queryFn: () => data(api.GET('/api/v1/lines', { params: { query: { near: near ?? '', ...(medium ? { medium } : {}) } } })),
+  });
+}
+
 // The types of components (see the server's /components), in the order of
 // the library: by its type, its parts in the order people read them, and
 // the traits it takes (the types of its traits of each kind, e.g. 'vpt',

@@ -121,20 +121,18 @@ describe('the arrays offered for errors, a mask and a footprint', () => {
 });
 
 describe('the lines of the catalogue', () => {
+  // (as the server gives them in Angstrom in air: hi21 has none)
   const catalogue = [
-    { name: 'halpha', rest: '6564.61 Angstrom', wavelength: 6564.61e-10, air: 6562.797294e-10, frequency: null },
-    { name: 'hi21', rest: '1.420406 GHz', wavelength: null, air: null, frequency: 1420405751.768 },
+    { name: 'halpha', rest: '6564.61 Angstrom', value: 6562.797294 },
+    { name: 'hi21', rest: '1.420406 GHz', value: null },
   ];
 
-  it('are those of the axis, in its medium and unit', () => {
-    expect(catalogueRests(catalogue, 'wave', 'air', 'Angstrom')).toEqual([{ name: 'halpha', rest: '6562.7973' }]);
-    expect(catalogueRests(catalogue, 'wave', 'vacuum', 'nm')).toEqual([{ name: 'halpha', rest: '656.461' }]);
-    expect(catalogueRests(catalogue, 'freq', null, 'MHz')).toEqual([{ name: 'hi21', rest: '1420.4058' }]);
-    expect(catalogueRests(catalogue, 'wave', 'air', 'MHz')).toEqual([]);
+  it('are those of the axis, typed to 8 digits', () => {
+    expect(catalogueRests(catalogue)).toEqual([{ name: 'halpha', rest: '6562.7973' }]);
   });
 
   it('name a typed rest that is one of theirs', () => {
-    const rests = catalogueRests(catalogue, 'wave', 'air', 'Angstrom');
+    const rests = catalogueRests(catalogue);
     expect(catalogueLineOf(rests, '6562.7973')).toBe('halpha');
     expect(catalogueLineOf(rests, '6562.8')).toBeNull();
     expect(catalogueLineOf(rests, '')).toBeNull();

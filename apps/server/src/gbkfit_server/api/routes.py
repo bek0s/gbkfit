@@ -11,6 +11,7 @@ import functools
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal
 
+import astropy.units
 import numpy as np
 from fastapi import (
     APIRouter, Body, Depends, Query, Request, Response, WebSocket,
@@ -24,7 +25,7 @@ import gbkfit.config
 import gbkfit.model
 from gbkfit.grid import (
     AIR_MIN_WAVELENGTH, DopplerConvention, Medium, SpectralKind,
-    air_refractive_index)
+    VelocityConvention, air_refractive_index)
 from gbkfit.io import SpectralReading
 
 from gbkfit_server.services import frames
@@ -873,29 +874,62 @@ def config_schema() -> dict[str, Any]:
 
 
 @router.get('/lines')
-def catalogue_lines() -> list[CatalogueLine]:
+def catalogue_lines(
+        unit: str | None = None, medium: Medium | None = None,
+        near: str | None = None
+) -> list[CatalogueLine]:
     """
     Return the emission lines of the catalogue of GBKFIT, which
     emissions name and a spectral axis of wavelengths or frequencies
-    takes the rest of (in vacuum or in air, as its type says).
+    takes the rest of; if given, with their rests in the unit of such an
+    axis and the medium of its wavelengths (vacuum by default), and
+    their velocities from a rest of it (near, e.g. '6562.8 Angstrom',
+    in that medium; see CatalogueLine).
+
+    Raises
+    ------
+    Invalid
+        If the unit is not one of wavelengths or frequencies, or near is
+        not a rest of them (see gbkfit's make_rest).
     """
+    try:
+        in_unit = None if unit is None else astropy.units.Unit(unit)
+        convention = None if near is None else VelocityConvention(
+            near, medium)
+    except ValueError as e:
+        raise Invalid(str(e)) from e
+    if in_unit is not None \
+            and in_unit.physical_type not in ('length', 'frequency'):
+        raise Invalid(
+            f"the unit of the rests must be one of wavelengths or "
+            f"frequencies; it is {unit!r}")
     catalogue = gbkfit.model.LineCatalogue()
-    return [_catalogue_line(catalogue.line(name)) for name in catalogue.names()]
+    return [
+        _catalogue_line(catalogue.line(name), in_unit, medium, convention)
+        for name in catalogue.names()]
 
 
-def _catalogue_line(line: Any) -> CatalogueLine:
-    """Return a line of the catalogue (see CatalogueLine)."""
+def _catalogue_line(
+        line: Any, unit: astropy.units.UnitBase | None,
+        medium: Medium | None, near: VelocityConvention | None
+) -> CatalogueLine:
+    """
+    Return a line of the catalogue (see CatalogueLine), with its rest in
+    a unit and medium, and its velocity from a rest, if given.
+    """
     rest = line.rest()
-    wavelength = air = frequency = None
-    if rest.unit.physical_type == 'length':
-        wavelength = rest.to_value('m')
-        if wavelength >= AIR_MIN_WAVELENGTH:
-            air = wavelength / air_refractive_index(wavelength)
-    else:
-        frequency = rest.to_value('Hz')
+    value = None
+    if unit is not None and unit.physical_type == rest.unit.physical_type:
+        if medium != Medium.AIR or rest.unit.physical_type != 'length':
+            value = rest.to_value(unit)
+        elif (metres := rest.to_value('m')) >= AIR_MIN_WAVELENGTH:
+            air = metres / air_refractive_index(metres)
+            value = (air * astropy.units.m).to_value(unit)
+    velocity = None if near is None else float(near.velocity_at(
+        rest.to_value(astropy.units.Hz, astropy.units.spectral())))
     return CatalogueLine(
-        name=line.name(), rest=rest_text(rest), wavelength=wavelength,
-        air=air, frequency=frequency)
+        name=line.name(), rest=rest_text(rest), value=value,
+        velocity=velocity)
 
 
 @router.get('/components')

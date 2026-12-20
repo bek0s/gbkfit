@@ -172,16 +172,17 @@ class ComponentType(BaseModel):
 class CatalogueLine(BaseModel):
     """
     An emission line of the catalogue of GBKFIT (see its LineCatalogue):
-    its name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and
-    as a number: its rest wavelength in vacuum (m) and in air (m; above
-    2000 Angstrom, where air wavelengths are used), or its rest
-    frequency (Hz), as the catalogue gives it.
+    its name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);
+    and if asked (see the route /lines), its rest in the unit of a
+    spectral axis, its wavelength in the medium of the axis (none of a
+    rest of the other kind, or in air below 2000 Angstrom), and its
+    velocity from a rest (km/s, of the convention of that rest: optical
+    of a wavelength, radio of a frequency).
     """
     name: str
     rest: str
-    wavelength: float | None
-    air: float | None
-    frequency: float | None
+    value: float | None = None
+    velocity: float | None = None
 
 
 class Problem(BaseModel):
@@ -850,7 +851,9 @@ class ArrayInfo(BaseModel):
     'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
     rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
     RESTWAV or RESTFRQ, or that given; none if none, or while the axis
-    cannot be read).
+    cannot be read), and what the values of its spectral axis are, as
+    GBKFIT reads them, and the medium of its wavelengths (see gbkfit's
+    spectral_quantity; none without one).
     """
     index: int
     name: str
@@ -866,6 +869,9 @@ class ArrayInfo(BaseModel):
     problems: list[ArrayProblem]
     holds: Literal['sigma', 'variance', 'inverse_variance'] | None = None
     rest: str | None = None
+    spectral_quantity: Literal['wavelength', 'frequency', 'velocity'] \
+        | None = None
+    spectral_medium: Literal['vacuum', 'air'] | None = None
 
 
 class SpectrumView(BaseModel):
