@@ -19,7 +19,7 @@ import { UsedBy } from '../shell/UsedBy';
 import { useStudio } from '../studio';
 import { useEditedBlock } from './editing';
 import { OwnRows } from './observation/Instrument';
-import type { RowsContext } from './observation/OptionRows';
+import type { RowsContext } from '../components/OptionRows';
 
 export function NoiseScreen({ name }: { name: string }) {
   const { project, go } = useStudio();

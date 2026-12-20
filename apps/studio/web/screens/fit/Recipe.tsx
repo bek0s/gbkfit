@@ -29,7 +29,7 @@ import { Row } from '../../components/ui/rows';
 import { useRemembered } from '../../shell/remember';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
-import { OptionRows, type RowsContext } from '../observation/OptionRows';
+import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { countsOf, FitParams, settingOfParam } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { SetupDraft } from './FitScreen';

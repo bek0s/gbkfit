@@ -4,10 +4,10 @@
 // configuration), then opened.
 import { useState } from 'react';
 import { useCreateBlock, useSchema } from '../api/queries';
-import { startOfMember, type Defs } from '../components/schema';
+import { memberOf, startOfMember, type Defs } from '../components/schema';
+import { kindsOf } from '../screens/observation/model';
 import { NavItem, TextField } from '../components/ui/basics';
 import { Dialog } from '../components/ui/overlays';
-import { kindsOf, observationMember } from '../screens/observation/model';
 import { useStudio } from '../studio';
 import type { AdderProps } from './Making';
 
@@ -19,7 +19,7 @@ export function ObservationKindDialog({ project, folder, onDone }: AdderProps) {
   const make = (type: string) => {
     const named = name.trim();
     if (!named) return;
-    const content = { type, ...startOfMember(observationMember(defs, type)) };
+    const content = { type, ...startOfMember(memberOf(defs, 'observation', type)) };
     create.mutate(
       { folder, name: named, content },
       {

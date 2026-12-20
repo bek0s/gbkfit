@@ -115,14 +115,14 @@ export function requiredOf(node: Schema | undefined): string[] {
   return (node?.required as string[] | undefined) ?? [];
 }
 
-// The title of an option (the library's, else its key), and what it is
-// (the first sentence of its description)
+// The title of an option (the library's, else its key), and what it is,
+// for its tooltip: its description, and its key in the configuration
 export function optionTitle(node: Schema | undefined, key: string): string {
   return typeof node?.title === 'string' ? node.title : key.replaceAll('_', ' ');
 }
 
-export function optionAbout(node: Schema | undefined): string | undefined {
-  return typeof node?.description === 'string' ? firstSentence(node.description) : undefined;
+export function optionAbout(node: Schema | undefined, key: string): string {
+  return typeof node?.description === 'string' ? `${node.description} (${key})` : key;
 }
 
 // The choices of a node of the schema, each with its title: those of a
@@ -164,6 +164,20 @@ export function formLabel(form: Schema, forms: Schema[]): string {
   if (apart.length) return titles(apart);
   const alone = Object.keys(properties).filter((key) => key !== 'type' && !forms.some((f) => f !== form && key in propertiesOf(f)));
   return titles(alone) || titles(own) || 'its defaults';
+}
+
+// The form of a member of a family (e.g. a Gaussian PSF by its dispersion,
+// or by the axes of a beam) that options are of: of the forms of their
+// type whose required options they have, the one that requires the most
+// (e.g. a noise of an error map, not that of an RMS, which can take an
+// error too but requires nothing), else the first of their type; and the
+// forms of their type
+export function formsOf(defs: Defs, family: string, options: Options): { form: Schema | undefined; forms: Schema[] } {
+  const forms = membersOf(defs[family] ?? {}, defs).filter((m) => typeOf(m) === options.type);
+  const required = (m: Schema) => requiredOf(m).filter((key) => key !== 'type');
+  const given = forms.filter((m) => required(m).every((key) => key in options));
+  const form = given.reduce<Schema | undefined>((most, m) => (most === undefined || required(m).length > required(most).length ? m : most), undefined) ?? forms[0];
+  return { form, forms };
 }
 
 // The units the schema suggests of each kind (e.g. wavelength: Angstrom,

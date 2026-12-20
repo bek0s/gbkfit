@@ -1016,8 +1016,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 /* (a field of text in a row, as wide as a box of lines; its placeholder
    as those of the boxes, e.g. auto) */
 .gm-text-line { display: block; min-width: 0; }
-.gm-text-box { display: block; min-width: 0; }
-.gm-text-box input::placeholder { font-style: italic; color: var(--faint); }
 .gm-text-line input::placeholder { font-style: italic; color: var(--faint); }
 .gm-lines-add { margin-left: auto; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); font: 15px/1 var(--sans); cursor: pointer; }
 .gm-lines-add:hover, .gm-lines-add[aria-expanded="true"] { color: var(--accent-text); background: var(--panel2); }
@@ -1407,9 +1405,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-tools { grid-column: 3 / 5; display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
 .sh-wide { grid-column: 2 / 5; min-width: 0; }
 .sh-wide-box { grid-column: 2 / 4; min-width: 0; }
-/* (a field across the whole row, under its title: e.g. a formula) */
-.sh-under { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.sh-under > :first-child { flex: 1; min-width: 0; }
 /* (a pair of the sky: x, the link that ties them or room, y) */
 .sh-pair { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: center; min-width: 0; }
 .sh-pair > .sh-num { padding: 0 5px; }

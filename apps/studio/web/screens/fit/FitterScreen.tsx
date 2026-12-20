@@ -18,7 +18,7 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
-import { type RowsContext } from '../observation/OptionRows';
+import type { RowsContext } from '../../components/OptionRows';
 import { FitterOptionRows, fitterOptionKeys, fitterTypeEntries, type FitterKind } from './fitter';
 
 export function FitterScreen({ name }: { name: string }) {

@@ -1,27 +1,28 @@
-// The options of an observation as rows of its sheet (see ui/rows), each
-// by its schema (that of the library): a choice in a menu, a switch, a
-// number (typed; set once it is a valid one, as the schema bounds it), a
-// pair of numbers of the sky (x and y side by side, linked or not), or a
-// few values (a box each, e.g. one for each axis; see AxesInput), a list
-// of numbers (typed, e.g. '2 × 2 × 1'), a quantity (its number in the
-// box, its unit a menu beside it), a text (a name of a block of the
-// project: a choice of them), a choice or a value of its own (e.g. an
-// extent that spans the galaxies, or a number), a group of
-// options (e.g. the depth axis: its rows, indented), a typed item (its
-// type a menu, its options rows under it) or a list of them, or, of any
-// other form (e.g. a file, regions, a table), a form of the schema across
-// the row. Each row is the home of the problems of its path (see
-// Problems), its title the library's, and what it is in its tooltip.
+// The options of a piece (e.g. an observation, a galaxy, a lens) as rows
+// of its sheet (see ui/rows), each by its schema (that of the library): a
+// name of a block of the project or of a part of the piece (a choice of
+// them, see NamePicker), a choice in a menu, a switch, a number (typed;
+// set once it is a valid one, as the schema bounds it), a pair of numbers
+// of the sky (x and y side by side, linked or not), or a few values (a
+// box each, e.g. one for each axis; see AxesInput), a list of numbers
+// (typed, e.g. '2 × 2 × 1'), a quantity (its number in the box, its unit
+// a menu beside it), a text, a choice or a value of its own (e.g. an
+// extent that spans the galaxies, or a number), a group of options (e.g.
+// the depth axis: its rows, indented), a typed item (its type a menu, its
+// options rows under it) or a list of them, or, of any other form (e.g. a
+// file, regions, a table), a form of the schema across the row. Each row
+// is the home of the problems of its path (see Problems), its title the
+// library's, and what it is in its tooltip. An option set to its default
+// is left out of the configuration.
 import { useEffect, useState, type ReactNode } from 'react';
-import { ProblemField } from '../../components/Problems';
-import { choicesOf, isObject, membersOf, optionAbout, optionTitle, propertiesOf, resolve, retyped, typeOf, typesOf, withinBounds, type Defs, type Options, type Schema } from '../../components/schema';
-import { FileBox, SchemaForm } from '../../components/SchemaForm';
-import { splitQuantity } from '../../components/ui/inputs';
-import { DropMenu } from '../../components/ui/overlays';
-import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
-import { unitText } from '../../components/units';
-import { formsOf, LINKED_PAIRS } from './model';
-import { significant } from '../../components/format';
+import { ProblemField } from './Problems';
+import { choicesOf, formsOf, isObject, membersOf, optionAbout, optionTitle, propertiesOf, resolve, retyped, typeOf, typesOf, withinBounds, type Defs, type Options, type Schema } from './schema';
+import { FileBox, SchemaForm } from './SchemaForm';
+import { splitQuantity } from './ui/inputs';
+import { DropMenu } from './ui/overlays';
+import { ChoiceBox, NumberInput, Row } from './ui/rows';
+import { unitText } from './units';
+import { significant } from './format';
 
 // What the rows of options share: the schema, the project (the files of a
 // form are its own), its blocks by folder and how one opens
@@ -29,11 +30,23 @@ export interface RowsContext {
   defs: Defs;
   project: string;
   blocks: Record<string, string[]>;
-  openBlock: (folder: string, name: string) => void;
+  openBlock?: (folder: string, name: string) => void;
+  // The names of the parts of the piece that its options can name, by
+  // what they name (e.g. the components of a galaxy, which a disk
+  // follows; see the library's config_references)
+  parts?: Record<string, string[]>;
+  // What a number left at none reads as (by default 'none'; e.g. 'auto'
+  // of the options of a galaxy, which the library then works out)
+  none?: string;
   // The units a quantity starts in while none is given, before the first
   // it takes (e.g. that of the channels of the observation, km/s)
   units?: string[];
 }
+
+// The pairs of the sky whose x and y a row links (one value typed sets
+// both): the number and the size of pixels, a field of view; not those of
+// two coordinates (a reference pixel, RA and Dec)
+const LINKED_PAIRS = ['size', 'step', 'fov'];
 
 // The form of an option, as its row shows it
 type Shape = 'choice' | 'switch' | 'integer' | 'number' | 'pair' | 'values' | 'numbers' | 'names' | 'quantity' | 'measure' | 'file' | 'text' | 'choiceValue' | 'record' | 'records' | 'typed' | 'typedList' | 'form';
@@ -205,7 +218,7 @@ export function OptionRow({
   // number typed next takes)
   const [pickedUnit, setPickedUnit] = useState<string | null>(null);
   const heading = title ?? optionTitle(node, name);
-  const about = optionAbout(node);
+  const about = optionAbout(node, name);
   const unit = typeof node.unit === 'string' ? node.unit : (all.find((n) => typeof n.unit === 'string')?.unit as string | undefined);
   const shownUnit = unit ? unitText(unit) : '';
   const fallback = node.default ?? all.find((n) => n.default !== undefined)?.default;
@@ -215,6 +228,15 @@ export function OptionRow({
       <Row title={heading} titleProps={{ title: about }} sub={line} box={box} unit={extra.unit ?? shownUnit} wide={extra.wide} wideBox={extra.wideBox} />
     </ProblemField>
   );
+  // (a name of a block of the project, e.g. the galaxy whose mass a piece
+  // of a lens is, or of parts of the piece, e.g. the components that a
+  // disk follows: a choice of them)
+  const folder = typeof node.references === 'string' ? node.references : undefined;
+  const parts = folder === undefined ? undefined : ctx.parts?.[folder];
+  const named = parts ?? (folder === undefined ? undefined : ctx.blocks[folder]);
+  if (named) {
+    return row(<NamePicker label={heading} node={node} names={named} value={value} empty={parts ? undefined : `The project has no ${folder}`} onChange={onChange} />, { wideBox: true });
+  }
   if (shape === 'choice') {
     const choices = choicesOf(all.length === 1 ? all[0] : { oneOf: all }) ?? [];
     const current = choices.find((c) => c.value === value);
@@ -229,7 +251,7 @@ export function OptionRow({
         width={260}
         entries={[
           ...(value !== undefined && value !== null && !required(node) ? [{ label: byDefault ? `By default (${byDefault.title})` : 'By default', onClick: () => onChange(undefined) }] : []),
-          ...choices.map((c) => ({ label: c.title, current: c.value === value, onClick: () => onChange(c.value) })),
+          ...choices.map((c) => ({ label: c.title, current: c.value === value, onClick: () => onChange(c.value === fallback ? undefined : c.value) })),
         ]}
       />,
       { wideBox: long },
@@ -255,9 +277,9 @@ export function OptionRow({
       <NumberInput
         value={typeof value === 'number' ? value : Array.isArray(value) && typeof value[0] === 'number' ? value[0] : undefined}
         label={heading}
-        placeholder={typeof fallback === 'number' ? String(fallback) : 'none'}
+        placeholder={typeof fallback === 'number' ? String(fallback) : (ctx.none ?? 'none')}
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
-        onChange={onChange}
+        onChange={(v) => onChange(v === fallback ? undefined : v)}
         onClear={() => onChange(undefined)}
       />,
     );
@@ -429,24 +451,6 @@ export function OptionRow({
   if (shape === 'file') {
     return row(<FileBox project={ctx.project} value={value} onChange={onChange} />, { wideBox: true });
   }
-  // (a name of a block of the project, e.g. the galaxy whose mass a piece
-  // of a lens is: a choice of them; a name of none is kept, as missing)
-  const folder = typeof node.references === 'string' ? node.references : undefined;
-  const named = folder === undefined ? undefined : ctx.blocks[folder];
-  if (shape === 'text' && named) {
-    const given = typeof value === 'string' ? value : undefined;
-    const text = given === undefined ? 'none' : named.includes(given) ? given : `${given} (missing)`;
-    return row(
-      <ChoiceBox
-        label={heading}
-        text={<span data-default={given === undefined || undefined}>{text}</span>}
-        title={about}
-        width={260}
-        entries={named.length ? named.map((name) => ({ label: name, current: name === given, onClick: () => onChange(name) })) : [{ label: `The project has no ${folder}`, onClick: () => {}, disabled: true }]}
-      />,
-      { wideBox: true },
-    );
-  }
   if (shape === 'text') {
     return row(<TextBox value={typeof value === 'string' ? value : ''} label={heading} placeholder={typeof fallback === 'string' ? fallback : 'none'} onChange={(text) => onChange(text === '' ? undefined : text)} />, { wideBox: true });
   }
@@ -458,6 +462,7 @@ export function OptionRow({
         <div className="gm-form">
           {/* (the form of the option itself, its title the row's) */}
           <SchemaForm defs={defs} node={node} project={ctx.project} value={value as Options} onChange={onChange} blocks={ctx.blocks} openBlock={ctx.openBlock} />
+          {shownUnit && <span className="sh-unit">{shownUnit}</span>}
         </div>
       </div>
     </ProblemField>
@@ -506,6 +511,42 @@ export function OptionRows({
           />
         ))}
     </>
+  );
+}
+
+// An option that gives names (of blocks of the project, or of parts of
+// the piece; see RowsContext), one or several as its schema takes them: a
+// menu of those it can give, each chosen (of one) or in or out (of
+// several); what none is, if it can be none (e.g. "The disks that follow
+// it", by default), and what the menu says if there are none to give
+// (empty); a name given that is not among them is kept (in the menu, as
+// missing). One name of an option that takes one or a list is given
+// alone.
+export function NamePicker({ label, node, names, value, none = 'None', empty = 'None to name', onChange }: { label: string; node: Schema; names: string[]; value: unknown; none?: string; empty?: string; onChange: (value: unknown) => void }) {
+  const branches = (node.anyOf as Schema[] | undefined) ?? [node];
+  const one = branches.some((b) => b.type === 'string');
+  const many = branches.some((b) => b.type === 'array');
+  const chosen = typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
+  const set = (next: string[]) => onChange(next.length === 0 ? undefined : one && next.length === 1 ? next[0] : next);
+  const shown = (name: string) => (names.includes(name) ? name : `${name} (missing)`);
+  const text = chosen.length > 0 ? chosen.join(', ') : one && !many && node.default === undefined ? 'none' : none;
+  return (
+    <ChoiceBox
+      label={label}
+      width={260}
+      text={<span data-default={chosen.length === 0 || undefined}>{text}</span>}
+      title={text}
+      entries={[
+        // (none, if it can be: an option of one name required cannot)
+        ...(many || node.default !== undefined ? [{ label: none, current: chosen.length === 0, onClick: () => set([]) }] : []),
+        ...[...names, ...chosen.filter((name) => !names.includes(name))].map((name) => ({
+          label: shown(name),
+          current: chosen.includes(name),
+          onClick: () => set(many ? (chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]) : [name]),
+        })),
+        ...(names.length === 0 && chosen.length === 0 ? [{ label: empty, onClick: () => {}, disabled: true }] : []),
+      ]}
+    />
   );
 }
 

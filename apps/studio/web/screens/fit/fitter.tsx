@@ -5,7 +5,7 @@
 import type { useFitterKinds } from '../../api/queries';
 import { memberOf, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
-import { OptionRows, type RowsContext } from '../observation/OptionRows';
+import { OptionRows, type RowsContext } from '../../components/OptionRows';
 
 // A kind of fitter of the library, as the server says it (see /fitters)
 export type FitterKind = NonNullable<ReturnType<typeof useFitterKinds>['data']>[number];
