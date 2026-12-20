@@ -28,10 +28,12 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    DATA_FORMATS, ConfigError, DataFile, config_leaves, config_text,
+    DATA_FORMATS, ConfigError, config_leaves, config_text, option_types,
     paths_relative_to, with_files)
 import gbkfit.model
 import gbkfit.project
+import gbkfit.tasks
+from gbkfit.tasks.prep import PreparedFiles
 import gbkfit.units
 
 from .errors import Invalid, NotFound
@@ -66,14 +68,6 @@ _PREPARED_VERSION = 2
 _SPECTRAL_OPTIONS_1 = dict(
     velocity_rest='rest', velocity='convention', spectral_kind='kind',
     spectral_unit='unit')
-
-# The options of prep that name files of data (a path, or a path and an
-# HDU, {file, hdu}; of moment maps, a list of them; of the footprint,
-# one)
-_PREP_FILES = ('file_d', 'file_e', 'file_m', 'file_f')
-# The form of each: a file (see DataFile), a list of them (one for each
-# map), or none
-_PREP_FILE = DataFile | Sequence[DataFile | None] | None
 
 # The folders of the pieces of the Studio, which the library does not
 # know: comparisons, of the results of fits of one dataset side by side
@@ -676,43 +670,38 @@ class Workspace:
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
 
     def record_preparation(
-            self, task: str, options: dict[str, Any],
-            files: dict[str, str | list[str | None]]
+            self, task: str, options: dict[str, Any], files: PreparedFiles
     ) -> None:
         """
         Record how files of data were prepared: the task of prep, its
         options (those of its files, paths relative to the workspace)
-        and the files it prepared (by the options of their files, as
-        those of a job; relative to the workspace), with the time, in
+        and the files it prepared (as it returned them, relative to the
+        workspace; see PreparedFiles), with the time, in
         the record of the folder of the prepared files, under the name
         of each prepared file of data (see preparation). Its paths are
         kept relative to that folder, so that the record follows the
         project as it moves.
         """
+        # Of moment maps, one of each map
         data = files['file_d']
-        first = data if isinstance(data, str) else next(
-            path for path in data if path is not None)
-        folder = Path(self.path(first)).parent
+        names = [data] if isinstance(data, str) else data
+        folder = Path(self.path(names[0])).parent
 
         def kept(path: str) -> str:
             return Path(os.path.relpath(self.path(path), folder)).as_posix()
         entry = dict(
             task=task,
             options={
-                key: _file_paths(value, kept) if key in _PREP_FILES
-                else value
-                for key, value in options.items()
+                key: value for key, value
+                in _with_prep_files(task, options, kept).items()
                 if key not in ('output_dir', 'if_exists')},
-            files={
-                key: _file_paths(value, kept) for key, value in files.items()},
+            files=with_files(files, PreparedFiles, kept),
             time=datetime.datetime.now(datetime.UTC).isoformat(
                 timespec='seconds'))
-        names = [data] if isinstance(data, str) else data
         with self._records:
             records = _read_records(folder)
             for name in names:
-                if name is not None:
-                    records[Path(name).name] = entry
+                records[Path(name).name] = entry
             _write_records(folder, records)
 
     def preparation(self, relative: str) -> dict[str, Any] | None:
@@ -737,13 +726,9 @@ class Workspace:
             return self.relative(os.path.normpath(path.parent / name))
         return dict(
             task=entry['task'],
-            options={
-                key: _file_paths(value, workspace) if key in _PREP_FILES
-                else value
-                for key, value in entry['options'].items()},
-            files={
-                key: _file_paths(value, workspace)
-                for key, value in entry['files'].items()},
+            options=_with_prep_files(
+                entry['task'], entry['options'], workspace),
+            files=with_files(entry['files'], PreparedFiles, workspace),
             time=entry['time'])
 
     def delete_data(self, relative: str) -> None:
@@ -1241,12 +1226,17 @@ def _numbered(folder: Path, name: str) -> Iterator[Path]:
         yield folder / f'{stem}-{number}{ending}'
 
 
-def _file_paths(value: Any, change: Callable[[str], str]) -> Any:
+def _with_prep_files(
+        task: str, options: Mapping[str, Any], change: Callable[[str], str]
+) -> dict[str, Any]:
     """
-    Return a file option of prep (see _PREP_FILE) with its paths
-    changed.
+    Return the options of a task of prep with the files they name
+    changed (by the annotations of its options; see with_files).
     """
-    return with_files(value, _PREP_FILE, change)
+    types = option_types(gbkfit.tasks.task_function(task))
+    return {
+        key: with_files(value, types.get(key), change)
+        for key, value in options.items()}
 
 
 def _read_records(folder: Path) -> dict[str, Any]:

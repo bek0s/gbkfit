@@ -1836,7 +1836,8 @@ def test_the_files_of_moment_maps_are_lists(client):
         if job['state'] not in ('queued', 'running'):
             break
         time.sleep(0.1)
-    assert job['state'] == 'failed' and 'a list' in job['output']
+    assert job['state'] == 'failed'
+    assert job['output'].startswith('file_d: must be of type Sequence')
 
 
 def render(client, galaxy, **request):

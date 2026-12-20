@@ -151,6 +151,15 @@ def test_pixel_moments_crop_and_nanpad_keep_the_world_coordinates():
         np.testing.assert_allclose(world_out, world_in, rtol=0, atol=1e-9)
 
 
+def written(**files):
+    """The files that a task of prep returns: by option, absolute."""
+    def path(name):
+        return name and os.path.abspath(name)
+    return {
+        key: [path(name) for name in value] if isinstance(value, list)
+        else path(value) for key, value in files.items()}
+
+
 def prep_pixel_brightness(filename, **options):
     options = UNCHANGED | options
     file_m = options.pop('file_m', None)
@@ -160,6 +169,25 @@ def prep_pixel_brightness(filename, **options):
 
 def prep_pixel_moments(filenames, **options):
     prep.prep_pixel_moments(filenames, None, None, **(UNCHANGED | options))
+
+
+def test_the_files_written_are_returned_by_the_options_of_their_inputs():
+    # The errors also when the task makes them (of the noise it adds);
+    # of moment maps, a list each, None for a map without, and the
+    # footprint, one for all
+    header = fits.Header({k: v for k, v in HEADER.items() if k[-1] in '12'})
+    for name in ['mom0', 'mom1', 'emom1', 'field']:
+        fits.writeto(f'{name}.fits', np.ones((20, 24), np.float32), header)
+    assert prep.prep_pixel_brightness(
+        'mom0.fits', None, None, add_noise=0.1, seed=1, **UNCHANGED
+    ) == written(file_d='prep_mom0.fits', file_e='prep_mom0_error.fits')
+    assert prep.prep_pixel_moments(
+        ['mom0.fits', 'mom1.fits'], [None, 'emom1.fits'], None,
+        file_f='field.fits', **UNCHANGED
+    ) == written(
+        file_d=['prep_mom0.fits', 'prep_mom1.fits'],
+        file_e=[None, 'prep_mom1_error.fits'],
+        file_f='prep_mom0_footprint.fits')
 
 
 def test_sigma_clipping_removes_the_outliers():
@@ -438,14 +466,13 @@ def test_data_and_errors_can_be_hdus_of_one_file():
             2 * data, fits.Header(dict(BUNIT='Jy2 / beam2')),
             name='STAT')]).writeto('cube.fits')
     files = ('cube.fits', 'DATA'), ('cube.fits', 'STAT'), None
-    prep.prep_pixel_spectra(
+    prepared = prep.prep_pixel_spectra(
         *files, **UNCHANGED_SPECTRA, error_kind='variance')
-    data_out, error_out, _, _ = prep.output_files('.', *files)
-    assert (data_out, error_out) == (
-        './prep_cube_DATA.fits', './prep_cube_DATA_error.fits')
-    np.testing.assert_array_equal(fits.getdata(data_out), 1)
-    np.testing.assert_allclose(fits.getdata(error_out), np.sqrt(2))
-    assert fits.getheader(error_out)['BUNIT'] == 'Jy beam-1'
+    assert prepared == written(
+        file_d='prep_cube_DATA.fits', file_e='prep_cube_DATA_error.fits')
+    np.testing.assert_array_equal(fits.getdata(prepared['file_d']), 1)
+    np.testing.assert_allclose(fits.getdata(prepared['file_e']), np.sqrt(2))
+    assert fits.getheader(prepared['file_e'])['BUNIT'] == 'Jy beam-1'
     with pytest.raises(ValueError, match="error_kind: variance"):
         prep.prep_pixel_spectra(*files, **UNCHANGED_SPECTRA)
 
@@ -624,8 +651,11 @@ def test_binned_maps_to_one_value_per_bin():
     fits.writeto('vel.fits', velocity.astype(np.float32))
     fits.writeto('evel.fits', error.astype(np.float32))
     fits.writeto('mvel.fits', mask.astype(np.float32))
-    prep.prep_region_moments(
+    files = prep.prep_region_moments(
         'bins.fits', ['vel.fits'], ['evel.fits'], ['mvel.fits'], 'float32')
+    assert files == written(
+        file_bins='prep_bins.fits', file_d=['prep_vel.fits'],
+        file_e=['prep_vel_error.fits'])
     np.testing.assert_array_equal(
         fits.getdata('prep_bins.fits'),
         np.searchsorted([3, 7, 12], bins) * (bins >= 0) - (bins < 0))
@@ -811,8 +841,8 @@ def test_psf_of_muse(tmp_path, keywords):
 def test_lsf_of_muse(tmp_path):
     import astropy.units as u
     from gbkfit.instrument import lsf_parser
-    prep.prep_lsf_muse(str(tmp_path))
-    table = str(tmp_path / 'prep_lsf.ecsv')
+    table = prep.prep_lsf_muse(str(tmp_path))
+    assert table == str(tmp_path / 'prep_lsf.ecsv')
     lsf = lsf_parser.load(dict(
         type='gauss',
         fwhm=dict(file=table, points='wavelength', column='fwhm')))
@@ -899,8 +929,11 @@ def test_region_spectra_are_the_sums_of_the_spectra_of_their_bins():
     bins[:, 0] = -1
     header = {k: v for k, v in HEADER.items() if k[-1] in '12' or k == 'BUNIT'}
     fits.writeto('bins.fits', bins, fits.Header(header))
-    prep.prep_region_spectra(
+    files = prep.prep_region_spectra(
         'bins.fits', 'cube.fits', 'error.fits', None, None, 'float64')
+    assert files == written(
+        file_bins='prep_bins.fits', file_d='prep_cube.fits',
+        file_e='prep_cube_error.fits', valid='prep_cube_valid.fits')
     index = fits.getdata('prep_bins.fits')
     assert set(np.unique(index)) == {-1, 0, 1}
     spectra = fits.getdata('prep_cube.fits')

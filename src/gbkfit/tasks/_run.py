@@ -11,7 +11,7 @@ import signal
 import sys
 import threading
 import typing
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from typing import Any, Literal
 
 from gbkfit.config import (
@@ -22,7 +22,8 @@ from gbkfit.config import (
 __all__ = [
     'TASKS',
     'exit_on_user_errors',
-    'run'
+    'run',
+    'task_function'
 ]
 
 
@@ -46,7 +47,22 @@ TASKS = dict(
     'prep_region_spectra', 'prep_slit_spectra')}
 
 
-def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
+def task_function(task: str) -> Callable[..., Any]:
+    """
+    Return the function of a task by name (see TASKS).
+
+    Raises
+    ------
+    ValueError
+        If the task is unknown.
+    """
+    if task not in TASKS:
+        raise ValueError(f"unknown task {task!r}")
+    module, name = TASKS[task]
+    return getattr(importlib.import_module(f'gbkfit.tasks.{module}'), name)
+
+
+def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> Any:
     """
     Run a task by name with its arguments by name: strict about unknown
     options of configurations, sections and parameters, unless lenient
@@ -65,6 +81,11 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
     lenient : bool, optional
         Whether unknown names of configurations are warnings.
 
+    Returns
+    -------
+    Any
+        What the task returns (e.g. the files that prep wrote).
+
     Raises
     ------
     ValueError
@@ -73,10 +94,7 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
         If the options are not the arguments of the function of the
         task, or an option of choices (e.g. if_exists) is none of them.
     """
-    if task not in TASKS:
-        raise ValueError(f"unknown task {task!r}")
-    module, name = TASKS[task]
-    function = getattr(importlib.import_module(f'gbkfit.tasks.{module}'), name)
+    function = task_function(task)
     try:
         bound = inspect.signature(function).bind(**options)
     except TypeError as e:
@@ -91,7 +109,7 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
                 and (problem := type_problem(value, type_))):
             raise ConfigError(problem, [key])
     with strict_mode(not lenient), _exit_on_termination():
-        function(*bound.args, **bound.kwargs)
+        return function(*bound.args, **bound.kwargs)
 
 
 @contextlib.contextmanager
