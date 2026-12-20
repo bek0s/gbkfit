@@ -379,7 +379,8 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert by_name['rpt_s']['source'] == 'params/disk.yaml'
     # Each with its valid range and period, and the option of the setup
     # that makes it: the component of its galaxy
-    assert by_name['incl']['range'] == '(-inf, inf)'
+    assert by_name['incl']['range'] == dict(
+        min=None, max=None, min_exclusive=False, max_exclusive=False)
     assert by_name['posa']['period'] == 360
     assert by_name['incl']['owner'] == ['galaxies', 0, 'components', 0]
     content['params'].append(dict(properties=dict(nothing=1)))
@@ -856,6 +857,10 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     assert owners['vsys'] == ['components', 0]
     assert owners['vpt_vt'] == ['components', 0, 'vptraits', 0]
     assert info['problems'] == []
+    # And its valid range, with the ends it leaves out
+    rpt_s = next(p for p in info['parameters'] if p['name'] == 'rpt_s')
+    assert rpt_s['range'] == dict(
+        min=0, max=None, min_exclusive=True, max_exclusive=False)
     # The length of an arcsec at a distance of no parameters: from the
     # redshift, in the default cosmology (of a galaxy drawn alone); a
     # broken galaxy keeps it

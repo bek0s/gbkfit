@@ -24,6 +24,7 @@ from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit.setup import describe_lens
 
 from .errors import Invalid
+from .galaxies import param_info
 from .workspace import Workspace
 
 
@@ -104,13 +105,12 @@ class Lenses:
         made = description.lens
         if made is None:
             return LensDescription([], problems)
-        owners = _owners(made)
+        owners = made.param_owners()
+        keys = {
+            name: key for names in made.mappings()
+            for key, name in names.items()}
         return LensDescription([
-            dict(name=name, key=owners[name][1], title=desc.title(),
-                 desc=desc.desc(), size=desc.size(), default=desc.default(),
-                 unit=None if desc.unit() is None else str(desc.unit()),
-                 range=str(desc.valid_range()), period=desc.period(),
-                 owner=['pieces', owners[name][0]])
+            param_info(name, desc, owners[name]) | dict(key=keys[name])
             for name, desc in made.pdescs().items()], problems)
 
     def view(
@@ -312,19 +312,6 @@ def _round_field(field: float, up: bool) -> float:
 def _made(lens: Mapping[str, Any]) -> Lens:
     """Return the lens of options."""
     return Lens.load(dict(lens))
-
-
-def _owners(lens: Lens) -> dict[str, tuple[int, str]]:
-    """
-    Return the piece of each parameter of a lens (its index) and its
-    name in the piece (e.g. theta_e), by its name in the lens
-    (e.g. main_theta_e; see Lens.pdescs).
-    """
-    owners = {}
-    for i, piece in enumerate(lens.pieces()):
-        for key in piece.pdescs():
-            owners[f'{piece.name()}_{key}'] = (i, key)
-    return owners
 
 
 def _points(x: np.ndarray, y: np.ndarray) -> list[list[float]]:

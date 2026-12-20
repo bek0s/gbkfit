@@ -217,6 +217,25 @@ class Lens(Serializable):
         """
         return dict(self._pdescs)
 
+    def mappings(self) -> tuple[dict[str, str], ...]:
+        """
+        Return the names of the parameters of each of its pieces among
+        its parameters (see pdescs), by their names in the piece
+        (e.g. 'gamma': 'shear_gamma'), in the order of its pieces.
+        """
+        return tuple(dict(names) for names in self._mappings)
+
+    def param_owners(self) -> dict[str, tuple[str | int, ...]]:
+        """
+        Return the option of its configuration that makes each of its
+        parameters, by name, as a path of option names and list indices
+        (see Galaxy.param_owners): ('pieces', 0) of its first piece.
+        """
+        return {
+            name: ('pieces', index)
+            for index, names in enumerate(self._mappings)
+            for name in names.values()}
+
     def quoted_factors(
             self, redshift: float, cosmology: Cosmology
     ) -> tuple[float, ...]:

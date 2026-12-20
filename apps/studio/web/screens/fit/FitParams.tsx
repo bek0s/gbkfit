@@ -364,7 +364,7 @@ export function settingOfParam(param: SetupParam): Setting {
 // A parameter of the fit, as one of a galaxy (its owner relative to the
 // galaxy that makes it), for the parts of the galaxy's rows
 export function asParam(param: SetupParam): Param {
-  return { name: param.name, title: param.title, desc: param.desc, size: param.size, default: param.default, unit: param.unit, range: param.range ?? '(-inf, inf)', period: param.period ?? null, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
+  return { ...param, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
 }
 
 // The group of a parameter: the component of a galaxy that makes it (its

@@ -15,7 +15,7 @@
 // setups (of:, use:) stay in the file (see recipe.ts).
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, data } from '../../api/client';
+import { api, data, type SetupParamInfo } from '../../api/client';
 import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
@@ -40,20 +40,7 @@ import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withData
 // A parameter of the setup, as the server describes it (see SetupInfo):
 // owner, the option of the setup that makes it (e.g. ['galaxies', 0,
 // 'components', 1])
-export interface SetupParam {
-  name: string;
-  title: string | null;
-  desc: string | null;
-  size: number;
-  default: number | null;
-  unit: string | null;
-  range: string | null;
-  period: number | null;
-  item: string;
-  owner: (string | number)[];
-  properties: Record<string, unknown>;
-  source: string | null;
-}
+export type SetupParam = SetupParamInfo;
 
 // The sampling of an observation of the fit as the library makes it (the
 // data win: e.g. the grid of its data; see the server's SetupInfo)

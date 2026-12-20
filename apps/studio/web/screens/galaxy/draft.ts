@@ -116,7 +116,7 @@ export function useGalaxyDraft(project: string, name: string) {
   const [settled] = useDebouncedValue(state?.options, 200);
   const description = useGalaxyParameters(project, settled);
   const fresh = description.isSuccess && !description.isPlaceholderData;
-  const params = (description.data?.parameters ?? []) as unknown as Param[];
+  const params = description.data?.parameters ?? [];
   const problems = description.data?.problems ?? [];
   // (valid: the library made the galaxy as a whole; it has parameters, or
   // no components to have them)

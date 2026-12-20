@@ -1,13 +1,14 @@
 // The values of parameters as the sheets set them (the lens's, the
-// galaxy's): their valid ranges as the library writes them, a value
-// settled as it is set (wrapped into its period, kept in its valid
-// range), and a value dragged, rounded.
+// galaxy's): their valid ranges, a value settled as it is set (wrapped
+// into its period, kept in its valid range), and a value dragged,
+// rounded.
+import type { RangeInfo } from '../api/client';
 
-// What a value is settled by: the valid range of its parameter, as the
-// library writes it (e.g. '[0, inf)'), and its period, if it has one
-// (e.g. a position angle)
+// What a value is settled by: the valid range of its parameter (see the
+// server's RangeInfo), and its period, if it has one (e.g. a position
+// angle)
 export interface Bounds {
-  range?: string | null;
+  range?: RangeInfo | null;
   period?: number | null;
 }
 
@@ -20,26 +21,31 @@ interface ValidRange {
   maxExclusive: boolean;
 }
 
-// A valid range as the library writes it (e.g. '[0, inf)', '(0, 90]': a
-// round bracket leaves its end out); none given, the whole line
-function validRange(range: string | null | undefined): ValidRange {
-  const match = range?.match(/^([[(])\s*([^,]+),\s*([^\])]+)([\])])$/);
-  const read = (text: string | undefined, infinite: number) => {
-    const value = Number(text?.trim().replace(/^(-?)inf$/, '$1Infinity'));
-    return Number.isNaN(value) ? infinite : value;
-  };
+// A valid range of the server, its ends infinite where it has none;
+// none given, the whole line
+function validRange(range: RangeInfo | null | undefined): ValidRange {
   return {
-    min: read(match?.[2], -Infinity),
-    max: read(match?.[3], Infinity),
-    minExclusive: match?.[1] === '(',
-    maxExclusive: match?.[4] === ')',
+    min: range?.min ?? -Infinity,
+    max: range?.max ?? Infinity,
+    minExclusive: range?.min_exclusive ?? false,
+    maxExclusive: range?.max_exclusive ?? false,
   };
 }
 
-// The ends of a range as the library writes it (see validRange)
-export function rangeOf(range: string | null | undefined): [number, number] {
+// The ends of a valid range (see validRange)
+export function rangeOf(range: RangeInfo | null | undefined): [number, number] {
   const { min, max } = validRange(range);
   return [min, max];
+}
+
+// A valid range as the library writes it (e.g. '[0, inf)', '(0, 90]': a
+// round bracket leaves its end out)
+export function rangeText(range: RangeInfo | null | undefined): string {
+  const { min, max, minExclusive, maxExclusive } = validRange(range);
+  const end = (value: number) => (Number.isFinite(value) ? String(value) : value > 0 ? 'inf' : '-inf');
+  const open = minExclusive || !Number.isFinite(min) ? '(' : '[';
+  const close = maxExclusive || !Number.isFinite(max) ? ')' : ']';
+  return `${open}${end(min)}, ${end(max)}${close}`;
 }
 
 // Whether a value is one a parameter can take (in its valid range, off

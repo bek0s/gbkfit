@@ -1925,8 +1925,7 @@ export interface components {
         /**
          * GalaxyInfo
          * @description A galaxy as the library describes it (see Galaxies.describe): its
-         *     parameters ({name, title, desc, size, default, unit, range, period,
-         *     owner}, in its order), its problems ({severity, path, message};
+         *     parameters, in its order, its problems ({severity, path, message};
          *     paths in the galaxy), whether it was made as a whole (else its
          *     parameters are those of its parts made on their own), and the
          *     length (kpc) of an arcsec at it, if its distance has no parameters
@@ -1934,9 +1933,7 @@ export interface components {
          */
         GalaxyInfo: {
             /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            }[];
+            parameters: components["schemas"]["ParamInfo"][];
             /** Problems */
             problems: components["schemas"]["Problem"][];
             /** Whole */
@@ -2178,16 +2175,40 @@ export interface components {
         /**
          * LensInfo
          * @description A lens as the library describes it (see Lenses.describe): its
-         *     parameters, by the names of the lens (as those of GalaxyInfo; their
-         *     owner, their piece: ['pieces', i]), and its problems.
+         *     parameters, by the names of the lens (their owner, their piece:
+         *     ['pieces', i]), and its problems.
          */
         LensInfo: {
             /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            }[];
+            parameters: components["schemas"]["LensParamInfo"][];
             /** Problems */
             problems: components["schemas"]["Problem"][];
+        };
+        /**
+         * LensParamInfo
+         * @description A parameter of a lens (see ParamInfo), with its name in its piece
+         *     (key, e.g. theta_e of main_theta_e).
+         */
+        LensParamInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Desc */
+            desc: string | null;
+            /** Size */
+            size: number;
+            /** Default */
+            default: number | null;
+            /** Unit */
+            unit: string | null;
+            range: components["schemas"]["RangeInfo"];
+            /** Period */
+            period: number | null;
+            /** Owner */
+            owner: (string | number)[];
+            /** Key */
+            key: string;
         };
         /**
          * LensRequest
@@ -2459,6 +2480,32 @@ export interface components {
             ] | null;
         };
         /**
+         * ParamInfo
+         * @description A parameter of a piece (see gbkfit's ParamDesc): its name, its title
+         *     and description, its number of elements, default, unit, valid range
+         *     and period, and the option of the piece that makes it, as a path
+         *     (e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners).
+         */
+        ParamInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Desc */
+            desc: string | null;
+            /** Size */
+            size: number;
+            /** Default */
+            default: number | null;
+            /** Unit */
+            unit: string | null;
+            range: components["schemas"]["RangeInfo"];
+            /** Period */
+            period: number | null;
+            /** Owner */
+            owner: (string | number)[];
+        };
+        /**
          * PartInfo
          * @description A part that observations share as the library describes it (see
          *     Observations.describe_part): its problems, and of an LSF with no
@@ -2727,6 +2774,21 @@ export interface components {
             path: string;
         };
         /**
+         * RangeInfo
+         * @description The valid range of a parameter (see gbkfit's ValidRange): its ends
+         *     (none where it has none) and whether each is out of it (exclusive).
+         */
+        RangeInfo: {
+            /** Min */
+            min: number | null;
+            /** Max */
+            max: number | null;
+            /** Min Exclusive */
+            min_exclusive: boolean;
+            /** Max Exclusive */
+            max_exclusive: boolean;
+        };
+        /**
          * RenderInfo
          * @description A render that runs long (see RenderPool): its id, what it renders
          *     (e.g. "galaxy ngc2403"), its kind ('galaxy', 'cube' or 'observed'),
@@ -2903,12 +2965,7 @@ export interface components {
         /**
          * SetupInfo
          * @description A setup as the library describes it (see Setups.describe): its
-         *     parameters ({name, title, desc, size, default, unit, range, period,
-         *     item, owner, properties, source}, in the order of the library; item
-         *     the name of the item they are of, '' for one galaxy without a name;
-         *     owner the option of the setup that makes them, as a path; properties
-         *     those its layers give them, by key; source the file of the layer
-         *     that gives them, relative to the project), its problems ({severity,
+         *     parameters, in the order of the library, its problems ({severity,
          *     path, message}; paths in the setup), the sampling of each of its
          *     observations as a fit makes it (the data win), in their order, why
          *     it cannot be fitted (no fitter, or no data), if it cannot, and the
@@ -2917,9 +2974,7 @@ export interface components {
          */
         SetupInfo: {
             /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            }[];
+            parameters: components["schemas"]["SetupParamInfo"][];
             /** Problems */
             problems: components["schemas"]["Problem"][];
             /**
@@ -2954,6 +3009,41 @@ export interface components {
              * @default 0
              */
             observation: number;
+        };
+        /**
+         * SetupParamInfo
+         * @description A parameter of a setup (see ParamInfo; its owner the option of the
+         *     setup that makes it): the item it is of (item; '' for one galaxy
+         *     without a name), the properties the layers of the setup give it, by
+         *     key, and the file of the layer that gives them (source; relative to
+         *     the project).
+         */
+        SetupParamInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Desc */
+            desc: string | null;
+            /** Size */
+            size: number;
+            /** Default */
+            default: number | null;
+            /** Unit */
+            unit: string | null;
+            range: components["schemas"]["RangeInfo"];
+            /** Period */
+            period: number | null;
+            /** Owner */
+            owner: (string | number)[];
+            /** Item */
+            item: string;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+            /** Source */
+            source: string | null;
         };
         /**
          * SetupRequest

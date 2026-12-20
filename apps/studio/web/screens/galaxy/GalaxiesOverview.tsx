@@ -115,7 +115,7 @@ function GalaxyRow({
   const properties = isObject(paramsBlock) && isObject(paramsBlock.properties) ? (paramsBlock.properties as Properties) : {};
   const description = useGalaxyParameters(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;
-  const params = described ? (description.data.parameters as unknown as Param[]) : null;
+  const params = described ? description.data.parameters : null;
   const problems = described ? (description.data.problems as unknown as { severity: Severity; message: string }[]) : [];
   const reading = options === undefined;
   const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;

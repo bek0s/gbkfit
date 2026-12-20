@@ -4583,8 +4583,7 @@
         "properties": {
           "parameters": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/ParamInfo"
             },
             "type": "array",
             "title": "Parameters"
@@ -4620,7 +4619,7 @@
           "kpc_per_arcsec"
         ],
         "title": "GalaxyInfo",
-        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nowner}, in its order), its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), and the\nlength (kpc) of an arcsec at it, if its distance has no parameters\n(e.g. from its redshift; in the default cosmology)."
+        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters, in its order, its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), and the\nlength (kpc) of an arcsec at it, if its distance has no parameters\n(e.g. from its redshift; in the default cosmology)."
       },
       "GalaxyRenderRequest": {
         "properties": {
@@ -5090,8 +5089,7 @@
         "properties": {
           "parameters": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/LensParamInfo"
             },
             "type": "array",
             "title": "Parameters"
@@ -5110,7 +5108,110 @@
           "problems"
         ],
         "title": "LensInfo",
-        "description": "A lens as the library describes it (see Lenses.describe): its\nparameters, by the names of the lens (as those of GalaxyInfo; their\nowner, their piece: ['pieces', i]), and its problems."
+        "description": "A lens as the library describes it (see Lenses.describe): its\nparameters, by the names of the lens (their owner, their piece:\n['pieces', i]), and its problems."
+      },
+      "LensParamInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeInfo"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owner"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "desc",
+          "size",
+          "default",
+          "unit",
+          "range",
+          "period",
+          "owner",
+          "key"
+        ],
+        "title": "LensParamInfo",
+        "description": "A parameter of a lens (see ParamInfo), with its name in its piece\n(key, e.g. theta_e of main_theta_e)."
       },
       "LensRequest": {
         "properties": {
@@ -5733,6 +5834,104 @@
         "title": "PSFViewInfo",
         "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
       },
+      "ParamInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeInfo"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owner"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "desc",
+          "size",
+          "default",
+          "unit",
+          "range",
+          "period",
+          "owner"
+        ],
+        "title": "ParamInfo",
+        "description": "A parameter of a piece (see gbkfit's ParamDesc): its name, its title\nand description, its number of elements, default, unit, valid range\nand period, and the option of the piece that makes it, as a path\n(e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners)."
+      },
       "PartInfo": {
         "properties": {
           "problems": {
@@ -6296,6 +6495,49 @@
         "title": "ProjectRequest",
         "description": "A project to create: its folder (its path)."
       },
+      "RangeInfo": {
+        "properties": {
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min_exclusive": {
+            "type": "boolean",
+            "title": "Min Exclusive"
+          },
+          "max_exclusive": {
+            "type": "boolean",
+            "title": "Max Exclusive"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "min_exclusive",
+          "max_exclusive"
+        ],
+        "title": "RangeInfo",
+        "description": "The valid range of a parameter (see gbkfit's ValidRange): its ends\n(none where it has none) and whether each is out of it (exclusive)."
+      },
       "RenderInfo": {
         "properties": {
           "id": {
@@ -6660,8 +6902,7 @@
         "properties": {
           "parameters": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/SetupParamInfo"
             },
             "type": "array",
             "title": "Parameters"
@@ -6717,7 +6958,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data)."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters, in the order of the library, its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data)."
       },
       "SetupObservedRequest": {
         "properties": {
@@ -6749,6 +6990,127 @@
         ],
         "title": "SetupObservedRequest",
         "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its fit/best.yaml),\nwith the index of its observation that sees it."
+      },
+      "SetupParamInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeInfo"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owner"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Properties"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "desc",
+          "size",
+          "default",
+          "unit",
+          "range",
+          "period",
+          "owner",
+          "item",
+          "properties",
+          "source"
+        ],
+        "title": "SetupParamInfo",
+        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, and the file of the layer that gives them (source; relative to\nthe project)."
       },
       "SetupRequest": {
         "properties": {

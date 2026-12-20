@@ -10,7 +10,7 @@ import { useRef, useState } from 'react';
 import { significant } from '../../components/format';
 import { Segments } from '../../components/ui/inputs';
 import { unitText } from '../../components/units';
-import { settled } from '../../components/values';
+import { rangeText, settled } from '../../components/values';
 import { StepSlider } from '../../components/ui/sliders';
 import { elementValues, sliderReach, type Param, type Setting } from './params';
 
@@ -38,7 +38,7 @@ export function ParamField(props: ParamFieldProps) {
   const unit = unitText(param.unit);
   const head = (
     <div className="gx-param-head">
-      <span className="gx-param-name" title={[param.desc, `${param.name}${param.range ? ` · valid ${param.range}` : ''}`].filter(Boolean).join('\n')}>
+      <span className="gx-param-name" title={[param.desc, `${param.name} · valid ${rangeText(param.range)}`].filter(Boolean).join('\n')}>
         {param.title ? (
           <>
             <span className="gx-param-title">{param.title}</span>

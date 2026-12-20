@@ -39,11 +39,13 @@ __all__ = [
     'JobRequest',
     'LSFRequest',
     'LSFViewInfo',
+    'LensParamInfo',
     'ObservedArrayInfo',
     'ObservedInfo',
     'ObservedRequest',
     'PSFRequest',
     'PSFViewInfo',
+    'ParamInfo',
     'PieceLink',
     'PieceReference',
     'PieceRename',
@@ -53,6 +55,7 @@ __all__ = [
     'ProjectInfo',
     'ProjectRename',
     'ProjectRequest',
+    'RangeInfo',
     'RenderInfo',
     'RunInfo',
     'SamplingInfo',
@@ -63,6 +66,7 @@ __all__ = [
     'SetupChangeRequest',
     'SetupInfo',
     'SetupObservedRequest',
+    'SetupParamInfo',
     'SetupRequest',
     'SpectrumView'
 ]
@@ -196,17 +200,66 @@ class Problem(BaseModel):
     message: str
 
 
+class RangeInfo(BaseModel):
+    """
+    The valid range of a parameter (see gbkfit's ValidRange): its ends
+    (none where it has none) and whether each is out of it (exclusive).
+    """
+    min: float | None
+    max: float | None
+    min_exclusive: bool
+    max_exclusive: bool
+
+
+class ParamInfo(BaseModel):
+    """
+    A parameter of a piece (see gbkfit's ParamDesc): its name, its title
+    and description, its number of elements, default, unit, valid range
+    and period, and the option of the piece that makes it, as a path
+    (e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners).
+    """
+    name: str
+    title: str | None
+    desc: str | None
+    size: int
+    default: float | None
+    unit: str | None
+    range: RangeInfo
+    period: float | None
+    owner: list[str | int]
+
+
+class LensParamInfo(ParamInfo):
+    """
+    A parameter of a lens (see ParamInfo), with its name in its piece
+    (key, e.g. theta_e of main_theta_e).
+    """
+    key: str
+
+
+class SetupParamInfo(ParamInfo):
+    """
+    A parameter of a setup (see ParamInfo; its owner the option of the
+    setup that makes it): the item it is of (item; '' for one galaxy
+    without a name), the properties the layers of the setup give it, by
+    key, and the file of the layer that gives them (source; relative to
+    the project).
+    """
+    item: str
+    properties: dict[str, Any]
+    source: str | None
+
+
 class GalaxyInfo(BaseModel):
     """
     A galaxy as the library describes it (see Galaxies.describe): its
-    parameters ({name, title, desc, size, default, unit, range, period,
-    owner}, in its order), its problems ({severity, path, message};
+    parameters, in its order, its problems ({severity, path, message};
     paths in the galaxy), whether it was made as a whole (else its
     parameters are those of its parts made on their own), and the
     length (kpc) of an arcsec at it, if its distance has no parameters
     (e.g. from its redshift; in the default cosmology).
     """
-    parameters: list[dict[str, Any]]
+    parameters: list[ParamInfo]
     problems: list[Problem]
     whole: bool
     kpc_per_arcsec: float | None
@@ -224,10 +277,10 @@ class LensRequest(BaseModel):
 class LensInfo(BaseModel):
     """
     A lens as the library describes it (see Lenses.describe): its
-    parameters, by the names of the lens (as those of GalaxyInfo; their
-    owner, their piece: ['pieces', i]), and its problems.
+    parameters, by the names of the lens (their owner, their piece:
+    ['pieces', i]), and its problems.
     """
-    parameters: list[dict[str, Any]]
+    parameters: list[LensParamInfo]
     problems: list[Problem]
 
 
@@ -375,19 +428,14 @@ class DataErrorsInfo(BaseModel):
 class SetupInfo(BaseModel):
     """
     A setup as the library describes it (see Setups.describe): its
-    parameters ({name, title, desc, size, default, unit, range, period,
-    item, owner, properties, source}, in the order of the library; item
-    the name of the item they are of, '' for one galaxy without a name;
-    owner the option of the setup that makes them, as a path; properties
-    those its layers give them, by key; source the file of the layer
-    that gives them, relative to the project), its problems ({severity,
+    parameters, in the order of the library, its problems ({severity,
     path, message}; paths in the setup), the sampling of each of its
     observations as a fit makes it (the data win), in their order, why
     it cannot be fitted (no fitter, or no data), if it cannot, and the
     errors of the data of each of its observations, in their order (null
     for one without data, and for all of a setup of mock data).
     """
-    parameters: list[dict[str, Any]]
+    parameters: list[SetupParamInfo]
     problems: list[Problem]
     observations: list[SamplingInfo] = []
     fit_refusal: str | None = None

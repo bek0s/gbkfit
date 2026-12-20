@@ -19,6 +19,7 @@ from gbkfit.config import ConfigError, config_text
 from gbkfit.objective import Likelihoods
 from gbkfit.observation import ObservationGroup
 
+from .galaxies import param_info
 from .observations import Sampling, channels_of, field_of
 from .workspace import Workspace
 
@@ -119,12 +120,9 @@ class Setups:
             keys = [
                 key for key in properties
                 if key.split('[', 1)[0].strip() == name]
-            parameters.append(dict(
-                name=name, title=desc.title(), desc=desc.desc(),
-                size=desc.size(), default=desc.default(),
-                unit=None if desc.unit() is None else str(desc.unit()),
-                range=str(desc.valid_range()), period=desc.period(),
-                item=_owner(name, owners), owner=options.get(name, []),
+            parameters.append(param_info(
+                name, desc, options.get(name, ())) | dict(
+                item=_owner(name, owners),
                 properties={key: properties[key] for key in keys},
                 source=next(
                     (sources[key] for key in keys if key in sources), None)))
@@ -206,8 +204,8 @@ def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
     """
     Return the option of a setup that makes each parameter of a group of
     it, by name, as a path in the setup (see SetupDescription): of a
-    galaxy, the option of the galaxy that makes it
-    (see Galaxy.param_owners) under the galaxy; of a lens, the lens.
+    galaxy or a lens, the option of the galaxy or the lens that makes
+    it (see Galaxy.param_owners and Lens.param_owners) under it.
     """
     options: dict[str, list[str | int]] = {}
     for index, (galaxy, mapping) in enumerate(
@@ -215,8 +213,11 @@ def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
         owners = galaxy.param_owners()
         for own, name in mapping.items():
             options[name] = ['galaxies', index, *owners.get(own, ())]
-    for index, mapping in enumerate(group.lens_mappings()):
-        options.update(dict.fromkeys(mapping.values(), ['lenses', index]))
+    for index, (lens, mapping) in enumerate(
+            zip(group.lenses(), group.lens_mappings())):
+        owners = lens.param_owners()
+        for own, name in mapping.items():
+            options[name] = ['lenses', index, *owners.get(own, ())]
     return options
 
 

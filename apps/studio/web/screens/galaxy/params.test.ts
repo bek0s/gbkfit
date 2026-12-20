@@ -2,12 +2,15 @@ import { expect, test } from 'vitest';
 import type { Path } from './options';
 import { forRender, keyName, resample, settingOf, shortName, sliderReach, transition, validRange, withFreedom, withValues, type Param } from './params';
 
+const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
   name,
+  title: null,
+  desc: null,
   size,
   default: 1,
   unit: null,
-  range: '(-inf, inf)',
+  range: whole,
   period: null,
   owner,
   ...extra,
@@ -44,16 +47,19 @@ test('values are written in the form of their property', () => {
 });
 
 test('the ranges of sliders stay within the valid ranges', () => {
-  expect(validRange(param('a', [], 1, { range: '[0, 90]' }))).toEqual([0, 90]);
-  expect(validRange(param('a', [], 1, { range: '(-inf, inf)' }))).toEqual([-Infinity, Infinity]);
-  const incl = sliderReach(param('incl', [], 1, { unit: 'deg', range: '[0, 90]' }), 20);
+  const right = { ...whole, min: 0, max: 90 };
+  expect(validRange(param('a', [], 1, { range: right }))).toEqual([0, 90]);
+  expect(validRange(param('a', []))).toEqual([-Infinity, Infinity]);
+  const incl = sliderReach(param('incl', [], 1, { unit: 'deg', range: right }), 20);
   expect([incl.min, incl.max]).toEqual([0, 90]);
-  const posa = sliderReach(param('posa', [], 1, { unit: 'deg', range: '(-inf, inf)', period: 360 }), 20);
-  expect([posa.min, posa.max]).toEqual([-180, 360]);
+  // (a period's, as values are wrapped into it)
+  const posa = sliderReach(param('posa', [], 1, { unit: 'deg', period: 360 }), 20);
+  expect([posa.min, posa.max]).toEqual([0, 360]);
   const logm = sliderReach(param('mass_halo_log_m', [], 1, { default: 12 }), 20);
   expect([logm.min, logm.max]).toEqual([9, 15]);
   // (an end the range leaves out, a step in)
-  const s = sliderReach(param('s', [], 1, { range: '(0, inf)', default: 5 }), 20);
+  const positive = { ...whole, min: 0, min_exclusive: true };
+  const s = sliderReach(param('s', [], 1, { range: positive, default: 5 }), 20);
   expect([s.min, s.max, s.step]).toEqual([0.1, 20, 0.1]);
 });
 

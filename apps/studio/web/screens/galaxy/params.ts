@@ -10,27 +10,15 @@
 // (e.g. its components' names, the place of a trait in its list, the
 // number of rings), so that its properties are kept in step with them as
 // they change (see transition).
+import type { ParamInfo } from '../../api/client';
 import { rangeOf, spanIn } from '../../components/values';
 import { isObject } from '../../components/SchemaForm';
 import { getAt, startsWith, type Options, type Path } from './options';
 
-export interface Param {
-  name: string;
-  // Its name and what it is, for people (e.g. 'Rotation speed')
-  title?: string | null;
-  desc?: string | null;
-  // Its number of elements: 1 (a scalar), or more (e.g. one per ring)
-  size: number;
-  default: number | null;
-  unit: string | null;
-  // Its valid range, as the library writes it (e.g. '[0, 90]', '(0, inf)')
-  range: string;
-  period: number | null;
-  // The path of the option that makes it in the galaxy (e.g.
-  // ['components', 0, 'vptraits', 1]; ['components', 0]:
-  // the component itself)
-  owner: Path;
-}
+// A parameter as the server describes it (see ParamInfo): its owner the
+// path of the option that makes it in its piece (e.g. ['components', 0,
+// 'vptraits', 1]; ['components', 0]: the component itself)
+export type Param = ParamInfo;
 
 export type Properties = Record<string, unknown>;
 
@@ -133,22 +121,24 @@ export function withRange(property: unknown, min: number, max: number): unknown 
 
 // --- Ranges ----------------------------------------------------------------
 
-// The valid range of a parameter, of its text (e.g. '[0, 90]', '(0, inf)')
+// The ends of the valid range of a parameter
 export function validRange(param: Param): [number, number] {
   return rangeOf(param.range);
 }
 
 // The reach of the slider of a parameter: its valid range where it has
-// one; else a reach of its unit (an angle, a velocity, a length within
-// the field of the view), or about its default; never beyond its valid
-// range (an end the range leaves out, a step in: see spanIn). Its step
-// is round, about 1/200 of it.
+// one; else one period (as values are wrapped into it: see settled), or a
+// reach of its unit (an angle, a velocity, a length within the field of
+// the view), or about its default; never beyond its valid range (an end
+// the range leaves out, a step in: see spanIn). Its step is round, about
+// 1/200 of it.
 export function sliderReach(param: Param, field: number): { min: number; max: number; step: number } {
   const [low, high] = validRange(param);
   const around = Math.abs(param.default ?? 0) || 1;
-  const reach: [number, number] =
-    param.unit === 'deg'
-      ? [low >= 0 ? 0 : -(param.period ?? 360) / 2, param.period ?? 90]
+  const reach: [number, number] = param.period
+    ? [0, param.period]
+    : param.unit === 'deg'
+      ? [low >= 0 ? 0 : -180, 90]
       : param.unit === 'km / s'
         ? param.name.endsWith('vsys')
           ? [-500, 500]
