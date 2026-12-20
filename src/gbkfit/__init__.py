@@ -42,7 +42,8 @@ Observation and fitting
                  alone); mock data
     objective    the comparison of models with data (likelihoods)
     parallel     copies of an objective evaluated at the same time
-    fitting      the fitters, the result of a fit, its bootstrap
+    fitting      the fitters, the result of a fit, its bootstrap,
+                 the diagnostics of fits (e.g. PSIS-LOO, WAIC)
 The files of a study
     project      the folder of a study: the pieces of its setups
     outputs      the files that each run writes, and their manifest
