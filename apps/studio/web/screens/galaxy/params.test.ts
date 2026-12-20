@@ -52,8 +52,9 @@ test('the ranges of sliders stay within the valid ranges', () => {
   expect([posa.min, posa.max]).toEqual([-180, 360]);
   const logm = sliderReach(param('mass_halo_log_m', [], 1, { default: 12 }), 20);
   expect([logm.min, logm.max]).toEqual([9, 15]);
+  // (an end the range leaves out, a step in)
   const s = sliderReach(param('s', [], 1, { range: '(0, inf)', default: 5 }), 20);
-  expect([s.min, s.max]).toEqual([0, 20]);
+  expect([s.min, s.max, s.step]).toEqual([0.1, 20, 0.1]);
 });
 
 test('short names drop the prefixes of their owners', () => {

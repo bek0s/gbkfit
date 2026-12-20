@@ -131,12 +131,13 @@ export function LensScreen({ name }: { name: string }) {
   const field = frame ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1])) : 3;
   const values = Object.fromEntries(params.map((p) => [p.name, numberOf(p, properties[p.name] as ParamValue)]));
   const setProperty = (key: string, value: unknown) => draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, value) }));
-  // (a value set by a handle, as by its row: settled, rounded as a drag of
-  // its slider is; of a free parameter, its value in its range)
+  // (a value set by a handle, as by its row: rounded as a drag of its
+  // slider is, settled; of a free parameter, its value in its range)
   const setValue = (key: string, value: number) => {
     const param = params.find((p) => p.name === key);
     if (!param) return;
-    const v = snap(settled(value, param), naturalSpan(param, value, field));
+    const v = settled(snap(value, naturalSpan(param, value, field)), param);
+    if (v === null) return;
     draft.edit((s) => {
       const now = s.properties[key];
       return { ...s, properties: withKey(s.properties, key, isObject(now) ? { ...now, value: v } : v) };

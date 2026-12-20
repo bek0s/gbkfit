@@ -3,7 +3,7 @@
 // of no fit range, is that of its valid range, or of what the picture
 // shows (the field, of a position), or about its value.
 import { ParamRow } from '../../components/ui/rows';
-import { rangeOf } from '../../components/values';
+import { rangeOf, snapStep, spanIn } from '../../components/values';
 import { unitText } from '../../components/units';
 import { isObject } from '../../components/SchemaForm';
 
@@ -33,14 +33,19 @@ export function numberOf(param: LensParam, value: ParamValue): number {
 // The span of the slider of a parameter of no fit range (see the module):
 // its period; its valid range, if bounded; of a position (arcsec, of no
 // bounds), what the picture shows (field: how far it reaches from the
-// origin), and its value; else about its value
+// origin), and its value; else about its value. An end its valid range
+// leaves out is moved in by a step of a drag (see spanIn).
 export function naturalSpan(param: LensParam, value: number, field: number): [number, number] {
   if (param.period) return [0, param.period];
   const [lo, hi] = rangeOf(param.range);
-  if (Number.isFinite(lo) && Number.isFinite(hi)) return [lo, hi];
-  if (param.unit === 'arcsec' && !Number.isFinite(lo) && !Number.isFinite(hi)) return [Math.min(-field, value), Math.max(field, value)];
   const reach = Math.max(4 * Math.abs(value), 0.1);
-  return [Number.isFinite(lo) ? lo : value - reach, Number.isFinite(hi) ? hi : value + reach];
+  const span: [number, number] =
+    Number.isFinite(lo) && Number.isFinite(hi)
+      ? [lo, hi]
+      : param.unit === 'arcsec' && !Number.isFinite(lo) && !Number.isFinite(hi)
+        ? [Math.min(-field, value), Math.max(field, value)]
+        : [Number.isFinite(lo) ? lo : value - reach, Number.isFinite(hi) ? hi : value + reach];
+  return spanIn(span, param, snapStep(span));
 }
 
 export function SliderRow({

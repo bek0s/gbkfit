@@ -10,7 +10,7 @@
 // (e.g. its components' names, the place of a trait in its list, the
 // number of rings), so that its properties are kept in step with them as
 // they change (see transition).
-import { rangeOf } from '../../components/values';
+import { rangeOf, spanIn } from '../../components/values';
 import { isObject } from '../../components/SchemaForm';
 import { getAt, startsWith, type Options, type Path } from './options';
 
@@ -141,7 +141,8 @@ export function validRange(param: Param): [number, number] {
 // The reach of the slider of a parameter: its valid range where it has
 // one; else a reach of its unit (an angle, a velocity, a length within
 // the field of the view), or about its default; never beyond its valid
-// range. Its step is round, about 1/200 of it.
+// range (an end the range leaves out, a step in: see spanIn). Its step
+// is round, about 1/200 of it.
 export function sliderReach(param: Param, field: number): { min: number; max: number; step: number } {
   const [low, high] = validRange(param);
   const around = Math.abs(param.default ?? 0) || 1;
@@ -158,10 +159,10 @@ export function sliderReach(param: Param, field: number): { min: number; max: nu
             /(^|_)log_/.test(param.name)
             ? [(param.default ?? 0) - 3, (param.default ?? 0) + 3]
             : [low >= 0 ? 0 : -4 * around, 4 * around];
-  const min = Math.max(low, reach[0]);
-  const max = Math.min(high, Number.isFinite(high) && !Number.isFinite(reach[1]) ? high : Math.max(reach[1], min + 1e-9));
-  const span = max - min || 1;
-  const step = 10 ** Math.floor(Math.log10(span / 200));
+  const lowest = Math.max(low, reach[0]);
+  const highest = Math.min(high, Number.isFinite(high) && !Number.isFinite(reach[1]) ? high : Math.max(reach[1], lowest + 1e-9));
+  const step = 10 ** Math.floor(Math.log10((highest - lowest || 1) / 200));
+  const [min, max] = spanIn([lowest, highest], param, step);
   return { min, max, step };
 }
 

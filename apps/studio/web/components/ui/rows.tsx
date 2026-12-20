@@ -178,7 +178,10 @@ export function ParamRow({
     if (open && own === null) setOwn(natural);
   }, [open, own, natural]);
   const span: [number, number] = free ? [value.min ?? natural[0], value.max ?? natural[1]] : (own ?? natural);
-  const set = (v: number) => onValue(settled(v, param));
+  const set = (v: number) => {
+    const s = settled(v, param);
+    if (s !== null) onValue(s);
+  };
   const setEnd = (end: 0 | 1, v: number | undefined) => {
     if (v === undefined) return;
     if (free) onRange(end === 0 ? 'min' : 'max', v);

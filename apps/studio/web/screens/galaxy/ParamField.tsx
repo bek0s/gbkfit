@@ -10,8 +10,9 @@ import { useRef, useState } from 'react';
 import { significant } from '../../components/format';
 import { Segments } from '../../components/ui/inputs';
 import { unitText } from '../../components/units';
+import { settled } from '../../components/values';
 import { StepSlider } from '../../components/ui/sliders';
-import { elementValues, sliderReach, validRange, type Param, type Setting } from './params';
+import { elementValues, sliderReach, type Param, type Setting } from './params';
 
 export interface ParamFieldProps {
   param: Param;
@@ -93,14 +94,14 @@ export function ParamField(props: ParamFieldProps) {
 }
 
 // A value as typed (set as it is entered or left; Escape: as it was),
-// clamped to the valid range
+// settled (see settled: e.g. kept in its valid range)
 function ValueField({ value, onCommit, param, unit }: { value: number | undefined; onCommit: (value: number) => void; param: Param; unit: string }) {
   const [text, setText] = useState<string | null>(null);
-  const [low, high] = validRange(param);
   const commit = () => {
     if (text === null) return;
     const number = Number(text.replace('−', '-'));
-    if (text.trim() !== '' && Number.isFinite(number)) onCommit(Math.min(high, Math.max(low, number)));
+    const kept = text.trim() !== '' && Number.isFinite(number) ? settled(number, param) : null;
+    if (kept !== null) onCommit(kept);
     setText(null);
   };
   return (
@@ -193,9 +194,8 @@ function Profile({ param, setting, field, rings, onValues, unit }: ParamFieldPro
   const y = (v: number) => pad.top + ((highest - v) / (highest - lowest || 1)) * (height - pad.top - pad.bottom);
   const valueAt = (py: number) => {
     const v = highest - ((py - pad.top) / (height - pad.top - pad.bottom)) * (highest - lowest);
-    const [low, high] = validRange(param);
     const stepped = Math.round(v / reach.step) * reach.step;
-    return Math.min(Math.min(high, reach.max), Math.max(Math.max(low, reach.min), Number(stepped.toPrecision(12))));
+    return Math.min(reach.max, Math.max(reach.min, Number(stepped.toPrecision(12))));
   };
   const nearestAt = (px: number) => {
     let best = 0;
