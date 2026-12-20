@@ -16,15 +16,15 @@ from gbkfit.instrument import ImageInstrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
     ContinuumTracer, DataUnit, LinesTracer)
-from ..depth import Depth
 from ..noise import Noise
 from ..plan import ModelData, ModelItem
-from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
 from ._options import MedianSize, Oversampling2, check_median_size
 from .base import DType, ObservationSky
+from .depth import Depth
+from .weights import Weights
 
 __all__ = [
     'ObservationPixelBrightness'

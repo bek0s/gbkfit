@@ -24,7 +24,7 @@ from gbkfit.params import ParamValues, StageCache
 from gbkfit.utils import iterutils
 
 if TYPE_CHECKING:
-    from .observation import SeenGalaxies
+    from ..observation import SeenGalaxies
 
 
 __all__ = [

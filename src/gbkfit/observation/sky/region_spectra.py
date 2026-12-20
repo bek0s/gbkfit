@@ -16,10 +16,8 @@ from gbkfit.grid import (
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
-from ..depth import Depth
 from ..noise import Noise
 from ..plan import FluxScale, ModelData, ModelItem
-from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits, LightUnit, flux_data_unit
@@ -27,6 +25,8 @@ from ._options import Oversampling3
 from ._regions import (
     ObservationRegions, RegionsPlan, spatial_options_from_regions)
 from .base import DType, SkyOptions
+from .depth import Depth
+from .weights import Weights
 
 if TYPE_CHECKING:
     import scipy.sparse

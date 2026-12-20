@@ -112,7 +112,7 @@ def test_a_warp_across_north_is_weighted_at_the_mean_direction():
     from gbkfit.driver.drivers.host import DriverHost
     from gbkfit.grid import make_grid
     from gbkfit.observation import Weights
-    from gbkfit.observation.weights import WeightsPlan
+    from gbkfit.observation.sky.weights import WeightsPlan
     driver = DriverHost()
     plan = WeightsPlan(
         Weights('gas', WeightAzimuthPower(2)),

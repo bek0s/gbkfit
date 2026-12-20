@@ -18,13 +18,13 @@ from gbkfit.moments import (
     DeviceMomentMaps, check_moment_items, check_moment_orders,
     moment_item)
 from gbkfit.utils import numutils
+from ..plan import ModelData, ModelItem
 from . import _model_cube
 from ._checks import check_convention
-from ..plan import ModelData, ModelItem
 from .base import ObservationSky
 
 if TYPE_CHECKING:
-    from .._scene import SeenScenes
+    from ._scene import SeenScenes
     from .base import SkyOptions
     from .pixel_moments import ObservationPixelMoments
     from .region_moments import ObservationRegionMoments

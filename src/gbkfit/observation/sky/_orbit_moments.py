@@ -14,15 +14,15 @@ from gbkfit.model import Extras, SceneState, orbit_weights
 from gbkfit.model.orbits import OrbitIntegrator
 from gbkfit.moments import MomentsPlan
 from gbkfit.params import ParamValues
+from ..plan import HostModelData, ModelData, ModelItem, ObservationPlan
 from . import _moments, _orbit_outputs
 from ._orbit_sky import PixelCube
-from ..plan import HostModelData, ModelData, ModelItem, ObservationPlan
 
 if TYPE_CHECKING:
     from gbkfit.model import OrbitLibraryState, Scene
     from gbkfit.model.orbits import OrbitRecords
-    from .._scene import SeenScenes
     from ..noise import Noise
+    from ._scene import SeenScenes
     from .base import SkyOptions
     from .region_moments import ObservationRegionMoments
 

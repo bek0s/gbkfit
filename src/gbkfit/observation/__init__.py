@@ -14,9 +14,7 @@ that hold the data (see gbkfit.objective), and draw mock data
 """
 
 from . import (
-    depth, group, group_plan, mocks, noise, observation, plan, profile, sky,
-    weights)
-from .depth import *
+    group, group_plan, mocks, noise, observation, plan, profile, sky)
 from .group import *
 from .group_plan import *
 from .mocks import *
@@ -25,11 +23,9 @@ from .observation import *
 from .plan import *
 from .profile import *
 from .sky import *
-from .weights import *
 
 
 __all__ = []
-__all__ += depth.__all__
 __all__ += group.__all__
 __all__ += group_plan.__all__
 __all__ += mocks.__all__
@@ -38,7 +34,6 @@ __all__ += observation.__all__
 __all__ += plan.__all__
 __all__ += profile.__all__
 __all__ += sky.__all__
-__all__ += weights.__all__
 
 
 observation_parser.register([

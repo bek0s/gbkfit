@@ -26,8 +26,8 @@ from gbkfit.model import (
     Scene, SceneEvaluation, ScenePlan, TransferScenePlan, View,
     check_data_unit)
 from gbkfit.model.components.plan import DepthAxis
+from ..observation import SeenGalaxies, SeenPlane
 from .depth import Depth
-from .observation import SeenGalaxies, SeenPlane
 
 
 class SeenScenes(NamedTuple):

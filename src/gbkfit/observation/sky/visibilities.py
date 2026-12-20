@@ -21,16 +21,16 @@ from gbkfit.instrument import InterferometerInstrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, Extras, LinesTracer, SceneState
 from gbkfit.params import ParamValues
-from ..depth import Depth
 from ..noise import Noise
 from ..plan import HostModelData, ModelData, ModelItem
-from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, flux_data_unit
 from ._options import Oversampling3
 from ._uv_transforms import UVTransform, uv_transforms
 from .base import DType, ObservationSky, SkyOptions
+from .depth import Depth
+from .weights import Weights
 
 __all__ = [
     'ObservationVisibilities'
