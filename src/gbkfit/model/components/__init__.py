@@ -26,7 +26,7 @@ from .tracers import *
 from . import cones, disks, spheroids, traits
 from ._line_opacity import LineOpacity
 from ._nodal import TraitTable
-from ._profiles import ComponentProfiles
+from ._profiles import DISPERSION_DIRECTIONS, ComponentProfiles
 from ._units import (
     DataUnit, check_data_unit, check_line_units_agree, mass_ratio_unit)
 from .cones import Cone, ContinuumCone, DustCone, LineCone

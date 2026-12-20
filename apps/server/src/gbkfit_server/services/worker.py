@@ -18,14 +18,11 @@ import logging
 import os
 import sys
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
 from gbkfit_server.services import frames
-
-if TYPE_CHECKING:
-    from gbkfit.params import ParamSpace
 
 
 # The kinds of the outputs (see gbkfit.Setup.outputs) of the data, sent
@@ -54,7 +51,7 @@ def main() -> None:
         setup = load(sys.argv[1])
         params, objective = setup.params(), setup.objective()
         free = params.free_properties()
-        values = _start_values(params)
+        values = params.free_reference()
         outputs = setup.outputs(setup.evaluate(values), data=True)
     except Exception as e:
         if user_problems(e) is None:
@@ -81,23 +78,6 @@ def main() -> None:
                 dict(type='result', chi2=chi2), _arrays(outputs, _RESULT)))
         except Exception as e:
             frames.write(out, frames.encode(dict(type='error', message=str(e))))
-
-
-def _start_values(params: ParamSpace) -> dict[str, float]:
-    """
-    Return the start value of each free element: its value, or else
-    (e.g. of a configuration of a sampler) the median of its prior, or
-    of its bounds.
-
-    Raises
-    ------
-    ConfigError
-        If an element has no value, no prior and not both bounds.
-    """
-    return {
-        name: element.value() if element.value() is not None
-        else float(element.proper_prior().ppf(0.5))
-        for name, element in params.free_elements().items()}
 
 
 def _arrays(

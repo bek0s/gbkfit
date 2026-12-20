@@ -20,8 +20,9 @@ from gbkfit.driver import Driver
 from gbkfit.grid import doppler
 from gbkfit.params import ParamValues
 from ._galaxy_stage import GalaxyStage, GalaxyState
-from .components import ComponentProfiles
+from .components import DISPERSION_DIRECTIONS, ComponentProfiles
 from .components.stage import ComponentState, GalaxyMass
+from .components.traits import VPT_DIRECTIONS
 
 if TYPE_CHECKING:
     from .galaxy import Galaxy
@@ -53,6 +54,13 @@ _MASS_FAMILIES = ('vcirc', 'vnewton', 'mass', 'slope')
 # The families of functions of radii that take a second argument, by the
 # name of the argument (e.g. speed_disk(R, direction))
 _SECOND_ARGUMENTS = dict(speed='direction', orientation='which')
+
+# The directions that the families of functions of radii take: those of
+# the speeds of the velocity traits, and those of a dispersion that is
+# not isotropic
+_DIRECTIONS = dict(
+    speed=tuple(VPT_DIRECTIONS),
+    dispersion=DISPERSION_DIRECTIONS)
 
 
 class GalaxyFunctions:
@@ -196,6 +204,16 @@ class GalaxyFunctions:
         None if it takes the radii only.
         """
         return _SECOND_ARGUMENTS.get(GalaxyFunctions.family(name))
+
+    @staticmethod
+    def directions(name: str) -> tuple[str, ...] | None:
+        """
+        Return the directions that the function of radii of a name
+        takes (e.g. 'rad' of speed_disk(R, direction)): of a speed,
+        those of the velocity traits (see traits); of a dispersion,
+        those of one that is not isotropic; None if it takes none.
+        """
+        return _DIRECTIONS.get(GalaxyFunctions.family(name))
 
     @staticmethod
     def of_mass(name: str) -> bool:

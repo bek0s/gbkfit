@@ -23,7 +23,8 @@ import gbkfit
 import gbkfit.config
 import gbkfit.model
 from gbkfit.grid import (
-    DopplerConvention, Medium, SpectralKind, air_refractive_index)
+    AIR_MIN_WAVELENGTH, DopplerConvention, Medium, SpectralKind,
+    air_refractive_index)
 from gbkfit.io import SpectralReading
 
 from gbkfit_server.services import frames
@@ -888,7 +889,7 @@ def _catalogue_line(line: Any) -> CatalogueLine:
     wavelength = air = frequency = None
     if rest.unit.physical_type == 'length':
         wavelength = rest.to_value('m')
-        if wavelength >= 2e-7:
+        if wavelength >= AIR_MIN_WAVELENGTH:
             air = wavelength / air_refractive_index(wavelength)
     else:
         frequency = rest.to_value('Hz')

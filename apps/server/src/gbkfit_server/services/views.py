@@ -91,20 +91,6 @@ class Reading:
 
 
 @dataclasses.dataclass(frozen=True)
-class CubeAxis:
-    """
-    How the velocities of a galaxy (its systemic velocity and its
-    motions, km/s) land on the spectral axis of a cube rendered of it:
-    at the velocity of the axis of the Doppler factor shift D(v) (shift
-    the 1 + z of its lines at the systemic velocity 0), in the
-    convention of the axis: 'optical' (c (D - 1)), 'radio' (c (1 - 1 /
-    D)) or 'relativistic' (c (D^2 - 1) / (D^2 + 1)).
-    """
-    convention: Literal['optical', 'radio', 'relativistic']
-    shift: float
-
-
-@dataclasses.dataclass(frozen=True)
 class Cube:
     """
     A cube in the orientation of the model: its values (channels, ny,

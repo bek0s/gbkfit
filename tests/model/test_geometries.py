@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from gbkfit.config import ConfigError
-from gbkfit.model import galaxy_parser
+from gbkfit.model import galaxy_parser, plane_frame
+from gbkfit.model.geometries import disk_to_sky
 
 
 RNODES = [0, 2, 4, 6, 8, 10]
@@ -101,3 +102,18 @@ def test_shared_geometries_are_gone(galaxy, unknown):
     # A configuration of version 3 is migrated (see v4.OwnGeometries)
     with pytest.raises(ConfigError, match=f"unknown options.*{unknown}"):
         galaxy_parser.load(galaxy)
+
+
+def test_the_turn_of_the_sky_to_a_plane_places_its_points():
+    # The major axis of a face-on plane of position angle 0 is north
+    # (+y), and its normal the line of sight; each turn is a rotation;
+    # and it places the points of its plane (disk_to_sky)
+    frame = plane_frame([0, 30], [0, 60])
+    np.testing.assert_allclose(frame[0], [[0, 1, 0], [-1, 0, 0], [0, 0, 1]],
+                               atol=1e-15)
+    np.testing.assert_allclose(
+        frame @ np.swapaxes(frame, -1, -2), [np.eye(3)] * 2, atol=1e-15)
+    points = np.array([[1.0, 2.0, 0.5], [-3.0, 0.5, -1.0]])
+    for (x, y, z) in points:
+        sky = disk_to_sky(x, y, z, 0, 0, 30, 60)
+        np.testing.assert_allclose(sky, frame[1].T @ [x, y, z], atol=1e-14)

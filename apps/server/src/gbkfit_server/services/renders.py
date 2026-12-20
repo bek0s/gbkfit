@@ -22,7 +22,6 @@ import warnings
 from collections.abc import Callable, Mapping
 from typing import Any, Literal
 
-import astropy.constants
 import astropy.units
 import numpy as np
 import numpy.typing as npt
@@ -38,20 +37,20 @@ import gbkfit.units
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, config_text, error_message,
     paths_relative_to)
-from gbkfit.constants import C_KMS
 from gbkfit.dataset import dataset_parser
 from gbkfit.driver import Driver
 from gbkfit.driver.drivers.host import DriverHost
-from gbkfit.grid import GridData, SpectraData, doppler, sky_to_pixel
+from gbkfit.grid import (
+    GridData, SpectraData, VelocityConvention, doppler, sky_to_pixel)
 from gbkfit.model import (
     Bounded, Component, Extras, Galaxy, GalaxyFunctions, galaxy_parser,
-    orbit_weights)
+    orbit_weights, plane_frame)
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.params import ParamSpace
 
 from .errors import Invalid
 from .observations import channels_of, field_of
-from .views import Cube, CubeAxis
+from .views import Cube
 from .workspace import Workspace
 
 
@@ -75,11 +74,6 @@ __all__ = [
 # see _oriented)
 View = Literal['sky', 'face-on', 'edge-on']
 _ORIENTATIONS = {'face-on': (0, 0), 'edge-on': (90, 90)}
-
-# The directions of the speeds of the disks (see GalaxyFunctions; the
-# planar traits, along none, are left out) and of their dispersions
-_SPEED_DIRECTIONS = ('tan', 'rad', 'ver', 'away', 'out', 'los')
-_DISPERSION_DIRECTIONS = ('rad', 'tan', 'ver')
 
 # The pixels across a render, and the most
 _SIZE = 160
@@ -222,7 +216,7 @@ class Placement:
     Where a galaxy is for an observation: its centre (x, y; arcsec, as
     the model measures positions), its position angle (degrees, as the
     posa of the models) and its systemic velocity where its lines land
-    on the channels (km/s; see _observed_velocities), those of its first
+    on the channels (km/s; see CubeAxis), those of its first
     component with an orientation (its components share one), or of its
     first component (None for what it has not, e.g. no lines); and
     whether they are in the field and in the channels of the observation
@@ -261,7 +255,7 @@ class Rotation:
     from its centre, positive towards its position angle, its receding
     side), its systemic velocity and its rotation projected on the line
     of sight, v_sys + v(R) sin i (minus on the other side), where its
-    lines land on the channels (km/s; see _observed_velocities).
+    lines land on the channels (km/s; see CubeAxis).
     """
     positions: list[float]
     velocities: list[float]
@@ -598,8 +592,8 @@ class Renders:
             tell('evaluating the maps')
             group.plan(_driver()).model_h(values, extras)
             axis = _cube_axis(galaxy.redshift(), seen)
-            low, high = _observed_velocities(
-                _velocity_range(_maps(galaxy, extras)), axis)
+            low, high = map(float, axis.on_channels(
+                _velocity_range(_maps(galaxy, extras))))
             offsets = _line_offsets(seen)
             low, high = low + min(offsets), high + max(offsets)
             width = _round_width((high - low) / (_NCHANNELS - 1))
@@ -1089,74 +1083,66 @@ def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:
     return min(lows), max(highs)
 
 
+@dataclasses.dataclass(frozen=True)
+class CubeAxis:
+    """
+    How the velocities of a galaxy (its systemic velocity and its
+    motions, km/s) land on the spectral axis of a cube rendered of it
+    (see _cube_axis): at the velocity of the axis, in its convention, of
+    the Doppler factor shift D(v), shift the 1 + z of its lines at the
+    systemic velocity 0 (see LinePlacement).
+    """
+    convention: VelocityConvention
+    shift: float
+
+    def on_channels(self, velocities: npt.ArrayLike) -> np.ndarray:
+        """
+        Return the velocities of the axis (km/s) where the light of
+        velocities of the galaxy (km/s) lands.
+        """
+        return self.convention.velocity(
+            self.shift * doppler(np.asarray(velocities, dtype=float)))
+
+
 def _cube_axis(redshift: float, components: list[Any]) -> CubeAxis:
     """
     Return how the velocities of a galaxy land on the spectral axis of
     its cube (see _lines_cube), as its lines are placed
     (see LinePlacement and Lines.factors): at the 1 + z of its redshift,
     in the convention of the rest of the first line named by the
-    components that emit lines (optical for a wavelength, radio for a
-    frequency); without names, one line at the rest of the axis whatever
-    the redshift, on an axis of relativistic velocities.
+    components that emit lines (see VelocityConvention); without names,
+    one line at the rest of the axis whatever the redshift, on an axis
+    of relativistic velocities.
     """
-    rests = [
-        lines[0].rest() for component in components
-        if (lines := component.light().lines().items())]
+    rests = _line_rests(components)
     if not rests:
-        return CubeAxis('relativistic', 1.0)
-    return CubeAxis(
-        'optical' if rests[0].unit.physical_type == 'length' else 'radio',
-        1 + redshift)
-
-
-def _observed_velocities(
-        velocities: tuple[float, float], axis: CubeAxis
-) -> tuple[float, float]:
-    """
-    Return the velocities (km/s) of the spectral axis of the cube of a
-    galaxy where the light of the given velocities of its maps lands
-    (see CubeAxis): of the Doppler factor (1 + z) D(v), in the
-    convention of the axis.
-    """
-    observed = _on_channels(np.asarray(velocities, dtype=float), axis)
-    return float(observed[0]), float(observed[1])
-
-
-def _on_channels(velocities: np.ndarray, axis: CubeAxis) -> np.ndarray:
-    """
-    Return the velocities (km/s) of the spectral axis of the cube of a
-    galaxy where the light of velocities of its maps lands
-    (see _observed_velocities).
-    """
-    factor = axis.shift * doppler(velocities)
-    if axis.convention == 'relativistic':
-        return C_KMS * (factor ** 2 - 1) / (factor ** 2 + 1)
-    if axis.convention == 'optical':
-        return C_KMS * (factor - 1)
-    return C_KMS * (1 - 1 / factor)
+        return CubeAxis(VelocityConvention(), 1.0)
+    return CubeAxis(VelocityConvention(rests[0]), 1 + redshift)
 
 
 def _line_offsets(components: list[Any]) -> list[float]:
     """
     Return the velocities (km/s) of the lines that components emit
-    relative to the first line named (of its rest: optical velocities of
-    a wavelength, radio ones of a frequency): [0] if they name none.
+    relative to the first line named, in the convention of its rest
+    (see VelocityConvention): [0] if they name none.
     """
-    rests = [
-        line.rest() for component in components
-        for line in component.light().lines().items() or ()]
+    rests = _line_rests(components)
     if not rests:
         return [0.0]
-    first = rests[0]
-    c = astropy.constants.c.to_value('km/s')
-    offsets = []
-    for rest in rests:
-        ratio = rest.to_value(first.unit, astropy.units.spectral()) \
-            / first.value
-        offsets.append(
-            c * (ratio - 1) if first.unit.physical_type == 'length'
-            else c * (1 - ratio))
-    return offsets
+    # The rests of lines are in vacuum, as their frequencies
+    frequencies = [
+        rest.to_value(astropy.units.Hz, astropy.units.spectral())
+        for rest in rests]
+    return VelocityConvention(rests[0]).velocity_at(frequencies).tolist()
+
+
+def _line_rests(components: list[Any]) -> list[astropy.units.Quantity]:
+    """
+    Return the rests of the lines that components emit, in their order.
+    """
+    return [
+        line.rest() for component in components
+        for line in component.light().lines().items() or ()]
 
 
 def _round_width(width: float) -> float:
@@ -1258,8 +1244,8 @@ def _placement(
     posa = None if frame is None else first(frame.posa)
     vsys = None if frame is None else first(frame.vsys)
     lines = _moving_lines(galaxy)
-    velocity = None if vsys is None or not lines else _observed_velocities(
-        (vsys, vsys), _cube_axis(galaxy.redshift(), lines))[0]
+    velocity = None if vsys is None or not lines else float(
+        _cube_axis(galaxy.redshift(), lines).on_channels(vsys))
     in_field = None
     if centre is not None and field_of(observation) is not None:
         grid = observation.grid()
@@ -1319,8 +1305,7 @@ def _major_rotation(
     velocities = np.concatenate(
         [vsys - projected[::-1], vsys + projected])
     kept = np.isfinite(velocities)
-    on = _on_channels(
-        velocities[kept], _cube_axis(galaxy.redshift(), lines))
+    on = _cube_axis(galaxy.redshift(), lines).on_channels(velocities[kept])
     return Rotation(positions[kept].tolist(), on.tolist())
 
 
@@ -1418,7 +1403,7 @@ def _oriented(galaxy: Galaxy, values: dict[str, Any], view: View) -> dict:
     for names in dict.fromkeys(_orientations(galaxy)):
         posa, incl = np.broadcast_arrays(*(
             np.asarray(values[name], dtype=float) for name in names))
-        turned = _plane_angles(_plane_frames(posa, incl) @ turn.T)
+        turned = _plane_angles(plane_frame(posa, incl) @ turn.T)
         values.update(zip(names, turned))
     return values
 
@@ -1448,37 +1433,18 @@ def _turn(
     oriented = _orientations(galaxy)
     if view == 'sky' or not oriented:
         return None
-    reference = _plane_frames(*(
+    reference = plane_frame(*(
         np.ravel(np.asarray(values[name], dtype=float))[0]
         for name in oriented[0]))
     # Sky to plane: frame @ sky, so the frame of a plane turned is
     # frame @ turn.T
-    return _plane_frames(*_ORIENTATIONS[view]).T @ reference
-
-
-def _plane_frames(posa: npt.ArrayLike, incl: npt.ArrayLike) -> np.ndarray:
-    """
-    Return the rotations from the sky to the planes of the given
-    position angles and inclinations (degrees), as the kernels turn the
-    sky (gmodels.hpp, transform_posa and transform_incl): arrays of 3 by
-    3, whose rows are the major axis of each plane (its line of nodes),
-    its minor axis and its normal, on the sky (x, y and the line of
-    sight).
-    """
-    p, i = np.radians(posa), np.radians(incl)
-    zero = np.zeros_like(p)
-    return np.stack([
-        np.stack([-np.sin(p), np.cos(p), zero], axis=-1),
-        np.stack([-np.cos(i) * np.cos(p), -np.cos(i) * np.sin(p),
-                  np.sin(i)], axis=-1),
-        np.stack([np.sin(i) * np.cos(p), np.sin(i) * np.sin(p),
-                  np.cos(i)], axis=-1)], axis=-2)
+    return plane_frame(*_ORIENTATIONS[view]).T @ reference
 
 
 def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the position angles and inclinations (degrees) of planes of
-    the given rotations from the sky (see _plane_frames): those of their
+    the given turns of the sky (see plane_frame): those of their
     normals, and the position angle of the major axis of a face-on one.
     A rotation that also turns a plane within itself (a ring turned with
     a galaxy, not its reference plane) keeps its plane, not that turn.
@@ -1693,7 +1659,7 @@ def _curves(
                     np.asarray(function(at, which), dtype=float))
             continue
         if family == 'speed':
-            for direction in _SPEED_DIRECTIONS:
+            for direction in GalaxyFunctions.directions(name):
                 try:
                     result = np.asarray(function(at, direction), dtype=float)
                 except (ValueError, TypeError, RuntimeError) as e:
@@ -1712,7 +1678,7 @@ def _curves(
             if family != 'dispersion':
                 problems.append(f"{name}: {error_message(e)}")
                 continue
-            for direction in _DISPERSION_DIRECTIONS:
+            for direction in GalaxyFunctions.directions(name):
                 curves[f'{name}:{direction}'] = _listed(
                     np.asarray(function(at, direction), dtype=float))
             continue
