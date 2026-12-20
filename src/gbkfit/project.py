@@ -57,6 +57,7 @@ __all__ = [
     'PieceRef',
     'Project',
     'Resolved',
+    'RunRef',
     'Sources',
     'create',
     'find',
@@ -303,6 +304,50 @@ class Sources(NamedTuple):
         return {
             key: value for key, value in self._asdict().items()
             if value is not None}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Sources:
+        """
+        Return the sources of a dictionary of them (see to_dict; e.g.
+        the product 'setup' of a run, whose other keys are left out).
+
+        Parameters
+        ----------
+        data : Mapping
+            The dictionary.
+
+        Returns
+        -------
+        Sources
+            The sources.
+
+        Raises
+        ------
+        ValueError
+            If it has no file of a configuration ('file').
+        """
+        if not isinstance(data.get('file'), str):
+            raise ValueError(
+                "sources have the file of their configuration ('file')")
+        return cls(**{key: data[key] for key in cls._fields if key in data})
+
+
+class RunRef(NamedTuple):
+    """
+    A run of a setup of a project (see Project.runs).
+
+    Attributes
+    ----------
+    setup : str
+        The name of the setup.
+    number : int
+        The number of the run among those of the setup (from 1).
+    path : str
+        The folder of the run (absolute): runs/<setup>/<number>.
+    """
+    setup: str
+    number: int
+    path: str
 
 
 class Resolved(NamedTuple):
@@ -563,9 +608,7 @@ class Project:
         folder = Path(self.runs_path(name))
         folder.mkdir(parents=True, exist_ok=True)
         while True:
-            numbers = [
-                int(child.name) for child in folder.iterdir()
-                if child.is_dir() and child.name.isdigit()]
+            numbers = [run.number for run in _runs_in(name, str(folder))]
             run = folder / str(max(numbers, default=0) + 1)
             try:
                 run.mkdir()
@@ -573,6 +616,40 @@ class Project:
             except FileExistsError:
                 # Another run made it first: take the next
                 continue
+
+    def runs(self, setup: str | None = None) -> list[RunRef]:
+        """
+        Return the runs of a setup, or of every setup: the numbered
+        folders of runs/<setup>/ (see make_run_directory). The runs of a
+        setup deleted are kept.
+
+        Parameters
+        ----------
+        setup : str, optional
+            The name of the setup (see setup_name); by default, every
+            setup.
+
+        Returns
+        -------
+        list of RunRef
+            The runs, in the order of their setups and numbers.
+
+        Raises
+        ------
+        ValueError
+            If the name is not a path in runs/.
+        """
+        if setup is not None:
+            return _runs_in(setup, self.runs_path(setup))
+        root = os.path.join(self._path, 'runs')
+        found = []
+        for folder, children, _ in os.walk(root):
+            if folder != root:
+                # (a run is not walked into)
+                setup = Path(os.path.relpath(folder, root)).as_posix()
+                found += _runs_in(setup, folder)
+                children[:] = [c for c in children if not c.isdigit()]
+        return sorted(found)
 
     def links(self) -> list[Link]:
         """
@@ -1424,6 +1501,21 @@ def _places(
                 yield _Place(value, i, folder, [*path, i])
             elif isinstance(item, Mapping):
                 yield from _places(item, 'use', folder, [*path, i])
+
+
+def _runs_in(setup: str, folder: str) -> list[RunRef]:
+    """
+    Return the runs of a setup in its folder of runs (see Project.runs),
+    in the order of their numbers; none if it has no folder.
+    """
+    try:
+        children = os.listdir(folder)
+    except FileNotFoundError:
+        return []
+    return sorted(
+        RunRef(setup, int(child), os.path.join(folder, child))
+        for child in children
+        if child.isdigit() and os.path.isdir(os.path.join(folder, child)))
 
 
 def _inside(folder: str, name: str) -> str:

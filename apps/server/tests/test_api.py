@@ -507,7 +507,9 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
 
     def run(path, task, datasets):
         with gbkfit.outputs.create(str(root / path), task) as writer:
-            writer.write('setup.json', 'setup', dict(datasets=datasets))
+            writer.write('setup.json', 'setup', dict(
+                project='../../..', file='setups/disk.yaml',
+                datasets=datasets))
 
     root = pathlib.Path(root, 'study')
     run('runs/disk/1', 'fit', ['datasets/map.yaml'])
@@ -519,6 +521,14 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
              for r in fitted}
     assert found == {('disk', 1, 0, 1), ('discs/joint', 2, 1, 2)}
     assert all(r['run'].startswith('study/runs/') for r in fitted)
+    # A run says the datasets it fitted, by name
+    joint = client.get('/api/v1/runs/study/runs/discs/joint/2').json()
+    assert joint['datasets'] == ['other', 'map']
+    # The project lists its runs by setup and number
+    runs = client.get('/api/v1/projects/study').json()['runs']
+    assert [(r['setup'], r['number']) for r in runs] == [
+        ('discs/joint', 2), ('disk', 1), ('disk', 2)]
+    assert runs[0]['path'] == 'study/runs/discs/joint/2'
 
 
 def test_a_setup_is_observed_at_its_starts(client, setup):

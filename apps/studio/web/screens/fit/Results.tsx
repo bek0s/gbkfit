@@ -47,7 +47,7 @@ export interface FitResult {
   solutions: Solution[];
 }
 
-export function ResultView({ run, products, onStarts }: { run: string; products: Product[]; onStarts: (values: Record<string, number>) => void }) {
+export function ResultView({ run, name, products, onStarts }: { run: string; name: string; products: Product[]; onStarts: (values: Record<string, number>) => void }) {
   const file = products.find((p) => p.kind === 'fit_result');
   const text = useFileText(file ? `${run}/${file.path}` : null);
   const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : undefined), [text.data]);
@@ -68,7 +68,7 @@ export function ResultView({ run, products, onStarts }: { run: string; products:
       )}
       {best && <Merits result={result} best={best} onStarts={onStarts} />}
       {best && bestConfig && (
-        <FitBoard title="At the best fit" name={run.split('/runs/').pop()!.replace('/', '-run')} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
+        <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
       {best && <BestParams result={result} best={best} />}
       {best && <CurvesCard run={run} />}

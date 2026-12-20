@@ -2731,8 +2731,8 @@ export interface components {
         /**
          * ProjectInfo
          * @description A project: its path, the names of its pieces and setups by folder
-         *     (e.g. 'galaxies'), the paths of its runs, and its links: each piece
-         *     or setup that names a piece, with the piece it names
+         *     (e.g. 'galaxies'), its runs (see ProjectRun), and its links: each
+         *     piece or setup that names a piece, with the piece it names
          *     (see PieceLink). Also whether it has notes (its README.md), the file
          *     of each piece (YAML or JSON; relative to the workspace), the type
          *     of each piece that has one (its option 'type'), and when the file of
@@ -2748,7 +2748,7 @@ export interface components {
                 [key: string]: string[];
             };
             /** Runs */
-            runs: string[];
+            runs: components["schemas"]["ProjectRun"][];
             /** Links */
             links: components["schemas"]["PieceLink"][];
             /**
@@ -2804,6 +2804,20 @@ export interface components {
          * @description A project to create: its folder (its path).
          */
         ProjectRequest: {
+            /** Path */
+            path: string;
+        };
+        /**
+         * ProjectRun
+         * @description A run of a setup of a project (see gbkfit.project.Project.runs): the
+         *     name of the setup, the number of the run, and its folder (relative
+         *     to the workspace).
+         */
+        ProjectRun: {
+            /** Setup */
+            setup: string;
+            /** Number */
+            number: number;
             /** Path */
             path: string;
         };
@@ -2898,7 +2912,9 @@ export interface components {
         };
         /**
          * RunInfo
-         * @description A run: its manifest (see gbkfit.outputs).
+         * @description A run: its manifest (see gbkfit.outputs), and if it is a run of a
+         *     setup of a project, the dataset of each observation it fitted, by
+         *     name (None: an observation without data, or with data in place).
          */
         RunInfo: {
             /** Path */
@@ -2921,6 +2937,11 @@ export interface components {
             products: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: (string | null)[];
         };
         /**
          * SamplingInfo

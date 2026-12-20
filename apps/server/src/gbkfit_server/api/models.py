@@ -56,6 +56,7 @@ __all__ = [
     'ProjectInfo',
     'ProjectRename',
     'ProjectRequest',
+    'ProjectRun',
     'RangeInfo',
     'RenderInfo',
     'RunInfo',
@@ -111,11 +112,22 @@ class PieceFolder(BaseModel):
     family: str | None = None
 
 
+class ProjectRun(BaseModel):
+    """
+    A run of a setup of a project (see gbkfit.project.Project.runs): the
+    name of the setup, the number of the run, and its folder (relative
+    to the workspace).
+    """
+    setup: str
+    number: int
+    path: str
+
+
 class ProjectInfo(BaseModel):
     """
     A project: its path, the names of its pieces and setups by folder
-    (e.g. 'galaxies'), the paths of its runs, and its links: each piece
-    or setup that names a piece, with the piece it names
+    (e.g. 'galaxies'), its runs (see ProjectRun), and its links: each
+    piece or setup that names a piece, with the piece it names
     (see PieceLink). Also whether it has notes (its README.md), the file
     of each piece (YAML or JSON; relative to the workspace), the type
     of each piece that has one (its option 'type'), and when the file of
@@ -125,7 +137,7 @@ class ProjectInfo(BaseModel):
     """
     path: str
     pieces: dict[str, list[str]]
-    runs: list[str]
+    runs: list[ProjectRun]
     links: list[PieceLink]
     notes: bool = False
     files: dict[str, dict[str, str]] = {}
@@ -962,7 +974,11 @@ class ProfilesView(BaseModel):
 
 
 class RunInfo(BaseModel):
-    """A run: its manifest (see gbkfit.outputs)."""
+    """
+    A run: its manifest (see gbkfit.outputs), and if it is a run of a
+    setup of a project, the dataset of each observation it fitted, by
+    name (None: an observation without data, or with data in place).
+    """
     path: str
     task: str
     options: dict[str, Any]
@@ -971,6 +987,7 @@ class RunInfo(BaseModel):
     created: str
     updated: str
     products: list[dict[str, Any]]
+    datasets: list[str | None] = []
 
 
 class JobRequest(BaseModel):

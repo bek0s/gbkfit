@@ -189,6 +189,31 @@ def test_the_runs_of_a_setup_are_numbered(study):
         study.make_run_directory('../disk')
 
 
+def test_the_runs_of_setups_are_listed(study):
+    # By setup and number, of a folder of setups too; a run is not
+    # searched for runs
+    for name in ('disk', 'disk', 'disk/warp', 'arctan'):
+        study.make_run_directory(name)
+    Path(study.runs_path('disk'), '1', '3').mkdir()
+    runs = study.runs()
+    assert [(run.setup, run.number) for run in runs] == [
+        ('arctan', 1), ('disk', 1), ('disk', 2), ('disk/warp', 1)]
+    assert runs[1].path == os.path.join(study.runs_path('disk'), '1')
+    assert study.runs('disk') == runs[1:3]
+    assert study.runs('ring') == []
+
+
+def test_sources_are_read_from_their_dictionary(study):
+    # Of the product of a run too, whose project is left out
+    sources = project.Sources(
+        file='setups/fit.yaml', galaxies=['galaxies/arctan.yaml'],
+        datasets=[None, 'datasets/hi.yaml'])
+    product = dict(project='../../..') | sources.to_dict()
+    assert project.Sources.from_dict(product) == sources
+    with pytest.raises(ValueError, match="'file'"):
+        project.Sources.from_dict(dict(galaxies=[]))
+
+
 def test_runs_started_together_get_their_own_folders(study):
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         runs = list(pool.map(

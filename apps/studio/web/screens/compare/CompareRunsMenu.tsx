@@ -4,7 +4,7 @@
 // a new comparison of it with the run; either opens.
 import { useQueries } from '@tanstack/react-query';
 import { api, data } from '../../api/client';
-import { blockPath, keys, useCreateBlock, useFileText, useProject, useRun, useUpdateBlock } from '../../api/queries';
+import { blockPath, keys, useCreateBlock, useProject, useRun, useUpdateBlock } from '../../api/queries';
 import { Button } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { useStudio } from '../../studio';
@@ -14,18 +14,8 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
   const { go } = useStudio();
   const create = useCreateBlock(project);
   const update = useUpdateBlock();
-  const manifest = useRun(run).data;
-  const product = manifest?.products.find((p) => p.kind === 'setup');
-  const sources = useFileText(product ? `${run}/${String(product.path)}` : null).data;
-  // (the datasets it fitted, by name: of its sources, datasets/<name>.yaml or .json)
-  const datasets = (() => {
-    try {
-      const listed = sources ? ((JSON.parse(sources) as { datasets?: (string | null)[] }).datasets ?? []) : [];
-      return [...new Set(listed.flatMap((path) => (path && /^datasets\/(.+)\.(yaml|json)$/.exec(path)?.[1]) || []))];
-    } catch {
-      return [];
-    }
-  })();
+  // (the datasets it fitted, by name)
+  const datasets = [...new Set((useRun(run).data?.datasets ?? []).filter((name) => name !== null))];
   const info = useProject(project).data;
   const names = info?.pieces.comparisons ?? [];
   const pieces = useQueries({

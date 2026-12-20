@@ -6446,7 +6446,7 @@
           },
           "runs": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ProjectRun"
             },
             "type": "array",
             "title": "Runs"
@@ -6513,7 +6513,7 @@
           "links"
         ],
         "title": "ProjectInfo",
-        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), the paths of its runs, and its links: each piece\nor setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name."
+        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), its runs (see ProjectRun), and its links: each\npiece or setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name."
       },
       "ProjectRename": {
         "properties": {
@@ -6542,6 +6542,30 @@
         ],
         "title": "ProjectRequest",
         "description": "A project to create: its folder (its path)."
+      },
+      "ProjectRun": {
+        "properties": {
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "setup",
+          "number",
+          "path"
+        ],
+        "title": "ProjectRun",
+        "description": "A run of a setup of a project (see gbkfit.project.Project.runs): the\nname of the setup, the number of the run, and its folder (relative\nto the workspace)."
       },
       "RangeInfo": {
         "properties": {
@@ -6780,6 +6804,21 @@
             },
             "type": "array",
             "title": "Products"
+          },
+          "datasets": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Datasets",
+            "default": []
           }
         },
         "type": "object",
@@ -6794,7 +6833,7 @@
           "products"
         ],
         "title": "RunInfo",
-        "description": "A run: its manifest (see gbkfit.outputs)."
+        "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place)."
       },
       "SamplingInfo": {
         "properties": {

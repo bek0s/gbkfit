@@ -41,7 +41,9 @@ from .units import rest_text
 __all__ = [
     'FolderInfo',
     'ProjectInfo',
-    'Workspace'
+    'Workspace',
+    'run_datasets',
+    'run_sources'
 ]
 
 
@@ -94,21 +96,22 @@ _VALUED = ('galaxies', 'lenses')
 class ProjectInfo:
     """
     A project: its path, the names of its pieces and setups by folder
-    (and of the pieces of the Studio, e.g. its comparisons), the paths
-    of its runs, and its links: each piece or setup that names a piece,
-    with the piece it names and whether that piece is missing ({source:
-    {folder, name}, target: {folder, name}, missing};
-    see gbkfit.project.Project.links). Also: whether it has notes (its
-    README.md), the file of each piece (YAML or JSON; relative to the
-    workspace), the type of each piece that has one (its option 'type'),
-    and when the file of each piece last changed (ISO 8601, UTC), by
-    folder and name, and the status of the latest run of each setup that
-    has run ('running', 'complete', 'failed' or 'interrupted';
-    see gbkfit.outputs.Run.state), by name.
+    (and of the pieces of the Studio, e.g. its comparisons), its runs
+    ({setup, number, path}, the path relative to the workspace;
+    see gbkfit.project.Project.runs), and its links: each piece or setup
+    that names a piece, with the piece it names and whether that piece
+    is missing ({source: {folder, name}, target: {folder, name},
+    missing}; see gbkfit.project.Project.links). Also: whether it has
+    notes (its README.md), the file of each piece (YAML or JSON;
+    relative to the workspace), the type of each piece that has one (its
+    option 'type'), and when the file of each piece last changed (ISO
+    8601, UTC), by folder and name, and the status of the latest run of
+    each setup that has run ('running', 'complete', 'failed' or
+    'interrupted'; see gbkfit.outputs.Run.state), by name.
     """
     path: str
     pieces: dict[str, list[str]]
-    runs: list[str]
+    runs: list[dict[str, Any]]
     links: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     notes: bool = False
     files: dict[str, dict[str, str]] = dataclasses.field(
@@ -214,9 +217,7 @@ class Workspace:
                 name: file for name in names
                 if (file := _piece_path(target, folder, name)) is not None}
             for folder, names in pieces.items()}
-        manifests = sorted(
-            Path(path, 'runs').rglob(gbkfit.outputs.MANIFEST))
-        runs = [self.relative(manifest.parent) for manifest in manifests]
+        runs = target.runs()
         links = [
             dict(source=dict(folder=source[0], name=source[1]),
                  target=dict(folder=folder, name=name),
@@ -224,7 +225,10 @@ class Workspace:
             for source, (folder, name)
             in [*target.links(), *_studio_links(path)]]
         return ProjectInfo(
-            self.relative(path), pieces, runs, links,
+            self.relative(path), pieces,
+            [dict(setup=run.setup, number=run.number,
+                  path=self.relative(run.path)) for run in runs],
+            links,
             notes=Path(path, 'README.md').is_file(),
             files={
                 folder: {
@@ -233,7 +237,7 @@ class Workspace:
                 for folder, paths in files.items()},
             types=_types(files),
             modified=_modified(files),
-            latest=_latest_runs(Path(path, 'runs'), manifests))
+            latest=_latest_runs(runs))
 
     def create_project(self, relative: str) -> ProjectInfo:
         """
@@ -925,7 +929,8 @@ class Workspace:
 
     def run(self, relative: str) -> dict[str, Any]:
         """
-        Return a run: its manifest.
+        Return a run: its manifest, and the datasets it fitted
+        (see run_datasets), if it is a run of a project.
 
         Raises
         ------
@@ -936,11 +941,19 @@ class Workspace:
             run = gbkfit.outputs.open(self.path(relative))
         except ValueError as e:
             raise NotFound(str(e)) from e
+        sources = run_sources(run)
+        try:
+            project = gbkfit.project.find(run.path)
+        except ValueError:
+            # (its project's marker cannot be read)
+            project = None
         return dict(
             path=self.relative(run.path), task=run.task, options=run.options,
             status=run.state, gbkfit_version=run.gbkfit_version,
             created=run.created, updated=run.updated,
-            products=[p.dump() for p in run.products()])
+            products=[p.dump() for p in run.products()],
+            datasets=[] if project is None or sources is None
+            else run_datasets(project, sources))
 
     def array(self, relative: str, plane: int | None = None) -> np.ndarray:
         """
@@ -1134,24 +1147,49 @@ def _modified(
         for folder, paths in files.items() if paths}
 
 
-def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
+def run_sources(run: gbkfit.outputs.Run) -> gbkfit.project.Sources | None:
+    """
+    Return the sources of the setup of a run (its product 'setup';
+    see gbkfit.project.Sources); None if it has none (e.g. a run of a
+    configuration outside a project) or they cannot be read.
+    """
+    try:
+        with open(run.filename(run.product('setup')), encoding='utf-8') as f:
+            return gbkfit.project.Sources.from_dict(json.load(f))
+    except (ValueError, LookupError, OSError):
+        return None
+
+
+def run_datasets(
+        project: gbkfit.project.Project, sources: gbkfit.project.Sources
+) -> list[str | None]:
+    """
+    Return the dataset of each observation of the setup of a run, by
+    name, of its sources (see run_sources): None for an observation
+    without data, or with data in place.
+    """
+    names = []
+    for source in sources.datasets or []:
+        piece = None if source is None \
+            else project.piece_ref(os.path.join(project.path, source))
+        names.append(
+            piece.name if piece is not None and piece.folder == 'datasets'
+            else None)
+    return names
+
+
+def _latest_runs(runs: Sequence[gbkfit.project.RunRef]) -> dict[str, str]:
     """
     Return the status of the latest run of each setup that has run, by
-    name, of the manifests of the runs of a project (in its runs/,
-    see gbkfit.project.Project.make_run_directory: runs/<setup>/<n>/).
+    name, of the runs of a project in their order (see
+    gbkfit.project.Project.runs); none of one whose manifest cannot be
+    read (e.g. as it is made).
     """
-    latest: dict[str, tuple[int, Path]] = {}
-    for manifest in manifests:
-        *setup, number = manifest.parent.relative_to(runs).parts
-        if not setup or not number.isdigit():
-            continue
-        name = '/'.join(setup)
-        if name not in latest or int(number) > latest[name][0]:
-            latest[name] = (int(number), manifest)
+    latest = {run.setup: run for run in runs}
     statuses = {}
-    for name, (_, manifest) in latest.items():
+    for name, run in latest.items():
         try:
-            statuses[name] = gbkfit.outputs.open(str(manifest.parent)).state
+            statuses[name] = gbkfit.outputs.open(run.path).state
         except (ValueError, KeyError):
             continue
     return statuses
