@@ -17,15 +17,16 @@ import { useGalaxyCube, useGalaxyExtra, useGalaxyRender, useGalaxyVolume, usePV,
 import { MapPanel } from '../../components/MapPanel';
 import { Choice } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { CurvePlot, massCurves } from './Curves';
-import { componentsOf, type Options } from './options';
-import { type Param } from './params';
+import { CurvePlot, massCurves } from '../../components/CurvePlot';
+import { componentsOf } from './options';
+import type { Options } from '../../components/schema';
+import type { Param } from '../../components/params';
+import { preference, setPreference } from '../../api/preferences';
 import { PVPlot } from './PV';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
 import { SeenView } from './Seen';
 import { hasHeight, RenderMap, type Orientation, type Quantity } from './Viewer';
 import { Slices, VolumeView } from './Volume';
-import { preference, setPreference } from '../../shell/preferences';
 
 // What a view shows
 export type ViewKind =

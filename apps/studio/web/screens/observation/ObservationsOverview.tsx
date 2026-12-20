@@ -17,7 +17,7 @@ import { LinkIcon } from '../../components/icons';
 import { isObject, titleOf, type Defs, type Options } from '../../components/schema';
 import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, problemsOf, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../shell/remember';
+import { useRemembered } from '../../components/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { kindOf, sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';

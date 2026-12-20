@@ -8,8 +8,8 @@
 // along their rings, the circular speeds of the mass.
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
-import type { GalaxyRender } from '../../api/queries';
-import { significant } from '../../components/format';
+import type { GalaxyRender } from '../api/queries';
+import { significant, ticks } from './format';
 
 const PAD = { left: 44, right: 14, top: 20, bottom: 22 };
 
@@ -69,17 +69,6 @@ export function massCurves(render: Pick<GalaxyRender, 'curves'>, colours: Map<st
 function differs(a: (number | null)[], b: (number | null)[] | undefined): boolean {
   if (!b) return true;
   return a.some((v, i) => v !== null && b[i] !== null && Math.abs(v - (b[i] as number)) > 1e-6 * Math.max(1, Math.abs(v)));
-}
-
-// Round ticks from 0 (or a low below it) to a high: about count of them
-export function ticks(low: number, high: number, count: number): number[] {
-  const span = high - low || 1;
-  const raw = span / count;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power;
-  const result = [];
-  for (let t = Math.ceil(low / step) * step; t <= high + 1e-9 * span; t += step) result.push(Math.abs(t) < 1e-12 ? 0 : t);
-  return result;
 }
 
 export function CurvePlot({

@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LensFrame, LensView } from '../../api/queries';
 import { fmt, significant } from '../../components/format';
+import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
 import { Track } from '../../components/ui/rows';
 import { snap } from '../../components/values';
 import type { Dots, Handles } from './LensScreen';
@@ -36,18 +37,6 @@ const PIXELS = 300;
 
 // The largest test source, in half-widths of the field
 const LARGEST_SOURCE = 0.13;
-
-// The round fields (their width, arcsec, times a power of ten) a zoom
-// steps through: those the server fits the field to (see its lenses)
-const ROUND_FIELDS = [1, 1.5, 2, 3, 4, 6, 8];
-
-// The round field next to a field, wider or narrower
-export function zoomed(field: number, wider: boolean): number {
-  const power = 10 ** Math.floor(Math.log10(field));
-  const rounds = [power / 10, power, power * 10].flatMap((p) => ROUND_FIELDS.map((r) => Number((r * p).toPrecision(2))));
-  const near = field * 1e-9;
-  return wider ? rounds.find((r) => r > field + near)! : [...rounds].reverse().find((r) => r < field - near)!;
-}
 
 // What the picture says of what it shows, if not the lens as it is (e.g.
 // the last picture, of a lens with a problem); bad, if it is a problem
@@ -133,7 +122,7 @@ export function LensPicture({
             <button type="button" className="lp-grp-icon" title="Zoom out" aria-label="Zoom out" onClick={() => onZoom(true)}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" /></svg>
             </button>
-            <span className="lp-grp-val">{roundText(2 * view.half)}″</span>
+            <span className="lp-grp-val">{significant(2 * view.half, 3)}″</span>
             <button type="button" className="lp-grp-icon" title="Zoom in" aria-label="Zoom in" onClick={() => onZoom(false)}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8M8 4v8" /></svg>
             </button>
@@ -172,11 +161,6 @@ export function LensPicture({
       </div>
     </div>
   );
-}
-
-// A round length (e.g. of a field), as few digits as it has
-export function roundText(length: number): string {
-  return significant(length, 3);
 }
 
 // The fields of the deflection on its grid, for the maps of the lens: its
@@ -420,36 +404,6 @@ function SourcePlane({ view, source, curves, onSource }: { view: LensView; sourc
         x {fmt(source.x)}″ · y {fmt(source.y)}″
       </span>
     </div>
-  );
-}
-
-// The length of the scale bars (arcsec): a round one (1, 2 or 5 times a
-// power of ten) of at most a fifth of the image plane, of a half-width;
-// the same in the source plane, so that the planes compare
-export function barLength(half: number): number {
-  const most = (2 * half) / 5;
-  const power = 10 ** Math.floor(Math.log10(most));
-  return [5, 2, 1].map((r) => r * power).find((r) => r <= most * (1 + 1e-9))!;
-}
-
-// A bar of a length, in the lower left of a plane of a half-width (its
-// label of the same size in every plane)
-export function ScaleBar({ length, half }: { length: number; half: number }) {
-  return (
-    <span className="lp-scale" style={{ width: `${(length / (2 * half)) * 100}%` }}>
-      {roundText(length)}″
-    </span>
-  );
-}
-
-// North up, east left: two arms from a corner, as sky charts mark them
-export function Compass() {
-  return (
-    <svg className="lp-compass" viewBox="0 0 40 40" aria-label="North up, east left">
-      <path d="M32 32V14M32 32H14" />
-      <text x={32} y={10} textAnchor="middle">N</text>
-      <text x={7} y={32} textAnchor="middle" dominantBaseline="central">E</text>
-    </svg>
   );
 }
 

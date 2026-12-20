@@ -27,7 +27,7 @@ import { useEditedBlock } from '../editing';
 import { DatasetKind, DatasetPicture } from '../fit/pictures';
 import { useResultGlances, type FitResultGlance } from '../fit/Runs';
 import { ComparePicture, type CompareResult } from './ComparePicture';
-import { comparisonOf, resultColour, runTitle, withComparison, type Comparison } from './comparison';
+import { comparisonOf, resultColour, runTitle, withComparison, type Comparison } from '../../components/comparison';
 
 // A run that fitted the dataset, as the server says it (see /fitted)
 type FittedRun = NonNullable<ReturnType<typeof useFittedRuns>['data']>[number];

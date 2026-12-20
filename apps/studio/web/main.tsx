@@ -2,7 +2,7 @@
 // theme chosen, its fonts and colours, see theme.ts, in the scheme of the
 // system unless another is chosen), the cache of the answers of the server
 // (refreshed by its events, see api/events.ts), and the Studio; started
-// once the preferences of the user are read (see shell/preferences.ts),
+// once the preferences of the user are read (see api/preferences.ts),
 // so that it starts in them.
 import '@mantine/core/styles.css';
 import './styles.css';
@@ -12,7 +12,7 @@ import { StrictMode, useMemo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { takeToken } from './api/client';
 import { App } from './App';
-import { loadPreferences } from './shell/preferences';
+import { loadPreferences } from './api/preferences';
 import { mantineTheme, resolver, schemeManager, useTheme } from './theme';
 
 takeToken();

@@ -15,7 +15,7 @@ import { significant, when } from '../../components/format';
 import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../shell/remember';
+import { useRemembered } from '../../components/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';

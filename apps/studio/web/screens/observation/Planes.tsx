@@ -13,7 +13,7 @@ import { significant } from '../../components/format';
 import { robustRange } from '../../components/MapPanel';
 import { Track } from '../../components/ui/rows';
 import { snap } from '../../components/values';
-import { barLength, Compass, ScaleBar } from '../lens/Picture';
+import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
 import { short, type Ellipse } from './model';
 
 // A map of the sky: its values (ny rows of nx, the first row at the bottom),

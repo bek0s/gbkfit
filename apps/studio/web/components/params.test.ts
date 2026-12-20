@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Path } from './options';
+import type { Path } from './schema';
 import { forRender, keyName, resample, settingOf, shortName, sliderReach, transition, validRange, withFreedom, withValues, type Param } from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };

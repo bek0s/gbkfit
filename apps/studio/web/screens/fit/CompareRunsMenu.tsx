@@ -8,7 +8,7 @@ import { blockPath, keys, useCreateBlock, useProject, useRun, useUpdateBlock } f
 import { Button } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { useStudio } from '../../studio';
-import { comparisonOf } from './comparison';
+import { comparisonOf } from '../../components/comparison';
 
 export function CompareRunsMenu({ project, run, setup }: { project: string; run: string; setup: string }) {
   const { go } = useStudio();

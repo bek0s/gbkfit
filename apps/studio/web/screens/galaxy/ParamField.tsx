@@ -12,7 +12,7 @@ import { Segments } from '../../components/ui/inputs';
 import { unitText } from '../../components/units';
 import { rangeText, settled } from '../../components/values';
 import { StepSlider } from '../../components/ui/sliders';
-import { elementValues, sliderReach, type Param, type Setting } from './params';
+import { elementValues, sliderReach, type Param, type Setting } from '../../components/params';
 
 export interface ParamFieldProps {
   param: Param;

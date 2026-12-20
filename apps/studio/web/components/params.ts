@@ -10,10 +10,9 @@
 // (e.g. its components' names, the place of a trait in its list, the
 // number of rings), so that its properties are kept in step with them as
 // they change (see transition).
-import type { ParamInfo } from '../../api/client';
-import { rangeOf, spanIn } from '../../components/values';
-import { isObject } from '../../components/schema';
-import { getAt, startsWith, type Options, type Path } from './options';
+import type { ParamInfo } from '../api/client';
+import { rangeOf, spanIn } from './values';
+import { getAt, isObject, startsWith, type Options, type Path } from './schema';
 
 // A parameter as the server describes it (see ParamInfo): its owner the
 // path of the option that makes it in its piece (e.g. ['components', 0,

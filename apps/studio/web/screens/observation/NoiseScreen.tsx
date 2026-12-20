@@ -7,19 +7,19 @@
 // name it. Its picture says what its type adds, as the library describes
 // it. Its edits are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
-import { usePartDescription } from '../api/queries';
-import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../components/Problems';
-import { retyped, titled, typesOf, type Options } from '../components/schema';
-import { Dock, DockSection } from '../components/ui/dock';
-import { ChoiceBox, Row } from '../components/ui/rows';
-import { SheetLayout } from '../components/ui/sheet';
-import { useBlockHead } from '../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../shell/ScreenHead';
-import { UsedBy } from '../shell/UsedBy';
-import { useStudio } from '../studio';
-import { useEditedBlock } from './editing';
-import { OwnRows } from './observation/Instrument';
-import type { RowsContext } from '../components/OptionRows';
+import { usePartDescription } from '../../api/queries';
+import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { retyped, titled, typesOf, type Options } from '../../components/schema';
+import { Dock, DockSection } from '../../components/ui/dock';
+import { ChoiceBox, Row } from '../../components/ui/rows';
+import { SheetLayout } from '../../components/ui/sheet';
+import { useBlockHead } from '../../shell/BlockMenu';
+import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { UsedBy } from '../../shell/UsedBy';
+import { useStudio } from '../../studio';
+import { useEditedBlock } from '../editing';
+import { OwnRows } from './Instrument';
+import type { RowsContext } from '../../components/OptionRows';
 
 export function NoiseScreen({ name }: { name: string }) {
   const { project, go } = useStudio();

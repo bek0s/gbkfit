@@ -5,8 +5,8 @@
 // list of them, or options of their own, e.g. the rings), whether it can
 // be left out, the types of its family it takes and the directions of its
 // traits; its other options are its settings.
-import { isObject, memberOf, propertiesOf, requiredOf, type Defs, type Schema } from '../../components/schema';
-import { lineList, lineName, type Options } from './options';
+import { isObject, memberOf, propertiesOf, requiredOf, type Defs, type Options, type Schema } from '../../components/schema';
+import { lineList, lineName } from './options';
 
 // A type of component, as the server gives it
 export interface ComponentType {

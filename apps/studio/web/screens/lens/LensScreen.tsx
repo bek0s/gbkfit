@@ -29,8 +29,9 @@ import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
 import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
-import { bareView, LensPicture, zoomed, type PictureNote, type Source } from './Picture';
-import { naturalSpan } from '../galaxy/params';
+import { bareView, LensPicture, type PictureNote, type Source } from './Picture';
+import { zoomed } from '../../components/SkyMarks';
+import { naturalSpan } from '../../components/params';
 import { numberOf, SliderRow, type LensParam, type ParamValue } from './SliderRow';
 
 // What the screen shows of the pieces, by their names (not saved; kept as

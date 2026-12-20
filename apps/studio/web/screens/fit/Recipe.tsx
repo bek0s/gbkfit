@@ -26,7 +26,7 @@ import { Choice, Choices } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
 import { Row } from '../../components/ui/rows';
-import { useRemembered } from '../../shell/remember';
+import { useRemembered } from '../../components/remember';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';

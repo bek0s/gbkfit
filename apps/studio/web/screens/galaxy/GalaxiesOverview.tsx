@@ -12,19 +12,19 @@ import { useMemo } from 'react';
 import { useBlockPath, useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
-import { asList, isObject, titled, type Defs } from '../../components/schema';
+import { asList, isObject, titled, type Defs, type Options } from '../../components/schema';
+import { useRemembered } from '../../components/remember';
+import { componentName, componentsOf } from './options';
+import { settingOf, type Param, type Properties } from '../../components/params';
 import { Cut } from '../../components/ui/cut';
 import { pieceColour } from '../../components/ui/pieces';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { valueText } from './Numbers';
-import { componentName, componentsOf, type Options } from './options';
 import { unitText } from '../../components/units';
-import { settingOf, type Param, type Properties } from './params';
 import { roleText, type ComponentTypes } from './types';
 
 const COLUMNS: Column[] = [

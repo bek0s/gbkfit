@@ -11,7 +11,7 @@
 import type { ReactNode } from 'react';
 import { useProject } from '../api/queries';
 import { CompareIcon, DataIcon, FitIcon, HomeIcon, LensIcon, ModelIcon, ObservationIcon } from '../components/icons';
-import { SettingsButton } from '../components/ui/settings';
+import { SettingsButton } from './Settings';
 import { useStudio } from '../studio';
 import type { Screen } from './navigation';
 import { SECTIONS, sectionOf, type Section, type SectionKey } from './sections';

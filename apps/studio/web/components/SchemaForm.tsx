@@ -11,7 +11,7 @@ import { NumberInput, Slider } from '@mantine/core';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useDescription, usePieceFolders } from '../api/queries';
 import { arrayRef } from './arrays';
-import { significant, withArticle } from './format';
+import { niceBelow, significant, withArticle } from './format';
 import { ArrayButton, FileLine, SourceButton, sourceEntries } from './FileEditor';
 import { useFileSource } from './FileSources';
 import { Button, Close, TextField } from './ui/basics';
@@ -525,13 +525,6 @@ export function sliderOf(name: string, property: Schema, defs: Defs, value: unkn
 // (the step of a logarithmic slider, of the logarithm of the value: about
 // 2% of the value; 400 steps over the 4 decades of its range)
 const LOG_STEP = 0.01;
-
-// The round number (1, 2 or 5 times a power of 10) at or below a positive
-// number
-function niceBelow(x: number): number {
-  const power = 10 ** Math.floor(Math.log10(x));
-  return ([5, 2, 1].find((m) => m * power <= x * (1 + 1e-9)) ?? 1) * power;
-}
 
 // A number, as typed (blank: none, its default shown); out of its range,
 // marked; with a slider beside it, if it has one (see sliderOf)

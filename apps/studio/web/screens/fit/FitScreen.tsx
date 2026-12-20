@@ -21,7 +21,7 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
-import { settingOf, valueAt, withValues } from '../galaxy/params';
+import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
 import { FitSheet } from './Recipe';
 import { itemsOf, withOwnProperty, type Options } from './recipe';

@@ -15,9 +15,11 @@
 // and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { asList, choicesOf, freshName, isObject, memberOf, optionTitle, propertiesOf, requiredOf, restOf, retyped, startOf, titled, typesOf, withinBounds, type Defs, type Schema, type TypeChoice } from '../../components/schema';
+import { asList, asOneOrList, choicesOf, freshName, getAt, isObject, memberOf, optionTitle, propertiesOf, requiredOf, restOf, retyped, setAt, startOf, startsWith, titled, typesOf, withinBounds, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
+import { componentName, componentsOf, itemText, lineList, lineName, ringRadii, roundStep } from './options';
+import { useRemembered } from '../../components/remember';
+import { ownedBy, settingOf, type Param } from '../../components/params';
 import { SchemaForm } from '../../components/SchemaForm';
-import { asOneOrList, componentName, componentsOf, getAt, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
 import { NamePicker, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 import { significant } from '../../components/format';
@@ -26,11 +28,9 @@ import { Close, Tag, TextField } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
-import { useRemembered } from '../../shell/remember';
 import type { EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
 import { freeCount, ParamLine, paramText, type NumbersContext } from './Numbers';
-import { ownedBy, settingOf, type Param } from './params';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;

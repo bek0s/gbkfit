@@ -25,7 +25,7 @@ import { Segments } from '../../components/ui/inputs';
 import { ParamRow, Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
 import { componentName, componentsOf } from '../galaxy/options';
-import { naturalSpan, settingOf, withFreedom, withRange, withValues, type Param, type Setting } from '../galaxy/params';
+import { naturalSpan, settingOf, withFreedom, withRange, withValues, type Param, type Setting } from '../../components/params';
 import type { SetupDraft } from './FitScreen';
 import type { SetupParam } from './Recipe';
 import { itemsOf, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';

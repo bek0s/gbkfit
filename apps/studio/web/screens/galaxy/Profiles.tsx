@@ -10,8 +10,9 @@
 // library gives them (see its GalaxyFunctions): of a disk along its
 // radius, of a cone from its apex, of a spheroid from its axis.
 import type { GalaxyRender } from '../../api/queries';
-import { CurvePlot, type Curve } from './Curves';
-import { componentName, componentsOf, type Options } from './options';
+import { CurvePlot, type Curve } from '../../components/CurvePlot';
+import { componentName, componentsOf } from './options';
+import type { Options } from '../../components/schema';
 
 export type ProfileQuantity = 'speed' | 'dispersion' | 'density' | 'orientation';
 

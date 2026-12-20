@@ -9,7 +9,7 @@
 // read (e.g. a theme no longer known, or a file edited by hand): one not
 // valid is taken as not set.
 import { useSyncExternalStore } from 'react';
-import { api, data } from '../api/client';
+import { api, data } from './client';
 
 type Values = Record<string, unknown>;
 

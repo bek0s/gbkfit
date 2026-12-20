@@ -12,13 +12,12 @@ import { useChannelsOf, useMaps, useMomentsOf, useProfilesOf, usePVs, useSpectra
 import { ColourBar } from '../../components/ColourBar';
 import { contourPath } from '../../components/contour';
 import { mapUnit, SNR } from '../../components/CubeViewer';
-import { significant } from '../../components/format';
+import { significant, ticks } from '../../components/format';
 import { robustRange } from '../../components/MapPanel';
 import { frameOf, type SkyFrame } from '../../components/sky';
 import { IconButton } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { StepSlider } from '../../components/ui/sliders';
-import { ticks } from '../galaxy/Curves';
 import {
   CELL,
   Cell,

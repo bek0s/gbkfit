@@ -8,14 +8,14 @@
 // Mantine draws its dark scheme (dark) and its light one (gray) with (no
 // grey of another palette shows), and the colours of its components those
 // tokens. The theme chosen, and the colour scheme, are preferences of the
-// user (see shell/preferences.ts); the theme marks the root of the page
+// user (see api/preferences.ts); the theme marks the root of the page
 // (data-theme), and Mantine marks it with the scheme in use
 // (data-mantine-color-scheme), which what draws with the tokens follows
 // (see useScheme in components/colours.ts).
 import { Button, Checkbox, createTheme, Slider, type CSSVariablesResolver, type MantineColorScheme, type MantineColorSchemeManager, type MantineColorsTuple } from '@mantine/core';
 import { FONTS, TYPE, typeVariables } from './fonts';
 import { THEMES, variables, type Theme } from './palette';
-import { followPreferences, preference, setPreference, usePreference } from './shell/preferences';
+import { followPreferences, preference, setPreference, usePreference } from './api/preferences';
 
 const tuple = (colours: string[]) => colours as unknown as MantineColorsTuple;
 const px = (size: number) => `${size}px`;

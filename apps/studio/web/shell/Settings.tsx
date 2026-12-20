@@ -5,22 +5,22 @@
 //    its colours, in the scheme in use;
 //  - Maps: the colour map of the maps of values (also chosen from the
 //    colour bar of a map), and whether it is inverted.
-// They are preferences of the user (see shell/preferences.ts), kept by the
+// They are preferences of the user (see api/preferences.ts), kept by the
 // server in the folder of the user, which the dialog names (or why they
 // could not be kept, e.g. a file edited by hand that is no longer valid
 // JSON). The mark of
 // the tab of the browser is in the accent of the theme.
 import { ActionIcon, useComputedColorScheme, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { colourMaps, STEPS, THEMES, type Scheme } from '../../palette';
-import { usePreferencesStatus } from '../../shell/preferences';
-import { setTheme, useTheme } from '../../theme';
-import { COLOUR_MAPS, setColourMap, useColourMap, type ColourChoice } from '../colours';
-import { CheckIcon, SettingsIcon } from '../icons';
-import { NavItem } from './basics';
-import { Check, Segments } from './inputs';
-import { Dialog } from './overlays';
-import { setSheetSide, useSheetSide, type SheetSide } from './sheet';
+import { colourMaps, STEPS, THEMES, type Scheme } from '../palette';
+import { usePreferencesStatus } from '../api/preferences';
+import { setTheme, useTheme } from '../theme';
+import { COLOUR_MAPS, setColourMap, useColourMap, type ColourChoice } from '../components/colours';
+import { CheckIcon, SettingsIcon } from '../components/icons';
+import { NavItem } from '../components/ui/basics';
+import { Check, Segments } from '../components/ui/inputs';
+import { Dialog } from '../components/ui/overlays';
+import { setSheetSide, useSheetSide, type SheetSide } from '../components/ui/sheet';
 
 const SECTIONS = ['Appearance', 'Layout', 'Maps'] as const;
 type Section = (typeof SECTIONS)[number];

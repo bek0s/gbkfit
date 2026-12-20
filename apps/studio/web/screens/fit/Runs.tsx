@@ -9,7 +9,7 @@ import { duration, significant, when } from '../../components/format';
 import { titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
-import { CompareRunsMenu } from '../compare/CompareRunsMenu';
+import { CompareRunsMenu } from './CompareRunsMenu';
 import { LiveView } from './Live';
 import { ResultView } from './Results';
 

@@ -4,7 +4,7 @@
 // the left by default). The two swap in the page, not only on the
 // screen, so that the keyboard (Tab) and readers of screens follow them.
 import type { CSSProperties, ReactNode } from 'react';
-import { setPreference, usePreference } from '../../shell/preferences';
+import { setPreference, usePreference } from '../../api/preferences';
 
 export type SheetSide = 'left' | 'right';
 

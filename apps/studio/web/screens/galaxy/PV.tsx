@@ -10,8 +10,7 @@ import { useElementSize } from '@mantine/hooks';
 import { useEffect, useRef, useState } from 'react';
 import type { PVDiagram } from '../../api/queries';
 import { rampColour, rampStops, useColourMap } from '../../components/colours';
-import { significant } from '../../components/format';
-import { ticks } from './Curves';
+import { significant, ticks } from '../../components/format';
 
 const PAD = { left: 48, right: 14, top: 10, bottom: 24 };
 

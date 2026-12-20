@@ -14,7 +14,7 @@ import { CubeViewer } from '../../components/CubeViewer';
 import { MapsViewer, type MapItem } from '../../components/MapsViewer';
 import type { Region } from '../../components/MapView';
 import { frameOf } from '../../components/sky';
-import type { Options } from './options';
+import type { Options } from '../../components/schema';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
 // moment maps)
