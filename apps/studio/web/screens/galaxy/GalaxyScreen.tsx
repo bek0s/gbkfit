@@ -8,21 +8,21 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { RenderLabel, useComponentTypes, useProject } from '../../api/queries';
-import { asList } from '../../components/SchemaForm';
+import { asList, type Options } from '../../components/schema';
+import { useRemembered } from '../../components/remember';
+import { componentName, componentsOf, ringRadii } from './options';
+import { forRender } from '../../components/params';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { pieceColour } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
-import { useRemembered } from '../../shell/remember';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { useGalaxyDraft } from './draft';
 import { kpcPerArcsecOf, Model } from './Model';
 import { Params } from './Params';
 import type { ComponentTypes } from './types';
-import { componentName, componentsOf, ringRadii, type Options } from './options';
-import { forRender } from './params';
 import { Views } from './Views';
 
 // The component a part of the mass follows, if any (e.g. of a traced disk;

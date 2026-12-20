@@ -20,13 +20,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api, data } from '../../api/client';
 import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../../api/queries';
 import { ProblemField } from '../../components/Problems';
-import { isObject, type Defs } from '../../components/SchemaForm';
+import { isObject, titled, type Defs } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
 import { ParamRow, Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
 import { componentName, componentsOf } from '../galaxy/options';
-import { naturalSpan, settingOf, withFreedom, withRange, withValues, type Param, type Setting } from '../galaxy/params';
-import { titled } from '../galaxy/schema';
+import { naturalSpan, settingOf, withFreedom, withRange, withValues, type Param, type Setting } from '../../components/params';
 import type { SetupDraft } from './FitScreen';
 import type { SetupParam } from './Recipe';
 import { itemsOf, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
@@ -364,7 +363,7 @@ export function settingOfParam(param: SetupParam): Setting {
 // A parameter of the fit, as one of a galaxy (its owner relative to the
 // galaxy that makes it), for the parts of the galaxy's rows
 export function asParam(param: SetupParam): Param {
-  return { name: param.name, title: param.title, desc: param.desc, size: param.size, default: param.default, unit: param.unit, range: param.range ?? '(-inf, inf)', period: param.period ?? null, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
+  return { ...param, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
 }
 
 // The group of a parameter: the component of a galaxy that makes it (its

@@ -81,34 +81,13 @@ _PERCENTILES = (50, 99.9)
 @dataclasses.dataclass(frozen=True)
 class Reading:
     """
-    How the spectral axis of a cube of a file is read, as a dataset of
-    it reads it (see read_oriented; None: as its header says): as
-    velocities of the rest of a line (of wavelengths or frequencies), of
-    the convention of velocities its header leaves ambiguous ('radio' or
-    'optical'), as the type given of an axis whose type FITS does not
-    define, or that has none, and in the unit given of an axis whose
-    header gives none or one that is not valid; and the unit of its
-    values, which replaces that of its header (BUNIT).
+    How a cube of a file is read, as a dataset of it reads it
+    (see read_oriented): its spectral axis where its header does not
+    say (see SpectralReading), and the unit of its values, which
+    replaces that of its header (BUNIT; None: as its header says).
     """
-    rest: str | None = None
-    velocity: str | None = None
-    spectral_kind: str | None = None
-    spectral_unit: str | None = None
+    spectral: SpectralReading = SpectralReading()
     unit: str | None = None
-
-
-@dataclasses.dataclass(frozen=True)
-class CubeAxis:
-    """
-    How the velocities of a galaxy (its systemic velocity and its
-    motions, km/s) land on the spectral axis of a cube rendered of it:
-    at the velocity of the axis of the Doppler factor shift D(v) (shift
-    the 1 + z of its lines at the systemic velocity 0), in the
-    convention of the axis: 'optical' (c (D - 1)), 'radio' (c (1 - 1 /
-    D)) or 'relativistic' (c (D^2 - 1) / (D^2 + 1)).
-    """
-    convention: Literal['optical', 'radio', 'relativistic']
-    shift: float
 
 
 @dataclasses.dataclass(frozen=True)
@@ -120,8 +99,7 @@ class Cube:
     them), the range of its values for colours (percentiles of its
     finite values, see cube_range), the least and the greatest of its
     finite values (None if it has none; see cube_extent); and of a cube
-    rendered of a galaxy, the size of its pixels (arcsec) and how its
-    velocities land on its spectral axis (see CubeAxis; both None of a
+    rendered of a galaxy, the size of its pixels (arcsec; None of a
     file); and of an array of an observation, the value the observation
     gives of it (e.g. GridData, with its world coordinates), to write it
     as the observation records it (see Views.fits; None if none).
@@ -132,7 +110,6 @@ class Cube:
     range: tuple[float, float]
     extent: tuple[float, float] | None
     step: float | None = None
-    axis: CubeAxis | None = None
     record: Any = None
 
     @classmethod
@@ -142,17 +119,16 @@ class Cube:
             spectral: np.ndarray | None = None,
             unit: str | None = None,
             step: float | None = None,
-            axis: CubeAxis | None = None,
             record: Any = None
     ) -> Cube:
         """
         Return the cube of values (with the coordinates of channels, of
-        a galaxy rendered, the size of its pixels and its axis, and of
-        an array of an observation, the value it gives of it).
+        a galaxy rendered, the size of its pixels, and of an array of an
+        observation, the value it gives of it).
         """
         return cls(
             values, spectral, unit, cube_range(values), cube_extent(values),
-            step, axis, record)
+            step, record)
 
     def velocities(self) -> np.ndarray | None:
         """Return the velocities of its channels (km/s), if they are."""
@@ -528,10 +504,7 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
     """
     try:
         values, wcs = read_oriented(
-            (filename, hdu), spectral=SpectralReading(
-                rest=reading.rest, convention=reading.velocity,
-                kind=reading.spectral_kind, unit=reading.spectral_unit),
-            unit=reading.unit)
+            (filename, hdu), spectral=reading.spectral, unit=reading.unit)
     except ValueError as e:
         # Of what the header says, or the reading: as the library says
         # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several

@@ -10,7 +10,7 @@ import pytest
 from astropy.cosmology import Planck18
 
 from gbkfit.cosmology import DEFAULT
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
     Lens, LensDeflectionMap, LensSIE, LensShear, SkyPoints, lens_parser)
 from gbkfit.params import ModelEvaluationError
@@ -33,6 +33,13 @@ def test_the_parameters_of_a_lens():
     assert list(lens.pdescs()) == [
         'main_theta_e', 'main_q', 'main_posa', 'main_xpos', 'main_ypos',
         'shear_gamma', 'shear_posa']
+    # The parameters of each piece, by their names in it, and the piece
+    # that makes each
+    assert lens.mappings()[1] == dict(
+        gamma='shear_gamma', posa='shear_posa')
+    owners = lens.param_owners()
+    assert (owners['main_q'], owners['shear_gamma']) == (
+        ('pieces', 0), ('pieces', 1))
     alone = Lens('lens', 0.35, LensSIE(name='main'), source_redshift=2.1)
     assert list(alone.pdescs()) == [
         'main_theta_e', 'main_q', 'main_posa', 'main_xpos', 'main_ypos']

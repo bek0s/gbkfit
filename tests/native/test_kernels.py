@@ -418,8 +418,8 @@ def test_lens_composite_in_place(driver):
 def test_lens_composite_on_the_host_and_cuda():
     # The two drivers composite one case alike (in float64, to rounding)
     import cupy
-    from gbkfit.driver.drivers.cuda import DriverCuda
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverCuda
+    from gbkfit.driver import DriverHost
     if not cupy.cuda.is_available():
         pytest.skip("no CUDA device found")
     rng = np.random.default_rng(5)

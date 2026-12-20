@@ -13,10 +13,10 @@ from gbkfit.driver import Driver
 from gbkfit.grid import Grid, GridData
 from gbkfit.model import Extras, Reference, SceneState
 from gbkfit.params import ParamValues
-from ._model_cube import ExtraFunction, ModelCube, cube_extra
 from ..plan import HostModelData, ModelData, ModelItem, ObservationPlan
-from .._scene import SeenScenes, plan_scenes
-from ..weights import plan_weights
+from ._model_cube import ExtraFunction, ModelCube, cube_extra
+from ._scene import SeenScenes, plan_scenes
+from .weights import plan_weights
 
 if TYPE_CHECKING:
     from ..noise import Noise

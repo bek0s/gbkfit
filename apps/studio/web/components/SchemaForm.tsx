@@ -9,21 +9,16 @@
 // the spectral axis) is shown as it is, and kept.
 import { NumberInput, Slider } from '@mantine/core';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { useDescription } from '../api/queries';
+import { useDescription, usePieceFolders } from '../api/queries';
 import { arrayRef } from './arrays';
-import { significant, withArticle } from './format';
+import { niceBelow, significant, withArticle } from './format';
 import { ArrayButton, FileLine, SourceButton, sourceEntries } from './FileEditor';
 import { useFileSource } from './FileSources';
 import { Button, Close, TextField } from './ui/basics';
 import { joinPath } from './FilePicker';
 import { Choice, QuantityInput } from './ui/inputs';
+import { choicesOf, formLabel, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, type Defs, type Options, type Schema } from './schema';
 import { unitText } from './units';
-
-// A node of a JSON Schema (as the library writes them), and its
-// definitions (its $defs)
-export type Schema = { [key: string]: unknown };
-export type Defs = Record<string, Schema>;
-export type Options = Record<string, unknown>;
 
 // What the fields share: the definitions of the schema, the project (the
 // files are its own, relative to it), and the type a new member of a
@@ -35,14 +30,14 @@ interface FormContext {
   firstTypes: Record<string, string>;
   // The blocks of the project by folder (their names), and how one opens
   blocks: Record<string, string[]>;
+  // The folders of the blocks of families (e.g. 'psfs' of 'psf'): an
+  // option of one of them can be a block of the project instead, by its
+  // name (see usePieceFolders)
+  blockFolders: Record<string, string>;
   openBlock?: (folder: string, name: string) => void;
   // Whether numbers have sliders too (see sliderOf)
   sliders: boolean;
 }
-
-// The families whose options can be a block of the project instead, by
-// its name, and the folders of those blocks (see gbkfit.project)
-const BLOCK_FOLDERS: Record<string, string> = { dataset: 'datasets', psf: 'psfs', lsf: 'lsfs', noise: 'noise' };
 
 const Context = createContext<FormContext | null>(null);
 
@@ -50,6 +45,12 @@ function useForm(): FormContext {
   const form = useContext(Context);
   if (form === null) throw new Error('a field of a schema is used out of a SchemaForm');
   return form;
+}
+
+// The folders of the blocks of families (see FormContext)
+function useBlockFolders(): Record<string, string> {
+  const folders = usePieceFolders().data ?? [];
+  return Object.fromEntries(folders.flatMap((folder) => (folder.family ? [[folder.family, folder.name]] : [])));
 }
 
 // The form of a definition of the schema (e.g. 'psf'), or of a node of it
@@ -77,10 +78,11 @@ export function SchemaForm({
   openBlock?: (folder: string, name: string) => void;
   sliders?: boolean;
 }) {
+  const blockFolders = useBlockFolders();
   const node = given ?? (def === undefined ? undefined : defs[def]);
   if (node === undefined) return <p className="error">The schema has no {def}.</p>;
   return (
-    <Context.Provider value={{ defs, project, firstTypes, blocks, openBlock, sliders }}>
+    <Context.Provider value={{ defs, project, firstTypes, blocks, blockFolders, openBlock, sliders }}>
       <div className="schema-form">
         <Field node={node} family={def} value={value} onChange={(next) => onChange(next as Options)} />
       </div>
@@ -103,101 +105,23 @@ export function SchemaField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const blockFolders = useBlockFolders();
   return (
-    <Context.Provider value={{ defs, project, firstTypes: {}, blocks: {}, sliders: false }}>
+    <Context.Provider value={{ defs, project, firstTypes: {}, blocks: {}, blockFolders, sliders: false }}>
       <Field node={node} value={value} onChange={onChange} />
     </Context.Provider>
   );
-}
-
-// A node of the schema, its references followed
-export function resolve(node: Schema, defs: Defs): Schema {
-  const ref = node.$ref;
-  if (typeof ref === 'string' && ref.startsWith('#/$defs/')) return resolve(defs[ref.slice(8)] ?? {}, defs);
-  return node;
-}
-
-// The members of a family: the objects of its choice (oneOf, nested),
-// each of a type (its const) and with the title of its type, in the order
-// of the schema
-export function membersOf(node: Schema, defs: Defs): Schema[] {
-  const resolved = resolve(node, defs);
-  const choices = resolved.oneOf as Schema[] | undefined;
-  if (!choices) return typeOf(resolved) === undefined ? [] : [resolved];
-  // (the forms of a member, e.g. a beam by its axes or by a file, have its
-  // title and description; their own, of their constructors, is kept as
-  // form)
-  // (and what a new one starts with, the example of the member; see the
-  // library's start_config)
-  // (a definition, e.g. of a family, titled 'PSF', gives its members none
-  // of its own)
-  if (Object.values(defs).includes(resolved)) return choices.flatMap((choice) => membersOf(choice, defs));
-  return choices.flatMap((choice) =>
-    membersOf(choice, defs).map((member) => ({
-      ...member,
-      ...(resolved.title === undefined ? {} : { title: resolved.title }),
-      ...(resolved.description === undefined ? {} : { description: resolved.description, form: member.description }),
-      ...(resolved.examples === undefined ? {} : { examples: resolved.examples }),
-    })),
-  );
-}
-
-// The options a new member of a family starts with but its type (its
-// example, see membersOf), if any
-export function startOfMember(member: Schema | undefined): Options {
-  const example = (member?.examples as unknown[] | undefined)?.[0];
-  if (!isObject(example)) return {};
-  const { type: _, ...rest } = example;
-  return rest;
 }
 
 // A new member of a family (e.g. one added to a list): of the type it
 // starts as (see FormContext), with the library's start of it
 function newMember(defs: Defs, family: string, type: string | undefined): Options {
   if (type === undefined) return {};
-  const member = defs[family] ? membersOf(defs[family], defs).find((m) => typeOf(m) === type) : undefined;
-  return { type, ...startOfMember(member) };
+  return { type, ...startOfMember(memberOf(defs, family, type)) };
 }
 
-// The title of a type of a family (that of its members), or the type
-export function titleOf(defs: Defs | undefined, family: string, type: string): string {
-  const member = defs?.[family] ? membersOf(defs[family], defs).find((m) => typeOf(m) === type) : undefined;
-  return typeof member?.title === 'string' ? member.title : type;
-}
-
-// The choices of a node of the schema, each with its title: those of a
-// choice of constants (oneOf of {const, title}), or of an enum (titled by
-// their values); null if it is not a choice
-export function choicesOf(node: Schema | undefined): { value: unknown; title: string }[] | null {
-  if (!node) return null;
-  if (Array.isArray(node.enum)) return (node.enum as unknown[]).map((value) => ({ value, title: String(value) }));
-  const options = node.oneOf as Schema[] | undefined;
-  if (!Array.isArray(options) || options.length === 0 || !options.every((o) => 'const' in o)) return null;
-  return options.map((o) => ({ value: o.const, title: typeof o.title === 'string' ? o.title : String(o.const) }));
-}
-
-// The type of a member of a family (the const of its option type)
-// Whether a number is one an option takes, as its schema bounds it (of
-// any of its branches given)
-export function withinBounds(value: number, nodes: Schema[]): boolean {
-  if (!Number.isFinite(value)) return false;
-  return nodes.some((n) => {
-    if (n.type === 'integer' && !Number.isInteger(value)) return false;
-    if (typeof n.minimum === 'number' && value < n.minimum) return false;
-    if (typeof n.exclusiveMinimum === 'number' && value <= n.exclusiveMinimum) return false;
-    if (typeof n.maximum === 'number' && value > n.maximum) return false;
-    if (typeof n.exclusiveMaximum === 'number' && value >= n.exclusiveMaximum) return false;
-    return true;
-  });
-}
-
-export function typeOf(node: Schema): string | undefined {
-  const type = (node.properties as Record<string, Schema> | undefined)?.type;
-  return typeof type?.const === 'string' ? type.const : undefined;
-}
-
-// The name of a family a node is (that of its definition), if it is one
-function familyOf(node: Schema): string | undefined {
+// The name of the definition a node refers to (e.g. of a family), if any
+function definitionOf(node: Schema): string | undefined {
   const ref = node.$ref;
   return typeof ref === 'string' && ref.startsWith('#/$defs/') ? ref.slice(8) : undefined;
 }
@@ -221,10 +145,10 @@ function Field({
   // The slider of a number, if it has one
   slider?: SliderSpec | null;
 }) {
-  const { defs } = useForm();
+  const { defs, blockFolders } = useForm();
   const resolved = resolve(node, defs);
-  const name = family ?? familyOf(node);
-  if (typeof value === 'string' && name && BLOCK_FOLDERS[name]) return <BlockField family={name} value={value} onChange={onChange} />;
+  const name = family ?? definitionOf(node);
+  if (typeof value === 'string' && name && blockFolders[name]) return <BlockField family={name} value={value} onChange={onChange} />;
   if (membersOf(resolved, defs).length > 0 && resolved.oneOf) {
     return <MemberField members={membersOf(resolved, defs)} family={name ?? ''} nullable={nullable} value={value} onChange={onChange} />;
   }
@@ -237,8 +161,8 @@ function Field({
 // instrument): its name, which can be another, or options in place
 // instead; it opens
 function BlockField({ family, value, onChange }: { family: string; value: string; onChange: (value: unknown) => void }) {
-  const { defs, blocks, firstTypes, openBlock } = useForm();
-  const folder = BLOCK_FOLDERS[family];
+  const { defs, blocks, blockFolders, firstTypes, openBlock } = useForm();
+  const folder = blockFolders[family];
   const names = blocks[folder] ?? [];
   return (
     <div className="schema-block">
@@ -276,9 +200,9 @@ function MemberField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
-  const { blocks } = useForm();
+  const { blocks, blockFolders } = useForm();
   // (a family of blocks of the project can name one instead)
-  const named = BLOCK_FOLDERS[family] ? (blocks[BLOCK_FOLDERS[family]] ?? []) : [];
+  const named = blockFolders[family] ? (blocks[blockFolders[family]] ?? []) : [];
   const options = isObject(value) ? value : {};
   const type = typeof options.type === 'string' ? options.type : undefined;
   // (a type of several members, e.g. of options or of a file: that whose
@@ -348,43 +272,6 @@ function MemberField({
 // ones first (others after them; their titles and what each is come from
 // the library)
 const TYPE_ORDER = ['point', 'gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum', 'convolution'];
-
-// A form of a member among the forms of its type, by the titles of what
-// sets it apart: the options it requires that not all of them do (e.g.
-// 'Core scale length', 'FWHM' of a Moffat, which all give a wing slope),
-// else those that the others do not have (e.g. 'RMS', of a noise that can
-// be of an error map instead), else all that it requires
-export function formLabel(form: Schema, forms: Schema[]): string {
-  const properties = propertiesOf(form);
-  const titles = (keys: string[]) => keys.map((key) => (typeof properties[key]?.title === 'string' ? (properties[key].title as string) : key)).join(', ');
-  const required = (f: Schema) => ((f.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
-  const own = required(form);
-  const apart = own.filter((key) => !forms.every((f) => required(f).includes(key)));
-  if (apart.length) return titles(apart);
-  const alone = Object.keys(properties).filter((key) => key !== 'type' && !forms.some((f) => f !== form && key in propertiesOf(f)));
-  return titles(alone) || titles(own) || 'its defaults';
-}
-
-export function propertiesOf(node: Schema): Record<string, Schema> {
-  return (node.properties as Record<string, Schema> | undefined) ?? {};
-}
-
-// A mapping of options: an object that is not null or an array.
-export function isObject(value: unknown): value is Options {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-// A value as a list of options: a list, one item, or none
-export function asList(value: unknown): Options[] {
-  if (Array.isArray(value)) return value.filter(isObject);
-  return isObject(value) ? [value] : [];
-}
-
-// Options with an option set, or removed (undefined)
-export function withKey(options: Options, key: string, value: unknown): Options {
-  const { [key]: _old, ...rest } = options;
-  return value === undefined ? rest : { ...rest, [key]: value };
-}
 
 // The fields of the options of an object (but its type), each in a row
 function ObjectFields({ node, value, onChange }: { node: Schema; value: Options; onChange: (value: Options) => void }) {
@@ -473,7 +360,7 @@ function AnyField({
   onChange: (value: unknown) => void;
   slider?: SliderSpec | null;
 }) {
-  const { defs } = useForm();
+  const { defs, blockFolders } = useForm();
   const resolved = branches.map((b) => resolve(b, defs));
   const nullable = resolved.some((b) => b.type === 'null');
   const kinds = resolved.map((_, i) => i).filter((i) => resolved[i].type !== 'null');
@@ -488,7 +375,7 @@ function AnyField({
   }
   // (a name: of a block of the project, or a choice)
   if (typeof value === 'string' || value === undefined) {
-    const family = kinds.map((i) => familyOf(branches[i])).find((f) => f && BLOCK_FOLDERS[f]);
+    const family = kinds.map((i) => definitionOf(branches[i])).find((f) => f && blockFolders[f]);
     if (typeof value === 'string' && family) return <BlockField family={family} value={value} onChange={onChange} />;
     const choice = find((b) => choicesOf(b) !== null && (value === undefined || choicesOf(b)!.some((c) => c.value === value)));
     if (choice !== undefined) return <PlainField node={{ ...resolved[choice], default: node.default }} value={value} onChange={onChange} />;
@@ -596,25 +483,6 @@ function QuantityField({ node, value, onChange }: { node: Schema; value: string 
   return <QuantityInput value={value ?? ''} units={kinds} label="the quantity" onChange={(next) => onChange(next === '' ? undefined : next)} />;
 }
 
-// The units the schema suggests of each kind (e.g. wavelength: Angstrom,
-// nm, ...), of all its quantities, each once, in the order they come
-export function unitKinds(defs: Defs): Record<string, string[]> {
-  const kinds: Record<string, Set<string>> = {};
-  const visit = (node: unknown) => {
-    if (Array.isArray(node)) node.forEach(visit);
-    else if (isObject(node)) {
-      if (node.format === 'quantity' && isObject(node.unitKinds)) {
-        for (const [kind, units] of Object.entries(node.unitKinds)) {
-          if (Array.isArray(units)) units.forEach((unit) => (kinds[kind] ??= new Set()).add(String(unit)));
-        }
-      }
-      Object.values(node).forEach(visit);
-    }
-  };
-  visit(defs);
-  return Object.fromEntries(Object.entries(kinds).map(([kind, units]) => [kind, [...units]]));
-}
-
 // The slider of a number: from min to max by step; or, logarithmic (of a
 // width, above 0 without an end), from min to max, each step the same
 // fraction of the value
@@ -657,13 +525,6 @@ export function sliderOf(name: string, property: Schema, defs: Defs, value: unkn
 // (the step of a logarithmic slider, of the logarithm of the value: about
 // 2% of the value; 400 steps over the 4 decades of its range)
 const LOG_STEP = 0.01;
-
-// The round number (1, 2 or 5 times a power of 10) at or below a positive
-// number
-function niceBelow(x: number): number {
-  const power = 10 ** Math.floor(Math.log10(x));
-  return ([5, 2, 1].find((m) => m * power <= x * (1 + 1e-9)) ?? 1) * power;
-}
 
 // A number, as typed (blank: none, its default shown); out of its range,
 // marked; with a slider beside it, if it has one (see sliderOf)
@@ -780,7 +641,7 @@ function parseNumbers(text: string): number[] | null {
 // which can go, and a button for another
 function ListField({ node, value, onChange }: { node: Schema; value: unknown; onChange: (value: unknown) => void }) {
   const { defs, firstTypes } = useForm();
-  const family = familyOf(node) ?? '';
+  const family = definitionOf(node) ?? '';
   // (its name for people, as the library gives it: e.g. 'LSF')
   const title = typeof defs[family]?.title === 'string' ? defs[family].title : family;
   const items = Array.isArray(value) ? value : [];

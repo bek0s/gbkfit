@@ -3,11 +3,10 @@
 // add yet, off). The dataset screen then asks for its files (see
 // screens/dataset).
 import { useSchema } from '../api/queries';
-import type { Defs } from '../components/SchemaForm';
+import { typesOf, type Defs } from '../components/schema';
 import { NavItem } from '../components/ui/basics';
 import { Dialog } from '../components/ui/overlays';
 import { kindOfType } from '../screens/dataset/model';
-import { typesOf } from '../screens/galaxy/schema';
 import { kindLine } from '../screens/observation/model';
 import { useStudio } from '../studio';
 import type { AdderProps } from './Making';

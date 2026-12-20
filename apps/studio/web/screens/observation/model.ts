@@ -4,8 +4,7 @@
 // of its mock data, and more), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { isObject, membersOf, propertiesOf, resolve, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/SchemaForm';
-import { firstSentence } from '../galaxy/schema';
+import { firstSentence, isObject, membersOf, propertiesOf, resolve, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/schema';
 
 // The options of an observation by the block of the sheet that sets them
 // (which block shows an option; every rule of them is the library's):
@@ -23,21 +22,10 @@ const GROUPED = new Set(['type', 'instrument', 'noise', ...SEES_KEYS, ...MATCHIN
 // the others
 export const PLACE_KEYS = ['rpix', 'rval', 'rota', 'sky_rval', 'slit_pa'];
 
-// The pairs of the sky whose x and y the sheet links (one value typed sets
-// both): the number and the size of pixels, a field of view; not those of
-// two coordinates (a reference pixel, RA and Dec)
-export const LINKED_PAIRS = ['size', 'step', 'fov'];
-
 // The options of a spectral axis shown first (its channels: how many, how
 // wide, where, and the convention of their velocities); the others in a
 // fold
 export const CHANNEL_KEYS = ['size', 'step', 'rval', 'convention'];
-
-// The member of the observation of a type (its schema)
-export function observationMember(defs: Defs | undefined, type: unknown): Schema | undefined {
-  if (!defs) return undefined;
-  return membersOf(defs.observation ?? {}, defs).find((m) => typeOf(m) === type);
-}
 
 // The kinds of observations, in the order of the library: each its type,
 // title and what it is in a line (the first clause of its description)
@@ -59,20 +47,6 @@ export function kindLine(description: unknown): string {
   const sentence = firstSentence(description);
   const clause = sentence.split(':')[0].replace(/\.$/, '');
   return clause.trim();
-}
-
-// The form of a member of a family (e.g. a Gaussian PSF by its dispersion,
-// or by the axes of a beam) that options are of: of the forms of their
-// type whose required options they have, the one that requires the most
-// (e.g. a noise of an error map, not that of an RMS, which can take an
-// error too but requires nothing), else the first of their type; and the
-// forms of their type
-export function formsOf(defs: Defs, family: string, options: Options): { form: Schema | undefined; forms: Schema[] } {
-  const forms = membersOf(defs[family] ?? {}, defs).filter((m) => typeOf(m) === options.type);
-  const required = (m: Schema) => ((m.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
-  const given = forms.filter((m) => required(m).every((key) => key in options));
-  const form = given.reduce<Schema | undefined>((most, m) => (most === undefined || required(m).length > required(most).length ? m : most), undefined) ?? forms[0];
-  return { form, forms };
 }
 
 // The options of the sampling of a kind (see the module), in the order of

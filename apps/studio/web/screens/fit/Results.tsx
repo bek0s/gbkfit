@@ -10,11 +10,11 @@ import { useMemo } from 'react';
 import { useFileText, usePiece, useRunCurves } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
-import { CurvePlot, massCurves, type Curve } from '../galaxy/Curves';
+import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
+import { keyName } from '../../components/params';
 import { Button } from '../../components/ui/basics';
-import { isObject } from '../../components/SchemaForm';
-import { keyName } from '../galaxy/params';
-import { FitBoard, typeOf } from './Board';
+import { isObject } from '../../components/schema';
+import { FitBoard, observationType } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 
@@ -47,7 +47,7 @@ export interface FitResult {
   solutions: Solution[];
 }
 
-export function ResultView({ run, products, onStarts }: { run: string; products: Product[]; onStarts: (values: Record<string, number>) => void }) {
+export function ResultView({ run, name, products, onStarts }: { run: string; name: string; products: Product[]; onStarts: (values: Record<string, number>) => void }) {
   const file = products.find((p) => p.kind === 'fit_result');
   const text = useFileText(file ? `${run}/${file.path}` : null);
   const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : undefined), [text.data]);
@@ -68,7 +68,7 @@ export function ResultView({ run, products, onStarts }: { run: string; products:
       )}
       {best && <Merits result={result} best={best} onStarts={onStarts} />}
       {best && bestConfig && (
-        <FitBoard title="At the best fit" name={run.split('/runs/').pop()!.replace('/', '-run')} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
+        <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
       {best && <BestParams result={result} best={best} />}
       {best && <CurvesCard run={run} />}
@@ -91,7 +91,7 @@ function useRunObservations(run: string, products: Product[], best: Product | un
     return items.map((item, i) => {
       const file = sources?.observations?.[i];
       const piece = typeof file === 'string' && file !== sources?.file;
-      return { name: piece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null, type: typeOf(item.options) };
+      return { name: piece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null, type: observationType(item.options) };
     });
   }, [text.data, config]);
 }

@@ -17,7 +17,8 @@ from astropy.table import Table
 from gbkfit.driver import Driver
 from gbkfit.params import ParamValues
 from ...extras import Extras
-from ...mass import MassContext, MassModel
+from ...mass import MassModel
+from ...mass.base import MassContext
 from ...mass.placement import RingGeometry
 from .._units import mass_per_unit
 from ..base import ComponentLinks
@@ -74,10 +75,11 @@ _HEIGHT_DESCRIPTION = (
 
 class _DiskRings:
     """
-    Where the rings of a disk are on the sky (see mass.RingPlacement),
-    at the values of all its parameters (by its own names), in a galaxy
-    of the given length of an arcsec (kpc), with a plan of it, which
-    evaluates its vertical distortions (if any; None without them).
+    Where the rings of a disk are on the sky
+    (see mass.placement.RingPlacement), at the values of all its
+    parameters (by its own names), in a galaxy of the given length of
+    an arcsec (kpc), with a plan of it, which evaluates its vertical
+    distortions (if any; None without them).
     """
 
     def __init__(
@@ -95,11 +97,11 @@ class _DiskRings:
     def rings(self, radii: np.ndarray) -> RingGeometry:
         """
         Return the geometry of the rings of the disk at the radii (kpc,
-        in their planes; see mass.RingPlacement): its centre and
-        orientation as it draws them (see NodalDisk.geometry_at), and
-        the lift and the tilt of its vertical distortions of orders 0
-        and 1, of their displacements at the azimuths 0, 90, 180 and 270
-        degrees (z = lift + tilt_x x + tilt_y y in the plane of the
+        in their planes; see mass.placement.RingPlacement): its centre
+        and orientation as it draws them (see NodalDisk.geometry_at),
+        and the lift and the tilt of its vertical distortions of orders
+        0 and 1, of their displacements at the azimuths 0, 90, 180 and
+        270 degrees (z = lift + tilt_x x + tilt_y y in the plane of the
         ring: lift = (z0 + z180) / 2, tilt_x = (z0 - z180) / 2R, tilt_y
         = (z90 - z270) / 2R; no tilt at R = 0). Those of higher orders
         are left out: the rings that they distort are not ellipses on

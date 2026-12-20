@@ -8,13 +8,11 @@ import dataclasses
 from collections.abc import Callable, Sequence
 
 import astropy.io.fits as fits
-import astropy.units
 import astropy.wcs
 import numpy as np
 import numpy.typing as npt
 
 from gbkfit.config import DataFile
-from gbkfit.grid import DopplerConvention, SpectralKind
 from gbkfit.io import (
     Arrays, Beam, ErrorKind, MaskKind, SpectralReading, read_arrays,
     read_footprint, read_sky_map, shifted_header, write_image)
@@ -51,12 +49,9 @@ class FitsArrays(Arrays):
             error: DataFile | None = None,
             mask: DataFile | None = None,
             *,
-            convention: DopplerConvention | None = None,
-            rest: str | astropy.units.Quantity | None = None,
+            spectral: SpectralReading = SpectralReading(),
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
-            spectral_kind: SpectralKind | None = None,
-            spectral_unit: str | None = None,
             unit: str | None = None,
             footprint: DataFile | None = None
     ) -> FitsArrays:
@@ -65,7 +60,8 @@ class FitsArrays(Arrays):
         orientation of the model, as the model reads them
         (see read_arrays and read_footprint): ranges of pixels
         (see crop) are those of the data it sees, with the spectral axis
-        in velocities of the rest, if given.
+        read as given where its header does not say (e.g. in velocities
+        of a rest).
 
         Parameters
         ----------
@@ -75,23 +71,14 @@ class FitsArrays(Arrays):
             HDU.
         error, mask : DataFile, optional
             The files of the errors and the mask.
-        convention : DopplerConvention, optional
-            The convention of the velocities of the spectral axis,
-            'radio' or 'optical', where the header does not state it.
-        rest : str or Quantity, optional
-            The rest that turns a spectral axis of wavelengths or
-            frequencies into velocities (see model_header).
+        spectral : SpectralReading, optional
+            How the spectral axis is read where its header does not say
+            (e.g. the rest that turns an axis of wavelengths or
+            frequencies into velocities).
         error_kind : ErrorKind, optional
             What the file of the errors holds (see read_arrays).
         mask_kind : MaskKind, optional
             What the file of the mask marks (see read_arrays).
-        spectral_kind : SpectralKind, optional
-            The type of a spectral axis whose header gives one that FITS
-            does not define, or none (see model_header).
-        spectral_unit : str, optional
-            The unit of a spectral axis whose header gives none or one
-            that is not valid (see SpectralAxis, option unit); it is not
-            used for others.
         unit : str, optional
             The unit of the data, which replaces that of their header
             (BUNIT; see read_arrays).
@@ -113,9 +100,6 @@ class FitsArrays(Arrays):
             ['spectral', 'rest']), or the rest is given for data without
             a spectral axis.
         """
-        spectral = SpectralReading(
-            rest=rest, convention=convention, kind=spectral_kind,
-            unit=spectral_unit)
         arrays = read_arrays(
             data, error, mask, error_kind=error_kind, mask_kind=mask_kind,
             unit=unit, spectral=spectral)
@@ -123,9 +107,11 @@ class FitsArrays(Arrays):
             footprint, data, spectral=spectral))
         header = arrays.header
         # A header without world coordinates has no spectral axis
-        if rest is not None and astropy.wcs.WCS(header).wcs.spec < 0:
+        if spectral.rest is not None \
+                and astropy.wcs.WCS(header).wcs.spec < 0:
             raise ValueError(
-                f"the data have no spectral axis to give the rest {rest}")
+                f"the data have no spectral axis to give the rest "
+                f"{spectral.rest}")
         return cls(**vars(arrays), footprint=footprints)
 
     def read_sky_map(
@@ -273,13 +259,14 @@ class FitsArrays(Arrays):
             error: str | None = None,
             mask: str | None = None,
             footprint: str | None = None,
-            dtype: npt.DTypeLike = np.float32
+            dtype: npt.DTypeLike = np.float32,
+            history: Sequence[str] = ()
     ) -> None:
         """
         Write the data, errors, mask and footprint (if given filenames)
         as FITS files, with the header of the data (of their sky, for
         the footprint of the sky of a cube) and their unit (the mask and
-        the footprint without one).
+        the footprint without one), and HISTORY cards.
 
         Parameters
         ----------
@@ -289,11 +276,14 @@ class FitsArrays(Arrays):
             The files of the errors, the mask and the footprint.
         dtype : DTypeLike, optional
             The type of the values.
+        history : sequence of str, optional
+            The HISTORY of each file (e.g. how it was prepared).
         """
         # Each file is of one array, which an HDU name of the input,
         # e.g. SCI, would misname
         header = self.header.copy()
         header.remove('EXTNAME', ignore_missing=True)
+        _with_history(header, history)
         for filename, array, unit in (
                 (data, self.data, self.unit),
                 (error, self.error, self.unit),
@@ -306,5 +296,15 @@ class FitsArrays(Arrays):
             sky = self.footprint.ndim < self.data.ndim
             write_image(
                 footprint, self.footprint.astype(dtype),
-                astropy.wcs.WCS(header).celestial.to_header() if sky
-                else header, overwrite=True)
+                _with_history(
+                    astropy.wcs.WCS(header).celestial.to_header(), history)
+                if sky else header, overwrite=True)
+
+
+def _with_history(
+        header: fits.Header, history: Sequence[str]
+) -> fits.Header:
+    """Return a header with HISTORY cards added (in place)."""
+    for line in history:
+        header.add_history(line)
+    return header

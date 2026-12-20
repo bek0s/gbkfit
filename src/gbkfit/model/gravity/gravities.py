@@ -22,18 +22,15 @@ from gbkfit.constants import C_KMS, G
 from gbkfit.params import ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .._capabilities import Capability
-from ..mass import (
-    MassContext, MassModel, forces_in_plane, height_potential)
+from ..mass import MassModel
+from ..mass.base import MassContext, forces_in_plane, height_potential
 from ._field_grid import CellMasses, VectorField
 from ._hu_sawicki import field_gradient
 from ._qumond import phantom_gradient
 
 
 __all__ = [
-    'MOND_FORMS',
-    'MOND_INTERPOLATIONS',
     'Gravity',
-    'GravityField',
     'GravityHuSawicki',
     'GravityMOND',
     'GravityNewton',
@@ -141,7 +138,7 @@ class GravityField(abc.ABC):
         """
         Return the height potential Phi(R, z) - Phi(R, 0), if its
         gravity gives its forces off the plane; by default, of its
-        vertical force (see mass.height_potential).
+        vertical force (see mass.base.height_potential).
 
         Parameters
         ----------

@@ -28,9 +28,7 @@ __all__ = [
     'ContractionBlumenthal86',
     'ContractionCautun20',
     'ContractionGnedin04',
-    'SIDMCore',
-    'contraction_parser',
-    'sidm_core'
+    'contraction_parser'
 ]
 
 

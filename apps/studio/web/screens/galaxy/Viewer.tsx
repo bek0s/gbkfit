@@ -10,7 +10,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useGalaxyRender, type GalaxyRender } from '../../api/queries';
 import { MapPanel } from '../../components/MapPanel';
 import type { Region } from '../../components/MapView';
-import type { Options } from './options';
+import type { Options } from '../../components/schema';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type Quantity = 'light' | 'velocity' | 'dispersion';

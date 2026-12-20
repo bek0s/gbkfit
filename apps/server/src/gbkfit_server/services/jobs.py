@@ -19,9 +19,11 @@ from typing import Any, Literal
 
 import gbkfit.outputs
 import gbkfit.project
-import gbkfit.tasks.prep
+import gbkfit.tasks
 from gbkfit.config import (
-    ConfigError, DataFile, from_config, type_problem, with_files)
+    ConfigError, config_leaves, from_config, option_types, type_problem,
+    with_files)
+from gbkfit.tasks.prep import PreparedFiles
 
 from .errors import Invalid, NotFound
 from .events import Events
@@ -38,23 +40,12 @@ __all__ = [
 
 # The tasks of the jobs: those that make a run, those that continue one
 # (in the folder of their option output_dir), and those of prep, which
-# prepare files of data (their options file_d, file_e and file_m: a
-# path, or a path and an HDU, {file, hdu}; of moment maps, a list of
-# them, one for each map; and file_f, one footprint for all) into the
-# folder of their option output_dir (see gbkfit.tasks.prep)
+# prepare files of data into the folder of their option output_dir
+# (see gbkfit.tasks.prep)
 _MAKE_RUN = ('eval', 'fit')
 _CONTINUE_RUN = ('resume',)
 _PREPARE = ('prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments')
 TASKS = _MAKE_RUN + _CONTINUE_RUN + _PREPARE
-
-# The tasks of prep whose files are lists (one for each map)
-_PREPARE_MAPS = ('prep_pixel_moments',)
-
-# The options of the files that prep prepares: of each map of the tasks
-# of maps (see _PREPARE_MAPS), and their footprint, one for all
-_MAP_FILES = ('file_d', 'file_e', 'file_m')
-_FOOTPRINT = 'file_f'
-_FILES = (*_MAP_FILES, _FOOTPRINT)
 
 # The previews of prep (see Jobs.submit) of a folder kept at most: the
 # older ones are removed as a new one ends
@@ -231,8 +222,8 @@ class Jobs:
         """
         Keep the files of a preview of prep (see submit) into the folder
         of its output_dir, as the files of a job of prep are kept
-        (see Workspace.keep_data), and record how they were prepared;
-        the job is then one of prep like the others, of the files kept.
+        (see Workspace.keep_prepared); the job is then one of prep like
+        the others, of the files kept.
 
         Raises
         ------
@@ -248,17 +239,10 @@ class Jobs:
                 f"there (complete, and not removed)")
         folder = self._prep_folder(job)
         target = self._workspace.path(job.options['output_dir'])
-
-        def keep(output: str | None) -> str | None:
-            return output and self._workspace.keep_data(
-                self._workspace.path(output), target)
         try:
-            job.files = {
-                key: [keep(output) for output in outputs]
-                if isinstance(outputs, list) else keep(outputs)
-                for key, outputs in job.files.items()}
-            self._workspace.record_preparation(
-                job.task, job.options, job.files)
+            job.files = self._workspace.keep_prepared(
+                with_files(job.files, PreparedFiles, self._workspace.path),
+                target)
         except OSError as e:
             raise Invalid(f"cannot keep the prepared files: {e}") from e
         finally:
@@ -326,7 +310,7 @@ class Jobs:
         job.state = 'stopped' if job.id in self._stopping \
             else 'complete' if job.status == 0 else 'failed'
         if job.task in _PREPARE:
-            self._keep_prepared(job, options)
+            self._keep_prepared(job, options, process.result())
         job.ended = _now()
         self._publish(job)
 
@@ -342,21 +326,12 @@ class Jobs:
         ------
         Invalid
             If the configuration is not a setup of a project and the
-            options give no folder, or the folder cannot be made, or a
-            file of prep is not one (see _fits_file).
+            options give no folder, or the folder cannot be made, or an
+            option of prep is not one (see _prep_options).
         """
         options = dict(job.options)
         if job.task in _PREPARE:
-            for key in _FILES:
-                if job.task not in _PREPARE_MAPS or key == _FOOTPRINT:
-                    options[key] = self._fits_file(options.get(key))
-                    continue
-                files = options.get(key)
-                if files is not None and not isinstance(files, list):
-                    raise Invalid(
-                        f"the files of {key} of {job.task} are a list, one "
-                        f"for each map; not {files!r}")
-                options[key] = files and [self._fits_file(f) for f in files]
+            options = self._prep_options(job.task, options)
             # Prep writes into a folder of its own, whose files are
             # kept as it ends; see _keep_prepared
             return options | dict(
@@ -379,88 +354,72 @@ class Jobs:
         return options | dict(
             config=config, output_dir=path, if_exists='overwrite')
 
-    def _fits_file(self, value: Any) -> str | tuple[str, int | str] | None:
+    def _prep_options(
+            self, task: str, options: Mapping[str, Any]
+    ) -> dict[str, Any]:
         """
-        Return a file option of prep (a path relative to the workspace,
-        or a path and where the data are in it; see DataFile) with its
-        absolute path, as prep takes it.
+        Return the options of a task of prep as it takes them, each
+        checked against the annotation of its option (the task fails
+        otherwise only where it uses it): the files of data they name
+        (paths relative to the workspace, or a path and where the data
+        are in it, {file, hdu}; see DataFile) absolute.
 
         Raises
         ------
         Invalid
-            If it is not one, or out of the workspace.
+            If an option is not of its type, or names a file out of the
+            workspace.
         """
-        if value is None:
-            return None
+        types = option_types(gbkfit.tasks.task_function(task))
+        checked = {}
+        for key, value in options.items():
+            # (an option the task does not take is the task's error)
+            type_ = types.get(key)
+            if type_ is not None:
+                value = self._prep_option(key, value, type_)
+            checked[key] = value
+        return checked
+
+    def _prep_option(self, key: str, value: Any, type_: Any) -> Any:
+        """
+        Return an option of prep of an annotation (see _prep_options).
+        """
         try:
-            file = from_config(
-                with_files(value, DataFile, self._workspace.path), DataFile)
-            problem = type_problem(file, DataFile)
+            if any(leaf.kind == 'file'
+                   for leaf in config_leaves(value, type_)):
+                value = from_config(
+                    with_files(value, type_, self._workspace.path), type_)
+            problem = type_problem(value, type_)
         except ConfigError as e:
             problem = str(e)
         if problem:
-            raise Invalid(
-                f"a file of prep is a path, or a path and an HDU ({{file, "
-                f"hdu}}); not {value!r}: {problem}")
-        return file
+            raise Invalid(f"{key}: {problem}")
+        return value
 
-    def _keep_prepared(self, job: Job, options: dict[str, Any]) -> None:
+    def _keep_prepared(
+            self, job: Job, options: dict[str, Any],
+            files: PreparedFiles | None
+    ) -> None:
         """
-        Keep the files that a complete job of prep wrote in a folder of
-        its own (see _prepare: its options) into that of its option
-        output_dir, as imported files are kept
-        (see Workspace.keep_data), as its files, record how they were
-        prepared, and remove its folder; of a preview, its files stay in
-        its folder (see keep), and the older previews of that output_dir
-        go.
+        Keep the files that a complete job of prep wrote (files, as it
+        returned them) in a folder of its own (see _prepare: its
+        options) into that of its option output_dir, as imported files
+        are kept, with the record of how they were prepared
+        (see Workspace.keep_prepared), as its files, and remove its
+        folder; of a preview, its files stay in its folder (see keep),
+        and the older previews of that output_dir go.
         """
         folder = options['output_dir']
         previewed = False
         try:
-            if job.state == 'complete':
-                target = self._workspace.path(job.options['output_dir'])
-
-                def keep(output: str | None) -> str | None:
-                    if output is None:
-                        return None
-                    if job.preview:
-                        return self._workspace.relative(output)
-                    return self._workspace.keep_data(output, target)
-                if job.task in _PREPARE_MAPS:
-                    # Of each map, its files; those of a role, a list;
-                    # the footprint, one for all, after the first
-                    nmaps = len(options['file_d'])
-                    footprint = options.get(_FOOTPRINT)
-                    outputs = [
-                        gbkfit.tasks.prep.output_files(folder, *(
-                            (options[key] or [None] * nmaps)[i]
-                            for key in _MAP_FILES),
-                            file_f=footprint if i == 0 else None)
-                        for i in range(nmaps)]
-                    job.files = {
-                        key: [keep(output[k]) for output in outputs]
-                        for k, key in enumerate(_MAP_FILES)
-                        if any(output[k] is not None for output in outputs)}
-                    if footprint is not None:
-                        job.files[_FOOTPRINT] = keep(outputs[0][3])
-                else:
-                    # Of the errors that the preparation makes: of the
-                    # noise of the data, or of the noise it adds
-                    outputs = gbkfit.tasks.prep.output_files(
-                        folder, *(options[key] for key in _MAP_FILES),
-                        options.get('noise_error', False)
-                        or options.get('add_noise') is not None,
-                        options.get(_FOOTPRINT))
-                    job.files = {
-                        key: keep(output)
-                        for key, output in zip(_FILES, outputs)
-                        if output is not None}
-                if job.preview:
-                    previewed = True
-                    self._prune_previews(job)
-                else:
-                    self._workspace.record_preparation(
-                        job.task, job.options, job.files)
+            if job.state == 'complete' and job.preview:
+                job.files = with_files(
+                    files, PreparedFiles, self._workspace.relative)
+                previewed = True
+                self._prune_previews(job)
+            elif job.state == 'complete':
+                job.files = self._workspace.keep_prepared(
+                    files, self._workspace.path(job.options['output_dir']))
         except (Invalid, OSError) as e:
             job.state = 'failed'
             job.output += f"\ncannot keep the prepared files: {e}"

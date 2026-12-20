@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 from gbkfit.control import StopControl, Stopped
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.fitting import (
     BootstrapBlocks, BootstrapOptions, FitProblem, fitter_parser,
     run_bootstrap)
@@ -268,7 +268,7 @@ def stopped_at_once(copy, item, control):
 # the modules next to it
 _MPI_REVIEW_PROGRAM = '''
 import threading
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.parallel import WorkersMPI
 from test_fitting import mock_objective
 from test_parallel import a_megabyte, echo, failing

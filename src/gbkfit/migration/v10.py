@@ -12,7 +12,9 @@ from typing import Any
 
 from ruamel.yaml.comments import CommentedMap
 
-from .rules import Change, PiecesView, Rule, ViewedPiece, insert_first, items
+from .rules import (
+    Change, PiecesView, Rule, ViewedPiece, insert_after, insert_first,
+    items)
 
 
 __all__ = [
@@ -132,26 +134,6 @@ def _one_or_by_name(
     return _by_name(values, names), True, changes
 
 
-def _insert_after(
-        mapping: MutableMapping[str, Any],
-        after: str,
-        key: str,
-        value: Any
-) -> None:
-    """
-    Set a key of a dictionary in place, after another key (at the end if
-    the other is not in it).
-    """
-    keys = list(mapping)
-    position = keys.index(after) + 1 if after in keys else len(keys)
-    if isinstance(mapping, CommentedMap):
-        mapping.insert(position, key, value)
-        return
-    pairs = list(mapping.items())
-    pairs.insert(position, (key, value))
-    mapping.clear()
-    mapping.update(pairs)
-
 
 class ObservationLikelihoods(Rule):
     """
@@ -209,7 +191,7 @@ class ObservationLikelihoods(Rule):
                 config, list(fitted), 'likelihood', ['likelihoods'])
             section = _by_name(given, names)
             message = "the likelihoods of the observations, by name"
-        _insert_after(config, 'observations', 'likelihoods', section)
+        insert_after(config, 'observations', 'likelihoods', section)
         return changes + named + [Change(['likelihoods'], message)]
 
 
@@ -317,7 +299,7 @@ class MockLikelihood(Rule):
             names, named = _names(
                 config, list(per), 'likelihood', ['likelihoods'])
             section = _by_name(given, names)
-        _insert_after(config, 'observations', 'likelihoods', section)
+        insert_after(config, 'observations', 'likelihoods', section)
         return named + [Change(path, (
             "-> section likelihoods (of the fits of the mock data, which "
             "the setup prepares)"))]

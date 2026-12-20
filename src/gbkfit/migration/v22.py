@@ -10,8 +10,7 @@ from typing import Any
 
 from ruamel.yaml.comments import CommentedSeq
 
-from .rules import Change, PiecesView, Rule, items
-from .v10 import _insert_after
+from .rules import Change, PiecesView, Rule, insert_after, items
 
 
 __all__ = [
@@ -101,7 +100,7 @@ def _rewrite_setup(config: MutableMapping[str, Any]) -> list[Change]:
         return changes
     section = CommentedSeq(seen)
     section.fa.set_flow_style()
-    _insert_after(config, 'observations', 'seen', section)
+    insert_after(config, 'observations', 'seen', section)
     return changes + [Change(['seen'], (
         "what each observation sees of the galaxies, in their order, from "
         "their options galaxies and components"))]

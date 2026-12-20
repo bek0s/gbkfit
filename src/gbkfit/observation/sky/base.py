@@ -29,14 +29,11 @@ from gbkfit.model import (
     Additive, DataUnit, Orbits, Reference, Tracer, View,
     tracer_parser)
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamVectorDesc
-from .._scene import SeenScenes, check_scene, make_scenes
-from ..depth import Depth
 from ..noise import Noise, noise_parser
 from ..observation import (
     DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data,
     observation_parser)
 from ..plan import FluxScale, Linearity, ObservationPlan
-from ..weights import Weights, weights_geometry
 from ._checks import (
     check_beams, check_convention, check_flux_scale, check_offsets,
     check_psf_sampling, has_correlated_noise, light_unit)
@@ -46,6 +43,9 @@ from ._flux_scale import FluxScaledPlan
 from ._options import (
     GRID_OPTIONS, config_value, dump_grid, in_files,
     without_options_from_data)
+from ._scene import SeenScenes, check_scene, make_scenes
+from .depth import Depth
+from .weights import Weights, weights_geometry
 
 
 if TYPE_CHECKING:

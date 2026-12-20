@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { components } from '../api/schema';
 import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
-import { isObject, titleOf, type Defs } from '../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../components/schema';
 import { Button } from '../components/ui/basics';
 import { projectName } from '../shell/ProjectMenu';
 import { ScreenHead } from '../shell/ScreenHead';
@@ -418,8 +418,8 @@ function Runs() {
   return (
     <Panel title="Runs" note="of the fits of the project">
       {runs.length === 0 ? <p className="note">No run yet.</p> : runs.slice(0, 6).map((run) => (
-        <div key={run} className="home-line">
-          <b className="mono">{run.split('/').slice(-2).join('/')}</b>
+        <div key={run.path} className="home-line">
+          <b className="mono">{run.setup}/{run.number}</b>
         </div>
       ))}
     </Panel>

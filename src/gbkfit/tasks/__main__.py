@@ -2,15 +2,17 @@
 Run a task of GBKFIT in a process of its own, for the programs that
 start tasks (e.g. a server that runs jobs):
 
-    python -m gbkfit.tasks [--lenient] [--verbose] TASK [OPTIONS]
+    python -m gbkfit.tasks [--lenient] [--verbose] [--result FILE] TASK
+        [OPTIONS]
 
 TASK is the name of a task function: eval, fit, resume, bootstrap, plot,
 migrate, project_create, or one of prep_* (see gbkfit.tasks.prep).
 OPTIONS are its arguments by name, as a JSON object. The log goes to
-stderr (and to the run of the task). An error in a configuration or in
-the options, or of files and folders, is reported without a traceback
-(with one if --verbose), with exit status 1; an invalid command line
-exits with status 2.
+stderr (and to the run of the task). With --result, what the task
+returns (e.g. the files that prep wrote) is written to FILE as JSON.
+An error in a configuration or in the options, or of files and
+folders, is reported without a traceback (with one if --verbose), with
+exit status 1; an invalid command line exits with status 2.
 """
 
 import argparse
@@ -47,6 +49,9 @@ def _make_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--verbose', action='store_true', help="enable verbose logging")
     parser.add_argument(
+        '--result', metavar='FILE',
+        help="write what the task returns to FILE, as JSON")
+    parser.add_argument(
         'task', choices=TASKS, metavar='TASK',
         help=f"the task: {', '.join(TASKS)}")
     parser.add_argument(
@@ -57,15 +62,18 @@ def _make_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     """
-    Run a task: parse the command line, and run the task with its
-    options.
+    Run a task: parse the command line, run the task with its options,
+    and write what it returns, if asked.
     """
     parser = _make_parser()
     args = parser.parse_args()
     log_to_console(logging.DEBUG if args.verbose else logging.INFO)
     _log.debug(f"running task {args.task} with options {args.options}")
     with exit_on_user_errors(args.verbose):
-        run(args.task, args.options, args.lenient)
+        result = run(args.task, args.options, args.lenient)
+        if args.result is not None:
+            with open(args.result, 'w', encoding='utf-8') as f:
+                json.dump(result, f)
 
 
 if __name__ == '__main__':

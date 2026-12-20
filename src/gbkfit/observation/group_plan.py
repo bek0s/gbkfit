@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, Self
 from gbkfit.config import config_path
 from gbkfit.constants import G
 from gbkfit.dataset import Dataset
-from gbkfit.driver import DeviceArray, Driver
-from gbkfit.driver.drivers import DriverHost
+from gbkfit.driver import DeviceArray, Driver, DriverHost
 from gbkfit.model import (
     Extras, GalaxyFunctions, GalaxyState, Reference, SceneState)
 from gbkfit.params import (

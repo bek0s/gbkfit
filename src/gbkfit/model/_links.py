@@ -17,9 +17,9 @@ from .components import check_line_units_agree, mass_ratio_unit
 from .components.base import Component, ComponentLinks, Followable
 from .distance import Distance
 from .gravity import Gravity, GravityNewton
-from .mass import (
-    ComponentDensity, DiskDensity, FollowedDensity, MassComponent, MassModel,
-    SpheroidDensity, mass_component_parser)
+from .mass import MassComponent, MassModel, mass_component_parser
+from .mass.base import (
+    ComponentDensity, DiskDensity, FollowedDensity, SpheroidDensity)
 
 
 @dataclasses.dataclass(frozen=True)

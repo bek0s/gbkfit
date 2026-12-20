@@ -14,7 +14,7 @@
 import { useState, type ReactNode } from 'react';
 import { usePieces, useRunProductTexts, useRunCurves, useRuns, useSetupDescriptions, useSetupsObserved } from '../../api/queries';
 import { duration, significant } from '../../components/format';
-import { CurvePlot, type Curve } from '../galaxy/Curves';
+import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { unitOf, withBands, type FitResult, type RunCurves } from '../fit/Results';

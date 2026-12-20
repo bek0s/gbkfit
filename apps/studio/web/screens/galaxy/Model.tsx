@@ -15,22 +15,22 @@
 // and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { asList, choicesOf, isObject, resolve, SchemaField, SchemaForm, withinBounds, type Defs, type Schema } from '../../components/SchemaForm';
+import { asList, asOneOrList, choicesOf, freshName, getAt, isObject, memberOf, optionTitle, propertiesOf, requiredOf, restOf, retyped, setAt, startOf, startsWith, titled, typesOf, withinBounds, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
+import { componentName, componentsOf, itemText, lineList, lineName, ringRadii, roundStep } from './options';
+import { useRemembered } from '../../components/remember';
+import { ownedBy, settingOf, type Param } from '../../components/params';
+import { SchemaForm } from '../../components/SchemaForm';
+import { NamePicker, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
+import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
-import { useRemembered } from '../../shell/remember';
 import type { EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
 import { freeCount, ParamLine, paramText, type NumbersContext } from './Numbers';
-import { asOneOrList, componentName, componentsOf, freshName, getAt, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
-import { unitText } from '../../components/units';
-import { ownedBy, settingOf, type Param } from './params';
-import { memberOf, propertiesOf, restOf, retyped, startOf, titled, typesOf, type TypeChoice } from './schema';
-import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, optionTitle, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;
@@ -47,6 +47,10 @@ interface Ctx extends NumbersContext {
   // it), one at a time; what opens a row, or closes it if it is open
   row: string | null;
   onRow: (name: string) => void;
+  // The context of the rows of options (see OptionRows): the names of
+  // the components and of the parts of the mass, which options name, and
+  // 'auto' of a number left at none; null until the schema is read
+  rows: RowsContext | null;
 }
 
 // The items of the pieces that are open, by the key of their owner (a
@@ -160,6 +164,8 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
     keep,
     row,
     onRow: (name) => setRow((r) => (r === name ? null : name)),
+    // (the options of a galaxy name no blocks of the project)
+    rows: draft.defs ? { defs: draft.defs, project, blocks: {}, parts: namesOf(options), none: 'auto' } : null,
   };
   // (Escape selects none)
   useEffect(() => {
@@ -885,7 +891,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   // (the nodes of a spheroid: a setting, not a part, which its profile
   // and its traits take; the library says when nothing takes them)
   if (!nodesPart && settings.includes('rnodes')) {
-    groups.geometry.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(defs, 'component', component.type, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
+    groups.geometry.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(propertiesOf(memberOf(defs, 'component', component.type)).rnodes, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
   }
   if (motion.length > 0 || motionOptions.length > 0 || motionParts.length > 0) {
     // (its parts, e.g. the kinematics of a point, each with its
@@ -1019,7 +1025,7 @@ function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: 
   const path = [...base, option];
   const value = component[option];
   const given = value !== undefined && value !== null;
-  const required = !!defs && propertiesOf(memberOf(defs, 'component', component.type), defs).required.includes(option);
+  const required = requiredOf(memberOf(defs, 'component', component.type)).includes(option);
   const unset = 'at 0 and its largest radius';
   // (added: to the largest radius of the component, in a few)
   const start = () => {
@@ -1203,138 +1209,9 @@ function propertiesOfType(defs: Defs | undefined, type: unknown, family = 'compo
 // under its title, a note given. An option set to its default is left out
 // of the configuration.
 function OptionLine({ ctx, owner, family = 'component', base, option, note }: { ctx: Ctx; owner: Options; family?: string; base: Path; option: string; note?: ReactNode }) {
+  if (!ctx.rows) return null;
   const node = propertiesOfType(ctx.defs, owner.type, family)[option] ?? {};
-  return <OptionRow node={node} option={option} path={[...base, option]} value={owner[option]} note={note} names={namesOf(ctx.options)} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
-}
-
-// An option as a row (see OptionLine), of its node of the schema, its path
-// (the home of its problems) and its value, the names of the galaxy that it
-// can give (see namesOf), and what sets it (undefined: left out, at its
-// default)
-function OptionRow({ node, option, path, value, note, names, onChange }: { node: Schema; option: string; path: Path; value: unknown; note?: ReactNode; names?: Names; onChange: (value: unknown) => void }) {
-  const title = typeof node.title === 'string' ? node.title : option;
-  const fallback = node.default;
-  const setOption = (next: unknown) => onChange(next === fallback ? undefined : next);
-  const choices = choicesOf(node);
-  const named = typeof node.references === 'string' ? names?.[node.references] : undefined;
-  let box: ReactNode;
-  let unit = '';
-  if (named) {
-    box = <NamePicker label={title} node={node} names={named} value={value} onChange={onChange} />;
-  } else if (node.type === 'boolean') {
-    const on = (value ?? fallback) === true;
-    box = (
-      <ChoiceBox
-        label={title}
-        text={on ? 'on' : 'off'}
-        entries={[
-          { label: 'Off', current: !on, onClick: () => setOption(false) },
-          { label: 'On', current: on, onClick: () => setOption(true) },
-        ]}
-      />
-    );
-  } else if (choices) {
-    const current = String(value ?? fallback ?? '');
-    box = <ChoiceBox label={title} text={choices.find((c) => String(c.value) === current)?.title ?? current} entries={choices.map((c) => ({ label: c.title, current: String(c.value) === current, onClick: () => setOption(c.value) }))} />;
-  } else if (isText(node)) {
-    const nullable = ((node.anyOf as Schema[] | undefined) ?? [node]).some((b) => b.type === 'null');
-    box = <TextBox value={typeof value === 'string' ? value : ''} placeholder={nullable ? 'none' : typeof fallback === 'string' ? fallback : undefined} label={title} onChange={(text) => onChange(text)} />;
-  } else {
-    // (a number: in its unit, within its bounds, a whole one if it must
-    // be; emptied, none or its default)
-    const branches = (node.anyOf as Schema[] | undefined) ?? [node];
-    const nullable = branches.some((b) => b.type === 'null');
-    const number = branches.find((b) => b.type !== 'null') ?? node;
-    const whole = (n: number) => (number.type === 'integer' ? Math.round(n) : n);
-    const given = node.unit ?? number.unit;
-    unit = unitText(typeof given === 'string' ? given : null);
-    box = (
-      <NumberInput
-        value={typeof value === 'number' ? value : undefined}
-        label={title}
-        placeholder={nullable ? 'auto' : typeof fallback === 'number' ? String(fallback) : undefined}
-        valid={(n) => withinBounds(whole(n), [number])}
-        onChange={(n) => setOption(whole(n))}
-        onClear={nullable || fallback !== undefined ? () => setOption(undefined) : undefined}
-      />
-    );
-  }
-  return (
-    <ProblemField path={path} label={title}>
-      <Row title={title} titleProps={{ title: about(node.description, option) }} sub={note} box={box} unit={unit} />
-    </ProblemField>
-  );
-}
-
-// Whether an option fits in the box of a row (see OptionLine): a yes or
-// no, a choice of a few, a number, or a short text (e.g. a name; or none)
-function inBox(defs: Defs | undefined, node: Schema): boolean {
-  const resolved = defs ? resolve(node, defs) : node;
-  if (resolved.type === 'boolean' || choicesOf(resolved) || isText(resolved) || typeof node.references === 'string') return true;
-  const branches = ((resolved.anyOf as Schema[] | undefined) ?? [resolved]).filter((b) => b.type !== 'null');
-  return branches.length > 0 && branches.every((b) => b.type === 'number' || b.type === 'integer');
-}
-
-// Whether an option is a plain text (or none): of no format (e.g. not a
-// unit, a file or an expression), which a box holds
-function isText(node: Schema): boolean {
-  const branches = ((node.anyOf as Schema[] | undefined) ?? [node]).filter((b) => b.type !== 'null');
-  return branches.length > 0 && branches.every((b) => b.type === 'string' && b.format === undefined && b.enum === undefined);
-}
-
-// The box of a plain text option (see isText): set as it is entered or
-// left; emptied, left out (none, or its default)
-function TextBox({ value, placeholder, label, onChange }: { value: string; placeholder?: string; label: string; onChange: (text: string | undefined) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    if (text === null) return;
-    const next = text.trim();
-    setText(null);
-    if (next !== value) onChange(next || undefined);
-  };
-  return (
-    <span className="gm-text-box">
-      <TextField value={text ?? value} placeholder={placeholder} label={label} mono onChange={setText} onBlur={commit} onKeyDown={(event) => event.key === 'Enter' && commit()} />
-    </span>
-  );
-}
-
-// An option that does not fit in the box of a row (e.g. a formula, a list
-// of numbers, options of their own), a row of its own (the home of its
-// problems, at its path): its title, and its field across the row under
-// it, in its unit
-function WideOptionRow({ defs, project, node, option, path, value, onChange }: { defs: Defs; project: string; node: Schema; option: string; path: Path; value: unknown; onChange: (value: unknown) => void }) {
-  const resolved = resolve(node, defs);
-  const title = typeof node.title === 'string' ? node.title : typeof resolved.title === 'string' ? resolved.title : option;
-  const given = node.unit ?? resolved.unit;
-  return (
-    <ProblemField path={path} label={title}>
-      <Row title={title} titleProps={{ title: about(node.description ?? resolved.description, option) }} wide>
-        <div className="sh-under">
-          <SchemaField defs={defs} node={node} project={project} value={value} onChange={onChange} />
-          {typeof given === 'string' && <span className="sh-unit">{unitText(given)}</span>}
-        </div>
-      </Row>
-    </ProblemField>
-  );
-}
-
-// The options of an item (e.g. the formula of an anisotropy, the largest
-// height of a height profile, the R_V of an extinction law), a row each:
-// in its box if it fits (see inBox), else across the row; of the options
-// of its type (properties), its path, its values (item), and what sets one
-function OptionRows({ ctx, properties, keys, path, item, onChange }: { ctx: Ctx; properties: Record<string, Schema>; keys: string[]; path: Path; item: Options; onChange: (option: string, value: unknown) => void }) {
-  const { defs, project } = ctx;
-  if (!defs) return null;
-  return keys
-    .filter((key) => key in properties)
-    .map((key) =>
-      inBox(defs, properties[key]) ? (
-        <OptionRow key={key} node={properties[key]} option={key} path={[...path, key]} value={item[key]} names={namesOf(ctx.options)} onChange={(next) => onChange(key, next)} />
-      ) : (
-        <WideOptionRow key={key} defs={defs} project={project} node={properties[key]} option={key} path={[...path, key]} value={item[key]} onChange={(next) => onChange(key, next)} />
-      ),
-    );
+  return <OptionRow ctx={ctx.rows} name={option} node={node} value={owner[option]} path={[...base, option]} sub={note} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
 }
 
 // The options of a member of a family that its rows show (see
@@ -1371,7 +1248,7 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
     );
     if (item && part.def && defs?.[part.def]) {
       const node = defs[part.def];
-      rows = <OptionRows ctx={ctx} properties={(node.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, node, new Set())} path={path} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
+      rows = ctx.rows && <OptionRows ctx={ctx.rows} node={node} keys={optionsOf(defs, node, new Set())} path={path} value={item} onChange={(next) => set(path, next, { moved: inPlace })} />;
     }
   } else {
     const family = part.family;
@@ -1387,7 +1264,7 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
     );
     const member = memberOf(defs, family, item?.type);
     if (item) {
-      rows = <OptionRows ctx={ctx} properties={(member?.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, member, new Set(['type']))} path={path} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
+      rows = ctx.rows && member && <OptionRows ctx={ctx.rows} node={member} keys={optionsOf(defs, member, new Set(['type']))} path={path} value={item} onChange={(next) => set(path, next, { moved: inPlace })} />;
     }
   }
   return (
@@ -1423,45 +1300,11 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
 // The names of a galaxy that its options can give, by what they name (see
 // referencesOf): of its components (those named), and of the parts of its
 // mass
-type Names = Partial<Record<string, string[]>>;
+type Names = Record<string, string[]>;
 
 function namesOf(options: Options): Names {
   const named = (items: unknown) => asList(items).map((item) => item.name).filter((name): name is string => typeof name === 'string' && name !== '');
   return { components: named(options.components), mass: named(options.mass) };
-}
-
-// An option that gives names of the galaxy (see namesOf), one or several
-// as its schema takes them: a menu of those it can give, each chosen (of
-// one) or in or out (of several); what none is, if it can be none (e.g.
-// "The disks that follow it", by default); a name given that the galaxy
-// has not is kept (in the menu, as missing). One name of an option that
-// takes one or a list is given alone.
-function NamePicker({ label, node, names, value, none = 'None', onChange }: { label: string; node: Schema; names: string[]; value: unknown; none?: string; onChange: (value: unknown) => void }) {
-  const branches = (node.anyOf as Schema[] | undefined) ?? [node];
-  const one = branches.some((b) => b.type === 'string');
-  const many = branches.some((b) => b.type === 'array');
-  const chosen = typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
-  const set = (next: string[]) => onChange(next.length === 0 ? undefined : one && next.length === 1 ? next[0] : next);
-  const shown = (name: string) => (names.includes(name) ? name : `${name} (missing)`);
-  const text = chosen.length > 0 ? chosen.join(', ') : one && !many && node.default === undefined ? 'none' : none;
-  return (
-    <ChoiceBox
-      label={label}
-      width={260}
-      text={<span data-default={chosen.length === 0 || undefined}>{text}</span>}
-      title={text}
-      entries={[
-        // (none, if it can be: an option of one name required cannot)
-        ...(many || node.default !== undefined ? [{ label: none, current: chosen.length === 0, onClick: () => set([]) }] : []),
-        ...[...names, ...chosen.filter((name) => !names.includes(name))].map((name) => ({
-          label: shown(name),
-          current: chosen.includes(name),
-          onClick: () => set(many ? (chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]) : [name]),
-        })),
-        ...(names.length === 0 && chosen.length === 0 ? [{ label: 'The galaxy has none to name', onClick: () => {}, disabled: true }] : []),
-      ]}
-    />
-  );
 }
 
 // A list of traits (e.g. the velocity of a disk), an item under its title
@@ -1661,7 +1504,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
           }
         />
       )}
-      <OptionRows ctx={ctx} properties={properties} keys={optionsOf(defs, member, without)} path={path} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />
+      {ctx.rows && <OptionRows ctx={ctx.rows} node={{ properties }} keys={optionsOf(defs, member, without)} path={path} value={item} onChange={(next) => set(path, next, { moved: inPlace })} />}
       <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
     </>
   );
@@ -1713,7 +1556,7 @@ function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: Pa
           />
         }
       />
-      {item && <OptionRows ctx={ctx} properties={heightProperties(member)} keys={optionsOf(defs, member, new Set(['type']))} path={path} item={item} onChange={(key, next) => set(next === undefined ? omit(item, key) : { ...item, [key]: next })} />}
+      {item && ctx.rows && <OptionRows ctx={ctx.rows} node={{ properties: heightProperties(member) }} keys={optionsOf(defs, member, new Set(['type']))} path={path} value={item} onChange={set} />}
       {item && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} limit={typeof item.zmax === 'number' ? item.zmax : undefined} />}
     </>
   );
@@ -1779,8 +1622,9 @@ function MassPiece({
   // (its options, each where it goes: the components it follows; its parts
   // of a type, e.g. the profile of a halo, a row each as a single setting
   // of a component; the others with its options)
-  const properties = defs ? propertiesOf(memberOf(defs, 'mass_component', item.type), defs) : { properties: {} as Record<string, Schema>, required: [] as string[] };
-  const keys = Object.keys(properties.properties).filter((key) => !HEAD_OPTIONS.has(key) && !follows.includes(key));
+  const member = memberOf(defs, 'mass_component', item.type);
+  const properties = propertiesOf(member);
+  const keys = Object.keys(properties).filter((key) => !HEAD_OPTIONS.has(key) && !follows.includes(key));
   const familyOf = (key: string) => familyOfOption(defs, 'mass_component', item.type, key);
   const typed = keys.filter((key) => {
     const family = familyOf(key);
@@ -1791,12 +1635,12 @@ function MassPiece({
   const owned = ownedBy(params, path).filter((p) => !typed.some((key) => startsWith(p.owner, [...path, key])));
   const partOf = (key: string): PartInfo => ({
     option: key,
-    title: typeof properties.properties[key].title === 'string' ? properties.properties[key].title : key,
-    description: typeof properties.properties[key].description === 'string' ? properties.properties[key].description : undefined,
+    title: typeof properties[key].title === 'string' ? properties[key].title : key,
+    description: typeof properties[key].description === 'string' ? properties[key].description : undefined,
     family: familyOf(key),
     def: null,
     many: false,
-    optional: !properties.required.includes(key),
+    optional: !requiredOf(member).includes(key),
     nullable: false,
     types: null,
     directions: null,
@@ -2178,13 +2022,15 @@ function LinesLine({ lines: value, onChange }: { lines: unknown; onChange: (line
   );
 }
 
-function numberOr(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
+// Whether an option is a plain text (or none): of no format (e.g. not a
+// unit, a file or an expression), which a box holds
+function isText(node: Schema): boolean {
+  const branches = ((node.anyOf as Schema[] | undefined) ?? [node]).filter((b) => b.type !== 'null');
+  return branches.length > 0 && branches.every((b) => b.type === 'string' && b.format === undefined && b.enum === undefined);
 }
 
-function omit(options: Options, key: string): Options {
-  const { [key]: _, ...rest } = options;
-  return rest;
+function numberOr(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
 }
 
 function omitKeys(options: Options, keys: Set<string>): Options {

@@ -18,7 +18,7 @@ import scipy.interpolate
 
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
-from ...gravity import GravityField
+from ...gravity.gravities import GravityField
 from ._jeans import JeansMotion, JeansTables, split_rotation
 from ._jeans_sph import linear_in_log
 from ._light import SpheroidLight

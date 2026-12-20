@@ -10,6 +10,12 @@ export type Job = components['schemas']['JobInfo'];
 export type ArrayInfo = components['schemas']['ArrayInfo'];
 export type ArrayProblem = components['schemas']['ArrayProblem'];
 export type CatalogueLine = components['schemas']['CatalogueLine'];
+// A parameter of a piece (see the server's ParamInfo), of a lens and of
+// a setup, and its valid range
+export type ParamInfo = components['schemas']['ParamInfo'];
+export type LensParamInfo = components['schemas']['LensParamInfo'];
+export type SetupParamInfo = components['schemas']['SetupParamInfo'];
+export type RangeInfo = components['schemas']['RangeInfo'];
 
 const TOKEN_KEY = 'gbkfit-token';
 let token = '';

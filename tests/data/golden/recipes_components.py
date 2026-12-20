@@ -381,7 +381,7 @@ def _write_image(folder: pathlib.Path) -> None:
     GBKFIT makes it: 40 x 40 pixels of 0.4 arcsec at _SKY, of the
     geometry of the disk of the case.
     """
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.model import galaxy_parser
     from gbkfit.observation import ObservationGroup, observation_parser
     from gbkfit.io import write_data

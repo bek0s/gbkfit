@@ -508,7 +508,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -520,11 +520,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -536,7 +536,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -569,6 +569,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -883,7 +899,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -895,11 +911,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -911,7 +927,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -944,6 +960,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -1104,7 +1136,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -1116,11 +1148,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -1132,7 +1164,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -1165,6 +1197,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -1273,7 +1321,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -1285,11 +1333,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -1301,7 +1349,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -1334,6 +1382,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -1570,7 +1634,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -1582,11 +1646,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -1598,7 +1662,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -1631,6 +1695,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -2199,7 +2279,7 @@
     "/api/v1/views/galaxy-cube": {
       "post": {
         "summary": "View Galaxy Cube",
-        "description": "Render the cube of a galaxy (see Renders.cube), of its components\nthat emit lines, and keep it for the views of cubes (channel,\nspectrum and moments) at the path returned. The render is cancelled\nif the client goes away (see RenderPool).",
+        "description": "Render the cube of a galaxy (see Renders.cube), of its components\nthat emit lines, and keep it for the views of cubes (channel,\nspectrum and moments) at the path returned; with where the galaxy\nis for it and its rotation along its major axis. The render is\ncancelled if the client goes away (see RenderPool).",
         "operationId": "view_galaxy_cube_api_v1_views_galaxy_cube_post",
         "requestBody": {
           "content": {
@@ -2507,11 +2587,11 @@
         }
       }
     },
-    "/api/v1/lines": {
+    "/api/v1/piece-folders": {
       "get": {
-        "summary": "Catalogue Lines",
-        "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of (in vacuum or in air, as its type says).",
-        "operationId": "catalogue_lines_api_v1_lines_get",
+        "summary": "Piece Folders",
+        "description": "Return the folders of the pieces and setups of projects, each with\nthe family of its pieces in the schema, if any (see the route\n/schema).",
+        "operationId": "piece_folders_api_v1_piece_folders_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2519,10 +2599,93 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/CatalogueLine"
+                    "$ref": "#/components/schemas/PieceFolder"
                   },
                   "type": "array",
+                  "title": "Response Piece Folders Api V1 Piece Folders Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lines": {
+      "get": {
+        "summary": "Catalogue Lines",
+        "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of; if given, with their rests in the unit of such an\naxis and the medium of its wavelengths (vacuum by default), and\ntheir velocities from a rest of it (near, e.g. '6562.8 Angstrom',\nin that medium; see CatalogueLine).\n\nRaises\n------\nInvalid\n    If the unit is not one of wavelengths or frequencies, or near is\n    not a rest of them (see gbkfit's make_rest).",
+        "operationId": "catalogue_lines_api_v1_lines_get",
+        "parameters": [
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit"
+            }
+          },
+          {
+            "name": "medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Medium"
+            }
+          },
+          {
+            "name": "near",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Near"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogueLine"
+                  },
                   "title": "Response Catalogue Lines Api V1 Lines Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3081,7 +3244,7 @@
     "/api/v1/preparations/{path}": {
       "get": {
         "summary": "Preparation",
-        "description": "Return how a file of data was prepared by a job of prep\n(see PreparationInfo); null if it was not (e.g. a file imported as\nit is).",
+        "description": "Return how a file of data was prepared (see PreparationInfo); null\nif it has no record of it (e.g. a file imported as it is).",
         "operationId": "preparation_api_v1_preparations__path__get",
         "parameters": [
           {
@@ -3525,6 +3688,37 @@
               }
             ],
             "title": "Rest"
+          },
+          "spectral_quantity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "wavelength",
+                  "frequency",
+                  "velocity"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral Quantity"
+          },
+          "spectral_medium": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vacuum",
+                  "air"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral Medium"
           }
         },
         "type": "object",
@@ -3542,7 +3736,7 @@
           "problems"
         ],
         "title": "ArrayInfo",
-        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the\nrest of its spectral axis (e.g. '6562.8 Angstrom': its header's,\nRESTWAV or RESTFRQ, or that given; none if none, or while the axis\ncannot be read)."
+        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the\nrest of its spectral axis (e.g. '6562.8 Angstrom': its header's,\nRESTWAV or RESTFRQ, or that given; none if none, or while the axis\ncannot be read), and what the values of its spectral axis are, as\nGBKFIT reads them, and the medium of its wavelengths (see gbkfit's\nspectral_quantity; none without one)."
       },
       "ArrayProblem": {
         "properties": {
@@ -3592,7 +3786,7 @@
             "type": "string",
             "title": "Rest"
           },
-          "wavelength": {
+          "value": {
             "anyOf": [
               {
                 "type": "number"
@@ -3601,9 +3795,9 @@
                 "type": "null"
               }
             ],
-            "title": "Wavelength"
+            "title": "Value"
           },
-          "air": {
+          "velocity": {
             "anyOf": [
               {
                 "type": "number"
@@ -3612,30 +3806,16 @@
                 "type": "null"
               }
             ],
-            "title": "Air"
-          },
-          "frequency": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frequency"
+            "title": "Velocity"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "rest",
-          "wavelength",
-          "air",
-          "frequency"
+          "rest"
         ],
         "title": "CatalogueLine",
-        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and\nas a number: its rest wavelength in vacuum (m) and in air (m; above\n2000 Angstrom, where air wavelengths are used), or its rest\nfrequency (Hz), as the catalogue gives it."
+        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);\nand if asked (see the route /lines), its rest in the unit of a\nspectral axis, its wavelength in the medium of the axis (none of a\nrest of the other kind, or in air below 2000 Angstrom), and its\nvelocity from a rest (km/s, of the convention of that rest: optical\nof a wavelength, radio of a frequency)."
       },
       "ChannelsInfo": {
         "properties": {
@@ -3813,18 +3993,18 @@
             "type": "number",
             "title": "Step"
           },
-          "convention": {
-            "type": "string",
-            "enum": [
-              "optical",
-              "radio",
-              "relativistic"
-            ],
-            "title": "Convention"
+          "placement": {
+            "$ref": "#/components/schemas/PlacementInfo"
           },
-          "shift": {
-            "type": "number",
-            "title": "Shift"
+          "rotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RotationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3833,11 +4013,10 @@
           "shape",
           "unit",
           "step",
-          "convention",
-          "shift"
+          "placement"
         ],
         "title": "CubeRenderInfo",
-        "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), and how the velocities of the galaxy land on its channels\n(see CubeAxis): the convention of their velocities ('optical',\n'radio' or 'relativistic') and the 1 + z of its lines (shift)."
+        "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), where the galaxy is for it, and its rotation along its\nmajor axis (null if it has none), as of a setup's observation (see\nObservedInfo)."
       },
       "DataErrorsInfo": {
         "properties": {
@@ -4427,8 +4606,7 @@
         "properties": {
           "parameters": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/ParamInfo"
             },
             "type": "array",
             "title": "Parameters"
@@ -4464,7 +4642,7 @@
           "kpc_per_arcsec"
         ],
         "title": "GalaxyInfo",
-        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nowner}, in its order), its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), and the\nlength (kpc) of an arcsec at it, if its distance has no parameters\n(e.g. from its redshift; in the default cosmology)."
+        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters, in its order, its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), and the\nlength (kpc) of an arcsec at it, if its distance has no parameters\n(e.g. from its redshift; in the default cosmology)."
       },
       "GalaxyRenderRequest": {
         "properties": {
@@ -4934,8 +5112,7 @@
         "properties": {
           "parameters": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/LensParamInfo"
             },
             "type": "array",
             "title": "Parameters"
@@ -4954,7 +5131,110 @@
           "problems"
         ],
         "title": "LensInfo",
-        "description": "A lens as the library describes it (see Lenses.describe): its\nparameters, by the names of the lens (as those of GalaxyInfo; their\nowner, their piece: ['pieces', i]), and its problems."
+        "description": "A lens as the library describes it (see Lenses.describe): its\nparameters, by the names of the lens (their owner, their piece:\n['pieces', i]), and its problems."
+      },
+      "LensParamInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeInfo"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owner"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "desc",
+          "size",
+          "default",
+          "unit",
+          "range",
+          "period",
+          "owner",
+          "key"
+        ],
+        "title": "LensParamInfo",
+        "description": "A parameter of a lens (see ParamInfo), with its name in its piece\n(key, e.g. theta_e of main_theta_e)."
       },
       "LensRequest": {
         "properties": {
@@ -5147,6 +5427,15 @@
         ],
         "title": "LensViewRequest",
         "description": "A lens to view (see Lenses.view): as LensRequest, with the\nproperties of its parameters (by the names of the lens), the number\nof points across the field, its half-width and its centre (x and y;\narcsec; by default, fitted to the lens), and the pieces hidden in it\n(by index)."
+      },
+      "Medium": {
+        "type": "string",
+        "enum": [
+          "vacuum",
+          "air"
+        ],
+        "title": "Medium",
+        "description": "The media of the wavelengths of spectral axes."
       },
       "MeritsInfo": {
         "properties": {
@@ -5568,6 +5857,104 @@
         "title": "PSFViewInfo",
         "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
       },
+      "ParamInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeInfo"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owner"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "desc",
+          "size",
+          "default",
+          "unit",
+          "range",
+          "period",
+          "owner"
+        ],
+        "title": "ParamInfo",
+        "description": "A parameter of a piece (see gbkfit's ParamDesc): its name, its title\nand description, its number of elements, default, unit, valid range\nand period, and the option of the piece that makes it, as a path\n(e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners)."
+      },
       "PartInfo": {
         "properties": {
           "problems": {
@@ -5644,6 +6031,31 @@
         ],
         "title": "PieceContent",
         "description": "The content of a piece (its options; e.g. those of a dataset)."
+      },
+      "PieceFolder": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PieceFolder",
+        "description": "A folder of the pieces (or the setups) of projects (see\ngbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of\nits pieces in the schema, if they are members of one (e.g. 'psf')."
       },
       "PieceLink": {
         "properties": {
@@ -5883,7 +6295,7 @@
           "time"
         ],
         "title": "PreparationInfo",
-        "description": "How a file of data was prepared by a job of prep: the task, its\noptions (their files: a path, or {file, hdu}; of moment maps,\nlists), the files it prepared (by the options of their files, as\nthose of a job), with their paths relative to the workspace, and\nwhen (ISO 8601, UTC)."
+        "description": "How a file of data was prepared, by a job of prep or the command\nline (see gbkfit.tasks.prep.Preparation): the task, its options\n(their files: a path, or {file, hdu}; of moment maps, lists), the\nfiles it prepared (by the options of their files, as those of a\njob), with their paths relative to the workspace, and when\n(ISO 8601, UTC)."
       },
       "Problem": {
         "properties": {
@@ -6034,7 +6446,7 @@
           },
           "runs": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ProjectRun"
             },
             "type": "array",
             "title": "Runs"
@@ -6101,7 +6513,7 @@
           "links"
         ],
         "title": "ProjectInfo",
-        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), the paths of its runs, and its links: each piece\nor setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name."
+        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), its runs (see ProjectRun), and its links: each\npiece or setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name."
       },
       "ProjectRename": {
         "properties": {
@@ -6130,6 +6542,73 @@
         ],
         "title": "ProjectRequest",
         "description": "A project to create: its folder (its path)."
+      },
+      "ProjectRun": {
+        "properties": {
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "setup",
+          "number",
+          "path"
+        ],
+        "title": "ProjectRun",
+        "description": "A run of a setup of a project (see gbkfit.project.Project.runs): the\nname of the setup, the number of the run, and its folder (relative\nto the workspace)."
+      },
+      "RangeInfo": {
+        "properties": {
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min_exclusive": {
+            "type": "boolean",
+            "title": "Min Exclusive"
+          },
+          "max_exclusive": {
+            "type": "boolean",
+            "title": "Max Exclusive"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "min_exclusive",
+          "max_exclusive"
+        ],
+        "title": "RangeInfo",
+        "description": "The valid range of a parameter (see gbkfit's ValidRange): its ends\n(none where it has none) and whether each is out of it (exclusive)."
       },
       "RenderInfo": {
         "properties": {
@@ -6325,6 +6804,21 @@
             },
             "type": "array",
             "title": "Products"
+          },
+          "datasets": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Datasets",
+            "default": []
           }
         },
         "type": "object",
@@ -6339,7 +6833,7 @@
           "products"
         ],
         "title": "RunInfo",
-        "description": "A run: its manifest (see gbkfit.outputs)."
+        "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place)."
       },
       "SamplingInfo": {
         "properties": {
@@ -6495,8 +6989,7 @@
         "properties": {
           "parameters": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/SetupParamInfo"
             },
             "type": "array",
             "title": "Parameters"
@@ -6552,7 +7045,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data)."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters, in the order of the library, its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data)."
       },
       "SetupObservedRequest": {
         "properties": {
@@ -6584,6 +7077,127 @@
         ],
         "title": "SetupObservedRequest",
         "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its fit/best.yaml),\nwith the index of its observation that sees it."
+      },
+      "SetupParamInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desc"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "range": {
+            "$ref": "#/components/schemas/RangeInfo"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "owner": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owner"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Properties"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "desc",
+          "size",
+          "default",
+          "unit",
+          "range",
+          "period",
+          "owner",
+          "item",
+          "properties",
+          "source"
+        ],
+        "title": "SetupParamInfo",
+        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, and the file of the layer that gives them (source; relative to\nthe project)."
       },
       "SetupRequest": {
         "properties": {

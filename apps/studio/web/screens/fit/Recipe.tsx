@@ -15,22 +15,21 @@
 // setups (of:, use:) stay in the file (see recipe.ts).
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, data } from '../../api/client';
+import { api, data, type SetupParamInfo } from '../../api/client';
 import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { unitText } from '../../components/units';
-import { isObject, type Defs } from '../../components/SchemaForm';
+import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Choice, Choices } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
 import { Row } from '../../components/ui/rows';
-import { useRemembered } from '../../shell/remember';
+import { useRemembered } from '../../components/remember';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
-import { memberOf, propertiesOf, retyped, titled, typesOf } from '../galaxy/schema';
-import { OptionRows, type RowsContext } from '../observation/OptionRows';
+import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { countsOf, FitParams, settingOfParam } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { SetupDraft } from './FitScreen';
@@ -40,20 +39,7 @@ import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withData
 // A parameter of the setup, as the server describes it (see SetupInfo):
 // owner, the option of the setup that makes it (e.g. ['galaxies', 0,
 // 'components', 1])
-export interface SetupParam {
-  name: string;
-  title: string | null;
-  desc: string | null;
-  size: number;
-  default: number | null;
-  unit: string | null;
-  range: string | null;
-  period: number | null;
-  item: string;
-  owner: (string | number)[];
-  properties: Record<string, unknown>;
-  source: string | null;
-}
+export type SetupParam = SetupParamInfo;
 
 // The sampling of an observation of the fit as the library makes it (the
 // data win: e.g. the grid of its data; see the server's SetupInfo)
@@ -544,7 +530,7 @@ function LikelihoodRows({ project, setup, draft, defs }: { project: string; setu
             <OptionRows
               ctx={{ defs, project, blocks, openBlock: (folder, name) => go({ kind: 'block', folder, name }) }}
               node={member}
-              keys={Object.keys(propertiesOf(member, defs).properties).filter((key) => key !== 'type')}
+              keys={Object.keys(propertiesOf(member)).filter((key) => key !== 'type')}
               value={own ?? { type }}
               path={['likelihoods']}
               onChange={set}

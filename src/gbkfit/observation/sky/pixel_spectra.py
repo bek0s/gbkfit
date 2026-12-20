@@ -15,16 +15,16 @@ from gbkfit.grid import (
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
-from ..depth import Depth
 from ..noise import Noise
 from ..plan import FluxScale, ModelData, ModelItem
-from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
 from ._options import (
     MedianSize, Oversampling3, check_median_size, warn_unsmoothed_weights)
 from .base import DType, ObservationSky, SkyOptions
+from .depth import Depth
+from .weights import Weights
 
 __all__ = [
     'ObservationPixelSpectra'

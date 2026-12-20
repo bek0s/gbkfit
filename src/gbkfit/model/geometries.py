@@ -3,21 +3,21 @@ The geometric parameters of the components of galaxies, and of their
 mass: their centre, orientation and systemic velocity, each its own
 (components that share them, and the mass, tie them in the parameter
 space); the systemic velocity of a component (systemic_velocity), and
-where the points of a disk are on the sky (disk_to_sky).
+where the points of a disk are on the sky (disk_to_sky, of the turn of
+the sky to its plane: plane_frame).
 """
 
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from gbkfit.params import (
     ParamDesc, ParamScalarDesc, ParamValues, ParamVectorDesc)
 
 
 __all__ = [
-    'GEOMETRY_PARAMS',
-    'GEOMETRY_UNITS',
-    'geometry_pdesc'
+    'plane_frame'
 ]
 
 
@@ -143,12 +143,41 @@ def disk_to_sky(
         Their depths along the line of sight (arcsec, away from the
         viewer).
     """
-    incl = np.radians(incl)
-    # The inclination about the major axis (x)...
-    y_incl = y * np.cos(incl) - z * np.sin(incl)
-    depth = y * np.sin(incl) + z * np.cos(incl)
-    # ... then the position angle and the centre
-    theta = -np.radians(posa) - np.pi
-    sky_x = -x * np.sin(theta) + y_incl * np.cos(theta)
-    sky_y = -x * np.cos(theta) - y_incl * np.sin(theta)
+    # The frame turns the sky to the plane, so its transpose turns the
+    # plane to the sky: each point is x, y and z times its rows
+    frame = plane_frame(posa, incl)
+    sky_x, sky_y, depth = (
+        frame[..., 0, axis] * x + frame[..., 1, axis] * y
+        + frame[..., 2, axis] * z
+        for axis in range(3))
     return sky_x + xpos, sky_y + ypos, depth
+
+
+def plane_frame(posa: npt.ArrayLike, incl: npt.ArrayLike) -> np.ndarray:
+    """
+    Return the turns of the sky to the planes of disks of position
+    angles and inclinations, as the kernels turn it (transform_posa and
+    transform_incl in gmodels.hpp). The arguments broadcast together.
+
+    Parameters
+    ----------
+    posa, incl : array_like
+        The position angles and inclinations (degrees).
+
+    Returns
+    -------
+    numpy.ndarray
+        The turns (3 by 3, after the shape of the arguments), whose rows
+        are the axes of each plane on the sky (x, y and the line of
+        sight, away from the viewer): its major axis (its line of nodes,
+        x of the plane), its minor axis (y) and its normal (z).
+    """
+    p, i = np.radians(posa), np.radians(incl)
+    p, i = np.broadcast_arrays(p, i)
+    zero = np.zeros_like(p)
+    return np.stack([
+        np.stack([-np.sin(p), np.cos(p), zero], axis=-1),
+        np.stack([-np.cos(i) * np.cos(p), -np.cos(i) * np.sin(p),
+                  np.sin(i)], axis=-1),
+        np.stack([np.sin(i) * np.cos(p), np.sin(i) * np.sin(p),
+                  np.cos(i)], axis=-1)], axis=-2)

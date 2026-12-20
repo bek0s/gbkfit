@@ -46,7 +46,6 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    'IMAGE_SPECTRAL_AXIS',
     'MAX_SUBCHANNELS',
     'AdditiveScenePlan',
     'DepthUnit',

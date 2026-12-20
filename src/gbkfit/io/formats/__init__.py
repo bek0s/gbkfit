@@ -7,8 +7,9 @@ read_header and read_channel_beams; it writes FITS files only
 (see fits.write_image).
 
 A format is a module with the functions read_image, read_header and
-read_channel_beams (see fits and asdf). Within gbkfit.io, another one is
-a module of its own and an entry of _FORMATS.
+read_channel_beams (see fits and asdf). Another one is an entry of
+gbkfit.config.DATA_FORMATS, a module of its own and an entry of
+_MODULES.
 """
 
 import importlib
@@ -18,7 +19,7 @@ import astropy.io.fits
 import astropy.table
 import numpy as np
 
-from gbkfit.config import DataFile, is_asdf_file, split_data_file
+from gbkfit.config import DataFile, data_format, split_data_file
 from . import fits
 from .fits import open_fits, write_image
 
@@ -31,12 +32,11 @@ __all__ = [
 ]
 
 
-# The formats other than FITS, each with how its files are told and the
-# module that reads them (imported when a file of it is read: its
-# libraries are slow to import); FITS is the format of any other file
-_FORMATS = (
-    (is_asdf_file, 'asdf'),
-)
+# The modules of the formats other than FITS, by the names of the
+# formats (see gbkfit.config.DATA_FORMATS), each imported when a file
+# of it is read: their libraries are slow to import
+_MODULES = dict(
+    ASDF='asdf')
 
 
 def read_image(file: DataFile) -> tuple[np.ndarray, astropy.io.fits.Header]:
@@ -108,7 +108,6 @@ def read_channel_beams(
 
 def _format(filename: str) -> ModuleType:
     """Return the module of the format of a file."""
-    name = next(
-        (name for is_format, name in _FORMATS if is_format(filename)), None)
+    name = _MODULES.get(data_format(filename).name)
     return fits if name is None else importlib.import_module(
         f'.{name}', __name__)

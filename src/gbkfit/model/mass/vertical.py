@@ -76,8 +76,9 @@ class DiskVertical(TypedSerializable, abc.ABC):
     def height_cuts(self, context: MassContext) -> tuple[float, ...]:
         """
         Return the heights (kpc, above the plane) where its pdf of the
-        height ends (see mass.DiskDensity.height_cuts), in the context
-        of its galaxy (see MassContext); none here (a law, or thin).
+        height ends (see mass.base.DiskDensity.height_cuts), in the
+        context of its galaxy (see MassContext); none here (a law, or
+        thin).
         """
         return ()
 

@@ -90,26 +90,34 @@ export type Velocity = components['schemas']['DopplerConvention'];
 // does not define are said to be; see the server's describe)
 export type SpectralKindOption = NonNullable<NonNullable<operations['describe_api_v1_describe__path__get']['parameters']['query']>['spectral_kind']>;
 
-// How the spectral axis of a cube is read, as a dataset of it reads it:
-// in a unit its header gives none of (or one not valid), as the type of
-// an axis FITS does not define, of a convention of velocities its header
-// leaves ambiguous, and as velocities of a rest (of wavelengths or
-// frequencies); null: as its header says. Every view of a cube reads it
-// alike, so that their channels are the same (a rest may reverse them).
-// How a file of data is read (see the server's _reading): the rest and the
-// convention of velocities of its spectral axis, its kind and unit where
-// its header does not say them, and the unit of its values (instead of
-// BUNIT)
-export type Reading = { rest: string | null; velocity: Velocity | null; kind: SpectralKindOption | null; spectralUnit: string | null; dataUnit: string | null };
+// The medium of wavelengths (see the library's Medium)
+export type Medium = components['schemas']['Medium'];
+
+// How the spectral axis of a cube is read where its header does not say,
+// as the option spectral of a dataset (see the library's SpectralReading):
+// as velocities of a rest (of wavelengths or frequencies), of the
+// convention of velocities its header leaves ambiguous, as the kind given
+// of an axis whose type FITS does not define (or none), in the unit given
+// of one whose header gives none (or one not valid), and of the medium of
+// the wavelengths of optical velocities
+export type SpectralOptions = { rest?: string; convention?: Velocity; kind?: SpectralKindOption; unit?: string; medium?: Medium };
+
+// How a file of data is read, as a dataset of it reads it (see the
+// server's _reading): its spectral axis, and the unit of its values
+// (instead of BUNIT; null: that of its header). Every view of a cube reads
+// it alike, so that their channels are the same (a rest may reverse them).
+export type Reading = { spectral: SpectralOptions; dataUnit: string | null };
 
 // The query of a reading (see the server's _reading), and its part of the
 // keys of the views
-function readingQuery(reading: Reading | null): { rest?: string; velocity?: Velocity; spectral_kind?: SpectralKindOption; spectral_unit?: string; unit?: string } {
+function readingQuery(reading: Reading | null) {
+  const spectral = reading?.spectral ?? {};
   return {
-    ...(reading?.rest ? { rest: reading.rest } : {}),
-    ...(reading?.velocity ? { velocity: reading.velocity } : {}),
-    ...(reading?.kind ? { spectral_kind: reading.kind } : {}),
-    ...(reading?.spectralUnit ? { spectral_unit: reading.spectralUnit } : {}),
+    ...(spectral.rest ? { spectral_rest: spectral.rest } : {}),
+    ...(spectral.convention ? { spectral_convention: spectral.convention } : {}),
+    ...(spectral.kind ? { spectral_kind: spectral.kind } : {}),
+    ...(spectral.unit ? { spectral_unit: spectral.unit } : {}),
+    ...(spectral.medium ? { spectral_medium: spectral.medium } : {}),
     ...(reading?.dataUnit ? { unit: reading.dataUnit } : {}),
   };
 }
@@ -630,10 +638,42 @@ export function useSchema() {
   return useQuery({ queryKey: ['schema'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/schema')) });
 }
 
+// The folders of the pieces and setups of projects, each with the family
+// of its pieces in the schema, if any (see the server's /piece-folders)
+export function usePieceFolders() {
+  return useQuery({ queryKey: ['piece-folders'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/piece-folders')) });
+}
+
 // The emission lines of the catalogue of GBKFIT ({name, rest}; see the
 // server's /lines), which emissions name
 export function useLines() {
   return useQuery({ queryKey: ['lines'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/lines')) });
+}
+
+// The lines of the catalogue with their rests in each of some units of a
+// spectral axis, of wavelengths in a medium (see the server's /lines), by
+// unit (none of a line of the other kind of rest)
+export function useLineRests(units: string[], medium: Medium | null): Record<string, components['schemas']['CatalogueLine'][]> {
+  const results = useQueries({
+    queries: units.map((unit) => ({
+      queryKey: ['lines', unit, medium ?? ''],
+      staleTime: Infinity,
+      queryFn: () => data(api.GET('/api/v1/lines', { params: { query: { unit, ...(medium ? { medium } : {}) } } })),
+    })),
+  });
+  return Object.fromEntries(units.map((unit, i) => [unit, results[i].data ?? []]));
+}
+
+// The velocities (km/s) of the lines of the catalogue from a rest of a
+// spectral axis (e.g. '6562.8 Angstrom', in the medium of its
+// wavelengths), in its convention (see the server's /lines)
+export function useLineVelocities(near: string | null, medium: Medium | null) {
+  return useQuery({
+    queryKey: ['lines', 'near', near ?? '', medium ?? ''],
+    enabled: near !== null,
+    staleTime: Infinity,
+    queryFn: () => data(api.GET('/api/v1/lines', { params: { query: { near: near ?? '', ...(medium ? { medium } : {}) } } })),
+  });
 }
 
 // The types of components (see the server's /components), in the order of

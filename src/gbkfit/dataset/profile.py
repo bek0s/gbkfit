@@ -12,7 +12,7 @@ from astropy.table import Table
 import gbkfit.units
 from gbkfit.config import (
     Column, FilePath, InputError, check_options, config_path, dumped_file)
-from gbkfit.cosmology import Distance
+from gbkfit.cosmology import DistanceMpc
 from gbkfit.io import read_column, read_table
 from . import _tables
 from .base import Dataset
@@ -83,7 +83,7 @@ class DatasetProfile(Dataset):
             file: FilePath,
             radius: Column,
             format: str | None = None,
-            assumed_distance: Distance | None = None,
+            assumed_distance: DistanceMpc | None = None,
             **items: DataColumns
     ) -> DatasetProfile:
         """
@@ -158,7 +158,7 @@ class DatasetProfile(Dataset):
             self,
             items: Mapping[str, Data],
             radii: u.Quantity,
-            assumed_distance: Distance | None = None
+            assumed_distance: DistanceMpc | None = None
     ):
         check_options(DatasetProfile.__init__, locals())
         super().__init__(items)

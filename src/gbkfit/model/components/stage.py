@@ -19,21 +19,15 @@ from gbkfit.params import ParamValues
 
 if TYPE_CHECKING:
     from ..extras import Extras
-    from ..gravity import GravityField
-    from ..mass import ComponentDensity, MassContext, MassModel
+    from ..gravity.gravities import GravityField
+    from ..mass import MassModel
+    from ..mass.base import ComponentDensity, MassContext
     from ..mass.placement import RingPlacement, SpheroidAxis
 
 
 __all__ = [
-    'Balanced',
-    'BalancedLayer',
-    'ComponentStage',
     'ComponentState',
-    'Frame',
-    'GalaxyMass',
-    'Placed',
-    'SkyPlacements',
-    'Thickened'
+    'Placed'
 ]
 
 
@@ -115,8 +109,8 @@ class ComponentStage(abc.ABC):
         """
         Return its density at the values of the parameters of its light
         (see values), which the mass of its galaxy can follow
-        (see mass.MassContext), in a galaxy of the given length of an
-        arcsec (kpc); None here.
+        (see mass.base.MassContext), in a galaxy of the given length of
+        an arcsec (kpc); None here.
         """
         return None
 
@@ -310,11 +304,14 @@ class SkyPlacements(Protocol):
     The placement of the mass of a galaxy on the sky, as the components
     where the mass is add themselves to it (see Placed.place), by name:
     the rings of each disk and the axis of each spheroid
-    (see mass.SkyPlacement).
+    (see mass.placement.SkyPlacement).
     """
 
     def add_rings(self, name: str, rings: RingPlacement) -> None:
-        """Add the rings of a disk (see mass.RingPlacement), by name."""
+        """
+        Add the rings of a disk (see mass.placement.RingPlacement), by
+        name.
+        """
 
     def add_axis(self, name: str, axis: SpheroidAxis) -> None:
         """Add the centre and axis of a spheroid, by name."""

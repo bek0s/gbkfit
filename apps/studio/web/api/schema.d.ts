@@ -781,8 +781,9 @@ export interface paths {
          * View Galaxy Cube
          * @description Render the cube of a galaxy (see Renders.cube), of its components
          *     that emit lines, and keep it for the views of cubes (channel,
-         *     spectrum and moments) at the path returned. The render is cancelled
-         *     if the client goes away (see RenderPool).
+         *     spectrum and moments) at the path returned; with where the galaxy
+         *     is for it and its rotation along its major axis. The render is
+         *     cancelled if the client goes away (see RenderPool).
          */
         post: operations["view_galaxy_cube_api_v1_views_galaxy_cube_post"];
         delete?: never;
@@ -972,6 +973,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/piece-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Piece Folders
+         * @description Return the folders of the pieces and setups of projects, each with
+         *     the family of its pieces in the schema, if any (see the route
+         *     /schema).
+         */
+        get: operations["piece_folders_api_v1_piece_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lines": {
         parameters: {
             query?: never;
@@ -983,7 +1006,16 @@ export interface paths {
          * Catalogue Lines
          * @description Return the emission lines of the catalogue of GBKFIT, which
          *     emissions name and a spectral axis of wavelengths or frequencies
-         *     takes the rest of (in vacuum or in air, as its type says).
+         *     takes the rest of; if given, with their rests in the unit of such an
+         *     axis and the medium of its wavelengths (vacuum by default), and
+         *     their velocities from a rest of it (near, e.g. '6562.8 Angstrom',
+         *     in that medium; see CatalogueLine).
+         *
+         *     Raises
+         *     ------
+         *     Invalid
+         *         If the unit is not one of wavelengths or frequencies, or near is
+         *         not a rest of them (see gbkfit's make_rest).
          */
         get: operations["catalogue_lines_api_v1_lines_get"];
         put?: never;
@@ -1265,9 +1297,8 @@ export interface paths {
         };
         /**
          * Preparation
-         * @description Return how a file of data was prepared by a job of prep
-         *     (see PreparationInfo); null if it was not (e.g. a file imported as
-         *     it is).
+         * @description Return how a file of data was prepared (see PreparationInfo); null
+         *     if it has no record of it (e.g. a file imported as it is).
          */
         get: operations["preparation_api_v1_preparations__path__get"];
         put?: never;
@@ -1440,7 +1471,9 @@ export interface components {
          *     'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
          *     rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
          *     RESTWAV or RESTFRQ, or that given; none if none, or while the axis
-         *     cannot be read).
+         *     cannot be read), and what the values of its spectral axis are, as
+         *     GBKFIT reads them, and the medium of its wavelengths (see gbkfit's
+         *     spectral_quantity; none without one).
          */
         ArrayInfo: {
             /** Index */
@@ -1473,6 +1506,10 @@ export interface components {
             holds?: ("sigma" | "variance" | "inverse_variance") | null;
             /** Rest */
             rest?: string | null;
+            /** Spectral Quantity */
+            spectral_quantity?: ("wavelength" | "frequency" | "velocity") | null;
+            /** Spectral Medium */
+            spectral_medium?: ("vacuum" | "air") | null;
         };
         /**
          * ArrayProblem
@@ -1496,22 +1533,22 @@ export interface components {
         /**
          * CatalogueLine
          * @description An emission line of the catalogue of GBKFIT (see its LineCatalogue):
-         *     its name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and
-         *     as a number: its rest wavelength in vacuum (m) and in air (m; above
-         *     2000 Angstrom, where air wavelengths are used), or its rest
-         *     frequency (Hz), as the catalogue gives it.
+         *     its name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);
+         *     and if asked (see the route /lines), its rest in the unit of a
+         *     spectral axis, its wavelength in the medium of the axis (none of a
+         *     rest of the other kind, or in air below 2000 Angstrom), and its
+         *     velocity from a rest (km/s, of the convention of that rest: optical
+         *     of a wavelength, radio of a frequency).
          */
         CatalogueLine: {
             /** Name */
             name: string;
             /** Rest */
             rest: string;
-            /** Wavelength */
-            wavelength: number | null;
-            /** Air */
-            air: number | null;
-            /** Frequency */
-            frequency: number | null;
+            /** Value */
+            value?: number | null;
+            /** Velocity */
+            velocity?: number | null;
         };
         /**
          * ChannelsInfo
@@ -1595,9 +1632,9 @@ export interface components {
          *     of cubes take it at (its array 0; kept for a while, see Views.put),
          *     its shape in the order of the model (nx, ny, nchannels), the unit of
          *     the coordinates of its channels (km/s), the size of its pixels
-         *     (arcsec), and how the velocities of the galaxy land on its channels
-         *     (see CubeAxis): the convention of their velocities ('optical',
-         *     'radio' or 'relativistic') and the 1 + z of its lines (shift).
+         *     (arcsec), where the galaxy is for it, and its rotation along its
+         *     major axis (null if it has none), as of a setup's observation (see
+         *     ObservedInfo).
          */
         CubeRenderInfo: {
             /** Path */
@@ -1608,13 +1645,8 @@ export interface components {
             unit: string;
             /** Step */
             step: number;
-            /**
-             * Convention
-             * @enum {string}
-             */
-            convention: "optical" | "radio" | "relativistic";
-            /** Shift */
-            shift: number;
+            placement: components["schemas"]["PlacementInfo"];
+            rotation?: components["schemas"]["RotationInfo"] | null;
         };
         /**
          * DataErrorsInfo
@@ -1914,8 +1946,7 @@ export interface components {
         /**
          * GalaxyInfo
          * @description A galaxy as the library describes it (see Galaxies.describe): its
-         *     parameters ({name, title, desc, size, default, unit, range, period,
-         *     owner}, in its order), its problems ({severity, path, message};
+         *     parameters, in its order, its problems ({severity, path, message};
          *     paths in the galaxy), whether it was made as a whole (else its
          *     parameters are those of its parts made on their own), and the
          *     length (kpc) of an arcsec at it, if its distance has no parameters
@@ -1923,9 +1954,7 @@ export interface components {
          */
         GalaxyInfo: {
             /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            }[];
+            parameters: components["schemas"]["ParamInfo"][];
             /** Problems */
             problems: components["schemas"]["Problem"][];
             /** Whole */
@@ -2167,16 +2196,40 @@ export interface components {
         /**
          * LensInfo
          * @description A lens as the library describes it (see Lenses.describe): its
-         *     parameters, by the names of the lens (as those of GalaxyInfo; their
-         *     owner, their piece: ['pieces', i]), and its problems.
+         *     parameters, by the names of the lens (their owner, their piece:
+         *     ['pieces', i]), and its problems.
          */
         LensInfo: {
             /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            }[];
+            parameters: components["schemas"]["LensParamInfo"][];
             /** Problems */
             problems: components["schemas"]["Problem"][];
+        };
+        /**
+         * LensParamInfo
+         * @description A parameter of a lens (see ParamInfo), with its name in its piece
+         *     (key, e.g. theta_e of main_theta_e).
+         */
+        LensParamInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Desc */
+            desc: string | null;
+            /** Size */
+            size: number;
+            /** Default */
+            default: number | null;
+            /** Unit */
+            unit: string | null;
+            range: components["schemas"]["RangeInfo"];
+            /** Period */
+            period: number | null;
+            /** Owner */
+            owner: (string | number)[];
+            /** Key */
+            key: string;
         };
         /**
          * LensRequest
@@ -2260,6 +2313,12 @@ export interface components {
              */
             hidden: number[];
         };
+        /**
+         * Medium
+         * @description The media of the wavelengths of spectral axes.
+         * @enum {string}
+         */
+        Medium: "vacuum" | "air";
         /**
          * MeritsInfo
          * @description The merits of a setup evaluated (see Merits): the reduced chi-square
@@ -2442,6 +2501,32 @@ export interface components {
             ] | null;
         };
         /**
+         * ParamInfo
+         * @description A parameter of a piece (see gbkfit's ParamDesc): its name, its title
+         *     and description, its number of elements, default, unit, valid range
+         *     and period, and the option of the piece that makes it, as a path
+         *     (e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners).
+         */
+        ParamInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Desc */
+            desc: string | null;
+            /** Size */
+            size: number;
+            /** Default */
+            default: number | null;
+            /** Unit */
+            unit: string | null;
+            range: components["schemas"]["RangeInfo"];
+            /** Period */
+            period: number | null;
+            /** Owner */
+            owner: (string | number)[];
+        };
+        /**
          * PartInfo
          * @description A part that observations share as the library describes it (see
          *     Observations.describe_part): its problems, and of an LSF with no
@@ -2482,6 +2567,18 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * PieceFolder
+         * @description A folder of the pieces (or the setups) of projects (see
+         *     gbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of
+         *     its pieces in the schema, if they are members of one (e.g. 'psf').
+         */
+        PieceFolder: {
+            /** Name */
+            name: string;
+            /** Family */
+            family?: string | null;
         };
         /**
          * PieceLink
@@ -2571,11 +2668,12 @@ export interface components {
         };
         /**
          * PreparationInfo
-         * @description How a file of data was prepared by a job of prep: the task, its
-         *     options (their files: a path, or {file, hdu}; of moment maps,
-         *     lists), the files it prepared (by the options of their files, as
-         *     those of a job), with their paths relative to the workspace, and
-         *     when (ISO 8601, UTC).
+         * @description How a file of data was prepared, by a job of prep or the command
+         *     line (see gbkfit.tasks.prep.Preparation): the task, its options
+         *     (their files: a path, or {file, hdu}; of moment maps, lists), the
+         *     files it prepared (by the options of their files, as those of a
+         *     job), with their paths relative to the workspace, and when
+         *     (ISO 8601, UTC).
          */
         PreparationInfo: {
             /** Task */
@@ -2633,8 +2731,8 @@ export interface components {
         /**
          * ProjectInfo
          * @description A project: its path, the names of its pieces and setups by folder
-         *     (e.g. 'galaxies'), the paths of its runs, and its links: each piece
-         *     or setup that names a piece, with the piece it names
+         *     (e.g. 'galaxies'), its runs (see ProjectRun), and its links: each
+         *     piece or setup that names a piece, with the piece it names
          *     (see PieceLink). Also whether it has notes (its README.md), the file
          *     of each piece (YAML or JSON; relative to the workspace), the type
          *     of each piece that has one (its option 'type'), and when the file of
@@ -2650,7 +2748,7 @@ export interface components {
                 [key: string]: string[];
             };
             /** Runs */
-            runs: string[];
+            runs: components["schemas"]["ProjectRun"][];
             /** Links */
             links: components["schemas"]["PieceLink"][];
             /**
@@ -2708,6 +2806,35 @@ export interface components {
         ProjectRequest: {
             /** Path */
             path: string;
+        };
+        /**
+         * ProjectRun
+         * @description A run of a setup of a project (see gbkfit.project.Project.runs): the
+         *     name of the setup, the number of the run, and its folder (relative
+         *     to the workspace).
+         */
+        ProjectRun: {
+            /** Setup */
+            setup: string;
+            /** Number */
+            number: number;
+            /** Path */
+            path: string;
+        };
+        /**
+         * RangeInfo
+         * @description The valid range of a parameter (see gbkfit's ValidRange): its ends
+         *     (none where it has none) and whether each is out of it (exclusive).
+         */
+        RangeInfo: {
+            /** Min */
+            min: number | null;
+            /** Max */
+            max: number | null;
+            /** Min Exclusive */
+            min_exclusive: boolean;
+            /** Max Exclusive */
+            max_exclusive: boolean;
         };
         /**
          * RenderInfo
@@ -2785,7 +2912,9 @@ export interface components {
         };
         /**
          * RunInfo
-         * @description A run: its manifest (see gbkfit.outputs).
+         * @description A run: its manifest (see gbkfit.outputs), and if it is a run of a
+         *     setup of a project, the dataset of each observation it fitted, by
+         *     name (None: an observation without data, or with data in place).
          */
         RunInfo: {
             /** Path */
@@ -2808,6 +2937,11 @@ export interface components {
             products: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Datasets
+             * @default []
+             */
+            datasets: (string | null)[];
         };
         /**
          * SamplingInfo
@@ -2886,12 +3020,7 @@ export interface components {
         /**
          * SetupInfo
          * @description A setup as the library describes it (see Setups.describe): its
-         *     parameters ({name, title, desc, size, default, unit, range, period,
-         *     item, owner, properties, source}, in the order of the library; item
-         *     the name of the item they are of, '' for one galaxy without a name;
-         *     owner the option of the setup that makes them, as a path; properties
-         *     those its layers give them, by key; source the file of the layer
-         *     that gives them, relative to the project), its problems ({severity,
+         *     parameters, in the order of the library, its problems ({severity,
          *     path, message}; paths in the setup), the sampling of each of its
          *     observations as a fit makes it (the data win), in their order, why
          *     it cannot be fitted (no fitter, or no data), if it cannot, and the
@@ -2900,9 +3029,7 @@ export interface components {
          */
         SetupInfo: {
             /** Parameters */
-            parameters: {
-                [key: string]: unknown;
-            }[];
+            parameters: components["schemas"]["SetupParamInfo"][];
             /** Problems */
             problems: components["schemas"]["Problem"][];
             /**
@@ -2937,6 +3064,41 @@ export interface components {
              * @default 0
              */
             observation: number;
+        };
+        /**
+         * SetupParamInfo
+         * @description A parameter of a setup (see ParamInfo; its owner the option of the
+         *     setup that makes it): the item it is of (item; '' for one galaxy
+         *     without a name), the properties the layers of the setup give it, by
+         *     key, and the file of the layer that gives them (source; relative to
+         *     the project).
+         */
+        SetupParamInfo: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string | null;
+            /** Desc */
+            desc: string | null;
+            /** Size */
+            size: number;
+            /** Default */
+            default: number | null;
+            /** Unit */
+            unit: string | null;
+            range: components["schemas"]["RangeInfo"];
+            /** Period */
+            period: number | null;
+            /** Owner */
+            owner: (string | number)[];
+            /** Item */
+            item: string;
+            /** Properties */
+            properties: {
+                [key: string]: unknown;
+            };
+            /** Source */
+            source: string | null;
         };
         /**
          * SetupRequest
@@ -3384,10 +3546,11 @@ export interface operations {
         parameters: {
             query?: {
                 stated?: string[] | null;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3588,10 +3751,11 @@ export interface operations {
             query: {
                 hdu: number;
                 channel: number;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3632,10 +3796,11 @@ export interface operations {
                 x1?: number | null;
                 y0?: number | null;
                 y1?: number | null;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3673,10 +3838,11 @@ export interface operations {
                 snr?: number;
                 method?: "moments" | "gauss_hermite";
                 mask?: string | null;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3782,10 +3948,11 @@ export interface operations {
                 x?: number | null;
                 y?: number | null;
                 width?: number;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -4534,7 +4701,7 @@ export interface operations {
             };
         };
     };
-    catalogue_lines_api_v1_lines_get: {
+    piece_folders_api_v1_piece_folders_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4549,7 +4716,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["PieceFolder"][];
+                };
+            };
+        };
+    };
+    catalogue_lines_api_v1_lines_get: {
+        parameters: {
+            query?: {
+                unit?: string | null;
+                medium?: components["schemas"]["Medium"] | null;
+                near?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["CatalogueLine"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

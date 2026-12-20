@@ -41,6 +41,7 @@ from .annotations import (
     inclusive_bound, is_record, option_types, unit_kinds_of, unit_of,
     varying_table)
 from .families import Family, Member, family_of, member_of
+from .files import DATA_FORMATS
 from .serializable import (
     Serializable, constructor_function, constructor_own_options,
     option_titles, start_config)
@@ -63,10 +64,11 @@ _BOUND_KEYWORDS = {
     annotated_types.Lt: ('exclusiveMaximum', 'lt'),
     annotated_types.Le: ('maximum', 'le')}
 
-# The pattern of the filenames of ASDF files (see is_asdf_file): a
-# regular expression of ECMA-262, as JSON Schema takes, which has no
-# flag of case
-_ASDF = r'\.[aA][sS][dD][fF]$'
+# The option of a file of data that gives its array, by its name
+# (see DataFormat.option)
+_DATA_OPTIONS = dict(
+    hdu={'type': ['integer', 'string', 'null'], 'title': 'HDU'},
+    path={'type': ['string', 'null'], 'title': 'Path in it'})
 
 # The types of units, which configurations give as strings (e.g. 'km/s')
 _UNITS = (astropy.units.UnitBase, astropy.units.FunctionUnitBase)
@@ -498,21 +500,35 @@ def _with_properties(
 def _data_file() -> dict[str, Any]:
     """
     Return the schema of a file of data (see DataFile and
-    parse_data_file): a filename, or a dict of a FITS file and its HDU,
-    or of an ASDF file and the path of the array in it.
+    parse_data_file): a filename, or a dict of a file and its array, by
+    the option of its format (see DATA_FORMATS): the HDU of a FITS
+    file, or the path of the array in the tree of an ASDF file.
     """
     file = {'type': 'string', 'format': 'path', 'title': 'File'}
-    asdf = {'pattern': _ASDF}
-    return {'anyOf': [
-        {'type': 'string', 'format': 'path'},
-        _object(
-            {'file': file | {'not': asdf},
-             'hdu': {'type': ['integer', 'string', 'null'], 'title': 'HDU'}},
-            ['file']),
-        _object(
-            {'file': file | asdf,
-             'path': {'type': ['string', 'null'], 'title': 'Path in it'}},
-            ['file'])]}
+    first, *others = DATA_FORMATS
+    # The first format is that of the files of none of the others
+    of_others = {'pattern': _endings_pattern(
+        [ending for format_ in others for ending in format_.endings])}
+    files = [(first, file | {'not': of_others})] + [
+        (format_, file | {'pattern': _endings_pattern(format_.endings)})
+        for format_ in others]
+    return {'anyOf': [{'type': 'string', 'format': 'path'}] + [
+        _object({'file': named, format_.option: _DATA_OPTIONS[format_.option]},
+                ['file'])
+        for format_, named in files]}
+
+
+def _endings_pattern(endings: list[str] | tuple[str, ...]) -> str:
+    """
+    Return the pattern of the names of files of some endings, in any
+    case: a regular expression of ECMA-262, as JSON Schema takes, which
+    has no flag of case (e.g. '(?:\\.[aA][sS][dD][fF])$').
+    """
+    def any_case(ending: str) -> str:
+        return ''.join(
+            f'[{c.lower()}{c.upper()}]' if c.isalpha() else re.escape(c)
+            for c in ending)
+    return f"(?:{'|'.join(map(any_case, endings))})$"
 
 
 def _object(

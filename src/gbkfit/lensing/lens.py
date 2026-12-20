@@ -44,7 +44,8 @@ class Lens(Serializable):
     plane, at a redshift, with no light of its own (a galaxy's light is
     that of a galaxy at the redshift; see Galaxy). It is made of pieces
     (see LensPiece), whose deflections add up, and bends the light of
-    the galaxies behind it, of every observation of them (see Tracer).
+    the galaxies behind it, of every observation of them
+    (see MultiPlane).
 
     The strengths of its quoted pieces (see Normalisation; e.g. the
     Einstein radius of an SIE) are those of a source at the
@@ -216,6 +217,25 @@ class Lens(Serializable):
         prefixed by the name of its piece and '_' (e.g. 'shear_gamma').
         """
         return dict(self._pdescs)
+
+    def mappings(self) -> tuple[dict[str, str], ...]:
+        """
+        Return the names of the parameters of each of its pieces among
+        its parameters (see pdescs), by their names in the piece
+        (e.g. 'gamma': 'shear_gamma'), in the order of its pieces.
+        """
+        return tuple(dict(names) for names in self._mappings)
+
+    def param_owners(self) -> dict[str, tuple[str | int, ...]]:
+        """
+        Return the option of its configuration that makes each of its
+        parameters, by name, as a path of option names and list indices
+        (see Galaxy.param_owners): ('pieces', 0) of its first piece.
+        """
+        return {
+            name: ('pieces', index)
+            for index, names in enumerate(self._mappings)
+            for name in names.values()}
 
     def quoted_factors(
             self, redshift: float, cosmology: Cosmology

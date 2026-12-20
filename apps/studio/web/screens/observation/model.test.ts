@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { kindLine, retypedObservation, withPath } from './model';
-import { pairText } from './OptionRows';
+import { pairText } from '../../components/OptionRows';
 import { testGalaxy } from './testGalaxy';
 
 test('a kind is said in the first clause of its description', () => {

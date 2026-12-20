@@ -34,8 +34,10 @@ from .headers import (
 
 
 __all__ = [
+    'AIPS_CONVENTIONS',
     'SpectralReading',
     'spectral_points',
+    'spectral_quantity',
     'unstated_spectral_axis'
 ]
 
@@ -112,7 +114,7 @@ _AIPS_FRAMES = dict(
 
 # The conventions that the velocities of an AIPS axis without VELREF can
 # be of (see _with_velocity_convention)
-_AIPS_CONVENTIONS = ('radio', 'optical')
+AIPS_CONVENTIONS = (DopplerConvention.RADIO, DopplerConvention.OPTICAL)
 
 _KM_S = u.km / u.s
 
@@ -276,6 +278,50 @@ def header_spectral_axis(
         found = unstated_spectral_axis(header, shape)
         axis = None if found is None else found[0]
     return axis
+
+
+def spectral_quantity(
+        source: str,
+        header: astropy.io.fits.Header,
+        shape: tuple[int, ...],
+        kind: SpectralKind | None = None
+) -> tuple[str, Medium | None] | None:
+    """
+    Return what the values of the spectral axis of a header (of an array
+    of the given shape, numpy order) are, as they are read: by its type,
+    or by the kind given if its type does not say
+    (see unstated_spectral_axis).
+
+    Parameters
+    ----------
+    source : str
+        The name of the file of the header, for messages.
+    header : Header
+        The header.
+    shape : tuple of int
+        The shape of its array (numpy order).
+    kind : SpectralKind, optional
+        The kind of an axis whose type does not say.
+
+    Returns
+    -------
+    tuple of str and Medium or None, or None
+        The quantity of its values ('wavelength', 'frequency' or
+        'velocity') and the medium of its wavelengths (None for the
+        others); None if it has no spectral axis, or one that cannot be
+        read as one (e.g. of a type FITS does not define, without a
+        kind).
+    """
+    try:
+        header = _with_spectral_kind(source, header, shape, kind)
+    except InputError:
+        return None
+    axis = _spectral_axis_index(header, shape)
+    if axis is None:
+        return None
+    ctype = header_ctype(header, axis + 1)
+    quantity = _QUANTITIES_OF_TYPES.get(ctype[:4])
+    return None if quantity is None else (quantity, _type_medium(ctype))
 
 
 def warn_of_missing_unit(
@@ -455,21 +501,23 @@ def axis_of_rest(
     spectral axis in velocities of a rest (see _velocity_axis; an axis
     of one pixel takes the rest alone, see _with_flat_axis_rest), and
     the cards that the header then takes: the medium of the wavelengths
-    of an axis of wavelengths (AIRORVAC). The rest is that given, else
-    that of the header for an axis that needs one to be read as
-    velocities (see _header_rest_of_axis). The medium of an axis of
-    optical velocities is that AIRORVAC states, or the given one
-    (see _stated_medium).
+    of an axis of wavelengths, or of optical velocities of a medium
+    stated or given, of a rest or not (AIRORVAC). The rest is that
+    given, else that of the header for an axis that needs one to be
+    read as velocities (see _header_rest_of_axis). The medium of an
+    axis of optical velocities is that AIRORVAC states, or the given
+    one (see _stated_medium).
     """
     if wcs.wcs.spec < 0:
         return wcs, {}
     flat = shape[len(shape) - 1 - wcs.wcs.spec] == 1
     if rest is None and not flat:
         rest = _header_rest_of_axis(wcs)
-    if rest is None:
-        return wcs, {}
     stated = _stated_medium(source, header, medium)
-    if flat:
+    if rest is None:
+        optical = wcs.wcs.ctype[wcs.wcs.spec].startswith('VOPT')
+        wavelengths = stated if optical else None
+    elif flat:
         wcs, wavelengths = _with_flat_axis_rest(wcs, rest, stated)
     else:
         wcs, wavelengths = _velocity_axis(source, wcs, rest, stated)
@@ -881,10 +929,10 @@ def _with_velocity_convention(
     if convention is None:
         raise InputError(
             f"{source}: VELREF missing", ['spectral', 'convention'])
-    if convention not in _AIPS_CONVENTIONS:
+    if convention not in AIPS_CONVENTIONS:
         raise InputError(
-            f"the convention of velocities must be one of "
-            f"{list(_AIPS_CONVENTIONS)}; it is '{convention}'",
+            f"the convention of velocities must be "
+            f"{' or '.join(AIPS_CONVENTIONS)}; it is '{convention}'",
             ['spectral', 'convention'])
     header = header.copy()
     radio = 256 if convention == 'radio' else 0
@@ -1019,9 +1067,10 @@ def _velocity_axis(
     Return world coordinates with the spectral axis in velocities of a
     rest (in the medium of the wavelengths of the axis), and the medium
     of its wavelengths ('vacuum' or 'air', see make_medium), if it is of
-    wavelengths (see model_header). The medium of the wavelengths of an
-    axis of optical velocities (VOPT) is that given (that its header
-    states, AIRORVAC), in vacuum by default. An axis of optical
+    wavelengths, or of optical velocities of a medium given
+    (see model_header). The medium of the wavelengths of an axis of
+    optical velocities (VOPT) is that given (that its header states,
+    AIRORVAC), in vacuum by default. An axis of optical
     velocities linear in frequency (VOPT-F2W) is read as the radio
     velocities of the same frequencies (see _radio_axis_of_optical), of
     the rest of its header, or of the rest given if it has none.
@@ -1088,8 +1137,9 @@ def _velocity_axis(
         wcs.wcs.crval[spec] = crval
         _scale_axis(wcs, spec, scale)
     if code == 'VOPT':
-        _set_rest(
-            wcs, wavelength=rest_wavelength, medium=wavelengths or medium)
+        # Of optical velocities, the medium given, if any
+        wavelengths = wavelengths or medium
+        _set_rest(wcs, wavelength=rest_wavelength, medium=wavelengths)
     else:
         _set_rest(wcs, frequency=rest_frequency)
     wcs.wcs.set()
@@ -1145,7 +1195,8 @@ def _with_flat_axis_rest(
     Return world coordinates with the rest of a spectral axis of one
     pixel (e.g. that of a moment map, which reading leaves out,
     see model_header), as _velocity_axis gives it to other axes, and the
-    medium of its wavelengths, if it is of wavelengths. An axis of one
+    medium of its wavelengths, if it is of wavelengths, or of optical
+    velocities of a medium given. An axis of one
     pixel has no velocities to read: a rest is no error whatever its
     type, and one of a type that takes none (e.g. relativistic
     velocities, VELO) is left as it is. The medium of an axis of optical
@@ -1156,11 +1207,11 @@ def _with_flat_axis_rest(
     wcs = wcs.deepcopy()
     ctype = wcs.wcs.ctype[spec]
     code = ctype[:4]
-    wavelengths = _type_medium(ctype)
+    wavelengths = _type_medium(ctype) or (medium if code == 'VOPT' else None)
     if wavelengths is not None or code == 'VOPT':
         _set_rest(
             wcs, wavelength=rest.to_value(u.m, u.spectral()),
-            medium=wavelengths or medium)
+            medium=wavelengths)
     elif code in ('FREQ', 'VRAD'):
         _set_rest(wcs, frequency=rest.to_value(u.Hz, u.spectral()))
     wcs.wcs.set()

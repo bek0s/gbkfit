@@ -20,12 +20,13 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
-import { isObject, type Options } from '../../components/SchemaForm';
+import { isObject, type Options } from '../../components/schema';
 import { DropMenu } from '../../components/ui/overlays';
 import { useLast } from '../../components/useLast';
 import { snap } from '../../components/values';
 import { problemText, useProblemList } from '../../components/Problems';
-import { roundText, zoomed } from '../lens/Picture';
+import { significant } from '../../components/format';
+import { zoomed } from '../../components/SkyMarks';
 import { short, type Ellipse } from './model';
 import { Chips, Knob, MapBar, mapRange, psfPixels, SkyPlane, SpectrumStrip, type Chip, type SkyMap } from './Planes';
 import { knobSpans, startKnobs, testGalaxy, type TestKnobs } from './testGalaxy';
@@ -304,7 +305,7 @@ export function ObservationPicture({
             <button type="button" className="lp-grp-icon" title="Zoom out" aria-label="Zoom out" onClick={() => setZoom(zoomed(width, true))}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" /></svg>
             </button>
-            <span className="lp-grp-val">{roundText(width)}″</span>
+            <span className="lp-grp-val">{significant(width, 3)}″</span>
             <button type="button" className="lp-grp-icon" title="Zoom in" aria-label="Zoom in" onClick={() => setZoom(zoomed(width, false))}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8M8 4v8" /></svg>
             </button>

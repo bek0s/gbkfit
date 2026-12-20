@@ -1,10 +1,10 @@
 // The events of the server (its route /events): what changed, so that the
 // page asks again, the reports of the progress of fits, and the
-// preferences of the user, as they changed (see shell/preferences.ts).
+// preferences of the user, as they changed (see api/preferences.ts).
 // Returns whether they are connected.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { loadPreferences, preferencesChanged } from '../shell/preferences';
+import { loadPreferences, preferencesChanged } from './preferences';
 import { tokenUrl } from './client';
 import { keys } from './queries';
 

@@ -8,9 +8,8 @@ import re
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
-from ruamel.yaml.comments import CommentedMap
-
-from .rules import EXPRESSIONS, Change, Rule, components, items
+from .rules import (
+    EXPRESSIONS, Change, Rule, components, items, replace_key)
 
 
 __all__ = [
@@ -118,18 +117,19 @@ def _component(
     changes.append(Change(path, f"type {shape} -> {role}_{shape}"))
     if light is not None:
         options = {k: v for k, v in light.items() if k != 'type'}
-        _replace(component, 'light', options)
+        replace_key(component, 'light', options)
         changes.append(Change(path, (
             f"light: its options {sorted(options)} its own" if options
             else "light removed (its type says it)")))
     if absorbs == 'line':
         coefficients = {
             k: v for k, v in opacity.items() if k != 'type'}
-        _replace(component, 'opacity', dict(self_absorption=coefficients))
+        replace_key(
+            component, 'opacity', dict(self_absorption=coefficients))
         changes.append(Change(path, "opacity {type: line} -> self_absorption"))
     elif absorbs == 'dust':
         options = {k: v for k, v in opacity.items() if k != 'type'}
-        _replace(component, 'opacity', options)
+        replace_key(component, 'opacity', options)
         changes.append(Change(path, (
             "opacity: its law its own" if options
             else "opacity removed (its type says it)")))
@@ -165,28 +165,6 @@ def _dust_kinematics(
     if not moves:
         return []
     return ['vsys'] if balanced else ['kinematics']
-
-
-def _replace(
-        mapping: MutableMapping[str, Any], key: str, pairs: Mapping[str, Any]
-) -> None:
-    """
-    Replace a key of a dictionary in place by the given pairs, at its
-    position (of YAML, with its comments on the first of them).
-    """
-    position = list(mapping).index(key)
-    mapping.pop(key)
-    if isinstance(mapping, CommentedMap):
-        comment = mapping.ca.items.pop(key, None)
-        for i, (name, value) in enumerate(pairs.items()):
-            mapping.insert(position + i, name, value)
-        if comment is not None and pairs:
-            mapping.ca.items[next(iter(pairs))] = comment
-        return
-    entries = list(mapping.items())
-    entries[position:position] = list(pairs.items())
-    mapping.clear()
-    mapping.update(entries)
 
 
 def _prefix(

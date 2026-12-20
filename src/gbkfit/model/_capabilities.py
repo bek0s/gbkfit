@@ -39,7 +39,8 @@ class Capability(enum.Enum):
     # (they add up to that of the mass)
     SHARES = 'shares'
     # The bending of light by the mass as its gravity bends it: as its
-    # Newtonian mass, projected on the sky (see mass.SkyProjected)
+    # Newtonian mass, projected on the sky
+    # (see mass.placement.SkyProjected)
     LENSING = 'lensing'
 
 

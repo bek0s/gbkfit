@@ -6,12 +6,12 @@ that fitted it, each with the observation that it was paired with.
 """
 
 import dataclasses
-import json
 import os
+
 import gbkfit.outputs
 import gbkfit.project
 
-from .workspace import Workspace
+from .workspace import Workspace, run_datasets, run_sources
 
 
 __all__ = [
@@ -58,50 +58,24 @@ class Comparisons:
         Resolved), newest first; one for each observation paired with
         it.
         """
-        root = self._workspace.path(project)
         try:
-            wanted = os.path.relpath(
-                gbkfit.project.open(root).piece_file('datasets', dataset),
-                root)
+            target = gbkfit.project.open(self._workspace.path(project))
         except ValueError:
             return []
         found = []
-        for folder, runs in _setup_runs(os.path.join(root, 'runs')):
-            for number, path in runs:
-                try:
-                    run = gbkfit.outputs.open(path)
-                    if run.task != 'fit':
-                        continue
-                    setup = run.filename(run.product('setup'))
-                    with open(setup, encoding='utf-8') as f:
-                        sources = json.load(f)
-                except (ValueError, LookupError, OSError):
-                    continue
-                datasets = sources.get('datasets') or []
-                for index, source in enumerate(datasets):
-                    if source is None or os.path.normpath(source) != wanted:
-                        continue
+        for ref in target.runs():
+            try:
+                run = gbkfit.outputs.open(ref.path)
+            except ValueError:
+                continue
+            if run.task != 'fit' or (sources := run_sources(run)) is None:
+                continue
+            fitted = sum(1 for d in sources.datasets or [] if d is not None)
+            for index, name in enumerate(run_datasets(target, sources)):
+                if name == dataset:
                     found.append(FittedRun(
-                        os.path.relpath(path, self._workspace.root),
-                        folder, number, index,
-                        sum(1 for d in datasets if d is not None),
-                        run.state, run.created))
+                        os.path.relpath(ref.path, self._workspace.root),
+                        ref.setup, ref.number, index, fitted, run.state,
+                        run.created))
         return sorted(found, key=lambda r: r.created, reverse=True)
-
-
-def _setup_runs(root: str) -> list[tuple[str, list[tuple[int, str]]]]:
-    """
-    Return the numbered runs of each setup of the runs folder of a
-    project (runs/<setup>/<n>; a setup of a folder, e.g.
-    'ngc2403/warp'): by the name of the setup, each run by its number
-    and its folder.
-    """
-    found: dict[str, list[tuple[int, str]]] = {}
-    for directory, folders, _ in os.walk(root):
-        for name in folders:
-            if name.isdigit():
-                setup = os.path.relpath(directory, root).replace(os.sep, '/')
-                found.setdefault(setup, []).append(
-                    (int(name), os.path.join(directory, name)))
-    return [(setup, sorted(runs)) for setup, runs in sorted(found.items())]
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { address, parseAddress, type Screen } from './navigation';
-import { latestFirst } from './remember';
+import { latestFirst } from '../components/remember';
 
 test('every screen has an address that leads back to it', () => {
   const screens: Screen[] = [

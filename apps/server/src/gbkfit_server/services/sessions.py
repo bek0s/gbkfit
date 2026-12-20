@@ -1,7 +1,8 @@
 """
 The live sessions: a configuration set up once in a process of its own
-(see worker), and evaluated at the values of its free parameters that a
-client sends (e.g. as it moves a slider), in memory, without files.
+(see session_worker), and evaluated at the values of its free
+parameters that a client sends (e.g. as it moves a slider), in memory,
+without files.
 """
 
 import asyncio
@@ -81,7 +82,7 @@ class Session:
         Return the session: its id, its configuration (relative to the
         workspace), its free parameters (by element name), with their
         properties (e.g. their values, min and max), and whether it has
-        data (and so residuals and a chi-square; see worker).
+        data (and so residuals and a chi-square; see session_worker).
         """
         return dict(
             id=self._id, config=self._config, free=self._ready['free'],
@@ -89,8 +90,8 @@ class Session:
 
     def data(self) -> bytes:
         """
-        Return the frame of the data of the configuration (see worker),
-        which do not change with the values.
+        Return the frame of the data of the configuration
+        (see session_worker), which do not change with the values.
         """
         return self._data
 
@@ -99,7 +100,7 @@ class Session:
         Evaluate the models at values of the free parameters (by element
         name; the others keep their latest values), and return the frame
         of the result for the client: the models and the residuals, with
-        the chi-square (see worker), or an error ('message').
+        the chi-square (see session_worker), or an error ('message').
 
         Raises
         ------
@@ -151,7 +152,7 @@ class Sessions:
             If the configuration cannot be set up (e.g. it is invalid).
         """
         process = await asyncio.create_subprocess_exec(
-            sys.executable, '-m', 'gbkfit_server.services.worker',
+            sys.executable, '-m', 'gbkfit_server.services.session_worker',
             self._workspace.path(config), cwd=self._workspace.root,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, start_new_session=True)

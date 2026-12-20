@@ -33,7 +33,6 @@ from .base import MassContext
 
 
 __all__ = [
-    'DARK_FRACTIONS',
     'Overdensity',
     'ParameterisationChoice'
 ]

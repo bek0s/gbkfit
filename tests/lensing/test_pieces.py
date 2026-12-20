@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from gbkfit.config import ConfigError, InputError
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.grid import Coords, make_grid, sky_positions
 from gbkfit.io import write_data
 from gbkfit.lensing import (

@@ -14,9 +14,9 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import { hasError } from '../../components/Problems';
-import { isObject, type Defs } from '../../components/SchemaForm';
-import { getAt, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
-import { transition, type OwnerMap, type Param, type Properties } from './params';
+import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
+import { ringRadii, withOpacitiesInStep } from './options';
+import { transition, type OwnerMap, type Param, type Properties } from '../../components/params';
 
 export interface State {
   options: Options;
@@ -116,7 +116,7 @@ export function useGalaxyDraft(project: string, name: string) {
   const [settled] = useDebouncedValue(state?.options, 200);
   const description = useGalaxyParameters(project, settled);
   const fresh = description.isSuccess && !description.isPlaceholderData;
-  const params = (description.data?.parameters ?? []) as unknown as Param[];
+  const params = description.data?.parameters ?? [];
   const problems = description.data?.problems ?? [];
   // (valid: the library made the galaxy as a whole; it has parameters, or
   // no components to have them)

@@ -15,10 +15,10 @@ import type { ReactNode } from 'react';
 import { significant } from '../../components/format';
 import { ParamRow, Row, StatePill } from '../../components/ui/rows';
 import type { GalaxyDraft } from './draft';
-import type { Options } from './options';
+import type { Options } from '../../components/schema';
+import { naturalSpan, settingOf, shortName, valueAt, withFreedom, withRange, withValues, type Param, type Properties, type Setting } from '../../components/params';
 import { ParamField } from './ParamField';
 import { unitText } from '../../components/units';
-import { naturalSpan, settingOf, shortName, valueAt, withFreedom, withRange, withValues, type Param, type Properties, type Setting } from './params';
 
 export interface NumbersContext {
   draft: GalaxyDraft;

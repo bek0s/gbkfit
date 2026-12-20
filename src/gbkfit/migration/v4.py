@@ -8,10 +8,9 @@ import re
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
-from ruamel.yaml.comments import CommentedMap
-
 from .rules import (
-    EXPRESSIONS, Change, Rule, components, flow, items, rename, replaced)
+    EXPRESSIONS, Change, Rule, components, flow, insert_after, items,
+    rename, replaced)
 
 
 __all__ = [
@@ -227,7 +226,7 @@ def _share(
             changes += _renamed(params, path, old, first)
         properties = params['properties']
         for other in reversed(others):
-            _insert_after(properties, first, other, first)
+            insert_after(properties, first, other, first)
         if others:
             changes.append(Change(path + ['properties'], (
                 f"{', '.join(others)} tied to {first} (they shared {old})")))
@@ -293,25 +292,6 @@ def _renamed_in_expressions(
                 f"{old} -> {new} in its expressions")))
     return changes
 
-
-def _insert_after(
-        mapping: MutableMapping[str, Any], after: str, key: str, value: Any
-) -> None:
-    """
-    Set a key of a dictionary in place, after the key after (or last if
-    it has none), unless it has the key already.
-    """
-    if key in mapping:
-        return
-    keys = list(mapping)
-    position = keys.index(after) + 1 if after in keys else len(keys)
-    if isinstance(mapping, CommentedMap):
-        mapping.insert(position, key, value)
-        return
-    pairs = list(mapping.items())
-    pairs.insert(position, (key, value))
-    mapping.clear()
-    mapping.update(pairs)
 
 
 class RingNodes(Rule):

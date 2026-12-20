@@ -39,11 +39,14 @@ __all__ = [
     'JobRequest',
     'LSFRequest',
     'LSFViewInfo',
+    'LensParamInfo',
     'ObservedArrayInfo',
     'ObservedInfo',
     'ObservedRequest',
     'PSFRequest',
     'PSFViewInfo',
+    'ParamInfo',
+    'PieceFolder',
     'PieceLink',
     'PieceReference',
     'PieceRename',
@@ -53,6 +56,8 @@ __all__ = [
     'ProjectInfo',
     'ProjectRename',
     'ProjectRequest',
+    'ProjectRun',
+    'RangeInfo',
     'RenderInfo',
     'RunInfo',
     'SamplingInfo',
@@ -63,6 +68,7 @@ __all__ = [
     'SetupChangeRequest',
     'SetupInfo',
     'SetupObservedRequest',
+    'SetupParamInfo',
     'SetupRequest',
     'SpectrumView'
 ]
@@ -96,11 +102,32 @@ class PieceLink(BaseModel):
     missing: bool
 
 
+class PieceFolder(BaseModel):
+    """
+    A folder of the pieces (or the setups) of projects (see
+    gbkfit.project.FOLDERS): its name (e.g. 'psfs'), and the family of
+    its pieces in the schema, if they are members of one (e.g. 'psf').
+    """
+    name: str
+    family: str | None = None
+
+
+class ProjectRun(BaseModel):
+    """
+    A run of a setup of a project (see gbkfit.project.Project.runs): the
+    name of the setup, the number of the run, and its folder (relative
+    to the workspace).
+    """
+    setup: str
+    number: int
+    path: str
+
+
 class ProjectInfo(BaseModel):
     """
     A project: its path, the names of its pieces and setups by folder
-    (e.g. 'galaxies'), the paths of its runs, and its links: each piece
-    or setup that names a piece, with the piece it names
+    (e.g. 'galaxies'), its runs (see ProjectRun), and its links: each
+    piece or setup that names a piece, with the piece it names
     (see PieceLink). Also whether it has notes (its README.md), the file
     of each piece (YAML or JSON; relative to the workspace), the type
     of each piece that has one (its option 'type'), and when the file of
@@ -110,7 +137,7 @@ class ProjectInfo(BaseModel):
     """
     path: str
     pieces: dict[str, list[str]]
-    runs: list[str]
+    runs: list[ProjectRun]
     links: list[PieceLink]
     notes: bool = False
     files: dict[str, dict[str, str]] = {}
@@ -172,16 +199,17 @@ class ComponentType(BaseModel):
 class CatalogueLine(BaseModel):
     """
     An emission line of the catalogue of GBKFIT (see its LineCatalogue):
-    its name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and
-    as a number: its rest wavelength in vacuum (m) and in air (m; above
-    2000 Angstrom, where air wavelengths are used), or its rest
-    frequency (Hz), as the catalogue gives it.
+    its name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);
+    and if asked (see the route /lines), its rest in the unit of a
+    spectral axis, its wavelength in the medium of the axis (none of a
+    rest of the other kind, or in air below 2000 Angstrom), and its
+    velocity from a rest (km/s, of the convention of that rest: optical
+    of a wavelength, radio of a frequency).
     """
     name: str
     rest: str
-    wavelength: float | None
-    air: float | None
-    frequency: float | None
+    value: float | None = None
+    velocity: float | None = None
 
 
 class Problem(BaseModel):
@@ -195,17 +223,66 @@ class Problem(BaseModel):
     message: str
 
 
+class RangeInfo(BaseModel):
+    """
+    The valid range of a parameter (see gbkfit's ValidRange): its ends
+    (none where it has none) and whether each is out of it (exclusive).
+    """
+    min: float | None
+    max: float | None
+    min_exclusive: bool
+    max_exclusive: bool
+
+
+class ParamInfo(BaseModel):
+    """
+    A parameter of a piece (see gbkfit's ParamDesc): its name, its title
+    and description, its number of elements, default, unit, valid range
+    and period, and the option of the piece that makes it, as a path
+    (e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners).
+    """
+    name: str
+    title: str | None
+    desc: str | None
+    size: int
+    default: float | None
+    unit: str | None
+    range: RangeInfo
+    period: float | None
+    owner: list[str | int]
+
+
+class LensParamInfo(ParamInfo):
+    """
+    A parameter of a lens (see ParamInfo), with its name in its piece
+    (key, e.g. theta_e of main_theta_e).
+    """
+    key: str
+
+
+class SetupParamInfo(ParamInfo):
+    """
+    A parameter of a setup (see ParamInfo; its owner the option of the
+    setup that makes it): the item it is of (item; '' for one galaxy
+    without a name), the properties the layers of the setup give it, by
+    key, and the file of the layer that gives them (source; relative to
+    the project).
+    """
+    item: str
+    properties: dict[str, Any]
+    source: str | None
+
+
 class GalaxyInfo(BaseModel):
     """
     A galaxy as the library describes it (see Galaxies.describe): its
-    parameters ({name, title, desc, size, default, unit, range, period,
-    owner}, in its order), its problems ({severity, path, message};
+    parameters, in its order, its problems ({severity, path, message};
     paths in the galaxy), whether it was made as a whole (else its
     parameters are those of its parts made on their own), and the
     length (kpc) of an arcsec at it, if its distance has no parameters
     (e.g. from its redshift; in the default cosmology).
     """
-    parameters: list[dict[str, Any]]
+    parameters: list[ParamInfo]
     problems: list[Problem]
     whole: bool
     kpc_per_arcsec: float | None
@@ -223,10 +300,10 @@ class LensRequest(BaseModel):
 class LensInfo(BaseModel):
     """
     A lens as the library describes it (see Lenses.describe): its
-    parameters, by the names of the lens (as those of GalaxyInfo; their
-    owner, their piece: ['pieces', i]), and its problems.
+    parameters, by the names of the lens (their owner, their piece:
+    ['pieces', i]), and its problems.
     """
-    parameters: list[dict[str, Any]]
+    parameters: list[LensParamInfo]
     problems: list[Problem]
 
 
@@ -374,19 +451,14 @@ class DataErrorsInfo(BaseModel):
 class SetupInfo(BaseModel):
     """
     A setup as the library describes it (see Setups.describe): its
-    parameters ({name, title, desc, size, default, unit, range, period,
-    item, owner, properties, source}, in the order of the library; item
-    the name of the item they are of, '' for one galaxy without a name;
-    owner the option of the setup that makes them, as a path; properties
-    those its layers give them, by key; source the file of the layer
-    that gives them, relative to the project), its problems ({severity,
+    parameters, in the order of the library, its problems ({severity,
     path, message}; paths in the setup), the sampling of each of its
     observations as a fit makes it (the data win), in their order, why
     it cannot be fitted (no fitter, or no data), if it cannot, and the
     errors of the data of each of its observations, in their order (null
     for one without data, and for all of a setup of mock data).
     """
-    parameters: list[dict[str, Any]]
+    parameters: list[SetupParamInfo]
     problems: list[Problem]
     observations: list[SamplingInfo] = []
     fit_refusal: str | None = None
@@ -718,16 +790,16 @@ class CubeRenderInfo(BaseModel):
     of cubes take it at (its array 0; kept for a while, see Views.put),
     its shape in the order of the model (nx, ny, nchannels), the unit of
     the coordinates of its channels (km/s), the size of its pixels
-    (arcsec), and how the velocities of the galaxy land on its channels
-    (see CubeAxis): the convention of their velocities ('optical',
-    'radio' or 'relativistic') and the 1 + z of its lines (shift).
+    (arcsec), where the galaxy is for it, and its rotation along its
+    major axis (null if it has none), as of a setup's observation (see
+    ObservedInfo).
     """
     path: str
     shape: list[int]
     unit: str
     step: float
-    convention: Literal['optical', 'radio', 'relativistic']
-    shift: float
+    placement: PlacementInfo
+    rotation: RotationInfo | None = None
 
 
 class PSFRequest(BaseModel):
@@ -850,7 +922,9 @@ class ArrayInfo(BaseModel):
     'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
     rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
     RESTWAV or RESTFRQ, or that given; none if none, or while the axis
-    cannot be read).
+    cannot be read), and what the values of its spectral axis are, as
+    GBKFIT reads them, and the medium of its wavelengths (see gbkfit's
+    spectral_quantity; none without one).
     """
     index: int
     name: str
@@ -866,6 +940,9 @@ class ArrayInfo(BaseModel):
     problems: list[ArrayProblem]
     holds: Literal['sigma', 'variance', 'inverse_variance'] | None = None
     rest: str | None = None
+    spectral_quantity: Literal['wavelength', 'frequency', 'velocity'] \
+        | None = None
+    spectral_medium: Literal['vacuum', 'air'] | None = None
 
 
 class SpectrumView(BaseModel):
@@ -897,7 +974,11 @@ class ProfilesView(BaseModel):
 
 
 class RunInfo(BaseModel):
-    """A run: its manifest (see gbkfit.outputs)."""
+    """
+    A run: its manifest (see gbkfit.outputs), and if it is a run of a
+    setup of a project, the dataset of each observation it fitted, by
+    name (None: an observation without data, or with data in place).
+    """
     path: str
     task: str
     options: dict[str, Any]
@@ -906,6 +987,7 @@ class RunInfo(BaseModel):
     created: str
     updated: str
     products: list[dict[str, Any]]
+    datasets: list[str | None] = []
 
 
 class JobRequest(BaseModel):
@@ -953,11 +1035,12 @@ class JobInfo(BaseModel):
 
 class PreparationInfo(BaseModel):
     """
-    How a file of data was prepared by a job of prep: the task, its
-    options (their files: a path, or {file, hdu}; of moment maps,
-    lists), the files it prepared (by the options of their files, as
-    those of a job), with their paths relative to the workspace, and
-    when (ISO 8601, UTC).
+    How a file of data was prepared, by a job of prep or the command
+    line (see gbkfit.tasks.prep.Preparation): the task, its options
+    (their files: a path, or {file, hdu}; of moment maps, lists), the
+    files it prepared (by the options of their files, as those of a
+    job), with their paths relative to the workspace, and when
+    (ISO 8601, UTC).
     """
     task: str
     options: dict[str, Any]

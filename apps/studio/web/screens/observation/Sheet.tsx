@@ -12,13 +12,12 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useLines } from '../../api/queries';
 import type { ObservationSampling } from '../../api/queries';
 import { ProblemField, useSeverityWithin } from '../../components/Problems';
-import { isObject, propertiesOf, resolve, withKey, type Options, type Schema } from '../../components/SchemaForm';
+import { formsOf, isObject, memberOf, propertiesOf, resolve, typesOf, withKey, type Options, type Schema } from '../../components/schema';
+import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, PLACE_KEYS, retypedObservation, samplingKeys, short, withPath } from './model';
+import { OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { FoldScope } from '../../components/ui/fold';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Row } from '../../components/ui/rows';
-import { typesOf } from '../galaxy/schema';
-import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, formsOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, observationMember, PLACE_KEYS, retypedObservation, samplingKeys, short, withPath } from './model';
-import { OptionRow, OptionRows, type RowsContext } from './OptionRows';
 import { splitQuantity } from '../../components/ui/inputs';
 import { significant } from '../../components/format';
 import { unitText } from '../../components/units';
@@ -41,7 +40,7 @@ export function KindBlock({ ctx, options, member, onChange }: { ctx: RowsContext
             label: k.title,
             description: k.line,
             current: k.type === options.type,
-            onClick: () => k.type !== options.type && onChange(retypedObservation(options, member, observationMember(ctx.defs, k.type), k.type, ctx.defs)),
+            onClick: () => k.type !== options.type && onChange(retypedObservation(options, member, memberOf(ctx.defs, 'observation', k.type), k.type, ctx.defs)),
           }))}
           target={
             <button type="button" className="ob-kind" title={typeof member?.description === 'string' ? member.description : undefined}>

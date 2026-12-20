@@ -5,7 +5,7 @@
 import { useEffect } from 'react';
 import { useBlockPath, usePiece, useProject, useSchema, useUpdateBlock } from '../api/queries';
 import { useEdits } from '../components/history';
-import type { Defs, Options } from '../components/SchemaForm';
+import type { Defs, Options } from '../components/schema';
 import type { Saving } from '../shell/ScreenHead';
 import { useStudio } from '../studio';
 

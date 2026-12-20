@@ -11,19 +11,19 @@ import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
-import contourpy
 import numpy as np
 
 from gbkfit.config import ConfigError, error_message
 from gbkfit.cosmology import DEFAULT
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
     Deflects, Lens, LensEPL, LensNFW, LensSIE, OfGalaxy, SkyPoints,
-    quoted_factor)
+    critical_curves, quoted_factor)
 from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit.setup import describe_lens
 
 from .errors import Invalid
+from .galaxies import param_info
 from .workspace import Workspace
 
 
@@ -104,13 +104,12 @@ class Lenses:
         made = description.lens
         if made is None:
             return LensDescription([], problems)
-        owners = _owners(made)
+        owners = made.param_owners()
+        keys = {
+            name: key for names in made.mappings()
+            for key, name in names.items()}
         return LensDescription([
-            dict(name=name, key=owners[name][1], title=desc.title(),
-                 desc=desc.desc(), size=desc.size(), default=desc.default(),
-                 unit=None if desc.unit() is None else str(desc.unit()),
-                 range=str(desc.valid_range()), period=desc.period(),
-                 owner=['pieces', owners[name][0]])
+            param_info(name, desc, owners[name]) | dict(key=keys[name])
             for name, desc in made.pdescs().items()], problems)
 
     def view(
@@ -187,24 +186,20 @@ class Lenses:
             # E.g. deflection maps that do not cover the field
             raise Invalid(error_message(e)) from None
         ax, ay = ax.reshape(x.shape), ay.reshape(x.shape)
-        # The critical curves: where the determinant of the Jacobian of
-        # the lens mapping, beta = theta - alpha, is 0; the caustics,
-        # those points mapped to the source plane
-        step = axis_x[1] - axis_x[0]
-        daxdy, daxdx = np.gradient(ax, step)
-        daydy, daydx = np.gradient(ay, step)
-        det = (1 - daxdx) * (1 - daydy) - daxdy * daydx
-        lines = contourpy.contour_generator(axis_x, axis_y, det).lines(0.0)
-        critical, caustics = [], []
-        for line in lines:
-            if len(line) < 3:
-                continue
-            bx, by = deflection(line[:, 0], line[:, 1])
-            critical.append(_points(line[:, 0], line[:, 1]))
-            caustics.append(_points(line[:, 0] - bx, line[:, 1] - by))
+
+        def mapping(
+                x: np.ndarray, y: np.ndarray
+        ) -> tuple[np.ndarray, np.ndarray]:
+            # The lens equation: beta = theta - alpha
+            ax, ay = deflection(x, y)
+            return x - ax, y - ay
+
+        curves = critical_curves(axis_x, axis_y, mapping, (x - ax, y - ay))
         return LensView(
             float(half), (float(centre[0]), float(centre[1])), source, size,
-            _rounded(ax), _rounded(ay), critical, caustics,
+            _rounded(ax), _rounded(ay),
+            [_points(*curve.T) for curve in curves.critical],
+            [_points(*curve.T) for curve in curves.caustics],
             [piece.name() for piece in shown
              if not isinstance(piece, Deflects)])
 
@@ -312,19 +307,6 @@ def _round_field(field: float, up: bool) -> float:
 def _made(lens: Mapping[str, Any]) -> Lens:
     """Return the lens of options."""
     return Lens.load(dict(lens))
-
-
-def _owners(lens: Lens) -> dict[str, tuple[int, str]]:
-    """
-    Return the piece of each parameter of a lens (its index) and its
-    name in the piece (e.g. theta_e), by its name in the lens
-    (e.g. main_theta_e; see Lens.pdescs).
-    """
-    owners = {}
-    for i, piece in enumerate(lens.pieces()):
-        for key in piece.pdescs():
-            owners[f'{piece.name()}_{key}'] = (i, key)
-    return owners
 
 
 def _points(x: np.ndarray, y: np.ndarray) -> list[list[float]]:

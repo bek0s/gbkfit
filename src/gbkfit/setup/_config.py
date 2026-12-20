@@ -30,8 +30,7 @@ import gbkfit.lensing
 import gbkfit.model
 import gbkfit.observation
 import gbkfit.project
-from gbkfit.driver import Driver, driver_by_name, driver_parser
-from gbkfit.driver.drivers import DriverHost
+from gbkfit.driver import Driver, DriverHost, driver_by_name, driver_parser
 from gbkfit.fitting import BootstrapOptions, Fitter, fitter_parser
 from gbkfit.objective import Likelihood, Likelihoods, check_solves
 from gbkfit.observation import DepthGroup, ObservationGroup

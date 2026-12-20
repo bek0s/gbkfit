@@ -724,7 +724,7 @@ class LensDeflectionMap(LensPiece):
     fitted, see pdescs): e.g. maps of a lens model made on an image
     whose astrometry is off from that of the data. Like everything else
     on the sky, they move with the offsets of each observation
-    (see Tracer).
+    (see MultiPlane).
 
     Parameters
     ----------

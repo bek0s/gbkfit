@@ -12,17 +12,12 @@ import itertools
 import json
 import os
 import shutil
-import threading
 import uuid
-import warnings
-from collections.abc import (
-    AsyncIterator, Callable, Iterator, Mapping, Sequence)
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import astropy.units
-import astropy.wcs
-import astropy.wcs.utils
 import numpy as np
 import ruamel.yaml
 from astropy.io import fits
@@ -32,20 +27,24 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    ConfigError, DataFile, config_leaves, config_text, paths_relative_to,
+    DATA_FORMATS, ConfigError, config_leaves, config_text, paths_relative_to,
     with_files)
 import gbkfit.model
 import gbkfit.project
+from gbkfit.tasks.prep import (
+    PreparedFiles, preparation_path, read_preparation, write_preparation)
 import gbkfit.units
 
 from .errors import Invalid, NotFound
-from .units import rest_text
 
 
 __all__ = [
     'FolderInfo',
     'ProjectInfo',
-    'Workspace'
+    'Workspace',
+    'rest_text',
+    'run_datasets',
+    'run_sources'
 ]
 
 
@@ -53,20 +52,10 @@ __all__ = [
 # hidden ones
 _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 
-# The endings of the names of the files of data that GBKFIT reads (FITS)
-_DATA_FILES = ('.fits', '.fit', '.fts', '.fits.gz')
-
-# The record of how the files of a folder of data were prepared
-# (see Workspace.record_preparation), in that folder
-_PREPARED = '.prepared.json'
-
-# The options of prep that name files of data (a path, or a path and an
-# HDU, {file, hdu}; of moment maps, a list of them; of the footprint,
-# one)
-_PREP_FILES = ('file_d', 'file_e', 'file_m', 'file_f')
-# The form of each: a file (see DataFile), a list of them (one for each
-# map), or none
-_PREP_FILE = DataFile | Sequence[DataFile | None] | None
+# The endings of the names of the files of data that the server reads:
+# those of FITS files
+_DATA_FILES = next(
+    format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
 
 # The folders of the pieces of the Studio, which the library does not
 # know: comparisons, of the results of fits of one dataset side by side
@@ -89,21 +78,22 @@ _VALUED = ('galaxies', 'lenses')
 class ProjectInfo:
     """
     A project: its path, the names of its pieces and setups by folder
-    (and of the pieces of the Studio, e.g. its comparisons), the paths
-    of its runs, and its links: each piece or setup that names a piece,
-    with the piece it names and whether that piece is missing ({source:
-    {folder, name}, target: {folder, name}, missing};
-    see gbkfit.project.Project.links). Also: whether it has notes (its
-    README.md), the file of each piece (YAML or JSON; relative to the
-    workspace), the type of each piece that has one (its option 'type'),
-    and when the file of each piece last changed (ISO 8601, UTC), by
-    folder and name, and the status of the latest run of each setup that
-    has run ('running', 'complete', 'failed' or 'interrupted';
-    see gbkfit.outputs.Run.state), by name.
+    (and of the pieces of the Studio, e.g. its comparisons), its runs
+    ({setup, number, path}, the path relative to the workspace;
+    see gbkfit.project.Project.runs), and its links: each piece or setup
+    that names a piece, with the piece it names and whether that piece
+    is missing ({source: {folder, name}, target: {folder, name},
+    missing}; see gbkfit.project.Project.links). Also: whether it has
+    notes (its README.md), the file of each piece (YAML or JSON;
+    relative to the workspace), the type of each piece that has one (its
+    option 'type'), and when the file of each piece last changed (ISO
+    8601, UTC), by folder and name, and the status of the latest run of
+    each setup that has run ('running', 'complete', 'failed' or
+    'interrupted'; see gbkfit.outputs.Run.state), by name.
     """
     path: str
     pieces: dict[str, list[str]]
-    runs: list[str]
+    runs: list[dict[str, Any]]
     links: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     notes: bool = False
     files: dict[str, dict[str, str]] = dataclasses.field(
@@ -145,9 +135,6 @@ class Workspace:
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
-        # The records of preparations are read and written one at a
-        # time
-        self._records = threading.Lock()
 
     @property
     def root(self) -> str:
@@ -209,9 +196,7 @@ class Workspace:
                 name: file for name in names
                 if (file := _piece_path(target, folder, name)) is not None}
             for folder, names in pieces.items()}
-        manifests = sorted(
-            Path(path, 'runs').rglob(gbkfit.outputs.MANIFEST))
-        runs = [self.relative(manifest.parent) for manifest in manifests]
+        runs = target.runs()
         links = [
             dict(source=dict(folder=source[0], name=source[1]),
                  target=dict(folder=folder, name=name),
@@ -219,7 +204,10 @@ class Workspace:
             for source, (folder, name)
             in [*target.links(), *_studio_links(path)]]
         return ProjectInfo(
-            self.relative(path), pieces, runs, links,
+            self.relative(path), pieces,
+            [dict(setup=run.setup, number=run.number,
+                  path=self.relative(run.path)) for run in runs],
+            links,
             notes=Path(path, 'README.md').is_file(),
             files={
                 folder: {
@@ -228,7 +216,7 @@ class Workspace:
                 for folder, paths in files.items()},
             types=_types(files),
             modified=_modified(files),
-            latest=_latest_runs(Path(path, 'runs'), manifests))
+            latest=_latest_runs(runs))
 
     def create_project(self, relative: str) -> ProjectInfo:
         """
@@ -534,27 +522,24 @@ class Workspace:
              for entry in entries if entry.is_file()])
 
     def describe(
-            self, relative: str, velocity: str | None = None,
-            rest: str | None = None, spectral_kind: str | None = None,
-            spectral_unit: str | None = None, unit: str | None = None,
-            stated: Sequence[str] = ()
+            self, relative: str,
+            spectral: gbkfit.io.SpectralReading = gbkfit.io.SpectralReading(),
+            unit: str | None = None, stated: Sequence[str] = ()
     ) -> list[dict[str, Any]]:
         """
         Describe a file of data from its headers
-        (see gbkfit.io.describe_fits), with the convention of velocities
-        that its headers leave ambiguous, the rest of its spectral axis
-        (which makes wavelengths or frequencies velocities), what a
-        spectral axis whose type does not say it, one FITS does not
-        define or none, is, the unit of a spectral axis whose header
-        gives none (or one not valid), the unit of its values, which
-        replaces BUNIT, and the options of the grid that a dataset of it
-        states (stated, e.g. 'rpix'), if given: each of its arrays (its
+        (see gbkfit.io.describe_fits), with its spectral axis read as
+        given where its headers do not say (see SpectralReading), the
+        unit of its values, which replaces BUNIT, and the options of the
+        grid that a dataset of it states (stated, e.g. 'rpix'), if
+        given: each of its arrays (its
         index, name, shape and axes, in the order of the model, unit,
         the size of its pixels in that order (only the spatial ones
         while its spectral axis cannot be read: velocities of no
         convention, or wavelengths without a rest), beam, the noise its
         header states, whether its velocities are ambiguous, problems,
-        and the rest of its spectral axis as text, if any).
+        the rest of its spectral axis as text, if any, and what the
+        values of that axis are, see gbkfit.io.spectral_quantity).
 
         Raises
         ------
@@ -570,10 +555,7 @@ class Workspace:
                 f"FITS ({', '.join(_DATA_FILES)})")
         try:
             hdus = gbkfit.io.describe_fits(
-                path, spectral=gbkfit.io.SpectralReading(
-                    rest=rest, convention=velocity, kind=spectral_kind,
-                    unit=spectral_unit),
-                unit=unit, stated=stated)
+                path, spectral=spectral, unit=unit, stated=stated)
         except OSError as e:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
@@ -581,8 +563,12 @@ class Workspace:
             dict(index=hdu.index, name=hdu.name, shape=list(hdu.shape),
                  axes=list(hdu.axes), axis_units=list(hdu.axis_units),
                  unit=_readable_unit(hdu.unit),
-                 step=_spatial_step(path, hdu.index) if hdu.coords is None
-                 else [float(step) for step in hdu.coords.step],
+                 # Of all axes, or of those on the sky alone while
+                 # the spectral one cannot be read
+                 step=None if hdu.sky_step is None
+                 else [float(step) for step in (
+                     hdu.sky_step if hdu.coords is None
+                     else hdu.coords.step)],
                  # The pixel the model measures x and y from: 0-based
                  rpix=None if hdu.coords is None
                  else [float(r) for r in hdu.coords.rpix[:2]],
@@ -598,7 +584,10 @@ class Workspace:
                           message=p.message.replace(path, relative))
                      for p in hdu.problems],
                  holds=hdu.error_kind,
-                 rest=_rest_text(hdu.coords))
+                 rest=_rest_text(hdu.coords),
+                 spectral_quantity=hdu.spectral_quantity,
+                 spectral_medium=None if hdu.spectral_medium is None
+                 else hdu.spectral_medium.value)
             for hdu in hdus]
 
     def check_dataset(
@@ -665,82 +654,37 @@ class Workspace:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
 
-    def record_preparation(
-            self, task: str, options: dict[str, Any],
-            files: dict[str, str | list[str | None]]
-    ) -> None:
-        """
-        Record how files of data were prepared: the task of prep, its
-        options (those of its files, paths relative to the workspace)
-        and the files it prepared (by the options of their files, as
-        those of a job; relative to the workspace), with the time, in
-        the record of the folder of the prepared files, under the name
-        of each prepared file of data (see preparation). Its paths are
-        kept relative to that folder, so that the record follows the
-        project as it moves.
-        """
-        data = files['file_d']
-        first = data if isinstance(data, str) else next(
-            path for path in data if path is not None)
-        folder = Path(self.path(first)).parent
-
-        def kept(path: str) -> str:
-            return Path(os.path.relpath(self.path(path), folder)).as_posix()
-        entry = dict(
-            task=task,
-            options={
-                key: _file_paths(value, kept) if key in _PREP_FILES
-                else value
-                for key, value in options.items()
-                if key not in ('output_dir', 'if_exists')},
-            files={
-                key: _file_paths(value, kept) for key, value in files.items()},
-            time=datetime.datetime.now(datetime.UTC).isoformat(
-                timespec='seconds'))
-        names = [data] if isinstance(data, str) else data
-        with self._records:
-            records = _read_records(folder)
-            for name in names:
-                if name is not None:
-                    records[Path(name).name] = entry
-            _write_records(folder, records)
-
     def preparation(self, relative: str) -> dict[str, Any] | None:
         """
-        Return how a file of data was prepared, if a record of its
-        folder has it (see record_preparation): the task, its options
-        and the files it prepared (paths relative to the workspace), and
-        when; None if the file was not prepared by the server (e.g. an
-        imported file, or one prepared by the command line).
+        Return how a file of data was prepared, from the record that
+        prep wrote beside it (see gbkfit.tasks.prep.read_preparation):
+        the task, its options and the files it prepared (paths relative
+        to the workspace), and when; None if it has none (e.g. an
+        imported file).
 
         Raises
         ------
         NotFound
             If the file does not exist.
+        Invalid
+            If the record is of a newer gbkfit.
         """
-        path = Path(self.file(relative))
-        entry = _read_records(path.parent).get(path.name)
-        if entry is None:
+        try:
+            found = read_preparation(self.file(relative))
+        except ValueError as e:
+            raise Invalid(str(e)) from e
+        if found is None:
             return None
-
-        def workspace(name: str) -> str:
-            return self.relative(os.path.normpath(path.parent / name))
+        found = found.with_paths(self.relative)
         return dict(
-            task=entry['task'],
-            options={
-                key: _file_paths(value, workspace) if key in _PREP_FILES
-                else value
-                for key, value in entry['options'].items()},
-            files={
-                key: _file_paths(value, workspace)
-                for key, value in entry['files'].items()},
-            time=entry['time'])
+            task=found.task, options=found.options, files=found.files,
+            time=found.created)
 
     def delete_data(self, relative: str) -> None:
         """
         Delete a file of data of a project (one of its folder data), if
         no piece, setup or run of the project names it (by its name, as
-        a careful check), and forget how it was prepared.
+        a careful check), and the record of how it was prepared.
 
         Raises
         ------
@@ -764,18 +708,17 @@ class Workspace:
                 f"'{relative}' is not a file of data of a project") from e
         texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
         for text in texts:
-            if any(part.startswith('.') for part in
-                   text.relative_to(project).parts):
+            # (but the records of preparations, which name their files)
+            parts = text.relative_to(project).parts
+            if parts[0] == 'data' or any(p.startswith('.') for p in parts):
                 continue
             if path.name in text.read_text(errors='replace'):
                 raise Invalid(
                     f"'{relative}' is in use: "
                     f"{text.relative_to(project).as_posix()} names it")
+        if read_preparation(str(path)) is not None:
+            os.remove(preparation_path(str(path)))
         path.unlink()
-        with self._records:
-            records = _read_records(path.parent)
-            if records.pop(path.name, None) is not None:
-                _write_records(path.parent, records)
 
     def import_data(self, project: str, relative: str) -> str:
         """
@@ -826,6 +769,29 @@ class Workspace:
             temporary.unlink(missing_ok=True)
             raise
         return self._keep(temporary, name)
+
+    def keep_prepared(
+            self, files: PreparedFiles, folder: str) -> PreparedFiles:
+        """
+        Move the files that a task of prep wrote (files, as it returned
+        them) into a folder, each as keep_data keeps it, with the record
+        of how they were prepared (see gbkfit.tasks.prep.Preparation)
+        following them, and return their paths.
+        """
+        data = files['file_d']
+        preparation = read_preparation(
+            data if isinstance(data, str) else data[0])
+        moved = {}
+
+        def keep(path: str) -> str:
+            relative = self.keep_data(path, folder)
+            moved[os.path.abspath(path)] = self.path(relative)
+            return relative
+        kept = with_files(files, PreparedFiles, keep)
+        if preparation is not None:
+            write_preparation(
+                preparation.with_paths(lambda path: moved.get(path, path)))
+        return kept
 
     def keep_data(self, filename: str, folder: str) -> str:
         """
@@ -919,7 +885,8 @@ class Workspace:
 
     def run(self, relative: str) -> dict[str, Any]:
         """
-        Return a run: its manifest.
+        Return a run: its manifest, and the datasets it fitted
+        (see run_datasets), if it is a run of a project.
 
         Raises
         ------
@@ -930,11 +897,19 @@ class Workspace:
             run = gbkfit.outputs.open(self.path(relative))
         except ValueError as e:
             raise NotFound(str(e)) from e
+        sources = run_sources(run)
+        try:
+            project = gbkfit.project.find(run.path)
+        except ValueError:
+            # (its project's marker cannot be read)
+            project = None
         return dict(
             path=self.relative(run.path), task=run.task, options=run.options,
             status=run.state, gbkfit_version=run.gbkfit_version,
             created=run.created, updated=run.updated,
-            products=[p.dump() for p in run.products()])
+            products=[p.dump() for p in run.products()],
+            datasets=[] if project is None or sources is None
+            else run_datasets(project, sources))
 
     def array(self, relative: str, plane: int | None = None) -> np.ndarray:
         """
@@ -981,6 +956,19 @@ def setup_lines(project: gbkfit.project.Project) -> gbkfit.model.LineCatalogue:
         lines = declared[0] | lines
         bands = declared[1] | bands
     return gbkfit.model.LineCatalogue(lines, bands)
+
+
+def rest_text(rest: astropy.units.Quantity) -> str:
+    """
+    Return a rest wavelength or frequency as short text, as the Studio
+    shows it: a wavelength in Angstrom (um from 1 um), a frequency in
+    GHz (MHz below 1 GHz).
+    """
+    if rest.unit.physical_type == 'length':
+        unit = 'Angstrom' if rest.to_value('um') < 1 else 'um'
+    else:
+        unit = 'GHz' if rest.to_value('GHz') >= 1 else 'MHz'
+    return f"{rest.to_value(unit):.7g} {unit}"
 
 
 def _rest_text(coords: gbkfit.grid.Coords | None) -> str | None:
@@ -1128,24 +1116,49 @@ def _modified(
         for folder, paths in files.items() if paths}
 
 
-def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
+def run_sources(run: gbkfit.outputs.Run) -> gbkfit.project.Sources | None:
+    """
+    Return the sources of the setup of a run (its product 'setup';
+    see gbkfit.project.Sources); None if it has none (e.g. a run of a
+    configuration outside a project) or they cannot be read.
+    """
+    try:
+        with open(run.filename(run.product('setup')), encoding='utf-8') as f:
+            return gbkfit.project.Sources.from_dict(json.load(f))
+    except (ValueError, LookupError, OSError):
+        return None
+
+
+def run_datasets(
+        project: gbkfit.project.Project, sources: gbkfit.project.Sources
+) -> list[str | None]:
+    """
+    Return the dataset of each observation of the setup of a run, by
+    name, of its sources (see run_sources): None for an observation
+    without data, or with data in place.
+    """
+    names = []
+    for source in sources.datasets or []:
+        piece = None if source is None \
+            else project.piece_ref(os.path.join(project.path, source))
+        names.append(
+            piece.name if piece is not None and piece.folder == 'datasets'
+            else None)
+    return names
+
+
+def _latest_runs(runs: Sequence[gbkfit.project.RunRef]) -> dict[str, str]:
     """
     Return the status of the latest run of each setup that has run, by
-    name, of the manifests of the runs of a project (in its runs/,
-    see gbkfit.project.Project.make_run_directory: runs/<setup>/<n>/).
+    name, of the runs of a project in their order (see
+    gbkfit.project.Project.runs); none of one whose manifest cannot be
+    read (e.g. as it is made).
     """
-    latest: dict[str, tuple[int, Path]] = {}
-    for manifest in manifests:
-        *setup, number = manifest.parent.relative_to(runs).parts
-        if not setup or not number.isdigit():
-            continue
-        name = '/'.join(setup)
-        if name not in latest or int(number) > latest[name][0]:
-            latest[name] = (int(number), manifest)
+    latest = {run.setup: run for run in runs}
     statuses = {}
-    for name, (_, manifest) in latest.items():
+    for name, run in latest.items():
         try:
-            statuses[name] = gbkfit.outputs.open(str(manifest.parent)).state
+            statuses[name] = gbkfit.outputs.open(run.path).state
         except (ValueError, KeyError):
             continue
     return statuses
@@ -1195,59 +1208,6 @@ def _numbered(folder: Path, name: str) -> Iterator[Path]:
     yield folder / name
     for number in itertools.count(2):
         yield folder / f'{stem}-{number}{ending}'
-
-
-def _spatial_step(path: str, index: int) -> list[float] | None:
-    """
-    Return the size of the pixels of an array of a file on the sky
-    (arcsec; x, then y) from the celestial axes of its header, for an
-    array whose coordinates GBKFIT cannot read yet (e.g. velocities of
-    no convention, or wavelengths without a rest); None if its header
-    has no celestial axes.
-    """
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            celestial = astropy.wcs.WCS(fits.getheader(path, index)).celestial
-            if celestial.naxis != 2:
-                return None
-            scales = astropy.wcs.utils.proj_plane_pixel_scales(celestial)
-            return [
-                float(astropy.units.Quantity(
-                    scale, unit or astropy.units.deg).to_value('arcsec'))
-                for scale, unit in zip(scales, celestial.wcs.cunit)]
-    except Exception:
-        # Any error of astropy: no size
-        return None
-
-
-def _file_paths(value: Any, change: Callable[[str], str]) -> Any:
-    """
-    Return a file option of prep (see _PREP_FILE) with its paths
-    changed.
-    """
-    return with_files(value, _PREP_FILE, change)
-
-
-def _read_records(folder: Path) -> dict[str, Any]:
-    """
-    Return the records of the preparations of the files of a folder, by
-    the names of their files (none if it has none, or if they cannot be
-    read).
-    """
-    try:
-        records = json.loads((folder / _PREPARED).read_text())
-    except (OSError, ValueError):
-        return {}
-    return records.get('files', {}) if isinstance(records, dict) else {}
-
-
-def _write_records(folder: Path, records: dict[str, Any]) -> None:
-    """Write the records of the preparations of a folder, atomically."""
-    path = folder / _PREPARED
-    temporary = _temporary(path)
-    temporary.write_text(json.dumps(dict(version=1, files=records), indent=1))
-    os.replace(temporary, path)
 
 
 def _readable_unit(text: str | None) -> str | None:

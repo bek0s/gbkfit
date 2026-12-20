@@ -8,7 +8,7 @@
 // action) is marked, and its head says so.
 import { UnstyledButton } from '@mantine/core';
 import { useCallback, type ReactNode } from 'react';
-import { useRemembered } from '../../shell/remember';
+import { useRemembered } from '../remember';
 import { useSeverityWithin } from '../Problems';
 import { FoldScope } from './fold';
 

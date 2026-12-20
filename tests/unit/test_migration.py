@@ -7,7 +7,9 @@ projects) and leaves the current ones as they are.
 
 import copy
 import importlib
+import io
 import json
+import re
 import subprocess
 import sys
 
@@ -15,6 +17,7 @@ import pytest
 import ruamel.yaml
 
 from gbkfit import migration, project, setup
+from gbkfit.migration import rules
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.observation import observation_parser
 
@@ -960,6 +963,26 @@ def test_flat_components_keep_their_comments(tmp_path):
     # And the comment of a renamed option, emission -> light, on its
     # options, the component's own of version 27
     assert 'light:' not in text and 'bands: [r] # its light' in text
+
+
+def test_a_key_replaced_by_its_options_keeps_the_comments():
+    # Its own goes to the first of them; theirs, given, go with them
+    yaml = ruamel.yaml.YAML()
+
+    def replaced(text, comments):
+        config = yaml.load(text)
+        old = config['old']
+        rules.replace_key(
+            config, 'old', dict(old), comments=old if comments else None)
+        stream = io.StringIO()
+        yaml.dump(config, stream)
+        # (one space for the many that align comments)
+        return re.sub(' +', ' ', stream.getvalue())
+
+    assert replaced('old: {x: 2, y: 3}  # its own\nb: 4\n', False) \
+        == 'x: 2 # its own\ny: 3\nb: 4\n'
+    assert replaced('old:\n  x: 2  # of x\n  y: 3\nb: 4\n', True) \
+        == 'x: 2 # of x\ny: 3\nb: 4\n'
 
 
 def test_trait_parameters_are_named_after_their_kind():
@@ -2454,6 +2477,32 @@ def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
         study)
     assert config['datasets'] == [hi, study.piece('datasets', 'rc')]
     assert sources.datasets == ['datasets/hi.yaml', 'datasets/rc.yaml']
+
+
+def test_a_piece_takes_the_options_of_its_data_once_it_is_current(
+        tmp_path):
+    # Its options that later versions removed (galaxies, version 22)
+    # are gone by then: the code of today reads only the format of today
+    from astropy.io import fits
+    import numpy as np
+    study = project.create(str(tmp_path / 'study'))
+    folder = tmp_path / 'study'
+    yaml.dump(dict(format=project.FORMAT, version=20),
+              folder / project.MARKER)
+    fits.writeto(folder / 'data' / 'hi.fits', np.ones((6, 8)),
+                 fits.Header(dict(BUNIT='Jy')))
+    yaml.dump(dict(type='pixel_brightness', galaxies=['disk'],
+                   dataset=dict(type='pixel_brightness', data='data/hi.fits')),
+              folder / 'observations' / 'hi.yaml')
+    changes = migration.migrate_project(study.path)
+    assert study.piece('observations', 'hi') == dict(
+        type='pixel_brightness', size=[8, 6], step=[1.0, 1.0],
+        rpix=[3.5, 2.5], rota=0.0, rval=[0.0, 0.0], unit='Jy')
+    assert migration.Change(['size'], "from its data") \
+        in changes['observations/hi.yaml']
+    assert not any(
+        change.message.startswith("by hand")
+        for change in changes['observations/hi.yaml'])
 
 
 def test_what_an_observation_sees_moves_into_the_section_seen():

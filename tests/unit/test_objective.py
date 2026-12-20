@@ -12,7 +12,7 @@ import scipy.optimize
 import scipy.special
 
 from gbkfit.dataset import Data, DatasetPixelBrightness, DatasetPixelMoments
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.grid import SpectralAxis
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import (
@@ -90,7 +90,7 @@ def test_what_is_returned_on_the_host_is_the_callers(driver):
 def test_the_log_likelihoods_of_the_points_sum_to_it(driver):
     # And the samples of a fit give them, one evaluation each; not yet
     # with a fitted noise
-    from gbkfit.analysis import pointwise_log_likelihoods
+    from gbkfit.fitting import pointwise_log_likelihoods
     # The points the data mask are no points: LOO and WAIC count them
     rng = np.random.default_rng(1)
     data = Data(
@@ -120,7 +120,7 @@ def test_prior_predictive_checks_tell_priors_that_reach_the_data(driver):
     # Data of the model at rpt_a = 1 with noise: priors about it predict
     # them (most within the 5-95 band); priors far from it do not (the
     # faint pixels, about 0 in every model, stay within the band)
-    from gbkfit.analysis import prior_predictive
+    from gbkfit.fitting import prior_predictive
     rng = np.random.default_rng(5)
     empty, values = make_objective(driver, Data(np.zeros((24, 32))))
     model = empty.group_plan().model_h(values)[0]['brightness'].data
@@ -142,7 +142,7 @@ def test_prior_predictive_checks_tell_priors_that_reach_the_data(driver):
 def test_a_prior_predictive_check_leaves_out_draws_whose_model_fails(
         driver, monkeypatch):
     # As a fit leaves out the points where the model or a solve fails
-    from gbkfit.analysis import prior_predictive
+    from gbkfit.fitting import prior_predictive
     from gbkfit.params import ModelEvaluationError
     data = Data(np.ones((24, 32)), error=np.full((24, 32), 0.1))
     objective, _ = make_objective(driver, data)

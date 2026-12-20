@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from gbkfit.instrument import PSF
 
     from .._capabilities import Need
-    from ..mass import FollowedDensity
+    from ..mass.base import FollowedDensity
     from ._nodal import TraitTable
     from ._profiles import ComponentProfiles
 
@@ -34,11 +34,7 @@ if TYPE_CHECKING:
 __all__ = [
     'Bounded',
     'Component',
-    'ComponentLinks',
-    'ComponentPart',
-    'Followable',
-    'FrameParams',
-    'Ringed'
+    'ComponentPart'
 ]
 
 
@@ -415,7 +411,7 @@ def dump_name(component: Component) -> dict[str, Any]:
 class Ringed(Protocol):
     """
     A component of rings (e.g. a disk), whose rings a mass that follows
-    its density lays out on the sky (see mass.RingGeometry).
+    its density lays out on the sky (see mass.placement.RingGeometry).
     """
 
     def rings_gap(self) -> str | None:

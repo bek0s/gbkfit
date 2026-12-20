@@ -10,6 +10,7 @@ import json
 import os
 import signal
 import sys
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
@@ -36,6 +37,12 @@ class Process(Protocol):
 
     def output(self) -> str:
         """Return the end of its output (its log)."""
+
+    def result(self) -> Any:
+        """
+        Return what the task returned (as JSON, see gbkfit.tasks), once
+        it ended; None if it failed.
+        """
 
 
 class Executor(Protocol):
@@ -73,16 +80,20 @@ class OutputTail:
 
 class LocalProcess:
     """
-    The process of a task on this machine (see LocalExecutor), and a
+    The process of a task on this machine (see LocalExecutor), the file
+    it writes what the task returns to (removed as it ends), and a
     function to call when it ends.
     """
 
     def __init__(
             self,
             process: asyncio.subprocess.Process,
+            result_file: str,
             on_end: Callable[[], None]
     ):
         self._process = process
+        self._result_file = result_file
+        self._result: Any = None
         self._on_end = on_end
         self._output = OutputTail()
         self._reading = asyncio.create_task(
@@ -91,6 +102,13 @@ class LocalProcess:
     async def wait(self) -> int:
         status = await self._process.wait()
         await self._reading
+        try:
+            with open(self._result_file, encoding='utf-8') as f:
+                text = f.read()
+        finally:
+            os.remove(self._result_file)
+        # Empty if the task failed
+        self._result = json.loads(text) if text else None
         self._on_end()
         return status
 
@@ -100,6 +118,9 @@ class LocalProcess:
 
     def output(self) -> str:
         return self._output.text()
+
+    def result(self) -> Any:
+        return self._result
 
 
 class LocalExecutor:
@@ -140,15 +161,25 @@ class LocalExecutor:
         gpu = self._free_gpus.pop(0) if self._free_gpus else None
         if gpu is not None:
             env['CUDA_VISIBLE_DEVICES'] = gpu
-        # In a session of its own: the Ctrl-C of the server's terminal
-        # is not the task's
-        process = await asyncio.create_subprocess_exec(
-            sys.executable, '-m', 'gbkfit.tasks', task, json.dumps(options),
-            cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.PIPE, start_new_session=True)
 
         def release() -> None:
             if gpu is not None:
                 self._free_gpus.append(gpu)
-        return LocalProcess(process, release)
+        # Where the task writes what it returns (see LocalProcess)
+        fd, result_file = tempfile.mkstemp(
+            prefix='gbkfit-task-', suffix='.json')
+        os.close(fd)
+        # In a session of its own: the Ctrl-C of the server's terminal
+        # is not the task's
+        try:
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, '-m', 'gbkfit.tasks', '--result',
+                result_file, task, json.dumps(options), cwd=cwd, env=env,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE, start_new_session=True)
+        except OSError:
+            os.remove(result_file)
+            release()
+            raise
+        return LocalProcess(process, result_file, release)

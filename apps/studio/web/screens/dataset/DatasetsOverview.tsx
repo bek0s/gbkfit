@@ -15,12 +15,12 @@ import { significant, when } from '../../components/format';
 import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../shell/remember';
+import { useRemembered } from '../../components/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
-import { useDatasetProblems, useDatasetTitle, useResolved } from './hooks';
-import { draftOfDataset, isReading, kindOfType, NO_DRAFT, presentSlots, slotTitle } from './model';
+import { useDatasetProblems, useDatasetTitle, useKindInfo, useResolved } from './hooks';
+import { draftOfDataset, isReading, kindOfType, NO_DRAFT, slotTitle } from './model';
 
 type ArrayInfo = components['schemas']['ArrayInfo'];
 
@@ -90,7 +90,8 @@ function DatasetRow({
 }) {
   const options = usePiece(useBlockPath(project, 'datasets', name)).data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
-  const draft = useMemo(() => (kind && options ? draftOfDataset(kind, options, project) : NO_DRAFT), [kind, options, project]);
+  const info = useKindInfo(kind);
+  const draft = useMemo(() => (info && options ? draftOfDataset(info, options, project) : NO_DRAFT), [info, options, project]);
   const resolved = useResolved(kind ?? 'cube', draft);
   // (of a dataset of several maps, the first)
   const [key, item] = Object.entries(draft.items)[0] ?? [];
@@ -101,15 +102,13 @@ function DatasetRow({
   const reading = options === undefined || (array === undefined && failed === undefined);
   const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
   const preparation = usePreparation(item?.files.data?.file ?? null);
-  const problems = useDatasetProblems(project, resolved, kind !== undefined && !isReading(resolved));
+  const problems = useDatasetProblems(project, resolved, info !== undefined && !isReading(resolved));
   // (the unit of the values: of each map, as given or as its header says,
   // where they differ)
-  const units = kind
-    ? presentSlots(kind, draft).flatMap((slot) => {
-        const unit = draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit;
-        return unit ? [{ map: slotTitle(slot, kind), unit }] : [];
-      })
-    : [];
+  const units = resolved.slots.flatMap((slot) => {
+    const unit = draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit;
+    return unit ? [{ map: slotTitle(slot), unit }] : [];
+  });
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;
   // (what the row sorts by)
   const kindTitle = useDatasetTitle(options?.type);

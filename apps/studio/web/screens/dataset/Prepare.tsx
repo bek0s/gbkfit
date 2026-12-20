@@ -15,9 +15,8 @@ import {
   clampRange,
   keptValues,
   NO_VALUE_EDITS,
-  presentSlots,
   rangeOf,
-  SIGMA_ITERATIONS,
+  slotName,
   type Edits,
   type Range,
   type Resolved,
@@ -35,9 +34,8 @@ export function PrepareForm({
   // selected)
   onCropToSelection?: () => void;
 }) {
-  const { kind, draft, arrays } = resolved;
+  const { kind, slots, draft, arrays } = resolved;
   const { edits } = draft;
-  const slots = presentSlots(kind, draft);
   const ranges = useMapRanges(resolved);
   const first = slots.map((slot) => arrays[slot.key]?.found.data).find((data) => data !== undefined);
   if (first === undefined) return <p className="note">—</p>;
@@ -114,14 +112,14 @@ export function PrepareForm({
         const range = ranges[slot.key] ?? null;
         return (
           <div key={slot.key} className="ds-edit-block">
-            {kind === 'moments' && <div className="ds-edit-sub">{slot.title}</div>}
+            {kind === 'moments' && <div className="ds-edit-sub">{slotName(slot)}</div>}
             <span className="ds-label" title="Values out of this range are left out (blank: no limit); they show blank on the map">
               Values
             </span>
             <span className="ds-range">
-              <NumberField value={own.below} placeholder="−∞" label={`The least value kept of ${slot.title}`} onChange={(below) => setValues(slot.key, { below })} />
+              <NumberField value={own.below} placeholder="−∞" label={`The least value kept of ${slotName(slot)}`} onChange={(below) => setValues(slot.key, { below })} />
               <span>to</span>
-              <NumberField value={own.above} placeholder="∞" label={`The greatest value kept of ${slot.title}`} onChange={(above) => setValues(slot.key, { above })} />
+              <NumberField value={own.above} placeholder="∞" label={`The greatest value kept of ${slotName(slot)}`} onChange={(above) => setValues(slot.key, { above })} />
             </span>
             <span className="ds-unit">{unit}</span>
             {noise !== null ? (
@@ -146,7 +144,7 @@ export function PrepareForm({
                     step={Number(significant((range[1] - range[0]) / 200, 1)) || 1}
                     value={keptValues(edits, slot.key)}
                     format={(at) => significant(at, 3)}
-                    label={`The values kept of ${slot.title}`}
+                    label={`The values kept of ${slotName(slot)}`}
                     onChange={([low, high]) =>
                       setValues(slot.key, { below: low === null ? '' : significant(low, 4), above: high === null ? '' : significant(high, 4) })
                     }
@@ -154,10 +152,10 @@ export function PrepareForm({
                 </div>
               )
             )}
-            <span className="ds-label" title={`Sigma clipping: the values beyond this many standard deviations of them all, ${SIGMA_ITERATIONS} times`}>
+            <span className="ds-label" title="Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it">
               Outliers
             </span>
-            <NumberField value={own.sigma} placeholder="none" label={`Outliers of ${slot.title} beyond`} onChange={(sigma) => setValues(slot.key, { sigma })} />
+            <NumberField value={own.sigma} placeholder="none" label={`Outliers of ${slotName(slot)} beyond`} onChange={(sigma) => setValues(slot.key, { sigma })} />
             <span className="ds-unit">σ</span>
           </div>
         );
@@ -239,8 +237,8 @@ function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: numb
 
 // The range of the values of each map of a dataset of maps (by key), for
 // the sliders of the values kept
-function useMapRanges({ kind, draft, arrays }: Resolved): Record<string, [number, number] | null> {
-  const keys = kind === 'cube' ? [] : presentSlots(kind, draft).filter((slot) => arrays[slot.key]?.found.data).map((slot) => slot.key);
+function useMapRanges({ kind, slots, draft, arrays }: Resolved): Record<string, [number, number] | null> {
+  const keys = kind === 'cube' ? [] : slots.filter((slot) => arrays[slot.key]?.found.data).map((slot) => slot.key);
   const values = useMaps(keys.map((key) => ({ path: draft.items[key].files.data!.file, hdu: arrays[key].found.data!.index })));
   return Object.fromEntries(keys.map((key, i) => [key, valueRange(values[i])]));
 }

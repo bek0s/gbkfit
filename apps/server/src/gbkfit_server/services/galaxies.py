@@ -7,13 +7,15 @@ problem in one part does not hide the parameters of the others.
 """
 
 import dataclasses
-from collections.abc import Mapping
+import math
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import gbkfit.project
 from gbkfit.config import config_leaves
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model import Galaxy, LineCatalogue, MassComponent
+from gbkfit.params import ParamDesc
 from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 
@@ -22,7 +24,8 @@ from .workspace import Workspace, setup_lines
 
 __all__ = [
     'Galaxies',
-    'GalaxyDescription'
+    'GalaxyDescription',
+    'param_info'
 ]
 
 
@@ -95,12 +98,29 @@ def _parameters(galaxy: Galaxy) -> list[dict[str, Any]]:
     """
     owners = galaxy.param_owners()
     return [
-        dict(name=name, title=desc.title(), desc=desc.desc(),
-             size=desc.size(), default=desc.default(),
-             unit=None if desc.unit() is None else str(desc.unit()),
-             range=str(desc.valid_range()), period=desc.period(),
-             owner=list(owners.get(name, ())))
+        param_info(name, desc, owners.get(name, ()))
         for name, desc in galaxy.pdescs().items()]
+
+
+def param_info(
+        name: str, desc: ParamDesc, owner: Sequence[str | int]
+) -> dict[str, Any]:
+    """
+    Return a parameter of a piece as the API gives it (see ParamInfo):
+    by its name, its description and the option of the piece that makes
+    it.
+    """
+    valid = desc.valid_range()
+    return dict(
+        name=name, title=desc.title(), desc=desc.desc(), size=desc.size(),
+        default=desc.default(),
+        unit=None if desc.unit() is None else str(desc.unit()),
+        range=dict(
+            min=valid.min if math.isfinite(valid.min) else None,
+            max=valid.max if math.isfinite(valid.max) else None,
+            min_exclusive=valid.min_exclusive,
+            max_exclusive=valid.max_exclusive),
+        period=desc.period(), owner=list(owner))
 
 
 def _kpc_per_arcsec(galaxy: Galaxy | None) -> float | None:

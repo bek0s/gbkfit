@@ -1,24 +1,16 @@
 // A parameter of a lens as a row of its sheet (see ui/rows: its value
 // typed, whether a fit frees it, and as it opens, a slider), whose span,
-// of no fit range, is that of its valid range, or of what the picture
-// shows (the field, of a position), or about its value.
+// of no fit range, is that of the slider of a parameter of a galaxy
+// (see naturalSpan).
+import type { LensParamInfo } from '../../api/client';
 import { ParamRow } from '../../components/ui/rows';
-import { rangeOf } from '../../components/values';
 import { unitText } from '../../components/units';
-import { isObject } from '../../components/SchemaForm';
+import { isObject } from '../../components/schema';
+import { naturalSpan } from '../../components/params';
 
 // A parameter as the server describes it (see LensInfo): its name in the
-// lens (e.g. main_theta_e) and in its piece (theta_e), and its piece
-export interface LensParam {
-  name: string;
-  key: string;
-  title?: string | null;
-  unit: string | null;
-  default: number | null;
-  range?: string | null;
-  period?: number | null;
-  owner: [string, number];
-}
+// lens (e.g. main_theta_e) and in its piece (key: theta_e), and its piece
+export type LensParam = LensParamInfo;
 
 // The value of a parameter: a number, or free in a range ({value, min,
 // max}; see the params block)
@@ -28,19 +20,6 @@ export type ParamValue = number | { value?: number; min?: number | null; max?: n
 export function numberOf(param: LensParam, value: ParamValue): number {
   const v = isObject(value) ? value.value : value;
   return typeof v === 'number' ? v : (param.default ?? 0);
-}
-
-// The span of the slider of a parameter of no fit range (see the module):
-// its period; its valid range, if bounded; of a position (arcsec, of no
-// bounds), what the picture shows (field: how far it reaches from the
-// origin), and its value; else about its value
-export function naturalSpan(param: LensParam, value: number, field: number): [number, number] {
-  if (param.period) return [0, param.period];
-  const [lo, hi] = rangeOf(param.range);
-  if (Number.isFinite(lo) && Number.isFinite(hi)) return [lo, hi];
-  if (param.unit === 'arcsec' && !Number.isFinite(lo) && !Number.isFinite(hi)) return [Math.min(-field, value), Math.max(field, value)];
-  const reach = Math.max(4 * Math.abs(value), 0.1);
-  return [Number.isFinite(lo) ? lo : value - reach, Number.isFinite(hi) ? hi : value + reach];
 }
 
 export function SliderRow({
@@ -66,7 +45,7 @@ export function SliderRow({
       param={param}
       title={param.title ?? param.key}
       value={{ number, free: free !== null, min: free?.min, max: free?.max }}
-      natural={naturalSpan(param, number, field)}
+      natural={naturalSpan(param, [number], field)}
       unit={unitText(param.unit)}
       open={open}
       onOpen={onOpen}

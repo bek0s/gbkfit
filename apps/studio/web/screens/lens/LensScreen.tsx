@@ -14,7 +14,8 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
-import { asList, isObject, membersOf, propertiesOf, titleOf, typeOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
+import { asList, formsOf, isObject, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
+import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { fmt, significant } from '../../components/format';
 import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
@@ -26,13 +27,12 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
-import { typesOf } from '../galaxy/schema';
-import { formsOf } from '../observation/model';
-import { OptionRows, type RowsContext } from '../observation/OptionRows';
 import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
-import { bareView, LensPicture, zoomed, type PictureNote, type Source } from './Picture';
-import { naturalSpan, numberOf, SliderRow, type LensParam, type ParamValue } from './SliderRow';
+import { bareView, LensPicture, type PictureNote, type Source } from './Picture';
+import { zoomed } from '../../components/SkyMarks';
+import { naturalSpan } from '../../components/params';
+import { numberOf, SliderRow, type LensParam, type ParamValue } from './SliderRow';
 
 // What the screen shows of the pieces, by their names (not saved; kept as
 // pieces are added, removed or renamed, and through undo): those unfolded
@@ -91,7 +91,7 @@ export function LensScreen({ name }: { name: string }) {
   // for once they stand a moment, not at each step of a drag)
   const shown = useMemo(() => {
     if (!current || hasError(current.problems) || bare) return null;
-    const described = current.parameters as unknown as LensParam[];
+    const described = current.parameters;
     const values = Object.fromEntries(described.map((p) => [p.name, properties[p.name] !== undefined ? properties[p.name] : p.default]));
     const hidden = asList(current.of.pieces).flatMap((p, i) => (ui.hidden.has(nameOf(p)) ? [i] : []));
     return { lens: current.of, values, hidden };
@@ -131,12 +131,13 @@ export function LensScreen({ name }: { name: string }) {
   const field = frame ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1])) : 3;
   const values = Object.fromEntries(params.map((p) => [p.name, numberOf(p, properties[p.name] as ParamValue)]));
   const setProperty = (key: string, value: unknown) => draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, value) }));
-  // (a value set by a handle, as by its row: settled, rounded as a drag of
-  // its slider is; of a free parameter, its value in its range)
+  // (a value set by a handle, as by its row: rounded as a drag of its
+  // slider is, settled; of a free parameter, its value in its range)
   const setValue = (key: string, value: number) => {
     const param = params.find((p) => p.name === key);
     if (!param) return;
-    const v = snap(settled(value, param), naturalSpan(param, value, field));
+    const v = settled(snap(value, naturalSpan(param, [value], field)), param);
+    if (v === null) return;
     draft.edit((s) => {
       const now = s.properties[key];
       return { ...s, properties: withKey(s.properties, key, isObject(now) ? { ...now, value: v } : v) };
@@ -509,10 +510,10 @@ export type Dots = ReturnType<typeof centresOf>;
 // description of the next comes): matched to the pieces by name, or by
 // place for a piece renamed since; each named for its piece as it is
 // (see paramName)
-function paramsByPiece(pieces: Options[], described: { parameters: unknown[]; of: Options } | undefined): Map<string, LensParam[]> {
+function paramsByPiece(pieces: Options[], described: { parameters: LensParam[]; of: Options } | undefined): Map<string, LensParam[]> {
   const before = asList(described?.of.pieces).map(nameOf);
   const now = pieces.map(nameOf);
-  const all = (described?.parameters ?? []) as LensParam[];
+  const all = described?.parameters ?? [];
   return new Map(
     pieces.map((piece, i) => {
       const name = nameOf(piece);

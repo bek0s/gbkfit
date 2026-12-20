@@ -9,15 +9,15 @@
 import { useEffect, useState } from 'react';
 import { blockPath, useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { isObject, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
+import { isObject, memberOf, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/schema';
+import { hasOption, instrumentParts, noiseOf, objectAt, psfEllipse, samplingKeys, textAt } from './model';
+import type { RowsContext } from '../../components/OptionRows';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { InstrumentBlock } from './Instrument';
-import { hasOption, instrumentParts, noiseOf, objectAt, observationMember, psfEllipse, samplingKeys, textAt } from './model';
-import type { RowsContext } from './OptionRows';
 import { ObservationPicture } from './Picture';
 import { KindBlock, MoreBlock, NoiseBlock, SamplingBlock, SeesBlock } from './Sheet';
 
@@ -76,7 +76,7 @@ export function ObservationScreen({ name }: { name: string }) {
     if (!options) return;
     try {
       const given = await gives.mutateAsync({ project, type: String(options.type), dataset });
-      const keys = samplingKeys(observationMember(defs, options.type));
+      const keys = samplingKeys(memberOf(defs, 'observation', options.type));
       const kept = Object.fromEntries(Object.entries(options).filter(([key]) => !keys.includes(key)));
       set({ ...kept, ...given.sampling });
     } catch (e) {
@@ -95,7 +95,7 @@ export function ObservationScreen({ name }: { name: string }) {
   };
 
   const title = (family: string, type: unknown) => (type === undefined ? '—' : titleOf(defs, family, String(type)));
-  const member = options ? observationMember(defs, options.type) : undefined;
+  const member = options ? memberOf(defs, 'observation', options.type) : undefined;
   const problems: Problem[] = [...(described.data ?? []).map((p) => ({ ...p, message: problemText(p.message) })), ...(copyProblem ? [copyProblem] : [])];
   // (whether it can be drawn: none of its problems is an error; null
   // while the problems of the options as they are come)

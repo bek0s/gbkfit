@@ -101,8 +101,8 @@ def test_an_observation_sees_the_image_plane_and_those_behind_lenses():
          galaxy('near', 0.1)],
         image(), [lens()])
     seen = group.seen_by(0)
-    tracer = group.tracer()
-    assert [plane.redshift for plane in tracer.planes()] == [0.1, 0.3, 2.0]
+    multiplane = group.multiplane()
+    assert [plane.redshift for plane in multiplane.planes()] == [0.1, 0.3, 2.0]
     # The galaxies by their positions among those it sees: arc,
     # deflector, near; those of the image plane near to far
     assert [(plane.galaxies, plane.traced) for plane in seen.planes] == [
@@ -110,7 +110,7 @@ def test_an_observation_sees_the_image_plane_and_those_behind_lenses():
     assert [[unit.galaxies for unit in plane.order]
             for plane in seen.planes] == [[(1,), (0,)], [(0,)]]
     assert seen.lensed()
-    assert seen.tracer is tracer
+    assert seen.multiplane is multiplane
 
 
 def test_without_lenses_an_observation_sees_one_plane():
@@ -118,7 +118,7 @@ def test_without_lenses_an_observation_sees_one_plane():
         [galaxy('a'), galaxy('b')], image(),
         depth_order=['b', 'a'])
     seen = group.seen_by(0)
-    assert group.tracer() is None
+    assert group.multiplane() is None
     assert len(seen.planes) == 1
     assert seen.planes[0].traced is None
     assert [unit.galaxies for unit in seen.planes[0].order] == [(1,), (0,)]

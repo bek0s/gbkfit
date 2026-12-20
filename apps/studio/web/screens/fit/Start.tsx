@@ -9,8 +9,8 @@
 import { significant } from '../../components/format';
 import { useMemo } from 'react';
 import { useFileText, useRuns, useSchema } from '../../api/queries';
-import type { Defs } from '../../components/SchemaForm';
-import { FitBoard, typeOf } from './Board';
+import type { Defs } from '../../components/schema';
+import { FitBoard, observationType } from './Board';
 import { countsOf, settingOfParam } from './FitParams';
 import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
@@ -36,7 +36,7 @@ export function StartView({ path, setup, params, problems, pending, failed }: { 
             name={file?.replace(/\.(yaml|json)$/, '') ?? 'fit'}
             path={path}
             setup={setup}
-            observations={itemsOf(setup, 'observations').map((item, i) => ({ name: item.piece ?? item.name, type: typeOf(seen[i]) }))}
+            observations={itemsOf(setup, 'observations').map((item, i) => ({ name: item.piece ?? item.name, type: observationType(seen[i]) }))}
             model="Model"
             head={last && <span className="fx-faint fx-small">· run {last.title} ended at {significant(last.chi2, 4)}</span>}
           />

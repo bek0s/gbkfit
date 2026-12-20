@@ -25,7 +25,6 @@ from .base import Nodes
 __all__ = [
     'ProfileNodewise',
     'ProfileSersic',
-    'SphericalDensity',
     'SpheroidProfile'
 ]
 

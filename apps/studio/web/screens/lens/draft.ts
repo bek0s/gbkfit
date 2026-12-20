@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useBlockPath, useCreateBlock, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import { useEdits } from '../../components/history';
-import { isObject, type Defs, type Options } from '../../components/SchemaForm';
+import { isObject, type Defs, type Options } from '../../components/schema';
 import { useUnsaved } from '../editing';
 
 export interface LensState {

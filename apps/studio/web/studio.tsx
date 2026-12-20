@@ -8,7 +8,7 @@ import { useProjects } from './api/queries';
 import { Button } from './components/ui/basics';
 import { Dialog } from './components/ui/overlays';
 import { address, parseAddress, sameScreen, type Screen } from './shell/navigation';
-import { latestFirst, useRemembered } from './shell/remember';
+import { latestFirst, useRemembered } from './components/remember';
 import { sectionOf, type SectionKey } from './shell/sections';
 
 // The projects, and the blocks of each, remembered as recent

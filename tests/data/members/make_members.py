@@ -14,13 +14,13 @@ alone.
 
 The golden cases (tests/data/golden) check combinations end to end, with
 data and an objective; these check the members one by one. Together they
-cover the catalogue: tests/model/test_members.py checks that every
+cover the catalogue: tests/evaluation/test_members.py checks that every
 member is in a member case or a golden case, or is listed in EXEMPT with
 the reason and the tests that cover it instead.
 
-tests/model/test_members.py computes the values again on each driver and
-compares them with the references, at the tolerances of the golden cases
-(make_golden.TOLERANCES).
+tests/evaluation/test_members.py computes the values again on each
+driver and compares them with the references, at the tolerances of the
+golden cases (make_golden.TOLERANCES).
 
 Usage:
 
@@ -478,8 +478,8 @@ PARAMS: dict[str, dict[str, Any]] = {
 
 # The members that have no member case, and why: each is checked by the
 # golden case or the tests named, whose configurations give the base it
-# needs (tests/model/test_members.py checks that the golden case covers
-# it, or that the test file exists)
+# needs (tests/evaluation/test_members.py checks that the golden case
+# covers it, or that the test file exists)
 NO_CASE: dict[str, str] = {
     'component.continuum_orbit_spheroid':
         "seen by region moments only: golden stars_orbits",
@@ -487,9 +487,9 @@ NO_CASE: dict[str, str] = {
         "needs a table of particles: golden points_particles_band",
     'rpt.image': "needs an image: golden image_light",
     'psf.images': "PSFs of the wavelengths of the light: "
-                  "tests/model/test_varying_psf_lsf.py",
+                  "tests/evaluation/test_varying_psf_lsf.py",
     'lsf.profiles': "LSFs of the wavelengths of the light: "
-                    "tests/model/test_varying_psf_lsf.py",
+                    "tests/evaluation/test_varying_psf_lsf.py",
 }
 
 

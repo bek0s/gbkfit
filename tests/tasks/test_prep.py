@@ -3,7 +3,9 @@ Tests for the data preparation tasks (gbkfit.tasks.prep): the prepared
 files keep the world coordinates of the data they were cut from.
 """
 
+import json
 import os
+from pathlib import Path
 
 import astropy.io.fits as fits
 import astropy.wcs
@@ -33,6 +35,15 @@ HEADER = {
     'BUNIT': 'Jy/beam'}
 
 
+# The options of the prep of data that leave them as they are: no crop,
+# clipping or padding; and those of spectra, which have channels too
+UNCHANGED = dict.fromkeys([
+    'roi_spat', 'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount',
+    'ccl_lratio', 'sclip_sigma', 'nanpad'], None) | dict(
+        minify=False, dtype='float32')
+UNCHANGED_SPECTRA = UNCHANGED | dict(roi_spec=None)
+
+
 def write_cube(filename, header=HEADER):
     # A bright blob away from the centre, on a faint background
     z, y, x = np.indices(SHAPE[1:])
@@ -42,11 +53,8 @@ def write_cube(filename, header=HEADER):
 
 
 def prep_pixel_spectra(filename, **options):
-    defaults = dict.fromkeys([
-        'roi_spat', 'roi_spec', 'clip_min', 'clip_max', 'ccl_lcount',
-        'ccl_pcount', 'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
-    options = defaults | dict(minify=False, dtype='float32') | options
-    prep.prep_pixel_spectra(filename, None, None, **options)
+    prep.prep_pixel_spectra(
+        filename, None, None, **(UNCHANGED_SPECTRA | options))
     return fits.getdata('prep_cube.fits'), fits.getheader('prep_cube.fits')
 
 
@@ -116,9 +124,7 @@ def test_image_crop_keeps_the_world_coordinates(nanpad):
         if k[-1] in '12' or k == 'BUNIT'}
     image = np.ones((20, 24), np.float32)
     fits.writeto('image.fits', image, fits.Header(header_in))
-    prep.prep_pixel_brightness(
-        'image.fits', None, None, [4, 20, 3, 17], None, None,
-        None, None, None, None, None, False, nanpad, 'float32')
+    prep_pixel_brightness('image.fits', roi_spat=[4, 20, 3, 17], nanpad=nanpad)
     header = fits.getheader('prep_image.fits')
     pad = nanpad or 0
     pixel = np.array([[0, 0], [5, 7]], float).T
@@ -133,9 +139,8 @@ def test_pixel_moments_crop_and_nanpad_keep_the_world_coordinates():
         k: v for k, v in HEADER.items() if k[-1] in '12'})
     for name in ['moment0', 'moment1']:
         fits.writeto(f'{name}.fits', np.ones((20, 24), np.float32), header_in)
-    prep.prep_pixel_moments(
-        ['moment0.fits', 'moment1.fits'], None, None, [4, 20, 3, 17],
-        None, None, None, None, None, None, None, False, 1, 'float32')
+    prep_pixel_moments(
+        ['moment0.fits', 'moment1.fits'], roi_spat=[4, 20, 3, 17], nanpad=1)
     pixel = np.array([[0, 0], [5, 7]], float).T
     world_in = astropy.wcs.WCS(header_in).pixel_to_world_values(
         *(pixel + np.c_[[3, 2]]))
@@ -148,14 +153,43 @@ def test_pixel_moments_crop_and_nanpad_keep_the_world_coordinates():
         np.testing.assert_allclose(world_out, world_in, rtol=0, atol=1e-9)
 
 
+def written(**files):
+    """The files that a task of prep returns: by option, absolute."""
+    def path(name):
+        return name and os.path.abspath(name)
+    return {
+        key: [path(name) for name in value] if isinstance(value, list)
+        else path(value) for key, value in files.items()}
+
+
 def prep_pixel_brightness(filename, **options):
-    defaults = dict.fromkeys([
-        'roi_spat', 'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount',
-        'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
-    options = defaults | dict(minify=False, dtype='float32') | options
+    options = UNCHANGED | options
     file_m = options.pop('file_m', None)
     prep.prep_pixel_brightness(filename, None, file_m, **options)
     return fits.getdata('prep_image.fits')
+
+
+def prep_pixel_moments(filenames, **options):
+    prep.prep_pixel_moments(filenames, None, None, **(UNCHANGED | options))
+
+
+def test_the_files_written_are_returned_by_the_options_of_their_inputs():
+    # The errors also when the task makes them (of the noise it adds);
+    # of moment maps, a list each, None for a map without, and the
+    # footprint, one for all
+    header = fits.Header({k: v for k, v in HEADER.items() if k[-1] in '12'})
+    for name in ['mom0', 'mom1', 'emom1', 'field']:
+        fits.writeto(f'{name}.fits', np.ones((20, 24), np.float32), header)
+    assert prep.prep_pixel_brightness(
+        'mom0.fits', None, None, add_noise=0.1, seed=1, **UNCHANGED
+    ) == written(file_d='prep_mom0.fits', file_e='prep_mom0_error.fits')
+    assert prep.prep_pixel_moments(
+        ['mom0.fits', 'mom1.fits'], [None, 'emom1.fits'], None,
+        file_f='field.fits', **UNCHANGED
+    ) == written(
+        file_d=['prep_mom0.fits', 'prep_mom1.fits'],
+        file_e=[None, 'prep_mom1_error.fits'],
+        file_f='prep_mom0_footprint.fits')
 
 
 def test_sigma_clipping_removes_the_outliers():
@@ -215,10 +249,9 @@ def test_pixel_moments_use_the_sigma_clipping_of_each_map():
         data = rng.normal(size=(32, 32)).astype(np.float32)
         data[5, 5] = 50
         fits.writeto(f'{name}.fits', data)
-    prep.prep_pixel_moments(
-        ['moment0.fits', 'moment1.fits'], None, None, None,
-        None, None, None, None, None, [3, 3], [5, 5], False, None,
-        'float32')
+    prep_pixel_moments(
+        ['moment0.fits', 'moment1.fits'], sclip_sigma=[3, 3],
+        sclip_iters=[5, 5])
     for name in ['moment0', 'moment1']:
         prepared = fits.getdata(f'prep_{name}.fits')
         assert np.isnan(prepared[5, 5])
@@ -305,7 +338,8 @@ def test_wavelength_axis_to_optical_velocities(cd):
         HEADER, CTYPE3='WAVE', CUNIT3='Angstrom', CRVAL3=6500.0,
         CRPIX3=1.0, CDELT3=1.25)
     write_cube('cube.fits', with_cd(header) if cd else header)
-    _, header_out = prep_pixel_spectra('cube.fits', velocity_rest='6562.8 Angstrom')
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='6562.8 Angstrom'))
     assert header_out['CTYPE3'] == 'VOPT'
     data, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('Angstrom'), 6562.8)
@@ -324,7 +358,21 @@ def test_wavelength_axis_keeps_its_medium(ctype, medium):
         HEADER, CTYPE3=ctype, CUNIT3='Angstrom', CRVAL3=6500.0,
         CRPIX3=1.0, CDELT3=1.25)
     write_cube('cube.fits', header)
-    prep_pixel_spectra('cube.fits', velocity_rest='6562.8 Angstrom')
+    prep_pixel_spectra('cube.fits', spectral=dict(rest='6562.8 Angstrom'))
+    _, coords = read_data('prep_cube.fits')
+    assert coords.spectral.medium == medium
+
+
+@pytest.mark.parametrize('medium, airorvac', [
+    ('vacuum', 'vac'), ('air', 'air')])
+def test_optical_velocities_keep_the_medium_given(medium, airorvac):
+    # An axis of optical velocities whose header does not state the
+    # medium of its wavelengths (AIRORVAC) is in the medium given, which
+    # the prepared file states
+    write_cube('cube.fits', dict(HEADER, CTYPE3='VOPT', RESTWAV=6562.8e-10))
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(medium=medium))
+    assert header_out['AIRORVAC'] == airorvac
     _, coords = read_data('prep_cube.fits')
     assert coords.spectral.medium == medium
 
@@ -336,7 +384,8 @@ def test_frequency_axis_to_radio_velocities():
         HEADER, CTYPE3='FREQ', CUNIT3='Hz', CRVAL3=1.419e9, CRPIX3=1.0,
         CDELT3=2e4)
     write_cube('cube.fits', header)
-    data, _ = prep_pixel_spectra('cube.fits', velocity_rest='1420.405752 MHz')
+    data, _ = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='1420.405752 MHz'))
     np.testing.assert_array_equal(data, fits.getdata('cube.fits')[0, ::-1])
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('Hz'), 1.420405752e9)
@@ -359,12 +408,9 @@ def test_error_and_mask_are_reversed_with_the_data():
     mask = np.ones_like(data)
     mask[0, 0] = 0
     fits.writeto('mask.fits', mask)
-    defaults = dict.fromkeys([
-        'roi_spat', 'roi_spec', 'clip_min', 'clip_max', 'ccl_lcount',
-        'ccl_pcount', 'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
     prep.prep_pixel_spectra(
-        'cube.fits', 'error.fits', 'mask.fits', **defaults, minify=False,
-        dtype='float32', velocity_rest='1420.405752 MHz')
+        'cube.fits', 'error.fits', 'mask.fits', **UNCHANGED_SPECTRA,
+        spectral=dict(rest='1420.405752 MHz'))
     data_out = fits.getdata('prep_cube.fits')
     error_out = fits.getdata('prep_cube_error.fits')
     mask_out = fits.getdata('prep_cube_mask.fits')
@@ -381,7 +427,7 @@ def test_channels_are_those_of_the_axis_in_velocities():
         CDELT3=2e4)
     write_cube('cube.fits', header)
     data, _ = prep_pixel_spectra(
-        'cube.fits', velocity_rest='1420.405752 MHz', roi_spec=[0, 3])
+        'cube.fits', spectral=dict(rest='1420.405752 MHz'), roi_spec=[0, 3])
     np.testing.assert_array_equal(data, fits.getdata('cube.fits')[0, :-4:-1])
 
 
@@ -391,9 +437,7 @@ def test_inputs_of_one_name_are_an_error():
         os.makedirs(folder)
         fits.writeto(f'{folder}/vel.fits', np.ones((4, 5), np.float32))
     with pytest.raises(ConfigError, match="two inputs"):
-        prep.prep_pixel_moments(
-            ['a/vel.fits', 'b/vel.fits'], None, None, *[None] * 8, False,
-            None, 'float32')
+        prep_pixel_moments(['a/vel.fits', 'b/vel.fits'])
 
 
 def test_data_in_an_extension_keep_their_world_coordinates():
@@ -410,6 +454,57 @@ def test_data_in_an_extension_keep_their_world_coordinates():
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.step, (1, 1, 10))
 
+def test_each_prepared_file_of_data_has_the_record_of_its_preparation():
+    # Beside it, with paths relative to it, so that it follows the files
+    # as they move; read, its paths are absolute, and its files of data
+    # as configurations give them
+    write_cube('cube.fits')
+    os.mkdir('out')
+    prep.prep_pixel_spectra(
+        ('cube.fits', 0), None, None,
+        **(UNCHANGED_SPECTRA | dict(roi_spec=(2, 8), output_dir='out')))
+    record = json.loads(
+        Path('out/prep_cube_0.json').read_text(encoding='utf-8'))
+    assert record['format'] == 'gbkfit-prep'
+    assert record['task'] == 'prep_pixel_spectra'
+    assert record['options']['file_d'] == {'file': '../cube.fits', 'hdu': 0}
+    assert 'output_dir' not in record['options']
+    assert record['files'] == {'file_d': 'prep_cube_0.fits'}
+    os.rename('out', 'moved')
+    preparation = prep.read_preparation('moved/prep_cube_0.fits')
+    assert preparation.options['file_d'] == {
+        'file': os.path.abspath('cube.fits'), 'hdu': 0}
+    assert preparation.options['roi_spec'] == [2, 8]
+    assert preparation.files == written(file_d='moved/prep_cube_0.fits')
+    assert prep.read_preparation('cube.fits') is None
+
+
+def test_each_moment_map_has_the_record_of_their_preparation():
+    header = fits.Header({k: v for k, v in HEADER.items() if k[-1] in '12'})
+    for name in ['mom0', 'mom1']:
+        fits.writeto(f'{name}.fits', np.ones((20, 24), np.float32), header)
+    files = prep.prep_pixel_moments(
+        ['mom0.fits', 'mom1.fits'], None, None, **UNCHANGED)
+    first, second = (
+        prep.read_preparation(file) for file in files['file_d'])
+    assert first == second
+    assert first.files == files
+
+
+def test_the_files_written_have_their_preparation_in_their_history():
+    # With no time: the files of a preparation done again are the same
+    write_cube('cube.fits')
+    options = UNCHANGED_SPECTRA | dict(roi_spec=[2, 8])
+    files = prep.prep_pixel_spectra('cube.fits', None, None, **options)
+    history = list(fits.getheader(files['file_d'])['HISTORY'])
+    assert history[0].startswith('GBKFIT ')
+    assert history[0].endswith(': prep_pixel_spectra')
+    assert {'file_d: "cube.fits"', 'roi_spec: [2, 8]'} <= set(history)
+    before = Path(files['file_d']).read_bytes()
+    prep.prep_pixel_spectra('cube.fits', None, None, **options)
+    assert Path(files['file_d']).read_bytes() == before
+
+
 def test_data_and_errors_can_be_hdus_of_one_file():
     # The data and their variances, in extensions (as in MUSE cubes):
     # the prepared errors are standard deviations, in the unit of the
@@ -424,17 +519,15 @@ def test_data_and_errors_can_be_hdus_of_one_file():
             2 * data, fits.Header(dict(BUNIT='Jy2 / beam2')),
             name='STAT')]).writeto('cube.fits')
     files = ('cube.fits', 'DATA'), ('cube.fits', 'STAT'), None
-    options = [None] * 9, False, None, 'float32'
-    prep.prep_pixel_spectra(
-        *files, *options[0], *options[1:], error_kind='variance')
-    data_out, error_out, _, _ = prep.output_files('.', *files)
-    assert (data_out, error_out) == (
-        './prep_cube_DATA.fits', './prep_cube_DATA_error.fits')
-    np.testing.assert_array_equal(fits.getdata(data_out), 1)
-    np.testing.assert_allclose(fits.getdata(error_out), np.sqrt(2))
-    assert fits.getheader(error_out)['BUNIT'] == 'Jy beam-1'
+    prepared = prep.prep_pixel_spectra(
+        *files, **UNCHANGED_SPECTRA, error_kind='variance')
+    assert prepared == written(
+        file_d='prep_cube_DATA.fits', file_e='prep_cube_DATA_error.fits')
+    np.testing.assert_array_equal(fits.getdata(prepared['file_d']), 1)
+    np.testing.assert_allclose(fits.getdata(prepared['file_e']), np.sqrt(2))
+    assert fits.getheader(prepared['file_e'])['BUNIT'] == 'Jy beam-1'
     with pytest.raises(ValueError, match="error_kind: variance"):
-        prep.prep_pixel_spectra(*files, *options[0], *options[1:])
+        prep.prep_pixel_spectra(*files, **UNCHANGED_SPECTRA)
 
 
 def test_the_footprint_of_the_sky_of_a_cube_is_cropped_with_it():
@@ -459,7 +552,8 @@ def test_the_footprint_of_the_sky_of_a_cube_is_cropped_with_it():
 
 def test_velocity_axis_gets_the_rest():
     write_cube('cube.fits')
-    _, header_out = prep_pixel_spectra('cube.fits', velocity_rest='21.106 cm')
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='21.106 cm'))
     assert header_out['CTYPE3'] == 'VRAD'
     assert header_out['RESTFRQ'] == pytest.approx(
         C * 1e3 / 0.21106, rel=1e-9)
@@ -481,11 +575,11 @@ def test_velocity_axis_takes_another_rest_exactly():
         spectral = astropy.wcs.WCS(fits.Header(header)).spectral
         return spectral.pixel_to_world_values(channels) / 1e3
     _, header_out = prep_pixel_spectra(
-        'cube.fits', velocity_rest='1420.405752 MHz')
+        'cube.fits', spectral=dict(rest='1420.405752 MHz'))
     assert header_out['RESTFRQ'] == pytest.approx(1.420405752e9, rel=1e-9)
     np.testing.assert_allclose(velocities(header_out), velocities(HEADER))
     _, header_out = prep_pixel_spectra(
-        'cube.fits', velocity_rest='115.271 GHz')
+        'cube.fits', spectral=dict(rest='115.271 GHz'))
     assert header_out['RESTFRQ'] == pytest.approx(115.271e9, rel=1e-9)
     np.testing.assert_allclose(
         115.271e9 * (1 - velocities(header_out) / C),
@@ -499,7 +593,8 @@ def test_converted_axis_keeps_no_old_rest():
         HEADER, CTYPE3='FREQ', CUNIT3='Hz', CRVAL3=1.15e11, CRPIX3=1.0,
         CDELT3=-1e6, RESTWAV=2.6e-3, RESTFREQ=1.42e9)
     write_cube('cube.fits', header)
-    _, header_out = prep_pixel_spectra('cube.fits', velocity_rest='115.271 GHz')
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='115.271 GHz'))
     assert 'RESTWAV' not in header_out and 'RESTFREQ' not in header_out
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('GHz'), 115.271)
@@ -525,7 +620,8 @@ def test_aips_velocity_axes_need_their_convention(velocity, ctype):
     for read in (read_data, prep_pixel_spectra):
         with pytest.raises(Exception, match="VELREF missing"):
             read('cube.fits')
-    _, header_out = prep_pixel_spectra('cube.fits', velocity=velocity)
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(convention=velocity))
     assert header_out['CTYPE3'] == ctype
     _, coords = read_data('prep_cube.fits')
     assert coords.step[2] == pytest.approx(10)
@@ -542,7 +638,7 @@ def test_an_axis_of_no_type_is_prepared_as_the_type_given():
     with pytest.raises(Exception, match='CTYPE3 missing'):
         prep_pixel_spectra('cube.fits')
     _, header_out = prep_pixel_spectra(
-        'cube.fits', spectral_kind='radio_velocity', spectral_unit='km/s')
+        'cube.fits', spectral=dict(kind='radio_velocity', unit='km/s'))
     assert header_out['CTYPE3'] == 'VRAD'
     _, coords = read_data('prep_cube.fits')
     assert coords.step[2] == pytest.approx(10)
@@ -556,7 +652,7 @@ def test_an_axis_of_no_type_is_prepared_as_the_type_given():
 def test_spectral_axes_that_cannot_be_converted(header, message):
     write_cube('cube.fits', header)
     with pytest.raises(Exception, match=message):
-        prep_pixel_spectra('cube.fits', velocity_rest='6562.8 Angstrom')
+        prep_pixel_spectra('cube.fits', spectral=dict(rest='6562.8 Angstrom'))
 
 
 def test_integer_data_are_prepared():
@@ -568,12 +664,7 @@ def test_integer_data_are_prepared():
     error = np.ones((20, 24), np.int16)
     error[0, 0] = 0
     fits.writeto('error.fits', error)
-    defaults = dict.fromkeys([
-        'roi_spat', 'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount',
-        'ccl_lratio', 'sclip_sigma', 'sclip_iters', 'nanpad'])
-    prep.prep_pixel_brightness(
-        'image.fits', 'error.fits', None, **defaults, minify=False,
-        dtype='float32')
+    prep.prep_pixel_brightness('image.fits', 'error.fits', None, **UNCHANGED)
     data = fits.getdata('prep_image.fits')
     assert np.isnan(data[0, 0]) and data[0, 1] == 1
 
@@ -586,12 +677,9 @@ def test_slit_spectra_crops_positions_and_channels():
         CTYPE2='VRAD', CUNIT2='km/s', CRVAL2=1500.0, CRPIX2=4.5,
         CDELT2=10.0))
     fits.writeto('slit.fits', np.ones((8, 40), np.float32), header)
-    defaults = dict.fromkeys([
-        'clip_min', 'clip_max', 'ccl_lcount', 'ccl_pcount', 'ccl_lratio',
-        'sclip_sigma', 'sclip_iters', 'nanpad'])
     prep.prep_slit_spectra(
-        'slit.fits', None, None, roi_spat=[10, 30], roi_spec=[2, 6],
-        **defaults, minify=False, dtype='float32')
+        'slit.fits', None, None,
+        **UNCHANGED_SPECTRA | dict(roi_spat=[10, 30], roi_spec=[2, 6]))
     assert fits.getdata('prep_slit.fits').shape == (4, 20)
     _, coords_in = read_data('slit.fits')
     _, coords_out = read_data('prep_slit.fits')
@@ -616,8 +704,11 @@ def test_binned_maps_to_one_value_per_bin():
     fits.writeto('vel.fits', velocity.astype(np.float32))
     fits.writeto('evel.fits', error.astype(np.float32))
     fits.writeto('mvel.fits', mask.astype(np.float32))
-    prep.prep_region_moments(
+    files = prep.prep_region_moments(
         'bins.fits', ['vel.fits'], ['evel.fits'], ['mvel.fits'], 'float32')
+    assert files == written(
+        file_bins='prep_bins.fits', file_d=['prep_vel.fits'],
+        file_e=['prep_vel_error.fits'])
     np.testing.assert_array_equal(
         fits.getdata('prep_bins.fits'),
         np.searchsorted([3, 7, 12], bins) * (bins >= 0) - (bins < 0))
@@ -803,8 +894,8 @@ def test_psf_of_muse(tmp_path, keywords):
 def test_lsf_of_muse(tmp_path):
     import astropy.units as u
     from gbkfit.instrument import lsf_parser
-    prep.prep_lsf_muse(str(tmp_path))
-    table = str(tmp_path / 'prep_lsf.ecsv')
+    table = prep.prep_lsf_muse(str(tmp_path))
+    assert table == str(tmp_path / 'prep_lsf.ecsv')
     lsf = lsf_parser.load(dict(
         type='gauss',
         fwhm=dict(file=table, points='wavelength', column='fwhm')))
@@ -891,8 +982,11 @@ def test_region_spectra_are_the_sums_of_the_spectra_of_their_bins():
     bins[:, 0] = -1
     header = {k: v for k, v in HEADER.items() if k[-1] in '12' or k == 'BUNIT'}
     fits.writeto('bins.fits', bins, fits.Header(header))
-    prep.prep_region_spectra(
+    files = prep.prep_region_spectra(
         'bins.fits', 'cube.fits', 'error.fits', None, None, 'float64')
+    assert files == written(
+        file_bins='prep_bins.fits', file_d='prep_cube.fits',
+        file_e='prep_cube_error.fits', valid='prep_cube_valid.fits')
     index = fits.getdata('prep_bins.fits')
     assert set(np.unique(index)) == {-1, 0, 1}
     spectra = fits.getdata('prep_cube.fits')
@@ -966,8 +1060,8 @@ def test_the_errors_of_a_prepared_cube_can_be_its_noise():
         fits.getdata('prep_cube_error.fits'), 0.05, rtol=0.3)
     with pytest.raises(ConfigError, match="one of"):
         prep.prep_pixel_spectra(
-            'cube.fits', 'errors.fits', None, *[None] * 9, False, None,
-            'float32', noise_error=True)
+            'cube.fits', 'errors.fits', None, **UNCHANGED_SPECTRA,
+            noise_error=True)
 
 
 def test_noise_can_be_added_to_a_cube_without_it():
@@ -1077,7 +1171,7 @@ def test_logarithmic_wavelengths_get_the_rest():
     del header['BUNIT']
     fits.writeto('cube.fits', np.ones(SHAPE[1:], np.float32),
                  fits.Header(header))
-    prep_pixel_spectra('cube.fits', velocity_rest='6564.61 Angstrom')
+    prep_pixel_spectra('cube.fits', spectral=dict(rest='6564.61 Angstrom'))
     out = fits.getheader('prep_cube.fits')
     assert out['CTYPE3'] == 'WAVE-LOG'
     assert out['RESTWAV'] == pytest.approx(6564.61e-10)

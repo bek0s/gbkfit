@@ -8,8 +8,7 @@ option continuum.
 from collections.abc import MutableMapping
 from typing import Any
 
-from .rules import Change, Rule, components, items, like
-from .v4 import _insert_after
+from .rules import Change, Rule, components, insert_after, items, like
 
 
 __all__ = [
@@ -49,7 +48,7 @@ class ContinuumNotStars(Rule):
                 continue
             observation['lines'] = like(
                 lines, [line for line in lines if line != 'stars'])
-            _insert_after(observation, 'lines', 'continuum', True)
+            insert_after(observation, 'lines', 'continuum', True)
             changes.append(Change(
                 path + ['lines'], "'stars' -> continuum: true"))
         return changes

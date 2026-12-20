@@ -24,8 +24,7 @@ import { useSchema, useSetupObserved, type SetupObserved } from '../../api/queri
 import { significant } from '../../components/format';
 import { DropMenu } from '../../components/ui/overlays';
 import { Segments } from '../../components/ui/inputs';
-import type { Defs } from '../../components/SchemaForm';
-import { titled } from '../galaxy/schema';
+import { titled, type Defs } from '../../components/schema';
 import { NO_MARKS, type BoardModel, type ItemArrays, type Marks, type ResidualMode, type Size, type ViewProps } from './BoardParts';
 import { ChannelsView, MapsView, MomentsView, PVView, SpectraView } from './BoardViews';
 import type { Options } from './recipe';
@@ -326,7 +325,7 @@ export function itemArrays(observed: SetupObserved): ItemArrays[] {
 }
 
 // The type of the options of an observation (none if not known)
-export function typeOf(options: Options | null | undefined): string | null {
+export function observationType(options: Options | null | undefined): string | null {
   return typeof options?.type === 'string' ? options.type : null;
 }
 

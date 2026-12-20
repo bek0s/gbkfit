@@ -28,6 +28,7 @@ if typing.TYPE_CHECKING:
 
 
 __all__ = [
+    'AIR_MIN_WAVELENGTH',
     'DopplerConvention',
     'Medium',
     'Rest',
@@ -51,6 +52,10 @@ __all__ = [
 
 
 _KMS = astropy.units.km / astropy.units.s
+
+# The least wavelength (m) given in air: below it, wavelengths are in
+# vacuum (see air_refractive_index)
+AIR_MIN_WAVELENGTH = 2e-7
 
 
 class DopplerConvention(LabelledEnum):
@@ -871,7 +876,7 @@ def air_refractive_index(wavelength: float) -> float:
     Edlen, B. 1966, Metrologia, 2, 71
     Birch, K. P., & Downs, M. J. 1994, Metrologia, 31, 315
     """
-    if not wavelength >= 2e-7:
+    if not wavelength >= AIR_MIN_WAVELENGTH:
         raise ValueError(
             f"wavelengths in air are used above 2000 Angstrom only; this "
             f"one is {wavelength * 1e10:.1f} Angstrom")

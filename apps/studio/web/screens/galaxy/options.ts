@@ -1,60 +1,7 @@
-// The options of a galaxy as plain data (as its block holds them), and how
-// the screen reads and changes them: by paths of keys and indices (e.g.
-// ['components', 0, 'vptraits', 1]), each change a copy.
-// Several options of the library are one item or a list of them (e.g.
-// components, ptraits, the lines of a light): read as lists, and
-// written back as one item when one is left.
-import { asList, isObject, type Options } from '../../components/SchemaForm';
-
-export type { Options };
-export type Path = (string | number)[];
-
-
-
-// Items as an option that is one item or a list: none (undefined), the
-// one, or the list
-export function asOneOrList<T>(items: T[]): T | T[] | undefined {
-  return items.length === 0 ? undefined : items.length === 1 ? items[0] : items;
-}
-
-// The value at a path (undefined if there is none). An index into one item
-// (not a list) reads that item at 0, as the library reads it.
-export function getAt(options: unknown, path: Path): unknown {
-  let value = options;
-  for (const key of path) {
-    if (typeof key === 'number') {
-      if (Array.isArray(value)) value = value[key];
-      else value = key === 0 && isObject(value) ? value : undefined;
-    } else value = isObject(value) ? value[key] : undefined;
-    if (value === undefined) return undefined;
-  }
-  return value;
-}
-
-// Options with the value at a path replaced (undefined: removed); the rest
-// as it is. An item removed from a list leaves the others in their order
-// (and none: the option removed). An index into one item (not a list) is
-// into that item at 0, which stays one item until a second is added.
-export function setAt(options: Options, path: Path, value: unknown): Options {
-  return setIn(options, path, value) as Options;
-}
-
-function setIn(node: unknown, path: Path, value: unknown): unknown {
-  if (path.length === 0) return value;
-  const [key, ...rest] = path;
-  if (typeof key === 'number') {
-    const list = Array.isArray(node) ? [...node] : node === undefined ? [] : [node];
-    const next = setIn(list[key], rest, value);
-    if (next === undefined) list.splice(key, 1);
-    else list[key] = next;
-    return Array.isArray(node) ? (list.length ? list : undefined) : asOneOrList(list);
-  }
-  const copy: Options = isObject(node) ? { ...node } : {};
-  const next = setIn(copy[key], rest, value);
-  if (next === undefined) delete copy[key];
-  else copy[key] = next;
-  return copy;
-}
+// The options of a galaxy as plain data (as its block holds them): its
+// components, and their names, lines and rings (read and changed by paths;
+// see Path).
+import { asList, isObject, type Options } from '../../components/schema';
 
 // The components of a galaxy
 export function componentsOf(options: Options): Options[] {
@@ -64,20 +11,6 @@ export function componentsOf(options: Options): Options[] {
 // The name of a component (that of its options; else of its place)
 export function componentName(component: Options | undefined, index: number): string {
   return typeof component?.name === 'string' && component.name ? component.name : `component ${index + 1}`;
-}
-
-// A name not taken by others, of a base (base, base2, base3, ...)
-export function freshName(taken: Iterable<unknown>, base: string): string {
-  const names = new Set(taken);
-  for (let i = 1; ; i++) {
-    const name = i === 1 ? base : `${base}${i}`;
-    if (!names.has(name)) return name;
-  }
-}
-
-// Whether a path starts with another
-export function startsWith(path: Path, start: Path): boolean {
-  return start.length <= path.length && start.every((key, i) => path[i] === key);
 }
 
 // The lines (or bands) of a component as a list: names (of the

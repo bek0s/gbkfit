@@ -3,19 +3,32 @@ The prep task: prepare data files for the datasets of gbkfit
 (see gbkfit.prep), and write the tables of the PSFs and LSFs of
 instruments. The prepared files of data are named by their role, after
 the input of the data: prep_<name>.fits, prep_<name>_error.fits and
-prep_<name>_mask.fits (see output_files), in the output directory
-(output_dir; if it exists, if_exists says what to do: fail, write into
-it with 'overwrite', the default, or into a new one with a numeric
-suffix with 'unique', e.g. output_2). The input of a FITS file and an
-HDU is named with its HDU (e.g. prep_cube_SCI.fits). Two inputs of one
-name (e.g. in two directories) are an error.
+prep_<name>_mask.fits, in the output directory (output_dir; if it
+exists, if_exists says what to do: fail, write into it with
+'overwrite', the default, or into a new one with a numeric suffix with
+'unique', e.g. output_2). The input of a FITS file and an HDU is named
+with its HDU (e.g. prep_cube_SCI.fits). Two inputs of one name (e.g. in
+two directories) are an error. Each task returns the files it wrote:
+those of data by the options of their inputs (see PreparedFiles), and a
+table its path.
+
+The tasks of prep of data record how they prepared their files: beside
+each prepared file of data, a record of its task, its options and the
+files it wrote (prep_<name>.json, see Preparation), and the task and
+its options in the HISTORY of each file written, as the pipelines of
+CASA and ESO write theirs.
 """
 
+import collections.abc
 import dataclasses
+import datetime
+import json
 import logging
 import os
-from collections.abc import Sequence
-from typing import TypeAlias
+import typing
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Literal, TypeAlias
 
 import astropy.table
 import astropy.units
@@ -24,20 +37,29 @@ import numpy.typing as npt
 from astropy.io import fits
 
 import gbkfit.units
+from gbkfit import __version__
 from gbkfit.config import (
-    ConfigError, DataFile, InputError, config_text, split_data_file)
+    ConfigError, DataFile, FilePath, InputError, config_form, config_path,
+    config_text, dump_data_file, option_types, parse_options,
+    split_data_file, union_members, with_files)
 from gbkfit.instrument import psf_parser
 from gbkfit.io import (
-    ErrorKind, MaskKind, casa_beam_table, read_column, read_header,
-    read_table, spectra_header, write_image)
+    ErrorKind, MaskKind, SpectralReading, casa_beam_table, read_column,
+    read_header, read_table, spectra_header, write_image)
 import gbkfit.moments
 import gbkfit.outputs
 from gbkfit import prep
 from gbkfit.prep import FitsArrays
+from gbkfit.tasks._runner import task_function
+from gbkfit.utils import pathutils
 
 
 __all__ = [
-    'output_files',
+    'PREPARATION_FORMAT',
+    'PREPARATION_VERSION',
+    'DataType',
+    'Preparation',
+    'PreparedFiles',
     'prep_gauss_hermite_moments',
     'prep_lsf_kmos3d',
     'prep_lsf_muse',
@@ -50,74 +72,185 @@ __all__ = [
     'prep_psf_muse',
     'prep_region_moments',
     'prep_region_spectra',
-    'prep_slit_spectra'
+    'prep_slit_spectra',
+    'preparation_path',
+    'read_preparation',
+    'write_preparation'
 ]
 
 
 _log = logging.getLogger(__name__)
+
+# The files that a task of prep of data wrote, by the options of the
+# inputs they were prepared from (e.g. file_e, the errors; also when the
+# task made them); of moment maps, a list, one for each map (None for a
+# map without); and the map of the valid pixels of the bins of
+# prep_region_spectra by the option of the bins that takes it, valid
+PreparedFiles: TypeAlias = dict[str, FilePath | list[FilePath | None]]
 
 # A region of interest: of each axis, its first pixel and its last + 1
 _Range: TypeAlias = Sequence[int]
 
 # The options of the tasks that fix the errors of reading files, by the
 # options of a dataset that gbkfit.io puts them at; the others are
-# named alike (e.g. unit)
-_TASK_OPTIONS = {
-    ('spectral', 'rest'): 'velocity_rest',
-    ('spectral', 'convention'): 'velocity',
-    ('spectral', 'kind'): 'spectral_kind',
-    ('spectral', 'unit'): 'spectral_unit',
-    ('footprint',): 'file_f'}
+# named alike (e.g. unit, and those of spectral)
+_TASK_OPTIONS = {('footprint',): 'file_f'}
+
+# The options of how the spectral axis of data is read (see spectral of
+# the tasks): those of SpectralReading
+_SPECTRAL_OPTIONS = tuple(
+    field.name for field in dataclasses.fields(SpectralReading))
+
+# The types of the values of the prepared files of data
+DataType: TypeAlias = Literal['float32', 'float64']
+
+# The name and the version of the format of the records of preparations
+# (see Preparation)
+PREPARATION_FORMAT = 'gbkfit-prep'
+PREPARATION_VERSION = 1
+
+# The options of the tasks of where they write, which the place of the
+# record of a preparation says
+_WHERE = ('output_dir', 'if_exists')
 
 
-def output_files(
-        output_dir: str,
-        file_d: DataFile,
-        file_e: DataFile | None,
-        file_m: DataFile | None,
-        made_error: bool = False,
-        file_f: DataFile | None = None
-) -> tuple[str, str | None, str | None, str | None]:
+@dataclasses.dataclass(frozen=True)
+class Preparation:
     """
-    Return the prepared files of the data, errors, mask and footprint
-    (None for those not given) that prep_pixel_brightness,
-    prep_slit_spectra, prep_pixel_spectra and prep_pixel_moments (of
-    each map; the footprint of the first) write in an output directory,
-    named after the data (see the module); with made_error, the errors
-    that the preparation makes: estimated from the noise of the data
-    (noise_error of prep_pixel_spectra), or the noise it adds to them
-    (add_noise).
+    How files of data were prepared: the task of prep, its options but
+    where it wrote (output_dir and if_exists), the files it wrote, when
+    and by which version of gbkfit. Each task of prep of data records
+    it beside each file of data it writes (see write_preparation).
+
+    Attributes
+    ----------
+    task : str
+        The task (e.g. 'prep_pixel_spectra').
+    options : dict
+        Its options, as a configuration gives them (its files of data as
+        filenames or {file, hdu}, see dump_data_file).
+    files : PreparedFiles
+        The files it wrote.
+    created : str
+        When (UTC, ISO 8601).
+    gbkfit_version : str
+        The version of gbkfit.
+    """
+    task: str
+    options: dict[str, Any]
+    files: PreparedFiles
+    created: str
+    gbkfit_version: str
+
+    def with_paths(self, change: Callable[[str], str]) -> 'Preparation':
+        """
+        Return it with the paths of the files of its options and of the
+        files it wrote changed (e.g. made absolute, or of files moved).
+        """
+        # (a record of an older gbkfit may have options that the task
+        # no longer takes: they are kept as they are)
+        types = option_types(task_function(self.task))
+        return dataclasses.replace(
+            self,
+            options={
+                key: with_files(value, types.get(key), change)
+                for key, value in self.options.items()},
+            files=with_files(self.files, PreparedFiles, change))
+
+
+def preparation_path(file: str) -> str:
+    """
+    Return the file of the record of how a file of data was prepared
+    (see Preparation): beside it, of its name with the extension .json
+    (e.g. prep_cube.json of prep_cube.fits).
 
     Parameters
     ----------
-    output_dir : str
-        The output directory.
-    file_d, file_e, file_m : DataFile
-        The files of the data, errors and mask.
-    made_error : bool, optional
-        Whether the preparation makes the errors.
-    file_f : DataFile, optional
-        The file of the footprint.
+    file : str
+        The file of data.
 
     Returns
     -------
-    tuple of str and (str or None)
-        The prepared files of the data, errors, mask and footprint.
+    str
+        The file of its record.
     """
-    error = (
-        _output(output_dir, file_d, 'error')
-        if file_e is not None or made_error else None)
-    mask = _output(output_dir, file_d, 'mask') if file_m is not None else None
-    footprint = (
-        _output(output_dir, file_d, 'footprint') if file_f is not None
-        else None)
-    return _output(output_dir, file_d), error, mask, footprint
+    return os.path.splitext(file)[0] + '.json'
+
+
+def read_preparation(file: str) -> Preparation | None:
+    """
+    Return how a file of data was prepared, from its record
+    (see preparation_path), with absolute paths.
+
+    Parameters
+    ----------
+    file : str
+        The file of data.
+
+    Returns
+    -------
+    Preparation or None
+        How it was prepared; None if it has no record (or the file of
+        one is not a record of gbkfit).
+
+    Raises
+    ------
+    ValueError
+        If the record is of a newer version of the format.
+    """
+    path = preparation_path(os.path.abspath(file))
+    try:
+        record = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict) \
+            or record.get('format') != PREPARATION_FORMAT:
+        return None
+    if record['version'] > PREPARATION_VERSION:
+        raise ValueError(
+            f"{path} is of version {record['version']} of the format of the "
+            f"records of preparations, newer than this gbkfit reads "
+            f"({PREPARATION_VERSION})")
+    folder = os.path.dirname(path)
+    preparation = Preparation(
+        record['task'], record['options'], record['files'],
+        record['created'], record['gbkfit_version'])
+    return preparation.with_paths(
+        lambda name: os.path.normpath(os.path.join(folder, name)))
+
+
+def write_preparation(preparation: Preparation) -> None:
+    """
+    Write the record of a preparation beside each file of data it wrote
+    (see preparation_path), atomically, with its paths relative to that
+    file, so that it follows the files as they move.
+
+    Parameters
+    ----------
+    preparation : Preparation
+        The preparation, with absolute paths.
+    """
+    data = preparation.files['file_d']
+    for file in [data] if isinstance(data, str) else data:
+        folder = os.path.dirname(file)
+        relative = preparation.with_paths(
+            lambda name: Path(os.path.relpath(name, folder)).as_posix())
+        record = dict(
+            format=PREPARATION_FORMAT, version=PREPARATION_VERSION,
+            **dataclasses.asdict(relative))
+        # (values of no form in JSON, e.g. a rest as a Quantity, as
+        # their text, which their options read)
+        text = json.dumps(record, indent=1, ensure_ascii=False, default=str)
+        pathutils.write_atomic(
+            preparation_path(file),
+            lambda f: Path(f).write_text(text + '\n', encoding='utf-8'))
 
 
 def prep_pixel_brightness(
         file_d: DataFile,
         file_e: DataFile | None,
         file_m: DataFile | None,
+        *,
         roi_spat: _Range | None,
         clip_min: float | None,
         clip_max: float | None,
@@ -125,10 +258,10 @@ def prep_pixel_brightness(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: float | None,
-        sclip_iters: int | None,
+        sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
@@ -137,7 +270,7 @@ def prep_pixel_brightness(
         seed: int | None = None,
         unit: str | None = None,
         file_f: DataFile | None = None
-) -> None:
+) -> PreparedFiles:
     """
     Prepare an image (pixel_brightness): crop it to a region (roi_spat:
     x from, x to, y from, y to), add noise to it (add_noise: the
@@ -165,13 +298,14 @@ def prep_pixel_brightness(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -184,12 +318,18 @@ def prep_pixel_brightness(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
 
+    Returns
+    -------
+    PreparedFiles
+        The files written, by the options of their inputs.
+
     Raises
     ------
     ConfigError
         If both add_noise and an errors file are given, or add_noise is
         not above 0.
     """
+    provenance = _Provenance(prep_pixel_brightness, locals())
     _errors_once(file_e, False, add_noise)
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
@@ -203,17 +343,17 @@ def prep_pixel_brightness(
         arrays, clip_min, clip_max, sclip_sigma, sclip_iters, ccl_lcount,
         ccl_pcount, ccl_lratio)
     output_dir = _output_dir(output_dir, if_exists)
-    _write(arrays, minify, nanpad,
-           output_files(
-               output_dir, file_d, file_e, file_m, add_noise is not None,
-               file_f),
-           dtype)
+    files = _output_files(
+        output_dir, file_d, file_e, file_m, add_noise is not None, file_f)
+    _write(arrays, minify, nanpad, files, dtype, provenance.history)
+    return provenance.recorded(files)
 
 
 def prep_slit_spectra(
         file_d: DataFile,
         file_e: DataFile | None,
         file_m: DataFile | None,
+        *,
         roi_spat: _Range | None,
         roi_spec: _Range | None,
         clip_min: float | None,
@@ -222,36 +362,30 @@ def prep_slit_spectra(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: float | None,
-        sclip_iters: int | None,
+        sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
-        velocity_rest: str | None = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        dtype: DataType,
+        spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         unit: str | None = None,
         file_f: DataFile | None = None
-) -> None:
+) -> PreparedFiles:
     """
     Prepare the spectra along a slit (slit_spectra: positions along x,
-    channels along y), with their spectral axis in velocities of a rest
-    (velocity_rest), if given: crop them to positions (roi_spat) and
-    channels (roi_spec, of the axis in velocities, increasing), clip
-    them, crop them to their valid pixels (minify), and pad them
-    (nanpad). velocity is the convention of the velocities of an axis
-    that does not state it, spectral_kind what the values are of an axis
-    whose header gives a type FITS does not define, or none,
-    spectral_unit the unit of a spectral axis whose header gives none or
-    one that is not valid (written in the prepared files), error_kind
-    what the file of the errors holds, mask_kind what the mask marks,
-    unit the unit of the data, which replaces their BUNIT, and file_f
-    the file of where the instrument looked (see FitsArrays.read); the
-    prepared errors are standard deviations.
+    channels along y), with their spectral axis read as spectral says
+    where its header does not (e.g. in velocities of a rest, written in
+    the prepared files): crop them to positions (roi_spat) and channels
+    (roi_spec, of the axis in velocities, increasing), clip them, crop
+    them to their valid pixels (minify), and pad them (nanpad).
+    error_kind is what the file of the errors holds, mask_kind what the
+    mask marks, unit the unit of the data, which replaces their BUNIT,
+    and file_f the file of where the instrument looked
+    (see FitsArrays.read); the prepared errors are standard
+    deviations.
 
     Parameters
     ----------
@@ -269,18 +403,19 @@ def prep_slit_spectra(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
-    velocity_rest : str, optional
-        The rest of the velocities to convert the spectral axis to.
-    velocity, spectral_kind, spectral_unit : str, optional
-        What the header of the spectral axis does not say: the
-        convention of its velocities, its kind and its unit.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
+    spectral : Mapping, optional
+        How the spectral axis is read where its header does not say, as
+        the option spectral of a dataset: its rest (to convert it to
+        velocities), the convention of its velocities, its kind, its
+        unit and the medium of its wavelengths (see SpectralReading).
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -290,27 +425,32 @@ def prep_slit_spectra(
         The unit of the data, which replaces BUNIT.
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
+
+    Returns
+    -------
+    PreparedFiles
+        The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_slit_spectra, locals())
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        file_f=file_f)
+        unit=unit, spectral=spectral, file_f=file_f)
     (rows,) = _roi_slices(roi_spec, 1, 'roi_spec')
     (columns,) = _roi_slices(roi_spat, 1, 'roi_spat')
     arrays = _clip(
         arrays.crop((rows, columns)), clip_min, clip_max, sclip_sigma,
         sclip_iters, ccl_lcount, ccl_pcount, ccl_lratio)
     output_dir = _output_dir(output_dir, if_exists)
-    _write(arrays, minify, nanpad,
-           output_files(output_dir, file_d, file_e, file_m, file_f=file_f),
-           dtype)
+    files = _output_files(output_dir, file_d, file_e, file_m, file_f=file_f)
+    _write(arrays, minify, nanpad, files, dtype, provenance.history)
+    return provenance.recorded(files)
 
 
 def prep_pixel_spectra(
         file_d: DataFile,
         file_e: DataFile | None,
         file_m: DataFile | None,
+        *,
         roi_spat: _Range | None,
         roi_spec: _Range | None,
         clip_min: float | None,
@@ -319,14 +459,11 @@ def prep_pixel_spectra(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: float | None,
-        sclip_iters: int | None,
+        sclip_iters: int | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
-        velocity_rest: str | None = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        dtype: DataType,
+        spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         noise_error: bool = False,
@@ -336,27 +473,23 @@ def prep_pixel_spectra(
         seed: int | None = None,
         unit: str | None = None,
         file_f: DataFile | None = None
-) -> None:
+) -> PreparedFiles:
     """
-    Prepare a cube (pixel_spectra), with its spectral axis in velocities
-    of a rest (velocity_rest), if given: crop it to a region (roi_spat:
+    Prepare a cube (pixel_spectra), with its spectral axis read as
+    spectral says where its header does not (e.g. in velocities of a
+    rest, written in the prepared files): crop it to a region (roi_spat:
     x from, x to, y from, y to) and channels (roi_spec, of the axis in
     velocities, increasing), clip it, crop it to its valid pixels
-    (minify), and pad it (nanpad). velocity is the convention of the
-    velocities of an axis that does not state it, spectral_kind what the
-    values are of an axis whose header gives a type FITS does not
-    define, or none, spectral_unit the unit of a spectral axis whose
-    header gives none or one that is not valid (written in the prepared
-    files), error_kind what the file of the errors holds, mask_kind what
-    the mask marks, unit the unit of the data, which replaces their
-    BUNIT, and file_f the file of where the instrument looked, of the
-    shape of the cube or of its sky (see FitsArrays.read); the prepared
-    errors are standard deviations. With noise_error, the errors are the
-    noise of each channel of the cropped cube, from its negative values
+    (minify), and pad it (nanpad). error_kind is what the file of the
+    errors holds, mask_kind what the mask marks, unit the unit of the
+    data, which replaces their BUNIT, and file_f the file of where the
+    instrument looked, of the shape of the cube or of its sky
+    (see FitsArrays.read); the prepared errors are standard deviations.
+    With noise_error, the errors are the noise of each channel of the
+    cropped cube, from its negative values
     (see prep.noise_errors); with add_noise, Gaussian noise of that
     dispersion is added to it (e.g. to a simulation without noise),
-    which is then its errors (of a seed, the same from run to run;
-    see output_files for the names of the prepared files).
+    which is then its errors (of a seed, the same from run to run).
 
     Parameters
     ----------
@@ -374,18 +507,19 @@ def prep_pixel_spectra(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
-    velocity_rest : str, optional
-        The rest of the velocities to convert the spectral axis to.
-    velocity, spectral_kind, spectral_unit : str, optional
-        What the header of the spectral axis does not say: the
-        convention of its velocities, its kind and its unit.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
+    spectral : Mapping, optional
+        How the spectral axis is read where its header does not say, as
+        the option spectral of a dataset: its rest (to convert it to
+        velocities), the convention of its velocities, its kind, its
+        unit and the medium of its wavelengths (see SpectralReading).
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -401,18 +535,22 @@ def prep_pixel_spectra(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
 
+    Returns
+    -------
+    PreparedFiles
+        The files written, by the options of their inputs.
+
     Raises
     ------
     ConfigError
         If more than one of an errors file, noise_error and add_noise
         are given, or add_noise is not above 0.
     """
+    provenance = _Provenance(prep_pixel_spectra, locals())
     _errors_once(file_e, noise_error, add_noise)
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        file_f=file_f)
+        unit=unit, spectral=spectral, file_f=file_f)
     xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
     (channels,) = _roi_slices(roi_spec, 1, 'roi_spec')
     arrays = arrays.crop((channels, ys, xs))
@@ -426,17 +564,18 @@ def prep_pixel_spectra(
         arrays, clip_min, clip_max, sclip_sigma, sclip_iters, ccl_lcount,
         ccl_pcount, ccl_lratio)
     output_dir = _output_dir(output_dir, if_exists)
-    _write(arrays, minify, nanpad,
-           output_files(
-               output_dir, file_d, file_e, file_m,
-               noise_error or add_noise is not None, file_f),
-           dtype)
+    files = _output_files(
+        output_dir, file_d, file_e, file_m,
+        noise_error or add_noise is not None, file_f)
+    _write(arrays, minify, nanpad, files, dtype, provenance.history)
+    return provenance.recorded(files)
 
 
 def prep_pixel_moments(
         file_d: Sequence[DataFile],
         file_e: Sequence[DataFile | None] | None,
         file_m: Sequence[DataFile | None] | None,
+        *,
         roi_spat: _Range | None,
         clip_min: Sequence[float | None] | None,
         clip_max: Sequence[float | None] | None,
@@ -444,17 +583,17 @@ def prep_pixel_moments(
         ccl_pcount: int | None,
         ccl_lratio: float | None,
         sclip_sigma: Sequence[float | None] | None,
-        sclip_iters: int | Sequence[int] | None,
+        sclip_iters: int | Sequence[int] | None = 5,
         minify: bool,
         nanpad: int | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         unit: Sequence[str | None] | None = None,
         file_f: DataFile | None = None
-) -> None:
+) -> PreparedFiles:
     """
     Prepare moment maps (pixel_moments), as image
     (see prep_pixel_brightness), but with one mask for all: a pixel
@@ -481,13 +620,14 @@ def prep_pixel_moments(
         largest.
     sclip_sigma, sclip_iters : optional
         Sigma clipping: the standard deviations at which it rejects
-        values, and the most iterations.
+        values, and the most iterations (5 by default, as astropy's;
+        None: until it rejects none).
     minify : bool
         Whether to crop to the valid pixels.
     nanpad : int, optional
         The invalid pixels to pad with, along every axis.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -497,7 +637,13 @@ def prep_pixel_moments(
         The unit of the data, which replaces BUNIT.
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
+
+    Returns
+    -------
+    PreparedFiles
+        The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_pixel_moments, locals())
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -531,14 +677,24 @@ def prep_pixel_moments(
             mask, ccl_lcount, ccl_pcount, ccl_lratio)
     box = _minify_box(mask) if minify else None
     output_dir = _output_dir(output_dir, if_exists)
+    outputs = []
     for i, arrays in enumerate(maps):
-        outputs = output_files(
+        outputs.append(_output_files(
             output_dir, file_d[i], file_e[i], file_m[i],
-            file_f=footprints[i])
+            file_f=footprints[i]))
         arrays = arrays.masked(mask)
         if box is not None:
             arrays = arrays.crop(box)
-        _write(arrays, False, nanpad, outputs, dtype)
+        _write(
+            arrays, False, nanpad, outputs[-1], dtype, provenance.history)
+    # Of each map, a list; the footprint, one for all, that of the first
+    files: PreparedFiles = {
+        key: [output.get(key) for output in outputs]
+        for key in ('file_d', 'file_e', 'file_m')
+        if any(key in output for output in outputs)}
+    if file_f is not None:
+        files['file_f'] = outputs[0]['file_f']
+    return provenance.recorded(files)
 
 
 def prep_region_moments(
@@ -546,14 +702,14 @@ def prep_region_moments(
         file_d: Sequence[DataFile],
         file_e: Sequence[DataFile | None] | None,
         file_m: Sequence[DataFile | None] | None,
-        dtype: npt.DTypeLike,
+        dtype: DataType,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         bins_plane: int | None = None,
         unit: Sequence[str | None] | None = None
-) -> None:
+) -> PreparedFiles:
     """
     Prepare binned moment maps (e.g. of MaNGA DAP or GIST) for
     region_moments: a map of the bin of each pixel (file_bins; negative
@@ -577,8 +733,8 @@ def prep_region_moments(
         The map of the bin of each pixel.
     file_d, file_e, file_m : DataFile
         The data, and their errors and mask, if any.
-    dtype : dtype
-        The data type of the files written.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -588,7 +744,13 @@ def prep_region_moments(
         The plane of the map of the bins, of a file of several.
     unit : str, optional
         The unit of the data, which replaces BUNIT.
+
+    Returns
+    -------
+    PreparedFiles
+        The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_region_moments, locals())
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -610,21 +772,29 @@ def prep_region_moments(
                 f"{file}: the bins on its pixels are not those on the "
                 f"pixels of {file_d[0]}")
     output_dir = _output_dir(output_dir, if_exists)
-    _write_bins(bins_header, index, file_bins, output_dir)
+    files: PreparedFiles = dict(
+        file_bins=_write_bins(
+            bins_header, index, file_bins, output_dir, provenance.history),
+        file_d=[], file_e=[])
     for i, arrays in enumerate(maps):
         # The errors are in the unit of the map, see read_arrays
-        for filename, data, role in (
-                (file_d[i], arrays.data, ''),
-                (file_e[i], arrays.error, 'error')):
-            if filename is None:
-                continue
-            try:
-                values = prep.bin_values(index, nbins, data)
-            except ValueError as e:
-                raise InputError(f"{filename}: {e}") from e
-            write_image(
-                _output(output_dir, file_d[i], role), values.astype(dtype),
-                unit=arrays.unit, overwrite=True)
+        for key, filename, data, role in (
+                ('file_d', file_d[i], arrays.data, ''),
+                ('file_e', file_e[i], arrays.error, 'error')):
+            output = None
+            if filename is not None:
+                try:
+                    values = prep.bin_values(index, nbins, data)
+                except ValueError as e:
+                    raise InputError(f"{filename}: {e}") from e
+                output = _output(output_dir, file_d[i], role)
+                write_image(
+                    output, values.astype(dtype), provenance.header(),
+                    unit=arrays.unit, overwrite=True)
+            files[key].append(output)
+    if not any(files['file_e']):
+        del files['file_e']
+    return provenance.recorded(files)
 
 
 def prep_region_spectra(
@@ -633,34 +803,27 @@ def prep_region_spectra(
         file_e: DataFile | None,
         file_m: DataFile | None,
         roi_spec: _Range | None,
-        dtype: npt.DTypeLike,
-        velocity_rest: str | None = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        dtype: DataType,
+        spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         bins_plane: int | None = None,
         unit: str | None = None
-) -> None:
+) -> PreparedFiles:
     """
     Prepare the spectra of the bins of a cube for region_spectra: a map
     of the bin of each pixel (file_bins; negative or NaN for no bin, on
     the pixels of the cube as its errors and mask are,
     see FitsArrays.read_sky_map; of the plane bins_plane of a file of
     them, if given), and a cube (file_d, with optional errors file_e and
-    mask file_m), with its spectral axis in velocities of a rest
-    (velocity_rest), if given, and optionally cropped to channels
-    (roi_spec, of the axis in velocities, increasing). velocity is the
-    convention of the velocities of an axis that does not state it,
-    spectral_kind what the values are of an axis whose header gives a
-    type FITS does not define, or none, spectral_unit the unit of a
-    spectral axis whose header gives none or one that is not valid
-    (written in the prepared files), error_kind what the file of the
-    errors holds, mask_kind what the mask marks and unit the unit of the
-    cube, which replaces its BUNIT (see FitsArrays.read). Write the
+    mask file_m), with its spectral axis read as spectral says where its
+    header does not (e.g. in velocities of a rest, written in the
+    prepared files), and optionally cropped to channels (roi_spec, of
+    the axis in velocities, increasing). error_kind is what the file of
+    the errors holds, mask_kind what the mask marks and unit the unit of
+    the cube, which replaces its BUNIT (see FitsArrays.read). Write the
     bins, numbered from 0 in the order of their numbers in the map
     (prep_<bins>.fits), the sum of the valid spectra of the pixels of
     each bin (prep_<cube>.fits: the bins along x, the channels along y),
@@ -680,13 +843,13 @@ def prep_region_spectra(
         The data, and their errors and mask, if any.
     roi_spec : sequence of int, optional
         The channels to crop to: from and to.
-    dtype : dtype
-        The data type of the files written.
-    velocity_rest : str, optional
-        The rest of the velocities to convert the spectral axis to.
-    velocity, spectral_kind, spectral_unit : str, optional
-        What the header of the spectral axis does not say: the
-        convention of its velocities, its kind and its unit.
+    dtype : {'float32', 'float64'}
+        The type of the values of the files written.
+    spectral : Mapping, optional
+        How the spectral axis is read where its header does not say, as
+        the option spectral of a dataset: its rest (to convert it to
+        velocities), the convention of its velocities, its kind, its
+        unit and the medium of its wavelengths (see SpectralReading).
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -696,13 +859,18 @@ def prep_region_spectra(
         The plane of the map of the bins, of a file of several.
     unit : str, optional
         The unit of the data, which replaces BUNIT.
+
+    Returns
+    -------
+    PreparedFiles
+        The files written, by the options of their inputs.
     """
+    provenance = _Provenance(prep_region_spectra, locals())
     _check_distinct(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
     cube = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit)
+        unit=unit, spectral=spectral)
     bins_header, index, nbins = _read_bins(file_bins, bins_plane, cube)
     _log.info(f"{nbins} bins")
     fluxes = prep.pixel_fluxes(cube.header, cube.unit, cube.beam, file_d)
@@ -722,18 +890,22 @@ def prep_region_spectra(
         errors = None if errors is None else errors * factor
         unit = fluxes[1]
     output_dir = _output_dir(output_dir, if_exists)
-    _write_bins(bins_header, index, file_bins, output_dir)
+    files: PreparedFiles = dict(
+        file_bins=_write_bins(
+            bins_header, index, file_bins, output_dir, provenance.history),
+        **_output_files(output_dir, file_d, file_e, None),
+        valid=_output(output_dir, file_d, 'valid'))
     FitsArrays(
         spectra, errors, np.isfinite(spectra).astype(float), header,
         unit).write(
-            _output(output_dir, file_d),
-            None if file_e is None else _output(output_dir, file_d, 'error'),
-            dtype=dtype)
+            files['file_d'], files.get('file_e'), dtype=dtype,
+            history=provenance.history)
     valid = cube.header.copy()
     valid.remove('EXTNAME', ignore_missing=True)
     write_image(
-        _output(output_dir, file_d, 'valid'),
-        (cube.mask != 0).astype(np.uint8), valid, overwrite=True)
+        files['valid'], (cube.mask != 0).astype(np.uint8),
+        provenance.header(valid), overwrite=True)
+    return provenance.recorded(files)
 
 
 def prep_gauss_hermite_moments(
@@ -743,7 +915,7 @@ def prep_gauss_hermite_moments(
         format: str | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the mean and the dispersion of the Gauss-Hermite series of a
     table of stellar kinematics (e.g. the V, sigma, h3 and h4 of the
@@ -766,6 +938,11 @@ def prep_gauss_hermite_moments(
         The format of the table, if astropy cannot tell it.
     output_dir, if_exists : optional
         The output directory (see the module).
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     if len(columns) != 4 or (errors is not None and len(errors) != 4):
         raise ConfigError(
@@ -800,13 +977,14 @@ def prep_gauss_hermite_moments(
         f"data of region_moments (file: {filename}, moment1: {{column: "
         f"{moment1}}}, moment2: {{column: {moment2}}}), of an observation "
         f"of the method moments")
+    return filename
 
 
 def prep_psf_muse(
         file: str,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the PSF of a MUSE cube (from its header) as a table of the
     options fwhm and beta of a Moffat PSF against wavelength
@@ -819,6 +997,11 @@ def prep_psf_muse(
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     # MUSE writes its PSF in the primary header of its cubes, of no
     # array: a header of keywords, not that of data
@@ -829,12 +1012,13 @@ def prep_psf_muse(
         f"the PSF is in {filename}; use it as psf: {{type: moffat, "
         f"fwhm: {{file: {filename}, points: wavelength, column: fwhm}}, "
         f"beta: {{file: {filename}, points: wavelength, column: beta}}}}")
+    return filename
 
 
 def prep_lsf_muse(
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the LSF of MUSE as a table of its FWHM against wavelength
     (see gbkfit.prep.muse_lsf_table).
@@ -844,12 +1028,18 @@ def prep_lsf_muse(
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     output_dir = _output_dir(output_dir, if_exists)
     filename = _write_table(prep.muse_lsf_table(), output_dir, 'lsf')
     _log.info(
         f"the LSF is in {filename}; use it as lsf: {{type: gauss, "
         f"fwhm: {{file: {filename}, points: wavelength, column: fwhm}}}}")
+    return filename
 
 
 def prep_lsf_resolving_power(
@@ -860,7 +1050,7 @@ def prep_lsf_resolving_power(
         format: str | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the LSF of an instrument of the resolving powers of a table
     file (e.g. of its curve of R against wavelength, as of JWST
@@ -884,6 +1074,11 @@ def prep_lsf_resolving_power(
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     table = read_table(file, format)
     point_values = read_column(table, points, points_unit)
@@ -903,13 +1098,14 @@ def prep_lsf_resolving_power(
     _log.info(
         f"the LSF is in {filename}; use it as lsf: {{type: gauss, fwhm: "
         f"{{file: {filename}, points: {points}, column: fwhm}}}}")
+    return filename
 
 
 def prep_lsf_kmos3d(
         file: str,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the LSF of a cube of KMOS3D (from the resolving power of its
     primary header) as a table of its FWHM against wavelength
@@ -922,6 +1118,11 @@ def prep_lsf_kmos3d(
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     # KMOS3D writes its resolving power in the primary header, of no
     # array, and its cube of the flux in the HDU after it
@@ -932,13 +1133,14 @@ def prep_lsf_kmos3d(
     _log.info(
         f"the LSF is in {filename}; use it as lsf: {{type: gauss, fwhm: "
         f"{{file: {filename}, points: wavelength, column: fwhm}}}}")
+    return filename
 
 
 def prep_psf_kmos3d(
         file: str,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the PSF of a cube of KMOS3D, the Moffat fitted to the image of
     its PSF (see gbkfit.prep.kmos3d_psf), as the configuration of the
@@ -951,6 +1153,11 @@ def prep_psf_kmos3d(
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     # KMOS3D writes the image of the PSF in an HDU of its own, named
     # for the object, e.g. 'U3_10584 PSF'
@@ -968,13 +1175,14 @@ def prep_psf_kmos3d(
     options = ', '.join(f'{key}: {value:.6g}' if isinstance(value, float)
                         else f'{key}: {value}' for key, value in psf.items())
     _log.info(f"the PSF is in {filename}; use it as psf: {{{options}}}")
+    return filename
 
 
 def prep_psf_casa_beams(
         file: str,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
-) -> None:
+) -> FilePath:
     """
     Write the beams of the channels of a cube of CASA as a table of the
     options of a Gaussian beam PSF (see casa_beam_table).
@@ -986,6 +1194,11 @@ def prep_psf_casa_beams(
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
+
+    Returns
+    -------
+    FilePath
+        The file written.
     """
     table = casa_beam_table(file)
     output_dir = _output_dir(output_dir, if_exists)
@@ -996,6 +1209,63 @@ def prep_psf_casa_beams(
         f"the beams are in {filename}; use them as psf: {{type: gauss, "
         f"bmaj: {{file: {filename}, points: {points}, column: bmaj}}, ...}} "
         f"(and bmin and bpa)")
+    return filename
+
+
+class _Provenance:
+    """
+    The provenance of the files that a call of a task of prep of data
+    writes: its options as a configuration gives them, the HISTORY of
+    the files (its task and its options given, with no time, so that
+    the files of one preparation done again are the same), and the
+    record of the files once written (see Preparation).
+    """
+
+    def __init__(self, task: Callable, arguments: Mapping[str, Any]):
+        types = option_types(task)
+        self._task = task.__name__
+        self._options = {
+            key: _in_config(value, types[key])
+            for key, value in arguments.items() if key not in _WHERE}
+        self.history = [f"GBKFIT {__version__}: {self._task}", *(
+            f"{key}: {json.dumps(value, default=str)}"
+            for key, value in self._options.items() if value is not None)]
+
+    def header(self, header: fits.Header | None = None) -> fits.Header:
+        """Return a header (a copy; a new one) with the HISTORY."""
+        header = fits.Header() if header is None else header.copy()
+        for line in self.history:
+            header.add_history(line)
+        return header
+
+    def recorded(self, files: PreparedFiles) -> PreparedFiles:
+        """
+        Record the files written (see write_preparation); return them.
+        """
+        created = datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec='seconds')
+        preparation = Preparation(
+            self._task, self._options, files, created, __version__)
+        write_preparation(preparation.with_paths(os.path.abspath))
+        return files
+
+
+def _in_config(value: Any, type_: Any) -> Any:
+    """
+    Return the value of an option of a task as a configuration gives it:
+    its files of data as filenames or {file, hdu} (see dump_data_file),
+    of the option alone or in a list.
+    """
+    if value is None:
+        return None
+    for member in union_members(type_):
+        if config_form(member) == 'data_file':
+            return dump_data_file(value)
+        if typing.get_origin(member) in (list, collections.abc.Sequence) \
+                and isinstance(value, list | tuple):
+            (item,) = typing.get_args(member)
+            return [_in_config(x, item) for x in value]
+    return value
 
 
 def _read_arrays(
@@ -1006,23 +1276,29 @@ def _read_arrays(
         error_kind: ErrorKind,
         mask_kind: MaskKind,
         unit: str | None,
-        velocity: str | None = None,
-        velocity_rest: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: Mapping[str, Any] | None = None,
         file_f: DataFile | None = None
 ) -> FitsArrays:
     """
-    Read the files of a task (see FitsArrays.read), with the errors of
-    reading them (and those of a group of them) at the options of the
-    task that fix them (see _TASK_OPTIONS).
+    Read the files of a task (see FitsArrays.read), their spectral axis
+    as the option spectral of the task says, with the errors of reading
+    them (and those of a group of them) at the options of the task that
+    fix them (see _TASK_OPTIONS).
+
+    Raises
+    ------
+    ConfigError
+        If spectral has an option that is not one of SpectralReading.
     """
+    reading = SpectralReading()
+    if spectral is not None:
+        with config_path('spectral'):
+            reading = SpectralReading(**parse_options(
+                spectral, optional=_SPECTRAL_OPTIONS))
     try:
         return FitsArrays.read(
-            file_d, file_e, file_m, convention=velocity, rest=velocity_rest,
-            error_kind=error_kind, mask_kind=mask_kind, unit=unit,
-            spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-            footprint=file_f)
+            file_d, file_e, file_m, spectral=reading, error_kind=error_kind,
+            mask_kind=mask_kind, unit=unit, footprint=file_f)
     except Exception as e:
         for error in (
                 e.exceptions if isinstance(e, ExceptionGroup) else [e]):
@@ -1055,6 +1331,30 @@ def _output(output_dir: str, file: DataFile, role: str = '') -> str:
     if role:
         name += f'_{role}'
     return os.path.join(output_dir, f'prep_{name}.fits')
+
+
+def _output_files(
+        output_dir: str,
+        file_d: DataFile,
+        file_e: DataFile | None,
+        file_m: DataFile | None,
+        made_error: bool = False,
+        file_f: DataFile | None = None
+) -> dict[str, str]:
+    """
+    Return the prepared files of data (see _output) of the inputs given
+    of the data, errors, mask and footprint, by their options; of the
+    errors also if the preparation made them (made_error: estimated
+    from the noise of the data, or the noise it adds to them).
+    """
+    files = dict(file_d=_output(output_dir, file_d))
+    if file_e is not None or made_error:
+        files['file_e'] = _output(output_dir, file_d, 'error')
+    if file_m is not None:
+        files['file_m'] = _output(output_dir, file_d, 'mask')
+    if file_f is not None:
+        files['file_f'] = _output(output_dir, file_d, 'footprint')
+    return files
 
 
 def _roi_slices(
@@ -1158,19 +1458,23 @@ def _write(
         arrays: FitsArrays,
         minify: bool,
         nanpad: int | None,
-        outputs: tuple[str, str | None, str | None, str | None],
-        dtype: npt.DTypeLike
+        files: Mapping[str, str],
+        dtype: npt.DTypeLike,
+        history: Sequence[str]
 ) -> None:
     """
     Crop the arrays to their valid pixels (minify), pad them (nanpad),
     and write them in the prepared files of the data, errors, mask and
-    footprint (see output_files).
+    footprint, by their options (see _output_files), with the HISTORY
+    of their preparation (see _Provenance).
     """
     if minify:
         arrays = arrays.crop(_minify_box(arrays.mask))
     if nanpad:
         arrays = arrays.padded(nanpad)
-    arrays.write(*outputs, dtype=dtype)
+    arrays.write(
+        files['file_d'], files.get('file_e'), files.get('file_m'),
+        files.get('file_f'), dtype=dtype, history=history)
 
 
 def _minify_box(mask: np.ndarray) -> tuple[slice, ...]:
@@ -1207,11 +1511,17 @@ def _write_bins(
         header: fits.Header,
         index: np.ndarray,
         filename: str,
-        output_dir: str
-) -> None:
-    """Write the bins numbered from 0 (prep_<bins>.fits)."""
+        output_dir: str,
+        history: Sequence[str]
+) -> str:
+    """
+    Write the bins numbered from 0 (prep_<bins>.fits), with the HISTORY
+    of their preparation (see _Provenance); return its path.
+    """
+    output = _output(output_dir, filename)
     FitsArrays(index, None, np.ones(index.shape), header).write(
-        _output(output_dir, filename), dtype=np.int32)
+        output, dtype=np.int32, history=history)
+    return output
 
 
 def _write_table(

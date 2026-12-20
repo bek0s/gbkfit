@@ -1,25 +1,28 @@
-// The runs of a fit: those in the folder of its runs (runs/<fit>/<n>,
-// numbered; the runs of older projects, runs/<fit> and runs/<fit>_<k>,
-// too), and its jobs that wait or run (a job that runs writes its run);
+// The runs of a fit: those of its setup (see the server's ProjectRun),
+// and its jobs that wait or run (a job that runs writes its run);
 // as a strip, oldest first, with the next run at its end. A run shows
 // what it is (its state, when it started and ran), what stops it while it
 // runs, its log (followed while it runs), and its recipe as it ran.
 import { useMemo, useState } from 'react';
 import { useFileText, useJobProgress, useJobs, useProject, useRun, useRunProductTexts, useSchema, useStopJob } from '../../api/queries';
 import { duration, significant, when } from '../../components/format';
-import { titleOf, type Defs } from '../../components/SchemaForm';
+import { titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
-import { CompareRunsMenu } from '../compare/CompareRunsMenu';
+import { CompareRunsMenu } from './CompareRunsMenu';
 import { LiveView } from './Live';
 import { ResultView } from './Results';
 
 type Job = NonNullable<ReturnType<typeof useJobs>['data']>[number];
 
 export interface RunEntry {
-  // (its number, or its label: e.g. 'queued', or the folder of an older run)
+  // (its folder, or the id of its job before it has a run)
   key: string;
+  // (its number, or what it waits for)
   title: string;
+  // (the setup of the fit, and the number and the folder of the run)
+  setup: string;
+  number: number | null;
   run: string | null;
   job: Job | null;
 }
@@ -69,34 +72,18 @@ export function useFitRuns(project: string, name: string, path: string): RunEntr
   const runs = useProject(project).data?.runs ?? [];
   const jobs = useJobs().data ?? [];
   return useMemo(() => {
-    const folder = `${project}/runs/${name}`;
-    const older = new RegExp(`^${escape(folder)}(_\\d+)?$`);
-    const numbered = new RegExp(`^${escape(folder)}/(\\d+)$`);
     const mine = jobs.filter((job) => job.task === 'fit' && job.options.config === path);
-    const entries: RunEntry[] = [];
-    for (const run of runs) {
-      const number = numbered.exec(run)?.[1];
-      if (number === undefined && !older.test(run)) continue;
-      entries.push({ key: run, title: number !== undefined ? `#${number}` : run.slice(project.length + 1), run, job: mine.findLast((job) => job.run === run) ?? null });
-    }
-    // (numbered runs in their order; the older ones first)
-    entries.sort((a, b) => order(a.title) - order(b.title));
+    // (in the order of their numbers, as the server lists them)
+    const entries: RunEntry[] = runs
+      .filter((run) => run.setup === name)
+      .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: mine.findLast((job) => job.run === run.path) ?? null }));
     for (const job of mine) {
-      if (job.run !== null && runs.includes(job.run)) continue;
+      if (job.run !== null && entries.some((entry) => entry.run === job.run)) continue;
       if (job.state !== 'queued' && job.state !== 'running') continue;
-      const number = job.run ? numbered.exec(job.run)?.[1] : undefined;
-      entries.push({ key: job.id, title: number !== undefined ? `#${number}` : 'Waiting', run: job.run, job });
+      entries.push({ key: job.id, title: 'Waiting', setup: name, number: null, run: job.run, job });
     }
     return entries;
-  }, [runs, jobs, project, name, path]);
-}
-
-function order(title: string): number {
-  return title.startsWith('#') ? Number(title.slice(1)) : -1;
-}
-
-function escape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }, [runs, jobs, name, path]);
 }
 
 // The state of a run, as a word and a sign (never colour alone): of its
@@ -194,7 +181,7 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
               Stop
             </Button>
           )}
-          {entry.run && state === 'complete' && <CompareRunsMenu project={project} run={entry.run} setup={entry.run.slice(project.length + '/runs/'.length).replace(/\/\d+$/, '')} />}
+          {entry.run && state === 'complete' && <CompareRunsMenu project={project} run={entry.run} setup={entry.setup} />}
           {entry.run && <span className="fx-faint fx-small fx-run-folder">{entry.run}</span>}
         </span>
       </div>
@@ -203,7 +190,7 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
         {state === 'queued' ? (
           <p className="ob-text">It waits for a free place on the server; it runs as the runs before it end.</p>
         ) : tab === 'result' ? (
-          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView run={entry.run} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} onStarts={onStarts} />
+          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView run={entry.run} name={`${entry.setup.replace(/\//g, '-')}-run${entry.number}`} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} onStarts={onStarts} />
         ) : shown.error ? (
           <p className="error">{shown.error.message}</p>
         ) : shown.data !== undefined ? (

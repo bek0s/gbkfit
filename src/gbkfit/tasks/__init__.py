@@ -8,11 +8,11 @@ in-process, or in a process of their own with `python -m gbkfit.tasks`
 (see __main__).
 """
 
-from . import _console, _run
+from . import _console, _runner
 from ._console import *
-from ._run import *
+from ._runner import *
 
 
 __all__ = []
 __all__ += _console.__all__
-__all__ += _run.__all__
+__all__ += _runner.__all__

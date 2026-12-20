@@ -167,6 +167,36 @@ def test_a_dataset_is_checked_in_the_setups_that_pair_it(
     assert diagnostic['message'].endswith('(in setups/disk.yaml)')
 
 
+def test_a_lens_is_checked_in_the_setups_that_name_it(client, root, setup):
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='lenses', name='cluster'))
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
+        lenses=['cluster']))
+    piece = 'study/lenses/cluster.yaml'
+    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
+    (diagnostic,) = client.post('/api/v1/check', json=dict(
+        path=piece, text=text)).json()['diagnostics']
+    assert "'bogus'" in diagnostic['message']
+    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
+
+
+def test_a_psf_is_checked_in_the_setups_that_use_it(client, root, setup):
+    # Through the observation that names it
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='psfs', name='beam'))
+    observation = 'study/observations/image.yaml'
+    content = client.get(f'/api/v1/pieces/{observation}').json()
+    client.put(f'/api/v1/pieces/{observation}', json=content | dict(
+        instrument=dict(psf='beam')))
+    piece = 'study/psfs/beam.yaml'
+    text = (pathlib.Path(root) / piece).read_text() + 'bogus: 1\n'
+    (diagnostic,) = client.post('/api/v1/check', json=dict(
+        path=piece, text=text)).json()['diagnostics']
+    assert "'bogus'" in diagnostic['message']
+    assert diagnostic['message'].endswith('(in setups/disk.yaml)')
+
+
 def test_a_piece_used_under_a_name_of_a_setup_is_checked_in_it(
         client, root, setup):
     content = client.get(f'/api/v1/pieces/{setup}').json()
@@ -365,7 +395,8 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert by_name['rpt_s']['source'] == 'params/disk.yaml'
     # Each with its valid range and period, and the option of the setup
     # that makes it: the component of its galaxy
-    assert by_name['incl']['range'] == '(-inf, inf)'
+    assert by_name['incl']['range'] == dict(
+        min=None, max=None, min_exclusive=False, max_exclusive=False)
     assert by_name['posa']['period'] == 360
     assert by_name['incl']['owner'] == ['galaxies', 0, 'components', 0]
     content['params'].append(dict(properties=dict(nothing=1)))
@@ -476,7 +507,9 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
 
     def run(path, task, datasets):
         with gbkfit.outputs.create(str(root / path), task) as writer:
-            writer.write('setup.json', 'setup', dict(datasets=datasets))
+            writer.write('setup.json', 'setup', dict(
+                project='../../..', file='setups/disk.yaml',
+                datasets=datasets))
 
     root = pathlib.Path(root, 'study')
     run('runs/disk/1', 'fit', ['datasets/map.yaml'])
@@ -488,6 +521,14 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
              for r in fitted}
     assert found == {('disk', 1, 0, 1), ('discs/joint', 2, 1, 2)}
     assert all(r['run'].startswith('study/runs/') for r in fitted)
+    # A run says the datasets it fitted, by name
+    joint = client.get('/api/v1/runs/study/runs/discs/joint/2').json()
+    assert joint['datasets'] == ['other', 'map']
+    # The project lists its runs by setup and number
+    runs = client.get('/api/v1/projects/study').json()['runs']
+    assert [(r['setup'], r['number']) for r in runs] == [
+        ('discs/joint', 2), ('disk', 1), ('disk', 2)]
+    assert runs[0]['path'] == 'study/runs/discs/joint/2'
 
 
 def test_a_setup_is_observed_at_its_starts(client, setup):
@@ -842,6 +883,10 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     assert owners['vsys'] == ['components', 0]
     assert owners['vpt_vt'] == ['components', 0, 'vptraits', 0]
     assert info['problems'] == []
+    # And its valid range, with the ends it leaves out
+    rpt_s = next(p for p in info['parameters'] if p['name'] == 'rpt_s')
+    assert rpt_s['range'] == dict(
+        min=0, max=None, min_exclusive=True, max_exclusive=False)
     # The length of an arcsec at a distance of no parameters: from the
     # redshift, in the default cosmology (of a galaxy drawn alone); a
     # broken galaxy keeps it
@@ -1013,13 +1058,26 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert array['ambiguous_velocity']
     assert [abs(step) for step in array['step']] == pytest.approx([1, 1])
     (array,) = client.get(
-        '/api/v1/describe/study/data/velo.fits?velocity=radio').json()
+        '/api/v1/describe/study/data/velo.fits',
+        params=dict(spectral_convention='radio')).json()
     assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
     # (the library says which conventions it takes, at the option)
     (array,) = client.get(
-        '/api/v1/describe/study/data/velo.fits?velocity=relativistic').json()
+        '/api/v1/describe/study/data/velo.fits',
+        params=dict(spectral_convention='relativistic')).json()
     assert [problem['path'] for problem in array['problems']] == [
         ['spectral', 'convention']]
+    # A medium given against the one the header states, at its option
+    header['CTYPE3'] = 'VOPT'
+    header['AIRORVAC'] = 'vac'
+    fits.writeto(
+        pathlib.Path(root, 'study/data/vopt.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    (array,) = client.get(
+        '/api/v1/describe/study/data/vopt.fits',
+        params=dict(spectral_medium='air')).json()
+    assert [problem['path'] for problem in array['problems']] == [
+        ['spectral', 'medium']]
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):
@@ -1140,7 +1198,7 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     assert array['rest'] is None
     (array,) = client.get(
         '/api/v1/describe/study/data/ifu.fits',
-        params=dict(rest='6562.8 Angstrom')).json()
+        params=dict(spectral_rest='6562.8 Angstrom')).json()
     assert array['problems'] == [] and array['rest'] == '6562.8 Angstrom'
     assert [abs(step) for step in array['step']] == pytest.approx(
         [0.2, 0.2, 299792.458 * 1.25 / 6562.8], rel=1e-3)
@@ -1150,7 +1208,7 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     fits.writeto(
         pathlib.Path(root, 'study/data/califa.fits'),
         np.zeros((4, 3, 2), np.float32), header)
-    rest = dict(rest='6562.8 Angstrom')
+    rest = dict(spectral_rest='6562.8 Angstrom')
     (array,) = client.get(
         '/api/v1/describe/study/data/califa.fits', params=rest).json()
     assert array['problems'] == [dict(
@@ -1448,7 +1506,7 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
         views.format('spectrum'), params=dict(hdu=0)).json()
     assert spectrum['unit'] == 'GHz'
     assert spectrum['values'] == [0, 12, 0, 0, 0]
-    reading = dict(hdu=0, rest='1420.405752 MHz')
+    reading = dict(hdu=0, spectral_rest='1420.405752 MHz')
     spectrum = client.get(views.format('spectrum'), params=reading).json()
     width = 299792.458 * 1e5 / rest
     assert spectrum['unit'] == 'km/s'
@@ -1602,7 +1660,7 @@ def test_the_moments_of_a_cube_of_wavelengths_are_of_a_rest(
     assert response.status_code == 400
     assert "rest of a line" in response.json()['detail']
     header, data = frames.decode(client.get(
-        path, params=dict(hdu=0, snr=0, rest=rest)).content)
+        path, params=dict(hdu=0, snr=0, spectral_rest=rest)).content)
     velocity = frames.arrays(header, data)[1]
     # Channel 6 is 2 channels from the rest: of a wavelength 2 Angstrom
     # above, of a frequency 2e5 Hz above, as the step goes
@@ -1649,14 +1707,24 @@ def test_a_job_prepares_a_cube_into_the_project(client, root):
     assert prepare(0)['file_d'] == 'study/data/prep_cube.fits'
     assert prepare(None)['file_d'] == 'study/data/prep_cube-2.fits'
     assert sorted(os.listdir(pathlib.Path(root, 'study/data'))) == [
-        '.prepared.json', 'cube.fits', 'prep_cube-2.fits', 'prep_cube.fits',
-        'prep_cube_error-2.fits', 'prep_cube_error.fits']
+        'cube.fits', 'prep_cube-2.fits', 'prep_cube-2.json',
+        'prep_cube.fits', 'prep_cube.json', 'prep_cube_error-2.fits',
+        'prep_cube_error.fits']
     # How each was prepared is recorded
     record = client.get(
         '/api/v1/preparations/study/data/prep_cube-2.fits').json()
     assert record['options']['clip_min'] is None
     assert record['options']['file_e'] == dict(
         file='study/data/cube.fits', hdu='STAT')
+    assert record['files'] == dict(
+        file_d='study/data/prep_cube-2.fits',
+        file_e='study/data/prep_cube_error-2.fits')
+    # Its record goes with it, and names no file in use
+    assert client.delete(
+        '/api/v1/data/study/data/prep_cube-2.fits').status_code == 204
+    assert not pathlib.Path(root, 'study/data/prep_cube-2.json').exists()
+    assert client.delete(
+        '/api/v1/data/study/data/cube.fits').status_code == 204
 
 
 def test_a_job_prepares_a_flux_map_into_the_project(client, root):
@@ -1715,6 +1783,9 @@ def test_a_job_prepares_moment_maps_with_one_mask(client, root):
     assert job['files'] == dict(
         file_d=['study/data/prep_mom0.fits', 'study/data/prep_mom1.fits'],
         file_e=[None, 'study/data/prep_mom1_error.fits'])
+    for name in ['prep_mom0.fits', 'prep_mom1.fits']:
+        record = client.get(f'/api/v1/preparations/study/data/{name}').json()
+        assert record['files'] == job['files']
     # A pixel left out of one map, as NaN or out of its range, is left
     # out of all
     prepared = fits.getdata(folder / 'prep_mom0.fits')
@@ -1757,7 +1828,8 @@ def test_the_files_of_moment_maps_are_lists(client):
         if job['state'] not in ('queued', 'running'):
             break
         time.sleep(0.1)
-    assert job['state'] == 'failed' and 'a list' in job['output']
+    assert job['state'] == 'failed'
+    assert job['output'].startswith('file_d: must be of type Sequence')
 
 
 def render(client, galaxy, **request):
@@ -2133,6 +2205,14 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     far = np.argmin(np.abs(positions - 12)), np.argmin(np.abs(positions + 12))
     assert spectral[np.nanargmax(pv[:, far[0]])] > 50
     assert spectral[np.nanargmax(pv[:, far[1]])] < -50
+    # Where the galaxy is for it, and its rotation along that axis,
+    # projected: as the light, positive on the receding side
+    placement, rotation = info['placement'], info['rotation']
+    assert placement['centre'] == [0, 0] and placement['posa'] == 0
+    positions, velocities = (
+        np.array(rotation[key]) for key in ('positions', 'velocities'))
+    np.testing.assert_allclose(positions, -positions[::-1])
+    assert velocities[-1] > 50 and velocities[0] < -50
     # At a redshift, its light is in its channels all the same: at the
     # velocities where its lines land (here of a frequency, radio ones)
     for line in (None, 'hi21'):
@@ -2142,12 +2222,18 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
         info = client.post('/api/v1/views/galaxy-cube', json=dict(
             project='study', galaxy=dict(components=[gas], redshift=0.002),
             properties=dict(gas_vpt_vt=200, gas_posa=0), size=32)).json()
-        values = np.array(client.get(
+        spectrum = client.get(
             f"/api/v1/views/spectrum/{info['path']}", params=dict(hdu=0)
-        ).json()['values'])
+        ).json()
+        values, velocities = (
+            np.array(spectrum[key]) for key in ('values', 'spectral'))
         assert max(values[0], values[-1]) < 1e-3 * values.max()
-        assert (info['convention'], info['shift']) == (
-            ('radio', 1.002) if line else ('relativistic', 1))
+        # Its rotation lands where its light is: about the middle of
+        # its spectrum, as its systemic velocity does
+        middle = np.sum(values * velocities) / np.sum(values)
+        width = velocities[1] - velocities[0]
+        assert abs(np.mean(info['rotation']['velocities']) - middle) < width
+        assert abs(info['placement']['velocity'] - middle) < width
     # A galaxy without lines has no cube
     stars = dict(components=[RENDERED['components'][1]])
     response = client.post('/api/v1/views/galaxy-cube', json=dict(
@@ -2171,20 +2257,41 @@ def test_invalid_renders_are_refused(client, galaxy, request_, message):
         assert message in response.text
 
 
+def test_the_folders_of_pieces_are_served_with_their_families(client):
+    folders = {
+        folder['name']: folder['family']
+        for folder in client.get('/api/v1/piece-folders').json()}
+    assert folders['psfs'] == 'psf'
+    assert folders['galaxies'] is None
+    assert 'setups' in folders
+
+
 def test_the_lines_of_the_catalogue_are_served(client):
     lines = {line['name']: line for line in client.get(
         '/api/v1/lines').json()}
     assert lines['halpha']['rest'] == '6564.61 Angstrom'
     assert lines['hi21']['rest'] == '1.420406 GHz'
     assert lines['paalpha']['rest'] == '1.87561 um'
-    # In vacuum and in air: Halpha is at 6562.80 Angstrom in air
-    halpha = lines['halpha']
-    assert halpha['wavelength'] == pytest.approx(6564.61e-10)
-    assert halpha['air'] == pytest.approx(6562.797e-10, abs=1e-14)
-    assert halpha['frequency'] is None
-    hi21 = lines['hi21']
-    assert hi21['frequency'] == pytest.approx(1420405751.768)
-    assert hi21['wavelength'] is None and hi21['air'] is None
+    assert lines['halpha']['value'] is None
+
+    def asked(**query):
+        return {line['name']: line for line in client.get(
+            '/api/v1/lines', params=query).json()}
+    # In the unit of an axis, in vacuum and in air: Halpha is at 6562.80
+    # Angstrom in air; lines of the other kind have none
+    assert asked(unit='nm')['halpha']['value'] == pytest.approx(656.461)
+    air = asked(unit='Angstrom', medium='air')
+    assert air['halpha']['value'] == pytest.approx(6562.797, abs=1e-3)
+    assert air['hi21']['value'] is None
+    assert asked(unit='MHz')['hi21']['value'] == pytest.approx(
+        1420.405751768)
+    # Their velocities from a rest, in its convention: [NII] 6583 is
+    # some 940 km/s (optical) from Halpha
+    near = asked(unit='Angstrom', near='6564.61 Angstrom')
+    assert near['halpha']['velocity'] == pytest.approx(0, abs=1e-6)
+    assert near['nii6583']['velocity'] == pytest.approx(940, abs=10)
+    assert client.get('/api/v1/lines', params=dict(
+        unit='km/s')).status_code == 400
 
 
 def test_the_preferences_of_the_user_are_set_and_read(client, user_home):

@@ -17,15 +17,16 @@ import { useGalaxyCube, useGalaxyExtra, useGalaxyRender, useGalaxyVolume, usePV,
 import { MapPanel } from '../../components/MapPanel';
 import { Choice } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { CurvePlot, massCurves } from './Curves';
-import { componentsOf, type Options } from './options';
-import { settingOf, type Param } from './params';
+import { CurvePlot, massCurves } from '../../components/CurvePlot';
+import { componentsOf } from './options';
+import type { Options } from '../../components/schema';
+import type { Param } from '../../components/params';
+import { preference, setPreference } from '../../api/preferences';
 import { PVPlot } from './PV';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
 import { SeenView } from './Seen';
 import { hasHeight, RenderMap, type Orientation, type Quantity } from './Viewer';
 import { Slices, VolumeView } from './Volume';
-import { preference, setPreference } from '../../shell/preferences';
 
 // What a view shows
 export type ViewKind =
@@ -377,71 +378,26 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
 }
 
 // The position-velocity diagram of the galaxy (see PVPlot): of its cube,
-// as seen, along a slit through the centre of its main component (its
-// first disk, else its first component with a position angle), on its
-// major axis (its position angle; their mean, of one per ring) or its
-// minor axis; on the major axis, with the line of sight velocity of its
-// rotation over it
+// as seen, along a slit through its centre, on its major axis or its
+// minor axis (where the server places it: its first component with a
+// position angle, see Placement); on the major axis, with its rotation
+// projected on the line of sight over it (see Rotation), as the fit
+// board draws it
 function PVView({ data, galaxy, axis }: { data: ViewsData; galaxy: Options; axis: 'major' | 'minor' }) {
   const cube = useGalaxyCube(data.project, galaxy, data.properties, 'sky', 128);
-  const main = mainAxes(data, galaxy);
+  const placement = cube.data?.placement;
   const step = cube.data?.step;
   const [nx, ny] = cube.data?.shape ?? [0, 0];
-  const centre: [number, number] | null = main && step ? [(nx - 1) / 2 + main.xpos / step, (ny - 1) / 2 + main.ypos / step] : null;
-  const pa = (main?.posa ?? 0) + (axis === 'minor' ? 90 : 0);
+  const at = placement?.centre;
+  const centre: [number, number] | null = at && step ? [(nx - 1) / 2 + at[0] / step, (ny - 1) / 2 + at[1] / step] : null;
+  const pa = (placement?.posa ?? 0) + (axis === 'minor' ? 90 : 0);
   const pv = usePV(cube.data?.path, 0, pa, centre);
   const error = cube.error ?? pv.error;
   if (error) return <p className="gx-error gv-note">{error.message}</p>;
   if (!pv.data) return <div className="gx-map-wait" />;
-  // (the rotation of the main component along the major axis, on the line
-  // of sight, positive positions on its receding side; at the velocities
-  // of the channels where it lands, see onAxis)
-  const curves = data.render?.curves;
-  const rotation = main && curves ? curves[main.suffix ? `rotation_${main.suffix}` : 'rotation'] : undefined;
-  const sine = Math.sin(((main?.incl ?? 0) * Math.PI) / 180);
-  const cubeAxis = cube.data;
-  const model =
-    axis === 'major' && main && rotation && curves?.radius && cubeAxis
-      ? curves.radius
-          .flatMap((r, i) => {
-            const v = rotation[i];
-            return r === null || v === null ? [] : [-1, 1].map((side) => ({ position: side * r, velocity: onAxis(main.vsys + side * v * sine, cubeAxis) }));
-          })
-          .sort((a, b) => a.position - b.position)
-      : null;
+  const rotation = axis === 'major' ? cube.data?.rotation : null;
+  const model = rotation ? rotation.positions.map((position, i) => ({ position, velocity: rotation.velocities[i] })) : null;
   return <PVPlot pv={pv.data} model={model} />;
-}
-
-// The velocity of the channels of a cube of a galaxy where a velocity of
-// the galaxy lands (see the server's CubeAxis): of the Doppler factor
-// shift D(v), in the convention of the channels
-function onAxis(velocity: number, axis: { convention: 'optical' | 'radio' | 'relativistic'; shift: number }): number {
-  const c = 299792.458;
-  const factor = axis.shift * Math.sqrt((1 + velocity / c) / (1 - velocity / c));
-  if (axis.convention === 'optical') return c * (factor - 1);
-  if (axis.convention === 'radio') return c * (1 - 1 / factor);
-  return (c * (factor ** 2 - 1)) / (factor ** 2 + 1);
-}
-
-// The axes of the main component of a galaxy (its first disk, else its
-// first component with a position angle): its centre, position angle,
-// inclination and systemic velocity (the mean of the values of each, of
-// one per ring), and the suffix of its functions (its name, if named)
-function mainAxes(data: ViewsData, galaxy: Options): { xpos: number; ypos: number; posa: number; incl: number; vsys: number; suffix: string } | null {
-  const components = componentsOf(galaxy);
-  const own = (index: number, key: string) => data.params.find((p) => p.owner.length === 2 && p.owner[0] === 'components' && p.owner[1] === index && (p.name === key || p.name.endsWith(`_${key}`)));
-  const disks = components.map((_, i) => i).filter((i) => String(components[i].type).endsWith('disk'));
-  const index = [...disks, ...components.map((_, i) => i)].find((i) => own(i, 'posa') !== undefined);
-  if (index === undefined) return null;
-  const value = (key: string) => {
-    const param = own(index, key);
-    if (!param) return 0;
-    const setting = settingOf(data.properties, param);
-    const values = setting.kind === 'fixed' || setting.kind === 'free' ? setting.values.filter(Number.isFinite) : [];
-    return values.length ? values.reduce((a, b) => a + b, 0) / values.length : (param.default ?? 0);
-  };
-  const name = components[index].name;
-  return { xpos: value('xpos'), ypos: value('ypos'), posa: value('posa'), incl: value('incl'), vsys: value('vsys'), suffix: typeof name === 'string' ? name : '' };
 }
 
 function SlicesView({ data, galaxy }: { data: ViewsData; galaxy: Options }) {

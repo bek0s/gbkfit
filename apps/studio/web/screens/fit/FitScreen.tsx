@@ -11,7 +11,7 @@
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useBlockPath, usePiece, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
-import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../../components/schema';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
@@ -21,9 +21,9 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
-import { settingOf, valueAt, withValues } from '../galaxy/params';
+import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
-import { FitSheet, type SetupParam } from './Recipe';
+import { FitSheet } from './Recipe';
 import { itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
 import { StartView } from './Start';
@@ -74,7 +74,7 @@ export function FitScreen({ name }: { name: string }) {
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.state, 300);
   const description = useSetupDescription(path, settled);
-  const params = (description.data?.parameters ?? []) as unknown as SetupParam[];
+  const params = description.data?.parameters ?? [];
   const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
   // (each at the field that fixes it, see components/Problems)
   const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);

@@ -6,7 +6,7 @@
 // 0, or the median of velocities).
 import { useState, useSyncExternalStore } from 'react';
 import { colourMaps, STEPS } from '../palette';
-import { preference, setPreference, usePreference } from '../shell/preferences';
+import { preference, setPreference, usePreference } from '../api/preferences';
 
 const SEQUENTIAL = Array.from({ length: STEPS }, (_, i) => `--seq${i}`);
 const DIVERGING = Array.from({ length: STEPS }, (_, i) => `--div${i}`);
@@ -48,7 +48,7 @@ export const COLOUR_MAPS: { name: ColourMap; label: string }[] = [
 export type ColourChoice = { map: ColourMap; inverted: boolean };
 
 // The colour map chosen, one for all the maps of the Studio, a preference
-// of the user (see shell/preferences.ts): that of the theme, not inverted,
+// of the user (see api/preferences.ts): that of the theme, not inverted,
 // if none
 const UNCHOSEN: ColourChoice = { map: 'studio', inverted: false };
 const isChoice = (value: unknown): value is ColourChoice =>

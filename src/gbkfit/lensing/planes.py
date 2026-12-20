@@ -2,7 +2,7 @@
 The planes of the light of a lensed sky (see plane_layout): galaxies
 and lenses ordered by redshift, those close in redshift sharing a plane
 at one distance (see Plane), whose light the lenses of the planes in
-front of it bend (see Tracer).
+front of it bend (see MultiPlane).
 """
 
 from collections.abc import Sequence
@@ -34,7 +34,7 @@ class Plane(NamedTuple):
 
     The lenses of a plane do not bend the light of its galaxies; they
     bend that of the planes behind it, their deflections added
-    (see Tracer).
+    (see MultiPlane).
     """
     redshift: float
     galaxies: tuple[int, ...]

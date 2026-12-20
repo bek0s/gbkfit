@@ -10,11 +10,11 @@
 // expression; Enter opens it (and closes it); Escape closes it, or leaves
 // what is being typed; / finds.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { Defs } from '../../components/SchemaForm';
+import { getAt, type Defs, type Options } from '../../components/schema';
+import { componentName, componentsOf, ringRadii } from './options';
+import { naturalSpan, settingOf, withFreedom, type Param } from '../../components/params';
 import type { GalaxyDraft } from './draft';
 import { ParamLine, type NumbersContext } from './Numbers';
-import { componentName, componentsOf, getAt, ringRadii, type Options } from './options';
-import { naturalSpan, settingOf, withFreedom, type Param } from './params';
 import { partsOfType, type ComponentTypes } from './types';
 
 type Filter = 'all' | 'free' | 'changed' | 'tied' | 'ring';

@@ -24,15 +24,7 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    'MassPlace',
-    'MassPlane',
-    'RingGeometry',
-    'RingPlacement',
-    'SkyPlacement',
-    'SkyProjected',
-    'SpheroidAxis',
-    'plane_tilt',
-    'projected_ratio'
+    'MassPlace'
 ]
 
 

@@ -28,15 +28,8 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    'ComponentDensity',
-    'DiskDensity',
-    'FollowedDensity',
     'MassComponent',
-    'MassContext',
-    'MassSpherical',
-    'SpheroidDensity',
-    'forces_in_plane',
-    'height_potential'
+    'MassSpherical'
 ]
 
 

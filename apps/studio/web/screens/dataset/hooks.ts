@@ -4,7 +4,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useDatasetCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
-import { titleOf, type Defs } from '../../components/SchemaForm';
+import { titleOf, type Defs } from '../../components/schema';
 import { problemText, type Problem } from '../../components/Problems';
 import {
   arraysOf,
@@ -12,6 +12,7 @@ import {
   footprintOf,
   isReading,
   KINDS,
+  kindInfo,
   NO_EDITS,
   NO_SPECTRAL,
   pagePath,
@@ -23,6 +24,7 @@ import {
   type FileArray,
   type Item,
   type Kind,
+  type KindInfo,
   type PrepRequest,
   type Resolved,
   type Spectral,
@@ -35,23 +37,40 @@ export function useDatasetTitle(type: unknown): string | null {
   return typeof type === 'string' ? titleOf(defs, 'dataset', type) : null;
 }
 
+// A kind with the slots of its items (see kindInfo), once the library's
+// schema is read
+export function useKindInfo(kind: Kind | undefined): KindInfo | undefined {
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  return useMemo(() => (kind && defs ? kindInfo(kind, defs) : undefined), [kind, defs]);
+}
+
 // A draft with the arrays of the files of its items, as the server
 // describes them, and how the data of its first item are read (by those
 // descriptions and by the views of its cube): the convention of
-// velocities given, of a cube the type and the unit of its axis and its
-// rest, and the unit of its values given (each as it is typed: once it has
+// velocities given, of a cube the kind, the unit and the medium of its axis
+// and its rest, and the unit of its values given (each as it is typed: once it has
 // stood a while, not at each key, which would read the files again at
 // each). The data of each item are described with the unit given of them.
 export function useResolved(kind: Kind, draft: Draft): Resolved {
+  const info = useKindInfo(kind);
   const items = Object.values(draft.items);
   const paths = [...items.flatMap((item) => Object.values(item.files).map((file) => file.file)), ...(draft.footprint ? [draft.footprint.file] : [])];
   const cube = kind === 'cube';
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
   const [units] = useDebouncedValue(JSON.stringify(items.map((item) => [item.files.data?.file ?? null, item.unit.trim() || null])), TYPED_MS);
-  const { convention, kind: spectralKind, axisUnit } = draft.spectral;
+  const { convention, kind: spectralKind, axisUnit, medium } = draft.spectral;
   const base = useMemo<Reading>(
-    () => ({ rest, velocity: convention, kind: cube ? spectralKind : null, spectralUnit: cube ? axisUnit || null : null, dataUnit: null }),
-    [rest, convention, cube, spectralKind, axisUnit],
+    () => ({
+      spectral: {
+        ...(rest !== null ? { rest } : {}),
+        ...(convention !== null ? { convention } : {}),
+        ...(cube && spectralKind !== null ? { kind: spectralKind } : {}),
+        ...(cube && axisUnit ? { unit: axisUnit } : {}),
+        ...(cube && medium !== null ? { medium } : {}),
+      },
+      dataUnit: null,
+    }),
+    [rest, convention, cube, spectralKind, axisUnit, medium],
   );
   const unitOf = useMemo(() => new Map(JSON.parse(units) as [string | null, string | null][]), [units]);
   const readingOf = (path: string): Reading => ({ ...base, dataUnit: unitOf.get(path) ?? null });
@@ -60,7 +79,7 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const describe = useDescriptions(paths, readingOf);
   const arrays = Object.fromEntries(Object.entries(draft.items).map(([key, item]) => [key, arraysOf(item, describe, KINDS[kind].ndim)]));
   const footprint = footprintOf(draft.footprint, describe, Object.values(arrays)[0]?.found.data);
-  return { kind, draft, arrays, footprint, reading };
+  return { kind, slots: info ? presentSlots(info, draft) : [], draft, arrays, footprint, reading };
 }
 
 // (how long a value typed stands before it is used, ms)
@@ -71,8 +90,8 @@ const TYPED_MS = 600;
 // finds of how its files fit together (see useDatasetCheck), once every
 // file is described and each item has its data (none if not checked)
 export function useDatasetProblems(project: string, resolved: Resolved, checked = true): Problem[] {
-  const { kind, draft } = resolved;
-  const ready = checked && !isReading(resolved) && presentSlots(kind, draft).every((slot) => draft.items[slot.key].files.data !== undefined);
+  const { kind, slots, draft } = resolved;
+  const ready = checked && !isReading(resolved) && slots.every((slot) => draft.items[slot.key].files.data !== undefined);
   const check = useDatasetCheck(project, ready ? datasetOptions(resolved, project) : undefined);
   if (!checked) return [];
   const found = ready ? (check.data ?? []) : [];

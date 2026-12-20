@@ -6,7 +6,7 @@ gbkfit that evaluated models end to end before the 2025 refactor, plus
 two small NumPy 2 fixes), from these configurations in the config format
 of that version. The configurations have since been converted to the
 current format. The references are used by
-tests/model/test_reference_models.py to check that the current code
+tests/evaluation/test_reference_models.py to check that the current code
 still produces the same models.
 
 Since then, the spectral lines are integrated over each channel instead

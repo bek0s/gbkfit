@@ -16,14 +16,11 @@ from gbkfit.grid import GridData, Rota, Rpix, Rval, Size, SpectralAxis, Step
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
-from gbkfit.model.components.spheroids import SkyGrid
+from gbkfit.model.orbits import SkyGrid
 from gbkfit.moments import (
     FluxFloor, Method, MomentOrders, MomentsPlan, split_moments)
-from .._scene import SeenScenes
-from ..depth import Depth
 from ..noise import Noise
 from ..plan import ModelData, ObservationPlan
-from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits, LightUnit, flux_data_unit
@@ -32,7 +29,10 @@ from ._orbit_moments import OrbitMomentsPlan, check_orbits
 from ._orbit_sky import bins_sky_grid
 from ._regions import (
     ObservationRegions, RegionsPlan, spatial_options_from_regions)
+from ._scene import SeenScenes
 from .base import DType, SkyOptions
+from .depth import Depth
+from .weights import Weights
 
 if TYPE_CHECKING:
     import scipy.sparse

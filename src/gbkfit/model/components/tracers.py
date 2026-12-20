@@ -34,7 +34,6 @@ if TYPE_CHECKING:
 
 __all__ = [
     'ContinuumTracer',
-    'LightSetup',
     'LinesTracer',
     'LosvdTracer',
     'Tracer',

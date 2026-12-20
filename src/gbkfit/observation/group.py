@@ -15,7 +15,7 @@ from gbkfit.cosmology import DEFAULT, Cosmology
 from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
 from gbkfit.lensing import (
-    PLANE_LINKING_VELOCITY, Lens, OfGalaxy, Plane, Tracer, plane_layout)
+    PLANE_LINKING_VELOCITY, Lens, MultiPlane, OfGalaxy, Plane, plane_layout)
 from gbkfit.model import DepthUnit, Galaxy
 from gbkfit.params import ParamDesc, ParamValues, dump_pdescs
 from gbkfit.utils import iterutils
@@ -68,7 +68,7 @@ class ObservationGroup:
     every observation of them: the galaxies and the lenses are laid out
     in planes by redshift (see plane_layout; every galaxy then needs a
     redshift), and the light of each plane is bent by the lenses of the
-    planes in front of it (see Tracer), and dimmed by the opacity of
+    planes in front of it (see MultiPlane), and dimmed by the opacity of
     their galaxies. The parameters of each lens are prefixed by its name
     (e.g. 'lens_main_theta_e'). A piece of a lens can be the mass of a
     galaxy of the group (see LensGalaxyMass and OfGalaxy): the galaxy
@@ -93,8 +93,8 @@ class ObservationGroup:
     galaxies moved by them too, for what the coordinates do not know
     (e.g. the errors of their astrometry); each galaxy seen on the sky
     needs an observation on the sky without them. The rays of its pixels
-    meet the lenses moved as the galaxies (see Tracer). The observations
-    that are not on the sky see the parameters as they are.
+    meet the lenses moved as the galaxies (see MultiPlane). The
+    observations that are not on the sky see the parameters as they are.
 
     The group describes the galaxies and the observations; its
     evaluation is planned on devices by plan (see GroupPlan), where the
@@ -234,10 +234,10 @@ class ObservationGroup:
         # The paths of the light of the planes through the lenses, if
         # any, and the galaxies whose masses pieces of them are
         # (see _check_masses)
-        self._tracer = None
+        self._multiplane = None
         self._lensing: tuple[int, ...] = ()
         if self._lenses:
-            self._tracer = Tracer(
+            self._multiplane = MultiPlane(
                 self._plane_layout(), self._lenses, self._cosmology)
             self._lensing = self._check_masses()
         # The origin of the frame of the parameters of the galaxies
@@ -317,7 +317,7 @@ class ObservationGroup:
             If one does not hold, of the path of the piece.
         """
         names = [galaxy.name() for galaxy in self._galaxies]
-        planes = self._tracer.planes()
+        planes = self._multiplane.planes()
         plane_of = {
             g: p for p, plane in enumerate(planes) for g in plane.galaxies}
         lens_plane = {
@@ -385,9 +385,9 @@ class ObservationGroup:
         that an observation on the sky sees: of none behind it (the
         others, e.g. profiles, see no light).
         """
-        if self._tracer is None:
+        if self._multiplane is None:
             return
-        planes = self._tracer.planes()
+        planes = self._multiplane.planes()
         plane_of = {
             g: p for p, plane in enumerate(planes) for g in plane.galaxies}
         farthest = max((
@@ -502,7 +502,7 @@ class ObservationGroup:
             tuple(self._mappings[j] for j in seen),
             tuple(self._galaxy_labels[j] for j in seen),
             self._seen_planes(seen, on_sky), self._sky_origin,
-            self._cosmology, self._tracer, self._lens_mappings, shift)
+            self._cosmology, self._multiplane, self._lens_mappings, shift)
 
     def _seen_planes(
             self, seen: tuple[int, ...], on_sky: bool
@@ -512,17 +512,18 @@ class ObservationGroup:
         far (see SeenPlane), of an observation on the sky or not:
         without lenses, or not on the sky (e.g. a profile of a galaxy,
         intrinsic to it), one of all of them; with lenses, the image
-        plane, of those of the planes of the tracer up to its first with
-        lenses, and each plane behind it, those without the galaxies
-        left out.
+        plane, of those of the planes of the multi-plane up to its first
+        with lenses, and each plane behind it, those without the
+        galaxies left out.
         """
-        if self._tracer is None or not on_sky:
+        if self._multiplane is None or not on_sky:
             order = None if self._depth is None else self._depth.seen(seen)
             return (SeenPlane(tuple(range(len(seen))), order, None),)
-        planes = self._tracer.planes()
+        planes = self._multiplane.planes()
         first = next(p for p, plane in enumerate(planes) if plane.lenses)
-        # The galaxies seen of each plane of the tracer, by index, and
-        # of the image plane, by the planes of the tracer that it merges
+        # The galaxies seen of each plane of the multi-plane, by index,
+        # and of the image plane, by the planes of the multi-plane that
+        # it merges
         members = [
             [g for g in plane.galaxies if g in seen] for plane in planes]
         drawn = [(members[:first + 1], None)] + [
@@ -788,12 +789,13 @@ class ObservationGroup:
             for i in self._bending(self._members[index].galaxies)
             for name in self._lenses[i].galaxies()))
 
-    def tracer(self) -> Tracer | None:
+    def multiplane(self) -> MultiPlane | None:
         """
         Return the paths of the light of the planes of the galaxies and
-        the lenses through the lenses (see Tracer), if it has lenses.
+        the lenses through the lenses (see MultiPlane), if it has
+        lenses.
         """
-        return self._tracer
+        return self._multiplane
 
     def pdescs(self) -> dict[str, ParamDesc]:
         """
@@ -918,14 +920,14 @@ class ObservationGroup:
     def _bending(self, seen: SeenGalaxies) -> tuple[int, ...]:
         """
         Return the lenses (by index) that bend the light of galaxies an
-        observation sees: those of the planes of the tracer in front of
-        the farthest plane it sees whose light they bend.
+        observation sees: those of the planes of the multi-plane in
+        front of the farthest plane it sees whose light they bend.
         """
         traced = [
             plane.traced for plane in seen.planes if plane.traced is not None]
         if not traced:
             return ()
-        planes = self._tracer.planes()
+        planes = self._multiplane.planes()
         return tuple(sorted(
             i for p in range(max(traced)) for i in planes[p].lenses))
 

@@ -11,6 +11,7 @@ import functools
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal
 
+import astropy.units
 import numpy as np
 from fastapi import (
     APIRouter, Body, Depends, Query, Request, Response, WebSocket,
@@ -22,14 +23,18 @@ from starlette.requests import HTTPConnection
 import gbkfit
 import gbkfit.config
 import gbkfit.model
-from gbkfit.grid import DopplerConvention, SpectralKind, air_refractive_index
+import gbkfit.project
+from gbkfit.grid import (
+    AIR_MIN_WAVELENGTH, DopplerConvention, Medium, SpectralKind,
+    VelocityConvention, air_refractive_index)
+from gbkfit.io import SpectralReading
 
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Failed, Invalid, NotFound
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
-from gbkfit_server.services.units import rest_text
 from gbkfit_server.services.views import Cube, Reading
+from gbkfit_server.services.workspace import rest_text
 from .models import (
     ArrayInfo, CatalogueLine, CheckRequest, CheckResult, ComponentPartInfo,
     ComponentType, CubeRenderInfo, DatasetGivesInfo, DatasetGivesRequest,
@@ -43,7 +48,8 @@ from .models import (
     ObservationMeritsInfo, ObservedArrayInfo, ObservedInfo, ObservedRequest,
     PartInfo, PartRequest,
     PSFRequest, PSFViewInfo,
-    PieceContent, PieceReference, PieceRename, PieceRequest, PlacementInfo,
+    PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
+    PlacementInfo,
     PreferencesInfo,
     PreparationInfo, Problem, ProfilesView,
     ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RotationInfo,
@@ -69,26 +75,26 @@ ServerDep = Annotated[Server, Depends(_server)]
 
 
 def _reading(
-        rest: str | None = None,
-        velocity: DopplerConvention | None = None,
+        spectral_rest: str | None = None,
+        spectral_convention: DopplerConvention | None = None,
         spectral_kind: SpectralKind | None = None,
         spectral_unit: str | None = None,
+        spectral_medium: Medium | None = None,
         unit: str | None = None
 ) -> Reading:
     """
-    Return how the spectral axis of a cube of a file is read, as a
-    dataset of it reads it (see Reading), of the query: rest, the rest
-    of a line (e.g. '6562.8 Angstrom'), which makes wavelengths or
-    frequencies velocities; velocity, the convention of velocities that
-    its header leaves ambiguous (the library says which it takes);
-    spectral_kind, what the values of an axis whose header gives a type
-    FITS does not define, or none, are (e.g. 'air_wavelength');
-    spectral_unit, the unit of an axis whose header gives none, or one
-    that is not valid (e.g. 'km/s'); and unit, the unit of the values,
+    Return how a cube of a file is read, as a dataset of it reads it
+    (see Reading), of the query: spectral_*, the option spectral of the
+    dataset (see SpectralReading; the library says which values it
+    takes), e.g. spectral_rest='6562.8 Angstrom' or
+    spectral_kind='air_wavelength'; and unit, the unit of the values,
     which replaces that of the header (e.g. 'Jy/beam' for a BUNIT
     'JY/BEAM', which is not a unit).
     """
-    return Reading(rest, velocity, spectral_kind, spectral_unit, unit)
+    return Reading(SpectralReading(
+        rest=spectral_rest, convention=spectral_convention,
+        kind=spectral_kind, unit=spectral_unit, medium=spectral_medium),
+        unit)
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
@@ -228,8 +234,7 @@ def describe(
     return [
         ArrayInfo.model_validate(array)
         for array in server.workspace.describe(
-            path, reading.velocity, reading.rest, reading.spectral_kind,
-            reading.spectral_unit, reading.unit, stated or ())]
+            path, reading.spectral, reading.unit, stated or ())]
 
 
 @router.post('/datasets/check')
@@ -695,21 +700,27 @@ async def view_galaxy_cube(
     """
     Render the cube of a galaxy (see Renders.cube), of its components
     that emit lines, and keep it for the views of cubes (channel,
-    spectrum and moments) at the path returned. The render is cancelled
-    if the client goes away (see RenderPool).
+    spectrum and moments) at the path returned; with where the galaxy
+    is for it and its rotation along its major axis. The render is
+    cancelled if the client goes away (see RenderPool).
     """
-    cube = await server.renders.render('cube', dict(
+    rendered = await server.renders.render('cube', dict(
         project=request.project, options=request.galaxy,
         properties=request.properties, view=request.view,
         size=request.size),
         f"{_what(request.label)}, cube {request.view}",
         connection.is_disconnected)
-    path = server.views.put(cube)
+    cube = rendered.cube
     nchannels, ny, nx = cube.values.shape
+    rotation = None if rendered.rotation is None \
+        else RotationInfo.model_validate(
+            rendered.rotation, from_attributes=True)
     return CubeRenderInfo(
-        path=path, shape=[nx, ny, nchannels], unit=cube.unit or '',
-        step=cube.step, convention=cube.axis.convention,
-        shift=cube.axis.shift)
+        path=server.views.put(cube), shape=[nx, ny, nchannels],
+        unit=cube.unit or '', step=cube.step,
+        placement=PlacementInfo.model_validate(
+            rendered.placement, from_attributes=True),
+        rotation=rotation)
 
 
 @router.post('/views/observed')
@@ -864,30 +875,75 @@ def config_schema() -> dict[str, Any]:
     return _schema()
 
 
+@router.get('/piece-folders')
+def piece_folders() -> list[PieceFolder]:
+    """
+    Return the folders of the pieces and setups of projects, each with
+    the family of its pieces in the schema, if any (see the route
+    /schema).
+    """
+    return [
+        PieceFolder(name=folder, family=gbkfit.project.piece_family(folder))
+        for folder in gbkfit.project.FOLDERS]
+
+
 @router.get('/lines')
-def catalogue_lines() -> list[CatalogueLine]:
+def catalogue_lines(
+        unit: str | None = None, medium: Medium | None = None,
+        near: str | None = None
+) -> list[CatalogueLine]:
     """
     Return the emission lines of the catalogue of GBKFIT, which
     emissions name and a spectral axis of wavelengths or frequencies
-    takes the rest of (in vacuum or in air, as its type says).
+    takes the rest of; if given, with their rests in the unit of such an
+    axis and the medium of its wavelengths (vacuum by default), and
+    their velocities from a rest of it (near, e.g. '6562.8 Angstrom',
+    in that medium; see CatalogueLine).
+
+    Raises
+    ------
+    Invalid
+        If the unit is not one of wavelengths or frequencies, or near is
+        not a rest of them (see gbkfit's make_rest).
     """
+    try:
+        in_unit = None if unit is None else astropy.units.Unit(unit)
+        convention = None if near is None else VelocityConvention(
+            near, medium)
+    except ValueError as e:
+        raise Invalid(str(e)) from e
+    if in_unit is not None \
+            and in_unit.physical_type not in ('length', 'frequency'):
+        raise Invalid(
+            f"the unit of the rests must be one of wavelengths or "
+            f"frequencies; it is {unit!r}")
     catalogue = gbkfit.model.LineCatalogue()
-    return [_catalogue_line(catalogue.line(name)) for name in catalogue.names()]
+    return [
+        _catalogue_line(catalogue.line(name), in_unit, medium, convention)
+        for name in catalogue.names()]
 
 
-def _catalogue_line(line: Any) -> CatalogueLine:
-    """Return a line of the catalogue (see CatalogueLine)."""
+def _catalogue_line(
+        line: Any, unit: astropy.units.UnitBase | None,
+        medium: Medium | None, near: VelocityConvention | None
+) -> CatalogueLine:
+    """
+    Return a line of the catalogue (see CatalogueLine), with its rest in
+    a unit and medium, and its velocity from a rest, if given.
+    """
     rest = line.rest()
-    wavelength = air = frequency = None
-    if rest.unit.physical_type == 'length':
-        wavelength = rest.to_value('m')
-        if wavelength >= 2e-7:
-            air = wavelength / air_refractive_index(wavelength)
-    else:
-        frequency = rest.to_value('Hz')
+    value = None
+    if unit is not None and unit.physical_type == rest.unit.physical_type:
+        if medium != Medium.AIR or rest.unit.physical_type != 'length':
+            value = rest.to_value(unit)
+        elif (metres := rest.to_value('m')) >= AIR_MIN_WAVELENGTH:
+            air = metres / air_refractive_index(metres)
+            value = (air * astropy.units.m).to_value(unit)
+    velocity = None if near is None else float(near.velocity_at(
+        rest.to_value(astropy.units.Hz, astropy.units.spectral())))
     return CatalogueLine(
-        name=line.name(), rest=rest_text(rest), wavelength=wavelength,
-        air=air, frequency=frequency)
+        name=line.name(), rest=rest_text(rest), value=value,
+        velocity=velocity)
 
 
 @router.get('/components')
@@ -1051,9 +1107,8 @@ async def keep_job(server: ServerDep, id_: str) -> JobInfo:
 @router.get('/preparations/{path:path}')
 def preparation(server: ServerDep, path: str) -> PreparationInfo | None:
     """
-    Return how a file of data was prepared by a job of prep
-    (see PreparationInfo); null if it was not (e.g. a file imported as
-    it is).
+    Return how a file of data was prepared (see PreparationInfo); null
+    if it has no record of it (e.g. a file imported as it is).
     """
     info = server.workspace.preparation(path)
     return None if info is None else PreparationInfo.model_validate(info)

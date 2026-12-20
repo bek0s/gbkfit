@@ -19,7 +19,7 @@ from gbkfit.config import (
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
     ParamVectorDesc)
-from ...mass import projected_ratio
+from ...mass.placement import projected_ratio
 from ...mass.spherical import (
     NodewiseSigma, sersic_b, sersic_density_table, sersic_tables)
 from ...mass.profiles import (
@@ -150,7 +150,7 @@ class LightProfile(TypedSerializable, abc.ABC):
     ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
         """
         Return the terms of its density that the mass of the galaxy
-        follows (see mass.SpheroidDensity), at the values of its
+        follows (see mass.base.SpheroidDensity), at the values of its
         parameters, laid out in the given shape (none for a profile that
         takes none), in a galaxy of the given length of an arcsec (kpc):
         the shape, the profile and the values of their parameters of

@@ -7,15 +7,15 @@ import { Fragment } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
 import { significant } from '../../components/format';
-import { isReading, NO_ARRAYS, presentSlots, restOf, slotTitle, spectrumOf, type Resolved, type SpectralKind } from './model';
+import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved, type SpectralKind } from './model';
 import { useAxisChoices } from './Spectral';
 
 // Of a dataset as it is given (see Resolved)
 export function DataProperties({ resolved }: { resolved: Resolved }) {
-  const { kind, draft, arrays } = resolved;
-  const items = presentSlots(kind, draft).flatMap((slot) => {
+  const { kind, slots, draft, arrays } = resolved;
+  const items = slots.flatMap((slot) => {
     const array = (arrays[slot.key] ?? NO_ARRAYS).found.data;
-    return array ? [{ title: slotTitle(slot, kind).replace(/^Moment \d · /, ''), array }] : [];
+    return array ? [{ title: slotName(slot), array }] : [];
   });
   return (
     <PropertyList
@@ -52,7 +52,7 @@ function PropertyList({
   const flat = array.shape.map((size, i) => [size, array.axes[i]] as const).filter(([size]) => size === 1);
   const [nx, ny, nz] = kept(array);
   const axis = keptAxes(array)[2];
-  const spectrum = spectrumOf(array, spectralKind);
+  const spectrum = spectrumOf(array);
   const step = array.step;
   return (
     <>

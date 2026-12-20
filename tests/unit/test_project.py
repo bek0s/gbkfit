@@ -14,6 +14,7 @@ import ruamel.yaml
 
 from gbkfit import project
 from gbkfit.config import FORMAT_VERSION, ConfigError
+from gbkfit.config.families import registered_families
 from gbkfit.params import merge_layers
 
 
@@ -186,6 +187,31 @@ def test_the_runs_of_a_setup_are_numbered(study):
     assert study.make_run_directory('disk/warp') == str(runs / 'warp' / '1')
     with pytest.raises(ValueError, match="must be a path in runs/"):
         study.make_run_directory('../disk')
+
+
+def test_the_runs_of_setups_are_listed(study):
+    # By setup and number, of a folder of setups too; a run is not
+    # searched for runs
+    for name in ('disk', 'disk', 'disk/warp', 'arctan'):
+        study.make_run_directory(name)
+    Path(study.runs_path('disk'), '1', '3').mkdir()
+    runs = study.runs()
+    assert [(run.setup, run.number) for run in runs] == [
+        ('arctan', 1), ('disk', 1), ('disk', 2), ('disk/warp', 1)]
+    assert runs[1].path == os.path.join(study.runs_path('disk'), '1')
+    assert study.runs('disk') == runs[1:3]
+    assert study.runs('ring') == []
+
+
+def test_sources_are_read_from_their_dictionary(study):
+    # Of the product of a run too, whose project is left out
+    sources = project.Sources(
+        file='setups/fit.yaml', galaxies=['galaxies/arctan.yaml'],
+        datasets=[None, 'datasets/hi.yaml'])
+    product = dict(project='../../..') | sources.to_dict()
+    assert project.Sources.from_dict(product) == sources
+    with pytest.raises(ValueError, match="'file'"):
+        project.Sources.from_dict(dict(galaxies=[]))
 
 
 def test_runs_started_together_get_their_own_folders(study):
@@ -370,11 +396,50 @@ def test_the_folders_of_the_sections_that_name_pieces():
         project.piece_folder('lsfx')
 
 
+def test_the_families_of_the_pieces_of_folders():
+    # (known once the modules of setups are imported)
+    import gbkfit.setup  # noqa: F401
+    families = {project.piece_family(folder) for folder in project.FOLDERS}
+    assert families - {None} <= set(registered_families())
+    assert project.piece_family('psfs') == 'psf'
+    assert project.piece_family('galaxies') is None
+    with pytest.raises(ValueError, match="folders of pieces and setups"):
+        project.piece_family('data')
+
+
 def test_links_name_their_pieces(study):
     write(Path(study.path, 'setups/fit.yaml'), dict(galaxies=['arctan']))
     [link] = study.links()
     assert link.source == project.PieceRef('setups', 'fit')
     assert (link.target.folder, link.target.name) == ('galaxies', 'arctan')
+
+
+def test_setups_use_pieces_at_their_paths_once_resolved(study):
+    # By name, under a name of the setup, as a layer of params, and
+    # through an observation that names them
+    write(Path(study.path, 'observations/ngc1313/hi.yaml'),
+          OBSERVATION | dict(instrument=dict(psf='beam')))
+    write(Path(study.path, 'setups/fit.yaml'), dict(
+        galaxies=['other', dict(name='twin', use='arctan')],
+        observations='ngc1313/hi', params=['bounds', 'ngc1313'],
+        fitter='nautilus'))
+    write(Path(study.path, 'setups/mock.yaml'), dict(
+        galaxies='arctan', observations=[dict(instrument=dict(psf='beam'))]))
+    assert study.uses('galaxies', 'arctan') == dict(
+        fit=[['galaxies', 1]], mock=[['galaxies', 0]])
+    assert study.uses('params', 'ngc1313') == dict(fit=[['params']])
+    assert study.uses('fitters', 'nautilus') == dict(fit=[['fitter']])
+    psf = ['observations', 0, 'instrument', 'psf']
+    assert study.uses('psfs', 'beam') == dict(fit=[psf], mock=[psf])
+    assert study.uses('lenses', 'cluster') == {}
+
+
+def test_files_are_those_of_pieces(study):
+    def ref(path):
+        return study.piece_ref(os.path.join(study.path, path))
+    assert ref('observations/ngc1313/hi.yaml') == ('observations', 'ngc1313/hi')
+    assert ref('data/ngc1313/hi.fits') is None
+    assert ref(project.MARKER) is None
 
 
 # Code review 2026-12 (top-level pass)

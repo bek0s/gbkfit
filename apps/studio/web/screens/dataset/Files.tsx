@@ -23,10 +23,9 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import {
   ERROR_KINDS,
   errorKindOf,
-  KINDS,
   MASK_KINDS,
   NO_ARRAYS,
-  presentSlots,
+  slotName,
   slotTitle,
   type Arrays,
   type FileArray,
@@ -34,6 +33,7 @@ import {
   type Resolved,
   type Role,
 } from './model';
+import { useKindInfo } from './hooks';
 
 type Path = (string | number)[];
 
@@ -64,9 +64,8 @@ export function Files({
   onRemove?: (key: string) => void;
   onFootprint?: (file: FileArray | undefined) => void;
 }) {
-  const { kind, draft, arrays } = resolved;
-  const slots = presentSlots(kind, draft);
-  const absent = KINDS[kind].slots.filter((slot) => draft.items[slot.key] === undefined);
+  const { kind, slots, draft, arrays } = resolved;
+  const absent = (useKindInfo(kind)?.slots ?? []).filter((slot) => draft.items[slot.key] === undefined);
   return (
     <div className="ds-files">
       {slots.map((slot) => (
@@ -74,8 +73,8 @@ export function Files({
           {kind === 'moments' && (
             <div className="ds-item-head">
               <span className="ds-item-short">{slot.short}</span>
-              <span className="ds-item-title">{slotTitle(slot, kind).replace(/^Moment \d · /, '')}</span>
-              {onRemove && <Close label={`Remove the map of ${slot.title.toLowerCase()}`} onClick={() => onRemove(slot.key)} />}
+              <span className="ds-item-title">{slotName(slot)}</span>
+              {onRemove && <Close label={`Remove the map of ${slotName(slot).toLowerCase()}`} onClick={() => onRemove(slot.key)} />}
             </div>
           )}
           <ItemRows
@@ -94,7 +93,7 @@ export function Files({
         <ProblemField path={['files']} label="Maps">
           <DropMenu
             label="Add a map"
-            entries={absent.map((slot) => ({ label: slotTitle(slot, kind), onClick: () => onAdd(slot.key) }))}
+            entries={absent.map((slot) => ({ label: slotTitle(slot), onClick: () => onAdd(slot.key) }))}
             target={<button className="ds-add">+ Add a map</button>}
           />
         </ProblemField>
@@ -239,8 +238,8 @@ function ItemRows({
 // The footprint of a dataset (one for all its items: see the library's
 // DatasetGrid), a companion of the data of the first item
 function FootprintRow({ project, resolved, onFile }: { project: string; resolved: Resolved; onFile?: (file: FileArray | undefined) => void }) {
-  const { kind, draft, arrays, footprint } = resolved;
-  const first = presentSlots(kind, draft)[0];
+  const { slots, draft, arrays, footprint } = resolved;
+  const first = slots[0];
   const of = first ? (arrays[first.key] ?? NO_ARRAYS) : NO_ARRAYS;
   const ofData: OfData = { file: first ? draft.items[first.key].files.data?.file : undefined, arrays: of.inFile.data ?? [], array: of.found.data };
   return (

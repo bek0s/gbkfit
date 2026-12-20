@@ -35,6 +35,7 @@ dependencies = [
     'asdf',
     'astropy',
     'cachetools',
+    'contourpy',
     'gwcs',
     'numpy>=2.5',
     'pydantic>=2',
@@ -198,11 +199,29 @@ source_modules = ['gbkfit']
 forbidden_modules = ['gbkfit_cli', 'gbkfit_server', 'gbkfit_studio']
 
 [[tool.importlinter.contracts]]
+name = 'The rules of migrations use no code that reads the current format'
+type = 'forbidden'
+source_modules = ['gbkfit.migration.*']
+forbidden_modules = [
+    'gbkfit.analysis', 'gbkfit.cosmology', 'gbkfit.dataset', 'gbkfit.driver',
+    'gbkfit.fitting', 'gbkfit.instrument', 'gbkfit.lensing', 'gbkfit.model',
+    'gbkfit.moments', 'gbkfit.objective', 'gbkfit.observation',
+    'gbkfit.outputs', 'gbkfit.parallel', 'gbkfit.params', 'gbkfit.prep',
+    'gbkfit.project', 'gbkfit.relations', 'gbkfit.setup', 'gbkfit.tasks']
+# The rules of the versions read old formats, which today's parsers do not
+# (see gbkfit.migration.rules.DataOptions); core runs them over projects,
+# and data_options does at the end what they leave to the current code
+ignore_imports = [
+    'gbkfit.migration.core -> gbkfit.project',
+    'gbkfit.migration.data_options -> gbkfit.*']
+
+[[tool.importlinter.contracts]]
 name = 'The subpackages of gbkfit.model, in layers'
 type = 'layers'
 containers = ['gbkfit.model']
 layers = [
     'components',
+    'orbits',
     'gravity',
     'mass']
 
