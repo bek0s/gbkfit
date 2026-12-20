@@ -581,8 +581,8 @@ def test_the_items_of_mappings_are_checked_at_their_keys():
     (dict(file=3), ['file'], "must be of type str"),
     (dict(file='a.fits', hdu=1.5), ['hdu'], "must be of type int"),
     (dict(file='a.asdf', path=3), ['path'], "must be of type str"),
-    (dict(file='a.fits', path='x'), ['path'], "given by its hdu"),
-    (dict(file='a.asdf', hdu=1), ['hdu'], "given by its path")])
+    (dict(file='a.fits', path='x'), ['path'], "the array by its hdu"),
+    (dict(file='a.asdf', hdu=1), ['hdu'], "the array by its path")])
 def test_files_of_data_given_as_dicts_are_checked(value, path, message):
     # Any value was taken (e.g. a number for the filename)
     from gbkfit.config import parse_data_file

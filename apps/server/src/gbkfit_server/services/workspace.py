@@ -14,15 +14,11 @@ import os
 import shutil
 import threading
 import uuid
-import warnings
 from collections.abc import (
     AsyncIterator, Callable, Iterator, Mapping, Sequence)
 from pathlib import Path
 from typing import Any
 
-import astropy.units
-import astropy.wcs
-import astropy.wcs.utils
 import numpy as np
 import ruamel.yaml
 from astropy.io import fits
@@ -32,8 +28,8 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    ConfigError, DataFile, config_leaves, config_text, paths_relative_to,
-    with_files)
+    DATA_FORMATS, ConfigError, DataFile, config_leaves, config_text,
+    paths_relative_to, with_files)
 import gbkfit.model
 import gbkfit.project
 import gbkfit.units
@@ -53,8 +49,10 @@ __all__ = [
 # hidden ones
 _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 
-# The endings of the names of the files of data that GBKFIT reads (FITS)
-_DATA_FILES = ('.fits', '.fit', '.fts', '.fits.gz')
+# The endings of the names of the files of data that the server reads:
+# those of FITS files
+_DATA_FILES = next(
+    format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
 
 # The record of how the files of a folder of data were prepared
 # (see Workspace.record_preparation), in that folder, and its version:
@@ -581,8 +579,12 @@ class Workspace:
             dict(index=hdu.index, name=hdu.name, shape=list(hdu.shape),
                  axes=list(hdu.axes), axis_units=list(hdu.axis_units),
                  unit=_readable_unit(hdu.unit),
-                 step=_spatial_step(path, hdu.index) if hdu.coords is None
-                 else [float(step) for step in hdu.coords.step],
+                 # Of all axes, or of those on the sky alone while
+                 # the spectral one cannot be read
+                 step=None if hdu.sky_step is None
+                 else [float(step) for step in (
+                     hdu.sky_step if hdu.coords is None
+                     else hdu.coords.step)],
                  # The pixel the model measures x and y from: 0-based
                  rpix=None if hdu.coords is None
                  else [float(r) for r in hdu.coords.rpix[:2]],
@@ -1195,30 +1197,6 @@ def _numbered(folder: Path, name: str) -> Iterator[Path]:
     yield folder / name
     for number in itertools.count(2):
         yield folder / f'{stem}-{number}{ending}'
-
-
-def _spatial_step(path: str, index: int) -> list[float] | None:
-    """
-    Return the size of the pixels of an array of a file on the sky
-    (arcsec; x, then y) from the celestial axes of its header, for an
-    array whose coordinates GBKFIT cannot read yet (e.g. velocities of
-    no convention, or wavelengths without a rest); None if its header
-    has no celestial axes.
-    """
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore')
-            celestial = astropy.wcs.WCS(fits.getheader(path, index)).celestial
-            if celestial.naxis != 2:
-                return None
-            scales = astropy.wcs.utils.proj_plane_pixel_scales(celestial)
-            return [
-                float(astropy.units.Quantity(
-                    scale, unit or astropy.units.deg).to_value('arcsec'))
-                for scale, unit in zip(scales, celestial.wcs.cunit)]
-    except Exception:
-        # Any error of astropy: no size
-        return None
 
 
 def _file_paths(value: Any, change: Callable[[str], str]) -> Any:

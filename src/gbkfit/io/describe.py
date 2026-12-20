@@ -81,6 +81,11 @@ class HDUDescription:
         None if they cannot be read, or not without what is not stated
         (e.g. the convention of ambiguous velocities, or a missing
         CRPIXn).
+    sky_step : tuple of float or None
+        The size of its pixels on the sky (arcsec; x, then y), as coords
+        gives it, also while its spectral axis cannot be read
+        (e.g. velocities of no convention); None if the axes on the sky
+        cannot be read.
     rms : float or None
         The noise of its values that the header states (keyword RMS or
         NOISE, in the unit of the values; e.g. that of the cubes of
@@ -113,6 +118,7 @@ class HDUDescription:
     unit: str | None
     beam: Beam | None
     coords: Coords | None
+    sky_step: tuple[float, float] | None
     rms: float | None
     ambiguous_velocity: bool
     problems: tuple[ConfigProblem, ...]
@@ -194,7 +200,7 @@ def _describe(
     world coordinates wait for what they need stated
     (see blocks_reading); those of the axes but the spectral one
     (e.g. of the sky) are read without what it needs too
-    (see _sky_errors).
+    (see _sky_coords).
     """
     problems: list[ConfigProblem] = []
 
@@ -240,11 +246,15 @@ def _describe(
                 medium=spectral.medium)
         except ValueError as e:
             problem(e)
+    sky_step = None
+    if coords is not None:
+        sky_step = coords.step[:2]
     # Of coordinates unread, those of the axes but the spectral one
-    if coords is None and not any(
-            blocks_reading(error, sky=True) for error in errors):
-        for error in _sky_errors(filename, header, file_shape):
-            problem(error)
+    elif not any(blocks_reading(error, sky=True) for error in errors):
+        try:
+            sky_step = _sky_coords(filename, header, file_shape).step[:2]
+        except ValueError as e:
+            problem(e)
     if spectral.unit is None:
         try:
             missing = missing_unit(
@@ -282,7 +292,7 @@ def _describe(
         index=index, name=name, shape=shape, axes=axes,
         axis_units=axis_units,
         unit=unit if unit is not None else header_unit(header),
-        beam=beam, coords=coords, rms=rms,
+        beam=beam, coords=coords, sky_step=sky_step, rms=rms,
         ambiguous_velocity=velocity_is_ambiguous(header),
         problems=tuple(problems), error_kind=error_kind)
 
@@ -298,29 +308,30 @@ def _per_beam(unit: gbkfit.units.AnyUnit) -> bool:
         return False
 
 
-def _sky_errors(
+def _sky_coords(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...]
-) -> list[ValueError]:
+) -> Coords:
     """
-    Return the error of the world coordinates of a header (of an array
-    of the given shape, numpy order) but those of its spectral axis, if
-    any: read as a linear axis of no unit (LINEAR), which needs nothing
-    stated, so that what the spectral axis needs does not hide the
-    problems of the others (e.g. of the sky).
+    Return the world coordinates of a header (of an array of the given
+    shape, numpy order) with its spectral axis, if any, read as a linear
+    axis of no unit (LINEAR), which needs nothing stated: so that what
+    the spectral axis needs hides neither the problems of the others
+    (e.g. of the sky) nor the size of their pixels.
+
+    Raises
+    ------
+    ValueError
+        If the coordinates cannot be read.
     """
     axis = header_spectral_axis(header, shape)
     if axis is not None:
         header = header.copy()
         header[f'CTYPE{axis + 1}'] = 'LINEAR'
         header.remove(f'CUNIT{axis + 1}', ignore_missing=True)
-    try:
-        model, _ = model_header(source, header, shape)
-        coords_from_header(source, model)
-    except ValueError as e:
-        return [e]
-    return []
+    model, _ = model_header(source, header, shape)
+    return coords_from_header(source, model)
 
 
 def _model_order(

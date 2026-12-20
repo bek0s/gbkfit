@@ -51,6 +51,9 @@ def test_fits_files_are_described_from_their_headers(tmp_path):
     assert (second.shape, second.unit, second.rms, second.problems) == (
         (7, 6), 'km/s', None, ())
     assert third.shape == (7, 6, 1, 5) and third.coords is None
+    # The size of its pixels on the sky all the same
+    np.testing.assert_allclose(
+        (first.sky_step, third.sky_step), ((1, 1), (1, 1)))
     assert (first.ambiguous_velocity, third.ambiguous_velocity) \
         == (False, True)
     beam = ConfigProblem(
