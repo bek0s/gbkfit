@@ -7,8 +7,7 @@ of a thick disk is its option equilibrium, not a dispersion trait.
 from collections.abc import MutableMapping
 from typing import Any
 
-from .rules import Change, Rule, components, items, like
-from .v4 import _insert_after
+from .rules import Change, Rule, components, insert_after, items, like
 
 
 __all__ = [
@@ -48,7 +47,7 @@ class EquilibriumOption(Rule):
                     key: value for key, value in trait.items()
                     if key not in ('type', 'name')}
                 rest = [item for item in traits_ if item is not trait]
-                _insert_after(
+                insert_after(
                     component, 'dptraits', 'equilibrium', equilibrium)
                 if rest:
                     component['dptraits'] = like(dptraits, rest)

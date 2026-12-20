@@ -5,25 +5,25 @@ place, with the comments and the styles of YAML.
 """
 
 import abc
+import dataclasses
 import re
 from collections.abc import (
     Callable, Iterator, Mapping, MutableMapping, Sequence)
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Any, NamedTuple
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
-
-if TYPE_CHECKING:
-    import gbkfit.project
 
 
 __all__ = [
     'EXPRESSIONS',
     'Change',
+    'DataOptions',
     'PiecesView',
     'Rule',
     'ViewedPiece',
     'components',
     'flow',
+    'insert_after',
     'insert_first',
     'items',
     'like',
@@ -48,6 +48,32 @@ class Change(NamedTuple):
     message: str
 
 
+@dataclasses.dataclass(frozen=True)
+class DataOptions:
+    """
+    The work that a rule leaves to the end of the migration of a project
+    (see PiecesView.deferred): give an observation piece the options
+    that its data give it, once the pieces are of the current version,
+    read by the current code (see migrate_project). A rule never reads
+    data or loads pieces itself: the code of today reads only the
+    format of today.
+
+    Attributes
+    ----------
+    observation : str
+        The name of the observation piece.
+    dataset : str or Mapping
+        Its dataset: the name of a dataset piece, or one in place, of
+        the format of version.
+    version : int
+        The version of the format of a dataset in place (that of the
+        rule), which the rules after it rewrite.
+    """
+    observation: str
+    dataset: str | Mapping[str, Any]
+    version: int
+
+
 class PiecesView(dict):
     """
     The pieces of a project, together, as rules rewrite them
@@ -56,15 +82,13 @@ class PiecesView(dict):
     place in its setups, whose changes are not kept). Not one setup: a
     rule that makes a choice for a whole setup (e.g. its cosmology, from
     those of its galaxies) leaves it to the setups, which it sees with
-    their galaxies.
+    their galaxies. A rule that needs the data of the pieces leaves the
+    work to the end, in deferred (see DataOptions).
 
     Parameters
     ----------
     *args, **sections
         The sections, as those of a dict.
-    project : Project, optional
-        The project, whose files rules can read (e.g. the data of
-        observation pieces); none by default.
     names : Mapping of str to Sequence of str, optional
         The names of the pieces of each section, in the order of the
         section (the items after them are copies of items of setups).
@@ -73,14 +97,13 @@ class PiecesView(dict):
     def __init__(
             self,
             *args: Any,
-            project: gbkfit.project.Project | None = None,
             names: Mapping[str, Sequence[str]] | None = None,
             **sections: Any
     ):
         super().__init__(*args, **sections)
-        self.project = project
         self.names = {
             section: list(found) for section, found in (names or {}).items()}
+        self.deferred: list[DataOptions] = []
 
     def piece(self, section: str, name: str) -> Any:
         """
@@ -222,6 +245,26 @@ def rename(mapping: MutableMapping[str, Any], old: str, new: str) -> None:
         pairs.insert(position, (new, value))
         mapping.clear()
         mapping.update(pairs)
+
+
+def insert_after(
+        mapping: MutableMapping[str, Any], after: str, key: str, value: Any
+) -> None:
+    """
+    Set a key of a dictionary in place, after the key after (or last if
+    it has none), unless it has the key already.
+    """
+    if key in mapping:
+        return
+    keys = list(mapping)
+    position = keys.index(after) + 1 if after in keys else len(keys)
+    if isinstance(mapping, CommentedMap):
+        mapping.insert(position, key, value)
+        return
+    pairs = list(mapping.items())
+    pairs.insert(position, (key, value))
+    mapping.clear()
+    mapping.update(pairs)
 
 
 def insert_first(

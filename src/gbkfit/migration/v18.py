@@ -7,8 +7,7 @@ observation is its own option noise, not one of the section mock.
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
-from .rules import Change, Rule, ViewedPiece, items
-from .v4 import _insert_after
+from .rules import Change, Rule, ViewedPiece, insert_after, items
 
 
 __all__ = [
@@ -51,7 +50,7 @@ class ObservationNoise(Rule):
                     f"observation piece {observation.piece!r}, which other "
                     f"setups can name too: give the piece its noise by hand "
                     f"(its option noise), and take it out of the section mock")
-            _insert_after(
+            insert_after(
                 observation, 'dataset', 'noise',
                 noise[name] if by_name else noise)
             changes.append(Change(

@@ -11,8 +11,8 @@ from typing import Any
 
 from ruamel.yaml.comments import CommentedMap
 
-from .rules import Change, PiecesView, Rule, components, flow, items, rename
-from .v10 import _insert_after
+from .rules import (
+    Change, PiecesView, Rule, components, flow, insert_after, items, rename)
 
 
 __all__ = [
@@ -117,7 +117,7 @@ def _rewrite_observation(
     else:
         tracer = None
     if tracer is not None:
-        _insert_after(observation, first, 'tracer', tracer)
+        insert_after(observation, first, 'tracer', tracer)
     for key in ('lines', 'continuum', 'band'):
         observation.pop(key, None)
     if tracer is not None:
@@ -184,7 +184,7 @@ class PointKinematics(Rule):
                     or light.get('type') != 'lines' \
                     or 'kinematics' in component:
                 continue
-            _insert_after(
+            insert_after(
                 component, 'light', 'kinematics', flow(dict(type='gauss')))
             changes.append(Change(path + ['kinematics'], (
                 "added: a point of lines moves (its vsys and disp)")))
@@ -232,7 +232,7 @@ class BandsDeclared(Rule):
                 f"section bands of the setups that name the piece ({name}: "
                 f"{_KNOWN_BANDS[name]})")) for name, path in missing.items()]
         if 'bands' not in config:
-            _insert_after(
+            insert_after(
                 config, 'lines' if 'lines' in config else 'version',
                 'bands', CommentedMap())
         for name in missing:

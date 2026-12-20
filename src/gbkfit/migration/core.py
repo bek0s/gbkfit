@@ -21,8 +21,9 @@ from gbkfit.utils.iterutils import listify
 from . import (
     v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
     v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31)
+from .data_options import give_data_options
 from .rules import (
-    Change, PiecesView, Rule, ViewedPiece, insert_first, like)
+    Change, DataOptions, PiecesView, Rule, ViewedPiece, insert_first, like)
 
 
 __all__ = [
@@ -153,7 +154,10 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     their names (their option name). The marker of the project gives
     their version; they have no section 'version'. Nothing is written
     until all are rewritten: a rule that refuses a setup leaves the
-    project as it was.
+    project as it was. Then the work that rules leave to the end is
+    done, by the current code on the pieces of the current version: the
+    observation pieces take the options of their data (see DataOptions;
+    one whose data cannot be read is left as it is, with a warning).
 
     Parameters
     ----------
@@ -209,13 +213,13 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
             for item in _listed(setup, section) if isinstance(item, Mapping)]
         for section in _VIEWED}
     by_piece: dict[tuple[str, int], list[Change]] = {}
-    view = PiecesView(
-        pieces, project=project, names={
+    together = PiecesView(
+        pieces, names={
             section: project.names(folder)
             for section, folder in folders.items()},
         **{section: pieces[section] + inline[section]
            for section in _VIEWED})
-    for change in _rewrite(view, version):
+    for change in _rewrite(together, version):
         section, index, *rest = change.path
         # Not the copies of the viewed pieces of the setups;
         # those beyond the files of other sections are pieces that the
@@ -251,9 +255,38 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     for file, config in rewritten.items():
         _write(file, config)
     _mark_current(project.path)
+    # The work that the rules left to the end, on the pieces of the
+    # current version; written once all is done
+    filled = {}
+    for work in together.deferred:
+        file = project.piece_file('observations', work.observation)
+        piece = _read(file)
+        found = give_data_options(
+            project, work.observation, piece, _current_dataset(work))
+        changes.setdefault(file, []).extend(found)
+        # (a change at no path is to make by hand: the piece is as it
+        # was)
+        if any(change.path for change in found):
+            filled[file] = piece
+    for file, piece in filled.items():
+        _write(file, piece)
     return {
         os.path.relpath(file, project.path): file_changes
         for file, file_changes in changes.items()}
+
+
+def _current_dataset(work: DataOptions) -> Any:
+    """
+    Return the dataset of the work that a rule left to the end
+    (see DataOptions) in the current version: the name of a dataset
+    piece (the pieces are of it), or a copy of one in place, rewritten
+    by the rules after its version (as those of a setup).
+    """
+    if isinstance(work.dataset, str):
+        return work.dataset
+    config = dict(datasets=[copy.deepcopy(work.dataset)])
+    _rewrite(config, work.version)
+    return config['datasets'][0]
 
 
 def _listed(config: Any, section: str) -> list[Any]:

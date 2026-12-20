@@ -2456,6 +2456,32 @@ def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
     assert sources.datasets == ['datasets/hi.yaml', 'datasets/rc.yaml']
 
 
+def test_a_piece_takes_the_options_of_its_data_once_it_is_current(
+        tmp_path):
+    # Its options that later versions removed (galaxies, version 22)
+    # are gone by then: the code of today reads only the format of today
+    from astropy.io import fits
+    import numpy as np
+    study = project.create(str(tmp_path / 'study'))
+    folder = tmp_path / 'study'
+    yaml.dump(dict(format=project.FORMAT, version=20),
+              folder / project.MARKER)
+    fits.writeto(folder / 'data' / 'hi.fits', np.ones((6, 8)),
+                 fits.Header(dict(BUNIT='Jy')))
+    yaml.dump(dict(type='pixel_brightness', galaxies=['disk'],
+                   dataset=dict(type='pixel_brightness', data='data/hi.fits')),
+              folder / 'observations' / 'hi.yaml')
+    changes = migration.migrate_project(study.path)
+    assert study.piece('observations', 'hi') == dict(
+        type='pixel_brightness', size=[8, 6], step=[1.0, 1.0],
+        rpix=[3.5, 2.5], rota=0.0, rval=[0.0, 0.0], unit='Jy')
+    assert migration.Change(['size'], "from its data") \
+        in changes['observations/hi.yaml']
+    assert not any(
+        change.message.startswith("by hand")
+        for change in changes['observations/hi.yaml'])
+
+
 def test_what_an_observation_sees_moves_into_the_section_seen():
     # Version 22: the options galaxies and components of the
     # observations are the section seen of their setup, after them, one

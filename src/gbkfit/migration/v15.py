@@ -13,9 +13,8 @@ from ruamel.yaml.comments import CommentedSeq
 from gbkfit.config import ConfigError
 from gbkfit.utils.iterutils import listify
 from .rules import (
-    EXPRESSIONS, Change, PiecesView, Rule, ViewedPiece, flow, items, rename,
-    replaced)
-from .v4 import _insert_after
+    EXPRESSIONS, Change, PiecesView, Rule, ViewedPiece, flow, insert_after,
+    items, rename, replaced)
 
 
 __all__ = [
@@ -119,11 +118,11 @@ class LensesSection(Rule):
             # The lens piece, which the pieces of the project give: as
             # the setup sees it, for the rules after this one; written
             # as its name
-            _insert_after(
+            insert_after(
                 config, 'galaxies', 'lenses', [ViewedPiece(_LENS, lens)])
             return changes + [Change(
                 ['lenses'], f"the lens piece {_LENS!r} of the project")]
-        _insert_after(config, 'galaxies', 'lenses', [lens])
+        insert_after(config, 'galaxies', 'lenses', [lens])
         return changes + [Change(['lenses'], "the lens of the observations")] \
             + [Change(['lenses', 0] + path, note) for path, note in notes]
 
