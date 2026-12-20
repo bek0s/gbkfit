@@ -218,7 +218,7 @@ def test_traits_are_axisymmetric_as_they_declare(kind, config):
     # The azimuthal means of the gravity take one azimuth of the traits
     # that declare that they are axisymmetric: they must be, and the
     # others must not be
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.model import component_parser
     disk_traits, params = traits_and_values(LINE_DISK_TRAITS, kind, config)
     component = component_parser.load(

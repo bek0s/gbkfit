@@ -298,7 +298,7 @@ def test_optional_traits_can_be_null(name):
 def test_thick_disk_with_several_velocity_traits(name):
     # Rotation and radial motions, each with the default height trait.
     # The disk needs a height trait for each velocity trait to evaluate.
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     galaxy = galaxy_parser.load(dict(components=[component_info(
         name, vptraits=[ARCTAN, dict(type='nw_uniform', direction='rad')])]))
     assert {'vpt_vt', 'vpt2_vr'} <= set(galaxy.pdescs())

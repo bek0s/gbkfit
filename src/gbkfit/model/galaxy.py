@@ -10,8 +10,7 @@ from annotated_types import Gt
 from gbkfit.config import (
     BasicParser, Serializable, check_name, check_options, config_path)
 from gbkfit.cosmology import Cosmology
-from gbkfit.driver import Driver
-from gbkfit.driver.drivers import DriverHost
+from gbkfit.driver import Driver, DriverHost
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need

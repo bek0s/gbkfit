@@ -12,7 +12,7 @@ import scipy.optimize
 import scipy.special
 
 from gbkfit.dataset import Data, DatasetPixelBrightness, DatasetPixelMoments
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.grid import SpectralAxis
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import (

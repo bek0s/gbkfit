@@ -109,7 +109,7 @@ def test_a_warp_across_north_is_weighted_at_the_mean_direction():
     # Of nodes at 350 to 20 degrees: in the plane of a flat disk at
     # their circular mean, about 5 (it was at their arithmetic mean, 95,
     # which swaps the major and the minor axis: audit 2026-11-11 d)
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.grid import make_grid
     from gbkfit.observation import Weights
     from gbkfit.observation.sky.weights import WeightsPlan

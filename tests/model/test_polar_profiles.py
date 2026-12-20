@@ -76,7 +76,7 @@ def map_component(ptraits):
 def test_map_is_its_cells():
     # The density of each cell at its centre (row by row, x along the
     # azimuth 0), and 0 beyond the grid
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     disk = map_component(dict(type='map', size=[3, 2], step=2.0)) \
         .density_disk()
     params = dict(

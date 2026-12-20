@@ -19,7 +19,7 @@ import scipy.stats
 from gbkfit.config import ConfigError
 from gbkfit.control import StopControl, Stopped
 from gbkfit.dataset import Data, DatasetPixelBrightness
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.fitting import (
     EvaluationLog, FitParamBounded, FitParamPrior, FitProblem, SubFitLog,
     read_chain, read_evaluations)

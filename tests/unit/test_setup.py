@@ -374,7 +374,7 @@ def test_a_configuration_without_data_cannot_fit():
 
 
 def test_the_drivers_given_replace_those_of_the_configuration():
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     driver = DriverHost()
     loaded = gbkfit.load(
         dict(version=VERSION, galaxies=[GALAXY],
@@ -410,7 +410,7 @@ def load_plan(galaxy=GALAXY, **sections):
     """
     cfg = dict(galaxies=[galaxy]) | sections
     group, _ = _config._load_observation_group(cfg)
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     return group.plan(*_config._load_placement(
         cfg, group, _config._load_drivers(cfg), DriverHost()))
 
@@ -492,7 +492,7 @@ def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
     # The rule of the galaxies without mass was the loader's alone: in
     # Python, one went on the host while its observation ran on another
     # driver, a copy at every evaluation; audit 2026-11-11 g#1
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.params import ParamSpace
     cpu1, cpu2 = DriverHost(), DriverHost()
     mass = dict(mass=MASSIVE['mass'], distance=MASSIVE['distance'])

@@ -122,7 +122,7 @@ def stand_in_planner(plans):
 
 
 def composite(scene, planner, plan, grid):
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     driver = DriverHost()
     lensed = scene.plan(planner, plan(driver, grid), driver, grid, np.float64)
     channels = 1 if grid.spectral_axis is None else grid.size[2]

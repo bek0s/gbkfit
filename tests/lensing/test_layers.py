@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from gbkfit.constants import G
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.lensing import LensNFW, SkyPoints, _layers
 from gbkfit.lensing._deflections import nfw_convergence, nfw_round_deflection
 from gbkfit.model.mass import (

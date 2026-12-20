@@ -38,8 +38,7 @@ from gbkfit.config import (
     FORMAT_VERSION, ConfigError, config_text, error_message,
     paths_relative_to)
 from gbkfit.dataset import dataset_parser
-from gbkfit.driver import Driver
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import Driver, DriverHost
 from gbkfit.grid import (
     GridData, SpectraData, VelocityConvention, doppler, sky_to_pixel)
 from gbkfit.model import (
@@ -858,7 +857,7 @@ def _driver() -> Driver:
     host.
     """
     try:
-        from gbkfit.driver.drivers.cuda import DriverCuda
+        from gbkfit.driver import DriverCuda
         return DriverCuda()
     except Exception as e:  # No CuPy, no GPU, or no CUDA module built
         _log.info(f"renders on the host: no GPU ({e})")

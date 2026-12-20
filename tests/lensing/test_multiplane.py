@@ -9,7 +9,7 @@ import pytest
 from astropy.cosmology import Planck18
 
 from gbkfit.cosmology import DEFAULT, CosmologyFlatLambdaCDM
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
     Lens, LensDeflectionMap, LensSIE, MultiPlane, Plane, SkyPoints,
     plane_layout, stretch)

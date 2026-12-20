@@ -2921,7 +2921,7 @@ def test_observations_of_a_galaxy_share_its_gravity(driver, monkeypatch):
     # The gravity of a galaxy is evaluated once, on its driver, for all
     # the observations of it, whatever their drivers and dtypes: here
     # one on the host and one on the driver of the galaxy
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.model._galaxy_stage import GalaxyStage
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelSpectra)

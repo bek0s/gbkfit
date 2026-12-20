@@ -58,7 +58,7 @@ def group_plan(cases):
     the galaxies on the host.
     """
     from gbkfit.driver import driver_parser
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.observation import GroupPlan
     drivers = [split_case(case)[2] for case in cases]
     return GroupPlan(
@@ -82,7 +82,7 @@ def config_group_plan(config):
     """
     from gbkfit.setup import _config
     group = config_group(config)
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     return group.plan(*_config._load_placement(
         config, group, _config._load_drivers(config), DriverHost()))
 

@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 import gbkfit.lensing._mass_deflections as mass_deflections
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.grid import Grid, sky_positions
 from gbkfit.lensing import (
     Lens, LensGalaxyMass, LensNFW, LensShear, SkyPoints)

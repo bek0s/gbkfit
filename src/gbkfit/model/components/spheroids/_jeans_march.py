@@ -15,7 +15,7 @@ import types
 
 import numpy as np
 
-from gbkfit.driver.drivers import DriverHost
+from gbkfit.driver import DriverHost
 from ...gravity.gravities import GravityField
 from ._jeans import SPHERICAL_TABLE_SHAPE
 from ._light import SpheroidLight

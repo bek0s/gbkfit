@@ -44,11 +44,11 @@ def _create_driver(name):
     Create the named driver. Raise an exception if it is unavailable.
     """
     if name == 'host':
-        from gbkfit.driver.drivers.host import DriverHost
+        from gbkfit.driver import DriverHost
         return DriverHost()
     if name == 'cuda':
         import cupy
-        from gbkfit.driver.drivers.cuda import DriverCuda
+        from gbkfit.driver import DriverCuda
         if not cupy.cuda.is_available():
             raise RuntimeError("no CUDA device found")
         return DriverCuda()

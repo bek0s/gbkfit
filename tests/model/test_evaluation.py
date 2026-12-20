@@ -323,7 +323,7 @@ def test_observations_on_two_drivers_evaluate_at_once(driver):
     # on the driver (or on another host driver), with the extra outputs
     # in the order of one driver
     import threading
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.model import Extras
     alone = {
         'host': two_observations(DriverHost()),
@@ -358,7 +358,7 @@ def test_observations_on_two_drivers_evaluate_at_once(driver):
 
 
 def test_an_error_on_one_of_two_drivers_is_raised(driver, monkeypatch):
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     plan = two_observations(driver).group().plan(
         driver, dict(b=DriverHost()))
     counts = counted(plan)

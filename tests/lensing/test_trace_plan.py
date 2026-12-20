@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from gbkfit.cosmology import DEFAULT
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.grid import make_grid, sky_positions, sky_to_pixel
 from gbkfit.lensing import (
     Lens, LensDeflectionMap, LensSIE, MultiPlane, SkyPoints, SourceGrid,

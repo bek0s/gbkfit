@@ -15,7 +15,7 @@ import numpy as np
 
 from gbkfit.config import ConfigError, error_message
 from gbkfit.cosmology import DEFAULT
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
     Deflects, Lens, LensEPL, LensNFW, LensSIE, OfGalaxy, SkyPoints,
     critical_curves, quoted_factor)

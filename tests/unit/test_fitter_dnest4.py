@@ -155,7 +155,7 @@ class StopAfter(StopControl):
 def blob_objective():
     """An objective of a mock image of the galaxy, with one blob."""
     from gbkfit.dataset import Data, DatasetPixelBrightness
-    from gbkfit.driver.drivers.host import DriverHost
+    from gbkfit.driver import DriverHost
     from gbkfit.instrument import ImageInstrument, PSFGauss
     from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import (

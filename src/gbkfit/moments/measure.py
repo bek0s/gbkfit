@@ -12,8 +12,7 @@ import numpy as np
 import numpy.typing as npt
 from annotated_types import Ge, Lt
 
-from gbkfit.driver import DeviceArray, Driver
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DeviceArray, Driver, DriverHost
 from gbkfit.params import ModelEvaluationError
 from .names import MOMENT_METHODS, Method, check_moment_orders, moment_item
 

@@ -10,7 +10,7 @@ import pytest
 from astropy.cosmology import Planck18
 
 from gbkfit.cosmology import DEFAULT
-from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
     Lens, LensDeflectionMap, LensSIE, LensShear, SkyPoints, lens_parser)
 from gbkfit.params import ModelEvaluationError
