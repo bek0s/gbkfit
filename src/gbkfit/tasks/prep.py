@@ -50,7 +50,7 @@ import gbkfit.moments
 import gbkfit.outputs
 from gbkfit import prep
 from gbkfit.prep import FitsArrays
-from gbkfit.tasks._run import task_function
+from gbkfit.tasks._runner import task_function
 from gbkfit.utils import pathutils
 
 

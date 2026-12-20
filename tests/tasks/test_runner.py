@@ -14,7 +14,7 @@ import time
 import pytest
 
 from gbkfit.tasks import TASKS, prep
-from gbkfit.tasks._run import _exit_on_termination
+from gbkfit.tasks._runner import _exit_on_termination
 
 
 def run_task(*args):
