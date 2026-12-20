@@ -33,8 +33,8 @@ from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Failed, Invalid, NotFound
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
-from gbkfit_server.services.units import rest_text
 from gbkfit_server.services.views import Cube, Reading
+from gbkfit_server.services.workspace import rest_text
 from .models import (
     ArrayInfo, CatalogueLine, CheckRequest, CheckResult, ComponentPartInfo,
     ComponentType, CubeRenderInfo, DatasetGivesInfo, DatasetGivesRequest,

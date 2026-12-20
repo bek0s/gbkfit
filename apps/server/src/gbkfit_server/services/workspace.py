@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import astropy.units
 import numpy as np
 import ruamel.yaml
 from astropy.io import fits
@@ -35,13 +36,13 @@ from gbkfit.tasks.prep import (
 import gbkfit.units
 
 from .errors import Invalid, NotFound
-from .units import rest_text
 
 
 __all__ = [
     'FolderInfo',
     'ProjectInfo',
     'Workspace',
+    'rest_text',
     'run_datasets',
     'run_sources'
 ]
@@ -955,6 +956,19 @@ def setup_lines(project: gbkfit.project.Project) -> gbkfit.model.LineCatalogue:
         lines = declared[0] | lines
         bands = declared[1] | bands
     return gbkfit.model.LineCatalogue(lines, bands)
+
+
+def rest_text(rest: astropy.units.Quantity) -> str:
+    """
+    Return a rest wavelength or frequency as short text, as the Studio
+    shows it: a wavelength in Angstrom (um from 1 um), a frequency in
+    GHz (MHz below 1 GHz).
+    """
+    if rest.unit.physical_type == 'length':
+        unit = 'Angstrom' if rest.to_value('um') < 1 else 'um'
+    else:
+        unit = 'GHz' if rest.to_value('GHz') >= 1 else 'MHz'
+    return f"{rest.to_value(unit):.7g} {unit}"
 
 
 def _rest_text(coords: gbkfit.grid.Coords | None) -> str | None:

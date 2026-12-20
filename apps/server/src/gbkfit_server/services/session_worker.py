@@ -3,7 +3,7 @@ The worker of a live session (see sessions): a process that sets up a
 configuration once (see gbkfit.load), and then evaluates its models at
 the values of its free parameters that it reads, until its input ends:
 
-    python -m gbkfit_server.services.worker CONFIG
+    python -m gbkfit_server.services.session_worker CONFIG
 
 It reads frames from stdin ({type: evaluate, values: {element: value}}),
 and writes frames to stdout (see frames): first {type: ready, free,
