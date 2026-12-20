@@ -15,7 +15,6 @@ from typing import Any
 import astropy.units as u
 import numpy as np
 
-import gbkfit.io
 import gbkfit.units
 from gbkfit.config import (
     ConfigError, TypedParser, config_leaves, paths_relative_to)
@@ -80,8 +79,8 @@ class PSFView:
 class LSFView:
     """
     An LSF drawn on channels: its values (they sum to 1), the width of
-    the channels, its full width at half maximum (none for a point, or
-    one narrower than a channel), and the unit of both (e.g. 'km/s').
+    the channels, its full width at half maximum (see _fwhm), and the
+    unit of both (e.g. 'km/s').
     """
     values: np.ndarray
     step: float
@@ -144,9 +143,11 @@ class Responses:
         # A point has none
         except ValueError:
             beam_area = None
-        # That of the round Gaussian beam of the solid angle
-        fwhm = None if beam_area is None \
-            else float(np.sqrt(beam_area / gbkfit.io.beam_area(1, 1)))
+        # That of the round Gaussian of its solid angle
+        fwhm = None
+        if beam_area is not None:
+            beam = psf.beam()
+            fwhm = float(np.sqrt(beam.bmaj * beam.bmin))
         return PSFView(
             np.asarray(values, dtype=np.float32), tuple(step), beam_area,
             fwhm, None if beam_area is None else _axes(psf, own))
@@ -238,7 +239,8 @@ class Responses:
                 if i == len(steps) - 1:
                     raise Invalid(f"cannot draw the LSF: {e}") from e
                 continue
-            return LSFView(values, width, _fwhm(values, width), unit)
+            return LSFView(
+                values, width, _fwhm(on(width), values, width), unit)
         raise AssertionError("unreachable: there is a width")
 
     def _load(
@@ -359,24 +361,16 @@ def _round_below(value: float) -> list[float]:
     return [float(f'{r:.6g}') for r in rounds if r <= value]
 
 
-def _fwhm(values: np.ndarray, step: float) -> float | None:
+def _fwhm(
+        lsf: ChannelLSF, values: np.ndarray, step: float
+) -> float | None:
     """
-    Return the full width at half maximum of a profile of one peak on
-    channels of a width, between its crossings of half its peak (linear
-    between channels); none if it does not cross it on both sides, or
-    if it has another peak above half of it (e.g. the spikes of a
+    Return the full width at half maximum of an LSF drawn on channels of
+    a width (its values; see ChannelLSF.fwhm); none for a point, or if
+    it has another peak above half of its own (e.g. the spikes of a
     Hanning smoothing of channels of the data drawn on finer ones).
     """
-    peak = int(np.argmax(values))
-    half = values[peak] / 2
-    high = np.flatnonzero(values >= half)
+    high = np.flatnonzero(values >= values.max() / 2)
     if high[-1] - high[0] + 1 != high.size:
         return None
-    below = np.flatnonzero(values[:peak] < half)
-    above = np.flatnonzero(values[peak:] < half)
-    if below.size == 0 or above.size == 0:
-        return None
-    i, j = below[-1], peak + above[0]
-    left = i + (half - values[i]) / (values[i + 1] - values[i])
-    right = j - 1 + (values[j - 1] - half) / (values[j - 1] - values[j])
-    return float((right - left) * step)
+    return lsf.fwhm(step) or None

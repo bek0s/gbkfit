@@ -151,7 +151,7 @@ class ModelCube:
                 [0, (size[2] - 1) / 2, size[2] - 1])
             first, middle, last = (lsf.on(self._channel(v)) for v in ends)
             dispersions = [
-                _equivalent_dispersion(x, step[2])
+                x.fwhm(step[2]) * gaussian_fwhm_to_sigma
                 for x in (first, middle, last)]
             if dispersions[1] == 0 or max(
                     abs(x / dispersions[1] - 1)
@@ -276,8 +276,8 @@ class ModelCube:
         dispersion = 0.0
         if self._lsf is not None:
             velocities = grid.centres(2)
-            dispersion = min(
-                _equivalent_dispersion(x, channel)
+            dispersion = gaussian_fwhm_to_sigma * min(
+                x.fwhm(channel)
                 for x in _distinct(self.axis_lsfs(velocities)))
         return float(np.hypot(dispersion, channel / np.sqrt(12)))
 
@@ -759,31 +759,6 @@ def _separable_padding(
     return ((int(size[0]), int(size[1]), size_high_res[2] + lsf_size - 1),
             (int(edge[0]), int(edge[1]), lsf_size // 2),
             lsf_size)
-
-
-def _equivalent_dispersion(lsf: ChannelLSF, step: float) -> float:
-    """
-    Return the dispersion of the Gaussian of the FWHM of an LSF (in the
-    units of step), from its kernel sampled 16 times finer than step: 0
-    for a kernel narrower than that.
-    """
-    fine = step / 16
-    kernel = lsf.asarray(fine, lsf.size(fine))
-    half = kernel.max() / 2
-    above = np.flatnonzero(kernel >= half)
-    lo, hi = above[0], above[-1]
-    if lo == hi:
-        return 0.0
-
-    def crossing(inside: int, outside: int) -> float:
-        # Where the kernel crosses half its peak between two samples (at
-        # the end of the kernel if it does not)
-        if not 0 <= outside < len(kernel):
-            return float(inside)
-        k_in, k_out = kernel[inside], kernel[outside]
-        return inside + (outside - inside) * (k_in - half) / (k_in - k_out)
-    fwhm = (crossing(hi, hi + 1) - crossing(lo, lo - 1)) * fine
-    return fwhm * gaussian_fwhm_to_sigma
 
 
 def _separable_kernels(

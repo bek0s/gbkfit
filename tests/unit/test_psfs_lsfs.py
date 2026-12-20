@@ -459,6 +459,15 @@ def test_sum_weights_are_checked(weights, message):
         PSFSum([PSFGauss(1.0), PSFGauss(2.0)], weights)
 
 
+def test_the_fwhm_of_an_lsf_is_where_it_crosses_half_its_peak():
+    # Measured on channels 16 times finer: of a Gaussian, 2.3548 sigma;
+    # of a point, 0
+    channel = VelocityChannel(0.0, 10.0)
+    assert math.isclose(
+        LSFGauss(kms(10)).on(channel).fwhm(10.0), 23.5482, rel_tol=1e-4)
+    assert LSFPoint().on(channel).fwhm(10.0) == 0
+
+
 def test_lsf_hanning():
     from gbkfit.instrument import LSFHanning
     # 1/4, 1/2 and 1/4 of the light, a channel of the data apart (of

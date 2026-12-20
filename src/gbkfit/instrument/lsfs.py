@@ -70,6 +70,10 @@ __all__ = [
 
 _KMS = u.km / u.s
 
+# How many times finer than the channels an LSF is drawn to measure its
+# width (see ChannelLSF.fwhm)
+_FWHM_FINER = 16
+
 # The kinds of the units of the widths of the light of LSFs
 WIDTH_KINDS = UnitKinds(
     wavelength=('Angstrom', 'nm', 'um'),
@@ -268,6 +272,42 @@ class ChannelLSF:
     ) -> np.ndarray:
         """Return it on an array of channels (see LSF.asarray)."""
         return self.lsf.asarray(step, self.channel, size, offset)
+
+    def fwhm(self, step: float) -> float:
+        """
+        Return its full width at half maximum, between where it crosses
+        half its peak: drawn on channels _FWHM_FINER times narrower than
+        step, linear between them (at the end of the array if it does
+        not cross there).
+
+        Parameters
+        ----------
+        step : float
+            The width of the channels it is measured on (in the unit of
+            the axis, e.g. km/s).
+
+        Returns
+        -------
+        float
+            The width, in the unit of step; 0 for one narrower than the
+            channels it is drawn on.
+        """
+        fine = step / _FWHM_FINER
+        kernel = self.asarray(fine, self.size(fine))
+        half = kernel.max() / 2
+        above = np.flatnonzero(kernel >= half)
+        lo, hi = above[0], above[-1]
+        if lo == hi:
+            return 0.0
+
+        def crossing(inside: int, outside: int) -> float:
+            # Where the kernel crosses half its peak between two samples
+            # (at the end of the kernel if it does not)
+            if not 0 <= outside < len(kernel):
+                return float(inside)
+            k_in, k_out = kernel[inside], kernel[outside]
+            return inside + (outside - inside) * (k_in - half) / (k_in - k_out)
+        return float((crossing(hi, hi + 1) - crossing(lo, lo - 1)) * fine)
 
 
 class LSF(_responses.SpreadFunction):
