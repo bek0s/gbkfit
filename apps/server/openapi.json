@@ -2199,7 +2199,7 @@
     "/api/v1/views/galaxy-cube": {
       "post": {
         "summary": "View Galaxy Cube",
-        "description": "Render the cube of a galaxy (see Renders.cube), of its components\nthat emit lines, and keep it for the views of cubes (channel,\nspectrum and moments) at the path returned. The render is cancelled\nif the client goes away (see RenderPool).",
+        "description": "Render the cube of a galaxy (see Renders.cube), of its components\nthat emit lines, and keep it for the views of cubes (channel,\nspectrum and moments) at the path returned; with where the galaxy\nis for it and its rotation along its major axis. The render is\ncancelled if the client goes away (see RenderPool).",
         "operationId": "view_galaxy_cube_api_v1_views_galaxy_cube_post",
         "requestBody": {
           "content": {
@@ -3813,18 +3813,18 @@
             "type": "number",
             "title": "Step"
           },
-          "convention": {
-            "type": "string",
-            "enum": [
-              "optical",
-              "radio",
-              "relativistic"
-            ],
-            "title": "Convention"
+          "placement": {
+            "$ref": "#/components/schemas/PlacementInfo"
           },
-          "shift": {
-            "type": "number",
-            "title": "Shift"
+          "rotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RotationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3833,11 +3833,10 @@
           "shape",
           "unit",
           "step",
-          "convention",
-          "shift"
+          "placement"
         ],
         "title": "CubeRenderInfo",
-        "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), and how the velocities of the galaxy land on its channels\n(see CubeAxis): the convention of their velocities ('optical',\n'radio' or 'relativistic') and the 1 + z of its lines (shift)."
+        "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), where the galaxy is for it, and its rotation along its\nmajor axis (null if it has none), as of a setup's observation (see\nObservedInfo)."
       },
       "DataErrorsInfo": {
         "properties": {

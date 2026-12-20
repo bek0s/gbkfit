@@ -2133,6 +2133,14 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     far = np.argmin(np.abs(positions - 12)), np.argmin(np.abs(positions + 12))
     assert spectral[np.nanargmax(pv[:, far[0]])] > 50
     assert spectral[np.nanargmax(pv[:, far[1]])] < -50
+    # Where the galaxy is for it, and its rotation along that axis,
+    # projected: as the light, positive on the receding side
+    placement, rotation = info['placement'], info['rotation']
+    assert placement['centre'] == [0, 0] and placement['posa'] == 0
+    positions, velocities = (
+        np.array(rotation[key]) for key in ('positions', 'velocities'))
+    np.testing.assert_allclose(positions, -positions[::-1])
+    assert velocities[-1] > 50 and velocities[0] < -50
     # At a redshift, its light is in its channels all the same: at the
     # velocities where its lines land (here of a frequency, radio ones)
     for line in (None, 'hi21'):
@@ -2142,12 +2150,18 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
         info = client.post('/api/v1/views/galaxy-cube', json=dict(
             project='study', galaxy=dict(components=[gas], redshift=0.002),
             properties=dict(gas_vpt_vt=200, gas_posa=0), size=32)).json()
-        values = np.array(client.get(
+        spectrum = client.get(
             f"/api/v1/views/spectrum/{info['path']}", params=dict(hdu=0)
-        ).json()['values'])
+        ).json()
+        values, velocities = (
+            np.array(spectrum[key]) for key in ('values', 'spectral'))
         assert max(values[0], values[-1]) < 1e-3 * values.max()
-        assert (info['convention'], info['shift']) == (
-            ('radio', 1.002) if line else ('relativistic', 1))
+        # Its rotation lands where its light is: about the middle of
+        # its spectrum, as its systemic velocity does
+        middle = np.sum(values * velocities) / np.sum(values)
+        width = velocities[1] - velocities[0]
+        assert abs(np.mean(info['rotation']['velocities']) - middle) < width
+        assert abs(info['placement']['velocity'] - middle) < width
     # A galaxy without lines has no cube
     stars = dict(components=[RENDERED['components'][1]])
     response = client.post('/api/v1/views/galaxy-cube', json=dict(

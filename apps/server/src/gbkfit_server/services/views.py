@@ -120,8 +120,7 @@ class Cube:
     them), the range of its values for colours (percentiles of its
     finite values, see cube_range), the least and the greatest of its
     finite values (None if it has none; see cube_extent); and of a cube
-    rendered of a galaxy, the size of its pixels (arcsec) and how its
-    velocities land on its spectral axis (see CubeAxis; both None of a
+    rendered of a galaxy, the size of its pixels (arcsec; None of a
     file); and of an array of an observation, the value the observation
     gives of it (e.g. GridData, with its world coordinates), to write it
     as the observation records it (see Views.fits; None if none).
@@ -132,7 +131,6 @@ class Cube:
     range: tuple[float, float]
     extent: tuple[float, float] | None
     step: float | None = None
-    axis: CubeAxis | None = None
     record: Any = None
 
     @classmethod
@@ -142,17 +140,16 @@ class Cube:
             spectral: np.ndarray | None = None,
             unit: str | None = None,
             step: float | None = None,
-            axis: CubeAxis | None = None,
             record: Any = None
     ) -> Cube:
         """
         Return the cube of values (with the coordinates of channels, of
-        a galaxy rendered, the size of its pixels and its axis, and of
-        an array of an observation, the value it gives of it).
+        a galaxy rendered, the size of its pixels, and of an array of an
+        observation, the value it gives of it).
         """
         return cls(
             values, spectral, unit, cube_range(values), cube_extent(values),
-            step, axis, record)
+            step, record)
 
     def velocities(self) -> np.ndarray | None:
         """Return the velocities of its channels (km/s), if they are."""

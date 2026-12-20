@@ -268,6 +268,19 @@ class Rotation:
 
 
 @dataclasses.dataclass
+class GalaxyCube:
+    """
+    The cube of a galaxy rendered (see Renders.cube): the cube, where
+    the galaxy is for it (see Placement), and its rotation along its
+    major axis (see Rotation; None if it has none), as a setup's
+    observation of a cube gives them (see Renders.setup_observed).
+    """
+    cube: Cube
+    placement: Placement
+    rotation: Rotation | None
+
+
+@dataclasses.dataclass
 class Merits:
     """
     The merits of a setup evaluated (see Renders.setup_observed): the
@@ -549,7 +562,7 @@ class Renders:
             view: View = 'sky',
             size: int = _SIZE,
             progress: Callable[[str], None] | None = None
-    ) -> Cube:
+    ) -> GalaxyCube:
         """
         Render the cube of a galaxy (as galaxy renders its maps): of its
         components that emit lines, through an ideal cube of the pixels
@@ -557,8 +570,9 @@ class Renders:
         the first line named, if any) hold their light: the velocities
         of its maps, each within _SIGMAS times its dispersion, of each
         line, at its redshift (see _cube_axis; at most _NCHANNELS
-        channels, of a round width); telling progress the stage it
-        reaches, if given.
+        channels, of a round width); with where the galaxy is for it and
+        its rotation along its major axis (see GalaxyCube); telling
+        progress the stage it reaches, if given.
 
         Raises
         ------
@@ -602,7 +616,11 @@ class Renders:
             raise Invalid(error_message(e)) from e
         cube_values = np.array(data['spectra'].data, dtype=np.float32)
         velocities = low + width * np.arange(nchannels)
-        return Cube.of(cube_values, velocities, 'km/s', step, axis)
+        own = _galaxy_values(group, 0, values)
+        return GalaxyCube(
+            Cube.of(cube_values, velocities, 'km/s', step),
+            _placement(galaxy, own, group.observations()[0]),
+            _major_rotation(galaxy, own))
 
     def observed(
             self,
@@ -742,14 +760,10 @@ class Renders:
             seen, outputs, group.observation_label(observation), notes)
         observed.merits = merits
         if galaxies := group.seen_galaxies(observation):
-            # Its values as the observation sees them, by its own
-            # names
+            # Its values as the observation sees them
             first = galaxies[0]
-            moved = group.moved(observation, evaluation.values)
-            values = {
-                own: moved[name]
-                for own, name in group.mappings()[first].items()
-                if name in moved}
+            values = _galaxy_values(
+                group, first, group.moved(observation, evaluation.values))
             observed.placement = _placement(
                 group.galaxies()[first], values, seen)
             observed.rotation = _major_rotation(
@@ -1207,6 +1221,18 @@ def _observed(
     return Observed(
         observation.type(), arrays, velocities, notes,
         (float(step[0]), float(step[1])), (float(rpix[0]), float(rpix[1])))
+
+
+def _galaxy_values(
+        group: ObservationGroup, index: int, values: Mapping[str, Any]
+) -> dict[str, Any]:
+    """
+    Return the values of the galaxy of the given index of a group, by
+    its own names, of the values of the group (by the group's names).
+    """
+    return {
+        own: values[name]
+        for own, name in group.mappings()[index].items() if name in values}
 
 
 def _placement(

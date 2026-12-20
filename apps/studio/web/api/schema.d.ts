@@ -781,8 +781,9 @@ export interface paths {
          * View Galaxy Cube
          * @description Render the cube of a galaxy (see Renders.cube), of its components
          *     that emit lines, and keep it for the views of cubes (channel,
-         *     spectrum and moments) at the path returned. The render is cancelled
-         *     if the client goes away (see RenderPool).
+         *     spectrum and moments) at the path returned; with where the galaxy
+         *     is for it and its rotation along its major axis. The render is
+         *     cancelled if the client goes away (see RenderPool).
          */
         post: operations["view_galaxy_cube_api_v1_views_galaxy_cube_post"];
         delete?: never;
@@ -1595,9 +1596,9 @@ export interface components {
          *     of cubes take it at (its array 0; kept for a while, see Views.put),
          *     its shape in the order of the model (nx, ny, nchannels), the unit of
          *     the coordinates of its channels (km/s), the size of its pixels
-         *     (arcsec), and how the velocities of the galaxy land on its channels
-         *     (see CubeAxis): the convention of their velocities ('optical',
-         *     'radio' or 'relativistic') and the 1 + z of its lines (shift).
+         *     (arcsec), where the galaxy is for it, and its rotation along its
+         *     major axis (null if it has none), as of a setup's observation (see
+         *     ObservedInfo).
          */
         CubeRenderInfo: {
             /** Path */
@@ -1608,13 +1609,8 @@ export interface components {
             unit: string;
             /** Step */
             step: number;
-            /**
-             * Convention
-             * @enum {string}
-             */
-            convention: "optical" | "radio" | "relativistic";
-            /** Shift */
-            shift: number;
+            placement: components["schemas"]["PlacementInfo"];
+            rotation?: components["schemas"]["RotationInfo"] | null;
         };
         /**
          * DataErrorsInfo

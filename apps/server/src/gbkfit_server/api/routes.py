@@ -695,21 +695,27 @@ async def view_galaxy_cube(
     """
     Render the cube of a galaxy (see Renders.cube), of its components
     that emit lines, and keep it for the views of cubes (channel,
-    spectrum and moments) at the path returned. The render is cancelled
-    if the client goes away (see RenderPool).
+    spectrum and moments) at the path returned; with where the galaxy
+    is for it and its rotation along its major axis. The render is
+    cancelled if the client goes away (see RenderPool).
     """
-    cube = await server.renders.render('cube', dict(
+    rendered = await server.renders.render('cube', dict(
         project=request.project, options=request.galaxy,
         properties=request.properties, view=request.view,
         size=request.size),
         f"{_what(request.label)}, cube {request.view}",
         connection.is_disconnected)
-    path = server.views.put(cube)
+    cube = rendered.cube
     nchannels, ny, nx = cube.values.shape
+    rotation = None if rendered.rotation is None \
+        else RotationInfo.model_validate(
+            rendered.rotation, from_attributes=True)
     return CubeRenderInfo(
-        path=path, shape=[nx, ny, nchannels], unit=cube.unit or '',
-        step=cube.step, convention=cube.axis.convention,
-        shift=cube.axis.shift)
+        path=server.views.put(cube), shape=[nx, ny, nchannels],
+        unit=cube.unit or '', step=cube.step,
+        placement=PlacementInfo.model_validate(
+            rendered.placement, from_attributes=True),
+        rotation=rotation)
 
 
 @router.post('/views/observed')

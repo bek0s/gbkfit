@@ -718,16 +718,16 @@ class CubeRenderInfo(BaseModel):
     of cubes take it at (its array 0; kept for a while, see Views.put),
     its shape in the order of the model (nx, ny, nchannels), the unit of
     the coordinates of its channels (km/s), the size of its pixels
-    (arcsec), and how the velocities of the galaxy land on its channels
-    (see CubeAxis): the convention of their velocities ('optical',
-    'radio' or 'relativistic') and the 1 + z of its lines (shift).
+    (arcsec), where the galaxy is for it, and its rotation along its
+    major axis (null if it has none), as of a setup's observation (see
+    ObservedInfo).
     """
     path: str
     shape: list[int]
     unit: str
     step: float
-    convention: Literal['optical', 'radio', 'relativistic']
-    shift: float
+    placement: PlacementInfo
+    rotation: RotationInfo | None = None
 
 
 class PSFRequest(BaseModel):
