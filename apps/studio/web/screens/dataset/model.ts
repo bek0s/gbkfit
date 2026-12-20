@@ -11,7 +11,7 @@
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
 import { arrayRef, kept, keptAxes, sameShape } from '../../components/arrays';
-import type { Reading, SpectralKindOption, Velocity } from '../../api/queries';
+import type { Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
@@ -159,9 +159,13 @@ export interface Spectral {
   // The unit of the axis, where its header gives none or one that is not
   // valid ('' : that of the header; see the library's SpectralAxis.unit)
   axisUnit: string;
+  // The medium of the wavelengths of optical velocities, where the header
+  // does not state it (AIRORVAC): that of the dataset or of the record of
+  // its preparation, kept as it is (no field sets it)
+  medium: Medium | null;
 }
 
-export const NO_SPECTRAL: Spectral = { kind: null, convention: null, line: '', unit: '', redshift: '', axisUnit: '' };
+export const NO_SPECTRAL: Spectral = { kind: null, convention: null, line: '', unit: '', redshift: '', axisUnit: '', medium: null };
 
 // What the values of a spectral axis whose header gives it a type FITS
 // does not define can be said to be (see the library's SpectralKind; the
@@ -414,16 +418,34 @@ export function catalogueLineOf(rests: { name: string; rest: string }[], line: s
   return rests.find(({ rest }) => Number(rest) === value)?.name ?? null;
 }
 
-// The spectral axis of a rest as GBKFIT writes it ('6628.43 Angstrom')
-function spectralOfRest(rest: unknown, convention: unknown, kind: unknown, axisUnit: unknown = null): Spectral {
-  const [line = '', unit = ''] = typeof rest === 'string' ? rest.trim().split(/\s+/, 2) : [];
+// The spectral axis of the option spectral of a dataset, or of prep,
+// which takes it alike (its rest as GBKFIT writes it, '6628.43 Angstrom')
+function spectralOfOptions(options: unknown): Spectral {
+  const spectral = (options !== null && typeof options === 'object' ? options : {}) as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  const [line = '', unit = ''] = text(spectral.rest)?.trim().split(/\s+/, 2) ?? [];
   return {
-    kind: spectralKindOption(kind),
-    convention: typeof convention === 'string' ? (convention as Velocity) : null,
+    kind: spectralKindOption(spectral.kind),
+    convention: text(spectral.convention) as Velocity | null,
     line,
     unit,
     redshift: '',
-    axisUnit: typeof axisUnit === 'string' ? axisUnit : '',
+    axisUnit: text(spectral.unit) ?? '',
+    medium: text(spectral.medium) as Medium | null,
+  };
+}
+
+// The option spectral of a dataset of a cube, and of prep, of the spectral
+// axis of a draft: a rest only of channels of wavelengths or frequencies
+// (see spectrumOf), of the array of its data
+export function spectralOptions(spectral: Spectral, data: ArrayInfo | undefined): SpectralOptions {
+  const rest = spectrumOf(data, spectral.kind) !== null ? restOf(spectral) : null;
+  return {
+    ...(rest !== null ? { rest } : {}),
+    ...(spectral.convention !== null ? { convention: spectral.convention } : {}),
+    ...(spectral.kind !== null ? { kind: spectral.kind } : {}),
+    ...(spectral.axisUnit ? { unit: spectral.axisUnit } : {}),
+    ...(spectral.medium !== null ? { medium: spectral.medium } : {}),
   };
 }
 
@@ -713,13 +735,7 @@ export function datasetOptions(resolved: Resolved, project: string): Record<stri
   Object.assign(options, itemOptions(draft.items[key], arrays[key] ?? NO_ARRAYS, project));
   Object.assign(options, footprintOption(resolved, project));
   if (kind === 'cube') {
-    const spectral: Record<string, unknown> = {};
-    const data = arrays[key]?.found.data;
-    if (draft.spectral.kind !== null) spectral.kind = draft.spectral.kind;
-    if (draft.spectral.convention !== null) spectral.convention = draft.spectral.convention;
-    const rest = spectrumOf(data, draft.spectral.kind) !== null ? restOf(draft.spectral) : null;
-    if (rest !== null) spectral.rest = rest;
-    if (draft.spectral.axisUnit) spectral.unit = draft.spectral.axisUnit;
+    const spectral = spectralOptions(draft.spectral, arrays[key]?.found.data);
     if (Object.keys(spectral).length > 0) options.spectral = spectral;
   }
   return options;
@@ -728,7 +744,7 @@ export function datasetOptions(resolved: Resolved, project: string): Record<stri
 // The options of an item that a draft holds (see itemOptions), and of
 // the spectral axis of a cube (see datasetOptions)
 const ITEM_OPTIONS = ['data', 'mask', 'error', 'error_kind', 'mask_kind', 'unit'];
-const SPECTRAL_OPTIONS = ['kind', 'convention', 'rest', 'unit'];
+const SPECTRAL_OPTIONS = ['kind', 'convention', 'rest', 'unit', 'medium'];
 
 // Options but those of some keys
 function without(options: unknown, keys: string[]): Record<string, unknown> {
@@ -834,10 +850,7 @@ export function prepRequest({ kind, draft, arrays, footprint }: Resolved, projec
       file_e: own.file_e,
       error_kind: own.file_e === null ? 'sigma' : own.kind,
       roi_spec: channels && [channels[0], channels[1] + 1],
-      velocity_rest: spectrumOf(first, draft.spectral.kind) !== null ? restOf(draft.spectral) : null,
-      velocity: draft.spectral.convention,
-      spectral_kind: draft.spectral.kind,
-      spectral_unit: draft.spectral.axisUnit || null,
+      spectral: spectralOptions(draft.spectral, first),
       noise_error: noise,
       ...adding,
     },
@@ -920,10 +933,9 @@ export function draftOfDataset(kind: Kind, options: Record<string, unknown>, pro
       if (item !== null && typeof item === 'object') items[slot.key] = itemOfOptions(item as Record<string, unknown>, project);
     }
   } else items[KINDS[kind].first[0]] = itemOfOptions(options, project);
-  const spectral = (options.spectral ?? {}) as { rest?: unknown; convention?: unknown; kind?: unknown; unit?: unknown };
   return {
     items,
-    spectral: spectralOfRest(spectral.rest, spectral.convention, spectral.kind, spectral.unit),
+    spectral: spectralOfOptions(options.spectral),
     edits: NO_EDITS,
     footprint: fileArrayOf(options.footprint, (path) => inWorkspace(path, project)),
   };
@@ -991,7 +1003,7 @@ export function draftOfPreparation(kind: Kind, dataset: Record<string, unknown>,
   const text = (value: unknown) => (typeof value === 'number' ? String(value) : '');
   return {
     items,
-    spectral: spectralOfRest(options.velocity_rest, options.velocity, options.spectral_kind, options.spectral_unit),
+    spectral: spectralOfOptions(options.spectral),
     footprint: fileArrayOf(options.file_f, base),
     edits: {
       x: range(options.roi_spat, 0),
@@ -1044,6 +1056,7 @@ export function editsInWords(kind: Kind, draft: Draft, kinds: AxisChoice[]): str
   const said = kinds.find(({ value }) => value === draft.spectral.kind);
   if (said) lines.push(`Spectral axis read as ${said.title.toLowerCase()}`);
   if (draft.spectral.axisUnit) lines.push(`Spectral axis read in ${draft.spectral.axisUnit}`);
+  if (draft.spectral.medium) lines.push(`Optical velocities of wavelengths in ${draft.spectral.medium}`);
   return lines;
 }
 

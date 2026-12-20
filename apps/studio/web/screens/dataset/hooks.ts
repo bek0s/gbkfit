@@ -38,8 +38,8 @@ export function useDatasetTitle(type: unknown): string | null {
 // A draft with the arrays of the files of its items, as the server
 // describes them, and how the data of its first item are read (by those
 // descriptions and by the views of its cube): the convention of
-// velocities given, of a cube the type and the unit of its axis and its
-// rest, and the unit of its values given (each as it is typed: once it has
+// velocities given, of a cube the kind, the unit and the medium of its axis
+// and its rest, and the unit of its values given (each as it is typed: once it has
 // stood a while, not at each key, which would read the files again at
 // each). The data of each item are described with the unit given of them.
 export function useResolved(kind: Kind, draft: Draft): Resolved {
@@ -48,10 +48,19 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const cube = kind === 'cube';
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
   const [units] = useDebouncedValue(JSON.stringify(items.map((item) => [item.files.data?.file ?? null, item.unit.trim() || null])), TYPED_MS);
-  const { convention, kind: spectralKind, axisUnit } = draft.spectral;
+  const { convention, kind: spectralKind, axisUnit, medium } = draft.spectral;
   const base = useMemo<Reading>(
-    () => ({ rest, velocity: convention, kind: cube ? spectralKind : null, spectralUnit: cube ? axisUnit || null : null, dataUnit: null }),
-    [rest, convention, cube, spectralKind, axisUnit],
+    () => ({
+      spectral: {
+        ...(rest !== null ? { rest } : {}),
+        ...(convention !== null ? { convention } : {}),
+        ...(cube && spectralKind !== null ? { kind: spectralKind } : {}),
+        ...(cube && axisUnit ? { unit: axisUnit } : {}),
+        ...(cube && medium !== null ? { medium } : {}),
+      },
+      dataUnit: null,
+    }),
+    [rest, convention, cube, spectralKind, axisUnit, medium],
   );
   const unitOf = useMemo(() => new Map(JSON.parse(units) as [string | null, string | null][]), [units]);
   const readingOf = (path: string): Reading => ({ ...base, dataUnit: unitOf.get(path) ?? null });

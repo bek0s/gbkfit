@@ -11,7 +11,7 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { blockPath, useDescription, useLsfView, useObservationSampling, usePartDescription, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
+import { blockPath, useDescription, useLsfView, useObservationSampling, usePartDescription, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type Medium, type Reading, type SpectralKindOption, type Velocity } from '../api/queries';
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
@@ -443,14 +443,20 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   // a path of the workspace)
   const kind = kindOfType(dataset?.type);
   const data = kind && dataset ? Object.values(draftOfDataset(kind, dataset, project).items)[0]?.files.data : undefined;
-  // (its spectral axis as the dataset reads it: of its rest, the
-  // convention of velocities its header leaves ambiguous, the kind of an
-  // axis whose type FITS does not define and the unit of one whose header
-  // gives none)
+  // (its spectral axis as the dataset reads it, of its option spectral)
   const axis = objectAt(dataset ?? {}, 'spectral');
   const given = textAt(axis, 'rest');
-  const velocity = typeof axis.convention === 'string' ? (axis.convention as Velocity) : null;
-  const reading = { rest: given, velocity, kind: textAt(axis, 'kind') as SpectralKindOption | null, spectralUnit: textAt(axis, 'unit'), dataUnit: null };
+  const text = (key: string) => textAt(axis, key) ?? undefined;
+  const reading: Reading = {
+    spectral: {
+      rest: given ?? undefined,
+      convention: text('convention') as Velocity | undefined,
+      kind: text('kind') as SpectralKindOption | undefined,
+      unit: text('unit'),
+      medium: text('medium') as Medium | undefined,
+    },
+    dataUnit: null,
+  };
   const arrays = useDescription(data?.file ?? null, reading);
   const array = (arrays.data ?? []).find((a) => a.name === data?.array || a.index === data?.array) ?? arrays.data?.[0];
   const pending = observation.isLoading || sampling.isLoading || datasetPiece.isLoading || arrays.isLoading;

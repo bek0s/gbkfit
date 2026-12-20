@@ -1027,13 +1027,26 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert array['ambiguous_velocity']
     assert [abs(step) for step in array['step']] == pytest.approx([1, 1])
     (array,) = client.get(
-        '/api/v1/describe/study/data/velo.fits?velocity=radio').json()
+        '/api/v1/describe/study/data/velo.fits',
+        params=dict(spectral_convention='radio')).json()
     assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
     # (the library says which conventions it takes, at the option)
     (array,) = client.get(
-        '/api/v1/describe/study/data/velo.fits?velocity=relativistic').json()
+        '/api/v1/describe/study/data/velo.fits',
+        params=dict(spectral_convention='relativistic')).json()
     assert [problem['path'] for problem in array['problems']] == [
         ['spectral', 'convention']]
+    # A medium given against the one the header states, at its option
+    header['CTYPE3'] = 'VOPT'
+    header['AIRORVAC'] = 'vac'
+    fits.writeto(
+        pathlib.Path(root, 'study/data/vopt.fits'),
+        np.zeros((4, 3, 2), np.float32), header)
+    (array,) = client.get(
+        '/api/v1/describe/study/data/vopt.fits',
+        params=dict(spectral_medium='air')).json()
+    assert [problem['path'] for problem in array['problems']] == [
+        ['spectral', 'medium']]
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):
@@ -1154,7 +1167,7 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     assert array['rest'] is None
     (array,) = client.get(
         '/api/v1/describe/study/data/ifu.fits',
-        params=dict(rest='6562.8 Angstrom')).json()
+        params=dict(spectral_rest='6562.8 Angstrom')).json()
     assert array['problems'] == [] and array['rest'] == '6562.8 Angstrom'
     assert [abs(step) for step in array['step']] == pytest.approx(
         [0.2, 0.2, 299792.458 * 1.25 / 6562.8], rel=1e-3)
@@ -1164,7 +1177,7 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     fits.writeto(
         pathlib.Path(root, 'study/data/califa.fits'),
         np.zeros((4, 3, 2), np.float32), header)
-    rest = dict(rest='6562.8 Angstrom')
+    rest = dict(spectral_rest='6562.8 Angstrom')
     (array,) = client.get(
         '/api/v1/describe/study/data/califa.fits', params=rest).json()
     assert array['problems'] == [dict(
@@ -1306,6 +1319,27 @@ def test_a_preview_of_prep_is_kept_and_its_preparation_recorded(
     record = client.get(
         '/api/v1/preparations/moved/data/prep_image.fits').json()
     assert record['options']['file_d'] == 'moved/data/image.fits'
+
+
+def test_a_record_of_version_1_has_the_option_spectral(client, root):
+    # Its options of the spectral axis were apart then
+    fits.writeto(
+        pathlib.Path(root, 'study/data/prep_cube.fits'),
+        np.ones((2, 3, 4), np.float32))
+    options = dict(
+        file_d='cube.fits', velocity_rest='6562.8 Angstrom', velocity=None,
+        spectral_kind='air_wavelength', spectral_unit=None)
+    version_1 = dict(version=1, files={'prep_cube.fits': dict(
+        task='prep_pixel_spectra', options=options,
+        files=dict(file_d='prep_cube.fits'),
+        time='2026-12-01T00:00:00+00:00')})
+    pathlib.Path(root, 'study/data/.prepared.json').write_text(
+        json.dumps(version_1), encoding='utf-8')
+    record = client.get(
+        '/api/v1/preparations/study/data/prep_cube.fits').json()
+    assert record['options'] == dict(
+        file_d='study/data/cube.fits',
+        spectral=dict(rest='6562.8 Angstrom', kind='air_wavelength'))
 
 
 def test_previews_not_kept_are_removed_as_newer_ones_end(client, root):
@@ -1462,7 +1496,7 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
         views.format('spectrum'), params=dict(hdu=0)).json()
     assert spectrum['unit'] == 'GHz'
     assert spectrum['values'] == [0, 12, 0, 0, 0]
-    reading = dict(hdu=0, rest='1420.405752 MHz')
+    reading = dict(hdu=0, spectral_rest='1420.405752 MHz')
     spectrum = client.get(views.format('spectrum'), params=reading).json()
     width = 299792.458 * 1e5 / rest
     assert spectrum['unit'] == 'km/s'
@@ -1616,7 +1650,7 @@ def test_the_moments_of_a_cube_of_wavelengths_are_of_a_rest(
     assert response.status_code == 400
     assert "rest of a line" in response.json()['detail']
     header, data = frames.decode(client.get(
-        path, params=dict(hdu=0, snr=0, rest=rest)).content)
+        path, params=dict(hdu=0, snr=0, spectral_rest=rest)).content)
     velocity = frames.arrays(header, data)[1]
     # Channel 6 is 2 channels from the rest: of a wavelength 2 Angstrom
     # above, of a frequency 2e5 Hz above, as the step goes

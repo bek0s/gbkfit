@@ -22,7 +22,9 @@ from starlette.requests import HTTPConnection
 import gbkfit
 import gbkfit.config
 import gbkfit.model
-from gbkfit.grid import DopplerConvention, SpectralKind, air_refractive_index
+from gbkfit.grid import (
+    DopplerConvention, Medium, SpectralKind, air_refractive_index)
+from gbkfit.io import SpectralReading
 
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Failed, Invalid, NotFound
@@ -69,26 +71,26 @@ ServerDep = Annotated[Server, Depends(_server)]
 
 
 def _reading(
-        rest: str | None = None,
-        velocity: DopplerConvention | None = None,
+        spectral_rest: str | None = None,
+        spectral_convention: DopplerConvention | None = None,
         spectral_kind: SpectralKind | None = None,
         spectral_unit: str | None = None,
+        spectral_medium: Medium | None = None,
         unit: str | None = None
 ) -> Reading:
     """
-    Return how the spectral axis of a cube of a file is read, as a
-    dataset of it reads it (see Reading), of the query: rest, the rest
-    of a line (e.g. '6562.8 Angstrom'), which makes wavelengths or
-    frequencies velocities; velocity, the convention of velocities that
-    its header leaves ambiguous (the library says which it takes);
-    spectral_kind, what the values of an axis whose header gives a type
-    FITS does not define, or none, are (e.g. 'air_wavelength');
-    spectral_unit, the unit of an axis whose header gives none, or one
-    that is not valid (e.g. 'km/s'); and unit, the unit of the values,
+    Return how a cube of a file is read, as a dataset of it reads it
+    (see Reading), of the query: spectral_*, the option spectral of the
+    dataset (see SpectralReading; the library says which values it
+    takes), e.g. spectral_rest='6562.8 Angstrom' or
+    spectral_kind='air_wavelength'; and unit, the unit of the values,
     which replaces that of the header (e.g. 'Jy/beam' for a BUNIT
     'JY/BEAM', which is not a unit).
     """
-    return Reading(rest, velocity, spectral_kind, spectral_unit, unit)
+    return Reading(SpectralReading(
+        rest=spectral_rest, convention=spectral_convention,
+        kind=spectral_kind, unit=spectral_unit, medium=spectral_medium),
+        unit)
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
@@ -228,8 +230,7 @@ def describe(
     return [
         ArrayInfo.model_validate(array)
         for array in server.workspace.describe(
-            path, reading.velocity, reading.rest, reading.spectral_kind,
-            reading.spectral_unit, reading.unit, stated or ())]
+            path, reading.spectral, reading.unit, stated or ())]
 
 
 @router.post('/datasets/check')

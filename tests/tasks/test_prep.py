@@ -308,7 +308,8 @@ def test_wavelength_axis_to_optical_velocities(cd):
         HEADER, CTYPE3='WAVE', CUNIT3='Angstrom', CRVAL3=6500.0,
         CRPIX3=1.0, CDELT3=1.25)
     write_cube('cube.fits', with_cd(header) if cd else header)
-    _, header_out = prep_pixel_spectra('cube.fits', velocity_rest='6562.8 Angstrom')
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='6562.8 Angstrom'))
     assert header_out['CTYPE3'] == 'VOPT'
     data, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('Angstrom'), 6562.8)
@@ -327,7 +328,21 @@ def test_wavelength_axis_keeps_its_medium(ctype, medium):
         HEADER, CTYPE3=ctype, CUNIT3='Angstrom', CRVAL3=6500.0,
         CRPIX3=1.0, CDELT3=1.25)
     write_cube('cube.fits', header)
-    prep_pixel_spectra('cube.fits', velocity_rest='6562.8 Angstrom')
+    prep_pixel_spectra('cube.fits', spectral=dict(rest='6562.8 Angstrom'))
+    _, coords = read_data('prep_cube.fits')
+    assert coords.spectral.medium == medium
+
+
+@pytest.mark.parametrize('medium, airorvac', [
+    ('vacuum', 'vac'), ('air', 'air')])
+def test_optical_velocities_keep_the_medium_given(medium, airorvac):
+    # An axis of optical velocities whose header does not state the
+    # medium of its wavelengths (AIRORVAC) is in the medium given, which
+    # the prepared file states
+    write_cube('cube.fits', dict(HEADER, CTYPE3='VOPT', RESTWAV=6562.8e-10))
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(medium=medium))
+    assert header_out['AIRORVAC'] == airorvac
     _, coords = read_data('prep_cube.fits')
     assert coords.spectral.medium == medium
 
@@ -339,7 +354,8 @@ def test_frequency_axis_to_radio_velocities():
         HEADER, CTYPE3='FREQ', CUNIT3='Hz', CRVAL3=1.419e9, CRPIX3=1.0,
         CDELT3=2e4)
     write_cube('cube.fits', header)
-    data, _ = prep_pixel_spectra('cube.fits', velocity_rest='1420.405752 MHz')
+    data, _ = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='1420.405752 MHz'))
     np.testing.assert_array_equal(data, fits.getdata('cube.fits')[0, ::-1])
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('Hz'), 1.420405752e9)
@@ -364,7 +380,7 @@ def test_error_and_mask_are_reversed_with_the_data():
     fits.writeto('mask.fits', mask)
     prep.prep_pixel_spectra(
         'cube.fits', 'error.fits', 'mask.fits', **UNCHANGED_SPECTRA,
-        velocity_rest='1420.405752 MHz')
+        spectral=dict(rest='1420.405752 MHz'))
     data_out = fits.getdata('prep_cube.fits')
     error_out = fits.getdata('prep_cube_error.fits')
     mask_out = fits.getdata('prep_cube_mask.fits')
@@ -381,7 +397,7 @@ def test_channels_are_those_of_the_axis_in_velocities():
         CDELT3=2e4)
     write_cube('cube.fits', header)
     data, _ = prep_pixel_spectra(
-        'cube.fits', velocity_rest='1420.405752 MHz', roi_spec=[0, 3])
+        'cube.fits', spectral=dict(rest='1420.405752 MHz'), roi_spec=[0, 3])
     np.testing.assert_array_equal(data, fits.getdata('cube.fits')[0, :-4:-1])
 
 
@@ -456,7 +472,8 @@ def test_the_footprint_of_the_sky_of_a_cube_is_cropped_with_it():
 
 def test_velocity_axis_gets_the_rest():
     write_cube('cube.fits')
-    _, header_out = prep_pixel_spectra('cube.fits', velocity_rest='21.106 cm')
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='21.106 cm'))
     assert header_out['CTYPE3'] == 'VRAD'
     assert header_out['RESTFRQ'] == pytest.approx(
         C * 1e3 / 0.21106, rel=1e-9)
@@ -478,11 +495,11 @@ def test_velocity_axis_takes_another_rest_exactly():
         spectral = astropy.wcs.WCS(fits.Header(header)).spectral
         return spectral.pixel_to_world_values(channels) / 1e3
     _, header_out = prep_pixel_spectra(
-        'cube.fits', velocity_rest='1420.405752 MHz')
+        'cube.fits', spectral=dict(rest='1420.405752 MHz'))
     assert header_out['RESTFRQ'] == pytest.approx(1.420405752e9, rel=1e-9)
     np.testing.assert_allclose(velocities(header_out), velocities(HEADER))
     _, header_out = prep_pixel_spectra(
-        'cube.fits', velocity_rest='115.271 GHz')
+        'cube.fits', spectral=dict(rest='115.271 GHz'))
     assert header_out['RESTFRQ'] == pytest.approx(115.271e9, rel=1e-9)
     np.testing.assert_allclose(
         115.271e9 * (1 - velocities(header_out) / C),
@@ -496,7 +513,8 @@ def test_converted_axis_keeps_no_old_rest():
         HEADER, CTYPE3='FREQ', CUNIT3='Hz', CRVAL3=1.15e11, CRPIX3=1.0,
         CDELT3=-1e6, RESTWAV=2.6e-3, RESTFREQ=1.42e9)
     write_cube('cube.fits', header)
-    _, header_out = prep_pixel_spectra('cube.fits', velocity_rest='115.271 GHz')
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(rest='115.271 GHz'))
     assert 'RESTWAV' not in header_out and 'RESTFREQ' not in header_out
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('GHz'), 115.271)
@@ -522,7 +540,8 @@ def test_aips_velocity_axes_need_their_convention(velocity, ctype):
     for read in (read_data, prep_pixel_spectra):
         with pytest.raises(Exception, match="VELREF missing"):
             read('cube.fits')
-    _, header_out = prep_pixel_spectra('cube.fits', velocity=velocity)
+    _, header_out = prep_pixel_spectra(
+        'cube.fits', spectral=dict(convention=velocity))
     assert header_out['CTYPE3'] == ctype
     _, coords = read_data('prep_cube.fits')
     assert coords.step[2] == pytest.approx(10)
@@ -539,7 +558,7 @@ def test_an_axis_of_no_type_is_prepared_as_the_type_given():
     with pytest.raises(Exception, match='CTYPE3 missing'):
         prep_pixel_spectra('cube.fits')
     _, header_out = prep_pixel_spectra(
-        'cube.fits', spectral_kind='radio_velocity', spectral_unit='km/s')
+        'cube.fits', spectral=dict(kind='radio_velocity', unit='km/s'))
     assert header_out['CTYPE3'] == 'VRAD'
     _, coords = read_data('prep_cube.fits')
     assert coords.step[2] == pytest.approx(10)
@@ -553,7 +572,7 @@ def test_an_axis_of_no_type_is_prepared_as_the_type_given():
 def test_spectral_axes_that_cannot_be_converted(header, message):
     write_cube('cube.fits', header)
     with pytest.raises(Exception, match=message):
-        prep_pixel_spectra('cube.fits', velocity_rest='6562.8 Angstrom')
+        prep_pixel_spectra('cube.fits', spectral=dict(rest='6562.8 Angstrom'))
 
 
 def test_integer_data_are_prepared():
@@ -1066,7 +1085,7 @@ def test_logarithmic_wavelengths_get_the_rest():
     del header['BUNIT']
     fits.writeto('cube.fits', np.ones(SHAPE[1:], np.float32),
                  fits.Header(header))
-    prep_pixel_spectra('cube.fits', velocity_rest='6564.61 Angstrom')
+    prep_pixel_spectra('cube.fits', spectral=dict(rest='6564.61 Angstrom'))
     out = fits.getheader('prep_cube.fits')
     assert out['CTYPE3'] == 'WAVE-LOG'
     assert out['RESTWAV'] == pytest.approx(6564.61e-10)

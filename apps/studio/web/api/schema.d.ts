@@ -2257,6 +2257,12 @@ export interface components {
             hidden: number[];
         };
         /**
+         * Medium
+         * @description The media of the wavelengths of spectral axes.
+         * @enum {string}
+         */
+        Medium: "vacuum" | "air";
+        /**
          * MeritsInfo
          * @description The merits of a setup evaluated (see Merits): the reduced chi-square
          *     of the data of its observations with data, as a fit counts it (null
@@ -3380,10 +3386,11 @@ export interface operations {
         parameters: {
             query?: {
                 stated?: string[] | null;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3584,10 +3591,11 @@ export interface operations {
             query: {
                 hdu: number;
                 channel: number;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3628,10 +3636,11 @@ export interface operations {
                 x1?: number | null;
                 y0?: number | null;
                 y1?: number | null;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3669,10 +3678,11 @@ export interface operations {
                 snr?: number;
                 method?: "moments" | "gauss_hermite";
                 mask?: string | null;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;
@@ -3778,10 +3788,11 @@ export interface operations {
                 x?: number | null;
                 y?: number | null;
                 width?: number;
-                rest?: string | null;
-                velocity?: components["schemas"]["DopplerConvention"] | null;
+                spectral_rest?: string | null;
+                spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
+                spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
             };
             header?: never;

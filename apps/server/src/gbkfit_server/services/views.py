@@ -81,19 +81,12 @@ _PERCENTILES = (50, 99.9)
 @dataclasses.dataclass(frozen=True)
 class Reading:
     """
-    How the spectral axis of a cube of a file is read, as a dataset of
-    it reads it (see read_oriented; None: as its header says): as
-    velocities of the rest of a line (of wavelengths or frequencies), of
-    the convention of velocities its header leaves ambiguous ('radio' or
-    'optical'), as the type given of an axis whose type FITS does not
-    define, or that has none, and in the unit given of an axis whose
-    header gives none or one that is not valid; and the unit of its
-    values, which replaces that of its header (BUNIT).
+    How a cube of a file is read, as a dataset of it reads it
+    (see read_oriented): its spectral axis where its header does not
+    say (see SpectralReading), and the unit of its values, which
+    replaces that of its header (BUNIT; None: as its header says).
     """
-    rest: str | None = None
-    velocity: str | None = None
-    spectral_kind: str | None = None
-    spectral_unit: str | None = None
+    spectral: SpectralReading = SpectralReading()
     unit: str | None = None
 
 
@@ -525,10 +518,7 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
     """
     try:
         values, wcs = read_oriented(
-            (filename, hdu), spectral=SpectralReading(
-                rest=reading.rest, convention=reading.velocity,
-                kind=reading.spectral_kind, unit=reading.spectral_unit),
-            unit=reading.unit)
+            (filename, hdu), spectral=reading.spectral, unit=reading.unit)
     except ValueError as e:
         # Of what the header says, or the reading: as the library says
         # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several

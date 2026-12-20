@@ -508,7 +508,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -520,11 +520,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -536,7 +536,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -569,6 +569,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -883,7 +899,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -895,11 +911,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -911,7 +927,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -944,6 +960,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -1104,7 +1136,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -1116,11 +1148,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -1132,7 +1164,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -1165,6 +1197,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -1273,7 +1321,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -1285,11 +1333,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -1301,7 +1349,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -1334,6 +1382,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -1570,7 +1634,7 @@
             }
           },
           {
-            "name": "rest",
+            "name": "spectral_rest",
             "in": "query",
             "required": false,
             "schema": {
@@ -1582,11 +1646,11 @@
                   "type": "null"
                 }
               ],
-              "title": "Rest"
+              "title": "Spectral Rest"
             }
           },
           {
-            "name": "velocity",
+            "name": "spectral_convention",
             "in": "query",
             "required": false,
             "schema": {
@@ -1598,7 +1662,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Velocity"
+              "title": "Spectral Convention"
             }
           },
           {
@@ -1631,6 +1695,22 @@
                 }
               ],
               "title": "Spectral Unit"
+            }
+          },
+          {
+            "name": "spectral_medium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Medium"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Spectral Medium"
             }
           },
           {
@@ -5146,6 +5226,15 @@
         ],
         "title": "LensViewRequest",
         "description": "A lens to view (see Lenses.view): as LensRequest, with the\nproperties of its parameters (by the names of the lens), the number\nof points across the field, its half-width and its centre (x and y;\narcsec; by default, fitted to the lens), and the pieces hidden in it\n(by index)."
+      },
+      "Medium": {
+        "type": "string",
+        "enum": [
+          "vacuum",
+          "air"
+        ],
+        "title": "Medium",
+        "description": "The media of the wavelengths of spectral axes."
       },
       "MeritsInfo": {
         "properties": {

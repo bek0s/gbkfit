@@ -180,14 +180,39 @@ def test_a_bad_header_is_reported_one_line_per_problem(tmp_path):
         tmp_path, 'prep', 'pixel_spectra', '--data-d', 'cube.fits')
     assert result.returncode == 1 and 'Traceback' not in result.stderr
     assert errors(result) == [
-        "error: velocity: cube.fits: VELREF missing",
+        "error: spectral.convention: cube.fits: VELREF missing",
         "error: rpix: cube.fits: CRPIX1 missing",
         "error: unit: cube.fits: BUNIT 'JY/BEAM' invalid"]
     # A unit stated replaces BUNIT
     result = run_cli(
         tmp_path, 'prep', 'pixel_spectra', '--data-d', 'cube.fits',
-        '--velocity', 'radio', '--unit', 'Jy/beam')
+        '--spectral-convention', 'radio', '--unit', 'Jy/beam')
     assert errors(result) == ["error: rpix: cube.fits: CRPIX1 missing"]
+
+
+def test_prep_reads_a_spectral_axis_as_stated(tmp_path):
+    # An axis of a type FITS does not define (CALIFA's WAVELENGTH), of a
+    # unit that is not one: refused until both are stated
+    fits.writeto(
+        tmp_path / 'cube.fits', np.ones((3, 20, 24), np.float32),
+        bad_header(CRPIX1=12.5, CTYPE3='WAVELENGTH', CRVAL3=6560.0,
+                   CRPIX3=1, CDELT3=2.0, CUNIT3='ANGSTROMS'))
+    prep = (
+        'prep', 'pixel_spectra', '--data-d', 'cube.fits',
+        '--unit', 'Jy/beam')
+    assert errors(run_cli(tmp_path, *prep)) == [
+        "error: spectral.kind: cube.fits: CTYPE3 'WAVELENGTH' not FITS"]
+    assert errors(run_cli(
+        tmp_path, *prep, '--spectral-kind', 'air_wavelength')) == [
+        "error: spectral.unit: cube.fits: CUNIT3 'ANGSTROMS' invalid"]
+    # Then velocities of the rest given, of wavelengths in air
+    result = run_cli(
+        tmp_path, *prep, '--spectral-kind', 'air_wavelength',
+        '--spectral-unit', 'Angstrom', '--spectral-rest', '6562.8 Angstrom',
+        '--output-dir', 'out')
+    assert result.returncode == 0, result.stderr
+    header = fits.getheader(tmp_path / 'out/prep_cube.fits')
+    assert (header['CTYPE3'], header['AIRORVAC']) == ('VOPT', 'air')
 
 
 def test_a_bad_header_of_a_configuration_is_reported_at_its_options(

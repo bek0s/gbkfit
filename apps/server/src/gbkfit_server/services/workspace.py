@@ -57,8 +57,15 @@ _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 _DATA_FILES = ('.fits', '.fit', '.fts', '.fits.gz')
 
 # The record of how the files of a folder of data were prepared
-# (see Workspace.record_preparation), in that folder
+# (see Workspace.record_preparation), in that folder, and its version:
+# 2 (2026-12-20) has the options of prep of the spectral axis as the
+# option spectral of a dataset, which version 1 had apart, by these
+# names (see _read_records)
 _PREPARED = '.prepared.json'
+_PREPARED_VERSION = 2
+_SPECTRAL_OPTIONS_1 = dict(
+    velocity_rest='rest', velocity='convention', spectral_kind='kind',
+    spectral_unit='unit')
 
 # The options of prep that name files of data (a path, or a path and an
 # HDU, {file, hdu}; of moment maps, a list of them; of the footprint,
@@ -534,21 +541,17 @@ class Workspace:
              for entry in entries if entry.is_file()])
 
     def describe(
-            self, relative: str, velocity: str | None = None,
-            rest: str | None = None, spectral_kind: str | None = None,
-            spectral_unit: str | None = None, unit: str | None = None,
-            stated: Sequence[str] = ()
+            self, relative: str,
+            spectral: gbkfit.io.SpectralReading = gbkfit.io.SpectralReading(),
+            unit: str | None = None, stated: Sequence[str] = ()
     ) -> list[dict[str, Any]]:
         """
         Describe a file of data from its headers
-        (see gbkfit.io.describe_fits), with the convention of velocities
-        that its headers leave ambiguous, the rest of its spectral axis
-        (which makes wavelengths or frequencies velocities), what a
-        spectral axis whose type does not say it, one FITS does not
-        define or none, is, the unit of a spectral axis whose header
-        gives none (or one not valid), the unit of its values, which
-        replaces BUNIT, and the options of the grid that a dataset of it
-        states (stated, e.g. 'rpix'), if given: each of its arrays (its
+        (see gbkfit.io.describe_fits), with its spectral axis read as
+        given where its headers do not say (see SpectralReading), the
+        unit of its values, which replaces BUNIT, and the options of the
+        grid that a dataset of it states (stated, e.g. 'rpix'), if
+        given: each of its arrays (its
         index, name, shape and axes, in the order of the model, unit,
         the size of its pixels in that order (only the spatial ones
         while its spectral axis cannot be read: velocities of no
@@ -570,10 +573,7 @@ class Workspace:
                 f"FITS ({', '.join(_DATA_FILES)})")
         try:
             hdus = gbkfit.io.describe_fits(
-                path, spectral=gbkfit.io.SpectralReading(
-                    rest=rest, convention=velocity, kind=spectral_kind,
-                    unit=spectral_unit),
-                unit=unit, stated=stated)
+                path, spectral=spectral, unit=unit, stated=stated)
         except OSError as e:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
@@ -1233,20 +1233,42 @@ def _read_records(folder: Path) -> dict[str, Any]:
     """
     Return the records of the preparations of the files of a folder, by
     the names of their files (none if it has none, or if they cannot be
-    read).
+    read); those of version 1 as version 2 has them.
     """
     try:
         records = json.loads((folder / _PREPARED).read_text())
     except (OSError, ValueError):
         return {}
-    return records.get('files', {}) if isinstance(records, dict) else {}
+    if not isinstance(records, dict):
+        return {}
+    files = records.get('files', {})
+    if records.get('version') == 1:
+        for entry in files.values():
+            entry['options'] = _options_of_version_1(entry['options'])
+    return files
+
+
+def _options_of_version_1(options: dict[str, Any]) -> dict[str, Any]:
+    """
+    Return the options of prep of a record of version 1 as version 2 has
+    them: those of the spectral axis as the option spectral
+    (e.g. velocity_rest as spectral.rest).
+    """
+    spectral = {
+        name: options[old] for old, name in _SPECTRAL_OPTIONS_1.items()
+        if options.get(old) is not None}
+    kept = {
+        key: value for key, value in options.items()
+        if key not in _SPECTRAL_OPTIONS_1}
+    return kept | (dict(spectral=spectral) if spectral else {})
 
 
 def _write_records(folder: Path, records: dict[str, Any]) -> None:
     """Write the records of the preparations of a folder, atomically."""
     path = folder / _PREPARED
     temporary = _temporary(path)
-    temporary.write_text(json.dumps(dict(version=1, files=records), indent=1))
+    temporary.write_text(json.dumps(
+        dict(version=_PREPARED_VERSION, files=records), indent=1))
     os.replace(temporary, path)
 
 

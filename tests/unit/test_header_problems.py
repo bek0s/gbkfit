@@ -232,6 +232,7 @@ def test_prep_reads_at_its_options(tmp_path):
                 'ccl_lcount', 'ccl_pcount', 'ccl_lratio', 'sclip_sigma',
                 'nanpad']), minify=False, dtype='float32')
     assert [error.config_path for error in e.value.exceptions] == [
-        ['velocity'], ['unit']]
-    arrays = FitsArrays.read(path, convention='radio', unit='Jy/beam')
+        ['spectral', 'convention'], ['unit']]
+    arrays = FitsArrays.read(
+        path, spectral=SpectralReading(convention='radio'), unit='Jy/beam')
     assert str(arrays.unit) == 'Jy / beam'

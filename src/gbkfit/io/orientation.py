@@ -133,7 +133,8 @@ def model_header(
     rest takes it). The rest is in the medium of the wavelengths of the
     axis (for optical velocities, that of AIRORVAC, or the given
     medium). The header gets the rest (RESTWAV, in vacuum, or RESTFRQ),
-    and for wavelengths their medium (AIRORVAC). An axis of logarithmic
+    and the medium (AIRORVAC) of wavelengths, and of optical velocities
+    of a medium stated or given. An axis of logarithmic
     wavelengths (WAVE-LOG) gets the rest only (see coords_from_header),
     and so does a spectral axis of one pixel, which has no velocities to
     read (e.g. that of a moment map). The rest of data without a

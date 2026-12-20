@@ -14,8 +14,8 @@ name (e.g. in two directories) are an error.
 import dataclasses
 import logging
 import os
-from collections.abc import Sequence
-from typing import TypeAlias
+from collections.abc import Mapping, Sequence
+from typing import Any, TypeAlias
 
 import astropy.table
 import astropy.units
@@ -25,11 +25,12 @@ from astropy.io import fits
 
 import gbkfit.units
 from gbkfit.config import (
-    ConfigError, DataFile, InputError, config_text, split_data_file)
+    ConfigError, DataFile, InputError, config_path, config_text,
+    parse_options, split_data_file)
 from gbkfit.instrument import psf_parser
 from gbkfit.io import (
-    ErrorKind, MaskKind, casa_beam_table, read_column, read_header,
-    read_table, spectra_header, write_image)
+    ErrorKind, MaskKind, SpectralReading, casa_beam_table, read_column,
+    read_header, read_table, spectra_header, write_image)
 import gbkfit.moments
 import gbkfit.outputs
 from gbkfit import prep
@@ -61,13 +62,13 @@ _Range: TypeAlias = Sequence[int]
 
 # The options of the tasks that fix the errors of reading files, by the
 # options of a dataset that gbkfit.io puts them at; the others are
-# named alike (e.g. unit)
-_TASK_OPTIONS = {
-    ('spectral', 'rest'): 'velocity_rest',
-    ('spectral', 'convention'): 'velocity',
-    ('spectral', 'kind'): 'spectral_kind',
-    ('spectral', 'unit'): 'spectral_unit',
-    ('footprint',): 'file_f'}
+# named alike (e.g. unit, and those of spectral)
+_TASK_OPTIONS = {('footprint',): 'file_f'}
+
+# The options of how the spectral axis of data is read (see spectral of
+# the tasks): those of SpectralReading
+_SPECTRAL_OPTIONS = tuple(
+    field.name for field in dataclasses.fields(SpectralReading))
 
 
 def output_files(
@@ -229,10 +230,7 @@ def prep_slit_spectra(
         minify: bool,
         nanpad: int | None,
         dtype: npt.DTypeLike,
-        velocity_rest: str | None = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
@@ -242,19 +240,16 @@ def prep_slit_spectra(
 ) -> None:
     """
     Prepare the spectra along a slit (slit_spectra: positions along x,
-    channels along y), with their spectral axis in velocities of a rest
-    (velocity_rest), if given: crop them to positions (roi_spat) and
-    channels (roi_spec, of the axis in velocities, increasing), clip
-    them, crop them to their valid pixels (minify), and pad them
-    (nanpad). velocity is the convention of the velocities of an axis
-    that does not state it, spectral_kind what the values are of an axis
-    whose header gives a type FITS does not define, or none,
-    spectral_unit the unit of a spectral axis whose header gives none or
-    one that is not valid (written in the prepared files), error_kind
-    what the file of the errors holds, mask_kind what the mask marks,
-    unit the unit of the data, which replaces their BUNIT, and file_f
-    the file of where the instrument looked (see FitsArrays.read); the
-    prepared errors are standard deviations.
+    channels along y), with their spectral axis read as spectral says
+    where its header does not (e.g. in velocities of a rest, written in
+    the prepared files): crop them to positions (roi_spat) and channels
+    (roi_spec, of the axis in velocities, increasing), clip them, crop
+    them to their valid pixels (minify), and pad them (nanpad).
+    error_kind is what the file of the errors holds, mask_kind what the
+    mask marks, unit the unit of the data, which replaces their BUNIT,
+    and file_f the file of where the instrument looked
+    (see FitsArrays.read); the prepared errors are standard
+    deviations.
 
     Parameters
     ----------
@@ -280,11 +275,11 @@ def prep_slit_spectra(
         The invalid pixels to pad with, along every axis.
     dtype : dtype
         The data type of the files written.
-    velocity_rest : str, optional
-        The rest of the velocities to convert the spectral axis to.
-    velocity, spectral_kind, spectral_unit : str, optional
-        What the header of the spectral axis does not say: the
-        convention of its velocities, its kind and its unit.
+    spectral : Mapping, optional
+        How the spectral axis is read where its header does not say, as
+        the option spectral of a dataset: its rest (to convert it to
+        velocities), the convention of its velocities, its kind, its
+        unit and the medium of its wavelengths (see SpectralReading).
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -297,9 +292,7 @@ def prep_slit_spectra(
     """
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        file_f=file_f)
+        unit=unit, spectral=spectral, file_f=file_f)
     (rows,) = _roi_slices(roi_spec, 1, 'roi_spec')
     (columns,) = _roi_slices(roi_spat, 1, 'roi_spat')
     arrays = _clip(
@@ -328,10 +321,7 @@ def prep_pixel_spectra(
         minify: bool,
         nanpad: int | None,
         dtype: npt.DTypeLike,
-        velocity_rest: str | None = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         noise_error: bool = False,
@@ -343,21 +333,18 @@ def prep_pixel_spectra(
         file_f: DataFile | None = None
 ) -> None:
     """
-    Prepare a cube (pixel_spectra), with its spectral axis in velocities
-    of a rest (velocity_rest), if given: crop it to a region (roi_spat:
+    Prepare a cube (pixel_spectra), with its spectral axis read as
+    spectral says where its header does not (e.g. in velocities of a
+    rest, written in the prepared files): crop it to a region (roi_spat:
     x from, x to, y from, y to) and channels (roi_spec, of the axis in
     velocities, increasing), clip it, crop it to its valid pixels
-    (minify), and pad it (nanpad). velocity is the convention of the
-    velocities of an axis that does not state it, spectral_kind what the
-    values are of an axis whose header gives a type FITS does not
-    define, or none, spectral_unit the unit of a spectral axis whose
-    header gives none or one that is not valid (written in the prepared
-    files), error_kind what the file of the errors holds, mask_kind what
-    the mask marks, unit the unit of the data, which replaces their
-    BUNIT, and file_f the file of where the instrument looked, of the
-    shape of the cube or of its sky (see FitsArrays.read); the prepared
-    errors are standard deviations. With noise_error, the errors are the
-    noise of each channel of the cropped cube, from its negative values
+    (minify), and pad it (nanpad). error_kind is what the file of the
+    errors holds, mask_kind what the mask marks, unit the unit of the
+    data, which replaces their BUNIT, and file_f the file of where the
+    instrument looked, of the shape of the cube or of its sky
+    (see FitsArrays.read); the prepared errors are standard deviations.
+    With noise_error, the errors are the noise of each channel of the
+    cropped cube, from its negative values
     (see prep.noise_errors); with add_noise, Gaussian noise of that
     dispersion is added to it (e.g. to a simulation without noise),
     which is then its errors (of a seed, the same from run to run;
@@ -387,11 +374,11 @@ def prep_pixel_spectra(
         The invalid pixels to pad with, along every axis.
     dtype : dtype
         The data type of the files written.
-    velocity_rest : str, optional
-        The rest of the velocities to convert the spectral axis to.
-    velocity, spectral_kind, spectral_unit : str, optional
-        What the header of the spectral axis does not say: the
-        convention of its velocities, its kind and its unit.
+    spectral : Mapping, optional
+        How the spectral axis is read where its header does not say, as
+        the option spectral of a dataset: its rest (to convert it to
+        velocities), the convention of its velocities, its kind, its
+        unit and the medium of its wavelengths (see SpectralReading).
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -416,9 +403,7 @@ def prep_pixel_spectra(
     _errors_once(file_e, noise_error, add_noise)
     arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        file_f=file_f)
+        unit=unit, spectral=spectral, file_f=file_f)
     xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
     (channels,) = _roi_slices(roi_spec, 1, 'roi_spec')
     arrays = arrays.crop((channels, ys, xs))
@@ -642,10 +627,7 @@ def prep_region_spectra(
         file_m: DataFile | None,
         roi_spec: _Range | None,
         dtype: npt.DTypeLike,
-        velocity_rest: str | None = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: Mapping[str, Any] | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
@@ -659,16 +641,12 @@ def prep_region_spectra(
     the pixels of the cube as its errors and mask are,
     see FitsArrays.read_sky_map; of the plane bins_plane of a file of
     them, if given), and a cube (file_d, with optional errors file_e and
-    mask file_m), with its spectral axis in velocities of a rest
-    (velocity_rest), if given, and optionally cropped to channels
-    (roi_spec, of the axis in velocities, increasing). velocity is the
-    convention of the velocities of an axis that does not state it,
-    spectral_kind what the values are of an axis whose header gives a
-    type FITS does not define, or none, spectral_unit the unit of a
-    spectral axis whose header gives none or one that is not valid
-    (written in the prepared files), error_kind what the file of the
-    errors holds, mask_kind what the mask marks and unit the unit of the
-    cube, which replaces its BUNIT (see FitsArrays.read). Write the
+    mask file_m), with its spectral axis read as spectral says where its
+    header does not (e.g. in velocities of a rest, written in the
+    prepared files), and optionally cropped to channels (roi_spec, of
+    the axis in velocities, increasing). error_kind is what the file of
+    the errors holds, mask_kind what the mask marks and unit the unit of
+    the cube, which replaces its BUNIT (see FitsArrays.read). Write the
     bins, numbered from 0 in the order of their numbers in the map
     (prep_<bins>.fits), the sum of the valid spectra of the pixels of
     each bin (prep_<cube>.fits: the bins along x, the channels along y),
@@ -690,11 +668,11 @@ def prep_region_spectra(
         The channels to crop to: from and to.
     dtype : dtype
         The data type of the files written.
-    velocity_rest : str, optional
-        The rest of the velocities to convert the spectral axis to.
-    velocity, spectral_kind, spectral_unit : str, optional
-        What the header of the spectral axis does not say: the
-        convention of its velocities, its kind and its unit.
+    spectral : Mapping, optional
+        How the spectral axis is read where its header does not say, as
+        the option spectral of a dataset: its rest (to convert it to
+        velocities), the convention of its velocities, its kind, its
+        unit and the medium of its wavelengths (see SpectralReading).
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
@@ -709,8 +687,7 @@ def prep_region_spectra(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
     cube = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit)
+        unit=unit, spectral=spectral)
     bins_header, index, nbins = _read_bins(file_bins, bins_plane, cube)
     _log.info(f"{nbins} bins")
     fluxes = prep.pixel_fluxes(cube.header, cube.unit, cube.beam, file_d)
@@ -1014,23 +991,29 @@ def _read_arrays(
         error_kind: ErrorKind,
         mask_kind: MaskKind,
         unit: str | None,
-        velocity: str | None = None,
-        velocity_rest: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: Mapping[str, Any] | None = None,
         file_f: DataFile | None = None
 ) -> FitsArrays:
     """
-    Read the files of a task (see FitsArrays.read), with the errors of
-    reading them (and those of a group of them) at the options of the
-    task that fix them (see _TASK_OPTIONS).
+    Read the files of a task (see FitsArrays.read), their spectral axis
+    as the option spectral of the task says, with the errors of reading
+    them (and those of a group of them) at the options of the task that
+    fix them (see _TASK_OPTIONS).
+
+    Raises
+    ------
+    ConfigError
+        If spectral has an option that is not one of SpectralReading.
     """
+    reading = SpectralReading()
+    if spectral is not None:
+        with config_path('spectral'):
+            reading = SpectralReading(**parse_options(
+                spectral, optional=_SPECTRAL_OPTIONS))
     try:
         return FitsArrays.read(
-            file_d, file_e, file_m, convention=velocity, rest=velocity_rest,
-            error_kind=error_kind, mask_kind=mask_kind, unit=unit,
-            spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-            footprint=file_f)
+            file_d, file_e, file_m, spectral=reading, error_kind=error_kind,
+            mask_kind=mask_kind, unit=unit, footprint=file_f)
     except Exception as e:
         for error in (
                 e.exceptions if isinstance(e, ExceptionGroup) else [e]):

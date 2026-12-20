@@ -9,6 +9,8 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 
+from gbkfit.grid import Medium, SpectralKind
+from gbkfit.io import AIPS_CONVENTIONS
 from gbkfit.outputs import IfExists
 from gbkfit.tasks import exit_on_user_errors, log_to_console, run
 
@@ -377,18 +379,34 @@ def _add_prep(
              "shape of the data, or of the sky of a cube; one for all the "
              "maps of moments); cropped and padded as the data")
     # ...
-    parser_prep_rest = argparse.ArgumentParser(add_help=False)
-    parser_prep_rest.add_argument(
-        '--velocity-rest', type=str, metavar='REST',
+    # How the spectral axis is read where its header does not say: the
+    # option spectral of a dataset (see gbkfit.io.SpectralReading)
+    parser_prep_spectral = argparse.ArgumentParser(add_help=False)
+    parser_prep_spectral.add_argument(
+        '--spectral-rest', type=str, metavar='REST',
         help="convert the spectral axis (a linear wavelength or frequency) "
              "to the optical or radio velocities of this rest wavelength or "
              "frequency, e.g. '6562.8 Angstrom' (in air for an AWAV axis)")
-    parser_prep_rest.add_argument(
-        '--velocity', type=str, choices=['radio', 'optical'],
+    parser_prep_spectral.add_argument(
+        '--spectral-convention', type=str, choices=AIPS_CONVENTIONS,
         help="the convention of the velocities of a spectral axis of the "
              "AIPS convention without VELREF (e.g. VELO-HEL), which is "
              "ambiguous: AIPS reads them as optical, MIRIAD writes radio "
              "ones")
+    parser_prep_spectral.add_argument(
+        '--spectral-kind', type=str, choices=list(SpectralKind),
+        help="what the values of a spectral axis are whose type does not "
+             "say: one FITS does not define (e.g. CALIFA's WAVELENGTH) or "
+             "none")
+    parser_prep_spectral.add_argument(
+        '--spectral-unit', type=str, metavar='UNIT',
+        help="the unit of a spectral axis whose header gives none or one "
+             "that is not valid")
+    parser_prep_spectral.add_argument(
+        '--spectral-medium', type=str, choices=list(Medium),
+        help="the medium of the wavelengths of an axis of optical "
+             "velocities and of their rest, if AIRORVAC does not state it "
+             "(vacuum by default)")
 
     parser_prep_roi_spat_1d = argparse.ArgumentParser(add_help=False)
     parser_prep_roi_spat_1d.add_argument(
@@ -476,7 +494,7 @@ def _add_prep(
         parents.common],
         help="brightness on a grid of pixels (an image)")
     parsers_prep.add_parser('slit_spectra', parents=[
-        parser_prep_input_1, parser_prep_footprint, parser_prep_rest,
+        parser_prep_input_1, parser_prep_footprint, parser_prep_spectral,
         parser_prep_roi_spat_1d, parser_prep_roi_spec_1d,
         parser_prep_clip_1, parser_prep_ccl, parser_prep_nanpad,
         parser_prep_dtype, parser_prep_minify, parents.output,
@@ -505,7 +523,7 @@ def _add_prep(
              "its last axis (e.g. 1 of the BINID of MaNGA's DAP)")
     parser_prep_region_spectra = parsers_prep.add_parser(
         'region_spectra', parents=[
-            parser_prep_input_1, parser_prep_rest, parser_prep_roi_spec_1d,
+            parser_prep_input_1, parser_prep_spectral, parser_prep_roi_spec_1d,
             parser_prep_dtype, parents.output, parents.common],
         help="spectra in regions: the sums of the spectra of the bins of a "
              "cube")
@@ -519,7 +537,7 @@ def _add_prep(
              "its last axis")
     parser_prep_pixel_spectra = parsers_prep.add_parser(
         'pixel_spectra', parents=[
-            parser_prep_input_1, parser_prep_footprint, parser_prep_rest,
+            parser_prep_input_1, parser_prep_footprint, parser_prep_spectral,
             parser_prep_roi_spat_2d, parser_prep_roi_spec_1d,
             parser_prep_add_noise,
             parser_prep_clip_1, parser_prep_ccl, parser_prep_nanpad,
@@ -753,9 +771,11 @@ def _run_prep(args: argparse.Namespace) -> None:
     else:
         options = {}
     if task in ('slit_spectra', 'pixel_spectra', 'region_spectra'):
-        options |= dict(
-            roi_spec=args.roi_spec, velocity_rest=args.velocity_rest,
-            velocity=args.velocity)
+        spectral = {
+            name.removeprefix('spectral_'): value
+            for name, value in vars(args).items()
+            if name.startswith('spectral_') and value is not None}
+        options |= dict(roi_spec=args.roi_spec, spectral=spectral)
     if task == 'pixel_spectra':
         options['noise_error'] = args.noise_error
     if task in ('pixel_brightness', 'pixel_spectra'):
