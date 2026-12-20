@@ -7,7 +7,9 @@ projects) and leaves the current ones as they are.
 
 import copy
 import importlib
+import io
 import json
+import re
 import subprocess
 import sys
 
@@ -15,6 +17,7 @@ import pytest
 import ruamel.yaml
 
 from gbkfit import migration, project, setup
+from gbkfit.migration import rules
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.observation import observation_parser
 
@@ -960,6 +963,26 @@ def test_flat_components_keep_their_comments(tmp_path):
     # And the comment of a renamed option, emission -> light, on its
     # options, the component's own of version 27
     assert 'light:' not in text and 'bands: [r] # its light' in text
+
+
+def test_a_key_replaced_by_its_options_keeps_the_comments():
+    # Its own goes to the first of them; theirs, given, go with them
+    yaml = ruamel.yaml.YAML()
+
+    def replaced(text, comments):
+        config = yaml.load(text)
+        old = config['old']
+        rules.replace_key(
+            config, 'old', dict(old), comments=old if comments else None)
+        stream = io.StringIO()
+        yaml.dump(config, stream)
+        # (one space for the many that align comments)
+        return re.sub(' +', ' ', stream.getvalue())
+
+    assert replaced('old: {x: 2, y: 3}  # its own\nb: 4\n', False) \
+        == 'x: 2 # its own\ny: 3\nb: 4\n'
+    assert replaced('old:\n  x: 2  # of x\n  y: 3\nb: 4\n', True) \
+        == 'x: 2 # of x\ny: 3\nb: 4\n'
 
 
 def test_trait_parameters_are_named_after_their_kind():

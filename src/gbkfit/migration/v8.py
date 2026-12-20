@@ -8,13 +8,12 @@ from collections.abc import Mapping, MutableMapping
 from typing import Any
 
 import astropy.cosmology
-from ruamel.yaml.comments import CommentedMap
 
 from gbkfit.config import ConfigError
 from gbkfit.utils.iterutils import listify
 from .rules import (
     EXPRESSIONS, Change, PiecesView, Rule, components, items, rename,
-    renamed_params, replaced)
+    renamed_params, replace_key, replaced)
 
 
 __all__ = [
@@ -27,25 +26,6 @@ __all__ = [
     'TraitParameterNames',
     'VerticalBalance'
 ]
-
-
-def _splice(
-        mapping: MutableMapping[str, Any], key: str,
-        pairs: list[tuple[str, Any]]
-) -> None:
-    """
-    Replace a key of a dictionary in place by the given pairs, at its
-    position (with the comments of the other keys, of YAML).
-    """
-    position = list(mapping).index(key)
-    mapping.pop(key)
-    if isinstance(mapping, CommentedMap):
-        for offset, (name, value) in enumerate(pairs):
-            mapping.insert(position + offset, name, value)
-    else:
-        old = list(mapping.items())
-        mapping.clear()
-        mapping.update(old[:position] + pairs + old[position:])
 
 
 class FlatComponents(Rule):
@@ -92,9 +72,8 @@ class FlatComponents(Rule):
         if not isinstance(density, Mapping):
             return []
         names = dict(ptraits='rptraits', htraits='rhtraits')
-        pairs = [(names.get(key, key), value)
-                 for key, value in density.items()]
-        _splice(component, 'density', pairs)
+        replace_key(component, 'density', {
+            names.get(key, key): value for key, value in density.items()})
         return [Change(
             path, "density: {ptraits, htraits} -> rptraits, rhtraits")]
 
@@ -113,9 +92,9 @@ class FlatComponents(Rule):
         if not isinstance(kinematics, Mapping):
             return []
         kind = kinematics.get('type')
-        pairs = [(key, value) for key, value in kinematics.items()
-                 if key != 'type']
-        _splice(component, 'kinematics', pairs)
+        replace_key(component, 'kinematics', {
+            key: value for key, value in kinematics.items()
+            if key != 'type'})
         changes = [Change(path, (
             f"kinematics: {{type: {kind}, ...}} -> its options on the "
             f"component"))]
@@ -454,8 +433,8 @@ def _added_names(
         missing = [(prefix + name, value) for name, value in values.items()
                    if prefix + name not in properties]
         if keys and missing:
-            _splice(properties, keys[-1],
-                    [(keys[-1], properties[keys[-1]])] + missing)
+            replace_key(properties, keys[-1], dict(
+                [(keys[-1], properties[keys[-1]]), *missing]))
             changes.append(Change(path + ['properties'], (
                 f"{', '.join(name for name, _ in missing)} added, {why}")))
     return changes
@@ -515,16 +494,16 @@ def _halo(mass: MutableMapping[str, Any], path: list) -> list[Change]:
         changes.append(Change(
             path + ['profile'], "parameters -> parameterisation"))
     if 'overdensity' in profile:
-        _splice(mass, 'profile', [
-            ('profile', profile), ('overdensity', profile.pop('overdensity'))])
+        replace_key(mass, 'profile', dict(
+            profile=profile, overdensity=profile.pop('overdensity')))
         changes.append(Change(
             path, "the overdensity of the profile is that of the halo"))
     if isinstance(response, MutableMapping):
         if response.get('type') == 'sidm':
             contraction = response.get('contraction')
-            _splice(mass, 'response', (
-                [] if contraction is None else [('contraction', contraction)])
-                + [('sidm', True)])
+            replace_key(mass, 'response', (
+                {} if contraction is None else dict(contraction=contraction))
+                | dict(sidm=True))
             changes.append(Change(
                 path, "response sidm -> sidm: true (and its contraction)"))
         else:
@@ -544,9 +523,8 @@ def _halo(mass: MutableMapping[str, Any], path: list) -> list[Change]:
             if 'parameterisation' in profile:
                 profile['parameterisation'] = parameterisation
             else:
-                _splice(profile, 'type', [
-                    ('type', profile['type']),
-                    ('parameterisation', parameterisation)])
+                replace_key(profile, 'type', dict(
+                    type=profile['type'], parameterisation=parameterisation))
             changes.append(Change(path, (
                 f"dark_fraction (solve {solve}) -> the parameterisation "
                 f"{parameterisation} of the profile; its bounds are "

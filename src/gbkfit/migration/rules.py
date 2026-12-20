@@ -29,6 +29,7 @@ __all__ = [
     'like',
     'rename',
     'renamed_params',
+    'replace_key',
     'replaced'
 ]
 
@@ -265,6 +266,48 @@ def insert_after(
     pairs.insert(position, (key, value))
     mapping.clear()
     mapping.update(pairs)
+
+
+def replace_key(
+        mapping: MutableMapping[str, Any],
+        key: str,
+        pairs: Mapping[str, Any],
+        comments: Mapping[str, Any] | None = None
+) -> None:
+    """
+    Replace a key of a dictionary in place by the given pairs, at its
+    position. Of YAML, the comment of the key goes to the first pair,
+    and the pairs take their comments in comments (the dictionary they
+    come from), if given.
+
+    Parameters
+    ----------
+    mapping : MutableMapping
+        The dictionary.
+    key : str
+        The key.
+    pairs : Mapping
+        The pairs that replace it, in their order.
+    comments : Mapping, optional
+        The dictionary whose comments of the pairs they take.
+    """
+    position = list(mapping).index(key)
+    mapping.pop(key)
+    if not isinstance(mapping, CommentedMap):
+        entries = list(mapping.items())
+        entries[position:position] = list(pairs.items())
+        mapping.clear()
+        mapping.update(entries)
+        return
+    comment = mapping.ca.items.pop(key, None)
+    for offset, (name, value) in enumerate(pairs.items()):
+        mapping.insert(position + offset, name, value)
+    if comment is not None and pairs:
+        mapping.ca.items[next(iter(pairs))] = comment
+    if isinstance(comments, CommentedMap):
+        for name in pairs:
+            if name in comments.ca.items:
+                mapping.ca.items[name] = comments.ca.items[name]
 
 
 def insert_first(

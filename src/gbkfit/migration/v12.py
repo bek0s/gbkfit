@@ -8,9 +8,7 @@ pixel_spectra, and the options of its observable are its own).
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
-from ruamel.yaml.comments import CommentedMap
-
-from .rules import Change, Rule, items
+from .rules import Change, Rule, items, replace_key
 
 
 __all__ = [
@@ -39,38 +37,13 @@ class ObservableMerged(Rule):
                     or not isinstance(observable, Mapping):
                 continue
             kind = observable.get('type')
-            _splice(observation, 'observable', {
+            replace_key(observation, 'observable', {
                 key: value for key, value in observable.items()
-                if key != 'type'}, observable)
+                if key != 'type'}, comments=observable)
             observation['type'] = kind
             changes.append(Change(
                 path + ['observable'], f"merged: type sky -> {kind}"))
         return changes
-
-
-def _splice(
-        mapping: MutableMapping[str, Any],
-        key: str,
-        values: Mapping[str, Any],
-        source: Mapping[str, Any]
-) -> None:
-    """
-    Replace a key of a dictionary in place with the items of another, at
-    its place, with their comments in the dictionary they come from
-    (source), of YAML.
-    """
-    pairs = list(mapping.items())
-    position = [name for name, _ in pairs].index(key)
-    if not isinstance(mapping, CommentedMap):
-        mapping.clear()
-        mapping.update(
-            pairs[:position] + list(values.items()) + pairs[position + 1:])
-        return
-    del mapping[key]
-    for offset, (name, value) in enumerate(values.items()):
-        mapping.insert(position + offset, name, value)
-        if isinstance(source, CommentedMap) and name in source.ca.items:
-            mapping.ca.items[name] = source.ca.items[name]
 
 
 RULES: tuple[Rule, ...] = (
