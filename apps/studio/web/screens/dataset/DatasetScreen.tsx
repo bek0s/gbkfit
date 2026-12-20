@@ -25,7 +25,7 @@ import { ScreenHead } from '../../shell/ScreenHead';
 import { useUnsaved } from '../editing';
 import { Files } from './Files';
 import { DataProperties } from './Properties';
-import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, usePrepJob, useResolved, type DraftState } from './hooks';
+import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, useKindInfo, usePrepJob, useResolved, type DraftState } from './hooks';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
 import {
   dataFiles,
@@ -42,13 +42,13 @@ import {
   newDraft,
   NO_EDITS,
   NO_SPECTRAL,
-  presentSlots,
   preparedOptions,
   prepRequest,
   savedAgain,
   suggestName,
   type Draft,
   type Kind,
+  type KindInfo,
   type Prepared,
   type Preparation,
   type PrepRequest,
@@ -83,7 +83,7 @@ export function NewDataset({ kind }: { kind: Kind }) {
   // (the name follows the file of the data until the user types one)
   const [name, setName] = useState('');
   const [named, setNamed] = useState(false);
-  const firstFile = presentSlots(kind, editor.state.draft)
+  const firstFile = editor.resolved.slots
     .map((slot) => editor.state.draft.items[slot.key].files.data?.file)
     .find((file) => file !== undefined);
   useEffect(() => {
@@ -146,12 +146,13 @@ export function Dataset({ name }: { name: string }) {
   const piece = usePiece(project === null ? null : path);
   const options = piece.data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
+  const info = useKindInfo(kind);
   const title = useDatasetTitle(options?.type);
   const head = useBlockHead(root, 'datasets', name);
-  const draft = useMemo(() => (kind && options ? draftOfDataset(kind, options, root) : NOTHING), [kind, options, root]);
+  const draft = useMemo(() => (info && options ? draftOfDataset(info, options, root) : NOTHING), [info, options, root]);
   const resolved = useResolved(kind ?? 'cube', draft);
-  const datasetProblems = useDatasetProblems(root, resolved, Boolean(kind && options));
-  const firstData = kind && options ? Object.values(dataFiles(kind, options, root))[0] : undefined;
+  const datasetProblems = useDatasetProblems(root, resolved, Boolean(info && options));
+  const firstData = info && options ? Object.values(dataFiles(info, options, root))[0] : undefined;
   const preparation = usePreparation(firstData ?? null);
   const record = (preparation.data ?? null) as Preparation | null;
   const originals = record ? originalsOf(record) : [];
@@ -159,15 +160,15 @@ export function Dataset({ name }: { name: string }) {
   const [editing, setEditing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
   if (project === null) return null;
-  if (editing && kind && options) {
-    return <EditDataset name={name} kind={kind} saved={options} record={record} initial={editing} onDone={() => setEditing(null)} />;
+  if (editing && info && options) {
+    return <EditDataset name={name} info={info} saved={options} record={record} initial={editing} onDone={() => setEditing(null)} />;
   }
   // (edited from the originals and the edits that made it, if its files
   // were prepared and the originals are there; or else from its files)
   const startEditing = () => {
-    if (!kind || !options) return;
+    if (!info || !options) return;
     const canRedo = record !== null && originals.every((original) => !describeOriginals(original).error);
-    setEditing(canRedo ? draftOfPreparation(kind, options, record, root) : draft);
+    setEditing(canRedo ? draftOfPreparation(info, options, record, root) : draft);
   };
   // (one that cannot be read, or shown, says so in place of the screen, as
   // every screen does)
@@ -178,11 +179,11 @@ export function Dataset({ name }: { name: string }) {
       <ScreenHead up="data" title={head.title} tags={title ? [title] : []}>
         <ProblemCounter />
         {options && <CopyConfig options={options} />}
-        {kind && <Button onClick={startEditing}>Edit</Button>}
+        {info && <Button onClick={startEditing}>Edit</Button>}
         {head.menu}
       </ScreenHead>
       {unread && <p className="error screen-error">{unread}</p>}
-      {kind && options && (
+      {info && options && (
         <SheetLayout
           className="ds-body"
           width={380}
@@ -194,7 +195,7 @@ export function Dataset({ name }: { name: string }) {
           sheet={
             <Dock label="The dataset">
               <DockSection id="ds-made" title="Made from">
-                {preparation.isLoading ? <p className="note">…</p> : <MadeFrom project={root} kind={kind} dataset={options} record={record} />}
+                {preparation.isLoading ? <p className="note">…</p> : <MadeFrom project={root} info={info} dataset={options} record={record} />}
               </DockSection>
               <DockSection id="ds-files" title="Files">
                 <Files project={root} resolved={resolved} />
@@ -222,14 +223,14 @@ export function Dataset({ name }: { name: string }) {
 // and no longer used go
 function EditDataset({
   name,
-  kind,
+  info,
   saved,
   record,
   initial,
   onDone,
 }: {
   name: string;
-  kind: Kind;
+  info: KindInfo;
   saved: Record<string, unknown>;
   record: Preparation | null;
   initial: Draft;
@@ -238,18 +239,18 @@ function EditDataset({
   const { project } = useStudio();
   const root = project ?? '.';
   const path = useBlockPath(root, 'datasets', name);
-  const editor = useEditor(root, kind, initial);
-  const title = useDatasetTitle(KINDS[kind].type);
+  const editor = useEditor(root, info.kind, initial);
+  const title = useDatasetTitle(info.type);
   const update = useUpdateBlock();
   const remove = useDeleteData();
   const client = useQueryClient();
   const commit = useCommit(root, editor, async (options, prepared) => {
-    const content = savedAgain(kind, saved, options, prepared);
+    const content = savedAgain(info, saved, options, prepared);
     await update.mutateAsync({ path, content });
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
     if (record) {
-      const kept = new Set(Object.values(draftOfDataset(kind, content, root).items).flatMap((item) => Object.values(item.files).map((file) => file.file)));
+      const kept = new Set(Object.values(draftOfDataset(info, content, root).items).flatMap((item) => Object.values(item.files).map((file) => file.file)));
       for (const file of preparedFilesOf(record)) if (!kept.has(file)) await remove.mutateAsync(file).catch(() => undefined);
     }
     void client.invalidateQueries({ queryKey: ['preparation'] });
@@ -264,7 +265,7 @@ function EditDataset({
         <ScreenHead up="data" title={name} tags={title ? [title, 'Editing'] : ['Editing']}>
           {commit.phase && <span className="note">{commit.phase}</span>}
           <ProblemCounter />
-          <CopyConfig options={savedAgain(kind, saved, editor.options, false)} />
+          <CopyConfig options={savedAgain(info, saved, editor.options, false)} />
           <Button onClick={onDone}>Cancel</Button>
           <Button kind="primary" disabled={hasErrors(problems) || editor.reading || commit.busy || !dirty} onClick={commit.commit}>
             Save
@@ -307,7 +308,7 @@ function useEditor(project: string, kind: Kind, initial: Draft): Editor {
   const request = !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved, project) : null;
   const preview = usePrepJob(dataKey(state.draft.items));
   const files = preview.job?.state === 'complete' && preview.job.preview ? (preview.job.files as Prepared | null) : null;
-  const prepared = useResolved(kind, files ? draftOfPrepared(kind, state.draft, files) : NOTHING);
+  const prepared = useResolved(kind, files ? draftOfPrepared(resolved, files) : NOTHING);
   const previewStatus: PreviewStatus = preview.running
     ? 'running'
     : preview.error
@@ -405,7 +406,7 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
       onChange={setShowing}
     />
   );
-  const keys = presentSlots(kind, draft).map((slot) => slot.key);
+  const keys = resolved.slots.map((slot) => slot.key);
   const cropToSelection =
     selection.region === null && selection.band === null
       ? undefined
@@ -482,7 +483,7 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
 // The foot of Prepare: what the edits do to the files, and their preview
 function PreviewBar({ editor, onShow }: { editor: Editor; onShow: () => void }) {
   const { request, previewStatus, preview } = editor;
-  const keys = presentSlots(editor.kind, editor.state.draft).map((slot) => slot.key);
+  const keys = editor.resolved.slots.map((slot) => slot.key);
   if (!hasEdits(editor.state.draft.edits, keys)) return null;
   const status: Record<PreviewStatus, string> = {
     none: '',
@@ -515,8 +516,8 @@ function PreviewBar({ editor, onShow }: { editor: Editor; onShow: () => void }) 
 }
 
 // The data of the first item of a draft, once described
-function firstArray({ kind, draft, arrays }: Resolved) {
-  return presentSlots(kind, draft)
+function firstArray({ slots, arrays }: Resolved) {
+  return slots
     .map((slot) => arrays[slot.key]?.found.data)
     .find((data) => data !== undefined);
 }

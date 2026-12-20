@@ -33,6 +33,7 @@ import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { draftOfDataset, kindOfType } from '../dataset/model';
+import { useKindInfo } from '../dataset/hooks';
 import { objectAt, textAt } from './model';
 import { SheetLayout } from '../../components/ui/sheet';
 
@@ -442,8 +443,8 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const dataset = datasetPiece.data as Options | undefined;
   // (the file of its data, of its first item, as the dataset screen has it;
   // a path of the workspace)
-  const kind = kindOfType(dataset?.type);
-  const data = kind && dataset ? Object.values(draftOfDataset(kind, dataset, project).items)[0]?.files.data : undefined;
+  const datasetKind = useKindInfo(kindOfType(dataset?.type));
+  const data = datasetKind && dataset ? Object.values(draftOfDataset(datasetKind, dataset, project).items)[0]?.files.data : undefined;
   // (its spectral axis as the dataset reads it, of its option spectral)
   const axis = objectAt(dataset ?? {}, 'spectral');
   const given = textAt(axis, 'rest');

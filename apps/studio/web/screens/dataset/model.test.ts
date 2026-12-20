@@ -10,10 +10,12 @@ import {
   draftOfPreparation,
   EMPTY_ITEM,
   headerProblems,
+  kindInfo,
   NO_EDITS,
   NO_FOOTPRINT,
   NO_SPECTRAL,
   preparedOptions,
+  presentSlots,
   prepRequest,
   problemsOf,
   savedAgain,
@@ -27,6 +29,21 @@ function array(index: number, name: string, shape: number[], axes = ['RA---TAN',
   return { index, name, shape, axes: axes.slice(0, shape.length), axis_units: axes.slice(0, shape.length).map(() => ''), unit: 'Jy/beam', step: null, beam: null, rms: null, ambiguous_velocity: false, problems: [] };
 }
 
+// (the library's schema of datasets, in short: one of moments, of three
+// maps and an option of its grid)
+const DATA_FILES = { anyOf: [{ type: 'object', properties: { data: {}, unit: {} }, required: ['data'] }, { type: 'null' }] };
+const DEFS = {
+  dataset: {
+    oneOf: [
+      {
+        type: 'object',
+        properties: { type: { const: 'pixel_moments' }, moment0: { ...DATA_FILES, title: 'Moment 0' }, moment1: { ...DATA_FILES, title: 'Moment 1' }, h3: { ...DATA_FILES, title: 'Gauss-Hermite h3' }, rota: { type: 'number' } },
+      },
+    ],
+  },
+};
+const KIND = { cube: kindInfo('cube', DEFS), image: kindInfo('image', DEFS), moments: kindInfo('moments', DEFS) };
+
 // (stale: the files described for other inputs, being read again)
 function resolve(kind: Kind, draft: Draft, files: Record<string, ArrayInfo[]>, stale: string[] = []): Resolved {
   const describe = (path: string) => ({ arrays: files[path], current: !stale.includes(path) });
@@ -34,12 +51,23 @@ function resolve(kind: Kind, draft: Draft, files: Record<string, ArrayInfo[]>, s
   const reading = { spectral: {}, dataUnit: null };
   return {
     kind,
+    slots: presentSlots(KIND[kind], draft),
     draft,
     arrays: Object.fromEntries(Object.entries(draft.items).map(([key, item]) => [key, arraysOf(item, describe, ndim)])),
     footprint: NO_FOOTPRINT,
     reading,
   };
 }
+
+describe('the maps of a dataset of moments', () => {
+  it('are the data items of the library\'s type, in its order, with its titles', () => {
+    expect(KIND.moments.slots).toEqual([
+      { key: 'moment0', title: 'Moment 0', quantity: 'Intensity', short: '0', colours: 'sequential' },
+      { key: 'moment1', title: 'Moment 1', quantity: 'Velocity', short: '1', colours: 'median' },
+      { key: 'h3', title: 'Gauss-Hermite h3', quantity: undefined, short: 'h3', colours: 'zero' },
+    ]);
+  });
+});
 
 describe('a draft prepared and edited again', () => {
   it('gives back the files and the edits of a cube', () => {
@@ -54,7 +82,7 @@ describe('a draft prepared and edited again', () => {
     expect(request.options).toMatchObject({ roi_spat: [2, 31, 0, 30], roi_spec: [5, 15], clip_min: 0.001, error_kind: 'variance', spectral: { convention: 'radio', medium: 'air' } });
     const prepared = { file_d: 'p/data/prep_cube.fits', file_e: 'p/data/prep_cube_error.fits' };
     const dataset = preparedOptions(resolve('cube', draft, files), prepared, 'p');
-    const again = draftOfPreparation('cube', dataset, { ...request, files: prepared, time: '' }, 'p');
+    const again = draftOfPreparation(KIND.cube, dataset, { ...request, files: prepared, time: '' }, 'p');
     expect(again.items.cube.files).toEqual({ data: { file: 'p/data/cube.fits', array: 'PRIMARY' }, error: { file: 'p/data/cube.fits', array: 'STAT' } });
     expect(again.items.cube.errorKind).toBe('variance');
     expect(again.spectral).toEqual(draft.spectral);
@@ -75,7 +103,7 @@ describe('a draft prepared and edited again', () => {
     const prepared = { file_d: ['data/prep_m0.fits', 'data/prep_m1.fits'] };
     const dataset = preparedOptions(resolve('moments', draft, files), prepared, '.');
     expect(dataset).toEqual({ type: 'pixel_moments', moment0: { data: 'data/prep_m0.fits' }, moment1: { data: 'data/prep_m1.fits' } });
-    const again = draftOfPreparation('moments', dataset, { ...request, files: prepared, time: '' }, '.');
+    const again = draftOfPreparation(KIND.moments, dataset, { ...request, files: prepared, time: '' }, '.');
     expect(again.items.moment1.files.data?.file).toBe('data/m1.fits');
     expect(again.edits.values.moment1.above).toBe('300');
   });
@@ -143,14 +171,14 @@ describe('a dataset saved again', () => {
   it('keeps the options saved that its draft does not hold', () => {
     const saved = { type: 'pixel_spectra', data: 'a.fits', mask: 'm.fits', beam: { bmaj: 3 }, rpix: [1, 2], spectral: { rest: '1 GHz', frame: 'lsrk', rpix: 4 } };
     const options = { type: 'pixel_spectra', data: 'b.fits', spectral: { convention: 'radio' } };
-    expect(savedAgain('cube', saved, options, false)).toEqual({ ...options, beam: { bmaj: 3 }, rpix: [1, 2], spectral: { convention: 'radio', frame: 'lsrk', rpix: 4 } });
+    expect(savedAgain(KIND.cube, saved, options, false)).toEqual({ ...options, beam: { bmaj: 3 }, rpix: [1, 2], spectral: { convention: 'radio', frame: 'lsrk', rpix: 4 } });
     // (of files that prep made, not the reference pixels, which a crop moves)
-    expect(savedAgain('cube', saved, options, true)).toEqual({ ...options, beam: { bmaj: 3 }, spectral: { convention: 'radio', frame: 'lsrk' } });
+    expect(savedAgain(KIND.cube, saved, options, true)).toEqual({ ...options, beam: { bmaj: 3 }, spectral: { convention: 'radio', frame: 'lsrk' } });
   });
 
   it('keeps the options of each moment map saved', () => {
     const saved = { type: 'pixel_moments', moment0: { data: 'a.fits', beam: { bmaj: 3 } }, moment1: { data: 'v.fits' }, rota: 10 };
     const options = { type: 'pixel_moments', moment0: { data: 'b.fits' } };
-    expect(savedAgain('moments', saved, options, false)).toEqual({ type: 'pixel_moments', moment0: { data: 'b.fits', beam: { bmaj: 3 } }, rota: 10 });
+    expect(savedAgain(KIND.moments, saved, options, false)).toEqual({ type: 'pixel_moments', moment0: { data: 'b.fits', beam: { bmaj: 3 } }, rota: 10 });
   });
 });

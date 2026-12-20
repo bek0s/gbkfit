@@ -19,9 +19,9 @@ import {
   keptValues,
   KINDS,
   NO_ARRAYS,
-  presentSlots,
   rangeOf,
   ROLES,
+  slotName,
   type Arrays,
   type Edits,
   type Item,
@@ -48,9 +48,8 @@ export function DatasetViewer({
   // What the head of the view has at its right (e.g. original or prepared)
   actions?: ReactNode;
 }) {
-  const { kind, draft, arrays } = resolved;
+  const { kind, slots, draft, arrays } = resolved;
   const info = KINDS[kind];
-  const slots = presentSlots(kind, draft);
   const shown = slots.filter((slot) => {
     const data = arrays[slot.key]?.found.data;
     return data !== undefined && kept(data).length === info.ndim;
@@ -64,7 +63,7 @@ export function DatasetViewer({
   const sources: HeaderSource[] = slots.flatMap((slot) => {
     const data = arrays[slot.key]?.found.data;
     const file = draft.items[slot.key].files.data?.file;
-    return data && file ? [{ key: slot.key, title: slot.title, path: file, hdu: data.index }] : [];
+    return data && file ? [{ key: slot.key, title: slotName(slot), path: file, hdu: data.index }] : [];
   });
   const actions = (
     <>
@@ -108,7 +107,7 @@ export function DatasetViewer({
   }
   const maps: MapItem[] = fitting.map((slot) => ({
     key: slot.key,
-    title: slot.title,
+    title: slotName(slot),
     colours: slot.colours,
     layers: layersOf(draft.items[slot.key], arrays[slot.key]),
   }));
@@ -168,9 +167,8 @@ function useSame<T>(items: T[]): T[] {
 
 // What the view shows without data to look at
 function Empty({ resolved }: { resolved: Resolved }) {
-  const { kind, draft, arrays } = resolved;
+  const { kind, slots, draft, arrays } = resolved;
   const info = KINDS[kind];
-  const slots = presentSlots(kind, draft);
   const chosen = slots.find((slot) => draft.items[slot.key].files.data !== undefined);
   let title = `No ${info.noun}`;
   let text = '';

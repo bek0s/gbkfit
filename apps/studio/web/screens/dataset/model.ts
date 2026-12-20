@@ -11,6 +11,7 @@
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
 import { arrayRef, kept, sameShape } from '../../components/arrays';
+import { memberOf, optionTitle, propertiesOf, requiredOf, resolve, type Defs, type Schema } from '../../components/schema';
 import type { Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
@@ -39,11 +40,13 @@ export const MASK_KINDS: { kind: MaskKind; text: string; fact: string }[] = [
 ];
 
 // A place for an item in a dataset of a kind: its key in the options of
-// the dataset (moment maps) or in the draft, how the page names it, and
-// how the colours of its map run
+// the dataset (moment maps) or in the draft, its title (of a moment map,
+// the library's), the quantity the page names a moment map by if it has
+// one, a short name for its badge, and how the colours of its map run
 export interface Slot {
   key: string;
   title: string;
+  quantity?: string;
   short: string;
   colours: Colours;
 }
@@ -51,7 +54,7 @@ export interface Slot {
 // The tasks of prep of the files of each kind (see gbkfit.tasks.prep)
 export type PrepTask = 'prep_pixel_spectra' | 'prep_pixel_moments' | 'prep_pixel_brightness';
 
-export interface KindInfo {
+export interface KindFacts {
   kind: Kind;
   // The type of the dataset in GBKFIT, and the task of prep of its files
   type: string;
@@ -61,49 +64,57 @@ export interface KindInfo {
   // axes
   noun: string;
   ndim: 2 | 3;
-  slots: Slot[];
   // The items a new dataset starts with
   first: string[];
 }
 
-const MOMENT_SLOTS: Slot[] = [
-  { key: 'moment0', title: 'Intensity', short: '0', colours: 'sequential' },
-  { key: 'moment1', title: 'Velocity', short: '1', colours: 'median' },
-  { key: 'moment2', title: 'Dispersion', short: '2', colours: 'sequential' },
-  ...[3, 4, 5, 6, 7].map((n): Slot => ({ key: `moment${n}`, title: `Moment ${n}`, short: String(n), colours: 'zero' })),
-  { key: 'h3', title: 'Gauss-Hermite h3', short: 'h3', colours: 'zero' },
-  { key: 'h4', title: 'Gauss-Hermite h4', short: 'h4', colours: 'zero' },
-];
+// A kind with the slots of its items, in their order (see kindInfo)
+export interface KindInfo extends KindFacts {
+  slots: Slot[];
+}
 
-export const KINDS: Record<Kind, KindInfo> = {
-  cube: {
-    kind: 'cube',
-    type: 'pixel_spectra',
-    task: 'prep_pixel_spectra',
-    noun: 'cube',
-    ndim: 3,
-    slots: [{ key: 'cube', title: 'Cube', short: 'C', colours: 'sequential' }],
-    first: ['cube'],
-  },
-  image: {
-    kind: 'image',
-    type: 'pixel_brightness',
-    task: 'prep_pixel_brightness',
-    noun: 'flux map',
-    ndim: 2,
-    slots: [{ key: 'image', title: 'Flux', short: 'F', colours: 'sequential' }],
-    first: ['image'],
-  },
-  moments: {
-    kind: 'moments',
-    type: 'pixel_moments',
-    task: 'prep_pixel_moments',
-    noun: 'maps',
-    ndim: 2,
-    slots: MOMENT_SLOTS,
-    first: ['moment0', 'moment1', 'moment2'],
-  },
+export const KINDS: Record<Kind, KindFacts> = {
+  cube: { kind: 'cube', type: 'pixel_spectra', task: 'prep_pixel_spectra', noun: 'cube', ndim: 3, first: ['cube'] },
+  image: { kind: 'image', type: 'pixel_brightness', task: 'prep_pixel_brightness', noun: 'flux map', ndim: 2, first: ['image'] },
+  moments: { kind: 'moments', type: 'pixel_moments', task: 'prep_pixel_moments', noun: 'maps', ndim: 2, first: ['moment0', 'moment1', 'moment2'] },
 };
+
+// The slot of the one item of a cube or a flux map
+const ONE_ITEM: Record<Exclude<Kind, 'moments'>, Slot> = {
+  cube: { key: 'cube', title: 'Cube', short: 'C', colours: 'sequential' },
+  image: { key: 'image', title: 'Flux', short: 'F', colours: 'sequential' },
+};
+
+// The quantities of the first moment maps, and how the colours of their
+// maps run (those of the others, around zero)
+const MOMENT_QUANTITIES: Record<string, { quantity: string; colours: Colours }> = {
+  moment0: { quantity: 'Intensity', colours: 'sequential' },
+  moment1: { quantity: 'Velocity', colours: 'median' },
+  moment2: { quantity: 'Dispersion', colours: 'sequential' },
+};
+
+// A kind with the slots of its items. Those of moment maps are the data
+// items of the library's dataset of moments (see dataItemsOf), in its
+// order and with its titles; the badge of each is the last word of its
+// title (Moment 3: 3, Gauss-Hermite h3: h3).
+export function kindInfo(kind: Kind, defs: Defs): KindInfo {
+  if (kind !== 'moments') return { ...KINDS[kind], slots: [ONE_ITEM[kind]] };
+  const slots = dataItemsOf(memberOf(defs, 'dataset', KINDS.moments.type), defs).map(([key, node]): Slot => {
+    const title = optionTitle(node, key);
+    const named = MOMENT_QUANTITIES[key];
+    return { key, title, quantity: named?.quantity, short: title.split(' ').pop()!, colours: named?.colours ?? 'zero' };
+  });
+  return { ...KINDS.moments, slots };
+}
+
+// The options of a type of dataset (its schema) that each hold a data
+// item, in its order: those whose value is the record of the files of one
+// (the library's DataFiles: its data, their errors, mask...), e.g. the
+// maps of a dataset of moments
+function dataItemsOf(type: Schema | undefined, defs: Defs): [string, Schema][] {
+  const forms = (node: Schema) => ((node.anyOf as Schema[] | undefined) ?? [node]).map((form) => resolve(form, defs));
+  return Object.entries(propertiesOf(type)).filter(([, node]) => forms(node).some((form) => requiredOf(form).includes('data')));
+}
 
 export function kindOfType(type: unknown): Kind | undefined {
   return (Object.keys(KINDS) as Kind[]).find((kind) => KINDS[kind].type === type);
@@ -114,9 +125,14 @@ export function isKind(key: string): key is Kind {
 }
 
 // The title of a slot in a sentence or a heading ("Moment 1 · Velocity")
-export function slotTitle(slot: Slot, kind: Kind): string {
-  if (kind !== 'moments' || slot.short.startsWith('h') || slot.title.startsWith('Moment')) return slot.title;
-  return `Moment ${slot.short} · ${slot.title}`;
+export function slotTitle(slot: Slot): string {
+  return slot.quantity ? `${slot.title} · ${slot.quantity}` : slot.title;
+}
+
+// The name of a slot among those of its dataset: its quantity, or else
+// its title ("Velocity", "Moment 3")
+export function slotName(slot: Slot): string {
+  return slot.quantity ?? slot.title;
 }
 
 // ---------------------------------------------------------------------------
@@ -249,8 +265,8 @@ export function newDraft(kind: Kind): Draft {
 }
 
 // The slots of the items a draft has, in their order
-export function presentSlots(kind: Kind, draft: Draft): Slot[] {
-  return KINDS[kind].slots.filter((slot) => draft.items[slot.key] !== undefined);
+export function presentSlots(info: KindInfo, draft: Draft): Slot[] {
+  return info.slots.filter((slot) => draft.items[slot.key] !== undefined);
 }
 
 // ---------------------------------------------------------------------------
@@ -494,10 +510,12 @@ export function hasEdits(edits: Edits, keys: string[]): boolean {
 // ---------------------------------------------------------------------------
 // What a draft needs
 
-// A draft as the server describes its files: its kind, the draft, and
-// the arrays of each item (by key)
+// A draft as the server describes its files: its kind, the slots of its
+// items (none until the library's schema is read, see useResolved), the
+// draft, and the arrays of each item (by key)
 export interface Resolved {
   kind: Kind;
+  slots: Slot[];
   draft: Draft;
   arrays: Record<string, Arrays>;
   footprint: Footprint;
@@ -520,7 +538,7 @@ export function problemsOf(resolved: Resolved): Problem[] {
     for (const problem of found) problems.push({ severity: problem.severity, path: [key, ...problem.path], message: problem.message });
   }
   const first = firstData(resolved);
-  if (first) problems.push(...editProblems(resolved.kind, resolved.draft, resolved.arrays, first));
+  if (first) problems.push(...editProblems(resolved, first));
   return problems;
 }
 
@@ -532,11 +550,11 @@ export function pagePath(kind: Kind, path: Problem['path']): Problem['path'] {
 }
 
 // Whether a draft waits for the header of a file it names
-export function isReading({ kind, draft, arrays, footprint }: Resolved): boolean {
+export function isReading({ slots, draft, arrays, footprint }: Resolved): boolean {
   const footprintPending = draft.footprint !== undefined && !footprint.error && (footprint.found === undefined || !footprint.current);
   return (
     footprintPending ||
-    presentSlots(kind, draft).some((slot) => {
+    slots.some((slot) => {
       const of = arrays[slot.key] ?? NO_ARRAYS;
       return draft.items[slot.key].files.data !== undefined && !of.errors.data && (of.found.data === undefined || !of.current);
     })
@@ -553,15 +571,14 @@ function footprintProblems({ draft, footprint }: Resolved): Problem[] {
 // once every description is of what is given (one read again for a line
 // just typed is of the line before)
 export function headerProblems(resolved: Resolved): Record<string, ArrayProblem[]> {
-  const { kind, draft, arrays } = resolved;
-  const slots = presentSlots(kind, draft);
+  const { slots, arrays } = resolved;
   if (slots.some((slot) => !(arrays[slot.key] ?? NO_ARRAYS).current)) return {};
   return Object.fromEntries(slots.map((slot) => [slot.key, arrays[slot.key]?.found.data?.problems ?? []]));
 }
 
 // (the data of the first item with data of the number of axes of the kind)
-function firstData({ kind, draft, arrays }: Resolved): ArrayInfo | undefined {
-  return presentSlots(kind, draft)
+function firstData({ kind, slots, arrays }: Resolved): ArrayInfo | undefined {
+  return slots
     .map((slot) => arrays[slot.key]?.found.data)
     .find((data) => data !== undefined && kept(data).length === KINDS[kind].ndim);
 }
@@ -570,8 +587,7 @@ const error = (path: Problem['path'], message: string): Problem => ({ severity: 
 
 // What the user is still to give of the files of a draft
 function inputProblems(resolved: Resolved): Problem[] {
-  const { kind, draft, arrays } = resolved;
-  const slots = presentSlots(kind, draft);
+  const { slots, draft, arrays } = resolved;
   const problems: Problem[] = [];
   if (slots.length === 0) problems.push(error(['files'], 'no map'));
   for (const slot of slots) {
@@ -595,9 +611,9 @@ function inputProblems(resolved: Resolved): Problem[] {
   return problems;
 }
 
-function editProblems(kind: Kind, draft: Draft, arrays: Record<string, Arrays>, data: ArrayInfo): Problem[] {
+function editProblems({ kind, slots, draft, arrays }: Resolved, data: ArrayInfo): Problem[] {
   const { edits } = draft;
-  const keys = presentSlots(kind, draft).map((slot) => slot.key);
+  const keys = slots.map((slot) => slot.key);
   const typed = [
     ...edits.x,
     ...edits.y,
@@ -701,10 +717,10 @@ function footprintOption({ draft, footprint }: Resolved, project: string): Recor
 
 // The options of the dataset of a draft as its files are (no prep)
 export function datasetOptions(resolved: Resolved, project: string): Record<string, unknown> {
-  const { kind, draft, arrays } = resolved;
+  const { kind, slots, draft, arrays } = resolved;
   const options: Record<string, unknown> = { type: KINDS[kind].type };
   if (kind === 'moments') {
-    for (const slot of presentSlots(kind, draft)) options[slot.key] = itemOptions(draft.items[slot.key], arrays[slot.key] ?? NO_ARRAYS, project);
+    for (const slot of slots) options[slot.key] = itemOptions(draft.items[slot.key], arrays[slot.key] ?? NO_ARRAYS, project);
     return { ...options, ...footprintOption(resolved, project) };
   }
   const key = KINDS[kind].first[0];
@@ -732,10 +748,10 @@ function without(options: unknown, keys: string[]): Record<string, unknown> {
 // and those saved that it does not hold (e.g. a beam, or world coordinates
 // given in place of those of a header), but for reference pixels given if
 // prep made its files (a crop moves them)
-export function savedAgain(kind: Kind, saved: Record<string, unknown>, options: Record<string, unknown>, prepared: boolean): Record<string, unknown> {
+export function savedAgain(info: KindInfo, saved: Record<string, unknown>, options: Record<string, unknown>, prepared: boolean): Record<string, unknown> {
   const pixels = prepared ? ['rpix'] : [];
-  if (kind === 'moments') {
-    const slots = KINDS.moments.slots.map((slot) => slot.key);
+  if (info.kind === 'moments') {
+    const slots = info.slots.map((slot) => slot.key);
     const merged = { ...options, ...without(saved, ['type', 'footprint', ...slots, ...pixels]) };
     for (const key of slots) if (options[key] !== undefined) merged[key] = { ...(options[key] as object), ...without(saved[key], ITEM_OPTIONS) };
     return merged;
@@ -748,8 +764,8 @@ export function savedAgain(kind: Kind, saved: Record<string, unknown>, options: 
 
 // Whether the draft needs prep to be a dataset: only its edits do (a cube
 // of wavelengths becomes velocities by the rest of its dataset)
-export function needsPrep({ kind, draft }: Resolved): boolean {
-  return hasEdits(draft.edits, presentSlots(kind, draft).map((slot) => slot.key));
+export function needsPrep({ slots, draft }: Resolved): boolean {
+  return hasEdits(draft.edits, slots.map((slot) => slot.key));
 }
 
 export interface PrepRequest {
@@ -759,9 +775,8 @@ export interface PrepRequest {
 
 // The job of prep of a draft (its edits), writing into the folder data of
 // the project. The draft has no error (see problemsOf).
-export function prepRequest({ kind, draft, arrays, footprint }: Resolved, project: string): PrepRequest {
+export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved, project: string): PrepRequest {
   const { edits } = draft;
-  const slots = presentSlots(kind, draft);
   const first = arrays[slots[0].key]?.found.data;
   const shape = first ? kept(first) : [0, 0, 0];
   const region = cropRegion(edits, shape);
@@ -840,9 +855,8 @@ export type Prepared = Record<string, string | (string | null)[]>;
 // The options of a dataset of the files that prep wrote: their errors are
 // standard deviations (or the one value of the item stays); a prepared
 // cube has velocities in its header
-export function preparedOptions({ kind, draft }: Resolved, prepared: Prepared, project: string): Record<string, unknown> {
+export function preparedOptions({ kind, slots, draft }: Resolved, prepared: Prepared, project: string): Record<string, unknown> {
   const options: Record<string, unknown> = { type: KINDS[kind].type };
-  const slots = presentSlots(kind, draft);
   slots.forEach((slot, i) => {
     const of = (key: string) => {
       const value = prepared[key];
@@ -901,14 +915,14 @@ function itemOfOptions(options: Record<string, unknown>, project: string): Item 
 }
 
 // The draft of a dataset of the project as it is (its files, no edits)
-export function draftOfDataset(kind: Kind, options: Record<string, unknown>, project: string): Draft {
+export function draftOfDataset(info: KindInfo, options: Record<string, unknown>, project: string): Draft {
   const items: Record<string, Item> = {};
-  if (kind === 'moments') {
-    for (const slot of KINDS.moments.slots) {
+  if (info.kind === 'moments') {
+    for (const slot of info.slots) {
       const item = options[slot.key];
       if (item !== null && typeof item === 'object') items[slot.key] = itemOfOptions(item as Record<string, unknown>, project);
     }
-  } else items[KINDS[kind].first[0]] = itemOfOptions(options, project);
+  } else items[info.first[0]] = itemOfOptions(options, project);
   return {
     items,
     spectral: spectralOfOptions(options.spectral),
@@ -928,8 +942,8 @@ export interface Preparation {
 
 // The prepared data file of each item of a dataset (paths of the
 // workspace), by key
-export function dataFiles(kind: Kind, options: Record<string, unknown>, project: string): Record<string, string> {
-  const draft = draftOfDataset(kind, options, project);
+export function dataFiles(info: KindInfo, options: Record<string, unknown>, project: string): Record<string, string> {
+  const draft = draftOfDataset(info, options, project);
   return Object.fromEntries(
     Object.entries(draft.items).flatMap(([key, item]) => (item.files.data ? [[key, item.files.data.file]] : [])),
   );
@@ -938,15 +952,15 @@ export function dataFiles(kind: Kind, options: Record<string, unknown>, project:
 // The draft of a dataset of prepared files, from the record of their
 // preparation: the original files, and the edits that made them. The
 // dataset gives the items (of moment maps, which map each file is).
-export function draftOfPreparation(kind: Kind, dataset: Record<string, unknown>, record: Preparation, project: string): Draft {
+export function draftOfPreparation(info: KindInfo, dataset: Record<string, unknown>, record: Preparation, project: string): Draft {
   const { options } = record;
-  const files = dataFiles(kind, dataset, project);
+  const files = dataFiles(info, dataset, project);
   const prepared = record.files.file_d;
   // (the index of each item in the lists of prep)
   const index = (key: string) => (Array.isArray(prepared) ? prepared.indexOf(files[key]) : 0);
-  const at = (value: unknown, i: number) => (Array.isArray(value) && kind === 'moments' ? value[i] : value);
+  const at = (value: unknown, i: number) => (Array.isArray(value) && info.kind === 'moments' ? value[i] : value);
   const base = (path: string) => path;
-  const saved = draftOfDataset(kind, dataset, project);
+  const saved = draftOfDataset(info, dataset, project);
   const items: Record<string, Item> = {};
   const values: Record<string, ValueEdits> = {};
   for (const key of Object.keys(files)) {
@@ -1000,7 +1014,7 @@ export function draftOfPreparation(kind: Kind, dataset: Record<string, unknown>,
 
 // The edits of a draft in words, one line each (for the record of how a
 // dataset was made)
-export function editsInWords(kind: Kind, draft: Draft, kinds: AxisChoice[]): string[] {
+export function editsInWords(info: KindInfo, draft: Draft, kinds: AxisChoice[]): string[] {
   const { edits } = draft;
   const lines: string[] = [];
   const range = (r: Range) => `${r[0] || '0'}–${r[1] || 'end'}`;
@@ -1012,9 +1026,9 @@ export function editsInWords(kind: Kind, draft: Draft, kinds: AxisChoice[]): str
   if (crops.length) lines.push(`Cropped to ${crops.join(', ')}`);
   if (edits.noise) lines.push('Errors from the noise of each channel');
   if (edits.added.trim()) lines.push(`Added Gaussian noise of ${edits.added.trim()}${edits.seed.trim() ? ` (seed ${edits.seed.trim()})` : ''}, its errors`);
-  for (const slot of presentSlots(kind, draft)) {
+  for (const slot of presentSlots(info, draft)) {
     const own = edits.values[slot.key] ?? NO_VALUE_EDITS;
-    const of = kind === 'moments' ? ` of ${slot.title.toLowerCase()}` : '';
+    const of = info.kind === 'moments' ? ` of ${slotName(slot).toLowerCase()}` : '';
     if (own.below || own.above) lines.push(`Kept the values${of} from ${own.below || '−∞'} to ${own.above || '∞'}`);
     if (own.sigma) lines.push(`Left out the values${of} beyond ${own.sigma}σ`);
   }
@@ -1036,11 +1050,12 @@ export function editsInWords(kind: Kind, draft: Draft, kinds: AxisChoice[]): str
   return lines;
 }
 
-// The draft of the files that prep wrote for a draft (of its items, in
-// their order): their headers state velocities, and they have no edits
-export function draftOfPrepared(kind: Kind, draft: Draft, prepared: Prepared): Draft {
+// The draft of the files that prep wrote for a draft resolved (of its
+// items, in their order): their headers state velocities, and they have
+// no edits
+export function draftOfPrepared({ slots, draft }: Resolved, prepared: Prepared): Draft {
   const items: Record<string, Item> = {};
-  presentSlots(kind, draft).forEach((slot, i) => {
+  slots.forEach((slot, i) => {
     const of = (key: string) => {
       const value = prepared[key];
       return (Array.isArray(value) ? value[i] : value) ?? null;

@@ -7,17 +7,17 @@ import { useState } from 'react';
 import { useDeleteData, useDescriptions } from '../../api/queries';
 import { whenInFull } from '../../components/format';
 import { Button } from '../../components/ui/basics';
-import { draftOfPreparation, editsInWords, inProject, type Kind, type Preparation } from './model';
+import { draftOfPreparation, editsInWords, inProject, type KindInfo, type Preparation } from './model';
 import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({
   project,
-  kind,
+  info,
   dataset,
   record,
 }: {
   project: string;
-  kind: Kind;
+  info: KindInfo;
   dataset: Record<string, unknown>;
   // How its files were prepared (null: they were not)
   record: Preparation | null;
@@ -30,7 +30,7 @@ export function MadeFrom({
   // (no record of a preparation: its files as they are; nothing is read
   // from their names)
   if (record === null) return <p className="ds-text">Original files</p>;
-  const lines = editsInWords(kind, draftOfPreparation(kind, dataset, record, project), kinds);
+  const lines = editsInWords(info, draftOfPreparation(info, dataset, record, project), kinds);
   const present = originals.filter((path) => !describe(path).error);
   const deleteAll = async () => {
     for (const path of present) await remove.mutateAsync(path).catch(() => undefined);
