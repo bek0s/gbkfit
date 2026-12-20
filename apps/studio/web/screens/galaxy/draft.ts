@@ -14,7 +14,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import { hasError } from '../../components/Problems';
-import { isObject, type Defs } from '../../components/SchemaForm';
+import { isObject, type Defs } from '../../components/schema';
 import { getAt, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from './params';
 

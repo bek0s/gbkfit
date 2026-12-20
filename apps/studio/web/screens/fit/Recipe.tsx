@@ -20,7 +20,7 @@ import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type 
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { unitText } from '../../components/units';
-import { isObject, type Defs } from '../../components/SchemaForm';
+import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Choice, Choices } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -29,7 +29,6 @@ import { Row } from '../../components/ui/rows';
 import { useRemembered } from '../../shell/remember';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
-import { memberOf, propertiesOf, retyped, titled, typesOf } from '../galaxy/schema';
 import { OptionRows, type RowsContext } from '../observation/OptionRows';
 import { countsOf, FitParams, settingOfParam } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
@@ -531,7 +530,7 @@ function LikelihoodRows({ project, setup, draft, defs }: { project: string; setu
             <OptionRows
               ctx={{ defs, project, blocks, openBlock: (folder, name) => go({ kind: 'block', folder, name }) }}
               node={member}
-              keys={Object.keys(propertiesOf(member, defs).properties).filter((key) => key !== 'type')}
+              keys={Object.keys(propertiesOf(member)).filter((key) => key !== 'type')}
               value={own ?? { type }}
               path={['likelihoods']}
               onChange={set}

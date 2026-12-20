@@ -11,7 +11,7 @@
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useBlockPath, usePiece, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
-import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../../components/schema';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';

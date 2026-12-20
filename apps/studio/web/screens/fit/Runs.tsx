@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { useFileText, useJobProgress, useJobs, useProject, useRun, useRunProductTexts, useSchema, useStopJob } from '../../api/queries';
 import { duration, significant, when } from '../../components/format';
-import { titleOf, type Defs } from '../../components/SchemaForm';
+import { titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { CompareRunsMenu } from '../compare/CompareRunsMenu';

@@ -14,7 +14,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
-import { asList, isObject, membersOf, propertiesOf, titleOf, typeOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
+import { asList, isObject, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
 import { fmt, significant } from '../../components/format';
 import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
@@ -26,7 +26,6 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
-import { typesOf } from '../galaxy/schema';
 import { formsOf } from '../observation/model';
 import { OptionRows, type RowsContext } from '../observation/OptionRows';
 import { useLensDraft, type LensDraft } from './draft';

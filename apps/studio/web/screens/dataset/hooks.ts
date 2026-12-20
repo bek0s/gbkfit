@@ -4,7 +4,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useDatasetCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
-import { titleOf, type Defs } from '../../components/SchemaForm';
+import { titleOf, type Defs } from '../../components/schema';
 import { problemText, type Problem } from '../../components/Problems';
 import {
   arraysOf,

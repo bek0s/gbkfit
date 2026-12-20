@@ -5,7 +5,7 @@
 import type { LensParamInfo } from '../../api/client';
 import { ParamRow } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
-import { isObject } from '../../components/SchemaForm';
+import { isObject } from '../../components/schema';
 import { naturalSpan } from '../galaxy/params';
 
 // A parameter as the server describes it (see LensInfo): its name in the

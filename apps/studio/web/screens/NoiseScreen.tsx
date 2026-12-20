@@ -9,7 +9,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { usePartDescription } from '../api/queries';
 import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../components/Problems';
-import type { Options } from '../components/SchemaForm';
+import { retyped, titled, typesOf, type Options } from '../components/schema';
 import { Dock, DockSection } from '../components/ui/dock';
 import { ChoiceBox, Row } from '../components/ui/rows';
 import { SheetLayout } from '../components/ui/sheet';
@@ -18,7 +18,6 @@ import { SaveControls, ScreenHead } from '../shell/ScreenHead';
 import { UsedBy } from '../shell/UsedBy';
 import { useStudio } from '../studio';
 import { useEditedBlock } from './editing';
-import { retyped, titled, typesOf } from './galaxy/schema';
 import { OwnRows } from './observation/Instrument';
 import type { RowsContext } from './observation/OptionRows';
 

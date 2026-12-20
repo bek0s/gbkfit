@@ -12,7 +12,7 @@ import type { CatalogueLine } from '../../api/client';
 import { useLineRests, useLineVelocities, useSchema } from '../../api/queries';
 import { keptAxes, keptAxisUnits } from '../../components/arrays';
 import { ProblemField } from '../../components/Problems';
-import { choicesOf, type Defs, type Schema } from '../../components/SchemaForm';
+import { choicesOf, type Defs, type Schema } from '../../components/schema';
 import { Choice, NumberField } from '../../components/ui/inputs';
 import type { Velocity } from '../../api/queries';
 import { catalogueLineOf, catalogueRests, LINE_UNITS, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';

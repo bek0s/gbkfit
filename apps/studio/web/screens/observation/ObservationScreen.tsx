@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { blockPath, useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { isObject, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
+import { isObject, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/schema';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';

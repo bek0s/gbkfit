@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { components } from '../api/schema';
 import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
-import { isObject, titleOf, type Defs } from '../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../components/schema';
 import { Button } from '../components/ui/basics';
 import { projectName } from '../shell/ProjectMenu';
 import { ScreenHead } from '../shell/ScreenHead';

@@ -5,9 +5,8 @@
 // list of them, or options of their own, e.g. the rings), whether it can
 // be left out, the types of its family it takes and the directions of its
 // traits; its other options are its settings.
-import { isObject, type Defs, type Schema } from '../../components/SchemaForm';
+import { isObject, memberOf, propertiesOf, requiredOf, type Defs, type Schema } from '../../components/schema';
 import { lineList, lineName, type Options } from './options';
-import { memberOf, propertiesOf } from './schema';
 
 // A type of component, as the server gives it
 export interface ComponentType {
@@ -54,8 +53,8 @@ export const HEAD_OPTIONS = new Set(['type', 'name']);
 
 // The part of an option of a type of component
 function partOf(defs: Defs, member: Schema, option: string, kind: ComponentType | undefined, heights: string | null): PartInfo | null {
-  const { properties, required } = propertiesOf(member, defs);
-  const property = properties[option];
+  const property = propertiesOf(member)[option];
+  const required = requiredOf(member);
   if (!property) return null;
   const branches = ((property.anyOf as Schema[] | undefined) ?? [property]).filter((b) => b.type !== 'null');
   const list = branches.find((b) => b.type === 'array');
@@ -109,14 +108,7 @@ export function settingsOfType(defs: Defs | undefined, types: ComponentTypes | u
   const member = memberOf(defs, 'component', type);
   if (!member) return [];
   const parts = new Set((types[type]?.parts ?? []).flatMap((p) => [p.option, ...(p.heights ? [p.heights] : [])]));
-  return Object.keys(propertiesOf(member, defs).properties).filter((key) => !parts.has(key) && !HEAD_OPTIONS.has(key));
-}
-
-// The title of an option of a type of a family (e.g. 'Ring width'), or
-// the option
-export function optionTitle(defs: Defs | undefined, family: string, type: unknown, option: string): string {
-  const property = defs ? propertiesOf(memberOf(defs, family, type), defs).properties[option] : undefined;
-  return typeof property?.title === 'string' ? property.title : option;
+  return Object.keys(propertiesOf(member)).filter((key) => !parts.has(key) && !HEAD_OPTIONS.has(key));
 }
 
 // What the options of an item name, by option (e.g. 'components' for the
@@ -124,7 +116,7 @@ export function optionTitle(defs: Defs | undefined, family: string, type: unknow
 // config_references)
 export function referencesOf(defs: Defs | undefined, family: string, type: unknown): Record<string, string> {
   if (!defs) return {};
-  const { properties } = propertiesOf(memberOf(defs, family, type), defs);
+  const properties = propertiesOf(memberOf(defs, family, type));
   return Object.fromEntries(
     Object.entries(properties)
       .filter(([, p]) => typeof p.references === 'string')

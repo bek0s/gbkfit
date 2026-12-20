@@ -8,7 +8,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { RenderLabel, useComponentTypes, useProject } from '../../api/queries';
-import { asList } from '../../components/SchemaForm';
+import { asList } from '../../components/schema';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { pieceColour } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';

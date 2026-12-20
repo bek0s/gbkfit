@@ -19,7 +19,7 @@ import { useMemo } from 'react';
 import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
 import { hasError, ProblemSign, problemText, type Severity } from '../../components/Problems';
-import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';

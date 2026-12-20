@@ -12,7 +12,7 @@ import { useEffect, useState, type KeyboardEvent as KeyEvent, type PointerEvent 
 import type { components } from '../api/schema';
 import { usePieceFolders, useProject, useSchema } from '../api/queries';
 import { PinIcon } from '../components/icons';
-import { titleOf, type Defs } from '../components/SchemaForm';
+import { titleOf, type Defs } from '../components/schema';
 import { Button, IconButton, NavItem, TextField } from '../components/ui/basics';
 import { useStudio } from '../studio';
 import { sectionNamed, type Group as GroupInfo, type SectionKey } from './sections';

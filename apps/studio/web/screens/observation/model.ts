@@ -4,8 +4,7 @@
 // of its mock data, and more), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { isObject, membersOf, propertiesOf, resolve, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/SchemaForm';
-import { firstSentence } from '../galaxy/schema';
+import { firstSentence, isObject, membersOf, propertiesOf, resolve, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/schema';
 
 // The options of an observation by the block of the sheet that sets them
 // (which block shows an option; every rule of them is the library's):

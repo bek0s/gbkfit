@@ -7,10 +7,9 @@
 // of its components, named on the line), each lens to every observation,
 // and each observation to its data. A click on a piece opens it.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { isObject, type Defs } from '../../components/SchemaForm';
+import { isObject, titled, type Defs } from '../../components/schema';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
-import { titled } from '../galaxy/schema';
 import { useItemOptions } from './Recipe';
 import { datasetOf, itemsOf, seenOf, type Options } from './recipe';
 

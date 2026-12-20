@@ -14,12 +14,12 @@
 // Problems), its title the library's, and what it is in its tooltip.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from '../../components/Problems';
-import { choicesOf, FileBox, isObject, membersOf, propertiesOf, resolve, SchemaForm, typeOf, withinBounds, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { choicesOf, isObject, membersOf, optionAbout, optionTitle, propertiesOf, resolve, retyped, typeOf, typesOf, withinBounds, type Defs, type Options, type Schema } from '../../components/schema';
+import { FileBox, SchemaForm } from '../../components/SchemaForm';
 import { splitQuantity } from '../../components/ui/inputs';
 import { DropMenu } from '../../components/ui/overlays';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
-import { firstSentence, retyped, typesOf } from '../galaxy/schema';
 import { formsOf, LINKED_PAIRS } from './model';
 import { significant } from '../../components/format';
 
@@ -162,15 +162,6 @@ export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
     return texts[0].format === 'quantity' ? 'quantity' : texts[0].format === 'path' ? 'file' : texts[0].format === undefined ? 'text' : 'form';
   }
   return 'form';
-}
-
-// The title of an option (the library's, else its key), and what it is
-export function optionTitle(node: Schema | undefined, key: string): string {
-  return typeof node?.title === 'string' ? node.title : key.replaceAll('_', ' ');
-}
-
-export function optionAbout(node: Schema | undefined): string | undefined {
-  return typeof node?.description === 'string' ? firstSentence(node.description) : undefined;
 }
 
 // An option as a row (see the module): its node, its value (undefined:

@@ -20,7 +20,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
-import { isObject, type Options } from '../../components/SchemaForm';
+import { isObject, type Options } from '../../components/schema';
 import { DropMenu } from '../../components/ui/overlays';
 import { useLast } from '../../components/useLast';
 import { snap } from '../../components/values';

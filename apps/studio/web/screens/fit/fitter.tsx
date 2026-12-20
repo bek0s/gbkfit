@@ -3,9 +3,8 @@
 // library, by family (each with what it is), and the options of a fitter
 // of a type, a row each, by the schema of its type (see OptionRows).
 import type { useFitterKinds } from '../../api/queries';
-import type { Defs, Options } from '../../components/SchemaForm';
+import { memberOf, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
-import { memberOf, propertiesOf, retyped, type TypeChoice } from '../galaxy/schema';
 import { OptionRows, type RowsContext } from '../observation/OptionRows';
 
 // A kind of fitter of the library, as the server says it (see /fitters)
@@ -45,7 +44,7 @@ export function FitterOptionRows({ ctx, options, path, onChange }: { ctx: RowsCo
 // schema, its type aside
 export function fitterOptionKeys(defs: Defs | undefined, options: Options): string[] {
   const member = memberOf(defs, 'fitter', options.type);
-  return member && defs ? Object.keys(propertiesOf(member, defs).properties).filter((key) => key !== 'type') : [];
+  return Object.keys(propertiesOf(member)).filter((key) => key !== 'type');
 }
 
 // The options a fitter gives, in a few words: each by its title, with its
@@ -53,7 +52,7 @@ export function fitterOptionKeys(defs: Defs | undefined, options: Options): stri
 // 20000'); in the order of the schema of its type
 export function fitterOptionsText(defs: Defs | undefined, options: Options): string {
   const member = memberOf(defs, 'fitter', options.type);
-  const properties = member && defs ? propertiesOf(member, defs).properties : {};
+  const properties = propertiesOf(member);
   const keys = [...Object.keys(properties), ...Object.keys(options)].filter((key, i, all) => key !== 'type' && key in options && all.indexOf(key) === i);
   return keys
     .map((key) => {

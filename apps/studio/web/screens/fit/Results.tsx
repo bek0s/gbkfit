@@ -12,9 +12,9 @@ import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CurvePlot, massCurves, type Curve } from '../galaxy/Curves';
 import { Button } from '../../components/ui/basics';
-import { isObject } from '../../components/SchemaForm';
+import { isObject } from '../../components/schema';
 import { keyName } from '../galaxy/params';
-import { FitBoard, typeOf } from './Board';
+import { FitBoard, observationType } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 
@@ -91,7 +91,7 @@ function useRunObservations(run: string, products: Product[], best: Product | un
     return items.map((item, i) => {
       const file = sources?.observations?.[i];
       const piece = typeof file === 'string' && file !== sources?.file;
-      return { name: piece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null, type: typeOf(item.options) };
+      return { name: piece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null, type: observationType(item.options) };
     });
   }, [text.data, config]);
 }

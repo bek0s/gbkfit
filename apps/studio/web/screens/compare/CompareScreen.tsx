@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useFittedRuns, useSchema } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
 import { grouped, significant, when } from '../../components/format';
-import type { Defs } from '../../components/SchemaForm';
+import { titleOf, type Defs } from '../../components/schema';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -26,7 +26,6 @@ import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { DatasetKind, DatasetPicture } from '../fit/pictures';
 import { useResultGlances, type FitResultGlance } from '../fit/Runs';
-import { titleOf } from '../../components/SchemaForm';
 import { ComparePicture, type CompareResult } from './ComparePicture';
 import { comparisonOf, resultColour, runTitle, withComparison, type Comparison } from './comparison';
 

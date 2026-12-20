@@ -12,7 +12,7 @@ import { useMemo } from 'react';
 import { useBlockPath, useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
-import { asList, isObject, type Defs } from '../../components/SchemaForm';
+import { asList, isObject, titled, type Defs } from '../../components/schema';
 import { Cut } from '../../components/ui/cut';
 import { pieceColour } from '../../components/ui/pieces';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
@@ -25,7 +25,6 @@ import { valueText } from './Numbers';
 import { componentName, componentsOf, type Options } from './options';
 import { unitText } from '../../components/units';
 import { settingOf, type Param, type Properties } from './params';
-import { titled } from './schema';
 import { roleText, type ComponentTypes } from './types';
 
 const COLUMNS: Column[] = [

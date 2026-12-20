@@ -4,7 +4,7 @@
 // configuration), then opened.
 import { useState } from 'react';
 import { useCreateBlock, useSchema } from '../api/queries';
-import { startOfMember, type Defs } from '../components/SchemaForm';
+import { startOfMember, type Defs } from '../components/schema';
 import { NavItem, TextField } from '../components/ui/basics';
 import { Dialog } from '../components/ui/overlays';
 import { kindsOf, observationMember } from '../screens/observation/model';

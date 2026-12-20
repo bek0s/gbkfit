@@ -11,14 +11,13 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useFitterKinds, useFitterProblems, useReferences } from '../../api/queries';
 import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { type Defs, type Options } from '../../components/SchemaForm';
+import { typesOf, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import { DropMenu } from '../../components/ui/overlays';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
-import { typesOf, type TypeChoice } from '../galaxy/schema';
 import { type RowsContext } from '../observation/OptionRows';
 import { FitterOptionRows, fitterOptionKeys, fitterTypeEntries, type FitterKind } from './fitter';
 

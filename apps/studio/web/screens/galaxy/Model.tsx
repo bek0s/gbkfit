@@ -15,7 +15,10 @@
 // and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { asList, choicesOf, isObject, resolve, SchemaField, SchemaForm, withinBounds, type Defs, type Schema } from '../../components/SchemaForm';
+import { asList, choicesOf, freshName, isObject, memberOf, optionTitle, propertiesOf, requiredOf, resolve, restOf, retyped, startOf, titled, typesOf, withinBounds, type Defs, type Schema, type TypeChoice } from '../../components/schema';
+import { SchemaField, SchemaForm } from '../../components/SchemaForm';
+import { asOneOrList, componentName, componentsOf, getAt, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
+import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
@@ -26,11 +29,8 @@ import { useRemembered } from '../../shell/remember';
 import type { EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
 import { freeCount, ParamLine, paramText, type NumbersContext } from './Numbers';
-import { asOneOrList, componentName, componentsOf, freshName, getAt, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
 import { unitText } from '../../components/units';
 import { ownedBy, settingOf, type Param } from './params';
-import { memberOf, propertiesOf, restOf, retyped, startOf, titled, typesOf, type TypeChoice } from './schema';
-import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, optionTitle, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;
@@ -885,7 +885,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   // (the nodes of a spheroid: a setting, not a part, which its profile
   // and its traits take; the library says when nothing takes them)
   if (!nodesPart && settings.includes('rnodes')) {
-    groups.geometry.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(defs, 'component', component.type, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
+    groups.geometry.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(propertiesOf(memberOf(defs, 'component', component.type)).rnodes, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
   }
   if (motion.length > 0 || motionOptions.length > 0 || motionParts.length > 0) {
     // (its parts, e.g. the kinematics of a point, each with its
@@ -1019,7 +1019,7 @@ function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: 
   const path = [...base, option];
   const value = component[option];
   const given = value !== undefined && value !== null;
-  const required = !!defs && propertiesOf(memberOf(defs, 'component', component.type), defs).required.includes(option);
+  const required = requiredOf(memberOf(defs, 'component', component.type)).includes(option);
   const unset = 'at 0 and its largest radius';
   // (added: to the largest radius of the component, in a few)
   const start = () => {
@@ -1779,8 +1779,9 @@ function MassPiece({
   // (its options, each where it goes: the components it follows; its parts
   // of a type, e.g. the profile of a halo, a row each as a single setting
   // of a component; the others with its options)
-  const properties = defs ? propertiesOf(memberOf(defs, 'mass_component', item.type), defs) : { properties: {} as Record<string, Schema>, required: [] as string[] };
-  const keys = Object.keys(properties.properties).filter((key) => !HEAD_OPTIONS.has(key) && !follows.includes(key));
+  const member = memberOf(defs, 'mass_component', item.type);
+  const properties = propertiesOf(member);
+  const keys = Object.keys(properties).filter((key) => !HEAD_OPTIONS.has(key) && !follows.includes(key));
   const familyOf = (key: string) => familyOfOption(defs, 'mass_component', item.type, key);
   const typed = keys.filter((key) => {
     const family = familyOf(key);
@@ -1791,12 +1792,12 @@ function MassPiece({
   const owned = ownedBy(params, path).filter((p) => !typed.some((key) => startsWith(p.owner, [...path, key])));
   const partOf = (key: string): PartInfo => ({
     option: key,
-    title: typeof properties.properties[key].title === 'string' ? properties.properties[key].title : key,
-    description: typeof properties.properties[key].description === 'string' ? properties.properties[key].description : undefined,
+    title: typeof properties[key].title === 'string' ? properties[key].title : key,
+    description: typeof properties[key].description === 'string' ? properties[key].description : undefined,
     family: familyOf(key),
     def: null,
     many: false,
-    optional: !properties.required.includes(key),
+    optional: !requiredOf(member).includes(key),
     nullable: false,
     types: null,
     directions: null,

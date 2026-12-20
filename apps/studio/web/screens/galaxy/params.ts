@@ -12,7 +12,7 @@
 // they change (see transition).
 import type { ParamInfo } from '../../api/client';
 import { rangeOf, spanIn } from '../../components/values';
-import { isObject } from '../../components/SchemaForm';
+import { isObject } from '../../components/schema';
 import { getAt, startsWith, type Options, type Path } from './options';
 
 // A parameter as the server describes it (see ParamInfo): its owner the

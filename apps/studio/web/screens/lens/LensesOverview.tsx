@@ -10,7 +10,7 @@ import { useMemo } from 'react';
 import { useBlockPath, useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
-import { asList, isObject, titleOf, type Defs } from '../../components/SchemaForm';
+import { asList, isObject, titleOf, type Defs } from '../../components/schema';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';

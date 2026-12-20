@@ -4,7 +4,7 @@
 // Several options of the library are one item or a list of them (e.g.
 // components, ptraits, the lines of a light): read as lists, and
 // written back as one item when one is left.
-import { asList, isObject, type Options } from '../../components/SchemaForm';
+import { asList, isObject, type Options } from '../../components/schema';
 
 export type { Options };
 export type Path = (string | number)[];
@@ -64,15 +64,6 @@ export function componentsOf(options: Options): Options[] {
 // The name of a component (that of its options; else of its place)
 export function componentName(component: Options | undefined, index: number): string {
   return typeof component?.name === 'string' && component.name ? component.name : `component ${index + 1}`;
-}
-
-// A name not taken by others, of a base (base, base2, base3, ...)
-export function freshName(taken: Iterable<unknown>, base: string): string {
-  const names = new Set(taken);
-  for (let i = 1; ; i++) {
-    const name = i === 1 ? base : `${base}${i}`;
-    if (!names.has(name)) return name;
-  }
 }
 
 // Whether a path starts with another
