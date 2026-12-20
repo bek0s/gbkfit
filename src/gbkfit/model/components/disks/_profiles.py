@@ -1,7 +1,7 @@
 """
 The radial profiles of a disk, as its galaxy takes them for gravity: the
 azimuthal means of its traits, for the mass components that follow it
-(see mass.DiskDensity), for its pressure support
+(see mass.base.DiskDensity), for its pressure support
 (see traits.VPTraitMass), and its rms height, rotation and dispersions,
 for its vertical equilibrium (see traits.DispersionEquilibrium and
 traits.RHTraitEquilibrium); its rotation, for its density waves
@@ -566,9 +566,9 @@ def pressure_support(
 class NodalDiskDensity:
     """
     The density of a disk for the mass components that follow it
-    (see mass.DiskDensity): the azimuthal means of its density polar
-    traits, where its selection traits keep it, and its density height
-    traits, as it evaluates them with the given values of its
+    (see mass.base.DiskDensity): the azimuthal means of its density
+    polar traits, where its selection traits keep it, and its density
+    height traits, as it evaluates them with the given values of its
     parameters, in kpc. Its rings are taken flat (coplanar and
     concentric).
 

@@ -15,7 +15,7 @@ import scipy.interpolate
 import scipy.sparse
 
 from gbkfit.driver import DeviceArray, Driver
-from .gravity import GravityField
+from .gravity.gravities import GravityField
 
 
 __all__ = [

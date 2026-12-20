@@ -24,16 +24,7 @@ from .lines import (
 
 
 __all__ = [
-    'ContinuumLight',
-    'ContinuumRole',
-    'DustOpacity',
-    'DustRole',
-    'Light',
-    'LineLight',
-    'LineRole',
-    'Opacity',
-    'SelfAbsorbingRole',
-    'role_options'
+    'Light'
 ]
 
 

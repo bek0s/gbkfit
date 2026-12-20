@@ -14,7 +14,8 @@ from gbkfit.model.orbits import (
     OrbitIntegrator, PotentialTable, SkyGrid, potential_at, potential_table)
 from gbkfit.model.gravity import GravityNewton
 from gbkfit.model.mass import (
-    Halo, MassContext, MassModel, MassPoint, ProfileZhao, ShapeFlattened)
+    Halo, MassModel, MassPoint, ProfileZhao, ShapeFlattened)
+from gbkfit.model.mass.base import MassContext
 
 
 # A Hernquist spheroid (the Zhao profile of (alpha, beta, gamma) = (1,

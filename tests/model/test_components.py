@@ -11,8 +11,8 @@ import pytest
 from gbkfit.config import ConfigError, strict_mode
 from gbkfit.grid import Coords, Grid
 from gbkfit.model import (
-    ContinuumTracer, LinesTracer, SceneTarget, View, component_parser,
-    galaxy_parser)
+    ContinuumTracer, LinesTracer, View, component_parser, galaxy_parser)
+from gbkfit.model.components.plan import SceneTarget
 from gbkfit.model.components._nodal import HEIGHT_KINDS, TRAIT_OPTIONS
 from gbkfit.model._opacity import opacity_cubes
 from gbkfit.observation import Depth

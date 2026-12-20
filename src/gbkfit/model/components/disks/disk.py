@@ -16,7 +16,7 @@ from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
 from gbkfit.utils import iterutils
 from ..._capabilities import Need
-from ...mass import DiskDensity, FollowedDensity
+from ...mass.base import DiskDensity, FollowedDensity
 from .. import traits
 from .._line_opacity import LineOpacity
 from .._native import light_setup

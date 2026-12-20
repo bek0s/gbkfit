@@ -24,7 +24,7 @@ import numpy as np
 
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
-from ...gravity import GravityField
+from ...gravity.gravities import GravityField
 from ._anisotropy import JeansAnisotropy
 from ._jeans import (
     JeansMotion, JeansTables, SPHERICAL_TABLE_SHAPE, split_rotation)

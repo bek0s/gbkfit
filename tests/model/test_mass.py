@@ -24,15 +24,16 @@ from gbkfit.model import Capability, Extras, galaxy_parser
 from gbkfit.model.distance import (
     KPC_PER_ARCSEC_MPC, DistanceCosmological, DistanceParameter)
 from gbkfit.model.mass import (
-    ContractionBlumenthal86, ContractionGnedin04, Halo, HaloProfile,
-    MassContext, MassDisk, MassModel, MassPoint, MassSpheroid, MassUser,
-    Overdensity, ProfileBurkert, ProfileCoreNFW, ProfileDekelZhao,
-    ProfileEinasto, ProfileNFW, ProfileNodewise, ProfileNodewiseHalo,
-    ProfilePseudoIsothermal, ProfileSersic, ProfileTruncatedNFW, ProfileZhao,
-    ShapeFlattened, SurfaceExponential, SurfaceGaussRing, SurfaceNodewise,
-    TracedDisk, VerticalComponent, VerticalExponential, VerticalGauss,
-    VerticalSech, VerticalSech2, VerticalThin, mass_component_parser,
-    sidm_core)
+    ContractionBlumenthal86, ContractionGnedin04, Halo, HaloProfile, MassDisk,
+    MassModel, MassPoint, MassSpheroid, MassUser, Overdensity, ProfileBurkert,
+    ProfileCoreNFW, ProfileDekelZhao, ProfileEinasto, ProfileNFW,
+    ProfileNodewise, ProfileNodewiseHalo, ProfilePseudoIsothermal,
+    ProfileSersic, ProfileTruncatedNFW, ProfileZhao, ShapeFlattened,
+    SurfaceExponential, SurfaceGaussRing, SurfaceNodewise, TracedDisk,
+    VerticalComponent, VerticalExponential, VerticalGauss, VerticalSech,
+    VerticalSech2, VerticalThin, mass_component_parser)
+from gbkfit.model.mass.base import MassContext
+from gbkfit.model.mass.responses import sidm_core
 from gbkfit.model.mass import (
     _cache, _disk_forces, _disk_gravity, _exponential, _rings)
 from gbkfit.model.mass.spherical import sersic_b

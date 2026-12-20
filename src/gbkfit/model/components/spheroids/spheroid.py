@@ -31,7 +31,7 @@ from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
 from ..._capabilities import Need
 from ...geometries import geometry_pdesc
 from ...linearity import Additive, Orbits
-from ...mass import FollowedDensity, SpheroidDensity
+from ...mass.base import FollowedDensity, SpheroidDensity
 from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
 from .. import traits
 from .._line_opacity import LineOpacity, line_opacity_traits

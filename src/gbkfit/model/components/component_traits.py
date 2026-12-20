@@ -22,10 +22,6 @@ from .roles import Light, Opacity, light_pdescs
 
 
 __all__ = [
-    'KinematicTraits',
-    'density_traits',
-    'dump_traits',
-    'kinematic_traits'
 ]
 
 

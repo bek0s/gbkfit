@@ -5,8 +5,8 @@ Tests for the extinction laws of dust.
 import pytest
 
 from gbkfit.model import (
-    DustOpacity, ExtinctionCCM, ExtinctionCalzetti, ExtinctionTable,
-    extinction_law_parser)
+    ExtinctionCCM, ExtinctionCalzetti, ExtinctionTable, extinction_law_parser)
+from gbkfit.model.components.roles import DustOpacity
 
 
 @pytest.mark.parametrize('wavelength, ratio', [

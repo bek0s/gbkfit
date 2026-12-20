@@ -30,11 +30,9 @@ __all__ = [
     'LineCatalogue',
     'LinePlacement',
     'Lines',
-    'Spectrum',
     'band_parser',
     'line_parser',
-    'lines_from',
-    'ratio_param'
+    'lines_from'
 ]
 
 

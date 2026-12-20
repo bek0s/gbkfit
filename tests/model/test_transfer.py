@@ -11,8 +11,8 @@ from modelutils import observation_group
 from gbkfit.config import ConfigError
 from gbkfit.grid import Coords, Grid
 from gbkfit.model import (
-    ContinuumTracer, DepthAxis, Extras, LinesTracer, SceneTarget, View,
-    galaxy_parser)
+    ContinuumTracer, DepthAxis, Extras, LinesTracer, View, galaxy_parser)
+from gbkfit.model.components.plan import SceneTarget
 from gbkfit.model._transfer import _placement
 from gbkfit.observation import DepthGroup
 

@@ -23,7 +23,7 @@ from gbkfit.params import (
 from ._capabilities import Capability
 from .components.stage import Balanced, GalaxyMass, Placed, Thickened
 from .extras import Extras
-from .mass import MassContext
+from .mass.base import MassContext
 from .mass.placement import (
     MassPlace, MassPlane, RingPlacement, SkyPlacement, SpheroidAxis,
     plane_tilt)

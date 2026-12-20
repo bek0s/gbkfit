@@ -14,14 +14,16 @@ import pytest
 import scipy.integrate
 
 from gbkfit.model.mass import (
-    BandLayer, ContractionBlumenthal86, EllipticalLayer, Halo, MassContext,
-    MassDisk, MassModel, MassPlace, MassPlane, MassPoint, MassSpheroid,
-    MassTable, MassUser, PointLayer, ProfileNFW, ProfileNodewise,
-    ProfilePseudoIsothermal, ProfileSersic, RingGeometry, RoundLayer,
-    ShapeFlattened, SkyPlacement, SkyProjected, SpheroidAxis,
-    SpheroidDensity, SurfaceExponential, SurfaceNodewise, TracedDisk,
-    TracedSpheroid, VerticalComponent, VerticalSech2, VerticalThin,
-    plane_tilt, projected_ratio, sky)
+    BandLayer, ContractionBlumenthal86, EllipticalLayer, Halo, MassDisk,
+    MassModel, MassPlace, MassPoint, MassSpheroid, MassTable, MassUser,
+    PointLayer, ProfileNFW, ProfileNodewise, ProfilePseudoIsothermal,
+    ProfileSersic, RoundLayer, ShapeFlattened, SurfaceExponential,
+    SurfaceNodewise, TracedDisk, TracedSpheroid, VerticalComponent,
+    VerticalSech2, VerticalThin, sky)
+from gbkfit.model.mass.base import MassContext, SpheroidDensity
+from gbkfit.model.mass.placement import (
+    MassPlane, RingGeometry, SkyPlacement, SkyProjected, SpheroidAxis,
+    plane_tilt, projected_ratio)
 from gbkfit.model.mass.placement import plane_normal
 from gbkfit.model.mass.profiles import ProfileGauss
 from gbkfit.model.mass.shapes import ShapeSphere

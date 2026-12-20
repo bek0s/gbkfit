@@ -16,8 +16,8 @@ import numpy as np
 import pytest
 from modelutils import split_case
 from gbkfit.grid import Coords, Grid, GridData
-from gbkfit.model import (
-    ContinuumTracer, SceneTarget, View, galaxy_parser)
+from gbkfit.model import ContinuumTracer, View, galaxy_parser
+from gbkfit.model.components.plan import SceneTarget
 from gbkfit.model._opacity import opacity_cubes
 from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
 from gbkfit.observation import Depth

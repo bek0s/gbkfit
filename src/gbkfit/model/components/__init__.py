@@ -66,7 +66,6 @@ component_parser = TypedParser(Component, [
 __all__ = [
     'AnisotropyFormula',
     'Clouds',
-    'ComponentProfiles',
     'Cone',
     'ContinuumCone',
     'ContinuumJeansSpheroid',

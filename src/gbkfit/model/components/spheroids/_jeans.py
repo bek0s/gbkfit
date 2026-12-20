@@ -23,7 +23,7 @@ import numpy as np
 from gbkfit.driver import Driver
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ..._capabilities import Capability, Need
-from ...gravity import GravityField
+from ...gravity.gravities import GravityField
 from .._native import ParamBuffer
 from ..stage import ComponentState, GalaxyMass
 from ._light import SpheroidLight

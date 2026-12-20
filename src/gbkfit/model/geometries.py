@@ -17,9 +17,6 @@ from gbkfit.params import (
 
 
 __all__ = [
-    'GEOMETRY_PARAMS',
-    'GEOMETRY_UNITS',
-    'geometry_pdesc',
     'plane_frame'
 ]
 

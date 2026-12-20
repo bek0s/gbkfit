@@ -15,7 +15,7 @@ import scipy.integrate
 from gbkfit.config import ConfigError
 from gbkfit.grid import SpectralAxis
 from gbkfit.model import Extras, _galaxy_stage, galaxy_parser
-from gbkfit.model.mass import height_potential
+from gbkfit.model.mass.base import height_potential
 from gbkfit.params import ModelEvaluationError
 
 

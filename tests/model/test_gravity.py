@@ -11,7 +11,8 @@ import pytest
 
 from gbkfit.config import ConfigError
 from gbkfit.model import Extras, GravityHuSawicki, GravityNewton, galaxy_parser
-from gbkfit.model.mass import MassContext, MassModel
+from gbkfit.model.mass import MassModel
+from gbkfit.model.mass.base import MassContext
 
 
 # The gravitational constant (kpc (km/s)^2 / Msun)

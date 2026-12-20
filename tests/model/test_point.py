@@ -193,7 +193,8 @@ def test_point_plan_takes_a_dtype_or_its_type(driver):
     # The plans of the components take the dtype as np.dtype or its type
     from gbkfit.model import galaxy_parser
     from gbkfit.model._opacity import opacity_cubes
-    from gbkfit.model import ContinuumTracer, SceneTarget, View
+    from gbkfit.model import ContinuumTracer, View
+    from gbkfit.model.components.plan import SceneTarget
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.grid import make_grid
     galaxy = galaxy_parser.load(copy.deepcopy(BAND_POINT))

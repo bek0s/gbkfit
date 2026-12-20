@@ -22,7 +22,7 @@ import math
 import numpy as np
 
 from gbkfit.params import ModelEvaluationError
-from ...gravity import GravityField
+from ...gravity.gravities import GravityField
 from ._jeans import SPHERICAL_TABLE_SHAPE
 from ._light import SpheroidLight
 

@@ -18,11 +18,12 @@ from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.lensing import LensNFW, SkyPoints, _layers
 from gbkfit.lensing._deflections import nfw_convergence, nfw_round_deflection
 from gbkfit.model.mass import (
-    BandLayer, EllipticalLayer, Halo, LogTable, MassContext, MassDisk,
-    MassModel, MassPlane, MassPoint, PointLayer, ProfileNFW,
-    ProfilePseudoIsothermal, RingGeometry, RoundLayer, SkyPlacement,
+    BandLayer, EllipticalLayer, Halo, LogTable, MassDisk, MassModel, MassPoint,
+    PointLayer, ProfileNFW, ProfilePseudoIsothermal, RoundLayer,
     SurfaceExponential, SurfaceNodewise, TracedDisk, VerticalComponent,
     VerticalExponential, VerticalSech2, VerticalThin, sky)
+from gbkfit.model.mass.base import MassContext
+from gbkfit.model.mass.placement import MassPlane, RingGeometry, SkyPlacement
 from layer_references import (
     band_deflection, elliptical_deflection, keeton_deflection,
     layers_deflection)
