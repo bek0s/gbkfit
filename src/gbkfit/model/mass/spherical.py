@@ -20,6 +20,7 @@ import scipy.special
 from gbkfit.constants import G
 from gbkfit.math.interpolation import INTERPOLATORS
 from gbkfit.params import ModelEvaluationError
+from . import _quadrature
 
 
 __all__ = [
@@ -436,21 +437,6 @@ _ABEL_PANELS = 40
 _ABEL_NODES = 6
 
 
-def _gauss_legendre(
-        edges: np.ndarray, count: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the nodes and weights of the composite Gauss-Legendre rules
-    of count nodes on the panels between edges (along the last axis),
-    flat over the panels of each row.
-    """
-    x, w = np.polynomial.legendre.leggauss(count)
-    lo, hi = edges[..., :-1, None], edges[..., 1:, None]
-    shape = edges.shape[:-1] + (-1,)
-    return ((((hi - lo) * x + hi + lo) / 2).reshape(shape),
-            ((hi - lo) * w / 2).reshape(shape))
-
-
 def _end(R: np.ndarray) -> np.ndarray:
     """
     Return the radius (kpc) out to which the lines of sight of the radii
@@ -498,10 +484,11 @@ def projected_mass(
     # In t near 0, then in s = ln cos(t), where the integrand M(R / c)
     # c^2 / sin(t) ds is smooth (c = cos t), and of no weight, the end
     # and a point before it, of the power law beyond
-    t, t_weights = _gauss_legendre(_PROJECTED_T_EDGES, _PROJECTED_NODES)
+    t, t_weights = _quadrature.panel_nodes(
+        _PROJECTED_T_EDGES, _PROJECTED_NODES)
     log_end = np.log(radii / _end(radii))[:, None]
     log_start = np.log(np.cos(_PROJECTED_T_EDGES[-1]))
-    log_cos, s_weights = _gauss_legendre(
+    log_cos, s_weights = _quadrature.panel_nodes(
         log_end + (log_start - log_end) * np.linspace(
             0, 1, _PROJECTED_PANELS + 1), _PROJECTED_NODES)
     cos = np.concatenate((
@@ -548,7 +535,7 @@ def abel_projection(
     edges = np.concatenate((np.broadcast_to(
         _ABEL_FIRST_EDGES[:-1], (len(radii), len(_ABEL_FIRST_EDGES) - 1)),
         first + (end - first) * np.linspace(0, 1, _ABEL_PANELS + 1)), axis=1)
-    u, weights = _gauss_legendre(edges, _ABEL_NODES)
+    u, weights = _quadrature.panel_nodes(edges, _ABEL_NODES)
     # And of no weight, a point before the end and the end, of the
     # power law beyond
     u = np.concatenate((u, end - 0.4, end), axis=1)
