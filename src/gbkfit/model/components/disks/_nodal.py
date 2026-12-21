@@ -461,8 +461,10 @@ class DiskPlan(BufferedPlan):
         sizes['vpress'] = nsubrnodes if disk.pressure_corrects_traits() \
             else 0
         # The sines and cosines of posa and incl, for the search of the
-        # ring of each point of a loose or tilted disk
+        # rings through each point of a loose or tilted disk, and the
+        # bounds of that search
         sizes['posa_incl_sincos'] = 4 * sizes['posa']
+        sizes['ring_bounds'] = 5
         super().__init__(
             driver, dtype, sizes, nlines, bool(disk.traits('opt')))
         buffer = self._buffer
@@ -480,6 +482,7 @@ class DiskPlan(BufferedPlan):
             **native_traits(
                 driver, dtype, disk.nodal_traits(), buffer, opacity_rows),
             posa_incl_sincos=buffer.device('posa_incl_sincos'),
+            ring_bounds=buffer.device('ring_bounds'),
             deq=buffer.device('deq')
             if disk.equilibrium() is not None else None,
             deq_vertical=disk.equilibrium() is not None
@@ -487,6 +490,14 @@ class DiskPlan(BufferedPlan):
             vpress=buffer.device('vpress')
             if disk.pressure_corrects_traits() else None)
         self._disk = disk
+        # The largest height of the light of a thick disk above the
+        # plane of a ring: that of its height traits, which its vertical
+        # distortions displace (none for a thin disk)
+        self._light_height = 0.0
+        if disk.traits('rht'):
+            self._light_height = (
+                max(trait.zmax() for trait in disk.traits('rht'))
+                + sum(trait.zmax() for trait in disk.traits('zpt')))
 
     def evaluate(
             self,
@@ -625,12 +636,21 @@ class DiskPlan(BufferedPlan):
                 disk.rnodes(), disk.subrnodes(), disk.interp())
         disk.nodal_traits().fill(buffer, params)
         self._write_lines(lines)
-        posa, incl = (
-            np.deg2rad(buffer.host(name).astype(np.float64))
-            for name in ('posa', 'incl'))
+        posa, incl, xpos, ypos = (
+            buffer.host(name).astype(np.float64)
+            for name in ('posa', 'incl', 'xpos', 'ypos'))
+        posa, incl = np.deg2rad(posa), np.deg2rad(incl)
         buffer.host('posa_incl_sincos').reshape(-1, 4)[...] = \
             np.column_stack(
                 [np.sin(posa), np.cos(posa), np.sin(incl), np.cos(incl)])
+        # The bounds of the search (see the native DiskArgs::ring_bounds;
+        # a disk that is not loose or tilted has one value of each)
+        buffer.host('ring_bounds')[...] = (
+            np.min(np.abs(np.cos(incl))),
+            np.max(np.hypot(xpos - xpos[0], ypos - ypos[0])),
+            np.max(np.hypot(np.diff(xpos), np.diff(ypos)), initial=0),
+            np.max(np.abs(np.diff(incl)) + np.abs(np.diff(posa)), initial=0),
+            self._light_height)
         buffer.copy_to_device()
         return params
 

@@ -300,8 +300,8 @@ def test_a_warped_disk_keeps_the_flux_of_its_rings(
     # rings, as one without a warp: 2 pi h^2 of an exponential disk (the
     # light of each point is its surface density over the area of the
     # sky that a unit of the disk covers there, which a warp changes; a
-    # disk of clouds places its rings forward, and has it too). A fold
-    # of the rings would break it; these do not fold.
+    # disk of clouds places its rings forward, and has it too). These
+    # rings do not overlap on the sky (see the test after this one).
     rnodes = [float(r) for r in range(0, 62, 2)]
     case = image_case(
         driver,
@@ -320,6 +320,38 @@ def test_a_warped_disk_keeps_the_flux_of_its_rings(
     flux_flat = data[0]['brightness'].data.sum() * 0.5 ** 2
     assert flux_flat == pytest.approx(2 * np.pi * 4 ** 2, rel=2e-3)
     assert flux == pytest.approx(flux_flat, rel=2e-3)
+
+
+@pytest.mark.parametrize('thick, posa, incl', [
+    (False, (40, 70), (60, 75)), (True, (40, 130), (75, 75))])
+def test_rings_that_overlap_on_the_sky_add_their_light(
+        driver, evaluate_cases, thick, posa, incl):
+    # A warp whose position angle turns fast between the radii 4 and 20
+    # makes its rings overlap on the sky: a line of sight crosses
+    # several, and each adds its light, so that the disk keeps the flux
+    # of its rings, 2 pi h^2 of an exponential disk (with the innermost
+    # ring alone, the thin disk lost 2.5% of it, the thick one 0.5%). The
+    # light of a thin disk is unbounded where its rings fold (at the
+    # edges of an overlap), which its pixels take at their centres.
+    rnodes = [float(r) for r in range(0, 62, 2)]
+    ramp = np.clip((np.array(rnodes) - 4) / 16, 0, 1)
+    properties = dict(
+        xpos=0, ypos=0, rpt_a=1, rpt_s=4,
+        posa=list(posa[0] + (posa[1] - posa[0]) * ramp),
+        incl=list(incl[0] + (incl[1] - incl[0]) * ramp))
+    component = {}
+    if thick:
+        component = dict(
+            type='continuum_thick_disk',
+            rhtraits=dict(type='gauss', zmax=4))
+        properties['rht_s'] = 0.5
+    case = image_case(
+        driver,
+        dict(type='pixel_brightness', size=[200, 200], step=[0.5, 0.5]),
+        tilted=True, rnodes=rnodes, **component)
+    data, _ = evaluate_cases([case], properties)
+    flux = data[0]['brightness'].data.sum() * 0.5 ** 2
+    assert flux == pytest.approx(2 * np.pi * 4 ** 2, rel=3e-3)
 
 
 @pytest.mark.parametrize('loose', [False, True])

@@ -38,7 +38,8 @@ gmodel_mcdisk_fields_moments(DiskArgs<T> a, GridArgs<T> g, FieldsArgs<T> f)
     gbkfit::gmodel_mcdisk_fields_moments(tid, a, g, f);
 }
 
-template<typename T, Output Out, bool FullKinematics> __global__ void
+template<typename T, Output Out, bool FullKinematics, bool RingSearch>
+__global__ void
 gmodel_smdisk_evaluate(
         GBKFIT_GRID_CONSTANT const DiskArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
@@ -52,7 +53,8 @@ gmodel_smdisk_evaluate(
         return;
 
     gbkfit::gmodel_smdisk_evaluate_spaxel<
-            atomic_add<T>, Out, FullKinematics>(x, y, z, a, g, f);
+            atomic_add<T>, Out, FullKinematics, RingSearch>(
+                    x, y, z, a, g, f);
 }
 
 template<typename T, Output Out> __global__ void

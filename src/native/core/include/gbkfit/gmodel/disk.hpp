@@ -23,9 +23,17 @@ struct DiskArgs
     const T* posa = nullptr;
     const T* incl = nullptr;
     // sin(posa), cos(posa), sin(incl) and cos(incl) of each value of posa
-    // and incl, for the search of the ring of a point of a loose or
-    // tilted disk (see ring_info), made once per evaluation
+    // and incl, for the search of the rings through a point of a loose or
+    // tilted disk (see ring_crossing), made once per evaluation
     const T* posa_incl_sincos = nullptr;
+    // The bounds of that search (see ring_crossings_start), made once per
+    // evaluation: the smallest |cos(incl)| of the nodes; the largest
+    // distance of the centre of a node from that of the first, and between
+    // the centres of two nodes in a row; the largest turn of the axis of
+    // the rings between two nodes in a row (|d incl| + |d posa|, radians);
+    // and the largest height of the light above the plane of a ring (of
+    // its height traits and its vertical distortions; 0 for a thin disk)
+    const T* ring_bounds = nullptr;
 
     // Density (r), velocity (v) and dispersion (d) polar and height
     // traits, and vertical distortion (z) and selection (s) polar traits.

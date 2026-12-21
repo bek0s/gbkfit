@@ -422,6 +422,13 @@ class ThinDisk(Disk, abc.ABC):
     absorbs its lines, with vertical distortions or clouds, is a thick
     disk (see ThickDisk).
 
+    A pixel takes the light of each ring that crosses it (several where
+    the rings of a tilted or loose disk overlap on the sky) at its
+    centre. Where the light changes within a pixel, that is not its
+    mean: near edge-on, and where the rings fold on the sky (an
+    orientation that changes fast with the radius), whose light is
+    unbounded on the fold. A thick disk of clouds has no such limit.
+
     Parameters
     ----------
     rptraits : RPTrait or Sequence of RPTrait
@@ -527,6 +534,13 @@ class ThickDisk(Disk, abc.ABC):
     drawn at random from its density; see Clouds), and its properties
     are the traits of its parts (see traits), with the height of each
     density trait (its density height traits).
+
+    A smooth one takes the light of each ring that crosses a voxel
+    (several where the rings of a tilted or loose disk overlap) at its
+    centre, with its height traits averaged over the depth of the
+    voxel. Where the light changes across the voxel on the sky, that is
+    not its mean (e.g. a layer thinner than a voxel seen near edge-on).
+    Its clouds have no such limit.
 
     Parameters
     ----------
