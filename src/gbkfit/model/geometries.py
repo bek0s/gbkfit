@@ -49,7 +49,8 @@ _TITLES = dict(
     posa='Position angle',
     incl='Inclination')
 _DESCS = dict(
-    vsys="the line-of-sight velocity of the centre",
+    vsys="the relativistic line-of-sight velocity of the centre (1000 "
+         "km/s is at 998.34 on a radio axis, 1001.67 on an optical one)",
     xpos="the x coordinate of the centre on the sky (of a cone, its apex)",
     ypos="the y coordinate of the centre on the sky (of a cone, its apex)",
     posa="the position angle of the major axis, from north through east",
