@@ -1638,12 +1638,37 @@ rp_trait_tail(
     return std::exp(-(r - rl) / tail_scale(g, rl));
 }
 
+// The offset x >= 0 beyond the last node rl of a cloud of a tail of the
+// scale h, drawn from r exp(-x / h) (r = rl + x) by inversion of its
+// cdf, 1 - exp(-x / h) (rl + h + x) / (rl + h), of one random number u:
+// in y = x / h and a = rl / h + 1, the root of y - log(1 + y / a) =
+// -log(1 - u), whose left side grows and is convex in y. By Newton's
+// method from -log(1 - u) (the root for rl much larger than h, at or
+// below the root): the steps fall quadratically, and one of sqrt(eps)
+// of 1 + y leaves y at its rounding. The offset moves continuously with
+// h (a mixture of an exponential and a gamma, chosen by u, jumped).
+template<typename T> constexpr T
+tail_offset_rnd(RNG<T>& rng, T rl, T h)
+{
+    const T a = rl / h + 1;
+    // (1 - u is as uniform as u, which is never 0 or 1)
+    const T target = -std::log(rng());
+    const T tolerance = std::sqrt(std::numeric_limits<T>::epsilon());
+    T y = target;
+    for (int i = 0; i < 100; ++i) {
+        const T step = (y - std::log1p(y / a) - target) / (1 - 1 / (a + y));
+        y -= step;
+        if (std::abs(step) <= tolerance * (1 + y))
+            break;
+    }
+    return h * y;
+}
+
 // A cloud of the tail of a density polar trait (see rp_trait_tail): of
-// the radius r = rl + x drawn from r exp(-x / h) (x from an exponential of
-// scale h, or with the probability h / (rl + h), from a gamma of shape 2
-// and scale h), at which it is drawn as in its rings (the azimuth and
-// out_s, the sign of the trait there, for the node-wise traits); that of
-// a distortion, whose azimuthal mean falls faster still, by rejection.
+// the radius r = rl + x drawn from r exp(-x / h) (see tail_offset_rnd),
+// at which it is drawn as in its rings (the azimuth and out_s, the sign
+// of the trait there, for the node-wise traits); that of a distortion,
+// whose azimuthal mean falls faster still, by rejection.
 template<typename T> constexpr void
 rp_trait_tail_rnd(
         T& out_s, T& out_r, T& out_t, RNG<T>& rng,
@@ -1654,14 +1679,7 @@ rp_trait_tail_rnd(
     const T rl = rnodes[n];
     const T h = tail_scale(
             rp_trait_log_slope(uid, consts, params, rnodes, nrnodes), rl);
-    auto radius = [&]() {
-        // (in this order on every driver)
-        const T u = rng();
-        T x = -h * std::log(rng());
-        if (u * (rl + h) < h)
-            x -= h * std::log(rng());
-        return rl + x;
-    };
+    auto radius = [&]() { return rl + tail_offset_rnd(rng, rl, h); };
     out_r = radius();
     out_t = 2 * PI<T> * rng();
     switch (uid)

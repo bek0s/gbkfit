@@ -525,7 +525,9 @@ def test_the_clouds_move_continuously_with_the_density_of_their_ring(
     from modelutils import group_plan
     case = dict(
         driver=dict(type=driver.type()),
-        observation=dict(type='pixel_brightness', size=[40, 40], step=0.5),
+        observation=dict(
+            type='pixel_brightness', size=[40, 40], step=0.5,
+            dtype='float64'),
         galaxy=dict(components=[dict(
             type='continuum_thick_disk', clouds=dict(cflux=1e-3, seed=3),
             loose=False, tilted=False, rnodes=[0, 8], rstep=4,
@@ -549,4 +551,43 @@ def test_the_clouds_move_continuously_with_the_density_of_their_ring(
     outer = (radius > 5) & (radius < 7.25)
     first = (model(1e-4) - model(0))[outer]
     second = (model(2e-4) - model(0))[outer]
+    assert np.linalg.norm(second - 2 * first) < 0.05 * np.linalg.norm(first)
+
+
+def test_the_tail_moves_continuously_with_its_scale(driver):
+    # The clouds of the tail beyond the last node draw their radii by
+    # inversion too: a change of its scale h that keeps its flux, 2 pi
+    # a1 h (8 + h) (and so its clouds), moves them in proportion, and
+    # its light changes linearly with it (from a mixture, chosen by
+    # their first random number, some jumped)
+    from modelutils import group_plan
+    case = dict(
+        driver=dict(type=driver.type()),
+        observation=dict(
+            type='pixel_brightness', size=[64, 64], step=0.5,
+            dtype='float64'),
+        galaxy=dict(components=[dict(
+            type='continuum_thick_disk', clouds=dict(cflux=1e-4, seed=3),
+            loose=False, tilted=False, rnodes=[0, 8], rstep=4,
+            rptraits=dict(type='nw_uniform'),
+            rhtraits=dict(type='gauss', zmax=1))]))
+    plan = group_plan([case])
+
+    def model(change):
+        # The tail of the scale h = -1 / g, g = (a1 - a6) / (2 a1) the
+        # log-slope at 8 of the last interval, 6-8 (a6 = a0 / 4 +
+        # 3 a1 / 4): a0 = a1 (1 + 8 / h)
+        h = 2 * (1 + change)
+        a1 = 10 / (h * (8 + h))
+        a0 = a1 * (1 + 8 / h)
+        params = dict(
+            xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2, rpt_a=[a0, a1])
+        return plan.model_h(params)[0]['brightness'].data
+
+    # (beyond the light of the clouds of the rings, whose numbers
+    # change)
+    y, x = np.indices((64, 64))
+    tail = 0.5 * np.hypot(x - 31.5, y - 31.5) > 9
+    first = (model(5e-5) - model(0))[tail]
+    second = (model(1e-4) - model(0))[tail]
     assert np.linalg.norm(second - 2 * first) < 0.05 * np.linalg.norm(first)
