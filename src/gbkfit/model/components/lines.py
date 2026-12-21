@@ -584,8 +584,8 @@ class LinePlacement:
     velocities (a rest wavelength), c ln D on one of log velocities (a
     rest wavelength, the axis uniform in ln w), c (1 - 1 / D) on one of
     radio velocities (a rest frequency), and c (D^2 - 1) / (D^2 + 1) on
-    an axis without a rest, whose velocities are relativistic, as those
-    of the galaxy; the convention of the axis says which
+    one of relativistic velocities (of a rest of either kind, or none),
+    as those of the galaxy; the convention of the axis says which
     (see VelocityConvention). So one systemic velocity places a galaxy
     alike on axes of every convention (e.g. its cubes of HI and of
     Halpha; read in the convention of each axis, as an optical velocity

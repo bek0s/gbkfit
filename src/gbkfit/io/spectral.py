@@ -27,7 +27,7 @@ from gbkfit.constants import C_KMS
 from gbkfit.grid import (
     Coords, DopplerConvention, Medium, Rest, RestFrame, SpectralCoords,
     SpectralKind, air_refractive_index, make_convention, make_medium,
-    make_rest, spectral_unit, vacuum_wavelength)
+    make_rest, rest_frequency, spectral_unit, vacuum_wavelength)
 from .headers import (
     CELESTIAL_PREFIXES, REST_KEYWORDS, TYPES_OF_A_REST, has_wcs,
     header_ctype, header_naxis, ignoring_wcs_fixes, kept_axis)
@@ -610,11 +610,10 @@ def spectral_terms(
     Raises
     ------
     ValueError
-        If a rest is given for relativistic velocities, or the medium is
-        not valid or not the one the header states.
+        If the medium is not valid or not the one the header states.
     """
     given = make_rest(rest)
-    rest = _spectral_rest(source, wcs, given)
+    rest = _spectral_rest(wcs, given)
     wavelengths = make_medium(medium, rest)
     if wavelengths is not None:
         # The medium the header states: that of the type of an axis of
@@ -1080,8 +1079,9 @@ def _velocity_axis(
     ValueError
         If the spectral axis is not linear in its coordinate (but for
         logarithmic wavelengths and VOPT-F2W), has relativistic
-        velocities (VELO), which have no rest, or is not of wavelengths,
-        frequencies, or optical or radio velocities.
+        velocities (VELO) of another rest (see _relativistic_axis), or
+        is not of wavelengths, frequencies, or optical, radio or
+        relativistic velocities.
     """
     rest = make_rest(rest)
     spec = wcs.wcs.spec
@@ -1107,7 +1107,7 @@ def _velocity_axis(
             f"{source}: the spectral axis ({ctype}) is not linear in its "
             f"coordinate")
     if code == 'VELO':
-        raise _relativistic_rest_error(source)
+        return _relativistic_axis(source, wcs, rest, medium)
     if code not in ('WAVE', 'AWAV', 'FREQ', 'VOPT', 'VRAD'):
         raise InputError(
             f"{source}: the spectral axis ({ctype}) is not a wavelength, "
@@ -1127,7 +1127,7 @@ def _velocity_axis(
     else:
         # The rest of the axis, if any, in the medium of its
         # wavelengths
-        current = _rest_in_medium(_spectral_rest(source, wcs, None), medium)
+        current = _rest_in_medium(_spectral_rest(wcs, None), medium)
         crval, scale = (None, None) if current is None else _velocities_of(
             code, crval, unit, current.value / (
                 rest_wavelength if code == 'VOPT' else rest_frequency))
@@ -1142,6 +1142,39 @@ def _velocity_axis(
         _set_rest(wcs, wavelength=rest_wavelength, medium=wavelengths)
     else:
         _set_rest(wcs, frequency=rest_frequency)
+    wcs.wcs.set()
+    return wcs, wavelengths
+
+
+def _relativistic_axis(
+        source: str,
+        wcs: astropy.wcs.WCS,
+        rest: u.Quantity,
+        medium: str | None
+) -> tuple[astropy.wcs.WCS, str | None]:
+    """
+    Return world coordinates (a copy of their own) with their axis of
+    relativistic velocities (VELO) of a rest, as _velocity_axis, and
+    the medium of a rest wavelength (that given, if any). The velocities
+    are left as they are: of the rest of the header, if any, which must
+    be the same line (the relativistic velocities of another rest are
+    not linear in these).
+
+    Raises
+    ------
+    ValueError
+        If the header has another rest.
+    """
+    wavelengths = medium if rest.unit.is_equivalent(u.m) else None
+    own = _header_rest(wcs)
+    if own is not None and not np.isclose(
+            rest_frequency(own, None), rest_frequency(rest, wavelengths),
+            rtol=1e-9, atol=0):
+        raise InputError(
+            f"{source}: VELO axis of the rest {own:.10g}: give that rest "
+            f"(its relativistic velocities are not linear in those of "
+            f"another)", ['spectral', 'rest'])
+    _set_rest_of_kind(wcs, rest, wavelengths)
     wcs.wcs.set()
     return wcs, wavelengths
 
@@ -1196,11 +1229,11 @@ def _with_flat_axis_rest(
     pixel (e.g. that of a moment map, which reading leaves out,
     see model_header), as _velocity_axis gives it to other axes, and the
     medium of its wavelengths, if it is of wavelengths, or of optical
-    velocities of a medium given. An axis of one
-    pixel has no velocities to read: a rest is no error whatever its
-    type, and one of a type that takes none (e.g. relativistic
-    velocities, VELO) is left as it is. The medium of an axis of optical
-    velocities is that given (see _velocity_axis).
+    or relativistic velocities of a medium given. An axis of one pixel
+    has no velocities to read: a rest is no error whatever its type, and
+    one of a type that takes none is left as it is. The medium of an
+    axis of optical velocities is that given (see _velocity_axis), and
+    relativistic velocities take the rest as it is.
     """
     rest = make_rest(rest)
     spec = wcs.wcs.spec
@@ -1214,6 +1247,9 @@ def _with_flat_axis_rest(
             medium=wavelengths)
     elif code in ('FREQ', 'VRAD'):
         _set_rest(wcs, frequency=rest.to_value(u.Hz, u.spectral()))
+    elif code == 'VELO':
+        wavelengths = medium if rest.unit.is_equivalent(u.m) else None
+        _set_rest_of_kind(wcs, rest, wavelengths)
     wcs.wcs.set()
     return wcs, wavelengths
 
@@ -1233,30 +1269,23 @@ def _spectral_convention(wcs: astropy.wcs.WCS) -> DopplerConvention | None:
 
 
 def _spectral_rest(
-        source: str,
-        wcs: astropy.wcs.WCS,
-        rest: u.Quantity | None
+        wcs: astropy.wcs.WCS, rest: u.Quantity | None
 ) -> u.Quantity | None:
     """
     Return the rest of the spectral axis (see Coords): that given (rest,
     if not None), or that of the WCS (RESTWAV or RESTFRQ), as a
     wavelength for optical velocities (VOPT) and as a frequency for
-    radio velocities (VRAD). Without a spectral axis type, a given rest
-    keeps its kind. Relativistic velocities (VELO) have none: their
-    lines are not at linear offsets, so a given rest is an error.
+    radio velocities (VRAD); of the kind it is for relativistic
+    velocities (VELO) and an axis without a spectral type.
     """
     if wcs.wcs.spec < 0:
         return rest
     code = wcs.wcs.ctype[wcs.wcs.spec][:4]
-    if code == 'VELO':
-        if rest is not None:
-            raise _relativistic_rest_error(source)
-        return None
     if rest is None:
         # Of a WCS with both, that of the convention of the axis
         rest = _header_rest(wcs)
-    if rest is None:
-        return None
+    if rest is None or code == 'VELO':
+        return rest
     unit = u.m if code == 'VOPT' else u.Hz
     return rest.to(unit, u.spectral())
 
@@ -1411,8 +1440,14 @@ def _set_rest(
     wcs.wcs.restwav, wcs.wcs.restfrq = wavelength, frequency
 
 
-def _relativistic_rest_error(source: str) -> ValueError:
-    """Return the error of a rest given to relativistic velocities."""
-    return InputError(
-        f"{source}: VELO axis (relativistic): takes no rest",
-        ['spectral', 'rest'])
+def _set_rest_of_kind(
+        wcs: astropy.wcs.WCS, rest: u.Quantity, medium: str | None
+) -> None:
+    """
+    Set the rest of the spectral axis of a WCS to a rest as it is (see
+    _set_rest): a wavelength (in the medium given) or a frequency.
+    """
+    if rest.unit.is_equivalent(u.m):
+        _set_rest(wcs, wavelength=rest.to_value(u.m), medium=medium)
+    else:
+        _set_rest(wcs, frequency=rest.to_value(u.Hz))

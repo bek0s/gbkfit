@@ -122,8 +122,8 @@ class VelocityConvention:
     - 'log' (of a rest wavelength, if any; an axis uniform in ln w, as
       FITS WAVE-LOG and pPXF): v = c ln D;
     - 'radio' (of a rest frequency, if any): v = c (1 - 1 / D);
-    - 'relativistic', or none (without a rest):
-      v = c (D^2 - 1) / (D^2 + 1).
+    - 'relativistic' (of a rest wavelength or frequency, if any, as
+      FITS VELO), or none (without a rest): v = c (D^2 - 1) / (D^2 + 1).
 
     No convention needs the rest to map velocities to D; wavelengths and
     frequencies need it (e.g. of lines of other rests).
@@ -717,10 +717,12 @@ def make_convention(
 
     The conventions of each rest:
 
-    - a rest wavelength w0: 'optical', c (w / w0 - 1), the default, or
+    - a rest wavelength w0: 'optical', c (w / w0 - 1), the default,
       'log', c ln(w / w0) (exactly linear on an axis uniform in ln w,
-      as FITS WAVE-LOG);
-    - a rest frequency f0: 'radio', c (1 - f / f0);
+      as FITS WAVE-LOG), or 'relativistic', c (D^2 - 1) / (D^2 + 1)
+      of D = w / w0 (as FITS VELO);
+    - a rest frequency f0: 'radio', c (1 - f / f0), the default, or
+      'relativistic', of D = f0 / f;
     - no rest: any of DopplerConvention, each of which maps velocities
       to 1 + z by itself; none if not given (relativistic too, or an
       axis that is not spectral).
@@ -745,10 +747,12 @@ def make_convention(
     if rest is None:
         allowed, default = (None, *DopplerConvention), None
     elif rest.unit.is_equivalent(astropy.units.m):
-        allowed = (DopplerConvention.OPTICAL, DopplerConvention.LOG)
+        allowed = (
+            DopplerConvention.OPTICAL, DopplerConvention.LOG,
+            DopplerConvention.RELATIVISTIC)
         default = DopplerConvention.OPTICAL
     else:
-        allowed = (DopplerConvention.RADIO,)
+        allowed = (DopplerConvention.RADIO, DopplerConvention.RELATIVISTIC)
         default = DopplerConvention.RADIO
     convention = default if convention is None else convention
     if convention not in allowed:
@@ -958,8 +962,8 @@ def rest_of_convention(
     (see make_convention), and the medium of its wavelength: a rest
     wavelength for optical or log velocities (c / f0 in vacuum, of a
     rest frequency f0), a rest frequency for radio ones (c over the rest
-    wavelength in vacuum), and none for relativistic ones, which have no
-    rest.
+    wavelength in vacuum), and the rest as it is for relativistic ones
+    (which take either).
 
     Parameters
     ----------
@@ -980,12 +984,14 @@ def rest_of_convention(
         vacuum of one of a rest frequency; None for a frequency or no
         rest.
     """
-    if rest is None or convention == DopplerConvention.RELATIVISTIC:
+    if rest is None:
         return None, None
     if convention == DopplerConvention.RADIO:
         return rest_frequency(rest, medium) * astropy.units.Hz, None
     if rest.unit.is_equivalent(astropy.units.m):
         return rest, None if medium is None else Medium(medium)
+    if convention == DopplerConvention.RELATIVISTIC:
+        return rest, None
     return rest.to(astropy.units.m, astropy.units.spectral()), Medium.VACUUM
 
 
@@ -1034,7 +1040,7 @@ class _Formulas:
 
 
 # The formulas of each convention (those of relativistic are also those
-# of none; relativistic velocities have no rest)
+# of none)
 _FORMULAS = {
     DopplerConvention.OPTICAL: _Formulas(
         factor=lambda v: 1 + v / C_KMS,
