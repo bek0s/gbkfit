@@ -189,9 +189,16 @@ def test_model(driver, name, evaluate_cases, ndarrays_regression):
     # with --force-regen on the host). Thick disks on cuda and Monte
     # Carlo disks are not bitwise reproducible, because the threads add
     # to the outputs in a different order; their float32 sums of many
-    # terms differ by about 1e-5
+    # terms differ by about 1e-5. The means weighted by the brightness
+    # (velocities, dispersions) differ more where components of
+    # opposite velocities share a voxel of little light: the drivers
+    # round the positions of the clouds apart by about 1e-7 of a cell,
+    # which moves the small shares of their linear deposit by about
+    # 1e-4 of themselves, and the means then cancel
+    means = ('vdata', 'vxdata', 'vydata', 'vzdata', 'ddata')
     tolerances = {
-        key: dict(rtol=1e-4, atol=1e-6 * np.nanmax(np.abs(value)))
+        key: dict(rtol=1e-4, atol=(1e-4 if key.endswith(means) else 1e-6)
+                  * np.nanmax(np.abs(value)))
         for key, value in outputs.items()}
     ndarrays_regression.check(
         outputs, basename=f'test_model_{name}', tolerances=tolerances)

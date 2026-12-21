@@ -257,6 +257,9 @@ class Objective:
         # Every block, in the order of their values (see evaluate)
         self._blocks: tuple[Block, ...] = (
             *self._scales.blocks(), *self._basis_blocks)
+        # The residuals that count of each comparison
+        # (see _counted_indices)
+        self._counted: list[np.ndarray] | None = None
         self._reset_memory()
 
     def _reset_memory(self) -> None:
@@ -560,19 +563,28 @@ class Objective:
     def residuals(
             self,
             params: ParamValues,
-            out_extra: Extras | None = None
+            out_extra: Extras | None = None,
+            counted_only: bool = False
     ) -> np.ndarray:
         """
         Return the weighted residuals of all observations, one after the
         other, in a new array (in float64; see residual_vector_h for
         each observation), after them the residuals of the priors of the
         solved values (see Solve), and then the noise residuals of each
-        observation (see LikelihoodGauss), if any.
+        observation (see LikelihoodGauss), if any. Those of an
+        observation are one for each value of its data items, 0 where a
+        value does not count (see Comparison.counted), or only those
+        that count.
 
         Parameters
         ----------
         params, out_extra
             See evaluate.
+        counted_only : bool, optional
+            Whether to leave out the residuals that do not count, always
+            0: what a solver needs (those of a masked cube are mostly of
+            values that do not count, which would make the Jacobian of a
+            least-squares solver many times larger, and slower).
 
         Returns
         -------
@@ -596,15 +608,32 @@ class Objective:
             comparisons = self._comparisons.values()
             # Joined from the memory of the comparisons into a new array
             vectors = [c.residual_vector_h() for c in comparisons]
+            if counted_only:
+                vectors = [
+                    vector[counted] for vector, counted
+                    in zip(vectors, self._counted_indices())]
             noise = [c.noise_residuals() for c in comparisons]
             return np.concatenate(
                 [*vectors, *self._solve_residuals(), *noise],
                 dtype=np.float64)
 
+    def _counted_indices(self) -> list[np.ndarray]:
+        """
+        Return the indices of the residuals that count of each
+        observation (see Comparison.counted), worked out once: they
+        depend on its data and likelihood alone.
+        """
+        if self._counted is None:
+            self._counted = [
+                np.flatnonzero(c.counted())
+                for c in self._comparisons.values()]
+        return self._counted
+
     def residuals_and_merits(
             self,
             params: ParamValues,
-            out_extra: Extras | None = None
+            out_extra: Extras | None = None,
+            counted_only: bool = False
     ) -> tuple[np.ndarray, Merits]:
         """
         Return the weighted residuals (see residuals) and the merits
@@ -612,8 +641,8 @@ class Objective:
 
         Parameters
         ----------
-        params, out_extra
-            See evaluate.
+        params, out_extra, counted_only
+            See residuals.
 
         Returns
         -------
@@ -623,7 +652,7 @@ class Objective:
             The merits.
         """
         with self._group_plan.lock():
-            residuals = self.residuals(params, out_extra)
+            residuals = self.residuals(params, out_extra, counted_only)
             return residuals, self._evaluation().merits
 
     def pointwise_log_likelihood(self, params: ParamValues) -> np.ndarray:
@@ -671,9 +700,7 @@ class Objective:
             raise NotImplementedError(
                 "the log-likelihood of each point with a fitted noise is not "
                 "implemented")
-        comparisons = self._comparisons.values()
-        counted = np.concatenate([c.counted() for c in comparisons])
-        return -0.5 * self.residuals(params)[counted] ** 2
+        return -0.5 * self.residuals(params, counted_only=True) ** 2
 
     def _noise_chi2(self) -> float:
         """

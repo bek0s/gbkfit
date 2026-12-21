@@ -99,13 +99,20 @@ struct DiskTraitsArgs
 // in pools: one for each density trait with an analytical integral, and
 // one for each ring of the others. The arguments are the seed of the
 // random numbers, the number of clouds, and for each pool the cumulative
-// number of clouds and the (signed) flux of each of its clouds; and
-// whether each density trait has an analytical integral.
+// number of clouds, the (signed) flux of each of its clouds but the last,
+// and that of its last (the rest of the flux of the pool, so that a
+// cloud fades in or out as the flux changes, see CloudDiskPlan); whether
+// each density trait has an analytical integral; and whether the light
+// of each cloud is shared among the cells of the grid around it by linear
+// weights along each axis (so that the model changes continuously as the
+// clouds move), or goes all to its nearest cell.
 template<typename T>
 struct MCDiskArgs
 {
     const T* cloud_flux = nullptr;
+    const T* last_cloud_flux = nullptr;
     unsigned int seed = 0;
+    bool linear = true;
     int nclouds = 0;
     const int* ncloudscsum = nullptr;
     int ncloudscsum_len = 0;

@@ -7,7 +7,7 @@
 
 namespace gbkfit::cuda::kernels {
 
-template<typename T> __global__ void
+template<typename T, bool Linear> __global__ void
 gmodel_mcdisk_evaluate(
         GBKFIT_GRID_CONSTANT const DiskArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
@@ -21,7 +21,8 @@ gmodel_mcdisk_evaluate(
 
     // (each cloud has its own stream of random numbers; see
     // gmodel_mcdisk_evaluate_cloud)
-    gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>>(tid, a, g, mc, f);
+    gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>, Linear>(
+            tid, a, g, mc, f);
 }
 
 template<typename T> __global__ void

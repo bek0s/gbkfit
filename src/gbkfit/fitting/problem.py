@@ -352,9 +352,9 @@ class FitProblem:
 
     def residuals(self, x: npt.ArrayLike) -> np.ndarray:
         """
-        Return the weighted residuals at the given free values, in a new
-        array (see Objective.residuals), followed by those of the priors
-        (see prior_residuals).
+        Return the weighted residuals that count at the given free
+        values, in a new array (see Objective.residuals), followed by
+        those of the priors (see prior_residuals).
 
         Raises
         ------
@@ -958,12 +958,12 @@ def _residuals_or_failure(
         objective: Objective, values: ParamValues
 ) -> tuple[np.ndarray, Merits] | ModelEvaluationError:
     """
-    Return the residuals and merits of an objective at the values of the
-    parameters, or the failure of its model or a solve there
-    (see _merits_or_failure).
+    Return the residuals that count and the merits of an objective at
+    the values of the parameters (see Objective.residuals), or the
+    failure of its model or a solve there (see _merits_or_failure).
     """
     try:
-        return objective.residuals_and_merits(values)
+        return objective.residuals_and_merits(values, counted_only=True)
     except ModelEvaluationError as e:
         return e
 
