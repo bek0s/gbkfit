@@ -4,6 +4,7 @@ the uncertainty) and the fitters, on a mock image with known parameters.
 """
 
 import inspect
+import logging
 import math
 import os
 import signal
@@ -364,9 +365,43 @@ def test_minpack_refuses_points_the_objective_cannot_evaluate():
     from gbkfit.params import ModelEvaluationError
     functions = LeastSquaresFunctions(
         lambda xs: [np.full(3, np.inf) for _ in xs], np.full(1, -1.0),
-        np.full(1, 1.0), np.ones(1), 'forward', 1e-3, takes_bad_points=False)
+        np.full(1, 1.0), np.ones(1), 'forward', 1e-3, ['x'],
+        takes_bad_points=False)
     with pytest.raises(ModelEvaluationError, match="use scipy's 'trf'"):
         functions.residuals(np.zeros(1))
+
+
+def test_the_jacobian_warns_of_values_the_residuals_do_not_change_with(
+        caplog):
+    # Once each: b changes them at 100 times its step (1e-4), whose
+    # change its rounding hides, and c not at all
+    from gbkfit.fitting.fitters._detail import LeastSquaresFunctions
+    functions = LeastSquaresFunctions(
+        lambda xs: [np.array([x[0], np.round(x[1], 3)]) for x in xs],
+        np.full(3, -1.0), np.full(3, 1.0), np.ones(3), 'forward', 1e-4,
+        ['a', 'b', 'c'])
+    with caplog.at_level(logging.WARNING):
+        functions.jacobian(np.full(3, 0.5))
+        functions.jacobian(np.full(3, 0.25))
+    assert [r.getMessage() for r in caplog.records] == [
+        "the residuals do not change with b at its step of the finite "
+        "differences, but do at 100 times it: give the fitter a larger "
+        "step",
+        "the residuals do not change with c at its step of the finite "
+        "differences, even at 100 times it: the fit cannot move it"]
+
+
+def test_a_fit_that_cannot_move_from_its_start_is_an_error():
+    # The residuals change with no value at its start
+    from gbkfit.fitting.base import NoSolutionError
+    from gbkfit.fitting.fitters._detail import LeastSquaresFunctions
+    for rounding, fix in ((3, 'larger step'), (0, 'cannot move')):
+        functions = LeastSquaresFunctions(
+            lambda xs, n=rounding: [np.round(x, n) for x in xs],
+            np.full(2, -1.0), np.full(2, 1.0), np.ones(2), 'forward', 1e-4,
+            ['a', 'b'])
+        with pytest.raises(NoSolutionError, match=fix):
+            functions.jacobian(np.full(2, 0.25))
 
 
 def test_lm_steps_values_with_one_bound_by_their_scale(monkeypatch):
