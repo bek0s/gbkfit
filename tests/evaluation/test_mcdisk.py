@@ -513,3 +513,40 @@ def test_the_clouds_of_a_pool_stay_when_another_changes(driver):
     assert np.any(first[beyond])
     np.testing.assert_allclose(
         second[beyond], first[beyond], rtol=1e-5, atol=1e-7 * first.max())
+
+
+def test_the_clouds_move_continuously_with_the_density_of_their_ring(
+        driver):
+    # The clouds of a ring draw their radii by inversion of its density,
+    # of one random number each: a change of its shape that keeps its
+    # flux (and so its clouds) moves them in proportion, and its light
+    # changes linearly with it (by rejection, of as many draws as the
+    # density decided, some jumped across their ring)
+    from modelutils import group_plan
+    case = dict(
+        driver=dict(type=driver.type()),
+        observation=dict(type='pixel_brightness', size=[40, 40], step=0.5),
+        galaxy=dict(components=[dict(
+            type='continuum_thick_disk', clouds=dict(cflux=1e-3, seed=3),
+            loose=False, tilted=False, rnodes=[0, 8], rstep=4,
+            rptraits=dict(type='nw_uniform'),
+            rhtraits=dict(type='gauss', zmax=1))]))
+    plan = group_plan([case])
+
+    def model(change):
+        # Two rings, 0-4 and 4-8, of a density linear from a0 at 0 to
+        # a1 at 8: the flux of the outer, 2 pi (16 a0 + 56 a1) / 3,
+        # stays as a0 + 7 change and a1 - 2 change
+        params = dict(
+            xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2,
+            rpt_a=[1 + 7 * change, 1 - 2 * change])
+        return plan.model_h(params)[0]['brightness'].data
+
+    # (away from the light of the clouds of the inner ring and of the
+    # tail beyond 8, whose numbers change)
+    y, x = np.indices((40, 40))
+    radius = 0.5 * np.hypot(x - 19.5, y - 19.5)
+    outer = (radius > 5) & (radius < 7.25)
+    first = (model(1e-4) - model(0))[outer]
+    second = (model(2e-4) - model(0))[outer]
+    assert np.linalg.norm(second - 2 * first) < 0.05 * np.linalg.norm(first)

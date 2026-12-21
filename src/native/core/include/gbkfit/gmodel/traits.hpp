@@ -374,16 +374,6 @@ rp_trait_sample_polar_coords(
     out_t = 2 * PI<T> * rng();
 }
 
-template<typename T> constexpr void
-rp_trait_sample_polar_coords_nw(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes)
-{
-    T half_ring_width = rnodes[1] - rnodes[0];
-    T rmin = rnodes[rnidx] - half_ring_width;
-    T rmax = rnodes[rnidx] + half_ring_width;
-    rp_trait_sample_polar_coords(out_r, out_t, rng, rmin, rmax);
-}
-
 // The node that ends the interval of nodes of the radius r, in the ring of
 // the node rnidx (see lerp)
 template<typename T> constexpr int
@@ -392,36 +382,46 @@ ring_node(T r, int rnidx, const T* rnodes)
     return r < rnodes[rnidx] ? rnidx : rnidx + 1;
 }
 
-// A point of the ring of the node rnidx (see
-// rp_trait_sample_polar_coords_nw), at a uniform azimuth out_t, and of
-// the radius out_r drawn from the density r w(r): w(r) >= 0 is the
-// azimuthal mean of the trait at the radius, at most weight_max in the
-// ring. By rejection of points uniform in area, so that the clouds of a
-// ring follow its trait across it.
+// A point of the ring of the node rnidx (of the radii within
+// rnodes[1] - rnodes[0] of it), at a uniform azimuth out_t, and of the
+// radius out_r drawn from the density r w(r): w(r) >= 0 is the
+// azimuthal mean of the trait at the radius, smooth on either side of
+// the node (node-wise values have a kink there; |w| has one where they
+// change sign, which the quadrature takes to about a percent), so that
+// the clouds of a ring follow its trait across it. By inversion of its
+// integral over the side of the node of the radius (see
+// invert_integral), of one random number: the radius moves continuously
+// with w, and so the clouds with the parameters of the model (by
+// rejection, of a number of draws that w decides, they jumped).
 template<typename T, typename Weight> constexpr void
 rp_trait_sample_polar_coords_ring(
         T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        T weight_max, const Weight& weight)
+        const Weight& weight)
 {
-    do {
-        rp_trait_sample_polar_coords_nw(out_r, out_t, rng, rnidx, rnodes);
-    } while (rng() * weight_max > weight(out_r));
+    const T half_ring_width = rnodes[1] - rnodes[0];
+    const T rmin = rnodes[rnidx] - half_ring_width;
+    const T rmid = rnodes[rnidx];
+    const T rmax = rnodes[rnidx] + half_ring_width;
+    auto density = [&](T r) { return r * weight(r); };
+    const T inner = gauss_legendre_8(rmin, rmid, density);
+    const T outer = gauss_legendre_8(rmid, rmax, density);
+    // (in this order on every driver)
+    const T target = rng() * (inner + outer);
+    out_t = 2 * PI<T> * rng();
+    out_r = target < inner
+            ? invert_integral(rmin, rmid, inner, target, density)
+            : invert_integral(rmid, rmax, outer, target - inner, density);
 }
 
-// A point of the ring of the node rnidx of a radial profile (|profile(r)|,
-// monotonic in r: at most at an edge of the ring)
+// A point of the ring of the node rnidx of a radial profile (|profile(r)|)
 template<typename T, typename Profile> constexpr void
 rp_trait_profile_rnd(
         T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
         const Profile& profile)
 {
-    const T half_ring_width = rnodes[1] - rnodes[0];
-    auto weight = [&](T r) { return std::abs(profile(r)); };
-    const T weight_max = std::max(
-            weight(rnodes[rnidx] - half_ring_width),
-            weight(rnodes[rnidx] + half_ring_width));
     rp_trait_sample_polar_coords_ring(
-            out_r, out_t, rng, rnidx, rnodes, weight_max, weight);
+            out_r, out_t, rng, rnidx, rnodes,
+            [&](T r) { return std::abs(profile(r)); });
 }
 
 // The node-wise value (of the values params[offset + i] at the nodes) at the
@@ -430,22 +430,6 @@ template<typename T> constexpr T
 ring_nodewise(T r, int rnidx, const T* rnodes, const T* params, int offset)
 {
     return nodewise(r, ring_node(r, rnidx, rnodes), rnodes, params, offset, 1);
-}
-
-// The largest |value| of a node-wise parameter (of the values params[offset
-// + i] at the nodes) in the ring of the node rnidx: at one of its edges or
-// its middle, between which it is linear
-template<typename T> constexpr T
-ring_nodewise_max(int rnidx, const T* rnodes, const T* params, int offset)
-{
-    const T half_ring_width = rnodes[1] - rnodes[0];
-    const T inner = ring_nodewise(
-            rnodes[rnidx] - half_ring_width, rnidx, rnodes, params, offset);
-    const T outer = ring_nodewise(
-            rnodes[rnidx] + half_ring_width, rnidx, rnodes, params, offset);
-    return std::max(
-            std::max(std::abs(inner), std::abs(outer)),
-            std::abs(params[offset + rnidx]));
 }
 
 template<typename T> constexpr void
@@ -686,7 +670,6 @@ rp_trait_nw_uniform_rnd(
 {
     rp_trait_sample_polar_coords_ring(
             out_r, out_t, rng, rnidx, rnodes,
-            ring_nodewise_max(rnidx, rnodes, params, 0),
             [&](T r) {
                 return std::abs(ring_nodewise(r, rnidx, rnodes, params, 0));
             });
@@ -720,7 +703,6 @@ rp_trait_nw_harmonic_rnd(
 {
     rp_trait_sample_polar_coords_ring(
             out_r, out_t, rng, rnidx, rnodes,
-            ring_nodewise_max(rnidx, rnodes, params, 0),
             [&](T r) {
                 return std::abs(ring_nodewise(r, rnidx, rnodes, params, 0));
             });
@@ -769,7 +751,6 @@ rp_trait_spiral_rnd(
     int offset = std::rint(consts[1]);
     rp_trait_sample_polar_coords_ring(
             out_r, out_t, rng, rnidx, rnodes,
-            ring_nodewise_max(rnidx, rnodes, params, offset),
             [&](T r) {
                 return std::abs(
                         ring_nodewise(r, rnidx, rnodes, params, offset));
@@ -806,9 +787,9 @@ distortion_azimuth_rnd(T& out_t, RNG<T>& rng, T p, T w)
 // A point of the ring of the node rnidx of a distortion a exp(-(t r)^2 / (2
 // s^2)) (t, the azimuth from p, within half a turn), of the node-wise a, p
 // and s (params): of the radius drawn from its azimuthal mean, |a| (|s| /
-// r) erf(pi r / (sqrt(2) |s|)) (times 1 / sqrt(2 pi)), which is at most |a|
-// sqrt(2 pi) and |a| |s| / r; at the azimuth from p of the width s / r
-// (see distortion_azimuth_rnd); out_s is the sign of a there.
+// r) erf(pi r / (sqrt(2) |s|)) (times 1 / sqrt(2 pi)); at the azimuth
+// from p of the width s / r (see distortion_azimuth_rnd); out_s is the
+// sign of a there.
 template<typename T> constexpr void
 rp_trait_nw_distortion_rnd(
         T& out_s, T& out_r, T& out_t, RNG<T>& rng,
@@ -818,15 +799,8 @@ rp_trait_nw_distortion_rnd(
     auto at = [&](T r, int k) {
         return ring_nodewise(r, rnidx, rnodes, params, k * nrnodes);
     };
-    const T inner = rnodes[rnidx] - (rnodes[1] - rnodes[0]);
-    const T wide = std::sqrt(2 * PI<T>);
-    const T narrow = inner > 0
-            ? ring_nodewise_max(rnidx, rnodes, params, 2 * nrnodes) / inner
-            : wide;
     rp_trait_sample_polar_coords_ring(
             out_r, out_t, rng, rnidx, rnodes,
-            ring_nodewise_max(rnidx, rnodes, params, 0)
-            * std::min(wide, narrow),
             [&](T r) {
                 const T s = std::abs(at(r, 2));
                 return s > 0 && r > 0
