@@ -2209,18 +2209,44 @@ def test_disk_densities_are_azimuthal_means(driver):
         rtol=1e-5, atol=2e-6)
 
 
-def test_disk_densities_are_exact_at_jumps(driver):
-    # A map, and a selection of 93 degrees of azimuth (which the
-    # trapezoid rule took as 66 / 256 of a turn): the means of the
-    # exponential and of the map where it is selected, against 2^21
-    # azimuths per circle
+def map_density(cells, nx, ny, step, interp, x, y):
+    """
+    The density of a map of the given cells (row by row; see
+    traits.RPTraitMap) at the points (x, y) of the plane of its disk.
+    """
+    padded = np.pad(np.reshape(cells, (ny, nx)), 1)
+    if interp == 'nearest':
+        i = np.floor(x / step + nx / 2).astype(int)
+        j = np.floor(y / step + ny / 2).astype(int)
+        inside = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+        return np.where(inside, padded[
+            np.clip(j, -1, ny) + 1, np.clip(i, -1, nx) + 1], 0)
+    # From the centre of the first cell, in the cells of the padding
+    u = np.clip(x / step + nx / 2 - 0.5, -1, nx)
+    v = np.clip(y / step + ny / 2 - 0.5, -1, ny)
+    i = np.minimum(np.floor(u).astype(int), nx - 1)
+    j = np.minimum(np.floor(v).astype(int), ny - 1)
+    wu, wv = u - i, v - j
+    return ((1 - wv) * ((1 - wu) * padded[j + 1, i + 1]
+                        + wu * padded[j + 1, i + 2])
+            + wv * ((1 - wu) * padded[j + 2, i + 1]
+                    + wu * padded[j + 2, i + 2]))
+
+
+@pytest.mark.parametrize('interp', ['linear', 'nearest'])
+def test_disk_densities_are_exact_at_jumps(driver, interp):
+    # A map (whose density jumps at the edges of its cells if nearest,
+    # and has kinks through their centres if linear), and a selection
+    # of 93 degrees of azimuth (which the trapezoid rule took as 66 /
+    # 256 of a turn): the means of the exponential and of the map where
+    # it is selected, against 2^21 azimuths per circle
     from gbkfit.model import LineThinDisk
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
     component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
         rptraits=[
             dict(type='exponential'),
-            dict(type='map', size=[6, 4], step=2.0)],
+            dict(type='map', size=[6, 4], step=2.0, interp=interp)],
         vptraits=dict(type='uniform', direction='tan'),
         dptraits=dict(type='uniform'),
         sptraits=dict(type='azrange')))
@@ -2236,11 +2262,9 @@ def test_disk_densities_are_exact_at_jumps(driver):
     selected = np.abs((theta - 17 + 180) % 360 - 180) < 93 / 2
     expected = []
     for r in radius:
-        i = np.floor(r * np.cos(np.deg2rad(theta)) / 2 + 3).astype(int)
-        j = np.floor(r * np.sin(np.deg2rad(theta)) / 2 + 2).astype(int)
-        inside = (i >= 0) & (i < 6) & (j >= 0) & (j < 4)
-        values = np.where(inside, cells[np.clip(j, 0, 3) * 6 + np.clip(
-            i, 0, 5)], 0)
+        values = map_density(
+            cells, 6, 4, 2.0, interp, r * np.cos(np.deg2rad(theta)),
+            r * np.sin(np.deg2rad(theta)))
         expected.append([
             np.exp(-r / 4) * np.mean(selected),
             np.mean(values * selected)])

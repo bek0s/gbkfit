@@ -840,25 +840,65 @@ rp_trait_nw_distortion_rnd(
             std::abs(at(out_r, 2) / out_r));
 }
 
-// A free map: nx by ny square cells of side step (consts) in the plane of
-// the disk, centred on its centre, x along azimuth 0 and y along azimuth
-// 90 degrees. The cell (i, j) covers [(i - nx / 2) step, (i + 1 - nx / 2)
-// step) along x, and likewise along y, and has the density params[j nx +
-// i]; 0 outside the grid.
+// The density of the cell (i, j) of a map (see rp_trait_map): params[j nx
+// + i] on the grid, 0 off it
+template<typename T> constexpr T
+map_cell(int i, int j, int nx, int ny, const T* params)
+{
+    return i >= 0 && i < nx && j >= 0 && j < ny ? params[j * nx + i] : 0;
+}
+
+// A free map: nx by ny square cells of side step (consts[0], consts[1] and
+// consts[2]) in the plane of the disk, centred on its centre, x along
+// azimuth 0 and y along azimuth 90 degrees. The cell (i, j) covers [(i -
+// nx / 2) step, (i + 1 - nx / 2) step) along x, and likewise along y, and
+// has the density params[j nx + i]: all over it (nearest, consts[3] 0; 0
+// off the grid), or at its centre (linear, consts[3] 1), bilinear between
+// the centres and falling to 0 half a cell beyond the grid (as if the
+// cells around it were 0): the cells blurred by a box of one cell, whose
+// light changes continuously as the geometry of the disk moves a point
+// across them. Either has the total sum(params) step^2.
 template<typename T> constexpr void
 rp_trait_map(T& out, T x, T y, const T* consts, const T* params)
 {
     const int nx = std::rint(consts[0]);
     const int ny = std::rint(consts[1]);
     const T step = consts[2];
-    const T u = std::floor(x / step + T(nx) / 2);
-    const T v = std::floor(y / step + T(ny) / 2);
-    out = u >= 0 && u < nx && v >= 0 && v < ny
-            ? params[int(v) * nx + int(u)] : 0;
+    const bool linear = consts[3] != 0;
+    // The position in cells from the corner of the grid, or from the
+    // centre of its first cell; checked while a float: converting one out
+    // of the range of int, or NaN, is undefined
+    const T offset = linear ? T(0.5) : T(0);
+    const T u = x / step + T(nx) / 2 - offset;
+    const T v = y / step + T(ny) / 2 - offset;
+    if (!linear)
+    {
+        out = u >= 0 && u < nx && v >= 0 && v < ny
+                ? params[int(v) * nx + int(u)] : 0;
+        return;
+    }
+    if (!(u > -1 && u < nx && v > -1 && v < ny))
+    {
+        out = 0;
+        return;
+    }
+    const T u0 = std::floor(u);
+    const T v0 = std::floor(v);
+    const int i = int(u0);
+    const int j = int(v0);
+    const T wu = u - u0;
+    const T wv = v - v0;
+    out = (1 - wv) * ((1 - wu) * map_cell(i, j, nx, ny, params)
+                      + wu * map_cell(i + 1, j, nx, ny, params))
+            + wv * ((1 - wu) * map_cell(i, j + 1, nx, ny, params)
+                    + wu * map_cell(i + 1, j + 1, nx, ny, params));
 }
 
-// A point of a free map: a cell drawn by its |density|, a uniform point in
-// it, and the sign of its density
+// A point of a free map (see rp_trait_map): a cell drawn by its |density|,
+// and the sign of its density; the point is uniform in the cell (nearest),
+// or about its centre by the sum of two uniforms along each axis (linear:
+// a pyramid of a half-width of one cell, whose sum over the cells, each
+// times its density, is the bilinear density)
 template<typename T> constexpr void
 rp_trait_map_rnd(
         T& out_s, T& out_r, T& out_t, RNG<T>& rng,
@@ -867,6 +907,7 @@ rp_trait_map_rnd(
     const int nx = std::rint(consts[0]);
     const int ny = std::rint(consts[1]);
     const T step = consts[2];
+    const bool linear = consts[3] != 0;
     const int ncells = nx * ny;
     T total = 0;
     for (int k = 0; k < ncells; ++k)
@@ -880,8 +921,17 @@ rp_trait_map_rnd(
         if (u < sum)
             break;
     }
-    const T x = (k % nx + rng() - T(nx) / 2) * step;
-    const T y = (k / nx + rng() - T(ny) / 2) * step;
+    // The position in the cell from its corner (in this order on every
+    // driver)
+    T dx = rng();
+    T dy = rng();
+    if (linear)
+    {
+        dx += rng() - T(0.5);
+        dy += rng() - T(0.5);
+    }
+    const T x = (k % nx + dx - T(nx) / 2) * step;
+    const T y = (k / nx + dy - T(ny) / 2) * step;
     out_r = std::sqrt(x * x + y * y);
     out_t = std::atan2(y, x);
     out_s = params[k] < 0 ? -1 : 1;

@@ -73,20 +73,92 @@ def map_component(ptraits):
         dptraits=dict(type='uniform')))
 
 
-def test_map_is_its_cells():
-    # The density of each cell at its centre (row by row, x along the
-    # azimuth 0), and 0 beyond the grid
+def map_values(interp, x, y):
+    """
+    The density of a map of 3 by 2 cells of 2 arcsec, of the densities
+    1 to 6 row by row, of the given interpolation, at the points (x, y)
+    of the plane of a face-on disk.
+    """
     from gbkfit.driver import DriverHost
-    disk = map_component(dict(type='map', size=[3, 2], step=2.0)) \
-        .density_disk()
+    disk = map_component(dict(
+        type='map', size=[3, 2], step=2.0, interp=interp)).density_disk()
     params = dict(
         xpos=0, ypos=0, posa=0, incl=0, vsys=0, vpt_vt=0, dpt_a=1,
         rpt_a=np.arange(1.0, 7.0))
-    x = np.array([-2, 0, 2, -2, 0, 2, 3.5, 0])
-    y = np.array([-1, -1, -1, 1, 1, 1, 0, 2.5])
-    values = disk.plan(DriverHost(), 0, np.float64).evaluate_polar_traits(
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    return disk.plan(DriverHost(), 0, np.float64).evaluate_polar_traits(
         params, 'rpt', np.hypot(x, y), np.rad2deg(np.arctan2(y, x)))[0]
-    np.testing.assert_array_equal(values, [1, 2, 3, 4, 5, 6, 0, 0])
+
+
+def test_map_is_its_cells():
+    # Nearest: the density of each cell all over it (row by row, x along
+    # the azimuth 0), and 0 beyond the grid (x within 3, y within 2)
+    values = map_values(
+        'nearest', [-2, 0, 2, -2, 0, 2, -2.9, 2.9, 3.5, 0],
+        [-1, -1, -1, 1, 1, 1, -1.9, 1.9, 0, 2.5])
+    np.testing.assert_array_equal(values, [1, 2, 3, 4, 5, 6, 1, 6, 0, 0])
+
+
+def test_linear_map_is_bilinear_between_its_cells():
+    # Linear: the density of each cell at its centre, bilinear between
+    # the centres, and falling to 0 half a cell beyond the grid (x
+    # within 4, y within 3)
+    values = map_values(
+        'linear', [-2, 0, 2, -2, 0, 2, -1, 0, 1, 3, 0, 4.5, 0],
+        [-1, -1, -1, 1, 1, 1, -1, 0, 0, 1, 2, 0, 3.5])
+    np.testing.assert_allclose(
+        values,
+        [1, 2, 3, 4, 5, 6, 1.5, 3.5, 4, 3, 2.5, 0, 0], atol=1e-12)
+
+
+@pytest.mark.parametrize('interp', ['linear', 'nearest'])
+def test_map_light_is_its_cells(driver, evaluate_cases, interp):
+    # The light of a face-on map is sum(a) step^2 either way (its centre
+    # a quarter of a pixel off theirs, so that no pixel is centred on
+    # the edge of a cell)
+    lit = 1.0 + (np.arange(24) * 7) % 5
+    case = dict(
+        driver=dict(type=driver.type()),
+        observation=dict(
+            type='pixel_spectra', size=[201, 201], step=[0.05, 0.05],
+            spectral=dict(size=61, step=5, convention='relativistic')),
+        galaxy=dict(components=[map_component(dict(
+            type='map', size=[6, 4], step=1.0, interp=interp)).dump()]))
+    properties = dict(
+        vsys=0, xpos=0.0125, ypos=0.0125, posa=0, incl=0, vpt_vt=0,
+        dpt_a=10, rpt_a=lit)
+    _, extra = evaluate_cases([case], properties)
+    image = extra.get('bdata', component='component0').data
+    assert np.sum(image) * 0.05 ** 2 == pytest.approx(np.sum(lit), rel=1e-4)
+
+
+@pytest.mark.parametrize('interp', ['linear', 'nearest'])
+def test_linear_map_moves_smoothly(driver, evaluate_cases, interp):
+    # A change of the position angle of 0.01 degrees moves the light of
+    # an inclined map on the sky by at most ~1e-4 of its cells: that of
+    # a linear map changes by about as much of its peak, and that of a
+    # nearest one jumps by whole densities where a pixel crosses the
+    # edge of a cell
+    lit = 1.0 + (np.arange(24) * 7) % 5
+    case = dict(
+        driver=dict(type=driver.type()),
+        observation=dict(
+            type='pixel_spectra', size=[121, 121], step=[0.05, 0.05],
+            spectral=dict(size=61, step=5, convention='relativistic')),
+        galaxy=dict(components=[map_component(dict(
+            type='map', size=[6, 4], step=1.0, interp=interp)).dump()]))
+    images = []
+    for posa in (30, 30.01):
+        properties = dict(
+            vsys=0, xpos=0, ypos=0, posa=posa, incl=60, vpt_vt=0,
+            dpt_a=10, rpt_a=lit)
+        _, extra = evaluate_cases([case], properties)
+        images.append(extra.get('bdata', component='component0').data)
+    change = np.max(np.abs(images[1] - images[0])) / np.max(images[0])
+    if interp == 'linear':
+        assert change < 3e-3
+    else:
+        assert change > 0.1
 
 
 def test_map_lies_where_blobs_lie(driver, evaluate_cases):

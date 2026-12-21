@@ -51,11 +51,11 @@ GEOMETRY = dict(xpos=0, ypos=0, posa=20, incl=60)
 def trait_configs(parser):
     """
     A configuration of every type of trait of a parser: with order 2 and
-    one blob where they apply, a map of 3 by 2 cells of 4 arcsec, zmax 8
-    where it applies (density height traits within 8 arcsec of their
-    midplane, vertical distortions of at most 8 arcsec), height traits
-    with and without node-wise parameters (rnodes), and velocity traits
-    along each direction.
+    one blob where they apply, a map of 3 by 2 cells of 4 arcsec of each
+    interpolation, zmax 8 where it applies (density height traits
+    within 8 arcsec of their midplane, vertical distortions of at most 8
+    arcsec), height traits with and without node-wise parameters
+    (rnodes), and velocity traits along each direction.
     """
     configs = []
     for type_, cls in parser.registered_classes().items():
@@ -80,7 +80,11 @@ def trait_configs(parser):
             config |= dict(size=[3, 2], step=4.0)
         if 'zmax' in options:
             config['zmax'] = 8
-        if 'nodewise' in options:
+        if 'interp' in options:
+            configs += [
+                config | dict(interp=interp)
+                for interp in ('linear', 'nearest')]
+        elif 'nodewise' in options:
             configs += [
                 config | dict(nodewise=False), config | dict(nodewise=True)]
         elif 'direction' in options and issubclass(cls, traits.VPTrait):
