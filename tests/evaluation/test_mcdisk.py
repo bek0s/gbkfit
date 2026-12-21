@@ -340,8 +340,9 @@ def test_mcdisk_negative_brightness_matches_smdisk(driver, outer):
 
 
 def test_mcdisk_flux_does_not_depend_on_cloud_flux(driver):
-    # The clouds of each ring share its flux exactly, also when a cloud
-    # (cflux) holds more than the flux of a ring
+    # The clouds of each ring hold its flux exactly (the last the rest
+    # of it), also when a cloud (cflux) holds more than the flux of a
+    # ring
     totals = [
         evaluate_disk('mcdisk', driver.type(), clouds(cflux), NO_TAIL).sum()
         for cflux in (1e-4, 0.3, 5)]
@@ -418,9 +419,14 @@ BLOBS = dict(
 def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
     # Each cloud is drawn from a blob chosen by its flux, and carries
     # the sign of its amplitude (the shapes of ggauss cover both ways of
-    # drawing its gamma variates: shape 2 / b above and below 1)
+    # drawing its gamma variates: shape 2 / b above and below 1). The
+    # nearest deposit, so that the blur of the linear one (a box of one
+    # pixel more) leaves the drawing alone: the flat-topped blobs of
+    # shape 3 are 1.5% off the smooth disk with it, 3.1% with the linear
+    # one, whatever the seed and cflux
     component = dict(
-        clouds=dict(cflux=1e-5), rptraits=dict(type=mixture, nblobs=2),
+        clouds=dict(cflux=1e-5, deposit='nearest'),
+        rptraits=dict(type=mixture, nblobs=2),
         rhtraits=dict(type='sech2', zmax=8))
     properties = BLOBS | (dict(rpt_b=[shape, shape]) if shape else {})
     mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)

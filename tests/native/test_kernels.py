@@ -833,8 +833,10 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
     gmodel = driver.native_class('GModel', DTYPE)
     if monte_carlo:
         gmodel.mcdisk_evaluate(
-            disk, cloud_flux=memory.to_device(np.ones(1, DTYPE)), seed=0,
-            nclouds=10, ncloudscsum=memory.to_device(np.array([10], np.int32)),
+            disk, cloud_flux=memory.to_device(np.ones(1, DTYPE)),
+            last_cloud_flux=memory.to_device(np.ones(1, DTYPE)), seed=0,
+            linear=True, nclouds=10,
+            ncloudscsum=memory.to_device(np.array([10], np.int32)),
             has_analytical_integral=memory.to_device(
                 np.ones(ntraits, bool)),
             **grid)

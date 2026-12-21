@@ -1065,14 +1065,173 @@ gmodel_fields_vref(const DiskArgs<T>& a)
     return a.vsys ? a.vsys[0] : T{0};
 }
 
+// The cells of an axis of the grid that a cloud of a Monte Carlo disk
+// shares its light among, and their weights: its nearest cell (N = 1), or
+// the two around it by linear weights (N = 2; see MCDiskArgs::linear). A
+// cell off the axis is -1.
+template<typename T, int N>
+struct CloudCells
+{
+    int cell[N];
+    T weight[N];
+};
+
+// The cells of an axis of the grid, of the given size, that a cloud at
+// the position p (in cells) shares its light among (see CloudCells), and
+// whether any is on the axis. The position is compared as a float:
+// converting one out of the range of int (e.g. of a heavy-tailed height),
+// or NaN, is undefined.
+template<int N, typename T> constexpr bool
+gmodel_mcdisk_cells(T p, int size, CloudCells<T, N>& cells)
+{
+    const T first = N == 1 ? std::rint(p) : std::floor(p);
+    const T w1 = p - first;
+    bool any = false;
+    for (int i = 0; i < N; ++i) {
+        const T c = first + i;
+        const bool on = c >= 0 && c < size;
+        cells.cell[i] = on ? int(c) : -1;
+        cells.weight[i] = N == 1 ? T{1} : i ? w1 : 1 - w1;
+        any = any || on;
+    }
+    return any;
+}
+
+// What a cloud of a Monte Carlo disk writes to the cells that its light
+// falls in (see gmodel_mcdisk_write_light and gmodel_mcdisk_write_voxel):
+// its light (signed), its velocity and dispersion on the line of sight,
+// its velocity as a vector of the grid (if wanted), and the coefficient
+// of the line opacity of each line (if it writes fields and the disk has
+// opacity traits)
+template<typename T>
+struct CloudValues
+{
+    T rvalue = 0;
+    T vvalue = 0;
+    T dvalue = 0;
+    T vvec[3] = {0, 0, 0};
+    T coefficients[TRAIT_NUM_MAX];
+};
+
+// Add the share of the light of a cloud of a Monte Carlo disk that falls
+// in the spectrum (x, y) to the image and the spectral cube of the grid:
+// its part in each of its planes z (see CloudCells) dimmed by the opacity
+// of its voxel, if the grid has opacity; without, depth does not change
+// the light, and the parts are one write.
+template<auto AtomicAddFunT, int N, typename T>
+constexpr void
+gmodel_mcdisk_write_light(
+        int x, int y, const CloudCells<T, N>& z, T share,
+        const CloudValues<T>& c, const GridArgs<T>& g, Output output)
+{
+    if (output != Output::Dimmed) {
+        T weight = 0;
+        for (int k = 0; k < N; ++k) {
+            if (z.cell[k] >= 0)
+                weight += z.weight[k];
+        }
+        const T rvalue = c.rvalue * share * weight;
+        gmodel_light_write<AtomicAddFunT, T>(
+                x, y, rvalue, rvalue, c.vvalue, c.dvalue, nullptr, g);
+        return;
+    }
+    for (int k = 0; k < N; ++k) {
+        if (z.cell[k] < 0)
+            continue;
+        const T rvalue = c.rvalue * share * z.weight[k];
+        const VoxelOpacity<T> opacity = gmodel_voxel_opacity(
+                x, y, z.cell[k], g);
+        const T orvalue = rvalue * gmodel_attenuation(
+                opacity, g.nopacity, g.opacity_ratios);
+        gmodel_light_write<AtomicAddFunT>(
+                x, y, rvalue, orvalue, c.vvalue, c.dvalue, &opacity, g);
+    }
+}
+
+// Add the share of the light of a cloud of a Monte Carlo disk that falls
+// in the voxel (x, y, z) to the 3d outputs of the grid and to its fields
+// (see gmodel_mcdisk_evaluate_cloud)
+template<auto AtomicAddFunT, typename T>
+constexpr void
+gmodel_mcdisk_write_voxel(
+        int x, int y, int z, T share, const CloudValues<T>& c,
+        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
+        Output output)
+{
+    const T rvalue = c.rvalue * share;
+    const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
+
+    if (g.rdata) {
+        AtomicAddFunT(&g.rdata[idx], rvalue * g.rdata_scale);
+    }
+    if (g.rdata_cmp) {
+        AtomicAddFunT(&g.rdata_cmp[idx], rvalue);
+    }
+    // The light after the opacity in front of it
+    if (g.ordata || g.ordata_cmp) {
+        const T orvalue = output == Output::Dimmed
+                ? rvalue * gmodel_attenuation(
+                        gmodel_voxel_opacity(x, y, z, g),
+                        g.nopacity, g.opacity_ratios)
+                : rvalue;
+        if (g.ordata) {
+            AtomicAddFunT(&g.ordata[idx], orvalue);
+        }
+        if (g.ordata_cmp) {
+            AtomicAddFunT(&g.ordata_cmp[idx], orvalue);
+        }
+    }
+    // The clouds of a voxel add to the means of its velocity and dispersion
+    if (g.vdata_cmp) {
+        AtomicAddFunT(&g.vdata_cmp[idx], std::abs(rvalue) * c.vvalue);
+    }
+    if (g.vvec_cmp) {
+        const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
+                * g.spat_size[2];
+        for (int i = 0; i < 3; ++i)
+            AtomicAddFunT(
+                    &g.vvec_cmp[i * nspat + idx],
+                    std::abs(rvalue) * c.vvec[i]);
+    }
+    if (g.ddata_cmp) {
+        AtomicAddFunT(&g.ddata_cmp[idx], std::abs(rvalue) * c.dvalue);
+    }
+    if (g.vdweight_cmp) {
+        AtomicAddFunT(&g.vdweight_cmp[idx], std::abs(rvalue));
+    }
+    // The moments of the clouds of the voxel (see
+    // gmodel_mcdisk_fields_moments), and their light times the coefficient
+    // of each line
+    if (output == Output::Fields) {
+        const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
+                * g.spat_size[2];
+        const int nk = a.opt.uids ? g.nlines : 0;
+        const T weight = std::abs(rvalue);
+        const T dv = c.vvalue - gmodel_fields_vref(a);
+        AtomicAddFunT(&f.fields[idx], rvalue);
+        AtomicAddFunT(&f.fields[nspat + idx], weight * dv);
+        AtomicAddFunT(
+                &f.fields[2 * nspat + idx],
+                weight * (dv * dv + c.dvalue * c.dvalue));
+        for (int l = 0; l < nk; ++l) {
+            AtomicAddFunT(
+                    &f.fields[(3 + l) * nspat + idx],
+                    rvalue * c.coefficients[l]);
+        }
+        AtomicAddFunT(&f.fields[(3 + nk) * nspat + idx], weight);
+    }
+}
+
 // Evaluate the cloud ci of a Monte Carlo disk: the output of the grid
 // and its fields (see gmodel_output; its line opacity, if a.opt has
 // traits), with the rarer terms of the kinematics if it has them (see
 // gmodel_disk_full_kinematics), and its velocity as a vector, if wanted
 // (g.vvec_cmp). One kernel for all of them, unlike the smooth components:
 // measured on a GPU, the Monte Carlo disk runs about 10 % faster so than
-// as a kernel for each.
-template<auto AtomicAddFunT, typename T>
+// as a kernel for each. A kernel for each deposit of its light (Linear,
+// see MCDiskArgs::linear), though: on a GPU, the nearest cell runs 1.4 %
+// slower with the code of both.
+template<auto AtomicAddFunT, bool Linear, typename T>
 constexpr void
 gmodel_mcdisk_evaluate_cloud(
         int ci, const DiskArgs<T>& a, const GridArgs<T>& g,
@@ -1085,13 +1244,15 @@ gmodel_mcdisk_evaluate_cloud(
     const T* rht_pptr = a.rht.pvalues;
     T xd = 0, yd = 0, zd = 0, rd = 0, theta = 0, sign = 1;
     T vsysi = 0, xposi = 0, yposi = 0, posai = 0, incli = 0;
-    T rvalue = 0, vvalue = 0, dvalue = 0, zvalue = 0;
+    T rvalue = 0, zvalue = 0;
 
-    // Find the pool of the cloud; its clouds share its flux
+    // Find the pool of the cloud, and its flux: that of the clouds of the
+    // pool, or the rest of the flux of the pool, of its last cloud
     while (ci >= mc.ncloudscsum[rnidx]) {
         rnidx++;
     }
-    rvalue = mc.cloud_flux[rnidx];
+    rvalue = ci == mc.ncloudscsum[rnidx] - 1
+            ? mc.last_cloud_flux[rnidx] : mc.cloud_flux[rnidx];
 
     // Its own stream of random numbers: of its index in its pool and the
     // pool, so that a change of the number of clouds of a pool (with its
@@ -1181,123 +1342,79 @@ gmodel_mcdisk_evaluate_cloud(
     // world-to-image transform
     transform_rh_rotate_z(xn, yn, xn, yn, -g.spat_rota * DEG_TO_RAD<T>);
 
-    // The voxel of the cloud. Discard the clouds outside the cube, while
-    // their positions are floats: converting one out of the range of int
-    // (e.g. of a heavy-tailed height), or NaN, is undefined.
-    const T px = std::rint((xn - g.spat_zero[0]) / g.spat_step[0]);
-    const T py = std::rint((yn - g.spat_zero[1]) / g.spat_step[1]);
-    const T pz = std::rint((zn - g.spat_zero[2]) / g.spat_step[2])
-            - g.slab_zero;
-    if (!(px >= 0 && px < g.spat_size[0] &&
-          py >= 0 && py < g.spat_size[1] &&
-          pz >= 0 && pz < g.spat_size[2])) {
+    // The cells that its light falls in along each axis, and their
+    // weights: along z, the planes of the slab. Discard the clouds whose
+    // light falls outside the cube.
+    constexpr int N = Linear ? 2 : 1;
+    CloudCells<T, N> xs, ys, zs;
+    const bool inside =
+            gmodel_mcdisk_cells(
+                    (xn - g.spat_zero[0]) / g.spat_step[0], g.spat_size[0],
+                    xs)
+            && gmodel_mcdisk_cells(
+                    (yn - g.spat_zero[1]) / g.spat_step[1], g.spat_size[1],
+                    ys)
+            && gmodel_mcdisk_cells(
+                    (zn - g.spat_zero[2]) / g.spat_step[2] - g.slab_zero,
+                    g.spat_size[2], zs);
+    if (!inside) {
         return;
     }
-    const int x = px;
-    const int y = py;
-    const int z = pz;
+
+    CloudValues<T> c;
+    c.rvalue = rvalue;
 
     // Velocity traits: their speeds, projected on the line of sight
     const bool full = gmodel_disk_full_kinematics(a);
-    vvalue = full
+    c.vvalue = full
             ? gmodel_disk_los_velocity<true>(
                     a, rnidx, xd, yd, rd, theta, height, height, incli)
             : gmodel_disk_los_velocity<false>(
                     a, rnidx, xd, yd, rd, theta, height, height, incli);
 
     // Apply systemic velocity
-    vvalue += vsysi;
+    c.vvalue += vsysi;
 
     // The velocity as a vector of the grid (if wanted)
-    T vvec[3] = {0, 0, 0};
     if (g.vvec_cmp) {
         gmodel_disk_velocity(
-                vvec, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes,
+                c.vvec, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes,
                 a.nrnodes, xd, yd, rd, theta, height, height, incli,
                 a.vpress);
-        gmodel_vector_to_grid(vvec, posai, incli, g);
+        gmodel_vector_to_grid(c.vvec, posai, incli, g);
     }
 
     // Dispersion traits, and the dispersion of the vertical equilibrium,
     // on the line of sight
-    dvalue = full
+    c.dvalue = full
             ? gmodel_disk_dispersion<true>(
                     a, rnidx, xd, yd, rd, theta, height, incli)
             : gmodel_disk_dispersion<false>(
                     a, rnidx, xd, yd, rd, theta, height, incli);
 
-    // The opacity in front of the light, and the light that it lets
-    // through (that of the image, or of the first line)
+    // The coefficient of the line opacity of each line at the cloud
     const Output output = gmodel_output(g, f);
-    const bool dimmed = output == Output::Dimmed;
-    VoxelOpacity<T> opacity;
-    if (dimmed) {
-        opacity = gmodel_voxel_opacity(x, y, z, g);
+    if (output == Output::Fields && a.opt.uids) {
+        gmodel_line_opacity(
+                c.coefficients, rnidx, xd, yd, rd, theta, a, g.nlines);
     }
-    const T orvalue = dimmed
-            ? rvalue * gmodel_attenuation(
-                    opacity, g.nopacity, g.opacity_ratios)
-            : rvalue;
-    gmodel_light_write<AtomicAddFunT>(
-            x, y, rvalue, orvalue, vvalue, dvalue,
-            dimmed ? &opacity : nullptr, g);
 
-    const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
-
-    if (g.rdata) {
-        AtomicAddFunT(&g.rdata[idx], rvalue * g.rdata_scale);
-    }
-    if (g.rdata_cmp) {
-        AtomicAddFunT(&g.rdata_cmp[idx], rvalue);
-    }
-    if (g.ordata) {
-        AtomicAddFunT(&g.ordata[idx], orvalue);
-    }
-    if (g.ordata_cmp) {
-        AtomicAddFunT(&g.ordata_cmp[idx], orvalue);
-    }
-    // The clouds of a voxel add to the means of its velocity and dispersion
-    if (g.vdata_cmp) {
-        AtomicAddFunT(&g.vdata_cmp[idx], std::abs(rvalue) * vvalue);
-    }
-    if (g.vvec_cmp) {
-        const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
-                * g.spat_size[2];
-        for (int i = 0; i < 3; ++i)
-            AtomicAddFunT(
-                    &g.vvec_cmp[i * nspat + idx], std::abs(rvalue) * vvec[i]);
-    }
-    if (g.ddata_cmp) {
-        AtomicAddFunT(&g.ddata_cmp[idx], std::abs(rvalue) * dvalue);
-    }
-    if (g.vdweight_cmp) {
-        AtomicAddFunT(&g.vdweight_cmp[idx], std::abs(rvalue));
-    }
-    // The moments of the clouds of the voxel (see
-    // gmodel_mcdisk_fields_moments), and their light times the coefficient
-    // of each line
-    if (output == Output::Fields) {
-        const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
-                * g.spat_size[2];
-        const int nk = a.opt.uids ? g.nlines : 0;
-        const T weight = std::abs(rvalue);
-        const T dv = vvalue - gmodel_fields_vref(a);
-        AtomicAddFunT(&f.fields[idx], rvalue);
-        AtomicAddFunT(&f.fields[nspat + idx], weight * dv);
-        AtomicAddFunT(
-                &f.fields[2 * nspat + idx],
-                weight * (dv * dv + dvalue * dvalue));
-        if (a.opt.uids) {
-            T coefficients[TRAIT_NUM_MAX];
-            gmodel_line_opacity(
-                    coefficients, rnidx, xd, yd, rd, theta, a, g.nlines);
-            for (int l = 0; l < nk; ++l) {
-                AtomicAddFunT(
-                        &f.fields[(3 + l) * nspat + idx],
-                        rvalue * coefficients[l]);
+    // Its light to each spectrum it falls in, and to each voxel
+    for (int j = 0; j < N; ++j) {
+        for (int i = 0; i < N; ++i) {
+            if (xs.cell[i] < 0 || ys.cell[j] < 0)
+                continue;
+            const T share = xs.weight[i] * ys.weight[j];
+            gmodel_mcdisk_write_light<AtomicAddFunT>(
+                    xs.cell[i], ys.cell[j], zs, share, c, g, output);
+            for (int k = 0; k < N; ++k) {
+                if (zs.cell[k] < 0)
+                    continue;
+                gmodel_mcdisk_write_voxel<AtomicAddFunT>(
+                        xs.cell[i], ys.cell[j], zs.cell[k],
+                        share * zs.weight[k], c, a, g, f, output);
             }
         }
-        AtomicAddFunT(&f.fields[(3 + nk) * nspat + idx], weight);
     }
 }
 

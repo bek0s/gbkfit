@@ -267,7 +267,7 @@ dmodel_regions_sum(
     }
 }
 
-template<typename T> void
+template<typename T, bool Linear> void
 gmodel_mcdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const MCDiskArgs<T>& mc,
         const FieldsArgs<T>& f)
@@ -277,7 +277,8 @@ gmodel_mcdisk_evaluate(
     #pragma omp parallel for
     for (int ci = 0; ci < mc.nclouds; ++ci)
     {
-        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>>(ci, a, g, mc, f);
+        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>, Linear>(
+                ci, a, g, mc, f);
     }
 
     // The fields of each voxel, from the moments of its clouds.
@@ -649,9 +650,15 @@ struct Wrapper
         kernels::lens_band_deflection<T>(args...);
     }
 
+    // (of the deposit of the clouds, see MCDiskArgs::linear)
     static void
-    gmodel_mcdisk_evaluate(auto... args) {
-        kernels::gmodel_mcdisk_evaluate<T>(args...);
+    gmodel_mcdisk_evaluate(
+            const DiskArgs<T>& a, const GridArgs<T>& g,
+            const MCDiskArgs<T>& mc, const FieldsArgs<T>& f) {
+        if (mc.linear)
+            kernels::gmodel_mcdisk_evaluate<T, true>(a, g, mc, f);
+        else
+            kernels::gmodel_mcdisk_evaluate<T, false>(a, g, mc, f);
     }
 
     // (the kernels of the smooth components: of their output, see

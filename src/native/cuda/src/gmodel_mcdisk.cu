@@ -9,8 +9,13 @@ GModelWrapper<T>::gmodel_mcdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const MCDiskArgs<T>& mc,
         const FieldsArgs<T>& f)
 {
-    launch("gmodel_mcdisk_evaluate", mc.nclouds,
-            kernels::gmodel_mcdisk_evaluate<T>, a, g, mc, f);
+    // (the kernel of the deposit of the clouds, see MCDiskArgs::linear)
+    if (mc.linear)
+        launch("gmodel_mcdisk_evaluate", mc.nclouds,
+                kernels::gmodel_mcdisk_evaluate<T, true>, a, g, mc, f);
+    else
+        launch("gmodel_mcdisk_evaluate", mc.nclouds,
+                kernels::gmodel_mcdisk_evaluate<T, false>, a, g, mc, f);
     // The fields of each voxel, from the moments of its clouds
     if (f.fields) {
         const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
