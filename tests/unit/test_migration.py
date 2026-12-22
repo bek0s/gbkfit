@@ -163,8 +163,18 @@ def test_the_old_disk_types_are_migrated():
     assert [c['type'] for c in components] == [
         'thin_disk', 'thick_disk', 'cone']
     assert components[1] == dict(
-        type='thick_disk', name='b', clouds=dict(cflux=1e-3, seed=2),
+        type='thick_disk', name='b', clouds=dict(nclouds=1_000_000, seed=2),
         rptraits=thick['ptraits'], rhtraits=thick['htraits'])
+
+
+def test_the_flux_of_a_cloud_becomes_a_number_of_clouds():
+    clouds = dict(cflux=1e-3, seed=2)
+    config = dict(galaxies=[dict(components=[dict(
+        type='line_thick_disk', clouds=clouds)])])
+    changes = migration.migrate(config, 31)
+    assert clouds == dict(nclouds=1_000_000, seed=2)
+    assert changes[0].path == ['galaxies', 0, 'components', 0, 'clouds']
+    assert 'check it' in changes[0].message
 
 
 @pytest.mark.parametrize('components, owns', [

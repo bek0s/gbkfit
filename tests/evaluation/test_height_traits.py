@@ -316,7 +316,7 @@ def test_a_lifted_midplane_carries_its_light(driver, caplog, disk_type):
         type='line_thick_disk', zptraits=dict(type='nw_uniform', zmax=20))
     dtype = None
     if disk_type == 'clouds':
-        component |= dict(clouds=dict(cflux=1e-3))
+        component |= dict(clouds=dict(nclouds=100_000))
         dtype = 'float64'
     plan = observe(driver, component, dtype)
     properties = PROPERTIES | dict(incl=0)

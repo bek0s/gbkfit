@@ -161,7 +161,7 @@ _MCDISK_CUBE = dict(
     per_dtype="its clouds are drawn anew in each floating type",
     galaxies=[dict(components=[
         _disk(
-            type='line_thick_disk', clouds=dict(cflux=1e-4, seed=7),
+            type='line_thick_disk', clouds=dict(nclouds=460_000, seed=7),
             **_THICK)])],
     observations=[
         _cube([24, 24, 40], [0.8, 0.8, 15])],

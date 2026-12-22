@@ -302,8 +302,7 @@ struct GModel
     static void
     mcdisk_evaluate(
             const Disk& disk,
-            ConstData cloud_flux, ConstData last_cloud_flux,
-            unsigned int seed, bool linear,
+            ConstData cloud_flux, unsigned int seed, bool linear,
             int nclouds, Ints ncloudscsum, Bools has_analytical_integral,
             std::array<int, 3> spat_size,
             std::array<T, 3> spat_step,
@@ -339,13 +338,10 @@ struct GModel
         require(has_analytical_integral.shape(0) == size_t(a.rpt.n),
                 "has_analytical_integral needs one value for each density "
                 "trait");
-        require(cloud_flux.shape(0) == ncloudscsum.shape(0)
-                && last_cloud_flux.shape(0) == ncloudscsum.shape(0),
-                "cloud_flux and last_cloud_flux need one value for each pool "
-                "of clouds");
+        require(cloud_flux.shape(0) == ncloudscsum.shape(0),
+                "cloud_flux needs one value for each pool of clouds");
         MCDiskArgs<T> mc;
         mc.cloud_flux = cloud_flux.data();
-        mc.last_cloud_flux = last_cloud_flux.data();
         mc.seed = seed;
         mc.linear = linear;
         mc.nclouds = nclouds;
@@ -913,8 +909,7 @@ struct GModel
                     "mcdisk_evaluate", &mcdisk_evaluate, ReleaseGil(), args...);
         }, evaluate_args(
                 nb::arg("disk"), nb::arg("cloud_flux").noconvert(),
-                nb::arg("last_cloud_flux").noconvert(), nb::arg("seed"),
-                nb::arg("linear"), nb::arg("nclouds"),
+                nb::arg("seed"), nb::arg("linear"), nb::arg("nclouds"),
                 nb::arg("ncloudscsum").noconvert(),
                 nb::arg("has_analytical_integral").noconvert()));
         cls.def_static("opacity_accumulate", &opacity_accumulate,

@@ -653,7 +653,10 @@ class ObservationGroup:
             for all evaluations is laid out (see ParamSpace.reference):
             the grids of the planes behind lenses that observations see,
             which need them (with the masses on the sky there of the
-            galaxies whose masses pieces of lenses are, see GroupPlan).
+            galaxies whose masses pieces of lenses are, see GroupPlan),
+            and what components keep for all evaluations (e.g. the split
+            of the clouds of disks of clouds, see LaidOut), which
+            without them each evaluation lays out at its own values.
 
         Returns
         -------
@@ -740,6 +743,18 @@ class ObservationGroup:
     def galaxies(self) -> tuple[Galaxy, ...]:
         """Return the galaxies."""
         return self._galaxies
+
+    def lays_out(self) -> bool:
+        """
+        Check whether its plan lays out anything at the reference values
+        of the parameters (see plan): the grids of planes behind lenses,
+        or what components keep for all evaluations
+        (see Component.lays_out; e.g. disks of clouds).
+        """
+        return bool(self._lenses) or any(
+            component.lays_out()
+            for galaxy in self._galaxies
+            for component in galaxy.components())
 
     def observations(self) -> tuple[Observation, ...]:
         """Return the observations."""

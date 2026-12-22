@@ -44,7 +44,7 @@ COMPONENTS = dict(
     thick_disk=(
         disk(THICK), dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cloud_disk=(
-        disk(THICK, clouds=dict(cflux=1e-3)),
+        disk(THICK, clouds=dict(nclouds=57_000)),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     # The pressure support corrects the rotation of the tangential
     # trait
@@ -56,7 +56,7 @@ COMPONENTS = dict(
         disk(THICK, pressure_support=PRESSURE),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cloud_disk_pressure=(
-        disk(THICK, clouds=dict(cflux=1e-3), pressure_support=PRESSURE),
+        disk(THICK, clouds=dict(nclouds=57_000), pressure_support=PRESSURE),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cone=(
         dict(

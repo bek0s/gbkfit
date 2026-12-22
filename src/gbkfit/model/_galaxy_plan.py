@@ -37,9 +37,11 @@ class GalaxyPlan:
             target: SceneTarget,
             emitters: Sequence[int],
             cubes: OpacityCubes,
-            depth: DepthAxis | None
+            depth: DepthAxis | None,
+            reference: ParamValues | None = None
     ):
-        plans = ComponentPlans(galaxy, target, depth, emitters, cubes)
+        plans = ComponentPlans(
+            galaxy, target, depth, emitters, cubes, reference)
         self._plans = plans
         self._smoothing = target.smoothing
         # The cubes of opacity, and the kernels that accumulate them

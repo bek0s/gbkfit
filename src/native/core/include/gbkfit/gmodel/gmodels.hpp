@@ -1247,12 +1247,11 @@ gmodel_mcdisk_evaluate_cloud(
     T rvalue = 0, zvalue = 0;
 
     // Find the pool of the cloud, and its flux: that of the clouds of the
-    // pool, or the rest of the flux of the pool, of its last cloud
+    // pool
     while (ci >= mc.ncloudscsum[rnidx]) {
         rnidx++;
     }
-    rvalue = ci == mc.ncloudscsum[rnidx] - 1
-            ? mc.last_cloud_flux[rnidx] : mc.cloud_flux[rnidx];
+    rvalue = mc.cloud_flux[rnidx];
 
     // Its own stream of random numbers: of its index in its pool and the
     // pool, so that a change of the number of clouds of a pool (with its

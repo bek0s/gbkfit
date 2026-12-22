@@ -36,11 +36,14 @@ def smdisk(role, **options):
     return dict(type=f'{role}_{shape}', rnodes=RNODES, **options)
 
 
-def mcdisk(role, seed=0, **options):
-    """A thick disk of clouds of a role (line, continuum or dust)."""
+def mcdisk(role, nclouds, seed=0, **options):
+    """
+    A thick disk of a number of clouds of a role (line, continuum or
+    dust).
+    """
     return dict(
         type=f'{role}_thick_disk', rnodes=RNODES,
-        clouds=dict(cflux=1e-3, seed=seed), **options)
+        clouds=dict(nclouds=nclouds, seed=seed), **options)
 
 
 # A galaxy seen by each kind of observation, and its parameter
@@ -100,16 +103,16 @@ CASES = dict(
                     rhtraits=dict(type='sech2', zmax=8),
                     zptraits=dict(type='nw_uniform', zmax=1)),
                 mcdisk(
-                    'continuum', name='clouds', loose=False, tilted=False,
-                    seed=3, rptraits=dict(type='gauss'),
+                    'continuum', 50_000, name='clouds', loose=False,
+                    tilted=False, seed=3, rptraits=dict(type='gauss'),
                     rhtraits=dict(type='exponential', zmax=8)),
                 smdisk(
                     'dust', name='dust', loose=False, tilted=False,
                     rptraits=dict(type='exponential'),
                     rhtraits=dict(type='sech2', zmax=8)),
                 mcdisk(
-                    'dust', name='dust_clouds', loose=False, tilted=False,
-                    rptraits=dict(type='gauss'),
+                    'dust', 2500, name='dust_clouds', loose=False,
+                    tilted=False, rptraits=dict(type='gauss'),
                     rhtraits=dict(type='gauss', zmax=8))])),
         dict(
             smooth_xpos=0, smooth_ypos=0, smooth_posa=[30, 32, 34, 36, 38],
@@ -138,8 +141,8 @@ CASES = dict(
                     dptraits=dict(type='uniform'),
                     zptraits=dict(type='nw_harmonic', order=1, zmax=1)),
                 mcdisk(
-                    'line', name='clouds', loose=False, tilted=False,
-                    rptraits=dict(type='exponential'),
+                    'line', 28_000, name='clouds', loose=False,
+                    tilted=False, rptraits=dict(type='exponential'),
                     rhtraits=dict(type='gauss', zmax=8),
                     vptraits=dict(type='tanh', direction='tan'),
                     dptraits=dict(type='gauss'),

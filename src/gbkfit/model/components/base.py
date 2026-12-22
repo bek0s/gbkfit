@@ -242,6 +242,15 @@ class Component(TypedSerializable, abc.ABC):
         see traits.RPTraitImage.check_psf); nothing here.
         """
 
+    def lays_out(self) -> bool:
+        """
+        Check whether its plan lays out what it keeps for all
+        evaluations at the reference values of the parameters, when
+        planned with them (see LaidOut; e.g. a disk of clouds); not
+        here.
+        """
+        return False
+
     @abc.abstractmethod
     def moves(self) -> bool:
         """

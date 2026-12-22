@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 import astropy.units
 import numpy as np
-from annotated_types import Gt
+from annotated_types import Gt, Le
 
 from gbkfit.config import Choices, Seed, Serializable, check_options
 from gbkfit.driver import Driver
@@ -22,12 +22,20 @@ from .pressure import PressureSupport
 __all__ = [
     'CloudDisk',
     'CloudDiskPlan',
-    'Clouds'
+    'Clouds',
+    'split_clouds'
 ]
 
 
-# The most clouds the kernels draw: they count them in int32
-_MAX_CLOUDS = np.iinfo(np.int32).max
+# The most clouds of a disk: the kernels count them in int32, and each
+# pool has at least one more than its share (see split_clouds)
+_MAX_CLOUDS = 10**9
+
+# The share of the clouds of a disk that its pools share evenly, the
+# rest by their flux (see split_clouds): so that a pool without flux
+# where the clouds are split can take light later, at a cost of at most
+# 1 / (1 - _EVEN_SHARE) times the least noise
+_EVEN_SHARE = 0.1
 
 # How the light of a cloud is deposited on the grid (see Clouds)
 CloudDeposit: TypeAlias = Annotated[
@@ -37,21 +45,32 @@ CloudDeposit: TypeAlias = Annotated[
 
 class Clouds(Serializable):
     """
-    The clouds of a disk made of clouds (see Disk): drawn at random from
-    its density, each of the flux cflux, with the random numbers of the
-    given seed: a sample of the smooth disk of the same parts. The
-    clouds of the density polar traits that the disk draws as a whole
+    The clouds of a disk made of clouds (see Disk): nclouds clouds drawn
+    at random from its density, with the random numbers of the given
+    seed: a sample of the smooth disk of the same parts, to which it
+    converges as its clouds get more. The clouds are drawn in pools.
+    The density polar traits that the disk draws as a whole
     (see RPTrait.has_analytical_integral; e.g. the uniform one and the
-    mixtures of blobs) follow them exactly; those of the others are
-    drawn ring by ring (subrings of width rstep): each ring has the flux
-    of the trait over it (its integral, see RPTrait.cloud_flux), and its
-    clouds are at radii drawn from the trait across it, and at azimuths
-    drawn from the trait at their radii. The tail of a trait beyond the
-    last ring (see RPTrait.tail_scale) has its clouds too, drawn from it
-    exactly. The last cloud of each ring (or trait) has the rest of its
-    flux, so that it fades in or out as the flux changes: the model
-    changes continuously with the density. A disk of clouds converges to
-    the smooth disk as its clouds get more (smaller cflux).
+    mixtures of blobs) have one pool each, which follows them exactly;
+    the others have one for each ring (subrings of width rstep), of the
+    flux of the trait over it (its integral, see RPTrait.cloud_flux),
+    whose clouds are at radii drawn from the trait across it, and at
+    azimuths drawn from the trait at their radii. The tail of a trait
+    beyond the last ring (see RPTrait.tail_scale) has a pool of its
+    own, drawn from it exactly.
+
+    The clouds are split among the pools by their flux, as TiRiFiC
+    splits them (in data of even noise, the least noise of the model
+    for its number of clouds), with a tenth of them shared evenly, so
+    that every pool can take light (see split_clouds); the clouds of a
+    pool share its flux. A fit splits them once, at the reference
+    values of the parameters (see ParamSpace.reference; e.g. its
+    start), and keeps the split: as the flux of a pool changes, its
+    clouds stay where they are and their light changes with it, so that
+    the model changes continuously, as fits that take derivatives need
+    (a count that follows the flux, as that of TiRiFiC does, changes
+    the model by whole clouds). Without reference values (e.g. an
+    evaluation alone), each evaluation splits them at its own values.
 
     The light of a cloud is deposited on the grid by linear weights
     along each axis (cloud-in-cell): shared among the 4 pixels around it
@@ -67,8 +86,8 @@ class Clouds(Serializable):
 
     Parameters
     ----------
-    cflux : float
-        The flux (density) of each cloud.
+    nclouds : int
+        The number of clouds (about that: each pool has at least one).
     seed : int, optional
         The seed of the random numbers of the clouds, from 0 to
         2^32 - 1.
@@ -80,20 +99,21 @@ class Clouds(Serializable):
     Raises
     ------
     ValueError
-        If cflux is not above 0, or the seed is not from 0 to 2^32 - 1.
+        If nclouds is not from 1 to 10^9, or the seed is not from 0 to
+        2^32 - 1.
     """
 
     config_titles = dict(
-        cflux='Flux of a cloud', seed='Seed', deposit='Deposit')
-    config_start = dict(cflux=0.001)
+        nclouds='Number of clouds', seed='Seed', deposit='Deposit')
+    config_start = dict(nclouds=1_000_000)
 
     def dump(self) -> dict[str, Any]:
         return dict(
-            cflux=self._cflux, seed=self._seed, deposit=self._deposit)
+            nclouds=self._nclouds, seed=self._seed, deposit=self._deposit)
 
     def __init__(
             self,
-            cflux: Annotated[float, Gt(0)],
+            nclouds: Annotated[int, Gt(0), Le(_MAX_CLOUDS)],
             seed: Seed = 0,
             deposit: CloudDeposit = 'linear'
     ):
@@ -101,13 +121,13 @@ class Clouds(Serializable):
         # one would fail at the first evaluation, with a TypeError that
         # ends a fit
         check_options(Clouds.__init__, locals())
-        self._cflux = float(cflux)
+        self._nclouds = nclouds
         self._seed = seed
         self._deposit = deposit
 
-    def cflux(self) -> float:
-        """Return the flux of each cloud."""
-        return self._cflux
+    def nclouds(self) -> int:
+        """Return the number of clouds."""
+        return self._nclouds
 
     def seed(self) -> int:
         """Return the seed of the random numbers of the clouds."""
@@ -163,8 +183,28 @@ class CloudDisk(_nodal.NodalDisk):
         return CloudDiskPlan(self, driver, nlines, dtype, opacity_rows)
 
 
+def split_clouds(nclouds: int, pool_flux: np.ndarray) -> np.ndarray:
+    """
+    Return the number of clouds of each pool of a disk of about nclouds
+    clouds (see Clouds), of the given (signed) fluxes: by their absolute
+    flux, but for a tenth of the clouds, which they share evenly
+    (see _EVEN_SHARE); at least one each.
+    """
+    npools = len(pool_flux)
+    share = np.full(npools, 1 / npools)
+    total = np.sum(np.abs(pool_flux))
+    if total > 0:
+        share = ((1 - _EVEN_SHARE) * np.abs(pool_flux) / total
+                 + _EVEN_SHARE * share)
+    return np.maximum(1, np.round(nclouds * share)).astype(np.int32)
+
+
 class CloudDiskPlan(_nodal.DiskPlan):
-    """The evaluation of a CloudDisk."""
+    """
+    The evaluation of a CloudDisk, whose clouds are split among its
+    pools at each evaluation, or once for all at the reference values of
+    its parameters (see lay_out and Clouds).
+    """
 
     def __init__(
             self,
@@ -180,9 +220,9 @@ class CloudDiskPlan(_nodal.DiskPlan):
         # else one for each ring (the rings are centred on the subnodes
         # between the first and the last, the centre and the last node),
         # and one for its tail beyond, if it has one. For each pool: the
-        # cumulative number of clouds, the (signed) flux of each of its
-        # clouds but the last, and that of its last. Also, for each
-        # density trait, whether it has an analytical integral.
+        # cumulative number of clouds, and the (signed) flux of each of
+        # its clouds. Also, for each density trait, whether it has an
+        # analytical integral.
         rptraits = disk.traits('rpt')
         analytical = [t.has_analytical_integral() for t in rptraits]
         self._s_has_analytical_integral = driver.mem_alloc_s(
@@ -196,7 +236,29 @@ class CloudDiskPlan(_nodal.DiskPlan):
             for h, t in zip(analytical, rptraits))
         self._s_ncloudscsum = driver.mem_alloc_s(npools, np.int32)
         self._s_cloud_flux = driver.mem_alloc_s(npools, dtype)
-        self._s_last_cloud_flux = driver.mem_alloc_s(npools, dtype)
+        # The number of clouds of each pool, once split for all
+        # evaluations (see lay_out)
+        self._counts: np.ndarray | None = None
+
+    def lay_out(self, params: ParamValues) -> None:
+        """
+        Split the clouds among the pools by their flux at the reference
+        values of the parameters, for all evaluations (see Clouds and
+        LaidOut).
+
+        Raises
+        ------
+        ValueError
+            If the flux of the pools is not a finite number there.
+        """
+        params = self._write_params(
+            self._disk.trait_inputs(None) | dict(params))
+        try:
+            pool_flux = self._pool_flux(params)
+        except ModelEvaluationError as e:
+            raise ValueError(str(e)) from e
+        self._counts = split_clouds(
+            self._disk.clouds().nclouds(), pool_flux)
 
     def fields_layout(self) -> FieldsLayout:
         # j, v, s, its line opacity and the scratch of the moments of
@@ -204,17 +266,18 @@ class CloudDiskPlan(_nodal.DiskPlan):
         nk = self._fields_lines()
         return FieldsLayout(layer=False, nslots=4 + nk, line_opacity=nk > 0)
 
-    def _impl_evaluate(
-            self,
-            params: ParamValues,
-            grid_and_outputs: dict[str, Any],
-            out_extra: dict[str, Any] | None
-    ) -> None:
+    def _pool_flux(self, params: ParamValues) -> np.ndarray:
+        """
+        Return the (signed) flux of each pool: of each trait
+        (see RPTrait.cloud_flux), of its parameters by their names in it
+        (the node-wise ones at the subnodes).
+
+        Raises
+        ------
+        ModelEvaluationError
+            If it is not a finite number.
+        """
         disk = self._disk
-        driver = self._driver
-        # The flux of each pool: of each trait (see RPTrait.cloud_flux),
-        # of its parameters by their names in it (the node-wise ones at
-        # the subnodes)
         pool_flux = []
         subrnodes = np.asarray(disk.subrnodes(), dtype=float)
         for trait, pnames in zip(
@@ -229,37 +292,33 @@ class CloudDiskPlan(_nodal.DiskPlan):
                 "the flux of the density traits of the disk of clouds is not "
                 "a finite number (e.g. of a profile at a bound of its "
                 "parameters)")
+        return pool_flux
 
-        # Each pool has as many clouds as its flux needs at cflux each,
-        # the last with the rest of its flux (a negative flux gives
-        # negative clouds): as the flux changes, its last cloud fades in
-        # or out, so that the model changes continuously with it
-        cflux = disk.clouds().cflux()
-        nclouds = np.ceil(np.abs(pool_flux) / cflux)
-        if not np.sum(nclouds) <= _MAX_CLOUDS:
-            raise ModelEvaluationError(
-                f"the disk of clouds needs {np.sum(nclouds):.3g} clouds of "
-                f"flux cflux = {disk.clouds().cflux()}, but the kernels draw "
-                f"at most {_MAX_CLOUDS}; give it a larger cflux")
-        nclouds = nclouds.astype(np.int32)
-        cloud_flux = np.sign(pool_flux) * cflux
-        last_cloud_flux = pool_flux - (nclouds - 1) * cloud_flux
-
-        self._s_ncloudscsum[0][:] = np.cumsum(nclouds)
-        self._s_cloud_flux[0][:] = cloud_flux
-        self._s_last_cloud_flux[0][:] = last_cloud_flux
-        for host, device in (
-                self._s_ncloudscsum, self._s_cloud_flux,
-                self._s_last_cloud_flux):
+    def _impl_evaluate(
+            self,
+            params: ParamValues,
+            grid_and_outputs: dict[str, Any],
+            out_extra: dict[str, Any] | None
+    ) -> None:
+        disk = self._disk
+        driver = self._driver
+        pool_flux = self._pool_flux(params)
+        counts = self._counts
+        if counts is None:
+            counts = split_clouds(disk.clouds().nclouds(), pool_flux)
+        # The clouds of each pool share its flux (a negative flux gives
+        # negative clouds)
+        self._s_ncloudscsum[0][:] = np.cumsum(counts)
+        self._s_cloud_flux[0][:] = pool_flux / counts
+        for host, device in (self._s_ncloudscsum, self._s_cloud_flux):
             driver.mem_copy_h2d(host, device)
 
         self._backend.mcdisk_evaluate(
             self._native_disk,
             cloud_flux=self._s_cloud_flux[1],
-            last_cloud_flux=self._s_last_cloud_flux[1],
             seed=disk.clouds().seed(),
             linear=disk.clouds().deposit() == 'linear',
-            nclouds=int(nclouds.sum()),
+            nclouds=int(counts.sum()),
             ncloudscsum=self._s_ncloudscsum[1],
             has_analytical_integral=self._s_has_analytical_integral[1],
             **grid_and_outputs)

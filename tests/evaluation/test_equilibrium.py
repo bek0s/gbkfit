@@ -93,7 +93,7 @@ def test_rotation_equilibrium_is_the_dispersion_of_the_rotation(
     # the centre, h V / R of the next subnode
     disk = dict(DISK)
     if disk_type == 'clouds':
-        disk |= dict(clouds=dict(cflux=1e-3))
+        disk |= dict(clouds=dict(nclouds=100_000))
     balanced = galaxy(disk)
     given = galaxy(unbalanced(
         disk, dict(type='nw_uniform', sampling='subrings')))
@@ -115,7 +115,7 @@ def test_equilibrium_along_z_is_the_dispersion_of_sigma_z(driver, disk_type):
     # 0 and sigma_z of h V / R at its subnodes
     disk = dict(DISK)
     if disk_type == 'clouds':
-        disk |= dict(clouds=dict(cflux=1e-3))
+        disk |= dict(clouds=dict(nclouds=100_000))
     balanced = galaxy(balanced_by(disk, 'rotation', direction='ver'))
     given = galaxy(unbalanced(disk, [
         dict(type='uniform', direction='rad'),
@@ -547,7 +547,7 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
     disk = unbalanced(DISK, dict(type='uniform')) | dict(
         rnodes=list(range(0, 31, 2)), rptraits=dict(type='nw_uniform'))
     if disk_type == 'clouds':
-        disk |= dict(clouds=dict(cflux=1e-3))
+        disk |= dict(clouds=dict(nclouds=14_000_000))
     balanced = galaxy(disk | dict(rhtraits=dict(
         type='equilibrium', gravity='galaxy', zmax=4)), **info)
     given = galaxy(disk | dict(rhtraits=dict(

@@ -516,7 +516,8 @@ class Galaxy(Serializable):
             target: SceneTarget,
             emitters: Sequence[int],
             cubes: OpacityCubes,
-            depth: DepthAxis | None
+            depth: DepthAxis | None,
+            reference: ParamValues | None = None
     ) -> GalaxyPlan:
         """
         Plan the evaluation of the galaxy on the grid of an observation.
@@ -538,13 +539,22 @@ class Galaxy(Serializable):
         depth : DepthAxis, optional
             The axis along the line of sight; none for a galaxy
             evaluated on the plane of the sky.
+        reference : ParamValues, optional
+            The reference values of its parameters, by its own names,
+            at which its components lay out what they keep for all
+            evaluations (see LaidOut).
 
         Returns
         -------
         GalaxyPlan
             The plan.
+
+        Raises
+        ------
+        ValueError
+            If a component cannot be planned (see ComponentPlans).
         """
-        return GalaxyPlan(self, target, emitters, cubes, depth)
+        return GalaxyPlan(self, target, emitters, cubes, depth, reference)
 
 
 galaxy_parser = BasicParser(Galaxy)

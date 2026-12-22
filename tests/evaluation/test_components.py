@@ -30,7 +30,7 @@ THIN = dict(rptraits=EXPONENTIAL)
 THICK = dict(rptraits=EXPONENTIAL, rhtraits=SECH2)
 KINEMATICS = dict(vptraits=ARCTAN, dptraits=UNIFORM)
 
-CLOUDS = dict(cflux=1e-3)
+CLOUDS = dict(nclouds=6300)
 
 # Each kind of disk component, with its required options
 COMPONENTS = dict(

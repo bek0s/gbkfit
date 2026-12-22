@@ -336,6 +336,15 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
         """Return its clouds, if it is made of clouds."""
         return self._clouds
 
+    def lays_out(self) -> bool:
+        """
+        Check whether its plan lays out what it keeps for all
+        evaluations at the reference values (see Component.lays_out):
+        whether it is made of clouds, which it splits among its rings
+        there (see Clouds).
+        """
+        return self._clouds is not None
+
     def needs(
             self, links: ComponentLinks = ComponentLinks()
     ) -> tuple[Need, ...]:

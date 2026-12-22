@@ -1,9 +1,9 @@
-version: 31
+version: 32
 driver: {type: host}
 galaxies:
 - components:
   - type: line_thick_disk
-    clouds: {cflux: 0.0001}
+    clouds: {nclouds: 1600000}
     loose: false
     tilted: false
     rnodes: {max: 20, sep: 2}

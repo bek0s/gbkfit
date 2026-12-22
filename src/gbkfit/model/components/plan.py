@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     'DepthAxis',
+    'LaidOut',
     'Truncated'
 ]
 
@@ -216,6 +217,31 @@ class ComponentPlan(abc.ABC):
         with the flux ratios of the given parameters; in an image, one
         row of the flux of its band (see Bands), whose offset and scale
         are 0.
+        """
+
+
+@runtime_checkable
+class LaidOut(Protocol):
+    """
+    A plan of a component that lays out once what it keeps for all
+    evaluations, at the reference values of the parameters
+    (see ParamSpace.reference; e.g. the start of a fit), given when its
+    observation is planned (see ObservationGroup.plan): e.g. a disk of
+    clouds splits its clouds among its rings by their flux there
+    (see CloudDiskPlan). Without them, each evaluation lays it out at
+    its own values (see ComponentPlan).
+    """
+
+    def lay_out(self, params: ParamValues) -> None:
+        """
+        Lay out what it keeps for all evaluations at the reference
+        values of its parameters, by its own names.
+
+        Raises
+        ------
+        ValueError
+            If it cannot be laid out at those values (e.g. a flux that
+            is not a finite number).
         """
 
 
