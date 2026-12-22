@@ -26,7 +26,6 @@ from gbkfit.model import (
     Scene, SceneEvaluation, ScenePlan, TransferScenePlan, View,
     check_data_unit)
 from gbkfit.model.components.plan import DepthAxis
-from gbkfit.params import ParamValues
 from ..observation import SeenGalaxies, SeenPlane
 from .depth import Depth
 
@@ -263,8 +262,7 @@ def plan_scene(
         driver: Driver,
         grid: Grid,
         dtype: np.dtype,
-        smoothing: float | None,
-        reference: ParamValues | None = None
+        smoothing: float | None
 ) -> ScenePlan:
     """
     Plan the evaluation of a scene as it needs (see Scene.evaluation),
@@ -272,8 +270,7 @@ def plan_scene(
     grid of an image (no spectral axis) or a spectral cube, for an
     instrument that smooths the spectra of the model by the given
     dispersion (km/s; None for an image), against which the resolution
-    of the light is checked, with the reference values of the
-    parameters, if any (see ScenePlan):
+    of the light is checked:
 
     - on the plane of the sky, or on the depth axis of the scene: each
       galaxy adds its light to the image or the spectral cube, dimmed by
@@ -299,9 +296,6 @@ def plan_scene(
     smoothing : float or None
         The dispersion (km/s) by which the instrument smooths the
         spectra of the model; None for an image.
-    reference : ParamValues, optional
-        The reference values of the parameters of the group
-        (see ParamSpace.reference).
 
     Returns
     -------
@@ -311,14 +305,14 @@ def plan_scene(
     match scene.evaluation():
         case SceneEvaluation.PLANE:
             return AdditiveScenePlan(
-                scene, driver, grid, None, dtype, smoothing, reference)
+                scene, driver, grid, None, dtype, smoothing)
         case SceneEvaluation.DEPTH:
             return AdditiveScenePlan(
-                scene, driver, grid, axes[0], dtype, smoothing, reference)
+                scene, driver, grid, axes[0], dtype, smoothing)
         case SceneEvaluation.TRANSFER:
             return TransferScenePlan(
                 scene, driver, grid, list(axes), dtype, depth.slab(),
-                depth.subchannels(), smoothing, reference)
+                depth.subchannels(), smoothing)
 
 
 def plan_scenes(
@@ -338,9 +332,7 @@ def plan_scenes(
     one scene as it needs (see plan_scene), or with planes behind
     lenses, each plane on a grid of its own (see SourceGrid), its light
     bent onto the grid through the lenses in front (see LensedScene and
-    TracePlan); with the reference values of the parameters, if any,
-    at which the components lay out what they keep for all evaluations
-    (see LaidOut).
+    TracePlan).
 
     Parameters
     ----------
@@ -365,9 +357,8 @@ def plan_scenes(
         lenses are traced; called with planes behind lenses only.
     reference : Reference, optional
         The values of the parameters at which the grids of the planes
-        behind lenses are laid out (see ParamSpace.reference), and what
-        the components keep for all evaluations, with the masses of
-        galaxies there; required with planes behind lenses.
+        behind lenses are laid out (see ParamSpace.reference), with the
+        masses of galaxies there; required with them.
 
     Returns
     -------
@@ -383,12 +374,11 @@ def plan_scenes(
         that is not of the wavelengths at which the observation sees
         them.
     """
-    values = None if reference is None else reference.values
     if not scenes.lensed():
         scene = scenes.scene()
         return plan_scene(
             scene, depth, depth_axes(scene, depth, grid), driver, grid,
-            dtype, smoothing, values)
+            dtype, smoothing)
     if reference is None:
         raise ValueError(
             "an observation that sees planes behind lenses lays out their "
@@ -406,8 +396,8 @@ def plan_scenes(
         LensedPlane(scene, plane.galaxies, plane.traced)
         for plane, scene in zip(scenes.planes, scenes.scenes)])
     return lensed.plan(
-        _PlanePlanner(depth, driver, dtype, smoothing, values), trace,
-        driver, grid, dtype)
+        _PlanePlanner(depth, driver, dtype, smoothing), trace, driver, grid,
+        dtype)
 
 
 def _check_order(
@@ -531,7 +521,7 @@ class _PlanePlanner:
     on its grid (see ScenePlanner): on the depth axes of the observation
     (see depth_axes and plan_scene), with the sub-channels the plane
     takes, if given (one for a plane drawn on the sub-channels of one
-    with line opacity), and the reference values of the parameters.
+    with line opacity).
     """
 
     def __init__(
@@ -539,14 +529,12 @@ class _PlanePlanner:
             depth: Depth,
             driver: Driver,
             dtype: np.dtype,
-            smoothing: float | None,
-            reference: ParamValues | None
+            smoothing: float | None
     ):
         self._depth = depth
         self._driver = driver
         self._dtype = dtype
         self._smoothing = smoothing
-        self._reference = reference
 
     def depth_axes(self, scene: Scene, grid: Grid) -> tuple[DepthAxis, ...]:
         """
@@ -571,7 +559,7 @@ class _PlanePlanner:
                 depth.extent(), depth.step(), depth.slab(), subchannels)
         return plan_scene(
             scene, depth, axes, self._driver, grid, self._dtype,
-            self._smoothing, self._reference)
+            self._smoothing)
 
 
 def _check_dust_behind(scenes: SeenScenes, grid: Grid) -> None:

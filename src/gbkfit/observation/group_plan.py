@@ -120,8 +120,7 @@ class GroupPlan:
         The values of the parameters at which the plans of the
         observations lay out what they lay out once
         (see ParamSpace.reference; the grids of the planes behind
-        lenses, which need them, and what components keep for all
-        evaluations, see LaidOut), with the masses on the sky there of
+        lenses), which need them, with the masses on the sky there of
         the galaxies whose masses pieces of lenses are (see Reference);
         its copies keep them.
 
@@ -132,8 +131,7 @@ class GroupPlan:
         what an observation sees does not go with it
         (see Observation.plan), a galaxy cannot plan its stage
         (see Galaxy.plan_stage), or the mass of a galaxy cannot be laid
-        out on the sky, or a component cannot lay out what it keeps, at
-        the reference values.
+        out on the sky at the reference values.
     """
 
     def __init__(

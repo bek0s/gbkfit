@@ -30,7 +30,8 @@ def disk(type_, rnodes, vptraits, thick=False, **options):
     if thick:
         density['rhtraits'] = dict(type='sech2', zmax=8)
     mcdisk_options = (
-        dict(clouds=dict(nclouds=100_000)) if type_ == 'clouds' else {})
+        dict(clouds=dict(type='fixed_count', nclouds=100_000))
+        if type_ == 'clouds' else {})
     return dict(
         type='line_thick_disk' if thick else 'line_thin_disk',
         loose=False, tilted=False, rnodes=rnodes,

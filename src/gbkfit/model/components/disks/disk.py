@@ -33,7 +33,7 @@ from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
 from ..tracers import View
 from . import _build, _nodal, _profiles, _stage
-from .clouds import Clouds
+from .clouds import Clouds, clouds_parser
 from .pressure import PressureSupport
 
 if TYPE_CHECKING:
@@ -217,7 +217,7 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
         info = _build.dump_disk_component(
             self, self._nodal, self._rnodes, self._kinematics)
         if self._clouds is not None:
-            info['clouds'] = self._clouds.dump()
+            info['clouds'] = clouds_parser.dump(self._clouds)
         return info
 
     def __init__(
@@ -335,15 +335,6 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
     def clouds(self) -> Clouds | None:
         """Return its clouds, if it is made of clouds."""
         return self._clouds
-
-    def lays_out(self) -> bool:
-        """
-        Check whether its plan lays out what it keeps for all
-        evaluations at the reference values (see Component.lays_out):
-        whether it is made of clouds, which it splits among its rings
-        there (see Clouds).
-        """
-        return self._clouds is not None
 
     def needs(
             self, links: ComponentLinks = ComponentLinks()

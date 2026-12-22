@@ -11,7 +11,7 @@ galaxies:
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    clouds: {nclouds: 460000, seed: 7}
+    clouds: {type: fixed_count, nclouds: 460000, seed: 7}
     rhtraits: {type: sech2, zmax: 4}
 observations:
 - type: pixel_spectra

@@ -141,7 +141,7 @@ def test_thick_components_need_a_depth_axis(kind, expected):
 def test_monte_carlo_disks_need_a_depth_axis(kind):
     # A Monte Carlo disk is thick
     _, component = OBSERVATIONS[kind.replace('thin', 'thick')]
-    mcdisk = component | dict(clouds=dict(nclouds=100_000))
+    mcdisk = component | dict(clouds=dict(type='fixed_count', nclouds=100_000))
     assert evaluation(config(kind, [mcdisk])) is SceneEvaluation.DEPTH
 
 

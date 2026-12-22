@@ -252,12 +252,11 @@ class Setup:
             fitter.check(params, likelihoods)
         if bootstrap_options is not None and likelihoods.observations():
             bootstrap_options.check(likelihoods, params)
-        # The grids of the planes behind lenses, and the split of the
-        # clouds of disks of clouds, are laid out at the reference
-        # values of the parameters: e.g. the start of a fit
+        # The grids of the planes behind lenses are laid out at the
+        # reference values of the parameters: e.g. the start of a fit
         self._group_plan = group.plan(
             driver, placement,
-            params.reference() if group.lays_out() else None)
+            params.reference() if group.lenses() else None)
         self._params = params
         self._likelihoods = likelihoods
         self._objective = None

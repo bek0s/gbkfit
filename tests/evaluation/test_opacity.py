@@ -108,7 +108,7 @@ def face_on_optical_depth(
         rptraits=list(ptraits),
         rhtraits=[dict(type='sech2', zmax=8)] * len(ptraits))
     if disk_type == 'clouds':
-        dust['clouds'] = dict(nclouds=500_000)
+        dust['clouds'] = dict(type='fixed_count', nclouds=500_000)
     stars = dict(CONTINUUM_THICK_DISK, name='stars')
     case = dict(
         driver=dict(type=driver.type()),

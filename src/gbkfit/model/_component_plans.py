@@ -18,8 +18,7 @@ from gbkfit.grid import Coords, Grid, GridData
 from gbkfit.params import ParamValues
 from .components.base import Bounded
 from .components.plan import (
-    Absorbing, DepthAxis, LaidOut, NativeGrid, OpacityCubes, SceneTarget,
-    Truncated)
+    Absorbing, DepthAxis, NativeGrid, OpacityCubes, SceneTarget, Truncated)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -165,9 +164,7 @@ class ComponentPlans:
 
     The absorbers add the optical depth of each voxel to the cubes of
     opacity, as the given OpacityCubes hold the dust
-    (see opacity_cubes). The plans that lay out what they keep for all
-    evaluations lay it out at the reference values of the parameters of
-    the galaxy, if given (see LaidOut).
+    (see opacity_cubes).
 
     Parameters
     ----------
@@ -186,9 +183,6 @@ class ComponentPlans:
         How the cubes of opacity hold the dust of the absorbers, and
         that of other galaxies, which dims the light of the emitters
         (see opacity_cubes).
-    reference : ParamValues, optional
-        The reference values of the parameters of the galaxy, by its
-        own names (see ParamSpace.reference; e.g. the start of a fit).
 
     Attributes
     ----------
@@ -215,10 +209,9 @@ class ComponentPlans:
     ------
     ValueError
         If the light of an emitter has a unit that cannot become that of
-        the data (see Component.plan), there is no depth axis and
+        the data (see Component.plan), or there is no depth axis and
         components have opacity (a scene with opacity has one,
-        see Scene.evaluation), or a plan cannot lay out what it keeps at
-        the reference values (see LaidOut).
+        see Scene.evaluation).
     TypeError
         If a component whose opacity dims the light of the others has a
         plan that evaluates no opacity (see Absorbing).
@@ -230,8 +223,7 @@ class ComponentPlans:
             target: SceneTarget,
             depth: DepthAxis | None,
             emitters: Sequence[int],
-            cubes: OpacityCubes,
-            reference: ParamValues | None = None
+            cubes: OpacityCubes
     ):
         components = galaxy.components()
         driver, grid, spectral = target.driver, target.spatial, target.spectral
@@ -273,15 +265,6 @@ class ComponentPlans:
                     f"of the others, but its plan evaluates no opacity "
                     f"(see Absorbing)")
             self._absorbing[i] = plan
-        if reference is not None:
-            for i, plan in self.plans.items():
-                if isinstance(plan, LaidOut):
-                    try:
-                        plan.lay_out(galaxy.component_values(i, reference))
-                    except ValueError as e:
-                        raise ValueError(
-                            f"{components[i].label(i)}: at the reference "
-                            f"values of the parameters: {e}") from e
 
     def params(self, params: ParamValues) -> dict[int, ParamValues]:
         """

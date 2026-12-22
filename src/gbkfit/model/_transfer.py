@@ -92,16 +92,14 @@ class TransferMember(NamedTuple):
     """
     A galaxy that a march evaluates (see TransferPlan): the galaxy, the
     indices of its components whose light is evaluated (its emitters),
-    how the cubes of opacity hold its dust (see opacity_cubes), its own
-    depth axis, which holds it, centred on its plane (see Depth.axis),
-    and the reference values of its parameters, if any, by its own
-    names (see ComponentPlans).
+    how the cubes of opacity hold its dust (see opacity_cubes), and its
+    own depth axis, which holds it, centred on its plane
+    (see Depth.axis).
     """
     galaxy: Galaxy
     emitters: tuple[int, ...]
     cubes: OpacityCubes
     depth: DepthAxis
-    reference: ParamValues | None = None
 
 
 class TransferPlan:
@@ -165,8 +163,7 @@ class TransferPlan:
         self._depth = depth
         self._plans = tuple(
             ComponentPlans(
-                member.galaxy, target, depth, member.emitters, member.cubes,
-                member.reference)
+                member.galaxy, target, depth, member.emitters, member.cubes)
             for member in members)
         self._driver = driver
         self._dtype = dtype

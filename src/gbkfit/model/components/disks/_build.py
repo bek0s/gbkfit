@@ -20,7 +20,6 @@ from .._nodal import MAX_TRAITS, TraitTable, parse_component_rnode_args
 from ..base import Component, dump_name
 from ..component_traits import KinematicTraits
 from ..nodes import Nodes
-from ..plan import LaidOut
 from ..roles import Light, Opacity, role_options
 from ..stage import ComponentState
 from . import _nodal
@@ -254,8 +253,7 @@ class DiskComponentPlan(NativeComponentPlan):
     """
     The evaluation of a component made of one disk
     (see NativeComponentPlan), which warns where the zmax of its disk
-    shapes its density (see warn_truncation), and lays out what its disk
-    keeps for all evaluations, if anything (see lay_out).
+    shapes its density (see warn_truncation).
     """
 
     def __init__(
@@ -269,15 +267,6 @@ class DiskComponentPlan(NativeComponentPlan):
         super().__init__(driver, disk_plan_, light, opacity_ratios)
         self._disk = disk
         self._disk_plan = disk_plan_
-
-    def lay_out(self, params: ParamValues) -> None:
-        """
-        Lay out what its disk keeps for all evaluations at the reference
-        values of its parameters, if anything (e.g. the split of the
-        clouds of a disk of clouds, see CloudDiskPlan; see LaidOut).
-        """
-        if isinstance(self._disk_plan, LaidOut):
-            self._disk_plan.lay_out(params)
 
     def warn_truncation(
             self,

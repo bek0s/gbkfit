@@ -42,12 +42,13 @@ def with_options(component, options):
 NO_TAIL = dict(rpt_s=1.2)
 
 
-def clouds(nclouds, seed=0):
+def clouds(nclouds, seed=0, sampling='quasi'):
     """
-    The option clouds of a disk of clouds of the given number of clouds
-    and seed.
+    The option clouds of a disk of clouds of the given number of clouds,
+    seed and sampling.
     """
-    return dict(clouds=dict(nclouds=nclouds, seed=seed))
+    return dict(clouds=dict(
+        type='fixed_count', nclouds=nclouds, seed=seed, sampling=sampling))
 
 
 def evaluate_disk(
@@ -191,7 +192,7 @@ def test_mcdisk_map_matches_smdisk(driver):
     smdisk = evaluate_disk(
         'smdisk', driver.type(), dict(**density), properties)
     mcdisk = evaluate_disk(
-        'mcdisk', driver.type(), dict(**density) | clouds(14_000_000),
+        'mcdisk', driver.type(), dict(**density) | clouds(7_000_000),
         properties)
     assert relative_difference(mcdisk.sum(axis=0), smdisk.sum(axis=0)) < 0.02
 
@@ -238,12 +239,12 @@ def test_mcdisk_does_not_depend_on_thread_count(tmp_path):
     assert relative_difference(cubes[1], cubes[0]) < SAME_REALISATION
 
 
-# (the kernels count the clouds in int32)
-@pytest.mark.parametrize('nclouds', [0, 2 * 10**9])
+# (the kernels count the clouds in int32, of up to 16 density traits)
+@pytest.mark.parametrize('nclouds', [0, 2 * 10**8])
 def test_mcdisk_nclouds_must_be_in_range(nclouds):
     with pytest.raises(
             Exception, match="nclouds: must be at least 1 and at most "
-                             "1000000000; it is"):
+                             "100000000; it is"):
         evaluate_disk('mcdisk', 'host', clouds(nclouds))
 
 def test_mcdisk_without_clouds(driver):
@@ -252,16 +253,21 @@ def test_mcdisk_without_clouds(driver):
     assert not cube.any()
 
 
-def test_mcdisk_seed(driver):
-    # The seed (0 by default) selects the random realisation of the
-    # clouds
-    default = evaluate_disk('mcdisk', driver.type(), properties=NO_TAIL)
+@pytest.mark.parametrize('sampling, apart', [
+    ('quasi', 3e-5), ('random', 1e-3)])
+def test_mcdisk_seed(driver, sampling, apart):
+    # The seed (0 by default) selects the realisation of the clouds:
+    # quasi-random ones differ less (two of 1.6 million by about 1e-4,
+    # random ones by 3e-3)
+    default = evaluate_disk(
+        'mcdisk', driver.type(), clouds(1_600_000, sampling=sampling),
+        NO_TAIL)
     seed0 = evaluate_disk(
-        'mcdisk', driver.type(), clouds(1_600_000, seed=0), NO_TAIL)
+        'mcdisk', driver.type(), clouds(1_600_000, 0, sampling), NO_TAIL)
     seed1 = evaluate_disk(
-        'mcdisk', driver.type(), clouds(1_600_000, seed=1), NO_TAIL)
+        'mcdisk', driver.type(), clouds(1_600_000, 1, sampling), NO_TAIL)
     assert relative_difference(seed0, default) < SAME_REALISATION
-    assert relative_difference(seed1, default) > 1e-3
+    assert relative_difference(seed1, default) > apart
     # Different realisations of the same disk
     assert seed1.sum() == pytest.approx(default.sum(), rel=1e-5)
 
@@ -273,7 +279,7 @@ def test_mcdisk_harmonic_brightness_matches_smdisk(driver, order, amplitude):
     # order 0). The clouds of a harmonic carry the sign of cos(k(t -
     # p)).
     component = dict(
-        clouds=dict(nclouds=100_000_000),
+        clouds=dict(type='fixed_count', nclouds=50_000_000),
         rptraits=[
             dict(type='exponential'), dict(type='nw_harmonic', order=order)],
         rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
@@ -292,7 +298,7 @@ def test_mcdisk_spiral_wave_density_matches_smdisk(driver):
     # exponential) are 7% of its light: two realisations of them differ
     # by about 7%, and a wrong phase by about 100%.
     component = dict(
-        clouds=dict(nclouds=9_300_000),
+        clouds=dict(type='fixed_count', nclouds=4_650_000),
         rptraits=[dict(type='exponential'), dict(type='spiral', order=3)],
         rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
     properties = dict(rpt2_p=40, rpt2_c=100, rpt2_e=0.3, rpt2_o=0, rht2_s=1)
@@ -319,13 +325,13 @@ def test_mcdisk_azimuthal_selection_matches_smdisk(driver, p):
 
 
 @pytest.mark.parametrize('outer, nclouds', [
-    (0, 7_900_000), (-0.3, 98_000_000)], ids=['negative', 'mixed'])
+    (0, 3_950_000), (-0.3, 49_000_000)], ids=['negative', 'mixed'])
 def test_mcdisk_negative_brightness_matches_smdisk(driver, outer, nclouds):
     # A negative exponential disk, or a positive one whose outer rings
     # are made negative by a second trait: the clouds of a negative ring
     # carry negative flux
     component = dict(
-        clouds=dict(nclouds=nclouds),
+        clouds=dict(type='fixed_count', nclouds=nclouds),
         rptraits=[dict(type='exponential'), dict(type='nw_uniform')],
         rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
     properties = dict(
@@ -423,7 +429,7 @@ def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
     # shape 3 are 1.5% off the smooth disk with it, 3.1% with the linear
     # one, whatever the seed and number of clouds
     component = dict(
-        clouds=dict(nclouds=5_500_000, deposit='nearest'),
+        clouds=dict(type='fixed_count', nclouds=5_500_000, deposit='nearest'),
         rptraits=dict(type=mixture, nblobs=2),
         rhtraits=dict(type='sech2', zmax=8))
     properties = BLOBS | (dict(rpt_b=[shape, shape]) if shape else {})
@@ -437,7 +443,7 @@ def test_mcdisk_distortion_brightness_matches_smdisk(driver):
     # A ring brighter around an azimuth: the clouds of each ring are
     # drawn around it, within the arc length s
     component = dict(
-        clouds=dict(nclouds=30_000_000),
+        clouds=dict(type='fixed_count', nclouds=15_000_000),
         rptraits=[dict(type='exponential'), dict(type='nw_distortion')],
         rhtraits=[dict(type='sech2', zmax=8), dict(type='sech2', zmax=8)])
     properties = dict(
@@ -450,7 +456,9 @@ def test_mcdisk_distortion_brightness_matches_smdisk(driver):
 
 def test_mcdisk_dispersion_mixture_matches_smdisk(driver):
     # Dispersion traits are evaluated at the clouds, like at the voxels
-    component = dict(clouds=dict(nclouds=16_000_000), dptraits=[
+    component = dict(
+        clouds=dict(type='fixed_count', nclouds=16_000_000),
+        dptraits=[
         dict(type='uniform'), dict(type='mixture_gauss', nblobs=2)])
     properties = {
         'dpt_a': 10, **{k.replace('rpt_', 'dpt2_'): v
@@ -465,7 +473,9 @@ def test_mcdisk_dispersion_mixture_matches_smdisk(driver):
 def test_mcdisk_dispersion_directions_match_smdisk(driver):
     # The dispersion of a cloud is the velocity ellipsoid on its line of
     # sight, as that of a voxel
-    component = dict(clouds=dict(nclouds=16_000_000), dptraits=[
+    component = dict(
+        clouds=dict(type='fixed_count', nclouds=16_000_000),
+        dptraits=[
         dict(type='uniform', direction='rad'),
         dict(type='uniform', direction='tan'),
         dict(type='uniform', direction='ver')])
@@ -485,69 +495,59 @@ def test_mcdisk_moffat_blobs_need_a_finite_flux(driver):
                       BLOBS | dict(rpt_b=[2.0, 0.9]))
 
 
-def test_split_clouds():
-    from gbkfit.model.components.disks.clouds import split_clouds
-    # By their absolute flux, a tenth evenly: 0.9 [0.6, 0.2, 0, 0.2] +
-    # 0.1 / 4
+def test_fixed_counts():
+    from gbkfit.model.components.disks.clouds import fixed_counts
+    # Each density trait has nclouds, shared evenly by its pools, at
+    # least one each
     np.testing.assert_array_equal(
-        split_clouds(1000, np.array([3.0, 1, 0, -1])), [565, 205, 25, 205])
-    # Evenly without flux, and at least one each
-    np.testing.assert_array_equal(split_clouds(8, np.zeros(4)), [2] * 4)
-    np.testing.assert_array_equal(
-        split_clouds(2, np.array([1.0, 0, 0])), [2, 1, 1])
+        fixed_counts(600, [3, 1]), [200, 200, 200, 600])
+    np.testing.assert_array_equal(fixed_counts(2, [3]), [1, 1, 1])
 
 
-def _rings_case(driver_type, nclouds):
+def _rings_case(driver_type, clouds_):
     """
     A thick disk of clouds of a node-wise density, whose rings have a
-    pool of clouds each, in an image, on a driver of the given type.
+    pool of clouds each, in an image, on a driver of the given type,
+    with the given option clouds (of the seed 3).
     """
     return dict(
         driver=dict(type=driver_type),
         observation=dict(type='pixel_brightness', size=[40, 40], step=0.5),
         galaxy=dict(components=[dict(
             type='continuum_thick_disk',
-            clouds=dict(nclouds=nclouds, seed=3),
+            clouds=clouds_ | dict(seed=3),
             loose=False, tilted=False,
             rnodes=list(range(0, 10)),
             rptraits=dict(type='nw_uniform'),
             rhtraits=dict(type='gauss', zmax=1))]))
 
 
-def test_a_disk_of_clouds_lays_out_its_split():
-    from modelutils import observation_group
-    case = _rings_case('host', 1000)
-    assert observation_group([case]).lays_out()
-    del case['galaxy']['components'][0]['clouds']
-    assert not observation_group([case]).lays_out()
+# The clouds of each type, of about 100000 clouds in _rings_case of a
+# density of 1 (a flux of about 1270, 1018 of it in the tail beyond the
+# last node, of the scale of its radius), quasi-random or at random
+CLOUD_TYPES = [
+    dict(type='fixed_count', nclouds=100_000),
+    dict(type='fixed_flux', cflux=0.0125)]
+CLOUD_MODES = [
+    clouds_ | dict(sampling=sampling)
+    for clouds_ in CLOUD_TYPES for sampling in ('quasi', 'random')]
 
 
-def test_the_split_at_the_reference_is_that_of_an_evaluation_there(driver):
-    # Without reference values, each evaluation splits the clouds at its
-    # own values: the model of the reference values is the same (up to
-    # the rounding of the sums of the deposit)
-    from modelutils import group_plan
-    case = _rings_case(driver.type(), 100_000)
-    params = dict(
-        xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2,
-        rpt_a=np.linspace(2, 0.5, 10))
-    alone = group_plan([case]).model_h(params)[0]['brightness'].data
-    laid_out = group_plan([case], params).model_h(params)
-    np.testing.assert_allclose(
-        laid_out[0]['brightness'].data, alone, rtol=1e-5,
-        atol=1e-7 * alone.max())
+def _mode_id(clouds_):
+    """The name of a mode of the clouds in the ids of tests."""
+    return f"{clouds_['type']}-{clouds_.get('sampling', 'quasi')}"
 
 
-def test_the_clouds_of_a_pool_stay_when_another_changes(driver):
-    # With the split of the clouds laid out at the reference values
-    # (e.g. the start of a fit), each pool keeps its clouds: more light
-    # at one node leaves the clouds of the rings beyond where they were
-    # (each cloud draws from the stream of its index in its pool), and
-    # those of its own rings take it
+@pytest.mark.parametrize('clouds_', CLOUD_MODES, ids=_mode_id)
+def test_the_clouds_of_a_pool_stay_when_another_changes(driver, clouds_):
+    # Each pool keeps its clouds, of a fixed number, or recounted: more
+    # light at one node leaves the clouds of the rings beyond where they
+    # were (each cloud draws from the stream of its index in its pool),
+    # and those of its own rings take it
     from modelutils import group_plan
     params = dict(
         xpos=0, ypos=0, posa=0, incl=0, rpt_a=np.ones(10), rht_s=0.2)
-    plan = group_plan([_rings_case(driver.type(), 100_000)], params)
+    plan = group_plan([_rings_case(driver.type(), clouds_)])
     first = plan.model_h(params)[0]['brightness'].data
     params['rpt_a'] = np.where(np.arange(10) == 3, 2.0, 1.0)
     second = plan.model_h(params)[0]['brightness'].data
@@ -561,11 +561,10 @@ def test_the_clouds_of_a_pool_stay_when_another_changes(driver):
 def test_the_clouds_move_continuously_with_the_density_of_their_ring(
         driver):
     # The clouds of a ring draw their radii by inversion of its density,
-    # of one random number each: with the split of the clouds laid out
-    # at the reference values, a change of its shape moves them in
-    # proportion, and the light changes linearly with it (by rejection,
-    # of as many draws as the density decided, some jumped across their
-    # ring)
+    # of one random number each: with a fixed number of clouds, a change
+    # of its shape moves them in proportion, and the light changes
+    # linearly with it (by rejection, of as many draws as the density
+    # decided, some jumped across their ring)
     from modelutils import group_plan
     case = dict(
         driver=dict(type=driver.type()),
@@ -574,7 +573,7 @@ def test_the_clouds_move_continuously_with_the_density_of_their_ring(
             dtype='float64'),
         galaxy=dict(components=[dict(
             type='continuum_thick_disk',
-            clouds=dict(nclouds=1_000_000, seed=3),
+            clouds=dict(type='fixed_count', nclouds=1_000_000, seed=3),
             loose=False, tilted=False, rnodes=[0, 8], rstep=4,
             rptraits=dict(type='nw_uniform'),
             rhtraits=dict(type='gauss', zmax=1))]))
@@ -587,7 +586,7 @@ def test_the_clouds_move_continuously_with_the_density_of_their_ring(
             xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2,
             rpt_a=[1 + 7 * change, 1 - 2 * change])
 
-    plan = group_plan([case], params(0))
+    plan = group_plan([case])
 
     def model(change):
         return plan.model_h(params(change))[0]['brightness'].data
@@ -599,10 +598,10 @@ def test_the_clouds_move_continuously_with_the_density_of_their_ring(
 
 def test_the_tail_moves_continuously_with_its_scale(driver):
     # The clouds of the tail beyond the last node draw their radii by
-    # inversion too: with the split of the clouds laid out at the
-    # reference values, a change of its scale moves them in proportion,
-    # and the light changes linearly with it (from a mixture, chosen by
-    # their first random number, some jumped)
+    # inversion too: with a fixed number of clouds, a change of its
+    # scale moves them in proportion, and the light changes linearly
+    # with it (from a mixture, chosen by their first random number, some
+    # jumped)
     from modelutils import group_plan
     case = dict(
         driver=dict(type=driver.type()),
@@ -611,7 +610,7 @@ def test_the_tail_moves_continuously_with_its_scale(driver):
             dtype='float64'),
         galaxy=dict(components=[dict(
             type='continuum_thick_disk',
-            clouds=dict(nclouds=3_000_000, seed=3),
+            clouds=dict(type='fixed_count', nclouds=3_000_000, seed=3),
             loose=False, tilted=False, rnodes=[0, 8], rstep=4,
             rptraits=dict(type='nw_uniform'),
             rhtraits=dict(type='gauss', zmax=1))]))
@@ -627,7 +626,7 @@ def test_the_tail_moves_continuously_with_its_scale(driver):
         return dict(
             xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2, rpt_a=[a0, a1])
 
-    plan = group_plan([case], params(0))
+    plan = group_plan([case])
 
     def model(change):
         return plan.model_h(params(change))[0]['brightness'].data
@@ -635,3 +634,113 @@ def test_the_tail_moves_continuously_with_its_scale(driver):
     first = model(5e-5) - model(0)
     second = model(1e-4) - model(0)
     assert np.linalg.norm(second - 2 * first) < 0.05 * np.linalg.norm(first)
+
+
+def sized(clouds_, nclouds, flux, ntraits):
+    """
+    The option clouds of a mode (see CLOUD_MODES) of about nclouds
+    clouds, of a disk of the given absolute flux and number of density
+    traits.
+    """
+    if clouds_['type'] == 'fixed_flux':
+        return clouds_ | dict(cflux=flux / nclouds)
+    return clouds_ | dict(nclouds=nclouds // ntraits)
+
+
+@pytest.mark.parametrize('clouds_', CLOUD_MODES, ids=_mode_id)
+def test_each_mode_of_the_clouds_draws_several_density_traits(
+        driver, clouds_):
+    # An exponential disk, with a harmonic of order 2 of both signs on
+    # its rings (of 0.3 of the exponential at each node), and two
+    # blobs, the second negative: pools of rings, of a tail and of a
+    # whole trait at once (the blobs), of both signs. With a million
+    # clouds, the noise of each mode is below the 1.2% at which the
+    # smooth disk, of the density at the centres of its voxels, differs
+    # from the clouds; a wrong trait or sign gives 10-100%
+    component = dict(
+        rptraits=[
+            dict(type='exponential'), dict(type='nw_harmonic', order=2),
+            dict(type='mixture_gauss', nblobs=2)],
+        rhtraits=[dict(type='sech2', zmax=8)] * 3)
+    properties = dict(
+        rpt2_a=0.3 * np.exp(-np.arange(0, 21, 2) / 5), rpt2_p=[40] * 11,
+        rht2_s=1, rht3_s=1) | {
+        key.replace('rpt_', 'rpt3_'): value for key, value in BLOBS.items()}
+    smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
+    # (the cube holds flux per km/s, of channels of 10)
+    component['clouds'] = sized(
+        clouds_, 1_000_000, 10 * np.abs(smdisk).sum(), 3)
+    mcdisk = evaluate_disk('mcdisk', driver.type(), component, properties)
+    assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.02
+
+
+@pytest.mark.parametrize('clouds_', CLOUD_MODES, ids=_mode_id)
+def test_a_density_trait_leaves_the_clouds_of_the_others(driver, clouds_):
+    # Each density trait has clouds of its own (a fixed number each, or
+    # by its flux), of pools after those of the traits before it: a
+    # second one, without light, leaves those of the first as they were
+    from modelutils import group_plan
+    case = _rings_case(driver.type(), clouds_)
+    params = dict(
+        xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2,
+        rpt_a=np.linspace(2, 0.5, 10))
+    alone = group_plan([case]).model_h(params)[0]['brightness'].data
+    disk = case['galaxy']['components'][0]
+    disk['rptraits'] = [disk['rptraits'], dict(type='gauss')]
+    disk['rhtraits'] = [disk['rhtraits']] * 2
+    both = group_plan([case]).model_h(
+        params | dict(rpt2_a=0, rpt2_s=3, rht2_s=0.2))
+    np.testing.assert_allclose(
+        both[0]['brightness'].data, alone, rtol=1e-5,
+        atol=1e-7 * alone.max())
+
+
+def test_recounted_clouds_fade_in_and_out(driver):
+    # The clouds of a flux each are recounted at each evaluation, the
+    # last of each pool with the rest of its flux: as the light of the
+    # disk grows, step by step, only the last clouds change, by the
+    # flux of each step (a whole new cloud would add cflux). Its pools
+    # have fluxes of 0.8 to 7.8: each step adds less than cflux to each,
+    # and the 20 steps add more to those of a flux above 2.5, which take
+    # new clouds
+    from modelutils import group_plan
+    case = _rings_case(
+        driver.type(), dict(type='fixed_flux', cflux=0.0025))
+    case['observation']['dtype'] = 'float64'
+    plan = group_plan([case])
+
+    def model(scale):
+        params = dict(
+            xpos=0, ypos=0, posa=0, incl=0, rht_s=0.2,
+            rpt_a=np.linspace(1, 0.1, 10) * scale)
+        return plan.model_h(params)[0]['brightness'].data
+
+    step = 5e-5
+    models = [model(1 + k * step) for k in range(21)]
+    flux = models[0].sum() * step
+    for first, second in zip(models, models[1:]):
+        assert np.abs(second - first).sum() < 1.2 * flux
+
+
+def test_recounted_clouds_say_which_cflux_draws_the_disk():
+    # The kernels draw at most 2^31 - 1 clouds
+    from gbkfit.params import ModelEvaluationError
+    with pytest.raises(
+            ModelEvaluationError, match=r"needs 1\.57e\+11 clouds of cflux "
+            r"1e-09; .* give it a cflux of at least 7\.3"):
+        evaluate_disk('mcdisk', 'host', dict(
+            clouds=dict(type='fixed_flux', cflux=1e-9)))
+
+
+def test_quasi_random_clouds_have_less_noise(driver):
+    # Two realisations (seeds) of the same number of clouds differ by
+    # their noise: about 26 times less quasi-random (2e-4 against 5e-3
+    # of 400000 clouds)
+    noise = {
+        sampling: relative_difference(*[
+            evaluate_disk(
+                'mcdisk', driver.type(),
+                clouds(400_000, seed, sampling), NO_TAIL)
+            for seed in (0, 1)])
+        for sampling in ('quasi', 'random')}
+    assert noise['quasi'] < 0.1 * noise['random']

@@ -401,31 +401,17 @@ class ScenePlan(abc.ABC):
     """
     The evaluation of a scene on a grid (e.g. along the line of sight of
     an observation, as it needs, see Scene.evaluation): the plan of each
-    galaxy, whose light adds up in the image or spectral cube, with the
-    reference values of its parameters, if given (the group's; see
-    ComponentPlans), and of a scene with light from behind it
-    (see Scene.behind), the transmission of its column at each
-    evaluation (see transmission).
+    galaxy, whose light adds up in the image or spectral cube, and of a
+    scene with light from behind it (see Scene.behind), the transmission
+    of its column at each evaluation (see transmission).
     """
 
-    def __init__(
-            self,
-            scene: Scene,
-            grid: Grid,
-            target: SceneTarget,
-            reference: ParamValues | None
-    ):
+    def __init__(self, scene: Scene, grid: Grid, target: SceneTarget):
         self._scene = scene
         self._key = 'image' if grid.spectral_axis is None else 'scube'
         self._target = target
         self._spatial = target.spatial
         self._spectral = target.spectral
-        # The reference values of the parameters of each galaxy, by its
-        # own names, if any (see ComponentPlans)
-        self._references = [
-            None if reference is None else
-            {name: reference[full] for name, full in mapping.items()}
-            for mapping in scene.mappings()]
 
     def evaluate(
             self,
@@ -516,21 +502,19 @@ class AdditiveScenePlan(ScenePlan):
             grid: Grid,
             depth: DepthAxis | None,
             dtype: np.dtype,
-            smoothing: float | None,
-            reference: ParamValues | None = None
+            smoothing: float | None
     ):
         target = scene.target(driver, grid, dtype, smoothing)
-        super().__init__(scene, grid, target, reference)
+        super().__init__(scene, grid, target)
         # The dust of each galaxy alone, see opacity_cubes
         cubes = [
             opacity_cubes(
                 [galaxy], [emitters], target.view, dtype)[0]
             for galaxy, emitters in zip(scene.galaxies(), scene.emitters())]
         self._plans: tuple[GalaxyPlan, ...] = tuple(
-            galaxy.plan(target, emitters, galaxy_cubes, depth, reference)
-            for galaxy, emitters, galaxy_cubes, reference in zip(
-                scene.galaxies(), scene.emitters(), cubes,
-                self._references))
+            galaxy.plan(target, emitters, galaxy_cubes, depth)
+            for galaxy, emitters, galaxy_cubes in zip(
+                scene.galaxies(), scene.emitters(), cubes))
         self._dust = [galaxy_cubes.model for galaxy_cubes in cubes]
         self._depth = depth
 
@@ -616,11 +600,10 @@ class TransferScenePlan(ScenePlan):
             dtype: np.dtype,
             slab: int | None,
             subchannels: int,
-            smoothing: float | None,
-            reference: ParamValues | None = None
+            smoothing: float | None
     ):
         target = scene.target(driver, grid, dtype, smoothing)
-        super().__init__(scene, grid, target, reference)
+        super().__init__(scene, grid, target)
         spatial = self._spatial
         # The rows of the light from behind, if any: those of the march,
         # the sub-channels of each channel with line opacity
@@ -636,11 +619,10 @@ class TransferScenePlan(ScenePlan):
         # behind it: one model, see opacity_cubes
         self._dust = cubes[0].model
         members = [
-            TransferMember(
-                galaxy, tuple(emitters), galaxy_cubes, depth, reference)
-            for galaxy, emitters, galaxy_cubes, depth, reference in zip(
+            TransferMember(galaxy, tuple(emitters), galaxy_cubes, depth)
+            for galaxy, emitters, galaxy_cubes, depth in zip(
                 scene.galaxies(), scene.emitters(), cubes, depths,
-                self._references, strict=True)]
+                strict=True)]
         self._plans: tuple[TransferPlan, ...] = tuple(
             TransferPlan(
                 [members[g] for g in unit.galaxies], target, slab,

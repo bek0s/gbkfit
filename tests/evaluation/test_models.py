@@ -43,7 +43,7 @@ def mcdisk(role, nclouds, seed=0, **options):
     """
     return dict(
         type=f'{role}_thick_disk', rnodes=RNODES,
-        clouds=dict(nclouds=nclouds, seed=seed), **options)
+        clouds=dict(type='fixed_count', nclouds=nclouds, seed=seed), **options)
 
 
 # A galaxy seen by each kind of observation, and its parameter

@@ -51,12 +51,11 @@ def observation_group(cases):
         seen=[seen_of(case) for case in cases])
 
 
-def group_plan(cases, reference=None):
+def group_plan(cases):
     """
     A plan of the ObservationGroup of cases of the tests (see split_case
     and observation_group): each observation on the driver of its case,
-    the galaxies on the host; with the reference values of the
-    parameters, if given (see ObservationGroup.plan).
+    the galaxies on the host.
     """
     from gbkfit.driver import driver_parser
     from gbkfit.driver import DriverHost
@@ -64,7 +63,7 @@ def group_plan(cases, reference=None):
     drivers = [split_case(case)[2] for case in cases]
     return GroupPlan(
         observation_group(cases), [DriverHost()] * len(cases),
-        [driver_parser.load(driver) for driver in drivers], reference)
+        [driver_parser.load(driver) for driver in drivers])
 
 
 def config_group(config):
