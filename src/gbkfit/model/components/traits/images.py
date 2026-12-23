@@ -5,7 +5,7 @@ free map (RPTraitMap), and the light of an observed image
 """
 
 from collections.abc import Sequence
-from typing import Annotated, Any, TypeAlias
+from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 from pydantic import PositiveInt
@@ -13,7 +13,7 @@ import scipy.ndimage
 from annotated_types import Len
 
 from gbkfit.config import (
-    DataFile, check_options, dump_data_file, errors_at, warn)
+    Choices, DataFile, check_options, dump_data_file, errors_at, warn)
 from gbkfit.grid import Coords, Length, frame_to_pixels, make_grid
 from gbkfit.instrument import PSF, psf_parser
 from gbkfit.io import read_data
@@ -37,6 +37,14 @@ RPT_UID_MAP = 202
 # and y, and the side of its cells (arcsec)
 _MapSize: TypeAlias = Annotated[Sequence[PositiveInt], Len(2, 2)]
 _MapStep: TypeAlias = Length
+
+# How the density of a map trait is spread over its cells: bilinear
+# between their centres, or each all over its cell
+_MapInterp: TypeAlias = Annotated[
+    Literal['linear', 'nearest'],
+    Choices(
+        linear='Bilinear between the cell centres',
+        nearest='Each cell flat')]
 
 
 def _map_grid(
@@ -75,20 +83,26 @@ def map_cell_centres(
 
 
 def _map_azimuthal_edges(
-        size: tuple[int, int], step: float, r: np.ndarray
+        size: tuple[int, int], step: float, interp: str, r: np.ndarray
 ) -> np.ndarray:
     """
     Return the azimuths (degrees) where the circles of the radii r cross
-    the edges of the cells of the grid of a map trait
-    (see RPTraitMap.azimuthal_edges); NaN where they do not.
+    the lines where the density of a map trait of the given grid and
+    interpolation is not smooth (see RPTraitMap.azimuthal_edges): the
+    edges of its cells (nearest), or the lines through their centres
+    and half a cell beyond the grid (linear); NaN where they do not.
     """
     # The circles cross the lines x = xe at the azimuths +-acos(xe / r),
-    # and the lines y = ye at asin(ye / r) and 180 - asin(ye / r); jumps
-    # where they cross them on the grid
+    # and the lines y = ye at asin(ye / r) and 180 - asin(ye / r); kinks
+    # where they cross them within the extent of the density
     nx, ny = size
-    half_x, half_y = nx * step / 2, ny * step / 2
-    xe = np.arange(nx + 1) * step - half_x
-    ye = np.arange(ny + 1) * step - half_y
+    if interp == 'nearest':
+        xe = (np.arange(nx + 1) - nx / 2) * step
+        ye = (np.arange(ny + 1) - ny / 2) * step
+    else:
+        xe = (np.arange(-1, nx + 1) + 0.5 - nx / 2) * step
+        ye = (np.arange(-1, ny + 1) + 0.5 - ny / 2) * step
+    half_x, half_y = xe[-1], ye[-1]
     r = np.asarray(r, dtype=float)[:, None]
     with np.errstate(divide='ignore', invalid='ignore'):
         ax = np.rad2deg(np.arccos(xe / r))
@@ -110,10 +124,16 @@ class RPTraitMap(RPTrait):
     and y along the azimuth 90 degrees (see the package docstring). The
     cell (i, j) covers [(i - nx / 2) step, (i + 1 - nx / 2) step) along
     x and likewise along y, and has the density a[j nx + i], of any
-    sign, all over it; 0 outside the grid. Its parameter: a, the nx ny
-    densities, row by row (as a numpy image of shape (ny, nx), x along
-    its columns). A warped disk has the map in the plane of each of its
-    rings, as it has its blobs.
+    sign: at its centre, bilinear between the centres, and falling to 0
+    half a cell beyond the grid (interp 'linear', the cells blurred by
+    a box of one cell), or all over it, 0 outside the grid ('nearest').
+    Both have the total sum(a) step^2. The light of a linear map changes
+    continuously as the geometry of the disk moves the sky across its
+    cells, which fits need (that of a nearest one jumps at the edges of
+    the cells, so its derivatives in the geometry are 0 or infinite).
+    Its parameter: a, the nx ny densities, row by row (as a numpy image
+    of shape (ny, nx), x along its columns). A warped disk has the map
+    in the plane of each of its rings, as it has its blobs.
 
     Parameters
     ----------
@@ -121,6 +141,9 @@ class RPTraitMap(RPTrait):
         The number of cells along x and along y, [nx, ny].
     step : float
         The side of the cells (arcsec).
+    interp : str, optional
+        How the density spreads over the cells: 'linear' (the default)
+        or 'nearest'.
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -130,7 +153,8 @@ class RPTraitMap(RPTrait):
         If an option is not valid.
     """
 
-    config_titles = dict(size='Cells', step='Cell size')
+    config_titles = dict(
+        size='Cells', step='Cell size', interp='Interpolation')
     config_start = dict(size=[10, 10], step=2)
 
     @staticmethod
@@ -146,17 +170,20 @@ class RPTraitMap(RPTrait):
         return RPT_UID_MAP
 
     def dump(self) -> dict[str, Any]:
-        return super().dump() | dict(size=list(self._size), step=self._step)
+        return super().dump() | dict(
+            size=list(self._size), step=self._step, interp=self._interp)
 
     def __init__(
             self,
             size: _MapSize,
             step: _MapStep,
+            interp: _MapInterp = 'linear',
             name: str | None = None
     ):
         check_options(RPTraitMap.__init__, locals())
         super().__init__(name=name)
         self._size, self._step = _map_grid(size, step)
+        self._interp = interp
 
     def size(self) -> tuple[int, int]:
         """Return the numbers of cells along x and y, (nx, ny)."""
@@ -166,8 +193,12 @@ class RPTraitMap(RPTrait):
         """Return the side of the cells (arcsec)."""
         return self._step
 
+    def interp(self) -> str:
+        """Return how the density spreads over the cells."""
+        return self._interp
+
     def consts(self) -> tuple[float, ...]:
-        return (*self._size, self._step)
+        return (*self._size, self._step, self._interp == 'linear')
 
     def axisymmetric(self) -> bool:
         return False
@@ -197,7 +228,7 @@ class RPTraitMap(RPTrait):
             params: dict[str, np.ndarray],
             subrnodes: Sequence[float]
     ) -> np.ndarray | None:
-        return _map_azimuthal_edges(self._size, self._step, r)
+        return _map_azimuthal_edges(self._size, self._step, self._interp, r)
 
 
 # The widening of the blur of the light of an image trait by the PSF of
@@ -231,7 +262,8 @@ class RPTraitImage(RPTrait):
     image: mask the image beforehand (e.g. prep.grown_mask) to keep its
     noise out. Its cells take the image at their centres (bilinear
     interpolation), so they should be no larger than its pixels (a
-    warning says if they are).
+    warning says if they are), and spread it over the plane of the disk
+    as those of a map do (see RPTraitMap and interp).
 
     The image is blurred by its own PSF, and the model of each
     observation blurs its light again by the PSF of its instrument: its
@@ -256,6 +288,9 @@ class RPTraitImage(RPTrait):
         The number of cells along x and along y, [nx, ny].
     step : float
         The side of the cells (arcsec).
+    interp : str, optional
+        How the density spreads over the cells: 'linear' (the default)
+        or 'nearest' (see RPTraitMap).
     psf : PSF, optional
         The PSF of the image.
     offsets : bool, optional
@@ -273,6 +308,7 @@ class RPTraitImage(RPTrait):
         file='File',
         size='Cells',
         step='Cell size',
+        interp='Interpolation',
         psf='PSF',
         offsets='Fitted offsets')
     config_start = dict(size=[10, 10], step=2)
@@ -301,7 +337,8 @@ class RPTraitImage(RPTrait):
                 "RPTraitImage.from_file)")
         info = super().dump() | dict(
             file=dump_data_file(self._file),
-            size=list(self._size), step=self._step, offsets=self._offsets)
+            size=list(self._size), step=self._step, interp=self._interp,
+            offsets=self._offsets)
         if self._psf is not None:
             info['psf'] = psf_parser.dump(self._psf)
         return info
@@ -312,6 +349,7 @@ class RPTraitImage(RPTrait):
             file: DataFile,
             size: _MapSize,
             step: _MapStep,
+            interp: _MapInterp = 'linear',
             psf: PSF | None = None,
             offsets: bool = False,
             name: str | None = None
@@ -324,7 +362,7 @@ class RPTraitImage(RPTrait):
         file : str or tuple
             The file: a filename, or a filename and the HDU of the
             image.
-        size, step, psf, offsets, name
+        size, step, interp, psf, offsets, name
             As those of RPTraitImage.
 
         Returns
@@ -340,7 +378,7 @@ class RPTraitImage(RPTrait):
         check_options(RPTraitImage.from_file, locals())
         with errors_at('file'):
             data, coords = read_data(file)
-        trait = cls(data, coords, size, step, psf, offsets, name)
+        trait = cls(data, coords, size, step, interp, psf, offsets, name)
         trait._file = file
         return trait
 
@@ -350,6 +388,7 @@ class RPTraitImage(RPTrait):
             coords: Coords,
             size: _MapSize,
             step: _MapStep,
+            interp: _MapInterp = 'linear',
             psf: PSF | None = None,
             offsets: bool = False,
             name: str | None = None
@@ -357,6 +396,7 @@ class RPTraitImage(RPTrait):
         check_options(RPTraitImage.__init__, locals())
         super().__init__(name=name)
         self._size, self._step = _map_grid(size, step)
+        self._interp = interp
         if data.ndim != 2:
             raise ValueError(
                 f"the data of an image trait must be an image; they have "
@@ -386,12 +426,16 @@ class RPTraitImage(RPTrait):
         """Return the side of the cells (arcsec)."""
         return self._step
 
+    def interp(self) -> str:
+        """Return how the density spreads over the cells."""
+        return self._interp
+
     def offsets(self) -> bool:
         """Check whether the offsets of its image are fitted."""
         return self._offsets
 
     def consts(self) -> tuple[float, ...]:
-        return (*self._size, self._step)
+        return (*self._size, self._step, self._interp == 'linear')
 
     def axisymmetric(self) -> bool:
         return False
@@ -444,7 +488,7 @@ class RPTraitImage(RPTrait):
             params: dict[str, np.ndarray],
             subrnodes: Sequence[float]
     ) -> np.ndarray | None:
-        return _map_azimuthal_edges(self._size, self._step, r)
+        return _map_azimuthal_edges(self._size, self._step, self._interp, r)
 
     def face_on(
             self,

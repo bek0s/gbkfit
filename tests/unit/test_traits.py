@@ -54,7 +54,8 @@ def kernel_consts_cases():
             elif type_ == 'spiral':
                 options, consts = dict(order=2), (2, 4)
             elif type_ == 'map':
-                options, consts = dict(size=[3, 2], step=2.0), (3, 2, 2.0)
+                options, consts = dict(size=[3, 2], step=2.0), (
+                    3, 2, 2.0, True)
             else:
                 options, consts = dict(), ()
             if issubclass(cls, traits.VPTrait) and \
