@@ -287,7 +287,7 @@ def inside_bounds(
     """
     inside = np.clip(x, lower + steps, upper - steps)
     narrow = upper - lower < 2 * steps
-    inside[narrow] = ((lower + upper) / 2)[narrow]
+    inside[narrow] = (lower[narrow] + upper[narrow]) / 2
     return inside
 
 
