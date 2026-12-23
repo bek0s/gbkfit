@@ -78,6 +78,7 @@ struct DiskArrays
     Array<Device, const int, nb::ndim<1>> dpt_directions;
     Array<Device, const int, nb::ndim<1>> opt_rows;
     Values posa_incl_sincos;
+    Values ring_bounds;
     Values deq;
     bool deq_vertical;
     Values vpress;
@@ -669,8 +670,8 @@ struct GModel
                         Array<Device, const int, nb::ndim<1>> vpt_directions,
                         Array<Device, const int, nb::ndim<1>> dpt_directions,
                         Array<Device, const int, nb::ndim<1>> opt_rows,
-                        Values posa_incl_sincos, Values deq,
-                        bool deq_vertical, Values vpress) {
+                        Values posa_incl_sincos, Values ring_bounds,
+                        Values deq, bool deq_vertical, Values vpress) {
                     auto optional = [](const Traits* traits) {
                         return traits ? std::optional(*traits) : std::nullopt;
                     };
@@ -696,6 +697,7 @@ struct GModel
                             .dpt_directions = dpt_directions,
                             .opt_rows = opt_rows,
                             .posa_incl_sincos = posa_incl_sincos,
+                            .ring_bounds = ring_bounds,
                             .deq = deq,
                             .deq_vertical = deq_vertical,
                             .vpress = vpress};
@@ -721,6 +723,7 @@ struct GModel
                 nb::arg("opt_rows").noconvert().none() = nb::none(),
                 nb::arg("posa_incl_sincos").noconvert().none()
                         = nb::none(),
+                nb::arg("ring_bounds").noconvert().none() = nb::none(),
                 nb::arg("deq").noconvert().none() = nb::none(),
                 nb::arg("deq_vertical") = false,
                 nb::arg("vpress").noconvert().none() = nb::none());
@@ -1097,6 +1100,7 @@ private:
         a.posa = disk.posa.data();
         a.incl = disk.incl.data();
         a.posa_incl_sincos = data(disk.posa_incl_sincos);
+        a.ring_bounds = data(disk.ring_bounds);
         const size_t nloose = disk.loose ? a.nrnodes : 1;
         const size_t ntilted = disk.tilted ? a.nrnodes : 1;
         require((!disk.vsys.is_valid() || disk.vsys.shape(0) == nloose)
@@ -1111,6 +1115,11 @@ private:
                     && disk.posa_incl_sincos.shape(0) == 4 * ntilted),
                 "a loose or tilted disk needs posa_incl_sincos: sin posa, "
                 "cos posa, sin incl and cos incl of each value of posa");
+        require(!(disk.loose || disk.tilted)
+                || (disk.ring_bounds.is_valid()
+                    && disk.ring_bounds.shape(0) == 5),
+                "a loose or tilted disk needs ring_bounds, the five bounds "
+                "of the search of its rings (see DiskArgs::ring_bounds)");
 
         require(disk.rpt.has_value(), "a disk needs density traits");
         a.rpt = trait_set(disk.rpt);

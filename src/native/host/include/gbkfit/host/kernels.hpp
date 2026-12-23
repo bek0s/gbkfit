@@ -292,7 +292,7 @@ gmodel_mcdisk_evaluate(
     }
 }
 
-template<typename T, Output Out, bool FullKinematics> void
+template<typename T, Output Out, bool FullKinematics, bool RingSearch> void
 gmodel_smdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
@@ -307,8 +307,8 @@ gmodel_smdisk_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < size_z; ++z) {
 
-    gbkfit::gmodel_smdisk_evaluate_spaxel<add<T>, Out, FullKinematics>(
-            x, y, z, a, g, f);
+    gbkfit::gmodel_smdisk_evaluate_spaxel<
+            add<T>, Out, FullKinematics, RingSearch>(x, y, z, a, g, f);
 
     }
     }
@@ -669,8 +669,9 @@ struct Wrapper
     gmodel_smdisk_evaluate(
             const DiskArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
-        with_disk_kernel(a, g, f, [&]<Output Out, bool Full>() {
-            kernels::gmodel_smdisk_evaluate<T, Out, Full>(a, g, f); });
+        with_disk_kernel(a, g, f, [&]<Output Out, bool Full, bool Search>() {
+            kernels::gmodel_smdisk_evaluate<T, Out, Full, Search>(
+                    a, g, f); });
     }
 
     static void
