@@ -128,6 +128,11 @@ class VelocityConvention:
     No convention needs the rest to map velocities to D; wavelengths and
     frequencies need it (e.g. of lines of other rests).
 
+    The systemic velocities of the components of a model are
+    relativistic whatever the convention of the axis, as the redshift
+    of their galaxy (see LinePlacement): one at vsys = 1000 km/s is at
+    998.34 km/s of a radio axis and 1001.67 km/s of an optical one.
+
     The wavelengths of the axis and of its rest are in its medium, its
     frequencies in vacuum: the refractive index of air is taken at the
     rest wavelength (it changes by some 3e-8 to 8e-8 across 1000 km/s).
@@ -485,7 +490,8 @@ class SpectralAxis(Serializable):
         The velocity at the reference channel (km/s).
     convention : DopplerConvention, optional
         The convention of the velocities (see make_convention); that of
-        the rest by default.
+        the rest by default. Systemic velocities are relativistic
+        whatever it is (see VelocityConvention).
     rest : str or Quantity, optional
         The rest wavelength or frequency of the velocities
         (see make_rest): where the wavelengths or frequencies of the
