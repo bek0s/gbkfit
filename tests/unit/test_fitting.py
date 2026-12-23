@@ -359,6 +359,20 @@ def test_the_jacobian_steps_to_the_side_the_function_takes():
         jacobian(nowhere, x, steps, lower, upper, 'central')
 
 
+def test_values_move_off_their_bounds_quietly():
+    # A step off a bound, the middle of bounds closer than two steps,
+    # and no warning for a value without bounds (-inf + inf)
+    import warnings
+    from gbkfit.fitting.fitters._detail import inside_bounds
+    lower = np.array([0.0, 0.0, -np.inf, -np.inf])
+    upper = np.array([1.0, 0.1, np.inf, 5.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        x = inside_bounds(np.array([0.0, 0.0, 3.0, 5.0]), lower, upper,
+                          np.full(4, 0.1))
+    np.testing.assert_allclose(x, [0.1, 0.05, 3.0, 4.9])
+
+
 def test_minpack_refuses_points_the_objective_cannot_evaluate():
     # It cannot take residuals that are not finite
     from gbkfit.fitting.fitters._detail import LeastSquaresFunctions
