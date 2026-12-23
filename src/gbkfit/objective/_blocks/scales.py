@@ -59,9 +59,10 @@ class ScaleBlock(Block):
         self._solve = solve
         self._comparison = comparison
         self._elements = tuple(element_names(param, indices))
-        # The rounding of the model by its FFTs, relative to its
-        # brightest value: the epsilon of their floating type (see
-        # solve); only sky observations have flux scales
+        # The rounding error of the FFTs that convolve the model,
+        # relative to its brightest value (2.2e-16 for float64 FFTs):
+        # it sets the floor of the values (see solve); only sky
+        # observations have flux scales
         observation = typing.cast(ObservationSky, comparison.observation())
         self._epsilon = float(np.finfo(observation.fft_dtype()).eps)
 
@@ -100,15 +101,22 @@ class ScaleBlock(Block):
         observation (see Comparison.scale_sums), of its model at scale
         1, and return them.
 
-        An element whose model (a spectrum, row or item) is fainter than
-        the brightest times the square root of epsilon, that of the FFTs
-        of the observation, goes to 0, by a floor of A of epsilon times
-        the largest A (see Solve.solve). The FFTs round every value of
-        the model by about epsilon of the brightest: the shape of a
-        fainter model is less precise than a step of finite differences
-        (see relative_step), and a flat prior would scale it up to the
-        data, by a value that jumps with every change of the
-        parameters; a fit by finite differences would stall.
+        The values have a floor of A (see Solve.solve): epsilon times
+        the largest A, epsilon the rounding error of the FFTs of the
+        observation. An element whose model (a spectrum, row or item)
+        is fainter than about sqrt(epsilon) of the brightest (1.5e-8
+        for float64 FFTs) goes to 0; brighter ones do not feel it.
+
+        Why: the FFTs round every value of the model by about epsilon
+        of the brightest. Far from a small galaxy the model is only
+        that rounding: a random pattern, new with every change of the
+        parameters. A free value (a flat prior) would multiply it up
+        to the noise of the data (by 1e15 or more), and the chi-square
+        would jump at every step of finite differences: a fit by them
+        would stall. sqrt(epsilon) is where the default step for that
+        precision (see relative_step) changes a model by as much as
+        the rounding does: the slopes of fainter models are only
+        noise.
         """
         total_a = total_b = 0.0
         axis = self._scale.axis
