@@ -14,6 +14,7 @@ from modelutils import config_group_plan
 from gbkfit.dataset import Data, DatasetPixelMoments, DatasetPixelSpectra
 from gbkfit.fitting import FitProblem
 from gbkfit.grid import SpectralAxis
+from gbkfit.instrument import Instrument, PSFGauss
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import (
     FittedNoise, LikelihoodGauss, LikelihoodUser, Likelihoods, Objective)
@@ -40,28 +41,32 @@ SOLVE = dict(type='gauss', mean=1, std=SIGMA, min=0)
 GOLDEN = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
 
 
-def group_plan(driver, data, error):
+def group_plan(driver, data, error, **options):
     """
     The plan of the observations of a disk seen in data with the given
-    errors, named 'obs', with a flux scale per spectrum, and the data.
+    errors, named 'obs', with a flux scale per spectrum and the given
+    options, and the data.
     """
     dataset = DatasetPixelSpectra(
         Data(data, error=np.full_like(data, error)), step=STEP[:2],
         spectral=SpectralAxis(step=STEP[2], convention='relativistic'))
     plan = ObservationGroup(
         [galaxy_parser.load(GALAXY)], [ObservationPixelSpectra.from_data(
-            dataset, flux_scale='per_spectrum', name='obs')]
+            dataset, flux_scale='per_spectrum', name='obs', **options)]
     ).plan(driver)
     return plan, dataset
 
 
-def objective(driver, data, error, scale=None, likelihood=None, **values):
+def objective(
+        driver, data, error, scale=None, likelihood=None, observation=None,
+        **values):
     """
-    The objective of a disk seen in data (see group_plan) under a
-    likelihood (Gaussian by default), and its parameters (PARAMS and the
-    given values), of the given flux scale (solved by SOLVE by default).
+    The objective of a disk seen in data (see group_plan, of the given
+    options of the observation) under a likelihood (Gaussian by
+    default), and its parameters (PARAMS and the given values), of the
+    given flux scale (solved by SOLVE by default).
     """
-    plan, dataset = group_plan(driver, data, error)
+    plan, dataset = group_plan(driver, data, error, **(observation or {}))
     likelihoods = Likelihoods(plan.group(), [dataset], likelihood)
     scale = dict(solve=SOLVE) if scale is None else scale
     params = ParamSpace.from_properties(
@@ -201,6 +206,42 @@ def test_solved_scales_take_the_brightness_of_each_spectrum(driver):
     np.testing.assert_allclose(
         fixed.group_plan().model_h(values)[0]['spectra'].data,
         spectra * found, rtol=1e-6, atol=1e-9 * spectra.max())
+
+
+def test_solved_scales_leave_out_the_round_off_of_the_model(driver):
+    # A small disk in a large cube, seen through a PSF: far from it, the
+    # FFT of the convolution leaves its model at the rounding of the
+    # brightest spectrum, which solved scales of a flat prior would fit
+    # to the data, by values that jump with any change of the
+    # parameters. A floor of their sums A, epsilon of the FFT times the
+    # largest, takes those of models fainter than sqrt(epsilon) times
+    # the brightest to 0: the chi-square is smooth at steps of finite
+    # differences (of a float64 model here, the smallest)
+    shape = (SIZE[2], 40, 40)
+    options = dict(observation=dict(
+        dtype='float64', instrument=Instrument(psf=PSFGauss(1.5))),
+        rpt_s=0.5)
+    obj, params = objective(
+        driver, np.zeros(shape), 1.0, scale=1, **options)
+    spectra = obj.group_plan().model_h(params.evaluate())[0]['spectra'].data
+    epsilon = np.finfo(obj.group().observations()[0].fft_dtype()).eps
+    peak = spectra.max(axis=0)
+    assert np.sum(peak < 1e-3 * np.sqrt(epsilon) * peak.max()) > 100
+    rng = np.random.default_rng(5)
+    error = 0.01 * spectra.max()
+    data = spectra + rng.normal(0, error, shape)
+    flat = dict(solve=dict(type='gauss', mean=1, std=1e30, min=0))
+    obj, params = objective(driver, data, error, scale=flat, **options)
+    a = (spectra ** 2).sum(axis=0) / error ** 2
+    b = (spectra * data).sum(axis=0) / error ** 2
+    np.testing.assert_allclose(
+        np.reshape(list(obj.evaluate(params.evaluate()).solved.values()),
+                   shape[1:]),
+        np.maximum(b, 0) / (a + epsilon * a.max()), rtol=1e-6)
+    step = np.sqrt(np.finfo(np.float64).eps)
+    chi2 = [
+        obj.chi2(params.evaluate() | dict(xpos=k * step)) for k in range(8)]
+    assert np.abs(np.diff(chi2, 2)).max() < 1e-6
 
 
 def test_the_aicp_counts_the_data_and_the_solved_scales(driver):

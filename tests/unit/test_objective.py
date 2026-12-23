@@ -704,37 +704,41 @@ def test_correlated_noise_goes_without_upper_limits_and_a_floor_of_0():
         objective.chi2(params)
 
 
+@pytest.mark.parametrize('floor', [0.0, 3.0])
 @pytest.mark.parametrize('mean, sigma, minimum', [
     (1.0, 0.5, 0.0), (1.3, 0.4, 0.2), (-0.5, 2.0, None)])
-def test_solved_values_are_the_best_and_integrate_out(mean, sigma, minimum):
+def test_solved_values_are_the_best_and_integrate_out(
+        mean, sigma, minimum, floor):
     # Sums of a value that the data pull below its minimum, one near
-    # its mean, and one whose values do not count
+    # its mean, and one whose values do not count; with a floor of A,
+    # under the prior times exp(-floor x^2 / 2)
     a, b = np.array([4.0, 9.0, 0.0]), np.array([-3.0, 11.0, 0.0])
-    solution = SolveGauss(mean, sigma, minimum).solve(a, b)
+    solution = SolveGauss(mean, sigma, minimum).solve(a, b, floor)
     lower = -np.inf if minimum is None else minimum
+    x = np.linspace(max(lower, mean - 40 * sigma), mean + 40 * sigma, 400001)
+    shape = np.exp(-0.5 * ((x - mean) / sigma) ** 2 - 0.5 * floor * x ** 2)
+    prior = shape / np.trapezoid(shape, x)
+    # That prior is a Gaussian, whose residual counts in the chi-square
+    narrowed = 1 + floor * sigma ** 2
+    mean, sigma = mean / narrowed, sigma / np.sqrt(narrowed)
 
     def chi2(x, k):
         return a[k] * x ** 2 - 2 * b[k] * x + ((x - mean) / sigma) ** 2
 
-    def prior(x):
-        return np.exp(-0.5 * ((x - mean) / sigma) ** 2) / (
-            sigma * np.sqrt(2 * np.pi)
-            * scipy.special.ndtr((mean - lower) / sigma))
-
-    x = np.linspace(max(lower, mean - 40 * sigma), mean + 40 * sigma, 400001)
     log_terms = 0.0
     for k in range(3):
         best = x[np.argmin(chi2(x, k))]
         assert solution.values[k] == pytest.approx(best, abs=1e-3)
         integral = np.trapezoid(
-            np.exp(-0.5 * (a[k] * x ** 2 - 2 * b[k] * x)) * prior(x), x)
+            np.exp(-0.5 * (a[k] * x ** 2 - 2 * b[k] * x)) * prior, x)
         # The log of the integral, beyond -chi2 / 2 at the best value
         log_terms += np.log(integral) + 0.5 * chi2(solution.values[k], k)
     assert solution.log_term == pytest.approx(log_terms, rel=1e-8)
     np.testing.assert_allclose(
         solution.residuals, (solution.values - mean) / sigma)
     # The effective number of each value: A / (A + 1/sigma^2), none at
-    # the minimum; profiled, the same values without the integral
+    # the minimum; profiled, the same values without the integral (of
+    # that prior without a floor)
     free = (b + mean / sigma ** 2) / (a + 1 / sigma ** 2) > lower
     assert solution.m_eff == pytest.approx(
         np.sum(np.where(free, a / (a + 1 / sigma ** 2), 0)))

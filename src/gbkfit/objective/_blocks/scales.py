@@ -5,12 +5,14 @@ its model per item, spectrum or row (see FluxScale): the model at scale
 1 is their piece, and the sums of its comparison solve each alone.
 """
 
+import typing
 from collections.abc import Mapping, Sequence
 
 import numpy as np
 
 from gbkfit.driver import DeviceArray
-from gbkfit.observation import FluxScale, GroupPlan, ModelData
+from gbkfit.observation import (
+    FluxScale, GroupPlan, ModelData, ObservationSky)
 from gbkfit.params import (
     ParamValues, Solution, Solve, SolveLikelihood, element_names)
 from .._comparisons import Comparison
@@ -57,6 +59,11 @@ class ScaleBlock(Block):
         self._solve = solve
         self._comparison = comparison
         self._elements = tuple(element_names(param, indices))
+        # The rounding of the model by its FFTs, relative to its
+        # brightest value: the epsilon of their floating type (see
+        # solve); only sky observations have flux scales
+        observation = typing.cast(ObservationSky, comparison.observation())
+        self._epsilon = float(np.finfo(observation.fft_dtype()).eps)
 
     def observation(self) -> int:
         """Return the observation, by index."""
@@ -92,6 +99,16 @@ class ScaleBlock(Block):
         Solve the elements from the sums of the comparison of their
         observation (see Comparison.scale_sums), of its model at scale
         1, and return them.
+
+        An element whose model (a spectrum, row or item) is fainter than
+        the brightest times the square root of epsilon, that of the FFTs
+        of the observation, goes to 0, by a floor of A of epsilon times
+        the largest A (see Solve.solve). The FFTs round every value of
+        the model by about epsilon of the brightest: the shape of a
+        fainter model is less precise than a step of finite differences
+        (see relative_step), and a flat prior would scale it up to the
+        data, by a value that jumps with every change of the
+        parameters; a fit by finite differences would stall.
         """
         total_a = total_b = 0.0
         axis = self._scale.axis
@@ -104,7 +121,7 @@ class ScaleBlock(Block):
         a, b = np.ravel(total_a), np.ravel(total_b)
         if self._indices is not None:
             a, b = a[self._indices], b[self._indices]
-        return self._solve.solve(a, b)
+        return self._solve.solve(a, b, self._epsilon * float(np.max(a)))
 
     def place(self, values: np.ndarray, scales: np.ndarray) -> None:
         """
