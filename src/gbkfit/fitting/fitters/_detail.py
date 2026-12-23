@@ -311,8 +311,9 @@ class LeastSquaresFunctions:
     A variable whose column of a Jacobian is 0 (the residuals do not
     change at its step) is a warning, once: whether they change at 100
     times the step (the step is below the precision of the model) or
-    not. If they change with none at the start, the library could not
-    move from there: an error.
+    not. It may move elsewhere: a value can matter only where others
+    let it. If they change with none at the start, the library could
+    not move from there: an error.
 
     Parameters
     ----------
@@ -450,10 +451,10 @@ class LeastSquaresFunctions:
                    "even at 100 times it: the fit cannot move"))
         for i, moves in zip(new, wider):
             _log.warning(
-                "the residuals do not change with %s at its step of the "
-                "finite differences, %s", self._names[i],
+                "the residuals do not change with %s here at its step of "
+                "the finite differences, %s", self._names[i],
                 "but do at 100 times it: give the fitter a larger step"
-                if moves else "even at 100 times it: the fit cannot move it")
+                if moves else "nor at 100 times it: it cannot move from here")
 
     def _change_at_wider_steps(
             self,

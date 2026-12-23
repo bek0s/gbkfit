@@ -384,11 +384,12 @@ def test_the_jacobian_warns_of_values_the_residuals_do_not_change_with(
         functions.jacobian(np.full(3, 0.5))
         functions.jacobian(np.full(3, 0.25))
     assert [r.getMessage() for r in caplog.records] == [
-        "the residuals do not change with b at its step of the finite "
-        "differences, but do at 100 times it: give the fitter a larger "
-        "step",
-        "the residuals do not change with c at its step of the finite "
-        "differences, even at 100 times it: the fit cannot move it"]
+        "the residuals do not change with b here at its step of the "
+        "finite differences, but do at 100 times it: give the fitter a "
+        "larger step",
+        "the residuals do not change with c here at its step of the "
+        "finite differences, nor at 100 times it: it cannot move from "
+        "here"]
 
 
 def test_a_fit_that_cannot_move_from_its_start_is_an_error():
