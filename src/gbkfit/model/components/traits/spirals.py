@@ -358,10 +358,11 @@ class RPTraitSpiral(SpiralWave, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return harmonic_cloud_flux(
-            self, params, subrnodes, self._option(Spiral).order)
+            self, params, subrnodes, edge, self._option(Spiral).order)
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray

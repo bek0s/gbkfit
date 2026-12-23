@@ -16,6 +16,7 @@ from gbkfit.driver import Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ModelEvaluationError, ParamValues
 from .. import traits
+from .._nodal import tail_edge
 from ..plan import FieldsLayout
 from . import _nodal
 from .pressure import PressureSupport
@@ -449,12 +450,13 @@ class CloudDiskPlan(_nodal.DiskPlan):
         disk = self._disk
         pool_flux = []
         subrnodes = np.asarray(disk.subrnodes(), dtype=float)
+        edge = tail_edge(disk.rnodes())
         for trait, pnames in zip(
                 disk.traits('rpt'), disk.trait_params('rpt').pnames):
             trait_params = {
                 name: params[prefixed] for name, prefixed in pnames.items()}
             pool_flux.extend(np.atleast_1d(
-                trait.cloud_flux(trait_params, subrnodes)))
+                trait.cloud_flux(trait_params, subrnodes, edge)))
         pool_flux = np.asarray(pool_flux, np.float64)
         if not np.all(np.isfinite(pool_flux)):
             raise ModelEvaluationError(

@@ -141,8 +141,10 @@ def test_harmonic_orders_are_integers():
 
 
 # The subnodes of a disk of clouds: its edges 0 and 6, and the middles
-# of its three rings, of half width 0.75 (see density._rings)
+# of its three rings, of half width 0.75 (see density._rings); and the
+# edge of its tails, of nodes 3 apart (see _nodal.tail_edge)
 SUBRNODES = np.array([0, 0.75, 2.25, 3.75, 5.25, 6])
+EDGE = 1.5
 
 
 def ring_integrals(azimuthal, knots=(), tail=None):
@@ -164,13 +166,14 @@ def ring_integrals(azimuthal, knots=(), tail=None):
     return np.array(rings + [beyond])
 
 
-def tail_scale(log_slope):
+def tail_scale(log_slope, longest=EDGE):
     """
     The scale of the tail of a density of the given log-slope at the
-    last subnode rl: -1 / log_slope where it falls, at most rl, else rl.
+    last subnode: -1 / log_slope where it falls, at most the longest
+    scale (the last subnode of a profile that falls by its formula, the
+    edge of the others), else that.
     """
-    rl = SUBRNODES[-1]
-    return min(-1 / log_slope, rl) if log_slope < 0 else rl
+    return min(-1 / log_slope, longest) if log_slope < 0 else longest
 
 
 def with_tail(profile):
@@ -180,7 +183,8 @@ def with_tail(profile):
     """
     rl, eps = SUBRNODES[-1], 1e-6
     scale = tail_scale(
-        (np.log(profile(rl + eps)) - np.log(profile(rl - eps))) / (2 * eps))
+        (np.log(profile(rl + eps)) - np.log(profile(rl - eps))) / (2 * eps),
+        rl)
     return lambda r: profile(min(r, rl)) * np.exp(-max(r - rl, 0) / scale)
 
 
@@ -201,11 +205,40 @@ def test_the_rings_of_clouds_have_the_flux_of_the_profile_over_them(
         trait, params, profile):
     tailed = with_tail(profile)
     np.testing.assert_allclose(
-        trait.cloud_flux(params, SUBRNODES),
+        trait.cloud_flux(params, SUBRNODES, EDGE),
         ring_integrals(
             lambda r: 2 * np.pi * profile(r),
             tail=lambda r: 2 * np.pi * tailed(r)),
         rtol=1e-8)
+
+
+@pytest.mark.parametrize('trait, params, scale', [
+    # Flat: the edge
+    (traits.RPTraitUniform(), dict(a=2.0), EDGE),
+    (traits.RPTraitNWUniform(), dict(a=np.full(6, 2.0)), EDGE),
+    # Falling slowly: the edge, but a profile goes on by its formula, at
+    # most to the last subnode
+    (traits.RPTraitNWUniform(), dict(a=np.exp(-SUBRNODES / 30)), EDGE),
+    (traits.RPTraitExponential(), dict(a=2.0, s=30.0), SUBRNODES[-1]),
+    # Falling fast: its own scale (of a node-wise one, that of its last
+    # interval)
+    (traits.RPTraitNWUniform(), dict(a=np.exp(-SUBRNODES / 0.5)),
+     -0.75 / (1 - np.exp(1.5))),
+    (traits.RPTraitExponential(), dict(a=2.0, s=0.5), 0.5)])
+def test_tails_end_within_the_edge_but_those_of_falling_profiles(
+        trait, params, scale):
+    # The last node of a node-wise or flat density says where it ends
+    assert trait.tail_scale(params, SUBRNODES, EDGE) == pytest.approx(scale)
+
+
+def test_the_tail_of_a_flat_density_holds_about_half_a_ring():
+    # Of the light of the half ring beyond the last node, where the ring
+    # codes end it (it held 4 times the light within the last node)
+    rl, a = SUBRNODES[-1], 2.0
+    tail = traits.RPTraitUniform().cloud_flux(dict(a=a), SUBRNODES, EDGE)[-1]
+    half_ring = np.pi * a * ((rl + EDGE) ** 2 - rl ** 2)
+    assert tail == pytest.approx(2 * np.pi * a * EDGE * (rl + EDGE))
+    assert tail / half_ring == pytest.approx(1.11, abs=0.01)
 
 
 def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
@@ -233,13 +266,13 @@ def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
             -np.pi, np.pi, epsabs=1e-14, epsrel=1e-13)[0]
     harmonic = traits.RPTraitNWHarmonic(2)
     np.testing.assert_allclose(
-        harmonic.cloud_flux(dict(a=a, p=p), SUBRNODES),
+        harmonic.cloud_flux(dict(a=a, p=p), SUBRNODES, EDGE),
         ring_integrals(
             lambda r: 4 * amplitude(r), zeros, lambda r: 4 * amplitude(r)),
         rtol=1e-8)
     distortion = traits.RPTraitNWDistortion()
     np.testing.assert_allclose(
-        distortion.cloud_flux(dict(a=a, p=p, s=s), SUBRNODES),
+        distortion.cloud_flux(dict(a=a, p=p, s=s), SUBRNODES, EDGE),
         ring_integrals(distortion_mean, zeros, distortion_mean), rtol=1e-8)
 
 

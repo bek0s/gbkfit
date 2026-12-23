@@ -687,10 +687,19 @@ def test_noise_sum(driver):
         np.sum(terms[~masked]), rel=1e-6)
 
 
-def _trait_set(driver, memory, *traits_and_params):
-    """A native set of traits, each given with its parameter values."""
+# The edge of the tails of the density traits of the disks here, first
+# in their constants (see _nodal.tail_edge)
+EDGE = 1.0
+
+
+def _trait_set(driver, memory, *traits_and_params, edge=None):
+    """
+    A native set of traits, each given with its parameter values, and
+    the given edge first in their constants (of density traits).
+    """
     traits_ = [trait for trait, _ in traits_and_params]
-    consts = [[float(c) for c in trait.consts()] for trait in traits_]
+    first = [] if edge is None else [edge]
+    consts = [first + [float(c) for c in trait.consts()] for trait in traits_]
     params = [list(params) for _, params in traits_and_params]
     return driver.native_class('TraitSet', DTYPE)(
         uids=memory.to_device(
@@ -730,8 +739,8 @@ def evaluate_smdisk(driver, thick):
     def scalar(value):
         return memory.to_device(np.array([value], DTYPE))
 
-    def trait_set(trait, params=()):
-        return _trait_set(driver, memory, (trait, params))
+    def trait_set(trait, params=(), edge=None):
+        return _trait_set(driver, memory, (trait, params), edge=edge)
 
     # A disk without height traits is evaluated as a thin disk
     heights = dict(
@@ -746,7 +755,7 @@ def evaluate_smdisk(driver, thick):
         rnodes=memory.to_device(np.linspace(0, 20, 21, dtype=DTYPE)),
         vsys=scalar(10), xpos=scalar(0.5), ypos=scalar(-1.0),
         posa=scalar(30), incl=scalar(50),
-        rpt=trait_set(traits.RPTraitExponential(), (1.0, 5.0)),
+        rpt=trait_set(traits.RPTraitExponential(), (1.0, 5.0), EDGE),
         vpt=trait_set(arctan, (3.0, 200.0)),
         vpt_directions=_directions(memory, arctan),
         dpt=trait_set(traits.DPTraitUniform(), (25.0,)),
@@ -800,8 +809,9 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
     def scalar(value):
         return memory.to_device(np.array([value], DTYPE))
 
-    def trait_set(trait, params, n):
-        consts = [float(c) for c in trait.consts()]
+    def trait_set(trait, params, n, edge=None):
+        first = [] if edge is None else [edge]
+        consts = first + [float(c) for c in trait.consts()]
         return driver.native_class('TraitSet', DTYPE)(
             uids=memory.to_device(np.full(n, trait.uid(), np.int32)),
             cvalues=memory.to_device(np.array(consts * n, DTYPE)),
@@ -813,7 +823,7 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
         rnodes=memory.to_device(np.linspace(0, 20, rnodes, dtype=DTYPE)),
         vsys=scalar(0), xpos=scalar(0), ypos=scalar(0),
         posa=scalar(0), incl=scalar(0),
-        rpt=trait_set(traits.RPTraitUniform(), [1.0], ntraits))
+        rpt=trait_set(traits.RPTraitUniform(), [1.0], ntraits, EDGE))
     if heights:
         options['rht'] = trait_set(
             traits.RHTraitUniform(zmax=10), [1.0], ntraits)
@@ -883,7 +893,8 @@ def test_disk_traits_are_those_the_disk_kernels_evaluate(driver):
             (traits.RPTraitExponential(), (1.0, 6.0)),
             (traits.RPTraitNWUniform(), nodes),
             (traits.RPTraitNWHarmonic(2),
-             np.concatenate((0.3 * nodes, np.full(11, 40.0))))))
+             np.concatenate((0.3 * nodes, np.full(11, 40.0)))),
+            edge=EDGE))
     gmodel = driver.native_class('GModel', DTYPE)
     image = memory.to_device(np.zeros((48, 48), DTYPE))
     gmodel.smdisk_evaluate(
@@ -912,8 +923,8 @@ def thick_disk(driver, memory):
     def scalar(value):
         return memory.to_device(np.array([value], DTYPE))
 
-    def trait_set(trait, params):
-        return _trait_set(driver, memory, (trait, params))
+    def trait_set(trait, params, edge=None):
+        return _trait_set(driver, memory, (trait, params), edge=edge)
 
     arctan = traits.VPTraitArctan('tan')
     return driver.native_class('Disk', DTYPE)(
@@ -921,7 +932,7 @@ def thick_disk(driver, memory):
         rnodes=memory.to_device(np.linspace(0, 20, 11, dtype=DTYPE)),
         vsys=scalar(0), xpos=scalar(0), ypos=scalar(0),
         posa=scalar(0), incl=scalar(0),
-        rpt=trait_set(traits.RPTraitExponential(), (1, 5)),
+        rpt=trait_set(traits.RPTraitExponential(), (1, 5), EDGE),
         rht=trait_set(traits.RHTraitSech2(zmax=100), (1.5,)),
         vpt=trait_set(arctan, (3, 200)),
         vpt_directions=_directions(memory, arctan),

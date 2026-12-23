@@ -200,7 +200,8 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
     in their plane, and the thick ones (ThickDisk), whose density has a
     height. Its rings are given by their radii (rnodes), where its
     node-wise parameters are given; beyond its last ring, its density
-    goes on as an exponential of the density and its slope there
+    fades out exponentially: by the slope of its profile, or within
+    about half its last ring for node-wise or flat density
     (see traits.RPTrait.tail_scale), and its other node-wise parameters
     keep their values there.
     """
@@ -470,8 +471,9 @@ class ThinDisk(Disk, abc.ABC):
         (in configurations {max, sep} or {max, len}; see Nodes), which
         its configuration keeps. They say where its node-wise parameters
         are given, not where it ends: beyond its last radius, its
-        density goes on as an exponential of the density and its slope
-        there (see traits.RPTrait.tail_scale), and its other node-wise
+        density fades out exponentially, by the slope of its profile, or
+        within about half its last ring for node-wise or flat density
+        (see traits.RPTrait.tail_scale), and its other node-wise
         parameters keep their values there.
     rstep : float, optional
         The width of the rings it is evaluated on, at most half the
@@ -589,8 +591,9 @@ class ThickDisk(Disk, abc.ABC):
         (in configurations {max, sep} or {max, len}; see Nodes), which
         its configuration keeps. They say where its node-wise parameters
         are given, not where it ends: beyond its last radius, its
-        density goes on as an exponential of the density and its slope
-        there (see traits.RPTrait.tail_scale), and its other node-wise
+        density fades out exponentially, by the slope of its profile, or
+        within about half its last ring for node-wise or flat density
+        (see traits.RPTrait.tail_scale), and its other node-wise
         parameters keep their values there.
     rstep : float, optional
         The width of the rings it is evaluated on, at most half the

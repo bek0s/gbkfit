@@ -181,6 +181,31 @@ def test_rings_cover_the_radii_up_to_the_last_node(
     assert flux == pytest.approx(expected, rel=0.01)
 
 
+def test_a_flat_disk_fades_out_within_half_its_last_ring(driver):
+    # Beyond its last node rl = 10, a disk of flat node-wise light fades
+    # out by exp(-(r - rl) / e), e half its last ring (1): its tail
+    # holds 2 pi e (rl + e), about the light of that half ring (it held
+    # 4 times the light within rl). Its light moves without a jump as
+    # the inclination moves its edge across the pixels (a fit sees no
+    # step)
+    from modelutils import group_plan
+    case = image_case(
+        driver,
+        dict(type='pixel_brightness', size=[80, 80], step=[0.5, 0.5]),
+        rnodes=[0, 2, 4, 6, 8, 10], rptraits=dict(type='nw_uniform'))
+    plan = group_plan([case])
+
+    def image(incl):
+        params = dict(xpos=0, ypos=0, posa=0, incl=incl, rpt_a=[1.0] * 6)
+        return plan.model_h(params)[0]['brightness'].data
+    flux = image(0).sum() * 0.5 ** 2
+    assert flux == pytest.approx(np.pi * (10 ** 2 + 2 * 11), rel=3e-3)
+    # The edge on the minor axis, rl cos(incl), from 8.09 to 7.55
+    images = np.array([image(incl) for incl in np.arange(36, 41, 0.02)])
+    steps = np.abs(np.diff(images, axis=0))
+    assert steps.max() < 0.01 * images.max()
+
+
 @pytest.mark.parametrize('incl', [90, 120])
 def test_thin_disk_seen_from_below(driver, evaluate_cases, incl):
     # A thin disk is seen from below at inclinations above 90 degrees:
@@ -330,8 +355,8 @@ def test_rings_that_overlap_on_the_sky_add_their_light(
     # makes its rings overlap on the sky: a line of sight crosses
     # several, and each adds its light, so that the disk keeps the flux
     # of its rings, 2 pi h^2 of an exponential disk (with the innermost
-    # ring alone, the thin disk lost 2.5% of it, the thick one 0.5%). The
-    # light of a thin disk is unbounded where its rings fold (at the
+    # ring alone, the thin disk lost 2.5% of it, the thick one 0.5%).
+    # The light of a thin disk is unbounded where its rings fold (at the
     # edges of an overlap), which its pixels take at their centres.
     rnodes = [float(r) for r in range(0, 62, 2)]
     ramp = np.clip((np.array(rnodes) - 4) / 16, 0, 1)
