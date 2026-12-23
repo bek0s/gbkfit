@@ -142,7 +142,7 @@ class Solve(TypedSerializable, abc.ABC):
         the weight of the value in the chi-square), under their prior
         times exp(-f x^2 / 2) of a floor f of A: a value whose A is far
         below the floor goes to 0, and one whose A is far above does not
-        feel it (e.g. for a model too faint to be precise; see
+        feel it (e.g. for a model that is only rounding; see
         ScaleBlock.solve).
 
         Parameters

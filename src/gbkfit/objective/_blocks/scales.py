@@ -101,22 +101,28 @@ class ScaleBlock(Block):
         observation (see Comparison.scale_sums), of its model at scale
         1, and return them.
 
-        The values have a floor of A (see Solve.solve): epsilon times
-        the largest A, epsilon the rounding error of the FFTs of the
-        observation. An element whose model (a spectrum, row or item)
-        is fainter than about sqrt(epsilon) of the brightest (1.5e-8
-        for float64 FFTs) goes to 0; brighter ones do not feel it.
+        The values have a floor of A (see Solve.solve): epsilon / x^2,
+        epsilon the rounding error of the FFTs of the observation
+        (2.2e-16 for float64 FFTs, 1.2e-7 for float32 ones) and
+        x = sum B / sum A the typical value (the one value of all the
+        elements together). An element goes to 0 where its model times
+        x would add less than epsilon to the chi-square (x^2 A below
+        epsilon): light that the data cannot see. Elsewhere the values
+        do not feel the floor.
 
         Why: the FFTs round every value of the model by about epsilon
         of the brightest. Far from a small galaxy the model is only
         that rounding: a random pattern, new with every change of the
         parameters. A free value (a flat prior) would multiply it up
-        to the noise of the data (by 1e15 or more), and the chi-square
+        to the noise of the data (by 1e15 or more), and its residuals
         would jump at every step of finite differences: a fit by them
-        would stall. sqrt(epsilon) is where the default step for that
-        precision (see relative_step) changes a model by as much as
-        the rounding does: the slopes of fainter models are only
-        noise.
+        would stall. With the floor, a value of noise alone stays below
+        x / (2 sqrt(epsilon)) (B about sqrt(A); see SolveGauss), where
+        the rounding, at the default step (sqrt(epsilon); see
+        relative_step), moves its residuals by no more than the model
+        moves the brightest ones. A stronger floor would cut real
+        light (e.g. epsilon times the largest A: of models fainter
+        than sqrt(epsilon) of the brightest, 3.5e-4 at float32 FFTs).
         """
         total_a = total_b = 0.0
         axis = self._scale.axis
@@ -129,7 +135,11 @@ class ScaleBlock(Block):
         a, b = np.ravel(total_a), np.ravel(total_b)
         if self._indices is not None:
             a, b = a[self._indices], b[self._indices]
-        return self._solve.solve(a, b, self._epsilon * float(np.max(a)))
+        # The floor (see above), none without a model or data under it
+        sum_b = float(np.sum(b))
+        floor = (self._epsilon * (float(np.sum(a)) / sum_b) ** 2
+                 if sum_b else 0.0)
+        return self._solve.solve(a, b, floor)
 
     def place(self, values: np.ndarray, scales: np.ndarray) -> None:
         """

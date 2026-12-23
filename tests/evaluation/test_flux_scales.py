@@ -208,25 +208,27 @@ def test_solved_scales_take_the_brightness_of_each_spectrum(driver):
         spectra * found, rtol=1e-6, atol=1e-9 * spectra.max())
 
 
-def test_solved_scales_leave_out_the_round_off_of_the_model(driver):
+@pytest.mark.parametrize('dtype', ['float64', 'float32'])
+def test_solved_scales_leave_out_the_round_off_of_the_model(driver, dtype):
     # A small disk in a large cube, seen through a PSF: far from it, the
     # FFT of the convolution leaves its model at the rounding of the
     # brightest spectrum, which solved scales of a flat prior would fit
     # to the data, by values that jump with any change of the
-    # parameters. A floor of their sums A, epsilon of the FFT times the
-    # largest, takes those of models fainter than sqrt(epsilon) times
-    # the brightest to 0: the chi-square is smooth at steps of finite
-    # differences (of a float64 model here, the smallest)
+    # parameters. A floor of their sums A, epsilon of the FFTs over x^2
+    # of the typical value x = sum B / sum A, holds those down but
+    # leaves the faint light of the disk (which a floor of epsilon times
+    # the largest A would cut)
     shape = (SIZE[2], 40, 40)
     options = dict(observation=dict(
-        dtype='float64', instrument=Instrument(psf=PSFGauss(1.5))),
-        rpt_s=0.5)
+        dtype=dtype, fft_dtype=dtype,
+        instrument=Instrument(psf=PSFGauss(1.5))), rpt_s=0.5)
     obj, params = objective(
         driver, np.zeros(shape), 1.0, scale=1, **options)
-    spectra = obj.group_plan().model_h(params.evaluate())[0]['spectra'].data
-    epsilon = np.finfo(obj.group().observations()[0].fft_dtype()).eps
+    spectra = obj.group_plan().model_h(params.evaluate())[0]['spectra'] \
+        .data.astype(float)
+    epsilon = np.finfo(dtype).eps
     peak = spectra.max(axis=0)
-    assert np.sum(peak < 1e-3 * np.sqrt(epsilon) * peak.max()) > 100
+    assert np.sum(peak < 10 * epsilon * peak.max()) > 100
     rng = np.random.default_rng(5)
     error = 0.01 * spectra.max()
     data = spectra + rng.normal(0, error, shape)
@@ -234,14 +236,26 @@ def test_solved_scales_leave_out_the_round_off_of_the_model(driver):
     obj, params = objective(driver, data, error, scale=flat, **options)
     a = (spectra ** 2).sum(axis=0) / error ** 2
     b = (spectra * data).sum(axis=0) / error ** 2
+    typical = b.sum() / a.sum()
+    b = np.maximum(b, 0)
+    values = np.reshape(
+        list(obj.evaluate(params.evaluate()).solved.values()), shape[1:])
     np.testing.assert_allclose(
-        np.reshape(list(obj.evaluate(params.evaluate()).solved.values()),
-                   shape[1:]),
-        np.maximum(b, 0) / (a + epsilon * a.max()), rtol=1e-6)
-    step = np.sqrt(np.finfo(np.float64).eps)
+        values, b / (a + epsilon / typical ** 2),
+        rtol=dict(float64=1e-6, float32=1e-4)[dtype])
+    # The light of models that would add over 1000 epsilon to the
+    # chi-square at the typical value: its values do not feel the
+    # floor, even where that would be below epsilon times the largest A
+    real = typical ** 2 * a > 1e3 * epsilon
+    assert np.sum(real & (a < epsilon * a.max())) > 20
+    np.testing.assert_allclose(values[real], b[real] / a[real], rtol=2e-3)
+    # At the default step of finite differences of the precision, the
+    # rounding moves the chi-square by a few hundred sqrt(epsilon) at
+    # most (without the floor, by tens)
+    step = np.sqrt(epsilon)
     chi2 = [
         obj.chi2(params.evaluate() | dict(xpos=k * step)) for k in range(8)]
-    assert np.abs(np.diff(chi2, 2)).max() < 1e-6
+    assert np.abs(np.diff(chi2, 2)).max() < 1e3 * step
 
 
 def test_the_aicp_counts_the_data_and_the_solved_scales(driver):
