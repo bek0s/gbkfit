@@ -23,12 +23,6 @@
 
 namespace gbkfit::cuda::kernels {
 
-template<typename T> inline constexpr void
-atomic_add(T* addr, T val)
-{
-    atomicAdd(addr, val);
-}
-
 // A plain add, for outputs that one thread writes to
 template<typename T> inline constexpr void
 add(T* addr, T val)
@@ -37,8 +31,8 @@ add(T* addr, T val)
 }
 
 // An atomic add of a word (unsigned long long) that returns its old
-// value (see fixed_add). (A template, as atomic_add: a device function
-// that host code can name.)
+// value (see fixed_add). (A template: a device function that host code
+// can name.)
 template<typename W> inline constexpr W
 atomic_add_word(W* addr, W val)
 {

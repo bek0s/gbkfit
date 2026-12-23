@@ -1,8 +1,10 @@
 """
-Tests that the components of depth give the same bits on every
-evaluation, on every driver: fits take finite differences of the model,
-which would amplify the rounding of sums added up in a different order
-(for the disks of clouds, see test_mcdisk_gives_the_same_bits_every_time).
+Tests that the components of depth, smooth or of clouds, give the same
+bits on every evaluation, on every driver: fits take finite differences
+of the model, which would amplify the rounding of sums added up in a
+different order (see also test_mcdisk_gives_the_same_bits_every_time,
+of the maps of the clouds, and
+test_the_fields_of_clouds_are_the_same_bits_every_time).
 """
 
 import numpy as np
@@ -13,9 +15,9 @@ KINEMATICS = dict(
     vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
 
-# The components (each with its parameters), many voxels of each spaxel
-# of which add to the spaxel: a disk, a warped disk, whose rings cross,
-# a cone and a spheroid
+# The components (each with its parameters), many voxels or clouds of
+# each spaxel of which add to the spaxel: a disk, a warped disk, whose
+# rings cross, a cone, a spheroid, and disks of clouds of each kind
 NNODES = 12
 DISK = dict(
     type='line_thick_disk', loose=False, tilted=False,
@@ -38,13 +40,26 @@ COMPONENTS = dict(
                    shape=dict(type='flattened'), **KINEMATICS),
               dict(ie=1, re=4, n=1.5, q=0.6, vpt_vt=150, dpt_a=20)),
 )
+CLOUDS = dict(type='fixed_count', nclouds=50_000)
+RANDOM_CLOUDS = CLOUDS | dict(sampling='random', deposit='nearest')
+FLUX_CLOUDS = dict(type='fixed_flux', cflux=0.002)
+COMPONENTS |= dict(
+    clouds=(DISK | dict(clouds=CLOUDS), DISK_PROPERTIES),
+    random_clouds=(DISK | dict(clouds=RANDOM_CLOUDS), DISK_PROPERTIES),
+    flux_clouds=(DISK | dict(clouds=FLUX_CLOUDS), DISK_PROPERTIES),
+    warped_clouds=(
+        COMPONENTS['warped_disk'][0] | dict(clouds=CLOUDS),
+        COMPONENTS['warped_disk'][1]))
 GEOMETRY = dict(vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60)
 
-# A disk of dust, which dims the light behind it
+# A disk of dust, smooth or of clouds, which dims the light behind it
 DUST = dict(
     type='dust_thick_disk', name='dust', loose=False, tilted=False,
     rnodes=list(range(NNODES)), rptraits=dict(type='exponential'),
     rhtraits=dict(type='sech2', zmax=4))
+DUSTS = dict(
+    smooth=DUST,
+    clouds=DUST | dict(clouds=dict(type='fixed_count', nclouds=20_000)))
 DUST_PROPERTIES = dict(
     dust_xpos=0, dust_ypos=0, dust_posa=30, dust_incl=60, dust_rpt_a=0.2,
     dust_rpt_s=4, dust_rht_s=1)
@@ -57,12 +72,13 @@ OBSERVATIONS = [
 
 
 @pytest.mark.parametrize('dtype', ['float32', 'float64'])
-@pytest.mark.parametrize('dust', [False, True])
+@pytest.mark.parametrize('dust', [None, *DUSTS])
 @pytest.mark.parametrize('kind', COMPONENTS)
 def test_components_of_depth_give_the_same_bits_every_time(
         driver, evaluate_cases, kind, dust, dtype):
     component, properties = COMPONENTS[kind]
-    components = [component | dict(name='light')] + ([DUST] if dust else [])
+    components = [component | dict(name='light')] + (
+        [DUSTS[dust]] if dust else [])
     properties = {
         f'light_{name}': value
         for name, value in (GEOMETRY | properties).items()}

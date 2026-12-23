@@ -18,13 +18,6 @@
 
 namespace gbkfit::host::kernels {
 
-template<typename T> inline void
-atomic_add(T* addr, T val)
-{
-    #pragma omp atomic update
-    addr[0] += val;
-}
-
 // An atomic add of a word that returns its old value (see fixed_add)
 inline unsigned long long
 atomic_add_word(unsigned long long* addr, unsigned long long val)

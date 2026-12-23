@@ -1927,10 +1927,10 @@ gmodel_smdisk_evaluate_ring(
 // outside the grid, though its light still reaches the image or spectral
 // cube), dimmed by the opacity in front of the crossing. The light of each
 // ring of the voxel goes to the pixel and the spectrum of its spaxel,
-// which the other voxels of the spaxel add to too: in parallel, by atomic
-// adds, or kept to add up in order (see LightAdd). Only this voxel writes
-// to its other outputs. Out is what it writes (see Output), FullKinematics
-// whether it has the rarer terms of the kinematics (see
+// which the other voxels of the spaxel add to too: one thread adds them in
+// turn, or a warp keeps them to add up in order (see LightAdd). Only this
+// voxel writes to its other outputs. Out is what it writes (see Output),
+// FullKinematics whether it has the rarer terms of the kinematics (see
 // gmodel_disk_full_kinematics), and RingSearch whether it searches the
 // rings of a loose or tilted disk (see gmodel_disk_ring_search).
 template<Output Out, bool FullKinematics, bool RingSearch, typename T>
@@ -2049,8 +2049,8 @@ gmodel_smdisk_evaluate_spaxel(
 // = R cos(wall) - |z| sin(wall) (R the distance from the axis; on a disk,
 // wall = 90 degrees, |d| = |z|). light takes the light of the voxel for
 // the pixel and the spectrum of its spaxel (see LightAdd), which the
-// other voxels of the spaxel add to too: in parallel, it must add
-// atomically, or keep it to add up in order. Only this voxel writes to its
+// other voxels of the spaxel add to too: one thread adds them in turn, or
+// a warp keeps them to add up in order. Only this voxel writes to its
 // other outputs. Out is what it writes (see Output; its line opacity, if
 // a.opt has traits, of its shells, as its density traits).
 template<Output Out, typename T, typename LightT>
@@ -2529,8 +2529,8 @@ gmodel_spheroid_light_write(
 // centre, the mean velocity and the dispersion of the velocities of the
 // points of their mean density). light takes the light of the voxel for
 // the pixel and the spectrum of its spaxel (see LightAdd), which the
-// other voxels of the spaxel add to too: in parallel, it must add
-// atomically, or keep it to add up in order. Only this voxel writes to its
+// other voxels of the spaxel add to too: one thread adds them in turn, or
+// a warp keeps them to add up in order. Only this voxel writes to its
 // other outputs. Out is what it writes (see Output; its line opacity, if
 // a.opt has traits, of the spherical radius and the azimuth, on spheres,
 // as its dispersion traits; at the centre of the voxel).
