@@ -268,18 +268,36 @@ class OrbitIntegrator:
         ) -> DeviceArray:
             return driver.mem_copy_h2d(np.ascontiguousarray(array, dtype))
 
+        def words(size: int, two: bool) -> DeviceArray:
+            array = driver.mem_alloc_d((size, 2 if two else 1), np.uint64)
+            driver.mem_fill(array, 0)
+            return array
+
+        # The spectra and the moments of the cells add up in fixed point
+        # (see the native OrbitArgs): in words, two for float64 and for
+        # the moments (weighted by velocities), else one, and a flag of a
+        # term out of range
+        self._sums_bad = None
+        if (cells is not None and cell_moments) or nchannels is not None:
+            self._sums_bad = driver.mem_alloc_d((1,), np.int32)
+            driver.mem_fill(self._sums_bad, 0)
+
         self._cell_shape = cells
         self._cells = None
         self._cell_moments = None
+        self._cell_moments_sums = None
         if cells is not None:
             self._cells = driver.mem_alloc_d((recorded, *cells), dtype)
             if cell_moments:
                 self._cell_moments = driver.mem_alloc_d((*cells, 9), dtype)
+                self._cell_moments_sums = words(
+                    cells[0] * cells[1] * 9, two=True)
 
         self._sky = None
         self._grids = ()
         self._moments = None
         self._spectra = None
+        self._spectra_sums = None
         if sky:
             shares = [scipy.sparse.csr_array(grid.shares) for grid in sky]
             if any(s.shape[0] != grid.shape[0] * grid.shape[1]
@@ -309,6 +327,8 @@ class OrbitIntegrator:
             if nchannels is not None:
                 self._spectra = driver.mem_alloc_d(
                     (nchannels, ntargets), dtype)
+                self._spectra_sums = words(
+                    nchannels * ntargets, two=self._dtype == np.float64)
 
         # The potential, the starts and the turns of the last
         # integration, on the host, see _velocity_scale
@@ -423,6 +443,7 @@ class OrbitIntegrator:
                 target_v=device(series[0]), target_s=device(series[1]))
         if light is not None:
             sky |= dict(light=device(light))
+        light_total = 0.0 if light is None else float(np.abs(light).sum())
         for added in (self._spectra, self._cell_moments):
             if added is not None:
                 driver.mem_fill(added, 0)
@@ -437,9 +458,13 @@ class OrbitIntegrator:
             **self._options, posa=geometry[0], incl=geometry[1],
             cell_r=cell_r, cell_b=cell_b, cells=self._cells,
             **sky, order=self._order or 0, moments=self._moments,
+            light_total=light_total,
             channel_scale=0 if channels is None else channels[0],
             channel_offset=0 if channels is None else channels[1],
             spectra=self._spectra, cell_moments=self._cell_moments,
+            spectra_sums=self._spectra_sums,
+            cell_moments_sums=self._cell_moments_sums,
+            sums_bad=self._sums_bad,
             steps=self._steps, energies=self._energies,
             samples=self._samples)
 

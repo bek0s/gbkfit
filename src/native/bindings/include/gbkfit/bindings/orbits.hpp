@@ -3,6 +3,7 @@
 #include <limits>
 
 #include "gbkfit/bindings/arrays.hpp"
+#include "gbkfit/bindings/fixedsums.hpp"
 #include "gbkfit/bindings/gil.hpp"
 #include "gbkfit/orbits/orbit.hpp"
 
@@ -25,6 +26,8 @@ struct Orbits
     using Out2 = Array<Device, T, nb::ndim<2>>;
     using Out3 = Array<Device, T, nb::ndim<3>>;
     using Steps = Array<Device, int, nb::ndim<1>>;
+    using Words = Array<Device, unsigned long long, nb::ndim<2>>;
+    using Flag = Array<Device, int, nb::ndim<1>>;
 
     // The potential of a table of shape (nr, nb, 4) and range (see
     // gbkfit::PotentialArgs)
@@ -71,15 +74,20 @@ struct Orbits
     // values of the map of each, a row per grid), their moments in the
     // series of the targets (target_v and target_s) into moments (of
     // shape (norbits, ntargets, order + 2)), and the spectrum of their
-    // light (light) on the channels of the map of their velocities
-    // (channel_scale and channel_offset) into spectra (of shape
-    // (nchannels, ntargets), added to); the moments of their light in the
-    // cells into cell_moments (of shape (ncell_r, ncell_b, 9), added to;
-    // with the cells); and their steps and energies (a row per orbit, at
-    // its start and its end). The cells, the sky, the moments, the
-    // spectra, the cell moments and the steps and energies are optional
-    // (None). Their samples are kept in samples (of shape (nchunk,
-    // nsamples, 6)), nchunk orbits at a time.
+    // light (light; light_total the sum of its absolute values) on the
+    // channels of the map of their velocities (channel_scale and
+    // channel_offset) into spectra (of shape (nchannels, ntargets), added
+    // to); the moments of their light in the cells into cell_moments (of
+    // shape (ncell_r, ncell_b, 9), added to; with the cells); and their
+    // steps and energies (a row per orbit, at its start and its end). The
+    // cells, the sky, the moments, the spectra, the cell moments and the
+    // steps and energies are optional (None). The orbits add the spectra
+    // and the cell moments up in fixed point (see OrbitArgs), in the
+    // words of spectra_sums and cell_moments_sums (a row per value, of
+    // two words for float64 and for the cell moments, else one; zero, as
+    // they are left), with their flag sums_bad (zero too). Their samples
+    // are kept in samples (of shape (nchunk, nsamples, 6)), nchunk orbits
+    // at a time.
     static void
     integrate(
             Table table, Range range,
@@ -91,8 +99,10 @@ struct Orbits
             Offsets grid_cells, Offsets offsets, Counts targets,
             Values shares,
             Values target_v, Values target_s, int order, Out3 moments,
-            Values light, T channel_scale, T channel_offset, Out2 spectra,
-            Out3 cell_moments, Steps steps, Out2 energies, Out3 samples)
+            Values light, double light_total, T channel_scale,
+            T channel_offset, Out2 spectra, Out3 cell_moments,
+            Words spectra_sums, Words cell_moments_sums, Flag sums_bad,
+            Steps steps, Out2 energies, Out3 samples)
     {
         const typename Kernels::DeviceScope scope(starts.device_id());
         OrbitArgs<T> a;
@@ -181,12 +191,22 @@ struct Orbits
         require(light.is_valid()
                 == (spectra.is_valid() || cell_moments.is_valid()),
                 "light goes with spectra or cell moments");
+        require(spectra_sums.is_valid() == spectra.is_valid()
+                && cell_moments_sums.is_valid() == cell_moments.is_valid()
+                && sums_bad.is_valid() == light.is_valid(),
+                "spectra_sums, cell_moments_sums and sums_bad go with "
+                "spectra and cell moments");
         if (light.is_valid())
         {
             require(light.shape(0) == norbits,
                     "light needs one value per orbit");
             a.light = light.data();
+            a.sums_bad = sums_bad.data();
         }
+        // (the unit of each sum comes from a bound of its terms, see
+        // fixed_plane: each orbit adds its light once to the cells, and
+        // once to the targets of each grid of the sky; the cell moments
+        // are weighted by velocities, see fixed_add_weighted)
         if (cell_moments.is_valid())
         {
             require(cells.is_valid()
@@ -196,6 +216,10 @@ struct Orbits
                     "cell_moments go with the cells, of the shape "
                     "(ncell_r, ncell_b, 9)");
             a.cell_moments = cell_moments.data();
+            a.cell_moments_sums = fixed_plane_of<T>(
+                    "cell_moments_sums", cell_moments_sums,
+                    1LL * a.ncell_r * a.ncell_b * ORBITS_CELL_MOMENTS, true,
+                    light_total * FIXED_FACTOR_MAX, sums_bad);
         }
         if (spectra.is_valid())
         {
@@ -207,6 +231,10 @@ struct Orbits
             a.channel_scale = channel_scale;
             a.channel_offset = channel_offset;
             a.spectra = spectra.data();
+            a.spectra_sums = fixed_plane_of<T>(
+                    "spectra_sums", spectra_sums,
+                    1LL * a.nchannels * a.ntargets, sizeof(T) == 8,
+                    light_total * a.nsky, sums_bad);
         }
 
         require(!steps.is_valid() || steps.shape(0) == starts.shape(0),
@@ -274,10 +302,14 @@ struct Orbits
                         nb::arg("order"),
                         nb::arg("moments").noconvert().none(),
                         nb::arg("light").noconvert().none(),
+                        nb::arg("light_total"),
                         nb::arg("channel_scale"),
                         nb::arg("channel_offset"),
                         nb::arg("spectra").noconvert().none(),
                         nb::arg("cell_moments").noconvert().none(),
+                        nb::arg("spectra_sums").noconvert().none(),
+                        nb::arg("cell_moments_sums").noconvert().none(),
+                        nb::arg("sums_bad").noconvert().none(),
                         nb::arg("steps").noconvert().none(),
                         nb::arg("energies").noconvert().none(),
                         nb::arg("samples").noconvert());

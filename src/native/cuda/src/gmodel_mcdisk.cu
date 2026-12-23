@@ -20,8 +20,8 @@ GModelWrapper<T>::gmodel_mcdisk_evaluate(
     // moments of its clouds (see CloudSums)
     gbkfit::gmodel_mcdisk_outputs(
             mc.sums, g, [](const FixedPlane<T>& p, T* out) {
-                launch("gmodel_mcdisk_merge", p.size,
-                        kernels::gmodel_mcdisk_merge<T>, p, out);
+                launch("fixed_merge", p.size, kernels::fixed_merge<T>,
+                        p, out);
             });
     if (f.fields) {
         const long long n = 1LL * g.spat_size[0] * g.spat_size[1]

@@ -21,6 +21,7 @@
 #include <gbkfit/gmodel/transfer.hpp>
 
 #include "gbkfit/bindings/arrays.hpp"
+#include "gbkfit/bindings/fixedsums.hpp"
 #include "gbkfit/bindings/gil.hpp"
 
 namespace gbkfit::bindings {
@@ -403,17 +404,12 @@ struct GModel
                 double bound, bool weighted) {
             if (!output)
                 return FixedPlane<T>();
-            const bool two = weighted || sizeof(T) == 8;
             const auto it = sums.find(name);
-            require(it != sums.end()
-                    && it->second.shape(0) == size_t(size)
-                    && it->second.shape(1) == (two ? 2u : 1u),
-                    "the sums of the clouds need " + name + ": "
-                    + std::to_string(size) + " rows of "
-                    + (two ? "two words" : "a word"));
+            require(it != sums.end(), "the sums of the clouds need " + name);
             ++used;
-            return fixed_plane<T>(
-                    it->second.data(), size, two, bound, bad.data());
+            return fixed_plane_of<T>(
+                    "sums['" + name + "']", it->second, size,
+                    weighted || sizeof(T) == 8, bound, bad);
         };
         CloudSums<T> s;
         s.image = plane(

@@ -1352,7 +1352,7 @@ gmodel_mcdisk_write_voxel(
 // see MCDiskArgs::linear), though: on a GPU, the nearest cell runs 1.4 %
 // slower with the code of both. The cloud adds to the sums of mc (see
 // CloudSums) by AtomicAddWordT (see fixed_add), which the kernel then
-// adds to the outputs (see gmodel_mcdisk_merge).
+// adds to the outputs (see fixed_merge).
 template<auto AtomicAddWordT, bool Linear, typename T>
 constexpr void
 gmodel_mcdisk_evaluate_cloud(
@@ -1559,17 +1559,6 @@ gmodel_mcdisk_outputs(const CloudSums<T>& s, const GridArgs<T>& g, F fn)
         if (output)
             fn(plane, output);
     }
-}
-
-// Add the sum idx of a plane of a Monte Carlo disk (see CloudSums) to its
-// output, and set the sum back to 0 for the next evaluation. (Most sums
-// of a large cube are 0, off the disk: they take a read and no writes,
-// which makes the pass five times faster on a GPU.)
-template<typename T> constexpr void
-gmodel_mcdisk_merge(long long idx, const FixedPlane<T>& p, T* out)
-{
-    if (!fixed_is_zero(p, idx) || *p.bad)
-        out[idx] += fixed_take<T>(p, idx);
 }
 
 // Turn the moments of the clouds of a Monte Carlo disk in the voxel idx,

@@ -7,6 +7,8 @@
 #include <iostream>
 #include <type_traits>
 
+#include <gbkfit/utilities/fixedsums.hpp>
+
 // A kernel parameter that the kernel reads where it is, without a copy
 // to local memory: the disk kernels take the address of their arguments,
 // and a copy of DiskArgs and GridArgs costs each thread hundreds of bytes
@@ -41,6 +43,17 @@ template<typename W> inline constexpr W
 atomic_add_word(W* addr, W val)
 {
     return atomicAdd(addr, val);
+}
+
+template<typename T> __global__ void
+fixed_merge(FixedPlane<T> p, T* out)
+{
+    // Parallelization: per sum (see gbkfit::fixed_merge)
+    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= p.size)
+        return;
+
+    gbkfit::fixed_merge(p, tid, out);
 }
 
 // The voxel (x, y, z) of the thread of a kernel of one thread per voxel of

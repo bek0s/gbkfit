@@ -111,7 +111,7 @@ struct DiskTraitsArgs
 // one for its fields (their j, the moments of the clouds, the light times
 // the coefficient of each line, and the absolute light: see
 // gmodel_mcdisk_write_voxel). The kernel then adds each plane to its
-// output (see gmodel_mcdisk_merge), and turns that of the fields into
+// output (see fixed_merge), and turns that of the fields into
 // them (see gmodel_mcdisk_fields_moments). They share one flag (bad) of
 // a term out of range (see fixed_add), which turns them all to NaN.
 template<typename T>

@@ -42,6 +42,17 @@ add(T* addr, T val)
     addr[0] += val;
 }
 
+// Add the sums of a plane to out, and set them back to 0 (see
+// gbkfit::fixed_merge)
+template<typename T> void
+fixed_merge(const FixedPlane<T>& p, T* out)
+{
+    // Parallelization: per sum
+    #pragma omp parallel for
+    for (long long idx = 0; idx < p.size; ++idx)
+        gbkfit::fixed_merge(p, idx, out);
+}
+
 template<typename T> void
 math_complex_multiply_and_scale(
         std::complex<T>* arr1, const std::complex<T>* arr2, int n, T scale)
@@ -295,9 +306,7 @@ gmodel_mcdisk_evaluate(
     // moments of its clouds (see CloudSums). Parallelization: per sum
     gbkfit::gmodel_mcdisk_outputs(
             mc.sums, g, [](const FixedPlane<T>& p, T* out) {
-                #pragma omp parallel for
-                for (long long idx = 0; idx < p.size; ++idx)
-                    gbkfit::gmodel_mcdisk_merge(idx, p, out);
+                fixed_merge(p, out);
             });
     if (f.fields) {
         const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
@@ -591,7 +600,8 @@ orbits_potential(
 // time: each orbit integrated by one thread, its samples kept (see
 // gbkfit::orbits_trajectory), then recorded by one thread (see
 // gbkfit::orbits_record_orbit); their times differ, so they are handed
-// out one by one; they add to the spectra atomically
+// out one by one; they add to the sums of the spectra and of the moments
+// of the cells atomically, which then go to their outputs
 template<typename T> void
 orbits_integrate(const OrbitArgs<T>& a)
 {
@@ -607,10 +617,16 @@ orbits_integrate(const OrbitArgs<T>& a)
 
         #pragma omp parallel for schedule(dynamic)
         for (int k = first; k < last; ++k) {
-            gbkfit::orbits_record_orbit<atomic_add<T>>(
+            gbkfit::orbits_record_orbit<atomic_add_word>(
                     k, a, a.samples + 6LL * a.nsamples * (k - first));
         }
     }
+    if (a.spectra)
+        fixed_merge(a.spectra_sums, a.spectra);
+    if (a.cell_moments)
+        fixed_merge(a.cell_moments_sums, a.cell_moments);
+    if (a.sums_bad)
+        a.sums_bad[0] = 0;
 }
 
 } // namespace gbkfit::host::kernels

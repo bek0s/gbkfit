@@ -27,17 +27,6 @@ gmodel_mcdisk_evaluate(
 }
 
 template<typename T> __global__ void
-gmodel_mcdisk_merge(FixedPlane<T> p, T* out)
-{
-    // Parallelization: per sum
-    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= p.size)
-        return;
-
-    gbkfit::gmodel_mcdisk_merge(tid, p, out);
-}
-
-template<typename T> __global__ void
 gmodel_mcdisk_fields_moments(
         DiskArgs<T> a, GridArgs<T> g, FieldsArgs<T> f, FixedPlane<T> sums)
 {
