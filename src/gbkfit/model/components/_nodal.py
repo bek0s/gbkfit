@@ -273,7 +273,8 @@ def _trait_constants(
         traits_: Sequence[Trait],
         nnodes: int,
         nsubnodes: int,
-        tail: Sequence[float]
+        tail: Sequence[float],
+        edge: float | None = None
 ) -> tuple[list[int], list[float], list[int], list[int]]:
     """
     Return the uids, constant values and their counts, and the parameter
@@ -281,11 +282,15 @@ def _trait_constants(
     value for each subnode, because the node values are interpolated,
     and those of the sampling SAMPLING_TAIL also one for each of the
     radii of the tail, which follow the constants of their trait (their
-    number, then the radii).
+    number, then the radii). The constants of each trait start with the
+    given edge of the tails of the density polar traits, if given
+    (see TAIL_KIND).
     """
     uids, cvalues, ccounts, pcounts = [], [], [], []
     for trait in traits_:
         consts = list(trait.consts())
+        if edge is not None:
+            consts = [edge, *consts]
         nvalues = nsubnodes
         if trait.sampling() == SAMPLING_TAIL:
             consts += [len(tail), *tail]
@@ -350,6 +355,23 @@ def subring_radii(
 # enough)
 _TAIL_REACH = 10.0
 _TAIL_GROWTH = 1.2
+
+
+# The kind of the density polar traits, which go on beyond the last
+# node as their tails (see RPTrait.tail_scale): the kernels take the
+# constants of each with the edge of its component first
+# (see tail_edge)
+TAIL_KIND = 'rpt'
+
+
+def tail_edge(rnodes: Sequence[float]) -> float:
+    """
+    Return the edge of a component of the given nodes, the longest
+    scale of the tails of its density traits that do not fall by a
+    formula (see RPTrait.tail_scale): half the last interval of its
+    nodes, half its last ring, where the ring codes end it.
+    """
+    return (rnodes[-1] - rnodes[-2]) / 2
 
 
 def tail_end(subrnodes: Sequence[float]) -> float:
@@ -573,11 +595,13 @@ class NodalTraits:
         Return the uids, constant values and their counts, and the
         parameter value counts of the traits of one kind, as the native
         kernels take them: with each node-wise parameter at the
-        subnodes.
+        subnodes, and of the density polar traits, with the edge of
+        their tails first (see TAIL_KIND).
         """
+        edge = tail_edge(self._rnodes) if kind == TAIL_KIND else None
         return _trait_constants(
             self._traits[kind], len(self._rnodes), len(self._subrnodes),
-            self._tail)
+            self._tail, edge)
 
     def sizes(self) -> dict[str, int]:
         """

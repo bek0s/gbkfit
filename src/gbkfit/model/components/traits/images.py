@@ -216,7 +216,8 @@ class RPTraitMap(RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         # The kernel draws the cells by |a| and gives each cloud the
         # sign of the density of its cell
@@ -477,7 +478,8 @@ class RPTraitImage(RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         # As that of a map, of the cells m
         return np.sum(np.abs(params['m'])) * self._step ** 2

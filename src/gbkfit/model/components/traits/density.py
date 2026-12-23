@@ -73,17 +73,19 @@ def _with_tail(
         trait: RPTrait,
         params: dict[str, np.ndarray],
         subrnodes: np.ndarray,
+        edge: float,
         mean: np.ndarray
 ) -> np.ndarray:
     """
     Return the fluxes of the pools of the clouds of a trait within its
-    last subnode rl, with that of its tail beyond
-    (see RPTrait.cloud_flux and tail_scale) appended: of its azimuthal
-    mean at rl (signed, or of |B|; see cloud_flux), the integral of 2 pi
-    r mean exp(-(r - rl) / h) beyond rl, 2 pi mean h (rl + h).
+    last subnode rl, with that of its tail beyond, of the edge of its
+    component (see RPTrait.cloud_flux and tail_scale) appended: of its
+    azimuthal mean at rl (signed, or of |B|; see cloud_flux), the
+    integral of 2 pi r mean exp(-(r - rl) / h) beyond rl,
+    2 pi mean h (rl + h).
     """
     rl = float(subrnodes[-1])
-    h = trait.tail_scale(params, subrnodes)
+    h = trait.tail_scale(params, subrnodes, edge)
     return np.append(fluxes, 2 * np.pi * mean * h * (rl + h))
 
 
@@ -234,19 +236,20 @@ def _ptrait_integrate_mixture_moffat(
 
 
 def _ptrait_cloud_flux_nw_uniform(
-        trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray
+        trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+        edge: float
 ) -> np.ndarray:
     # |a| over each ring and the tail; the kernel gives each cloud the
     # sign of a
     a = np.asarray(params['a'], dtype=float)
     return _with_tail(
         2 * np.pi * _nodewise_moments(a, subrnodes), trait, params,
-        subrnodes, np.abs(a[-1]))
+        subrnodes, edge, np.abs(a[-1]))
 
 
 def harmonic_cloud_flux(
         trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
-        order: int
+        edge: float, order: int
 ) -> np.ndarray:
     # The integral of |a cos(m (t - p))| around a ring is 4 |a| for m >
     # 0, whatever p (the kernel gives each cloud the sign of the
@@ -255,7 +258,7 @@ def harmonic_cloud_flux(
     factor = 4 if order else 2 * np.pi
     return _with_tail(
         factor * _nodewise_moments(a, subrnodes), trait, params, subrnodes,
-        factor / (2 * np.pi) * np.abs(a[-1]))
+        edge, factor / (2 * np.pi) * np.abs(a[-1]))
 
 
 # The points of the Gauss-Legendre quadrature of the flux of the rings
@@ -267,13 +270,15 @@ _TAIL_NODES, _TAIL_WEIGHTS = np.polynomial.laguerre.laggauss(32)
 
 
 def _ptrait_integrate_nw_distortion(
-        trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray
+        trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+        edge: float
 ) -> np.ndarray:
     """
     Return the flux of each ring (see _rings) of a distortion and of its
-    tail: the integral of r |a| exp(-(t r)^2 / (2 s^2)) over the
-    azimuths t within half a turn of its centre and the radii of the
-    ring, sqrt(2 pi) |a| |s| erf(pi r / (sqrt(2) |s|)), of a and s
+    tail (of the edge of its component): the integral of
+    r |a| exp(-(t r)^2 / (2 s^2)) over the azimuths t within half a turn
+    of its centre and the radii of the ring,
+    sqrt(2 pi) |a| |s| erf(pi r / (sqrt(2) |s|)), of a and s
     linear between the subnodes, and beyond the last, of s there and a
     there times its tail (the kernel gives each cloud the sign of a).
     """
@@ -304,7 +309,7 @@ def _ptrait_integrate_nw_distortion(
                 integrand(r) @ _DISTORTION_WEIGHTS)
         return total
     rl = subrnodes[-1]
-    h = trait.tail_scale(params, subrnodes)
+    h = trait.tail_scale(params, subrnodes, edge)
     # Of x = h y beyond rl: h times the integral of exp(-y)
     # integrand(rl + h y)
     tail = h * _TAIL_WEIGHTS @ integrand(rl + h * _TAIL_NODES) \
@@ -317,8 +322,9 @@ class RPTraitUniform(UniformShape, RPTrait):
     """
     A uniform surface density, mainly for tests: its use is discouraged
     (a warning says so). It is a within the last node of its component,
-    and beyond, its tail of the scale of that radius (it is flat there,
-    see RPTrait.tail_scale). Its parameter: a, the density.
+    and beyond, its tail of the scale of the edge of its component (it
+    is flat there, see RPTrait.tail_scale). Its parameter: a, the
+    density.
 
     Parameters
     ----------
@@ -330,11 +336,12 @@ class RPTraitUniform(UniformShape, RPTrait):
         return True
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return _with_tail(
             _ptrait_integrate_uniform(params, subrnodes), self, params,
-            subrnodes, params['a'])
+            subrnodes, edge, params['a'])
 
 
 class RPTraitExponential(ExponentialShape, RPTrait):
@@ -352,13 +359,17 @@ class RPTraitExponential(ExponentialShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         a, s = params['a'], params['s']
         rl = subrnodes[-1]
         return _with_tail(
             _ring_flux(_cumulative_exponential, subrnodes, a, s), self, params,
-            subrnodes, a * np.exp(-rl / s))
+            subrnodes, edge, a * np.exp(-rl / s))
+
+    def _falls_by_formula(self) -> bool:
+        return True
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -382,13 +393,17 @@ class RPTraitGauss(GaussShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         a, s = params['a'], params['s']
         rl = subrnodes[-1]
         return _with_tail(
             _ring_flux(_cumulative_gauss, subrnodes, a, s), self, params,
-            subrnodes, a * np.exp(-rl * rl / (2 * s * s)))
+            subrnodes, edge, a * np.exp(-rl * rl / (2 * s * s)))
+
+    def _falls_by_formula(self) -> bool:
+        return True
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -415,13 +430,17 @@ class RPTraitGGauss(GGaussShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         a, s, b = params['a'], params['s'], params['b']
         rl = subrnodes[-1]
         return _with_tail(
             _ring_flux(_cumulative_ggauss, subrnodes, a, s, b), self, params,
-            subrnodes, a * np.exp(-(rl / s) ** b))
+            subrnodes, edge, a * np.exp(-(rl / s) ** b))
+
+    def _falls_by_formula(self) -> bool:
+        return True
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -447,13 +466,17 @@ class RPTraitLorentz(LorentzShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         a, s = params['a'], params['s']
         rl = subrnodes[-1]
         return _with_tail(
             _ring_flux(_cumulative_lorentz, subrnodes, a, s), self, params,
-            subrnodes, a * s * s / (rl * rl + s * s))
+            subrnodes, edge, a * s * s / (rl * rl + s * s))
+
+    def _falls_by_formula(self) -> bool:
+        return True
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -479,13 +502,17 @@ class RPTraitMoffat(MoffatShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         a, s, b = params['a'], params['s'], params['b']
         rl = subrnodes[-1]
         return _with_tail(
             _ring_flux(_cumulative_moffat, subrnodes, a, s, b), self, params,
-            subrnodes, a / (1 + (rl / s) ** 2) ** b)
+            subrnodes, edge, a / (1 + (rl / s) ** 2) ** b)
+
+    def _falls_by_formula(self) -> bool:
+        return True
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -510,13 +537,17 @@ class RPTraitSech2(Sech2Shape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         a, s = params['a'], params['s']
         rl = subrnodes[-1]
         return _with_tail(
             _ring_flux(_cumulative_sech2, subrnodes, a, s), self, params,
-            subrnodes, a / np.cosh(rl / s) ** 2)
+            subrnodes, edge, a / np.cosh(rl / s) ** 2)
+
+    def _falls_by_formula(self) -> bool:
+        return True
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -559,7 +590,8 @@ class RPTraitMixtureExponential(MixtureExponentialShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return _ptrait_integrate_mixture_exponential(params)
 
@@ -598,7 +630,8 @@ class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return _ptrait_integrate_mixture_gauss(params)
 
@@ -637,7 +670,8 @@ class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return _ptrait_integrate_mixture_ggauss(params)
 
@@ -681,7 +715,8 @@ class RPTraitMixtureMoffat(MixtureMoffatShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return _ptrait_integrate_mixture_moffat(params)
 
@@ -718,9 +753,11 @@ class RPTraitNWUniform(NWUniformShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
-        return _ptrait_cloud_flux_nw_uniform(self, params, subrnodes)
+        return _ptrait_cloud_flux_nw_uniform(
+            self, params, subrnodes, edge)
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -769,10 +806,11 @@ class RPTraitNWHarmonic(NWHarmonicShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
         return harmonic_cloud_flux(
-            self, params, subrnodes, self._option(Harmonic).order)
+            self, params, subrnodes, edge, self._option(Harmonic).order)
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
@@ -815,9 +853,11 @@ class RPTraitNWDistortion(NWDistortionShape, RPTrait):
         return False
 
     def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
     ) -> np.ndarray:
-        return _ptrait_integrate_nw_distortion(self, params, subrnodes)
+        return _ptrait_integrate_nw_distortion(
+            self, params, subrnodes, edge)
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray

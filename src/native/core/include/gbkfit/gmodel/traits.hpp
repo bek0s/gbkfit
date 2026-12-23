@@ -1606,13 +1606,23 @@ sp_trait_nw_azrange(
 // its last node rl (the nodes say where its node-wise parameters are
 // given): beyond it, its density polar traits (but the mixtures of blobs
 // and the maps, whole as they are) go on as their value there times the
-// exponential exp(-(r - rl) / h). Its scale h follows the log-slope g =
-// d ln|a| / dr of their amplitude a at rl: -1 / g where they fall (exact
-// for an exponential profile), at most rl, and rl where they do not (flat
-// or rising, which does not say where they end). The radial profiles are
-// taken at rl, and the node-wise traits at the radius, of their node-wise
-// values at rl (see nodewise; e.g. the phase of a harmonic). See
-// traits.RPTrait.tail_scale, which gives the same scales.
+// exponential exp(-(r - rl) / h), so that the light has no edge to jump
+// at. Its scale h follows the log-slope g = d ln|a| / dr of their
+// amplitude a at rl: -1 / g where they fall (exact for an exponential
+// profile), at most a longest scale, and that scale where they do not.
+// The longest scale of a radial profile that falls is rl (its formula
+// says how it goes on); of the others (the uniform profile, and the
+// node-wise traits, whose last node says where they end) it is the
+// edge e of their component, half its last ring (half the last interval
+// of its nodes, where a ring code ends: its tail holds about the light
+// of that half ring). The radial profiles are taken at rl, and the
+// node-wise traits at the radius, of their node-wise values at rl (see
+// nodewise; e.g. the phase of a harmonic). See traits.RPTrait.tail_scale,
+// which gives the same scales.
+//
+// The constants of every density polar trait of a component start with
+// its edge e; its own follow (see rp_trait, rp_trait_rnd and
+// rp_trait_tail_rnd, which take it off).
 
 // Whether a density polar trait has a tail
 constexpr bool
@@ -1623,11 +1633,14 @@ rp_trait_has_tail(int uid)
             && uid != RPT_UID_MAP;
 }
 
-// The scale of a tail of the log-slope g at the last node rl
+// The scale of the tail of a density polar trait of the log-slope g at
+// the last node rl of its component, of the edge e
 template<typename T> constexpr T
-tail_scale(T g, T rl)
+rp_trait_tail_scale(int uid, T g, T rl, T e)
 {
-    return g < 0 ? std::min(-1 / g, rl) : rl;
+    const bool formula = uid >= PT_UID_EXP && uid <= PT_UID_SECH2;
+    const T longest = formula ? rl : e;
+    return g < 0 ? std::min(-1 / g, longest) : longest;
 }
 
 // The log-slope at the last node of a node-wise amplitude (of the values
@@ -1677,15 +1690,15 @@ rp_trait_log_slope(
 }
 
 // The tail of a density polar trait at the radius r beyond the last node
-// rl: exp(-(r - rl) / h)
+// rl, of the edge e: exp(-(r - rl) / h)
 template<typename T> constexpr T
 rp_trait_tail(
         int uid, const T* consts, const T* params,
-        const T* rnodes, int nrnodes, T r)
+        const T* rnodes, int nrnodes, T r, T e)
 {
     const T rl = rnodes[nrnodes - 1];
     const T g = rp_trait_log_slope(uid, consts, params, rnodes, nrnodes);
-    return std::exp(-(r - rl) / tail_scale(g, rl));
+    return std::exp(-(r - rl) / rp_trait_tail_scale(uid, g, rl, e));
 }
 
 // The offset x >= 0 beyond the last node rl of a cloud of a tail of the
@@ -1718,17 +1731,21 @@ tail_offset_rnd(RNG<T>& rng, T rl, T h)
 // the radius r = rl + x drawn from r exp(-x / h) (see tail_offset_rnd),
 // at which it is drawn as in its rings (the azimuth and out_s, the sign
 // of the trait there, for the node-wise traits); that of a distortion,
-// whose azimuthal mean falls faster still, by rejection.
+// whose azimuthal mean falls faster still, by rejection. Its constants
+// start with the edge of its component.
 template<typename T> constexpr void
 rp_trait_tail_rnd(
         T& out_s, T& out_r, T& out_t, RNG<T>& rng,
         int uid, const T* consts, const T* params,
         const T* rnodes, int nrnodes)
 {
+    const T e = consts[0];
+    consts += 1;
     const int n = nrnodes - 1;
     const T rl = rnodes[n];
-    const T h = tail_scale(
-            rp_trait_log_slope(uid, consts, params, rnodes, nrnodes), rl);
+    const T h = rp_trait_tail_scale(
+            uid, rp_trait_log_slope(uid, consts, params, rnodes, nrnodes),
+            rl, e);
     auto radius = [&]() { return rl + tail_offset_rnd(rng, rl, h); };
     out_r = radius();
     out_t = 2 * PI<T> * rng();
@@ -1813,13 +1830,16 @@ op_trait(T& out,
 // component, in the ring rnidx; beyond the last node, with its tail (see
 // rp_trait_tail): of a radial profile, its value at the last node, and of
 // a node-wise trait, its value at the radius (of its node-wise values at
-// the last node), times the tail
+// the last node), times the tail. Its constants start with the edge of
+// its component.
 template<typename T> constexpr void
 rp_trait(T& out,
          int uid, const T* consts, const T* params,
          int rnidx, const T* rnodes, int nrnodes,
          T x, T y, T r, T theta)
 {
+    const T e = consts[0];
+    consts += 1;
     const T rl = rnodes[nrnodes - 1];
     if (!(r > rl) || !rp_trait_has_tail(uid)) {
         op_trait(out, uid, consts, params, rnidx, rnodes, nrnodes,
@@ -1829,15 +1849,19 @@ rp_trait(T& out,
     const bool profile = uid <= PT_UID_SECH2;
     op_trait(out, uid, consts, params, rnidx, rnodes, nrnodes,
              x, y, profile ? rl : r, theta);
-    out *= rp_trait_tail(uid, consts, params, rnodes, nrnodes, r);
+    out *= rp_trait_tail(uid, consts, params, rnodes, nrnodes, r, e);
 }
 
+// A cloud of a density polar trait in the ring ridx (around the subnode
+// ridx + 1), or within the last node, of a trait with an analytical
+// integral. Its constants start with the edge of its component.
 template<typename T> constexpr void
 rp_trait_rnd(
         T& out_s, T& out_r, T& out_t, RNG<T>& rng,
         int uid, const T* consts, const T* params,
         int ridx, const T* rnodes, int nrnodes)
 {
+    consts += 1;
     // Convert ring index to rnode index
     auto rnidx = ridx + 1;
 
