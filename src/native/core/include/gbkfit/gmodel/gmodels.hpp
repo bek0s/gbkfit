@@ -1751,10 +1751,10 @@ struct SmdiskFields
 // Evaluate the ring of the node rnidx of a smooth disk at the radius rn
 // that passes through the voxel (x, y, z) of a thick disk, or the line of
 // sight of the spaxel (x, y) of a thin one (z = 0), at (xn, yn, zn) of the
-// sky (see gmodel_smdisk_evaluate_spaxel); rnidx -1 for a disk that is not
-// loose or tilted, whose one ring there follows from its plane. It gives
-// its light to light (see LightAdd), writes its other outputs, and adds
-// its fields to fields (see SmdiskFields).
+// sky (see SmdiskVoxel); rnidx -1 for a disk that is not loose or tilted,
+// whose one ring there follows from its plane. It gives its light to
+// light (see LightAdd), writes its other outputs, and adds its fields to
+// fields (see SmdiskFields).
 template<Output Out, bool FullKinematics, typename T, typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_ring(
@@ -1917,67 +1917,99 @@ gmodel_smdisk_evaluate_ring(
     }
 }
 
-// Evaluate the voxel (x, y, z) of a thick smooth disk, or the spaxel (x, y)
-// of a thin one (z = 0): each ring that passes through it (see
-// gmodel_smdisk_evaluate_ring), the one there of a disk that is not loose
-// or tilted, and of one that is, those of ring_crossing (several where the
-// rings of a warp overlap on the sky). On a grid with a depth axis, the
-// light of a thin disk is in the voxel where its plane crosses the line of
-// sight of the spaxel (none if that is outside the grid, though its light
-// still reaches the image or spectral cube), dimmed by the opacity in front
-// of the crossing. light takes the light of each ring of the voxel for
-// the pixel and the spectrum of its spaxel (see LightAdd), which the
-// other voxels of the spaxel add to too: in parallel, it must add
-// atomically, or keep it to add up in order. Only this voxel writes to its
-// other outputs. Out is what it writes (see Output), FullKinematics
+// The evaluation of the voxel (x, y, z) of a thick smooth disk, or of the
+// spaxel (x, y) of a thin one (z = 0), one ring at a time: each ring that
+// passes through it (see gmodel_smdisk_evaluate_ring), the one there of a
+// disk that is not loose or tilted, and of one that is, those of
+// ring_crossing (several where the rings of a warp overlap on the sky).
+// On a grid with a depth axis, the light of a thin disk is in the voxel
+// where its plane crosses the line of sight of the spaxel (none if that is
+// outside the grid, though its light still reaches the image or spectral
+// cube), dimmed by the opacity in front of the crossing. The light of each
+// ring of the voxel goes to the pixel and the spectrum of its spaxel,
+// which the other voxels of the spaxel add to too: in parallel, by atomic
+// adds, or kept to add up in order (see LightAdd). Only this voxel writes
+// to its other outputs. Out is what it writes (see Output), FullKinematics
 // whether it has the rarer terms of the kinematics (see
 // gmodel_disk_full_kinematics), and RingSearch whether it searches the
 // rings of a loose or tilted disk (see gmodel_disk_ring_search).
-template<Output Out, bool FullKinematics, bool RingSearch, typename T,
-         typename LightT>
-constexpr void
-gmodel_smdisk_evaluate_spaxel(
-        int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
-        const FieldsArgs<T>& f, const LightT& light)
+template<Output Out, bool FullKinematics, bool RingSearch, typename T>
+struct SmdiskVoxel
 {
-    const bool is_thin = a.rht.uids == nullptr;
-
-    // image-to-world transform
-    T xn = g.spat_zero[0] + x * g.spat_step[0];
-    T yn = g.spat_zero[1] + y * g.spat_step[1];
-    const T zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
-    transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
-
+    const DiskArgs<T>& a;
+    const GridArgs<T>& g;
+    const FieldsArgs<T>& f;
+    int x, y, z;
+    // The voxel on the sky, the search of its rings (see RingCrossings,
+    // with RingSearch), and their fields (see SmdiskFields)
+    T xn, yn, zn;
+    RingCrossings<T> search;
     SmdiskFields<T> fields;
-    if constexpr (RingSearch)
+
+    constexpr
+    SmdiskVoxel(
+            int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
+            const FieldsArgs<T>& f)
+        : a(a), g(g), f(f), x(x), y(y), z(z)
     {
-        RingCrossings<T> search = ring_crossings_start(
-                xn, yn, zn, !is_thin, std::abs(g.spat_step[2]) / 2,
-                a.nrnodes, a.rnodes, a.xpos, a.ypos, a.ring_bounds);
-        int rnidx = 0;
-        T rn = 0;
-        while (ring_crossing(
-                search, rnidx, rn, xn, yn, zn, !is_thin, a.loose, a.tilted,
-                a.nrnodes, a.rnodes, a.xpos, a.ypos, a.posa_incl_sincos))
+        // image-to-world transform
+        xn = g.spat_zero[0] + x * g.spat_step[0];
+        yn = g.spat_zero[1] + y * g.spat_step[1];
+        zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
+        transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
+        if constexpr (RingSearch)
         {
-            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
-                    x, y, z, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
+            search = ring_crossings_start(
+                    xn, yn, zn, !thin(), std::abs(g.spat_step[2]) / 2,
+                    a.nrnodes, a.rnodes, a.xpos, a.ypos, a.ring_bounds);
         }
     }
-    else
+
+    constexpr bool
+    thin() const
     {
-        gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
-                x, y, z, xn, yn, zn, -1, T(0), a, g, f, fields, light);
+        return a.rht.uids == nullptr;
     }
 
-    // The fields of the layer of a thin disk, wherever its plane crosses
-    // the line of sight (even outside the grid), or of the voxel of a
-    // thick one: of its rings, one line (see SmdiskFields)
-    if (Out == Output::Fields && fields.n > 0)
+    // Evaluate the next ring of the voxel, if any, with light, which
+    // takes its light (see LightAdd); whether there may be more (the one
+    // ring of a disk that is not loose or tilted is the last)
+    template<typename LightT> constexpr bool
+    next(const LightT& light)
     {
+        if constexpr (RingSearch)
+        {
+            int rnidx = 0;
+            T rn = 0;
+            if (!ring_crossing(
+                    search, rnidx, rn, xn, yn, zn, !thin(), a.loose,
+                    a.tilted, a.nrnodes, a.rnodes, a.xpos, a.ypos,
+                    a.posa_incl_sincos))
+                return false;
+            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
+                    x, y, z, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
+            return true;
+        }
+        else
+        {
+            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
+                    x, y, z, xn, yn, zn, -1, T(0), a, g, f, fields, light);
+            return false;
+        }
+    }
+
+    // Write the fields of the voxel, once its rings are evaluated: of the
+    // layer of a thin disk, wherever its plane crosses the line of sight
+    // (even outside the grid), or of the voxel of a thick one; of its
+    // rings, one line (see SmdiskFields)
+    constexpr void
+    finish() const
+    {
+        if (!(Out == Output::Fields && fields.n > 0))
+            return;
         T vvalue = 0, dvalue = 0, pz = 0;
         fields.line(vvalue, dvalue, pz);
-        if (is_thin)
+        if (thin())
         {
             const long long nimage = 1LL * g.spat_size[0] * g.spat_size[1];
             const int idx = index_2d_to_1d(x, y, g.spat_size[0]);
@@ -1993,6 +2025,21 @@ gmodel_smdisk_evaluate_spaxel(
             gmodel_volume_fields_write(idx, fields.j, vvalue, dvalue, g, f);
         }
     }
+};
+
+// Evaluate the voxel (x, y, z) of a thick smooth disk, or the spaxel (x, y)
+// of a thin one (z = 0): its rings in turn, their light by light (see
+// SmdiskVoxel)
+template<Output Out, bool FullKinematics, bool RingSearch, typename T,
+         typename LightT>
+constexpr void
+gmodel_smdisk_evaluate_spaxel(
+        int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
+        const FieldsArgs<T>& f, const LightT& light)
+{
+    SmdiskVoxel<Out, FullKinematics, RingSearch, T> voxel(x, y, z, a, g, f);
+    while (voxel.next(light)) {}
+    voxel.finish();
 }
 
 // Evaluate the voxel (x, y, z) of a smooth cone. A point of its frame (see

@@ -51,9 +51,9 @@ struct VoxelLight
     VoxelOpacity<T> opacity;
 };
 
-// What keeps the light of a voxel (see LightAdd), for warp_light_add: of
-// one point per voxel (a voxel of a loose or tilted disk can have the
-// light of several rings)
+// What keeps the light of a point of a voxel (see LightAdd), for
+// warp_light_add (a voxel of a loose or tilted disk can have the light of
+// several rings: one at a time, see warp_spaxel_evaluate)
 template<typename T>
 struct LightKeep
 {
@@ -89,6 +89,9 @@ template<typename T> __device__ void
 warp_light_add(
         int x, int y, int lane, const VoxelLight<T>& v, const GridArgs<T>& g)
 {
+    // (none, e.g. off the disk: nothing to add)
+    if (!__any_sync(0xffffffffu, v.set))
+        return;
     if (g.image)
     {
         const T sum = warp_sum(v.set ? v.orvalue * g.image_scale : T{0});
@@ -135,15 +138,18 @@ warp_light_add(
 }
 
 // Evaluate the size_z voxels of the spaxel of the warp of the thread (see
-// warp_spaxel) by evaluate(x, y, z, light), a voxel per lane, a warp of
-// voxels at a time, with light a LightKeep, and add their light to the
-// spaxel (see warp_light_add). The light of a spaxel is then added up in
-// the same order on every run, unlike by atomic adds, and the voxels of
-// a spaxel are still evaluated in parallel: one thread per spaxel would
-// leave the GPU too few threads (and the slow voxels near the centre of a
-// spheroid to a few of them).
-template<typename T, typename EvaluateT> __device__ void
-warp_spaxel_evaluate(int size_z, const GridArgs<T>& g, EvaluateT evaluate)
+// warp_spaxel), a voxel per lane, a warp of voxels at a time, and add
+// their light to the spaxel (see warp_light_add), a point of each voxel at
+// a time. voxel(x, y, z) gives the evaluation of a voxel: its next(light)
+// evaluates its next point, with light a LightKeep, and returns whether
+// it may have more, and its finish() ends it (see gbkfit::SmdiskVoxel,
+// and VoxelPoint for a voxel of one point). The light of a spaxel is then
+// added up in the same order on every run, unlike by atomic adds, and
+// the voxels of a spaxel are still evaluated in parallel: one thread per
+// spaxel would leave the GPU too few threads (and the slow voxels near the
+// centre of a spheroid to a few of them).
+template<typename T, typename VoxelT> __device__ void
+warp_spaxel_evaluate(int size_z, const GridArgs<T>& g, VoxelT voxel)
 {
     int x, y, lane;
     if (!warp_spaxel(g.spat_size[0], g.spat_size[1], x, y, lane))
@@ -151,12 +157,38 @@ warp_spaxel_evaluate(int size_z, const GridArgs<T>& g, EvaluateT evaluate)
     for (int z0 = 0; z0 < size_z; z0 += WARP_SIZE)
     {
         const int z = z0 + lane;
-        VoxelLight<T> light;
+        auto evaluation = voxel(x, y, z);
+        bool more = z < size_z;
+        while (__any_sync(0xffffffffu, more))
+        {
+            VoxelLight<T> light;
+            if (more)
+                more = evaluation.next(LightKeep<T>{&light});
+            warp_light_add(x, y, lane, light, g);
+        }
         if (z < size_z)
-            evaluate(x, y, z, LightKeep<T>{&light});
-        warp_light_add(x, y, lane, light, g);
+            evaluation.finish();
     }
 }
+
+// The evaluation of a voxel (x, y, z) of one point, by evaluate(x, y, z,
+// light) (see warp_spaxel_evaluate)
+template<typename EvaluateT>
+struct VoxelPoint
+{
+    const EvaluateT& evaluate;
+    int x, y, z;
+
+    template<typename LightT> __device__ bool
+    next(const LightT& light) const
+    {
+        evaluate(x, y, z, light);
+        return false;
+    }
+
+    __device__ void
+    finish() const {}
+};
 
 template<typename T, Output Out, bool FullKinematics, bool RingSearch,
          bool PerWarp>
@@ -166,27 +198,27 @@ gmodel_smdisk_evaluate(
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
-    // Parallelization: per spaxel. A thick disk that is not loose or
-    // tilted takes a warp per spaxel (see warp_spaxel_evaluate). Any
-    // other takes a thread per spaxel, which evaluates the voxels of its
-    // spaxel in turn (as on the host) and adds their light to the
-    // spaxel in the same order on every run: a voxel of a loose or
-    // tilted disk can be in several rings, each with its own light, and
-    // a thin disk is evaluated once per spaxel.
-    const int size_z = gbkfit::gmodel_smdisk_size_z(a, g);
-    const auto evaluate = [&](int x, int y, int z, const auto& light) {
-        gbkfit::gmodel_smdisk_evaluate_spaxel<Out, FullKinematics, RingSearch>(
-                x, y, z, a, g, f, light);
-    };
-    if constexpr (PerWarp) {
-        warp_spaxel_evaluate(size_z, g, evaluate);
-        return;
+    // Parallelization: per spaxel. A thick disk takes a warp per spaxel,
+    // a voxel per lane, ring after ring of the voxels (see
+    // warp_spaxel_evaluate). A thin disk takes a thread per spaxel, which
+    // evaluates its rings in turn, as on the host. Either adds the light
+    // of a spaxel in the same order on every run.
+    if constexpr (PerWarp)
+    {
+        using Voxel = gbkfit::SmdiskVoxel<Out, FullKinematics, RingSearch, T>;
+        warp_spaxel_evaluate(
+                gbkfit::gmodel_smdisk_size_z(a, g), g,
+                [&](int x, int y, int z) { return Voxel(x, y, z, a, g, f); });
     }
-    int x, y, z;
-    if (!thread_voxel(g.spat_size[0], g.spat_size[1], 1, x, y, z))
-        return;
-    for (z = 0; z < size_z; ++z)
-        evaluate(x, y, z, LightAdd<add<T>>{});
+    else
+    {
+        int x, y, z;
+        if (!thread_voxel(g.spat_size[0], g.spat_size[1], 1, x, y, z))
+            return;
+        gbkfit::gmodel_smdisk_evaluate_spaxel<
+                Out, FullKinematics, RingSearch>(
+                        x, y, z, a, g, f, LightAdd<add<T>>{});
+    }
 }
 
 template<typename T, Output Out> __global__ void
@@ -196,10 +228,12 @@ gmodel_smcone_evaluate(
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
     // Parallelization: per spaxel, a warp each (see warp_spaxel_evaluate)
+    const auto evaluate = [&](int x, int y, int z, const auto& light) {
+        gbkfit::gmodel_smcone_evaluate_voxel<Out>(x, y, z, a, g, f, light);
+    };
     warp_spaxel_evaluate(
-            g.spat_size[2], g, [&](int x, int y, int z, const auto& light) {
-                gbkfit::gmodel_smcone_evaluate_voxel<Out>(
-                        x, y, z, a, g, f, light);
+            g.spat_size[2], g, [&](int x, int y, int z) {
+                return VoxelPoint<decltype(evaluate)>{evaluate, x, y, z};
             });
 }
 
@@ -210,10 +244,12 @@ gmodel_smspheroid_evaluate(
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
     // Parallelization: per spaxel, a warp each (see warp_spaxel_evaluate)
+    const auto evaluate = [&](int x, int y, int z, const auto& light) {
+        gbkfit::gmodel_smspheroid_evaluate_voxel<Out>(x, y, z, a, g, f, light);
+    };
     warp_spaxel_evaluate(
-            g.spat_size[2], g, [&](int x, int y, int z, const auto& light) {
-                gbkfit::gmodel_smspheroid_evaluate_voxel<Out>(
-                        x, y, z, a, g, f, light);
+            g.spat_size[2], g, [&](int x, int y, int z) {
+                return VoxelPoint<decltype(evaluate)>{evaluate, x, y, z};
             });
 }
 
