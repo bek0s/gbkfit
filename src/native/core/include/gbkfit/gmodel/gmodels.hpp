@@ -44,32 +44,60 @@ gmodel_line_range(
     return true;
 }
 
-// Give add(c, value) the light of a line of the given flux, centre and
-// dispersion in each channel c of [cmin, cmax] (see gmodel_line_range):
-// the mean of the line over the channel (the cube holds flux per unit
+// The light of a line of the given flux, centre and dispersion in its
+// channels, one after the other from cmin (see gmodel_line_range): the
+// mean of the line over each channel (the cube holds flux per unit
 // velocity), which conserves the flux of lines of any width, including
 // 0. The channels share their edges, so each channel needs one tail of
-// the line (see gauss_1d_mass: precise far in its wings too).
+// the line (see gauss_1d_mass: precise far in its wings too). A line of
+// a centre or dispersion that is not a number is NaN in every channel.
+template<typename T>
+struct LineChannels
+{
+    LineChannels() = default;
+
+    constexpr
+    LineChannels(
+            T flux, T centre, T sigma, int cmin, T spec_step, T spec_zero)
+        : flux(flux), centre(centre), sigma(sigma), spec_step(spec_step),
+          spec_zero(spec_zero), c(cmin),
+          nan(std::isnan(centre) || std::isnan(sigma))
+    {
+        if (!nan) {
+            edge_lo = gauss_1d_tail(
+                    spec_zero + (cmin - T{0.5}) * spec_step, centre, sigma);
+        }
+    }
+
+    // The light in the next channel
+    constexpr T
+    next()
+    {
+        if (nan)
+            return T(NAN);
+        const auto edge_hi = gauss_1d_tail(
+                spec_zero + (c++ + T{0.5}) * spec_step, centre, sigma);
+        const T value = flux * gauss_1d_mass(edge_lo, edge_hi) / spec_step;
+        edge_lo = edge_hi;
+        return value;
+    }
+
+    T flux = 0, centre = 0, sigma = 0, spec_step = 0, spec_zero = 0;
+    int c = 0;
+    bool nan = false;
+    GaussTail<T> edge_lo{};
+};
+
+// Give add(c, value) the light of a line of the given flux, centre and
+// dispersion in each channel c of [cmin, cmax] (see LineChannels)
 template<typename T, typename AddT> constexpr void
 gmodel_line_channels(
         T flux, T centre, T sigma, int cmin, int cmax,
         T spec_step, T spec_zero, AddT add)
 {
-    if (std::isnan(centre) || std::isnan(sigma))
-    {
-        for (int c = cmin; c <= cmax; ++c)
-            add(c, T(NAN));
-        return;
-    }
-    auto edge_lo = gauss_1d_tail(
-            spec_zero + (cmin - T{0.5}) * spec_step, centre, sigma);
+    LineChannels<T> line(flux, centre, sigma, cmin, spec_step, spec_zero);
     for (int c = cmin; c <= cmax; ++c)
-    {
-        const auto edge_hi = gauss_1d_tail(
-                spec_zero + (c + T{0.5}) * spec_step, centre, sigma);
-        add(c, flux * gauss_1d_mass(edge_lo, edge_hi) / spec_step);
-        edge_lo = edge_hi;
-    }
+        add(c, line.next());
 }
 
 // Turn the optical depth of each voxel of the spaxel (x, y) of an opacity
@@ -238,11 +266,30 @@ gmodel_attenuation(const VoxelOpacity<T>& o, int n, const T* ratios)
     return gmodel_transmission(tau_front, tau_own);
 }
 
-// Give add(z, value) the emission lines (see GridArgs::lines) of light of
-// the given flux, velocity and dispersion in each channel z of a spectrum
-// of the spectral axis of g (see gmodel_line_range and
-// gmodel_line_channels). The opacity o (if not null) dims each line with
-// its row of ratios (see GridArgs::opacity_ratios).
+// The emission line l (see GridArgs::lines) of light of the given flux,
+// velocity and dispersion, on the spectral axis of g: its flux, centre
+// and dispersion. The opacity o (if not null) dims it with its row of
+// ratios (see GridArgs::opacity_ratios).
+template<typename T> constexpr void
+gmodel_spectrum_line(
+        int l, T rvalue, T vvalue, T dvalue, const VoxelOpacity<T>* o,
+        const GridArgs<T>& g, T& flux, T& centre, T& sigma)
+{
+    const T offset = g.lines[3 * l];
+    const T scale = g.lines[3 * l + 1];
+    const T lvalue = o
+            ? rvalue * gmodel_attenuation(
+                    *o, g.nopacity, g.opacity_ratios + l * g.nopacity)
+            : rvalue;
+    flux = lvalue * g.lines[3 * l + 2];
+    centre = offset + scale * vvalue;
+    sigma = scale * dvalue;
+}
+
+// Give add(z, value) the emission lines (see gmodel_spectrum_line) of
+// light of the given flux, velocity and dispersion in each channel z of a
+// spectrum of the spectral axis of g (see gmodel_line_range and
+// gmodel_line_channels)
 template<typename T, typename AddT> constexpr void
 gmodel_spectrum_lines(
         AddT add, T rvalue, T vvalue, T dvalue, const VoxelOpacity<T>* o,
@@ -250,21 +297,15 @@ gmodel_spectrum_lines(
 {
     for (int l = 0; l < g.nlines; ++l)
     {
-        const T offset = g.lines[3 * l];
-        const T scale = g.lines[3 * l + 1];
-        const T flux = g.lines[3 * l + 2];
-        const T lvalue = o
-                ? rvalue * gmodel_attenuation(
-                        *o, g.nopacity, g.opacity_ratios + l * g.nopacity)
-                : rvalue;
-        const T centre = offset + scale * vvalue;
-        const T sigma = scale * dvalue;
+        T flux, centre, sigma;
+        gmodel_spectrum_line(
+                l, rvalue, vvalue, dvalue, o, g, flux, centre, sigma);
         int zmin, zmax;
         if (gmodel_line_range(
                 centre, sigma, 0, g.spec_size, g.spec_step, g.spec_zero,
                 zmin, zmax)) {
             gmodel_line_channels(
-                    lvalue * flux, centre, sigma, zmin, zmax, g.spec_step,
+                    flux, centre, sigma, zmin, zmax, g.spec_step,
                     g.spec_zero, add);
         }
     }
@@ -295,6 +336,25 @@ gmodel_light_write(
                 rvalue, vvalue, dvalue, o, g);
     }
 }
+
+// What takes the light of the points of a smooth component (see
+// gmodel_smdisk_evaluate_spaxel, gmodel_smcone_evaluate_voxel and
+// gmodel_smspheroid_evaluate_voxel), as light(x, y, rvalue, orvalue,
+// vvalue, dvalue, o, g) of gmodel_light_write: LightAdd adds it to the
+// outputs of g at once, by AddFunT. (A GPU kernel can keep it instead,
+// to add up the light of the voxels of a spaxel in a fixed order.)
+template<auto AddFunT>
+struct LightAdd
+{
+    template<typename T> constexpr void
+    operator()(
+            int x, int y, T rvalue, T orvalue, T vvalue, T dvalue,
+            const VoxelOpacity<T>* o, const GridArgs<T>& g) const
+    {
+        gmodel_light_write<AddFunT>(
+                x, y, rvalue, orvalue, vvalue, dvalue, o, g);
+    }
+};
 
 // Add a point of a smooth component to the maps of its voxel idx, which
 // only the points of that voxel (e.g. the overlapping rings of a warped
@@ -1703,14 +1763,15 @@ struct SmdiskFields
 // that passes through the voxel (x, y, z) of a thick disk, or the line of
 // sight of the spaxel (x, y) of a thin one (z = 0), at (xn, yn, zn) of the
 // sky (see gmodel_smdisk_evaluate_spaxel); rnidx -1 for a disk that is not
-// loose or tilted, whose one ring there follows from its plane. It adds
-// its light to the outputs, and its fields to fields (see SmdiskFields).
-template<auto AddFunT, Output Out, bool FullKinematics, typename T>
+// loose or tilted, whose one ring there follows from its plane. It gives
+// its light to light (see LightAdd), writes its other outputs, and adds
+// its fields to fields (see SmdiskFields).
+template<Output Out, bool FullKinematics, typename T, typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_ring(
         int x, int y, int z, T xn, T yn, T zn, int rnidx, T rn,
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
-        SmdiskFields<T>& fields)
+        SmdiskFields<T>& fields, const LightT& light)
 {
     const bool is_thin = a.rht.uids == nullptr;
     const bool has_depth = g.spat_step[2] != 0;
@@ -1839,9 +1900,8 @@ gmodel_smdisk_evaluate_ring(
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
-    gmodel_light_write<AddFunT>(
-            x, y, rvalue, orvalue, vvalue, dvalue,
-            dimmed ? &opacity : nullptr, g);
+    light(x, y, rvalue, orvalue, vvalue, dvalue,
+          dimmed ? &opacity : nullptr, g);
 
     // The fields of the layer of a thin disk, wherever its plane crosses
     // the line of sight, and of the voxel of a thick one
@@ -1876,19 +1936,20 @@ gmodel_smdisk_evaluate_ring(
 // light of a thin disk is in the voxel where its plane crosses the line of
 // sight of the spaxel (none if that is outside the grid, though its light
 // still reaches the image or spectral cube), dimmed by the opacity in front
-// of the crossing. AddFunT adds the light of the voxel to the pixel and the
-// spectrum of its spaxel, which the other voxels of the spaxel add to too:
-// it must be atomic if they are evaluated in parallel. Only this voxel
-// writes to its other outputs. Out is what it writes (see Output),
-// FullKinematics whether it has the rarer terms of the kinematics (see
+// of the crossing. light takes the light of each ring of the voxel for
+// the pixel and the spectrum of its spaxel (see LightAdd), which the
+// other voxels of the spaxel add to too: in parallel, it must add
+// atomically, or keep it to add up in order. Only this voxel writes to its
+// other outputs. Out is what it writes (see Output), FullKinematics
+// whether it has the rarer terms of the kinematics (see
 // gmodel_disk_full_kinematics), and RingSearch whether it searches the
 // rings of a loose or tilted disk (see gmodel_disk_ring_search).
-template<auto AddFunT, Output Out, bool FullKinematics, bool RingSearch,
-         typename T>
+template<Output Out, bool FullKinematics, bool RingSearch, typename T,
+         typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_spaxel(
         int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
-        const FieldsArgs<T>& f)
+        const FieldsArgs<T>& f, const LightT& light)
 {
     const bool is_thin = a.rht.uids == nullptr;
 
@@ -1910,14 +1971,14 @@ gmodel_smdisk_evaluate_spaxel(
                 search, rnidx, rn, xn, yn, zn, !is_thin, a.loose, a.tilted,
                 a.nrnodes, a.rnodes, a.xpos, a.ypos, a.posa_incl_sincos))
         {
-            gmodel_smdisk_evaluate_ring<AddFunT, Out, FullKinematics>(
-                    x, y, z, xn, yn, zn, rnidx, rn, a, g, f, fields);
+            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
+                    x, y, z, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
         }
     }
     else
     {
-        gmodel_smdisk_evaluate_ring<AddFunT, Out, FullKinematics>(
-                x, y, z, xn, yn, zn, -1, T(0), a, g, f, fields);
+        gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
+                x, y, z, xn, yn, zn, -1, T(0), a, g, f, fields, light);
     }
 
     // The fields of the layer of a thin disk, wherever its plane crosses
@@ -1950,17 +2011,17 @@ gmodel_smdisk_evaluate_spaxel(
 // azimuth theta around the axis and on the side of the sign of z, and its
 // height traits are at its distance from the mid-surface of the walls, d
 // = R cos(wall) - |z| sin(wall) (R the distance from the axis; on a disk,
-// wall = 90 degrees, |d| = |z|). AddFunT adds the light of the voxel to
-// the pixel and the spectrum of its spaxel, which the other voxels of the
-// spaxel add to too: it must be atomic if they are evaluated in parallel.
-// Only this voxel writes to its other outputs. Out is what it writes (see
-// Output; its line opacity, if a.opt has traits, of its shells, as its
-// density traits).
-template<auto AddFunT, Output Out, typename T>
+// wall = 90 degrees, |d| = |z|). light takes the light of the voxel for
+// the pixel and the spectrum of its spaxel (see LightAdd), which the
+// other voxels of the spaxel add to too: in parallel, it must add
+// atomically, or keep it to add up in order. Only this voxel writes to its
+// other outputs. Out is what it writes (see Output; its line opacity, if
+// a.opt has traits, of its shells, as its density traits).
+template<Output Out, typename T, typename LightT>
 constexpr void
 gmodel_smcone_evaluate_voxel(
         int x, int y, int z, const ConeArgs<T>& a, const GridArgs<T>& g,
-        const FieldsArgs<T>& f)
+        const FieldsArgs<T>& f, const LightT& light)
 {
     // image-to-world transform
     T xn = g.spat_zero[0] + x * g.spat_step[0];
@@ -2030,9 +2091,8 @@ gmodel_smcone_evaluate_voxel(
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
-    gmodel_light_write<AddFunT>(
-            x, y, rvalue, orvalue, vvalue, dvalue,
-            dimmed ? &opacity : nullptr, g);
+    light(x, y, rvalue, orvalue, vvalue, dvalue,
+          dimmed ? &opacity : nullptr, g);
 
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
     gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
@@ -2410,18 +2470,17 @@ gmodel_spheroid_kinematics(
 
 // Write the light of a point of a spheroid (rvalue; with opacity, orvalue
 // after it), of the given velocity (also as a vector of the grid, vvec)
-// and dispersion, at (x, y, z) of the grid g: to its pixel of the image or
-// its spectrum of the spectral cube (with AddFunT, see
-// gmodel_light_write), and to its maps, and its fields (see Output).
-template<auto AddFunT, Output Out, typename T>
+// and dispersion, at (x, y, z) of the grid g: to light, for its pixel of
+// the image or its spectrum of the spectral cube (see LightAdd), and to
+// its maps, and its fields (see Output).
+template<Output Out, typename T, typename LightT>
 constexpr void
 gmodel_spheroid_light_write(
         int x, int y, int z, T rvalue, T orvalue, T vvalue, const T* vvec,
         T dvalue, const VoxelOpacity<T>* opacity,
-        const GridArgs<T>& g, const FieldsArgs<T>& f)
+        const GridArgs<T>& g, const FieldsArgs<T>& f, const LightT& light)
 {
-    gmodel_light_write<AddFunT>(
-            x, y, rvalue, orvalue, vvalue, dvalue, opacity, g);
+    light(x, y, rvalue, orvalue, vvalue, dvalue, opacity, g);
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
     gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
     if constexpr (Out == Output::Fields)
@@ -2432,18 +2491,18 @@ gmodel_spheroid_light_write(
 // SPHEROID_SUBGRID) times the depth of the voxel is its light, with its
 // kinematics, if any (see gmodel_spheroid_moves; in the voxels near the
 // centre, the mean velocity and the dispersion of the velocities of the
-// points of their mean density). AddFunT
-// adds the light of the voxel to the pixel of its spaxel, which the other
-// voxels of the spaxel add to too: it must be atomic if they are evaluated
-// in parallel. Only this voxel writes to its other outputs. Out is what it
-// writes (see Output; its line opacity, if a.opt has traits, of the
-// spherical radius and the azimuth, on spheres, as its dispersion traits;
-// at the centre of the voxel).
-template<auto AddFunT, Output Out, typename T>
+// points of their mean density). light takes the light of the voxel for
+// the pixel and the spectrum of its spaxel (see LightAdd), which the
+// other voxels of the spaxel add to too: in parallel, it must add
+// atomically, or keep it to add up in order. Only this voxel writes to its
+// other outputs. Out is what it writes (see Output; its line opacity, if
+// a.opt has traits, of the spherical radius and the azimuth, on spheres,
+// as its dispersion traits; at the centre of the voxel).
+template<Output Out, typename T, typename LightT>
 constexpr void
 gmodel_smspheroid_evaluate_voxel(
         int x, int y, int z, const SpheroidArgs<T>& a, const GridArgs<T>& g,
-        const FieldsArgs<T>& f)
+        const FieldsArgs<T>& f, const LightT& light)
 {
     const T posa = a.posa[0] * DEG_TO_RAD<T>;
     const T incl = a.incl[0] * DEG_TO_RAD<T>;
@@ -2535,9 +2594,9 @@ gmodel_smspheroid_evaluate_voxel(
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
-    gmodel_spheroid_light_write<AddFunT, Out>(
+    gmodel_spheroid_light_write<Out>(
             x, y, z, rvalue, orvalue, vvalue, vvec, dvalue,
-            dimmed ? &opacity : nullptr, g, f);
+            dimmed ? &opacity : nullptr, g, f, light);
     if (Out == Output::Fields && a.opt.uids) {
         const T theta = std::atan2(yn, xn);
         gmodel_line_opacity_fields_write(
@@ -2551,11 +2610,13 @@ gmodel_smspheroid_evaluate_voxel(
 // Evaluate the pixel (x, y) of the projection of a smooth spheroid, on a
 // grid without a depth axis: its surface density (see SPHEROID_SUBGRID) is
 // its light, of its pieces or its function (see
-// gmodel_spheroid_surface_density). Only this pixel writes to its outputs.
-template<auto AddFunT, typename T>
+// gmodel_spheroid_surface_density), given to light (see LightAdd). Only
+// this pixel writes to its outputs.
+template<typename T, typename LightT>
 constexpr void
 gmodel_smspheroid_evaluate_pixel(
-        int x, int y, const SpheroidArgs<T>& a, const GridArgs<T>& g)
+        int x, int y, const SpheroidArgs<T>& a, const GridArgs<T>& g,
+        const LightT& light)
 {
     const T posa = a.posa[0] * DEG_TO_RAD<T>;
     T xn, yn;
@@ -2590,9 +2651,9 @@ gmodel_smspheroid_evaluate_pixel(
         return;
     // (a spheroid without kinematics, seen without depth: no velocity)
     const T vvec[3] = {0, 0, 0};
-    gmodel_spheroid_light_write<AddFunT, Output::Light, T>(
+    gmodel_spheroid_light_write<Output::Light, T>(
             x, y, 0, rvalue, rvalue, T{0}, vvec, T{0}, nullptr, g,
-            FieldsArgs<T>{});
+            FieldsArgs<T>{}, light);
 }
 
 // The polar traits of the set of a DiskTraitsArgs at its point j, in the

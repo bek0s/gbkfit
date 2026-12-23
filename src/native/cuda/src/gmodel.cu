@@ -8,9 +8,9 @@ template<typename T> void
 GModelWrapper<T>::gmodel_smcone_evaluate(
         const ConeArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
-    // (see gmodel_smdisk_evaluate)
-    const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
-            * g.spat_size[2];
+    // (one warp per spaxel, see kernels::gmodel_smcone_evaluate)
+    const long long n = 1LL * kernels::WARP_SIZE * g.spat_size[0]
+            * g.spat_size[1];
     with_gmodel_output(g, f, [&]<Output Out>() {
         launch("gmodel_smcone_evaluate", n,
                 kernels::gmodel_smcone_evaluate<T, Out>, a, g, f);
@@ -28,9 +28,9 @@ GModelWrapper<T>::gmodel_smspheroid_evaluate(
                 kernels::gmodel_smspheroid_evaluate_projected<T>, a, g);
         return;
     }
-    // (see gmodel_smdisk_evaluate)
-    const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
-            * g.spat_size[2];
+    // (see gmodel_smcone_evaluate)
+    const long long n = 1LL * kernels::WARP_SIZE * g.spat_size[0]
+            * g.spat_size[1];
     with_gmodel_output(g, f, [&]<Output Out>() {
         launch("gmodel_smspheroid_evaluate", n,
                 kernels::gmodel_smspheroid_evaluate<T, Out>, a, g, f);

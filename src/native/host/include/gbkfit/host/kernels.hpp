@@ -326,8 +326,8 @@ gmodel_smdisk_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < size_z; ++z) {
 
-    gbkfit::gmodel_smdisk_evaluate_spaxel<
-            add<T>, Out, FullKinematics, RingSearch>(x, y, z, a, g, f);
+    gbkfit::gmodel_smdisk_evaluate_spaxel<Out, FullKinematics, RingSearch>(
+            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -344,7 +344,8 @@ gmodel_smcone_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < g.spat_size[2]; ++z) {
 
-    gbkfit::gmodel_smcone_evaluate_voxel<add<T>, Out>(x, y, z, a, g, f);
+    gbkfit::gmodel_smcone_evaluate_voxel<Out>(
+            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -361,8 +362,8 @@ gmodel_smspheroid_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < g.spat_size[2]; ++z) {
 
-    gbkfit::gmodel_smspheroid_evaluate_voxel<add<T>, Out>(
-            x, y, z, a, g, f);
+    gbkfit::gmodel_smspheroid_evaluate_voxel<Out>(
+            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -378,7 +379,8 @@ gmodel_smspheroid_evaluate_projected(
     for (int y = 0; y < g.spat_size[1]; ++y) {
     for (int x = 0; x < g.spat_size[0]; ++x) {
 
-    gbkfit::gmodel_smspheroid_evaluate_pixel<add<T>>(x, y, a, g);
+    gbkfit::gmodel_smspheroid_evaluate_pixel(
+            x, y, a, g, gbkfit::LightAdd<add<T>>{});
 
     }
     }

@@ -67,9 +67,9 @@ def evaluate(driver, with_opacity, opacity, times=1):
 
 def assert_same_model(actual, desired):
     """
-    Compare two model cubes to float32 precision. Thick disks are not
-    bitwise reproducible on the host, because the threads add to the
-    cube in a different order every time.
+    Compare two model cubes to float32 precision: a model with and one
+    without opacity are evaluated by different code, which rounds
+    apart.
     """
     np.testing.assert_allclose(
         actual, desired, rtol=1e-5, atol=1e-6 * np.abs(desired).max())
@@ -90,7 +90,7 @@ def test_opacity_absorbs_flux(driver):
 def test_opacity_does_not_accumulate(driver):
     first, second = evaluate(
         driver, with_opacity=True, opacity=0.05, times=2)
-    assert_same_model(second, first)
+    np.testing.assert_array_equal(second, first)
 
 
 def face_on_optical_depth(

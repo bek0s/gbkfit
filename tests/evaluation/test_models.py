@@ -189,10 +189,11 @@ def test_model(driver, name, evaluate_cases, ndarrays_regression):
             else x.value
         for x in extra}
     # Every driver is compared with the outputs of the host (written
-    # with --force-regen on the host). Thick disks on cuda and Monte
-    # Carlo disks are not bitwise reproducible, because the threads add
-    # to the outputs in a different order; their float32 sums of many
-    # terms differ by about 1e-5. The means weighted by the brightness
+    # with --force-regen on the host). Each driver gives the same bits
+    # every time, but the drivers round apart (e.g. the GPU fuses
+    # multiplies and adds, and adds the light of the voxels of a spaxel
+    # in another order); their float32 sums of many terms differ by
+    # about 1e-5. The means weighted by the brightness
     # (velocities, dispersions) differ more where components of
     # opposite velocities share a voxel of little light: the drivers
     # round the positions of the clouds apart by about 1e-7 of a cell,

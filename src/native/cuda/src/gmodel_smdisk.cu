@@ -8,13 +8,21 @@ template<typename T> void
 GModelWrapper<T>::gmodel_smdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
-    // (the voxels need not be in memory, so there can be more than an int
-    // holds, e.g. 1300 x 1300 x 1300)
-    const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
-            * gbkfit::gmodel_smdisk_size_z(a, g);
+    // (a warp per spaxel of a thick disk that is not loose or tilted, a
+    // thread per spaxel of any other, see kernels::gmodel_smdisk_evaluate)
+    const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1];
+    const bool thick = gbkfit::gmodel_smdisk_size_z(a, g) > 1;
     with_disk_kernel(a, g, f, [&]<Output Out, bool Full, bool Search>() {
-        launch("gmodel_smdisk_evaluate", n,
-                kernels::gmodel_smdisk_evaluate<T, Out, Full, Search>,
+        if constexpr (!Search) {
+            if (thick) {
+                launch("gmodel_smdisk_evaluate", kernels::WARP_SIZE * nspat,
+                        kernels::gmodel_smdisk_evaluate<
+                                T, Out, Full, Search, true>, a, g, f);
+                return;
+            }
+        }
+        launch("gmodel_smdisk_evaluate", nspat,
+                kernels::gmodel_smdisk_evaluate<T, Out, Full, Search, false>,
                 a, g, f);
     });
 }
