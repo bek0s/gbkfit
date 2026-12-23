@@ -128,7 +128,9 @@ class Solve(TypedSerializable, abc.ABC):
         """
 
     @abc.abstractmethod
-    def solve(self, a: np.ndarray, b: np.ndarray) -> Solution:
+    def solve(
+            self, a: np.ndarray, b: np.ndarray, floor: float = 0.0
+    ) -> Solution:
         """
         Return the solved values of the sums of their values, each value
         alone,
@@ -137,13 +139,19 @@ class Solve(TypedSerializable, abc.ABC):
             B = sum w m d,
 
         over the values that each scales (m the model, d the data and w
-        the weight of the value in the chi-square).
+        the weight of the value in the chi-square), under their prior
+        times exp(-f x^2 / 2) of a floor f of A: a value whose A is far
+        below the floor goes to 0, and one whose A is far above does not
+        feel it (e.g. for a model that is only rounding; see
+        ScaleBlock.solve).
 
         Parameters
         ----------
         a, b : np.ndarray
             The sums A and B, arrays of one shape, one of each per
             solved value.
+        floor : float, optional
+            The floor f of A, at least 0 (0 by default).
 
         Returns
         -------
@@ -239,6 +247,11 @@ class SolveGauss(Solve):
 
     A value whose values do not count in the chi-square (A = 0) is the
     mean, without a residual or a term.
+
+    A floor f of A (see Solve.solve) makes the prior that Gaussian times
+    exp(-f x^2 / 2), a Gaussian too: of mean mu / (1 + f s^2) and
+    standard deviation s / sqrt(1 + f s^2), which take the places of mu
+    and s above.
 
     Values solved together (see solve_coupled) are solved as
     solve_together solves those of several priors, all of one standard
@@ -352,11 +365,14 @@ class SolveGauss(Solve):
         return (self._mean if self._minimum is None
                 else max(self._mean, self._minimum))
 
-    def solve(self, a: np.ndarray, b: np.ndarray) -> Solution:
+    def solve(
+            self, a: np.ndarray, b: np.ndarray, floor: float = 0.0
+    ) -> Solution:
         if self._std_aicp is not None:
             return _chosen(
-                lambda std: self._solve_with(a, b, std), self._std_aicp)
-        return self._solve_with(a, b, self._std)[0]
+                lambda std: self._solve_with(a, b, std, floor),
+                self._std_aicp)
+        return self._solve_with(a, b, self._std, floor)[0]
 
     def mean(self) -> float:
         """Return the mean of the prior."""
@@ -397,14 +413,21 @@ class SolveGauss(Solve):
         return solve_together([self], [len(rhs)], normal, rhs)
 
     def _solve_with(
-            self, a: np.ndarray, b: np.ndarray, std: float
+            self, a: np.ndarray, b: np.ndarray, std: float, floor: float
     ) -> tuple[Solution, float]:
         """
-        Return the solution of the sums at the standard deviation std,
-        and the chi-square of the data (but a term without the values).
+        Return the solution of the sums at the standard deviation std
+        and the floor of A (see SolveGauss), and the chi-square of the
+        data (but a term without the values).
         """
         mean, minimum = self._mean, self._minimum
         precision = 1 / std ** 2
+        if floor > 0:
+            # The prior times exp(-floor x^2 / 2): the Gaussian of the
+            # two precisions added
+            mean = mean * precision / (precision + floor)
+            precision += floor
+            std = 1 / math.sqrt(precision)
         a_prior, b_prior = a + precision, b + mean * precision
         values = b_prior / a_prior
         # The effective number of each value: the share of a_prior of
