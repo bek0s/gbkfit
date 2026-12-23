@@ -148,7 +148,7 @@ class FitterLMFitLeastSquares(Fitter):
         minpack = self._method == 'leastsq'
         functions = LeastSquaresFunctions(
             problem.residuals_batch, lower, upper, scales, 'forward', step,
-            takes_bad_points=not minpack)
+            problem.names(), takes_bad_points=not minpack)
         # A start on a bound does not move: lmfit's map of bounded
         # values (leastsq) is flat there, and TRF's first steps are tiny
         x0 = inside_bounds(

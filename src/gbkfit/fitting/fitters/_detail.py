@@ -3,6 +3,7 @@ Helpers shared by the fitters.
 """
 
 import contextlib
+import logging
 import math
 import random
 from collections.abc import Callable, Generator, Sequence
@@ -11,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import numpy as np
 
 from gbkfit.config import config_path
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
+from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, NoSolutionError
 from gbkfit.fitting.fitparams import FitParamWalkers
 from gbkfit.fitting.result import Evidence
 from gbkfit.fitting.uncertainty import (
@@ -22,6 +23,8 @@ from gbkfit.utils import threadutils
 if TYPE_CHECKING:
     from gbkfit.fitting.problem import FitProblem
 
+
+_log = logging.getLogger(__name__)
 
 # The log-likelihood that samplers which take only finite values
 # (UltraNest, DNest4) get where the parameters cannot be evaluated: so
@@ -305,6 +308,12 @@ class LeastSquaresFunctions:
     a Jacobian are evaluated in one batch
     (see FitProblem.residuals_batch).
 
+    A variable whose column of a Jacobian is 0 (the residuals do not
+    change at its step) is a warning, once: whether they change at 100
+    times the step (the step is below the precision of the model) or
+    not. If they change with none at the start, the library could not
+    move from there: an error.
+
     Parameters
     ----------
     func_batch : Callable
@@ -318,6 +327,8 @@ class LeastSquaresFunctions:
         The finite differences.
     relative : float
         The relative step (see relative_step).
+    names : Sequence[str]
+        The names of the variables (of the warnings).
     takes_bad_points : bool, optional
         Whether the library takes residuals that are not finite, at a
         point that the objective cannot evaluate
@@ -334,9 +345,12 @@ class LeastSquaresFunctions:
             scales: np.ndarray,
             scheme: Literal['forward', 'central'],
             relative: float,
+            names: Sequence[str],
             takes_bad_points: bool = True
     ):
         self._func_batch = func_batch
+        self._names = tuple(names)
+        self._flat: set[int] = set()
         self._takes_bad_points = takes_bad_points
         self._lower = lower
         self._upper = upper
@@ -388,6 +402,12 @@ class LeastSquaresFunctions:
         """
         Return the Jacobian of the residuals at x (a new array; that of
         the last point is kept, since some libraries ask for it twice).
+
+        Raises
+        ------
+        NoSolutionError
+            If the residuals change with no variable at the start (the
+            first Jacobian).
         """
         x = np.array(x, dtype=float)
         if not np.array_equal(x, self._last_jacobian_x):
@@ -395,8 +415,62 @@ class LeastSquaresFunctions:
                   else None)
             steps = finite_difference_steps(
                 x, self._scales, self._relative)
+            start = self._last_jacobian is None
             self._last_jacobian = jacobian(
                 self._func_batch, x, steps, self._lower, self._upper,
                 self._scheme, f0)
+            self._check_flat(x, steps, f0, start)
             self._last_jacobian_x = x
         return self._last_jacobian.copy()
+
+    def _check_flat(
+            self,
+            x: np.ndarray,
+            steps: np.ndarray,
+            f0: np.ndarray | None,
+            start: bool
+    ) -> None:
+        """
+        Warn of the variables of zero columns of the last Jacobian (at
+        x), each once, or raise if all are zero at the start (see
+        jacobian).
+        """
+        flat = np.flatnonzero(~np.any(self._last_jacobian, axis=0))
+        new = [i for i in flat if i not in self._flat]
+        if not new:
+            return
+        self._flat.update(new)
+        wider = self._change_at_wider_steps(x, steps, f0, new)
+        if start and len(flat) == len(x):
+            raise NoSolutionError(
+                "no free value changes the residuals at the start at its "
+                "step of the finite differences, "
+                + ("but some do at 100 times it: give the fitter a larger "
+                   "step" if any(wider) else
+                   "even at 100 times it: the fit cannot move"))
+        for i, moves in zip(new, wider):
+            _log.warning(
+                "the residuals do not change with %s at its step of the "
+                "finite differences, %s", self._names[i],
+                "but do at 100 times it: give the fitter a larger step"
+                if moves else "even at 100 times it: the fit cannot move it")
+
+    def _change_at_wider_steps(
+            self,
+            x: np.ndarray,
+            steps: np.ndarray,
+            f0: np.ndarray | None,
+            indices: list[int]
+    ) -> list[bool]:
+        """
+        Return whether the residuals change with each of the variables
+        (of the indices) at 100 times its step from x.
+        """
+        def func_batch(points: np.ndarray) -> Sequence[np.ndarray]:
+            full = np.repeat(x[None, :], len(points), axis=0)
+            full[:, indices] = points
+            return self._func_batch(full)
+        wider = jacobian(
+            func_batch, x[indices], 100 * steps[indices],
+            self._lower[indices], self._upper[indices], self._scheme, f0)
+        return np.any(wider, axis=0).tolist()

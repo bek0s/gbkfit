@@ -152,9 +152,10 @@ class FitRun:
 
 class NoSolutionError(RuntimeError):
     """
-    A fitter found no point with a finite cost: e.g. the parameters
-    cannot be evaluated anywhere it looked. A bootstrap counts such a
-    refit as failed, and a multistart such a start.
+    A fitter found no point with a finite cost (e.g. the parameters
+    cannot be evaluated anywhere it looked), or could not move from its
+    start (no free value changes the residuals there). A bootstrap
+    counts such a refit as failed, and a multistart such a start.
     """
 
 

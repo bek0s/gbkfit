@@ -197,14 +197,15 @@ class FitterScipyLeastSquares(Fitter):
                 lambda ps: problem.residuals_batch(
                     [transform.to_bounded(p) for p in ps]),
                 -unbounded, unbounded, transform.internal_scales(scales),
-                scheme, step, takes_bad_points=False)
+                scheme, step, problem.names(), takes_bad_points=False)
             result = scipy.optimize.least_squares(
                 functions.residuals, transform.to_internal(x0),
                 jac=functions.jacobian, **options)
             x = transform.to_bounded(result.x)
         else:
             functions = LeastSquaresFunctions(
-                problem.residuals_batch, lower, upper, scales, scheme, step)
+                problem.residuals_batch, lower, upper, scales, scheme, step,
+                problem.names())
             result = scipy.optimize.least_squares(
                 functions.residuals, x0, jac=functions.jacobian,
                 bounds=(lower, upper), **options)
