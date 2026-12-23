@@ -55,12 +55,13 @@ orbits_record_add(unsigned long long* addr, T val)
 
 // Record the orbits of a chunk, from orbit first, from their samples (see
 // gbkfit::orbits_trajectory) into their outputs (see gbkfit::OrbitArgs),
-// and add them to the spectra: each orbit by a block, whose threads share
-// out its samples and their copies, and add its records (and its twin's)
-// in shared memory, as integers (see ORBITS_RECORD_UNIT), those of ntile
-// targets at a time (as many as it holds), then write them out (one
-// record of an orbit in global memory at a time, from the threads of all
-// orbits, was bound by the bandwidth of the memory)
+// and add them to the sums of the spectra and of the moments of the
+// cells: each orbit by a block, whose threads share out its samples and
+// their copies, and add its records (and its twin's) in shared memory,
+// as integers (see ORBITS_RECORD_UNIT), those of ntile targets at a time
+// (as many as it holds), then write them out (one record of an orbit in
+// global memory at a time, from the threads of all orbits, was bound by
+// the bandwidth of the memory)
 template<typename T> __global__ void
 orbits_record(GBKFIT_GRID_CONSTANT const OrbitArgs<T> a, int first, int ntile)
 {
@@ -104,11 +105,13 @@ orbits_record(GBKFIT_GRID_CONSTANT const OrbitArgs<T> a, int first, int ntile)
                 continue;
             if (c == 0 && tile == 0 && (rows.cells || a.cell_moments))
                 gbkfit::orbits_record_cell<
-                        atomic_add<T>, orbits_record_add<T>>(
+                        atomic_add_word<unsigned long long>,
+                        orbits_record_add<T>>(
                                 k, sample, sample + 3, a, rows);
             if (a.nsky)
                 gbkfit::orbits_record_copy<
-                        atomic_add<T>, orbits_record_add<T>>(
+                        atomic_add_word<unsigned long long>,
+                        orbits_record_add<T>>(
                                 k, n, c, sample, sample + 3, sky, a, rows);
         }
         __syncthreads();

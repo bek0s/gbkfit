@@ -159,6 +159,50 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
         again.cell_moments.sum(axis=(0, 1)),
         anew.cell_moments.sum(axis=(0, 1)), rtol=1e-4)
 
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+def test_the_spectra_and_the_cell_moments_are_the_same_bits_every_time(
+        driver, dtype):
+    # The orbits add their light to the spectra of the targets and to
+    # the moments of the cells at once, in fixed point (see the native
+    # OrbitArgs): the same bits every time, unlike float sums added in
+    # the order the threads come in
+    rng = np.random.default_rng(5)
+    norbits = 200
+    x = random_points(rng, norbits, (0.5, 5))
+    table = potential_of()
+    _, forces = potential_at(driver, np.float64, table, x)
+    speed = np.sqrt(np.linalg.norm(x, axis=1) * np.linalg.norm(forces, axis=1))
+    v = random_points(rng, norbits, (1, 1)) \
+        * (speed * rng.uniform(0.5, 1, norbits))[:, None]
+    # A grid of the sky of 20 by 20 cells of 0.5 arcsec (each a target),
+    # its spectra of 40 channels of 20 km/s
+    size, step = 20, 0.5
+    zero = (GEOMETRY['xpos'] - size * step / 2,
+            GEOMETRY['ypos'] - size * step / 2)
+    grid = SkyGrid(
+        cells=np.array([[1, 0, -zero[0]], [0, 1, -zero[1]]]) / step,
+        shape=(size, size),
+        shares=scipy.sparse.identity(size * size, format='csr'))
+    edges = (np.array([0, 1, 2, 4, 1e5]), np.array([0, 0.3, 0.8, np.pi / 2]))
+    light = rng.uniform(0.5, 1.5, 2 * norbits)
+
+    def records():
+        integrator = OrbitIntegrator(
+            driver, dtype, norbits, tolerance=1e-4, max_steps=10 ** 6,
+            nsamples=200, nphi=4, twins=True, cells=(4, 3), sky=[grid],
+            nchannels=40, cell_moments=True)
+        return integrator.integrate(
+            table, np.hstack((x, v)), 3,
+            (GEOMETRY['posa'], GEOMETRY['incl']), edges,
+            centres=np.array([[GEOMETRY['xpos'], GEOMETRY['ypos']]]),
+            light=light, channels=(0.05, 20.5))
+
+    first, again = records(), records()
+    assert first.spectra.any() and first.cell_moments.any()
+    np.testing.assert_array_equal(again.spectra, first.spectra)
+    np.testing.assert_array_equal(again.cell_moments, first.cell_moments)
+
+
 def test_an_orbit_is_seen_in_the_geometry_of_its_spheroid(driver):
     # A circular orbit of the radius R in the plane of the spheroid,
     # seen in the cells of a grid of the sky (each a target) at the

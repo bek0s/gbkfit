@@ -664,6 +664,14 @@ def test_residual_sum_precision(driver):
     assert residual_sum(driver, values, False) == 1e8 + 999
 
 
+def test_residual_sum_is_the_same_bits_every_time(driver):
+    # The threads add their sums up in a fixed order (an OpenMP
+    # reduction adds them in the order the threads finish)
+    values = np.random.default_rng(1).normal(size=10 ** 6)
+    sums = {residual_sum(driver, values, True) for _ in range(30)}
+    assert len(sums) == 1
+
+
 def test_noise_sum(driver):
     # sum c^2 log(noise^2 / (scale_minimum error)^2), c the factor of
     # the residual: the weight of the item times those of the model and
@@ -849,7 +857,10 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
             ncloudscsum=memory.to_device(np.array([10], np.int32)),
             has_analytical_integral=memory.to_device(
                 np.ones(ntraits, bool)),
-            **grid)
+            # (the words of the sums of the image, in float32: one each)
+            sums=dict(image=memory.to_device(np.zeros((64, 1), np.uint64))),
+            sums_bad=memory.to_device(np.zeros(1, np.int32)),
+            light=10.0, line_flux=0.0, **grid)
     else:
         gmodel.smdisk_evaluate(disk, **grid)
     return memory.to_host(image)

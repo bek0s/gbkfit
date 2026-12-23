@@ -1,10 +1,14 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
+#include <map>
 #include <optional>
 #include <string>
+#include <tuple>
 
 #include <nanobind/stl/array.h>
+#include <nanobind/stl/map.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
@@ -17,6 +21,7 @@
 #include <gbkfit/gmodel/transfer.hpp>
 
 #include "gbkfit/bindings/arrays.hpp"
+#include "gbkfit/bindings/fixedsums.hpp"
 #include "gbkfit/bindings/gil.hpp"
 
 namespace gbkfit::bindings {
@@ -187,6 +192,8 @@ struct GModel
     using Ratios = Array<Device, const T, nb::ndim<2>>;
     using TraitValues = Array<Device, T, nb::ndim<2>>;
     using Emitter = TransferEmitterArrays<T, Device>;
+    using Words = Array<Device, unsigned long long, nb::ndim<2>>;
+    using Flag = Array<Device, int, nb::ndim<1>>;
 
     static void
     smdisk_evaluate(
@@ -319,7 +326,9 @@ struct GModel
             Data vdata_cmp, Data ddata_cmp, Data vdweight_cmp,
             Data vvec_cmp,
             Data fields,
-            T rdata_scale, T image_scale)
+            T rdata_scale, T image_scale,
+            const std::map<std::string, Words>& sums, Flag sums_bad,
+            double light, double line_flux)
     {
         const typename Kernels::DeviceScope scope(disk.rnodes.device_id());
         const auto a = make_disk_args(disk);
@@ -333,10 +342,8 @@ struct GModel
                 rdata_scale, image_scale);
         require(disk.rht.has_value(),
                 "a Monte Carlo disk needs density height traits");
-        // (with the scratch of the moments of the clouds, a Monte Carlo
-        // disk writes four fields)
         const auto f = make_fields_args(
-                true, fields_lines(a, g), g, fields, 4);
+                true, fields_lines(a, g), g, fields, 3);
         require(has_analytical_integral.shape(0) == size_t(a.rpt.n),
                 "has_analytical_integral needs one value for each density "
                 "trait");
@@ -354,7 +361,85 @@ struct GModel
         mc.ncloudscsum = ncloudscsum.data();
         mc.ncloudscsum_len = int(ncloudscsum.shape(0));
         mc.has_analytical_integral = has_analytical_integral.data();
+        mc.sums = make_cloud_sums(
+                g, f, fields_lines(a, g), sums, sums_bad, light, line_flux);
         Kernels::gmodel_mcdisk_evaluate(a, g, mc, f);
+    }
+
+    // The sums in fixed point that the clouds of a disk on the grid g add
+    // to (see gbkfit::CloudSums), of the words in sums: an array for each
+    // output that g has and for the fields f (by the name of its
+    // output), of a row for each value of the output (and of the fields,
+    // a plane more, of the absolute light of the clouds, see
+    // gmodel_mcdisk_write_voxel), of two words for float64 and the
+    // outputs of light weighted by velocity, dispersion or line opacity,
+    // else one; and their flag bad (see fixed_add). The unit of each
+    // comes from a bound of its terms (see fixed_plane): of the sum of
+    // the absolute fluxes of the clouds (light) and of the lines of the
+    // spectral cube (line_flux). nk is the number of fields of line
+    // opacity.
+    static CloudSums<T>
+    make_cloud_sums(
+            const GridArgs<T>& g, const FieldsArgs<T>& f, int nk,
+            const std::map<std::string, Words>& sums, const Flag& bad,
+            double light, double line_flux)
+    {
+        // The weighted terms (see fixed_add_weighted): velocities and
+        // dispersions (km/s) are within the speed of light (2^19 km/s),
+        // the moments of the fields within the square of twice it, and
+        // coefficients of line opacity 1/S within 2^41, of S in any unit.
+        // Two words keep 2^-85 of the bound, so a generous one costs
+        // nothing.
+        constexpr double WEIGHTED = FIXED_FACTOR_MAX;
+        // (the clouds add their surface brightness, see
+        // gmodel_mcdisk_evaluate_cloud, and the cube per unit of its
+        // spectral axis, see gmodel_line_channels)
+        const double surface = light
+                / std::abs(double(g.spat_step[0]) * g.spat_step[1]);
+        const long long nimage = 1LL * g.spat_size[0] * g.spat_size[1];
+        const long long nspat = nimage * g.spat_size[2];
+        size_t used = 0;
+        const auto plane = [&](
+                const std::string& name, const void* output, long long size,
+                double bound, bool weighted) {
+            if (!output)
+                return FixedPlane<T>();
+            const auto it = sums.find(name);
+            require(it != sums.end(), "the sums of the clouds need " + name);
+            ++used;
+            return fixed_plane_of<T>(
+                    "sums['" + name + "']", it->second, size,
+                    weighted || sizeof(T) == 8, bound, bad);
+        };
+        CloudSums<T> s;
+        s.image = plane(
+                "image", g.image, nimage,
+                surface * std::abs(double(g.image_scale)), false);
+        s.scube = plane(
+                "scube", g.scube, nimage * g.spec_size,
+                surface * line_flux / std::abs(double(g.spec_step)), false);
+        s.rdata = plane(
+                "rdata", g.rdata, nspat,
+                surface * std::abs(double(g.rdata_scale)), false);
+        s.rdata_cmp = plane("rdata_cmp", g.rdata_cmp, nspat, surface, false);
+        s.ordata = plane("ordata", g.ordata, nspat, surface, false);
+        s.ordata_cmp = plane(
+                "ordata_cmp", g.ordata_cmp, nspat, surface, false);
+        s.vdata_cmp = plane(
+                "vdata_cmp", g.vdata_cmp, nspat, surface * WEIGHTED, true);
+        s.ddata_cmp = plane(
+                "ddata_cmp", g.ddata_cmp, nspat, surface * WEIGHTED, true);
+        s.vdweight_cmp = plane(
+                "vdweight_cmp", g.vdweight_cmp, nspat, surface, false);
+        s.vvec_cmp = plane(
+                "vvec_cmp", g.vvec_cmp, 3 * nspat, surface * WEIGHTED, true);
+        s.fields = plane(
+                "fields", f.fields, (4 + nk) * nspat, surface * WEIGHTED,
+                true);
+        require(used == sums.size(),
+                "sums has words of an output that is not given");
+        s.bad = bad.data();
+        return s;
     }
 
     // Turn the optical depth of each voxel of an opacity cube (in (x, y, z)
@@ -915,12 +1000,17 @@ struct GModel
         std::apply([&](auto&&... args) {
             cls.def_static(
                     "mcdisk_evaluate", &mcdisk_evaluate, ReleaseGil(), args...);
-        }, evaluate_args(
-                nb::arg("disk"), nb::arg("cloud_flux").noconvert(),
-                nb::arg("last_cloud_flux").noconvert(), nb::arg("seed"),
-                nb::arg("quasi"), nb::arg("linear"), nb::arg("nclouds"),
-                nb::arg("ncloudscsum").noconvert(),
-                nb::arg("has_analytical_integral").noconvert()));
+        }, std::tuple_cat(
+                evaluate_args(
+                        nb::arg("disk"), nb::arg("cloud_flux").noconvert(),
+                        nb::arg("last_cloud_flux").noconvert(),
+                        nb::arg("seed"), nb::arg("quasi"), nb::arg("linear"),
+                        nb::arg("nclouds"),
+                        nb::arg("ncloudscsum").noconvert(),
+                        nb::arg("has_analytical_integral").noconvert()),
+                std::make_tuple(
+                        nb::arg("sums"), nb::arg("sums_bad").noconvert(),
+                        nb::arg("light"), nb::arg("line_flux"))));
         cls.def_static("opacity_accumulate", &opacity_accumulate,
                 ReleaseGil(),
                 nb::arg("spat_size"), nb::arg("opacity").noconvert());

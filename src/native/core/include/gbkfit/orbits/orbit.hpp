@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gbkfit/utilities/fixedsums.hpp"
+
 namespace gbkfit {
 
 // The number of the moments of the light of orbits in a cell (see
@@ -120,12 +122,15 @@ struct OrbitArgs
     // The spectrum of all the orbits in each target (optional), of the
     // light of orbit k light[k]: its light at the velocity v in the
     // channel floor(channel_scale v + channel_offset) of nchannels, at
-    // spectra[c ntargets + t] (which the orbits add to together)
+    // spectra[c ntargets + t] (added to). The orbits add to the sums of
+    // spectra_sums at once (in fixed point, the same bits every run, see
+    // FixedPlane), which are then added to spectra.
     const T* light = nullptr;
     int nchannels = 0;
     T channel_scale = 0;
     T channel_offset = 0;
     T* spectra = nullptr;
+    FixedPlane<T> spectra_sums;
 
     // The moments of the light of all the orbits in the cells (optional,
     // with the cells and light): in cell (i, j), at cell_moments[
@@ -135,8 +140,12 @@ struct OrbitArgs
     // spheroid; m = 1 to 8): v_r, v_R, v_phi, v_r^2, v_theta^2, v_phi^2,
     // v_R^2 and v_z^2 (r, theta and phi spherical, theta from the axis;
     // R, phi and z cylindrical; the means of v_theta and v_z are 0, of
-    // orbits mirrored about the plane, which the sky sees)
+    // orbits mirrored about the plane, which the sky sees; added to, by
+    // way of the sums of cell_moments_sums, as the spectra). The sums
+    // share one flag of a term out of range (sums_bad, see fixed_add).
     T* cell_moments = nullptr;
+    FixedPlane<T> cell_moments_sums;
+    int* sums_bad = nullptr;
 
     // The number of steps of each orbit (optional), and its energy
     // ((km/s)^2, optional) at its start (energies[2k]) and its end

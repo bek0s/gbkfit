@@ -64,6 +64,19 @@ OrbitsWrapper<T>::orbits_integrate(const OrbitArgs<T>& a)
         launch_grid("orbits_record", count, BLOCK_SIZE, shared,
                 kernels::orbits_record<T>, a, first, ntile);
     }
+    // (the sums of the spectra and of the moments of the cells, see
+    // OrbitArgs)
+    if (a.spectra) {
+        launch("fixed_merge", a.spectra_sums.size,
+                kernels::fixed_merge<T>, a.spectra_sums, a.spectra);
+    }
+    if (a.cell_moments) {
+        launch("fixed_merge", a.cell_moments_sums.size,
+                kernels::fixed_merge<T>, a.cell_moments_sums,
+                a.cell_moments);
+    }
+    if (a.sums_bad)
+        check(cudaMemset(a.sums_bad, 0, sizeof(int)), "orbits_integrate");
 }
 
 template struct OrbitsWrapper<float>;

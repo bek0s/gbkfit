@@ -17,7 +17,6 @@ from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ModelEvaluationError, ParamValues
 from .. import traits
 from .._nodal import tail_edge
-from ..plan import FieldsLayout
 from . import _nodal
 from .pressure import PressureSupport
 
@@ -429,12 +428,14 @@ class CloudDiskPlan(_nodal.DiskPlan):
         self._s_ncloudscsum = driver.mem_alloc_s(npools, np.int32)
         self._s_cloud_flux = driver.mem_alloc_s(npools, dtype)
         self._s_last_cloud_flux = driver.mem_alloc_s(npools, dtype)
-
-    def fields_layout(self) -> FieldsLayout:
-        # j, v, s, its line opacity and the scratch of the moments of
-        # the clouds
-        nk = self._fields_lines()
-        return FieldsLayout(layer=False, nslots=4 + nk, line_opacity=nk > 0)
+        # The clouds add up in fixed point, so that an evaluation gives
+        # the same bits every time (see gbkfit/utilities/fixedsums.hpp):
+        # the words of the sums of each output, by its name and shape
+        # (made at its first evaluation, and left at 0 by each), and
+        # the flag of a term out of their range
+        self._sums: dict[tuple[str, tuple[int, ...]], Any] = {}
+        self._sums_bad = driver.mem_alloc_d(1, np.int32)
+        driver.mem_fill(self._sums_bad, 0)
 
     def _pool_flux(self, params: ParamValues) -> np.ndarray:
         """
@@ -485,7 +486,14 @@ class CloudDiskPlan(_nodal.DiskPlan):
                 self._s_ncloudscsum, self._s_cloud_flux,
                 self._s_last_cloud_flux):
             driver.mem_copy_h2d(host, device)
-
+        # The bounds of the sums: the absolute flux of all the clouds,
+        # and that of the lines they add to a spectral cube (the plan's
+        # own)
+        light = np.sum(np.where(
+            counts > 0,
+            np.abs(self._s_cloud_flux[0]) * np.maximum(counts - 1, 0)
+            + np.abs(self._s_last_cloud_flux[0]), 0))
+        line_flux = np.sum(np.abs(self._lines_h[:, 2]))
         self._backend.mcdisk_evaluate(
             self._native_disk,
             cloud_flux=self._s_cloud_flux[1],
@@ -496,4 +504,40 @@ class CloudDiskPlan(_nodal.DiskPlan):
             nclouds=int(counts.sum()),
             ncloudscsum=self._s_ncloudscsum[1],
             has_analytical_integral=self._s_has_analytical_integral[1],
+            sums=self._sums_of(grid_and_outputs),
+            sums_bad=self._sums_bad,
+            light=float(light),
+            line_flux=float(line_flux),
             **grid_and_outputs)
+
+    def _sums_of(self, grid_and_outputs: dict[str, Any]) -> dict[str, Any]:
+        """
+        Return the words of the sums in fixed point of the outputs
+        that an evaluation has (see mcdisk_evaluate), by their names: a
+        row for each value of the output (of the fields with a slot
+        more, of the absolute light of the clouds), of two words for
+        float64 and the outputs of light weighted by velocity,
+        dispersion or line opacity, else one.
+        """
+        weighted = ('vdata_cmp', 'ddata_cmp', 'vvec_cmp', 'fields')
+        sums = {}
+        for name in (
+                'image', 'scube', 'rdata', 'rdata_cmp', 'ordata',
+                'ordata_cmp', 'vdata_cmp', 'ddata_cmp', 'vdweight_cmp',
+                'vvec_cmp', 'fields'):
+            output = grid_and_outputs.get(name)
+            if output is None:
+                continue
+            size = output.size
+            if name == 'fields':
+                nslots = 3 + self._fields_lines()
+                size = size // nslots * (nslots + 1)
+            two = name in weighted or self._dtype == np.float64
+            shape = (size, 2 if two else 1)
+            words = self._sums.get((name, shape))
+            if words is None:
+                words = self._driver.mem_alloc_d(shape, np.uint64)
+                self._driver.mem_fill(words, 0)
+                self._sums[name, shape] = words
+            sums[name] = words
+        return sums

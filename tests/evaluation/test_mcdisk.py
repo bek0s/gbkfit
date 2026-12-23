@@ -20,7 +20,8 @@ from modelutils import config_group_plan
 CONFIG_DIR = pathlib.Path(__file__).parents[1] / 'data' / 'mcdisk_vs_smdisk'
 
 # Two different random realisations of the mcdisk differ by about 5e-3.
-# The same realisation differs only by float rounding.
+# The same realisation on two drivers differs only by float rounding
+# (on one driver, not at all: its clouds add up in fixed point).
 SAME_REALISATION = 1e-5
 
 
@@ -52,16 +53,19 @@ def clouds(nclouds, seed=0, sampling='quasi'):
 
 
 def evaluate_disk(
-        disk, driver_type, component=None, properties=None, out_extra=None):
+        disk, driver_type, component=None, properties=None, out_extra=None,
+        dtype='float32'):
     """
     Evaluate the 'mcdisk' or 'smdisk' configuration with the given
     driver, and return its model cube. The options of the component
     (see with_options) and the parameter properties of the configuration
-    can be overridden. The extra outputs go to out_extra, if given.
+    can be overridden, and the type of its values given. The extra
+    outputs go to out_extra, if given.
     """
     import gbkfit.params
     config = ruamel.yaml.YAML(typ='safe').load(CONFIG_DIR / f'{disk}.yaml')
     config['driver'] = dict(type=driver_type)
+    config['observations'][0]['dtype'] = dtype
     components = config['galaxies'][0]['components']
     components[0] = with_options(components[0], component or {})
     plan = config_group_plan(config)
@@ -228,6 +232,7 @@ np.save(sys.argv[2], evaluate_disk('mcdisk', sys.argv[1]))
 
 
 def test_mcdisk_does_not_depend_on_thread_count(tmp_path):
+    # Not by a bit: the threads add the clouds in fixed point
     cubes = []
     for threads in (1, 3):
         output = tmp_path / f'threads_{threads}.npy'
@@ -236,7 +241,58 @@ def test_mcdisk_does_not_depend_on_thread_count(tmp_path):
             env=os.environ | dict(OMP_NUM_THREADS=str(threads)),
             cwd=pathlib.Path(__file__).parent, check=True)
         cubes.append(np.load(output))
-    assert relative_difference(cubes[1], cubes[0]) < SAME_REALISATION
+    np.testing.assert_array_equal(cubes[1], cubes[0])
+
+
+def extra_values(extras):
+    """The values of extra outputs, by their names and ids."""
+    return {
+        (extra.name, tuple(sorted(extra.ids.items()))):
+            np.asarray(getattr(extra.value, 'data', extra.value))
+        for extra in extras.find()}
+
+
+@pytest.mark.parametrize('dtype', ['float32', 'float64'])
+def test_mcdisk_gives_the_same_bits_every_time(driver, dtype):
+    # The threads add the clouds in any order, in fixed point: the model
+    # and its maps of density, velocity and dispersion (fits take
+    # finite differences of the model, which would amplify the rounding
+    # of float sums in a different order)
+    models = []
+    for _ in range(2):
+        extras = Extras()
+        cube = evaluate_disk(
+            'mcdisk', driver.type(), out_extra=extras, dtype=dtype)
+        models.append((cube, extra_values(extras)))
+    (cube, extras), (again, extras_again) = models
+    assert cube.dtype == dtype and cube.any()
+    np.testing.assert_array_equal(again, cube)
+    assert {name for name, _ in extras} >= {'bdata', 'vdata', 'ddata'}
+    assert extras_again.keys() == extras.keys()
+    for key, value in extras.items():
+        np.testing.assert_array_equal(extras_again[key], value, str(key))
+
+
+def test_mcdisk_sums_out_of_their_range_give_nan(driver):
+    # A velocity beyond the range of the fixed-point sums of the
+    # velocity map (far beyond that of light) turns all the outputs of
+    # the clouds to NaN, rather than letting the sums wrap around; the
+    # next evaluation of the same plan is clean again
+    import gbkfit.params
+    config = ruamel.yaml.YAML(typ='safe').load(CONFIG_DIR / 'mcdisk.yaml')
+    config['driver'] = dict(type=driver.type())
+    plan = config_group_plan(config)
+
+    def brightness(**properties):
+        params = gbkfit.params.ParamSpace.from_properties(
+            plan.group().pdescs(),
+            config['params']['properties'] | properties)
+        extras = Extras()
+        plan.model_h(params.evaluate(), extras)
+        return extras.get('bdata', component='component0').data
+
+    assert np.isnan(brightness(vpt_vt=1e15)).all()
+    assert np.isfinite(brightness()).all()
 
 
 # (the kernels count the clouds in int32, of up to 16 density traits)
@@ -266,7 +322,7 @@ def test_mcdisk_seed(driver, sampling, apart):
         'mcdisk', driver.type(), clouds(1_600_000, 0, sampling), NO_TAIL)
     seed1 = evaluate_disk(
         'mcdisk', driver.type(), clouds(1_600_000, 1, sampling), NO_TAIL)
-    assert relative_difference(seed0, default) < SAME_REALISATION
+    np.testing.assert_array_equal(seed0, default)
     assert relative_difference(seed1, default) > apart
     # Different realisations of the same disk
     assert seed1.sum() == pytest.approx(default.sum(), rel=1e-5)

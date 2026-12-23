@@ -427,23 +427,24 @@ orbits_record_moments(S* row, int t, T v, T share, const OrbitArgs<T>& a)
 }
 
 // Add light at the velocity v on the line of sight to the spectrum of
-// target t (see OrbitArgs), in its channel, if any, with AddFunT (atomic
-// where the orbits are recorded in parallel)
-template<auto AddFunT, typename T> constexpr void
+// target t (see OrbitArgs), in its channel, if any: to its sum, by
+// AtomicAddWordT (see fixed_add)
+template<auto AtomicAddWordT, typename T> constexpr void
 orbits_record_spectrum(int t, T v, T light, const OrbitArgs<T>& a)
 {
     const T channel = a.channel_scale * v + a.channel_offset;
     if (!(channel >= 0 && channel < a.nchannels))
         return;
-    AddFunT(a.spectra + (long long)(channel) * a.ntargets + t, light);
+    fixed_add<AtomicAddWordT>(
+            a.spectra_sums, (long long)(channel) * a.ntargets + t, light);
 }
 
 // Record a copy of a sample of orbit k on the sky: at the point (x, y)
 // of the sky with the velocity v on the line of sight, of the given
 // weight, in the targets of rows (see OrbitRows) of the cell of each
-// grid that holds it, with its twin (see OrbitArgs); AddFunT adds to the
-// spectra, and AddRowFunT to the rows
-template<auto AddFunT, auto AddRowFunT, typename T, typename S>
+// grid that holds it, with its twin (see OrbitArgs); AtomicAddWordT adds
+// to the sums of the spectra (see fixed_add), and AddRowFunT to the rows
+template<auto AtomicAddWordT, auto AddRowFunT, typename T, typename S>
 constexpr void
 orbits_record_sky(
         int k, T x, T y, T v, T weight,
@@ -477,10 +478,10 @@ orbits_record_sky(
             }
             if (a.spectra)
             {
-                orbits_record_spectrum<AddFunT>(
+                orbits_record_spectrum<AtomicAddWordT>(
                         t, v, share * a.light[orbit], a);
                 if (a.twins)
-                    orbits_record_spectrum<AddFunT>(
+                    orbits_record_spectrum<AtomicAddWordT>(
                             t, -v, share * a.light[orbit + 1], a);
             }
         }
@@ -509,8 +510,9 @@ orbits_sky(const OrbitArgs<T>& a, T (&sky)[3][3])
 // Add a sample of orbit k at the position x and the velocity v (in the
 // frame of its spheroid) to the time of the orbit in its cell, and of its
 // twin (see OrbitRows; if any), with AddRowFunT, and to the moments of the
-// light of the orbits there (see OrbitArgs; if wanted), with AddFunT
-template<auto AddFunT, auto AddRowFunT, typename T, typename S>
+// light of the orbits there (see OrbitArgs; if wanted): to their sums, by
+// AtomicAddWordT (see fixed_add_weighted)
+template<auto AtomicAddWordT, auto AddRowFunT, typename T, typename S>
 constexpr void
 orbits_record_cell(
         int k, const T* x, const T* v, const OrbitArgs<T>& a,
@@ -548,15 +550,21 @@ orbits_record_cell(
         1, vr, vR, vphi, vr * vr, vtheta * vtheta, vphi * vphi, vR * vR,
         vz * vz};
     const long long orbit = a.twins ? 2 * k : k;
-    T* out = a.cell_moments
-            + (long long)(i * a.ncell_b + j) * ORBITS_CELL_MOMENTS;
+    const long long first = (long long)(i * a.ncell_b + j)
+            * ORBITS_CELL_MOMENTS;
     for (int m = 0; m < ORBITS_CELL_MOMENTS; ++m)
     {
-        AddFunT(out + m, weight * a.light[orbit] * moments[m]);
+        fixed_add_weighted<AtomicAddWordT>(
+                a.cell_moments_sums, first + m, weight * a.light[orbit],
+                moments[m]);
         // (its twin: the velocities reversed)
         if (a.twins)
-            AddFunT(out + m, (m >= 1 && m <= 3 ? -1 : 1)
-                    * weight * a.light[orbit + 1] * moments[m]);
+        {
+            fixed_add_weighted<AtomicAddWordT>(
+                    a.cell_moments_sums, first + m,
+                    weight * a.light[orbit + 1],
+                    (m >= 1 && m <= 3 ? -1 : 1) * moments[m]);
+        }
     }
 }
 
@@ -567,7 +575,7 @@ orbits_record_cell(
 // (nphi of them evenly spaced, from a fraction of a turn that changes
 // from sample to sample by the golden ratio), and mirrored about the
 // plane if c is odd
-template<auto AddFunT, auto AddRowFunT, typename T, typename S>
+template<auto AtomicAddWordT, auto AddRowFunT, typename T, typename S>
 constexpr void
 orbits_record_copy(
         int k, int n, int c, const T* x, const T* v,
@@ -591,7 +599,7 @@ orbits_record_copy(
     // (the velocity times its scale, see OrbitArgs)
     const T sv = a.velocity_scale
             * (sky[2][0] * pvx + sky[2][1] * pvy + sky[2][2] * pvz);
-    orbits_record_sky<AddFunT, AddRowFunT>(
+    orbits_record_sky<AtomicAddWordT, AddRowFunT>(
             k, sx, sy, sv, T{1} / (2 * a.nphi * a.nsamples), a, rows);
 }
 
@@ -666,8 +674,9 @@ orbits_trajectory(int k, const OrbitArgs<T>& a, T* samples)
 
 // Record orbit k from its samples (see orbits_trajectory), one after the
 // other, into its outputs (see OrbitArgs), which only it writes to, from
-// 0, and the spectra, which AddFunT adds to (from 0 before)
-template<auto AddFunT, typename T> constexpr void
+// 0, and the sums of the spectra and of the moments of the cells, which
+// AtomicAddWordT adds to (see fixed_add)
+template<auto AtomicAddWordT, typename T> constexpr void
 orbits_record_orbit(int k, const OrbitArgs<T>& a, const T* samples)
 {
     const int twins = a.twins ? 2 : 1;
@@ -696,10 +705,10 @@ orbits_record_orbit(int k, const OrbitArgs<T>& a, const T* samples)
         if (std::isnan(sample[0]))
             continue;
         if (rows.cells || a.cell_moments)
-            orbits_record_cell<AddFunT, orbits_add<T>>(
+            orbits_record_cell<AtomicAddWordT, orbits_add<T>>(
                     k, sample, sample + 3, a, rows);
         for (int c = 0; a.nsky && c < 2 * a.nphi; ++c)
-            orbits_record_copy<AddFunT, orbits_add<T>>(
+            orbits_record_copy<AtomicAddWordT, orbits_add<T>>(
                     k, n, c, sample, sample + 3, sky, a, rows);
     }
 }

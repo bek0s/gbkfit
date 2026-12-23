@@ -18,11 +18,14 @@
 
 namespace gbkfit::host::kernels {
 
-template<typename T> inline void
-atomic_add(T* addr, T val)
+// An atomic add of a word that returns its old value (see fixed_add)
+inline unsigned long long
+atomic_add_word(unsigned long long* addr, unsigned long long val)
 {
-    #pragma omp atomic update
-    addr[0] += val;
+    unsigned long long old;
+    #pragma omp atomic capture
+    { old = addr[0]; addr[0] += val; }
+    return old;
 }
 
 // A plain add, for outputs that one thread writes to
@@ -30,6 +33,40 @@ template<typename T> inline void
 add(T* addr, T val)
 {
     addr[0] += val;
+}
+
+// The sum of term(i) for i in [0, size), in double precision: each thread
+// sums its share of the terms (the same share on every run), and their
+// sums add up in the order of the threads, so the sum is the same bits
+// every run (an OpenMP reduction adds them up in the order the threads
+// finish)
+template<typename TermT> double
+ordered_sum(int size, TermT term)
+{
+    std::vector<double> sums(omp_get_max_threads(), 0.0);
+    #pragma omp parallel
+    {
+        double sum = 0;
+        #pragma omp for schedule(static)
+        for (int i = 0; i < size; ++i)
+            sum += term(i);
+        sums[omp_get_thread_num()] = sum;
+    }
+    double sum = 0;
+    for (const double partial : sums)
+        sum += partial;
+    return sum;
+}
+
+// Add the sums of a plane to out, and set them back to 0 (see
+// gbkfit::fixed_merge)
+template<typename T> void
+fixed_merge(const FixedPlane<T>& p, T* out)
+{
+    // Parallelization: per sum
+    #pragma omp parallel for
+    for (long long idx = 0; idx < p.size; ++idx)
+        gbkfit::fixed_merge(p, idx, out);
 }
 
 template<typename T> void
@@ -277,19 +314,26 @@ gmodel_mcdisk_evaluate(
     #pragma omp parallel for
     for (int ci = 0; ci < mc.nclouds; ++ci)
     {
-        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>, Linear>(
+        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add_word, Linear>(
                 ci, a, g, mc, f);
     }
 
-    // The fields of each voxel, from the moments of its clouds.
-    // Parallelization: per voxel
+    // Their sums into the outputs, and the fields of each voxel from the
+    // moments of its clouds (see CloudSums). Parallelization: per sum
+    gbkfit::gmodel_mcdisk_outputs(
+            mc.sums, g, [](const FixedPlane<T>& p, T* out) {
+                fixed_merge(p, out);
+            });
     if (f.fields) {
         const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
                 * g.spat_size[2];
         #pragma omp parallel for
         for (long long idx = 0; idx < nspat; ++idx)
-            gbkfit::gmodel_mcdisk_fields_moments(idx, a, g, f);
+            gbkfit::gmodel_mcdisk_fields_moments(
+                    idx, a, g, f, mc.sums.fields);
     }
+    if (mc.sums.bad)
+        mc.sums.bad[0] = 0;
 }
 
 template<typename T, Output Out, bool FullKinematics, bool RingSearch> void
@@ -307,8 +351,8 @@ gmodel_smdisk_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < size_z; ++z) {
 
-    gbkfit::gmodel_smdisk_evaluate_spaxel<
-            add<T>, Out, FullKinematics, RingSearch>(x, y, z, a, g, f);
+    gbkfit::gmodel_smdisk_evaluate_spaxel<Out, FullKinematics, RingSearch>(
+            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -325,7 +369,8 @@ gmodel_smcone_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < g.spat_size[2]; ++z) {
 
-    gbkfit::gmodel_smcone_evaluate_voxel<add<T>, Out>(x, y, z, a, g, f);
+    gbkfit::gmodel_smcone_evaluate_voxel<Out>(
+            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -342,8 +387,8 @@ gmodel_smspheroid_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < g.spat_size[2]; ++z) {
 
-    gbkfit::gmodel_smspheroid_evaluate_voxel<add<T>, Out>(
-            x, y, z, a, g, f);
+    gbkfit::gmodel_smspheroid_evaluate_voxel<Out>(
+            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -359,7 +404,8 @@ gmodel_smspheroid_evaluate_projected(
     for (int y = 0; y < g.spat_size[1]; ++y) {
     for (int x = 0; x < g.spat_size[0]; ++x) {
 
-    gbkfit::gmodel_smspheroid_evaluate_pixel<add<T>>(x, y, a, g);
+    gbkfit::gmodel_smspheroid_evaluate_pixel(
+            x, y, a, g, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -477,34 +523,24 @@ objective_noise_sum(
         const T* mdl_d, const T* mdl_w,
         int size, T weight, T scale, T jitter, T scale_minimum, double* sum)
 {
-    double sum_ = 0;
-    #pragma omp parallel for reduction(+:sum_)
-    for (int i = 0; i < size; ++i) {
-
-        sum_ += gbkfit::objective_noise_term(
+    sum[0] = ordered_sum(size, [&](int i) {
+        return gbkfit::objective_noise_term(
                 i,
                 obs_e, obs_m,
                 mdl_d, mdl_w,
                 weight, scale, jitter, scale_minimum);
-
-    }
-    sum[0] = sum_;
+    });
 }
 
 template<typename T> void
 objective_residual_sum(
         const T* residual, int size, bool squared, double* sum)
 {
-    // Accumulate in double precision: a cube can have millions of terms
-    double sum_ = 0;
-    #pragma omp parallel for reduction(+:sum_)
-    for (int i = 0; i < size; ++i) {
-
-    const double r = residual[i];
-    sum_ += squared ? r * r : std::abs(r);
-
-    }
-    sum[0] = sum_;
+    // (in double precision: a cube can have millions of terms)
+    sum[0] = ordered_sum(size, [&](int i) {
+        const double r = residual[i];
+        return squared ? r * r : std::abs(r);
+    });
 }
 
 // The sums of each spectrum (of nouter * ninner, each of nchannels: the
@@ -570,7 +606,8 @@ orbits_potential(
 // time: each orbit integrated by one thread, its samples kept (see
 // gbkfit::orbits_trajectory), then recorded by one thread (see
 // gbkfit::orbits_record_orbit); their times differ, so they are handed
-// out one by one; they add to the spectra atomically
+// out one by one; they add to the sums of the spectra and of the moments
+// of the cells atomically, which then go to their outputs
 template<typename T> void
 orbits_integrate(const OrbitArgs<T>& a)
 {
@@ -586,10 +623,16 @@ orbits_integrate(const OrbitArgs<T>& a)
 
         #pragma omp parallel for schedule(dynamic)
         for (int k = first; k < last; ++k) {
-            gbkfit::orbits_record_orbit<atomic_add<T>>(
+            gbkfit::orbits_record_orbit<atomic_add_word>(
                     k, a, a.samples + 6LL * a.nsamples * (k - first));
         }
     }
+    if (a.spectra)
+        fixed_merge(a.spectra_sums, a.spectra);
+    if (a.cell_moments)
+        fixed_merge(a.cell_moments_sums, a.cell_moments);
+    if (a.sums_bad)
+        a.sums_bad[0] = 0;
 }
 
 } // namespace gbkfit::host::kernels

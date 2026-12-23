@@ -89,14 +89,13 @@ struct GridArgs
 // spectral cube; see GridArgs): planes of the size of the 3d grid, one
 // after the other. A thick smooth component writes the light of each
 // voxel (its density times the depth of the voxel: j), its velocity v and
-// dispersion s. A Monte Carlo disk adds the moments of its clouds in each
-// voxel (see gmodel_mcdisk_fields_moments), which then become j, v and s
-// of one line, in four planes (the fourth is scratch). A thin disk writes
-// j, v, s and the position along the depth axis (in voxels) where its
-// plane crosses the line of sight of each spaxel, in four images (planes
-// of the size of the x and y axes). With line opacity (see DiskArgs::opt),
-// a thick disk writes after s a plane of each line: j times the
-// coefficient of the line (before the scratch of a Monte Carlo disk).
+// dispersion s. A Monte Carlo disk writes the same, of one line of the
+// moments of its clouds in each voxel (see gmodel_mcdisk_fields_moments).
+// A thin disk writes j, v, s and the position along the depth axis (in
+// voxels) where its plane crosses the line of sight of each spaxel, in
+// four images (planes of the size of the x and y axes). With line opacity
+// (see DiskArgs::opt), a thick disk writes after s a plane of each line:
+// j times the coefficient of the line.
 template<typename T>
 struct FieldsArgs
 {

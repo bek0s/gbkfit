@@ -101,11 +101,20 @@ def test_the_clouds_keep_their_dispersion_at_a_large_systemic_velocity(
     # Clouds of one velocity: the line of each voxel is theirs (float32
     # would lose it in the moments of velocities of 3000)
     params = DISK_PARAMS | dict(vsys=3000, vpt_vt=0, dpt_a=10)
-    (j, v, s, _), _ = evaluate_fields(
+    (j, v, s), _ = evaluate_fields(
         driver, disk('clouds'), params, native_grid((24, 24, 24)))
     on = j != 0
     np.testing.assert_allclose(v[on], 3000, rtol=1e-6)
     np.testing.assert_allclose(s[on], 10, rtol=1e-4)
+
+
+def test_the_fields_of_clouds_are_the_same_bits_every_time(driver):
+    # The clouds add their moments up in fixed point, in any order
+    grid = native_grid((24, 24, 24))
+    fields, _ = evaluate_fields(driver, disk('clouds'), DISK_PARAMS, grid)
+    again, _ = evaluate_fields(driver, disk('clouds'), DISK_PARAMS, grid)
+    assert fields[0].any()
+    np.testing.assert_array_equal(again, fields)
 
 
 def test_a_thin_disk_is_a_layer_where_its_plane_crosses(driver):
