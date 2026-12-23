@@ -466,7 +466,10 @@ def _spectral_header(ctype, **rest):
         u.m, u.spectral())),
     ('VRAD', dict(RESTWAV=0.21), (0.21 * u.m).to(u.Hz, u.spectral())),
     ('VRAD', {}, None),
-    ('VELO', dict(RESTFRQ=1.420405752e9), None)])
+    # Relativistic velocities take either, as it is
+    ('VELO', dict(RESTFRQ=1.420405752e9), 1.420405752e9 * u.Hz),
+    ('VELO', dict(RESTWAV=6.5628e-7), 6.5628e-7 * u.m),
+    ('VELO', {}, None)])
 def test_rest_of_the_spectral_axis(ctype, keywords, rest):
     coords = write(_spectral_header(ctype, **keywords), shape=(6, 20, 24))
     if rest is None:
@@ -491,17 +494,37 @@ def test_rest_can_be_given():
     coords = read_data(
         'plain.fits', spectral=SpectralReading(rest='6562.8 Angstrom'))[1]
     assert coords.spectral.rest == 6562.8 * u.Angstrom
-    with pytest.raises(ValueError, match="takes no rest"):
-        fits.writeto('velo.fits', np.zeros((6, 20, 24), np.float32),
-                     fits.Header(_spectral_header('VELO')))
-        read_data(
-            'velo.fits', spectral=SpectralReading(rest='6562.8 Angstrom'))
+
+
+def test_a_rest_given_to_relativistic_velocities():
+    # Relativistic velocities (VELO) take a rest of either kind as it
+    # is, and keep their values; of a header that has another rest,
+    # they are not linear in those of the given one: an error
+    data = np.zeros((6, 20, 24), np.float32)
+    fits.writeto('velo.fits', data, fits.Header(_spectral_header('VELO')))
+    for rest in ('6562.8 Angstrom', '1420.405752 MHz'):
+        coords = read_data('velo.fits', spectral=SpectralReading(rest=rest))[1]
+        assert coords.spectral.rest == make_rest(rest)
+        assert coords.spectral.convention == 'relativistic'
+        assert coords.rval[2] == 0.0 and coords.step[2] == 10.0
+    fits.writeto('hi.fits', data, fits.Header(
+        _spectral_header('VELO', RESTFRQ=1.420405752e9)))
+    coords = read_data(
+        'hi.fits', spectral=SpectralReading(rest='21.1061140542 cm'))[1]
+    assert coords.spectral.rest.to_value(u.cm) == pytest.approx(
+        21.1061140542)
+    with pytest.raises(ValueError, match="VELO axis of the rest") as caught:
+        read_data('hi.fits', spectral=SpectralReading(rest='1420 MHz'))
+    assert caught.value.config_path == ['spectral', 'rest']
 
 
 @pytest.mark.parametrize('rest, convention, ctype, keyword', [
     ('6562.8 Angstrom', None, 'VOPT', 'RESTWAV'),
     ('1420.405752 MHz', None, 'VRAD', 'RESTFRQ'),
     (None, None, 'VELO', None),
+    # Relativistic velocities of a rest of either kind
+    ('1420.405752 MHz', 'relativistic', 'VELO', 'RESTFRQ'),
+    ('6562.8 Angstrom', 'relativistic', 'VELO', 'RESTWAV'),
     # Conventions without a rest; log velocities as a linear axis
     (None, 'radio', 'VRAD', None),
     (None, 'optical', 'VOPT', None),

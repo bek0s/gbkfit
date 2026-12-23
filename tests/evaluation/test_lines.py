@@ -169,11 +169,27 @@ def test_the_redshift_places_the_lines_on_log_axes(rest, k):
     assert nii_scale == pytest.approx(1, rel=1e-12)
 
 
+def test_the_lines_of_other_rests_on_relativistic_axes():
+    # On an axis of relativistic velocities of the rest of Halpha as
+    # observed (FITS VELO with its rest): Halpha is at 0, [NII] 6583 at
+    # the relativistic velocity v of D = 6585.27 / 6564.61, and a km/s
+    # of the galaxy spans 1 - (v / c)^2 km/s of the axis there
+    (halpha, halpha_scale), (nii, nii_scale) = halpha_nii(
+        6564.61 * 2.5, 'relativistic')
+    d = 6585.27 / 6564.61
+    v = C * (d ** 2 - 1) / (d ** 2 + 1)
+    assert halpha == pytest.approx(0, abs=1e-6)
+    assert halpha_scale == pytest.approx(1, rel=1e-12)
+    assert nii == pytest.approx(v, rel=1e-9)
+    assert nii_scale == pytest.approx(1 - (v / C) ** 2, rel=1e-12)
+
+
 @pytest.mark.parametrize('rest, convention, centre, stretch', [
     ('1420.405751768 MHz', None, C * (1 - 1 / D), 1 / D),
     ('6564.61 Angstrom', None, C * (D - 1), D),
     ('6564.61 Angstrom', 'log', C * np.log(D), 1),
-    (None, None, 10000, 1 - (10000 / C) ** 2)])
+    (None, None, 10000, 1 - (10000 / C) ** 2),
+    ('1420.405751768 MHz', 'relativistic', 10000, 1 - (10000 / C) ** 2)])
 def test_the_systemic_velocity_is_one_on_every_axis(
         rest, convention, centre, stretch):
     # A galaxy at the redshift 0 and vsys = 10000 km/s, on an axis of

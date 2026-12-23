@@ -464,7 +464,9 @@ def test_a_convention_other_than_that_of_the_data_warns(tmp_path, caplog):
     # frequency
     (dict(RESTWAV=6564.614e-10, AIRORVAC='air'), 'radio',
      (4.566795e14 * u.Hz, None)),
-    (dict(RESTFRQ=1.420405752e9), 'relativistic', (None, None))])
+    # Relativistic velocities keep the rest as it is
+    (dict(RESTFRQ=1.420405752e9), 'relativistic',
+     (1.420405752e9 * u.Hz, None))])
 def test_relabelled_velocities_keep_the_line_of_their_rest(
         tmp_path, rest, convention, relabelled):
     # A convention given for files of another relabels their velocities,

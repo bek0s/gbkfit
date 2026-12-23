@@ -83,13 +83,16 @@ def test_make_grid_errors(options, message):
 
 
 def test_velocity_conventions_follow_the_rest():
-    # Of a rest wavelength, optical by default or log; of a frequency,
-    # radio; without a rest, any, none by default
+    # Of a rest wavelength, optical by default, log or relativistic; of
+    # a frequency, radio by default or relativistic; without a rest,
+    # any, none by default
     wave = make_rest('6563 Angstrom')
     freq = make_rest('1420 MHz')
     assert make_convention(None, wave) == 'optical'
     assert make_convention('log', wave) == 'log'
     assert make_convention(None, freq) == 'radio'
+    for rest in (wave, freq):
+        assert make_convention('relativistic', rest) == 'relativistic'
     assert make_convention(None, None) is None
     for convention in DopplerConvention:
         assert make_convention(convention, None) == convention
@@ -101,6 +104,7 @@ def test_velocity_conventions_follow_the_rest():
 
 @pytest.mark.parametrize('rest, convention', [
     ('6563 Angstrom', None), ('6563 Angstrom', 'log'), ('1420 MHz', None),
+    ('6563 Angstrom', 'relativistic'), ('1420 MHz', 'relativistic'),
     (None, None), (None, 'optical'), (None, 'log'), (None, 'radio')])
 def test_velocity_conventions_place_light(rest, convention):
     # Each convention turns velocities into the 1 + z of their light and
