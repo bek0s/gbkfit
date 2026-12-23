@@ -25,6 +25,16 @@ atomic_add(T* addr, T val)
     addr[0] += val;
 }
 
+// An atomic add of a word that returns its old value (see fixed_add)
+inline unsigned long long
+atomic_add_word(unsigned long long* addr, unsigned long long val)
+{
+    unsigned long long old;
+    #pragma omp atomic capture
+    { old = addr[0]; addr[0] += val; }
+    return old;
+}
+
 // A plain add, for outputs that one thread writes to
 template<typename T> inline void
 add(T* addr, T val)
@@ -277,19 +287,28 @@ gmodel_mcdisk_evaluate(
     #pragma omp parallel for
     for (int ci = 0; ci < mc.nclouds; ++ci)
     {
-        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>, Linear>(
+        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add_word, Linear>(
                 ci, a, g, mc, f);
     }
 
-    // The fields of each voxel, from the moments of its clouds.
-    // Parallelization: per voxel
+    // Their sums into the outputs, and the fields of each voxel from the
+    // moments of its clouds (see CloudSums). Parallelization: per sum
+    gbkfit::gmodel_mcdisk_outputs(
+            mc.sums, g, [](const FixedPlane<T>& p, T* out) {
+                #pragma omp parallel for
+                for (long long idx = 0; idx < p.size; ++idx)
+                    gbkfit::gmodel_mcdisk_merge(idx, p, out);
+            });
     if (f.fields) {
         const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
                 * g.spat_size[2];
         #pragma omp parallel for
         for (long long idx = 0; idx < nspat; ++idx)
-            gbkfit::gmodel_mcdisk_fields_moments(idx, a, g, f);
+            gbkfit::gmodel_mcdisk_fields_moments(
+                    idx, a, g, f, mc.sums.fields);
     }
+    if (mc.sums.bad)
+        mc.sums.bad[0] = 0;
 }
 
 template<typename T, Output Out, bool FullKinematics, bool RingSearch> void

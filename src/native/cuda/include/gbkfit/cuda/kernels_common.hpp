@@ -27,6 +27,15 @@ atomic_add(T* addr, T val)
     atomicAdd(addr, val);
 }
 
+// An atomic add of a word (unsigned long long) that returns its old
+// value (see fixed_add). (A template, as atomic_add: a device function
+// that host code can name.)
+template<typename W> inline constexpr W
+atomic_add_word(W* addr, W val)
+{
+    return atomicAdd(addr, val);
+}
+
 // The voxel (x, y, z) of the thread of a kernel of one thread per voxel of
 // size_x x size_y x size_z voxels, if the thread has one (64-bit indices:
 // there can be more voxels than an int holds)

@@ -849,7 +849,10 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
             ncloudscsum=memory.to_device(np.array([10], np.int32)),
             has_analytical_integral=memory.to_device(
                 np.ones(ntraits, bool)),
-            **grid)
+            # (the words of the sums of the image, in float32: one each)
+            sums=dict(image=memory.to_device(np.zeros((64, 1), np.uint64))),
+            sums_bad=memory.to_device(np.zeros(1, np.int32)),
+            light=10.0, line_flux=0.0, **grid)
     else:
         gmodel.smdisk_evaluate(disk, **grid)
     return memory.to_host(image)

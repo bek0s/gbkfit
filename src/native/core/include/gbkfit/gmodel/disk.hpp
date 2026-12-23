@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gbkfit/gmodel/component.hpp"
+#include "gbkfit/utilities/fixedsums.hpp"
 
 namespace gbkfit {
 
@@ -103,6 +104,33 @@ struct DiskTraitsArgs
     T* out = nullptr;
 };
 
+// The sums that the clouds of a Monte Carlo disk add their light to, in
+// fixed point (see FixedPlane), so that the outputs do not depend on the
+// order in which the threads add: a plane for each output of GridArgs
+// that the kernel writes (of its size; vvec_cmp of its three planes), and
+// one for its fields (their j, the moments of the clouds, the light times
+// the coefficient of each line, and the absolute light: see
+// gmodel_mcdisk_write_voxel). The kernel then adds each plane to its
+// output (see gmodel_mcdisk_merge), and turns that of the fields into
+// them (see gmodel_mcdisk_fields_moments). They share one flag (bad) of
+// a term out of range (see fixed_add), which turns them all to NaN.
+template<typename T>
+struct CloudSums
+{
+    FixedPlane<T> image;
+    FixedPlane<T> scube;
+    FixedPlane<T> rdata;
+    FixedPlane<T> rdata_cmp;
+    FixedPlane<T> ordata;
+    FixedPlane<T> ordata_cmp;
+    FixedPlane<T> vdata_cmp;
+    FixedPlane<T> ddata_cmp;
+    FixedPlane<T> vdweight_cmp;
+    FixedPlane<T> vvec_cmp;
+    FixedPlane<T> fields;
+    int* bad = nullptr;
+};
+
 // The extra arguments of the Monte Carlo disk kernel. The clouds are made
 // in pools: one for each density trait with an analytical integral, and
 // one for each ring of the others. The arguments are the seed of the
@@ -115,7 +143,8 @@ struct DiskTraitsArgs
 // of a pool are quasi-random (see RNG); and whether the light of each
 // cloud is shared among the cells of the grid around it by linear
 // weights along each axis (so that the model changes continuously as the
-// clouds move), or goes all to its nearest cell.
+// clouds move), or goes all to its nearest cell; and the sums its clouds
+// add to (see CloudSums).
 template<typename T>
 struct MCDiskArgs
 {
@@ -128,6 +157,7 @@ struct MCDiskArgs
     const int* ncloudscsum = nullptr;
     int ncloudscsum_len = 0;
     const bool* has_analytical_integral = nullptr;
+    CloudSums<T> sums;
 };
 
 } // namespace gbkfit

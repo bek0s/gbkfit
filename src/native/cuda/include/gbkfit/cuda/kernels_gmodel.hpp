@@ -21,12 +21,25 @@ gmodel_mcdisk_evaluate(
 
     // (each cloud has its own stream of random numbers; see
     // gmodel_mcdisk_evaluate_cloud)
-    gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>, Linear>(
+    gbkfit::gmodel_mcdisk_evaluate_cloud<
+            atomic_add_word<unsigned long long>, Linear>(
             tid, a, g, mc, f);
 }
 
 template<typename T> __global__ void
-gmodel_mcdisk_fields_moments(DiskArgs<T> a, GridArgs<T> g, FieldsArgs<T> f)
+gmodel_mcdisk_merge(FixedPlane<T> p, T* out)
+{
+    // Parallelization: per sum
+    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= p.size)
+        return;
+
+    gbkfit::gmodel_mcdisk_merge(tid, p, out);
+}
+
+template<typename T> __global__ void
+gmodel_mcdisk_fields_moments(
+        DiskArgs<T> a, GridArgs<T> g, FieldsArgs<T> f, FixedPlane<T> sums)
 {
     // Parallelization: per voxel
     const long long nthreads = 1LL * g.spat_size[0] * g.spat_size[1]
@@ -35,7 +48,7 @@ gmodel_mcdisk_fields_moments(DiskArgs<T> a, GridArgs<T> g, FieldsArgs<T> f)
     if (tid >= nthreads)
         return;
 
-    gbkfit::gmodel_mcdisk_fields_moments(tid, a, g, f);
+    gbkfit::gmodel_mcdisk_fields_moments(tid, a, g, f, sums);
 }
 
 template<typename T, Output Out, bool FullKinematics, bool RingSearch>

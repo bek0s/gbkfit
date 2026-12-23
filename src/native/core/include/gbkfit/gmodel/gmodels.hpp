@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "gbkfit/constants.hpp"
 #include "gbkfit/gmodel/cone.hpp"
 #include "gbkfit/gmodel/disk.hpp"
@@ -9,13 +11,6 @@
 #include "gbkfit/utilities/indexutils.hpp"
 
 namespace gbkfit {
-
-template<auto AddFunT, typename T> void constexpr
-gmodel_image_evaluate(T* image, int x, int y, T rvalue, int spat_size_x)
-{
-    const int idx = index_2d_to_1d(x, y, spat_size_x);
-    AddFunT(&image[idx], rvalue);
-}
 
 // The channels [cmin, cmax] of [c0, c1) where a line of the given centre
 // and dispersion (in the units of the spectral axis) has most of its flux
@@ -75,30 +70,6 @@ gmodel_line_channels(
         add(c, flux * gauss_1d_mass(edge_lo, edge_hi) / spec_step);
         edge_lo = edge_hi;
     }
-}
-
-// Add a line of the given flux, centre and dispersion (in the units of
-// the spectral axis) to the spectrum (x, y) of a spectral cube (see
-// gmodel_line_range and gmodel_line_channels)
-template<auto AddFunT, typename T> void constexpr
-gmodel_scube_line(
-        T* scube, int x, int y, T rvalue, T vvalue, T dvalue,
-        int spat_size_x, int spat_size_y,
-        int spec_size_z,
-        T spec_step,
-        T spec_zero)
-{
-    int zmin, zmax;
-    if (!gmodel_line_range(
-            vvalue, dvalue, 0, spec_size_z, spec_step, spec_zero,
-            zmin, zmax))
-        return;
-    gmodel_line_channels(
-            rvalue, vvalue, dvalue, zmin, zmax, spec_step, spec_zero,
-            [&](int z, T value) {
-                AddFunT(&scube[index_3d_to_1d(
-                        x, y, z, spat_size_x, spat_size_y)], value);
-            });
 }
 
 // Turn the optical depth of each voxel of the spaxel (x, y) of an opacity
@@ -267,62 +238,61 @@ gmodel_attenuation(const VoxelOpacity<T>& o, int n, const T* ratios)
     return gmodel_transmission(tau_front, tau_own);
 }
 
-// Add the emission lines (see GridArgs::lines) of light of the given flux,
-// velocity and dispersion to the spectrum (x, y) of a spectral cube. The
-// opacity o of nopacity cubes (if not null) dims each line with its row of
-// ratios (see GridArgs::opacity_ratios).
-template<auto AddFunT, typename T> void constexpr
-gmodel_scube_evaluate(
-        T* scube, int x, int y, T rvalue, T vvalue, T dvalue,
-        int nlines, const T* lines,
-        const VoxelOpacity<T>* o, int nopacity, const T* opacity_ratios,
-        int spat_size_x, int spat_size_y,
-        int spec_size_z,
-        T spec_step,
-        T spec_zero)
+// Give add(z, value) the emission lines (see GridArgs::lines) of light of
+// the given flux, velocity and dispersion in each channel z of a spectrum
+// of the spectral axis of g (see gmodel_line_range and
+// gmodel_line_channels). The opacity o (if not null) dims each line with
+// its row of ratios (see GridArgs::opacity_ratios).
+template<typename T, typename AddT> constexpr void
+gmodel_spectrum_lines(
+        AddT add, T rvalue, T vvalue, T dvalue, const VoxelOpacity<T>* o,
+        const GridArgs<T>& g)
 {
-    for (int l = 0; l < nlines; ++l)
+    for (int l = 0; l < g.nlines; ++l)
     {
-        const T offset = lines[3 * l];
-        const T scale = lines[3 * l + 1];
-        const T flux = lines[3 * l + 2];
+        const T offset = g.lines[3 * l];
+        const T scale = g.lines[3 * l + 1];
+        const T flux = g.lines[3 * l + 2];
         const T lvalue = o
                 ? rvalue * gmodel_attenuation(
-                        *o, nopacity, opacity_ratios + l * nopacity)
+                        *o, g.nopacity, g.opacity_ratios + l * g.nopacity)
                 : rvalue;
-        gmodel_scube_line<AddFunT>(
-                scube, x, y,
-                lvalue * flux, offset + scale * vvalue, scale * dvalue,
-                spat_size_x, spat_size_y,
-                spec_size_z, spec_step, spec_zero);
+        const T centre = offset + scale * vvalue;
+        const T sigma = scale * dvalue;
+        int zmin, zmax;
+        if (gmodel_line_range(
+                centre, sigma, 0, g.spec_size, g.spec_step, g.spec_zero,
+                zmin, zmax)) {
+            gmodel_line_channels(
+                    lvalue * flux, centre, sigma, zmin, zmax, g.spec_step,
+                    g.spec_zero, add);
+        }
     }
 }
 
 // Add the light of a point of the given density (rvalue), velocity and
 // dispersion to the pixel (x, y) of the image and to the spectrum (x, y) of
-// the spectral cube of g (those it has): its light after the opacity in
-// front of it (orvalue) to the image, and its lines dimmed by the opacity
-// o (if not null; see gmodel_scube_evaluate) to the spectral cube
+// the spectral cube of g (those it has), by AddFunT: its light after the
+// opacity in front of it (orvalue) to the image, and its lines dimmed by
+// the opacity o (if not null; see gmodel_spectrum_lines) to the spectral
+// cube
 template<auto AddFunT, typename T> constexpr void
 gmodel_light_write(
         int x, int y, T rvalue, T orvalue, T vvalue, T dvalue,
         const VoxelOpacity<T>* o, const GridArgs<T>& g)
 {
     if (g.image) {
-        gbkfit::gmodel_image_evaluate<AddFunT>(
-                g.image, x, y, orvalue * g.image_scale,
-                g.spat_size[0]);
+        AddFunT(&g.image[index_2d_to_1d(x, y, g.spat_size[0])],
+                orvalue * g.image_scale);
     }
-
     if (g.scube) {
-        gbkfit::gmodel_scube_evaluate<AddFunT>(
-                g.scube, x, y, rvalue, vvalue, dvalue,
-                g.nlines, g.lines,
-                o, g.nopacity, g.opacity_ratios,
-                g.spat_size[0], g.spat_size[1],
-                g.spec_size,
-                g.spec_step,
-                g.spec_zero);
+        gmodel_spectrum_lines(
+                [&](int z, T value) {
+                    AddFunT(&g.scube[index_3d_to_1d(
+                            x, y, z, g.spat_size[0], g.spat_size[1])],
+                            value);
+                },
+                rvalue, vvalue, dvalue, o, g);
     }
 }
 
@@ -1184,16 +1154,37 @@ struct CloudValues
 };
 
 // Add the share of the light of a cloud of a Monte Carlo disk that falls
-// in the spectrum (x, y) to the image and the spectral cube of the grid:
-// its part in each of its planes z (see CloudCells) dimmed by the opacity
-// of its voxel, if the grid has opacity; without, depth does not change
-// the light, and the parts are one write.
-template<auto AtomicAddFunT, int N, typename T>
+// in the spectrum (x, y) to the sums of the image and the spectral cube
+// of the grid (see CloudSums): its part in each of its planes z (see
+// CloudCells) dimmed by the opacity of its voxel, if the grid has
+// opacity; without, depth does not change the light, and the parts are
+// one write.
+template<auto AtomicAddWordT, int N, typename T>
 constexpr void
 gmodel_mcdisk_write_light(
         int x, int y, const CloudCells<T, N>& z, T share,
-        const CloudValues<T>& c, const GridArgs<T>& g, Output output)
+        const CloudValues<T>& c, const GridArgs<T>& g, const CloudSums<T>& s,
+        Output output)
 {
+    const auto write = [&](T rvalue, T orvalue, const VoxelOpacity<T>* o) {
+        if (g.image) {
+            fixed_add<AtomicAddWordT>(
+                    s.image, index_2d_to_1d(x, y, g.spat_size[0]),
+                    orvalue * g.image_scale);
+        }
+        if (g.scube) {
+            gmodel_spectrum_lines(
+                    [&](int zs, T value) {
+                        fixed_add<AtomicAddWordT>(
+                                s.scube,
+                                index_3d_to_1d(
+                                        x, y, zs,
+                                        g.spat_size[0], g.spat_size[1]),
+                                value);
+                    },
+                    rvalue, c.vvalue, c.dvalue, o, g);
+        }
+    };
     if (output != Output::Dimmed) {
         T weight = 0;
         for (int k = 0; k < N; ++k) {
@@ -1201,8 +1192,7 @@ gmodel_mcdisk_write_light(
                 weight += z.weight[k];
         }
         const T rvalue = c.rvalue * share * weight;
-        gmodel_light_write<AtomicAddFunT, T>(
-                x, y, rvalue, rvalue, c.vvalue, c.dvalue, nullptr, g);
+        write(rvalue, rvalue, nullptr);
         return;
     }
     for (int k = 0; k < N; ++k) {
@@ -1213,29 +1203,30 @@ gmodel_mcdisk_write_light(
                 x, y, z.cell[k], g);
         const T orvalue = rvalue * gmodel_attenuation(
                 opacity, g.nopacity, g.opacity_ratios);
-        gmodel_light_write<AtomicAddFunT>(
-                x, y, rvalue, orvalue, c.vvalue, c.dvalue, &opacity, g);
+        write(rvalue, orvalue, &opacity);
     }
 }
 
 // Add the share of the light of a cloud of a Monte Carlo disk that falls
-// in the voxel (x, y, z) to the 3d outputs of the grid and to its fields
-// (see gmodel_mcdisk_evaluate_cloud)
-template<auto AtomicAddFunT, typename T>
+// in the voxel (x, y, z) to the sums of the 3d outputs of the grid and of
+// its fields (see CloudSums and gmodel_mcdisk_evaluate_cloud)
+template<auto AtomicAddWordT, typename T>
 constexpr void
 gmodel_mcdisk_write_voxel(
         int x, int y, int z, T share, const CloudValues<T>& c,
-        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
+        const DiskArgs<T>& a, const GridArgs<T>& g, const CloudSums<T>& s,
         Output output)
 {
     const T rvalue = c.rvalue * share;
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
+    const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
+            * g.spat_size[2];
 
     if (g.rdata) {
-        AtomicAddFunT(&g.rdata[idx], rvalue * g.rdata_scale);
+        fixed_add<AtomicAddWordT>(s.rdata, idx, rvalue * g.rdata_scale);
     }
     if (g.rdata_cmp) {
-        AtomicAddFunT(&g.rdata_cmp[idx], rvalue);
+        fixed_add<AtomicAddWordT>(s.rdata_cmp, idx, rvalue);
     }
     // The light after the opacity in front of it
     if (g.ordata || g.ordata_cmp) {
@@ -1245,50 +1236,49 @@ gmodel_mcdisk_write_voxel(
                         g.nopacity, g.opacity_ratios)
                 : rvalue;
         if (g.ordata) {
-            AtomicAddFunT(&g.ordata[idx], orvalue);
+            fixed_add<AtomicAddWordT>(s.ordata, idx, orvalue);
         }
         if (g.ordata_cmp) {
-            AtomicAddFunT(&g.ordata_cmp[idx], orvalue);
+            fixed_add<AtomicAddWordT>(s.ordata_cmp, idx, orvalue);
         }
     }
     // The clouds of a voxel add to the means of its velocity and dispersion
+    const T weight = std::abs(rvalue);
     if (g.vdata_cmp) {
-        AtomicAddFunT(&g.vdata_cmp[idx], std::abs(rvalue) * c.vvalue);
+        fixed_add_weighted<AtomicAddWordT>(
+                s.vdata_cmp, idx, weight, c.vvalue);
     }
     if (g.vvec_cmp) {
-        const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
-                * g.spat_size[2];
-        for (int i = 0; i < 3; ++i)
-            AtomicAddFunT(
-                    &g.vvec_cmp[i * nspat + idx],
-                    std::abs(rvalue) * c.vvec[i]);
+        for (int i = 0; i < 3; ++i) {
+            fixed_add_weighted<AtomicAddWordT>(
+                    s.vvec_cmp, i * nspat + idx, weight, c.vvec[i]);
+        }
     }
     if (g.ddata_cmp) {
-        AtomicAddFunT(&g.ddata_cmp[idx], std::abs(rvalue) * c.dvalue);
+        fixed_add_weighted<AtomicAddWordT>(
+                s.ddata_cmp, idx, weight, c.dvalue);
     }
     if (g.vdweight_cmp) {
-        AtomicAddFunT(&g.vdweight_cmp[idx], std::abs(rvalue));
+        fixed_add<AtomicAddWordT>(s.vdweight_cmp, idx, weight);
     }
     // The moments of the clouds of the voxel (see
     // gmodel_mcdisk_fields_moments), and their light times the coefficient
     // of each line
     if (output == Output::Fields) {
-        const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
-                * g.spat_size[2];
-        const int nk = a.opt.uids ? g.nlines : 0;
-        const T weight = std::abs(rvalue);
+        const int nk = gmodel_fields_lines(a, g);
         const T dv = c.vvalue - gmodel_fields_vref(a);
-        AtomicAddFunT(&f.fields[idx], rvalue);
-        AtomicAddFunT(&f.fields[nspat + idx], weight * dv);
-        AtomicAddFunT(
-                &f.fields[2 * nspat + idx],
-                weight * (dv * dv + c.dvalue * c.dvalue));
+        fixed_add<AtomicAddWordT>(s.fields, idx, rvalue);
+        fixed_add_weighted<AtomicAddWordT>(
+                s.fields, nspat + idx, weight, dv);
+        fixed_add_weighted<AtomicAddWordT>(
+                s.fields, 2 * nspat + idx, weight,
+                dv * dv + c.dvalue * c.dvalue);
         for (int l = 0; l < nk; ++l) {
-            AtomicAddFunT(
-                    &f.fields[(3 + l) * nspat + idx],
-                    rvalue * c.coefficients[l]);
+            fixed_add_weighted<AtomicAddWordT>(
+                    s.fields, (3 + l) * nspat + idx, rvalue,
+                    c.coefficients[l]);
         }
-        AtomicAddFunT(&f.fields[(3 + nk) * nspat + idx], weight);
+        fixed_add<AtomicAddWordT>(s.fields, (3 + nk) * nspat + idx, weight);
     }
 }
 
@@ -1300,8 +1290,10 @@ gmodel_mcdisk_write_voxel(
 // measured on a GPU, the Monte Carlo disk runs about 10 % faster so than
 // as a kernel for each. A kernel for each deposit of its light (Linear,
 // see MCDiskArgs::linear), though: on a GPU, the nearest cell runs 1.4 %
-// slower with the code of both.
-template<auto AtomicAddFunT, bool Linear, typename T>
+// slower with the code of both. The cloud adds to the sums of mc (see
+// CloudSums) by AtomicAddWordT (see fixed_add), which the kernel then
+// adds to the outputs (see gmodel_mcdisk_merge).
+template<auto AtomicAddWordT, bool Linear, typename T>
 constexpr void
 gmodel_mcdisk_evaluate_cloud(
         int ci, const DiskArgs<T>& a, const GridArgs<T>& g,
@@ -1477,43 +1469,78 @@ gmodel_mcdisk_evaluate_cloud(
             if (xs.cell[i] < 0 || ys.cell[j] < 0)
                 continue;
             const T share = xs.weight[i] * ys.weight[j];
-            gmodel_mcdisk_write_light<AtomicAddFunT>(
-                    xs.cell[i], ys.cell[j], zs, share, c, g, output);
+            gmodel_mcdisk_write_light<AtomicAddWordT>(
+                    xs.cell[i], ys.cell[j], zs, share, c, g, mc.sums,
+                    output);
             for (int k = 0; k < N; ++k) {
                 if (zs.cell[k] < 0)
                     continue;
-                gmodel_mcdisk_write_voxel<AtomicAddFunT>(
+                gmodel_mcdisk_write_voxel<AtomicAddWordT>(
                         xs.cell[i], ys.cell[j], zs.cell[k],
-                        share * zs.weight[k], c, a, g, f, output);
+                        share * zs.weight[k], c, a, g, mc.sums, output);
             }
         }
     }
 }
 
-// Turn the moments of the clouds of a Monte Carlo disk in the voxel idx
-// (see FieldsArgs::fields): the sum of their light (j), and of their
-// absolute light times dv, times dv^2 + s^2 and alone (the last plane),
-// where dv is their velocity relative to gmodel_fields_vref, into the
-// velocity and the dispersion of one line of the same mean and variance
-// as the sum of their lines (weighted by their absolute light). A voxel
-// without clouds gets 0.
+// Call fn(plane, output) with each plane of the sums of a Monte Carlo
+// disk (see CloudSums) and its output of g, of those that g has (the
+// fields aside, see gmodel_mcdisk_fields_moments)
+template<typename T, typename F> constexpr void
+gmodel_mcdisk_outputs(const CloudSums<T>& s, const GridArgs<T>& g, F fn)
+{
+    const std::pair<const FixedPlane<T>&, T*> planes[] = {
+        {s.image, g.image}, {s.scube, g.scube},
+        {s.rdata, g.rdata}, {s.rdata_cmp, g.rdata_cmp},
+        {s.ordata, g.ordata}, {s.ordata_cmp, g.ordata_cmp},
+        {s.vdata_cmp, g.vdata_cmp}, {s.ddata_cmp, g.ddata_cmp},
+        {s.vdweight_cmp, g.vdweight_cmp}, {s.vvec_cmp, g.vvec_cmp}};
+    for (const auto& [plane, output] : planes) {
+        if (output)
+            fn(plane, output);
+    }
+}
+
+// Add the sum idx of a plane of a Monte Carlo disk (see CloudSums) to its
+// output, and set the sum back to 0 for the next evaluation. (Most sums
+// of a large cube are 0, off the disk: they take a read and no writes,
+// which makes the pass five times faster on a GPU.)
+template<typename T> constexpr void
+gmodel_mcdisk_merge(long long idx, const FixedPlane<T>& p, T* out)
+{
+    if (!fixed_is_zero(p, idx) || *p.bad)
+        out[idx] += fixed_take<T>(p, idx);
+}
+
+// Turn the moments of the clouds of a Monte Carlo disk in the voxel idx,
+// from the sums of its fields (see CloudSums), into its fields (see
+// FieldsArgs::fields): the sum of their light (j) and the light times the
+// coefficient of each line as they are, and from the sums of their
+// absolute light times dv, times dv^2 + s^2 and alone (the last plane of
+// the sums), where dv is their velocity relative to gmodel_fields_vref,
+// the velocity and the dispersion of one line of the same mean and
+// variance as the sum of their lines (weighted by their absolute light).
+// A voxel without clouds gets 0. The sums are set back to 0.
 template<typename T> constexpr void
 gmodel_mcdisk_fields_moments(
         long long idx, const DiskArgs<T>& a, const GridArgs<T>& g,
-        const FieldsArgs<T>& f)
+        const FieldsArgs<T>& f, const FixedPlane<T>& sums)
 {
     const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
             * g.spat_size[2];
-    T* v = &f.fields[nspat + idx];
-    T* s = &f.fields[2 * nspat + idx];
-    const T weight = f.fields[(3 + gmodel_fields_lines(a, g)) * nspat + idx];
+    const int nk = gmodel_fields_lines(a, g);
+    for (int k = 0; k < 3 + nk; ++k)
+        f.fields[k * nspat + idx] = fixed_take<T>(sums, k * nspat + idx);
+    const T weight = fixed_take<T>(sums, (3 + nk) * nspat + idx);
+    T& v = f.fields[nspat + idx];
+    T& s = f.fields[2 * nspat + idx];
     if (weight == 0) {
-        *v = *s = 0;
+        v = s = 0;
         return;
     }
-    const T dv = *v / weight;
-    *s = std::sqrt(std::max(*s / weight - dv * dv, T{0}));
-    *v = gmodel_fields_vref(a) + dv;
+    const T dv = v / weight;
+    s = std::sqrt(std::max(s / weight - dv * dv, T{0}));
+    v = gmodel_fields_vref(a) + dv;
 }
 
 // The derivatives with the radius of the position angle and the inclination

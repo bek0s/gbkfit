@@ -16,12 +16,23 @@ GModelWrapper<T>::gmodel_mcdisk_evaluate(
     else
         launch("gmodel_mcdisk_evaluate", mc.nclouds,
                 kernels::gmodel_mcdisk_evaluate<T, false>, a, g, mc, f);
-    // The fields of each voxel, from the moments of its clouds
+    // Their sums into the outputs, and the fields of each voxel from the
+    // moments of its clouds (see CloudSums)
+    gbkfit::gmodel_mcdisk_outputs(
+            mc.sums, g, [](const FixedPlane<T>& p, T* out) {
+                launch("gmodel_mcdisk_merge", p.size,
+                        kernels::gmodel_mcdisk_merge<T>, p, out);
+            });
     if (f.fields) {
         const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
                 * g.spat_size[2];
         launch("gmodel_mcdisk_fields_moments", n,
-                kernels::gmodel_mcdisk_fields_moments<T>, a, g, f);
+                kernels::gmodel_mcdisk_fields_moments<T>, a, g, f,
+                mc.sums.fields);
+    }
+    if (mc.sums.bad) {
+        check(cudaMemset(mc.sums.bad, 0, sizeof(int)),
+              "gmodel_mcdisk_evaluate");
     }
 }
 
