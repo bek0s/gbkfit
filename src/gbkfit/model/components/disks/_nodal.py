@@ -643,8 +643,9 @@ class DiskPlan(BufferedPlan):
         buffer.host('posa_incl_sincos').reshape(-1, 4)[...] = \
             np.column_stack(
                 [np.sin(posa), np.cos(posa), np.sin(incl), np.cos(incl)])
-        # The bounds of the search (see the native DiskArgs::ring_bounds;
-        # a disk that is not loose or tilted has one value of each)
+        # The bounds of the search (see the native
+        # DiskArgs::ring_bounds; a disk that is not loose or tilted has
+        # one value of each)
         buffer.host('ring_bounds')[...] = (
             np.min(np.abs(np.cos(incl))),
             np.max(np.hypot(xpos - xpos[0], ypos - ypos[0])),
