@@ -42,6 +42,29 @@ add(T* addr, T val)
     addr[0] += val;
 }
 
+// The sum of term(i) for i in [0, size), in double precision: each thread
+// sums its share of the terms (the same share on every run), and their
+// sums add up in the order of the threads, so the sum is the same bits
+// every run (an OpenMP reduction adds them up in the order the threads
+// finish)
+template<typename TermT> double
+ordered_sum(int size, TermT term)
+{
+    std::vector<double> sums(omp_get_max_threads(), 0.0);
+    #pragma omp parallel
+    {
+        double sum = 0;
+        #pragma omp for schedule(static)
+        for (int i = 0; i < size; ++i)
+            sum += term(i);
+        sums[omp_get_thread_num()] = sum;
+    }
+    double sum = 0;
+    for (const double partial : sums)
+        sum += partial;
+    return sum;
+}
+
 // Add the sums of a plane to out, and set them back to 0 (see
 // gbkfit::fixed_merge)
 template<typename T> void
@@ -507,34 +530,24 @@ objective_noise_sum(
         const T* mdl_d, const T* mdl_w,
         int size, T weight, T scale, T jitter, T scale_minimum, double* sum)
 {
-    double sum_ = 0;
-    #pragma omp parallel for reduction(+:sum_)
-    for (int i = 0; i < size; ++i) {
-
-        sum_ += gbkfit::objective_noise_term(
+    sum[0] = ordered_sum(size, [&](int i) {
+        return gbkfit::objective_noise_term(
                 i,
                 obs_e, obs_m,
                 mdl_d, mdl_w,
                 weight, scale, jitter, scale_minimum);
-
-    }
-    sum[0] = sum_;
+    });
 }
 
 template<typename T> void
 objective_residual_sum(
         const T* residual, int size, bool squared, double* sum)
 {
-    // Accumulate in double precision: a cube can have millions of terms
-    double sum_ = 0;
-    #pragma omp parallel for reduction(+:sum_)
-    for (int i = 0; i < size; ++i) {
-
-    const double r = residual[i];
-    sum_ += squared ? r * r : std::abs(r);
-
-    }
-    sum[0] = sum_;
+    // (in double precision: a cube can have millions of terms)
+    sum[0] = ordered_sum(size, [&](int i) {
+        const double r = residual[i];
+        return squared ? r * r : std::abs(r);
+    });
 }
 
 // The sums of each spectrum (of nouter * ninner, each of nchannels: the
