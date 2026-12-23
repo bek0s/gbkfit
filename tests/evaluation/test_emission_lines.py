@@ -117,7 +117,8 @@ def test_lines_of_a_monte_carlo_disk_share_the_clouds(driver):
     # With the same clouds, the flux of the cube is (1 + ratio) times
     # that of one line
     component = dict(
-        COMPONENT, type='line_thick_disk', clouds=dict(cflux=1e-2),
+        COMPONENT, type='line_thick_disk',
+        clouds=dict(type='fixed_count', nclouds=10_000),
         rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=8))
     properties = PROPERTIES | dict(rht_s=1)
     lines = [dict(name='ha', rest='6562.8 Angstrom'),

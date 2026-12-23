@@ -33,7 +33,7 @@ from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
 from ..tracers import View
 from . import _build, _nodal, _profiles, _stage
-from .clouds import Clouds
+from .clouds import Clouds, clouds_parser
 from .pressure import PressureSupport
 
 if TYPE_CHECKING:
@@ -217,7 +217,7 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
         info = _build.dump_disk_component(
             self, self._nodal, self._rnodes, self._kinematics)
         if self._clouds is not None:
-            info['clouds'] = self._clouds.dump()
+            info['clouds'] = clouds_parser.dump(self._clouds)
         return info
 
     def __init__(

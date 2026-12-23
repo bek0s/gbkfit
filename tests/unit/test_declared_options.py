@@ -16,7 +16,6 @@ import gbkfit.grid
 import gbkfit.instrument
 import gbkfit.lensing
 import gbkfit.model
-import gbkfit.model.components.disks
 import gbkfit.model.mass
 import gbkfit.observation
 from gbkfit import catalogue
@@ -32,7 +31,6 @@ CLASSES = [
     gbkfit.instrument.SpectralTable,
     gbkfit.model.Band,
     gbkfit.model.Galaxy,
-    gbkfit.model.components.disks.Clouds,
     gbkfit.model.Line,
     gbkfit.model.mass.MassModel,
     gbkfit.lensing.Lens,

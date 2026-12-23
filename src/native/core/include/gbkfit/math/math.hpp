@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <limits>
 
 namespace gbkfit {
 
@@ -257,6 +258,65 @@ normal_rnd(RNG<T>& rng)
     const T u1 = rng();
     const T u2 = rng();
     return std::sqrt(-2 * std::log(u1)) * std::cos(2 * PI<T> * u2);
+}
+
+// The integral of f over [a, b] by the Gauss-Legendre rule of 8 nodes
+// (exact for polynomials of degree 15 or less)
+template<typename T, typename F> constexpr T
+gauss_legendre_8(T a, T b, const F& f)
+{
+    // (its nodes over [-1, 1] in pairs +-x[i], of the weights w[i])
+    const T x[4] = {
+        T(0.1834346424956498), T(0.5255324099163290),
+        T(0.7966664774136267), T(0.9602898564975363)};
+    const T w[4] = {
+        T(0.3626837833783620), T(0.3137066458778873),
+        T(0.2223810344533745), T(0.1012285362903763)};
+    const T mid = (a + b) / 2;
+    const T half = (b - a) / 2;
+    T sum = 0;
+    for (int i = 0; i < 4; ++i)
+        sum += w[i] * (f(mid - half * x[i]) + f(mid + half * x[i]));
+    return half * sum;
+}
+
+// The point x of [a, b] where the integral of a density f >= 0 from a
+// (by gauss_legendre_8) is target, of 0 <= target <= mass, its integral
+// over [a, b]. By Newton's method, from the point of the density linear
+// between f(a) and f(b), and by bisection where a step leaves the
+// bracket of the point: until the steps are at the rounding of x, so
+// that x moves continuously with target and f (for inverse transform
+// sampling).
+template<typename T, typename F> constexpr T
+invert_integral(T a, T b, T mass, T target, const F& f)
+{
+    const T eps = std::numeric_limits<T>::epsilon();
+    const T width = b - a;
+    const T q = mass > 0 ? target / mass : T(0.5);
+    const T fa = f(a);
+    const T fb = f(b);
+    const T root = fa + std::sqrt((1 - q) * fa * fa + q * fb * fb);
+    T x = a + (root > 0 ? q * (fa + fb) / root : q) * width;
+    T lo = a;
+    T hi = b;
+    for (int i = 0; i < 100; ++i) {
+        const T excess = gauss_legendre_8(a, x, f) - target;
+        (excess > 0 ? hi : lo) = x;
+        const T next = x - excess / f(x);
+        if (next >= lo && next <= hi) {
+            // (the steps fall quadratically: one of sqrt(eps) of the
+            // width leaves x at its rounding)
+            const bool done = std::abs(next - x) <= std::sqrt(eps) * width;
+            x = next;
+            if (done)
+                break;
+        } else {
+            x = (lo + hi) / 2;
+            if (hi - lo <= 4 * eps * width)
+                break;
+        }
+    }
+    return x;
 }
 
 // A random number of the gamma distribution of shape k and scale 1

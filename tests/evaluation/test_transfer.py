@@ -20,6 +20,9 @@ from gbkfit.observation import DepthGroup
 # A spectral axis of velocities (the fields do not depend on it)
 SPECTRAL = Grid((11,), Coords((10,), (5,), (0,), 0), 0)
 
+# The clouds of the disks of clouds
+CLOUDS = dict(type='fixed_count', nclouds=57_000)
+
 DISK_PARAMS = dict(
     vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60, rpt_a=1, rpt_s=3, rht_s=1,
     vpt_rt=2, vpt_vt=150, dpt_a=20)
@@ -33,7 +36,7 @@ def disk(kind='smooth', thick=True):
     density = dict(rptraits=dict(type='exponential'))
     if thick:
         density.update(rhtraits=dict(type='sech2', zmax=8))
-    clouds = dict(clouds=dict(cflux=1e-3)) if kind == 'clouds' else {}
+    clouds = dict(clouds=CLOUDS) if kind == 'clouds' else {}
     return dict(
         type='line_thick_disk' if thick else 'line_thin_disk',
         loose=False, tilted=False, rnodes=dict(max=10, sep=1),
@@ -288,7 +291,7 @@ def test_transfer_keeps_the_moments_of_monte_carlo_clouds(
         driver, evaluate_cases, force_evaluation):
     # The clouds of a voxel become one line of their flux, mean velocity
     # and width: the moments of each spaxel are kept
-    gas = GAS | dict(clouds=dict(cflux=1e-3))
+    gas = GAS | dict(clouds=CLOUDS)
     grid, transfer = cubes_of(
         evaluate_cases, force_evaluation, driver, [gas, DUST], PROPERTIES,
         observation=dict(
@@ -348,7 +351,7 @@ def test_line_opacity_saturates_at_the_source_function(
     force_evaluation('transfer')
     gas, properties = dict(
         smooth=(GAS, PROPERTIES),
-        clouds=(GAS | dict(clouds=dict(cflux=1e-3)), PROPERTIES),
+        clouds=(GAS | dict(clouds=CLOUDS), PROPERTIES),
         cone=(GAS_CONE, _prefixed(CONE_PARAMS)),
         spheroid=(GAS_SPHEROID, _prefixed(SPHEROID_PARAMS)))[kind]
     thin = transfer_cube(evaluate_cases, driver, [gas], properties)
@@ -492,7 +495,7 @@ def test_slabs_give_the_same_model(driver, evaluate_cases, disk_type):
     # dust, on the depth axis at once, a plane at a time, and in slabs
     # of 7 planes
     gas = line_opacity(GAS, dict(type='uniform')) | (
-        dict(clouds=dict(cflux=1e-3)) if disk_type == 'clouds' else {})
+        dict(clouds=CLOUDS) if disk_type == 'clouds' else {})
     components = [
         gas, NUCLEUS, DUST, THIN_GAS | dict(name='gas2'), OUTFLOW]
     properties = PROPERTIES | dict(gas_op_a=0.5) | {

@@ -303,7 +303,7 @@ struct GModel
     mcdisk_evaluate(
             const Disk& disk,
             ConstData cloud_flux, ConstData last_cloud_flux,
-            unsigned int seed, bool linear,
+            unsigned int seed, bool quasi, bool linear,
             int nclouds, Ints ncloudscsum, Bools has_analytical_integral,
             std::array<int, 3> spat_size,
             std::array<T, 3> spat_step,
@@ -347,6 +347,7 @@ struct GModel
         mc.cloud_flux = cloud_flux.data();
         mc.last_cloud_flux = last_cloud_flux.data();
         mc.seed = seed;
+        mc.quasi = quasi;
         mc.linear = linear;
         mc.nclouds = nclouds;
         mc.ncloudscsum = ncloudscsum.data();
@@ -914,7 +915,7 @@ struct GModel
         }, evaluate_args(
                 nb::arg("disk"), nb::arg("cloud_flux").noconvert(),
                 nb::arg("last_cloud_flux").noconvert(), nb::arg("seed"),
-                nb::arg("linear"), nb::arg("nclouds"),
+                nb::arg("quasi"), nb::arg("linear"), nb::arg("nclouds"),
                 nb::arg("ncloudscsum").noconvert(),
                 nb::arg("has_analytical_integral").noconvert()));
         cls.def_static("opacity_accumulate", &opacity_accumulate,

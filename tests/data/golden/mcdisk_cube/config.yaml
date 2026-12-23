@@ -1,6 +1,6 @@
 # mcdisk_cube: A thick Monte Carlo disk of clouds of a fixed seed in a cube, float64, on a grid.
 # (written by make_golden.py; do not edit)
-version: 31
+version: 32
 driver: {type: host}
 galaxies:
 - components:
@@ -11,7 +11,7 @@ galaxies:
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    clouds: {cflux: 0.0001, seed: 7}
+    clouds: {type: fixed_count, nclouds: 460000, seed: 7}
     rhtraits: {type: sech2, zmax: 4}
 observations:
 - type: pixel_spectra

@@ -23,6 +23,7 @@ SPEEDS = [
     dict(type='uniform', direction='ver'),
     dict(type='bar')]
 PRESSURE = dict(type='jeans')
+CLOUDS = dict(type='fixed_count', nclouds=57_000)
 SPEED_VALUES = dict(
     vpt_vt=100, vpt2_vr=20, vpt3_vv=10, vpt4_v=30, vpt4_p=20, vpt4_s=2)
 
@@ -44,7 +45,7 @@ COMPONENTS = dict(
     thick_disk=(
         disk(THICK), dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cloud_disk=(
-        disk(THICK, clouds=dict(cflux=1e-3)),
+        disk(THICK, clouds=CLOUDS),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     # The pressure support corrects the rotation of the tangential
     # trait
@@ -56,7 +57,7 @@ COMPONENTS = dict(
         disk(THICK, pressure_support=PRESSURE),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cloud_disk_pressure=(
-        disk(THICK, clouds=dict(cflux=1e-3), pressure_support=PRESSURE),
+        disk(THICK, clouds=CLOUDS, pressure_support=PRESSURE),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cone=(
         dict(

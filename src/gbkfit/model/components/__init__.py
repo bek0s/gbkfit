@@ -31,8 +31,9 @@ from ._units import (
     DataUnit, check_data_unit, check_line_units_agree, mass_ratio_unit)
 from .cones import Cone, ContinuumCone, DustCone, LineCone
 from .disks import (
-    Clouds, ContinuumThickDisk, ContinuumThinDisk, Disk, DustThickDisk,
-    LineThickDisk, LineThinDisk, ThickDisk, ThinDisk)
+    Clouds, CloudsFixedCount, CloudsFixedFlux, ContinuumThickDisk,
+    ContinuumThinDisk, Disk, DustThickDisk, LineThickDisk, LineThinDisk,
+    ThickDisk, ThinDisk)
 from .spheroids import (
     AnisotropyFormula, ContinuumJeansSpheroid, ContinuumOrbitSpheroid,
     ContinuumSpheroid, DustSpheroid, JeansSpheroid, LightMGE, LightNodewise,
@@ -66,6 +67,8 @@ component_parser = TypedParser(Component, [
 __all__ = [
     'AnisotropyFormula',
     'Clouds',
+    'CloudsFixedCount',
+    'CloudsFixedFlux',
     'Cone',
     'ContinuumCone',
     'ContinuumJeansSpheroid',

@@ -66,7 +66,7 @@ def thick_spectral_cube_case(driver, disk, rota, psf=None):
         vptraits=dict(type='arctan',
                       direction='tan'), dptraits=dict(type='uniform'))
     if disk == 'clouds':
-        component['clouds'] = dict(cflux=2e-5)
+        component['clouds'] = dict(type='fixed_count', nclouds=5_000_000)
     return dict(
         driver=dict(type=driver.type()),
         observation=dict(

@@ -1256,9 +1256,11 @@ gmodel_mcdisk_evaluate_cloud(
 
     // Its own stream of random numbers: of its index in its pool and the
     // pool, so that a change of the number of clouds of a pool (with its
-    // flux) leaves the clouds of the other pools as they are
+    // flux) leaves the clouds of the other pools as they are, and its
+    // own others (quasi-random, the first n of a pool are spread evenly
+    // over it for any n)
     const int first = rnidx > 0 ? mc.ncloudscsum[rnidx - 1] : 0;
-    RNG<T> rng(mc.seed, ci - first, rnidx);
+    RNG<T> rng(mc.seed, ci - first, rnidx, mc.quasi);
 
     // Find which trait and pool the cloud belongs to: of each trait, one
     // pool for the disk within its last node, or one for each of its rings

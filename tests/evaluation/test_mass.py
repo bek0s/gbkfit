@@ -2016,7 +2016,7 @@ def disk_galaxy(
     if thick:
         disk = with_traits(disk, rhtraits=dict(type='sech2', zmax=8))
     if disk_type == 'clouds':
-        disk |= dict(clouds=dict(cflux=1e-3))
+        disk |= dict(clouds=dict(type='fixed_count', nclouds=9000))
     info = dict(components=[disk | options])
     if mass is not None:
         info |= dict(mass=copy.deepcopy(mass))
