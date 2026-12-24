@@ -190,9 +190,24 @@ struct VoxelPoint
     finish() const {}
 };
 
+// The blocks of a smooth disk kernel that a multiprocessor holds at once
+// at the least (see __launch_bounds__): 3 of the plain float kernels,
+// without the full kinematics or the ring search (those of flat disks,
+// of most fits). Their code fits the 80 registers a thread that this
+// leaves (of 64K a multiprocessor), but the compiler's own choice can
+// take a few more, for the slow paths of the divisions of the incomplete
+// gamma and beta functions (see ggauss_1d_cdf and moffat_1d_cdf), and
+// lose one block in three. The others (of double, twice the registers)
+// keep the compiler's choice, which this bound would make spill.
+template<typename T, bool FullKinematics, bool RingSearch>
+constexpr int SMDISK_MIN_BLOCKS =
+        std::is_same_v<T, float> && !FullKinematics && !RingSearch ? 3 : 1;
+
 template<typename T, Output Out, bool FullKinematics, bool RingSearch,
          bool PerWarp>
 __global__ void
+__launch_bounds__(
+        BLOCK_SIZE, SMDISK_MIN_BLOCKS<T, FullKinematics, RingSearch>)
 gmodel_smdisk_evaluate(
         GBKFIT_GRID_CONSTANT const DiskArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
