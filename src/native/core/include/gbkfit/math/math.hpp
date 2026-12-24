@@ -191,26 +191,29 @@ template<typename T>
 constexpr T WINDOW_TAIL_RATIO = T{4};
 
 // A distribution of the centre b, symmetric about b and monotonic on each
-// side, of the probability mass within [xmin, xmax] (none beyond), over
-// the interval [x - w, x + w] (w > 0): its mean there (its probability
-// there over the width of the interval), and the offset of its centroid
-// there from x (its first moment about x there over its probability).
+// side, of the probability mass within [xmin, xmax] (none beyond), over the
+// interval [x - w, x + w] (w > 0): its mean there (its probability there
+// over the width of the interval), and the offset of its centroid there
+// from x (its first moment about x there over its probability; kept within
+// the interval, which it leaves only by rounding, where the probability
+// there is tiny).
+//
 // Each stretch of the interval on one side of b and within [xmin, xmax],
-// from x + u0 to x + u1, adds its probability and its first moment about
-// x to share and moment: by flat(u0, u1, share, moment) where its pdf,
-// pdf(u) at x + u, changes by less than WINDOW_TAIL_RATIO over it, else by
-// steep(u0, u1, share, moment). Flat integrates the pdf there, at the
-// distances from x: precise to the rounding of floats, as differences of
-// the CDF are not there (they keep only the digits in which the CDF at the
-// two ends differs, and the moment about x fewer still). Steep takes them
-// from the tails beyond the ends of the stretch: precise, as its
-// probability is no small part of the tail beyond its nearer end. (The
-// centroid is kept within the interval, which it lies in but for rounding
-// where the probability there is tiny.) An interval whose densest point,
-// the nearest to b, has a pdf below the rounding of the pdf at b (machine
-// epsilon times it) is dark: none, as the light of a layer there is below
-// the rounding of that of its densest part (most voxels of a thick disk,
-// whose light the voxels need not write).
+// from x + u0 to x + u1, adds its probability and its first moment about x
+// to share and moment, by one of two functions of (u0, u1, share, moment):
+// - flat, where the pdf, pdf(u) at x + u, changes by less than
+//   WINDOW_TAIL_RATIO over it: from its integral, at the distances from x.
+//   That is precise to the rounding of floats, as differences of the CDF
+//   are not there (they keep only the digits in which the CDF at the two
+//   ends differs, and the moment about x fewer still).
+// - steep, elsewhere: from the tails beyond the ends of the stretch. That
+//   is precise there, as its probability is no small part of the tail
+//   beyond its nearer end.
+//
+// An interval whose densest point, the nearest to b, has a pdf below the
+// rounding of the pdf at b (machine epsilon times it) is dark, of the mean
+// 0: the light of a layer there is below the rounding of that of its
+// densest part (most voxels of a thick disk, which then write nothing).
 template<typename T, typename P, typename F, typename S>
 constexpr Window1d<T>
 _window_1d(

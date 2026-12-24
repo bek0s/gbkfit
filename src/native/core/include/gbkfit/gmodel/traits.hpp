@@ -25,15 +25,6 @@
 #define GBKFIT_INLINE inline
 #endif
 
-// Keep a loop rolled on a GPU: of a few turns of heavy code (inlined),
-// which unrolled would be in a copy for each (e.g. the ends of a piece
-// of a smooth disk, see SmdiskVoxel::piece)
-#if defined(__CUDACC__)
-#define GBKFIT_ROLLED _Pragma("unroll 1")
-#else
-#define GBKFIT_ROLLED
-#endif
-
 namespace gbkfit {
 
 // The uids of the traits. The shapes that the polar traits of several

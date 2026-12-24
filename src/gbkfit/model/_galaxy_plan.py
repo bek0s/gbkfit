@@ -63,16 +63,17 @@ class GalaxyPlan:
     ) -> LineResolution | None:
         """
         Add the light of the emitters to the output array: its mean over
-        the given points of each pixel, each with the opacity at the
-        point (that of an emitter that does not sample its light at
-        points, without opacity, once for all of them;
-        see ComponentPlan.samples_points). The extra
-        outputs of each component have its label as the id 'component'
-        (see Component.label), and their totals over several components
-        none (see ComponentPlans.add_extras): here of the light of
-        several emitters, and with opacity of their dimmed light. With
-        extra outputs, a warning says where zmax shapes a disk
-        (see ComponentPlans.warn_truncation).
+        the given points of each pixel, with the opacity at each point.
+        Without opacity, an emitter that does not sample its light at
+        points (see ComponentPlan.samples_points) is evaluated once for
+        all of them.
+
+        The extra outputs of each component have its label as the id
+        'component' (see Component.label), and their totals over several
+        components none (see ComponentPlans.add_extras): here of the
+        light of several emitters, and with opacity of their dimmed
+        light. With extra outputs, a warning says where zmax shapes a
+        disk (see ComponentPlans.warn_truncation).
 
         Parameters
         ----------

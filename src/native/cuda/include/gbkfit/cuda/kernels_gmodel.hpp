@@ -191,17 +191,15 @@ struct VoxelPoint
 };
 
 // The blocks of a smooth disk kernel that a multiprocessor holds at once
-// at the least (see __launch_bounds__): 3 of the plain float kernels,
-// without the full kinematics or the ring search (those of flat disks,
-// of most fits), which leaves 80 registers a thread (of 64K a
-// multiprocessor), and 2 of the float kernels with the ring search (of
-// warped disks), 128. The compiler's own choice takes a few more and
-// loses a block: the kernels of thick disks spill a little at these
-// bounds, and still run faster than with fewer blocks (a flat thick disk
-// 4.7 ms with 3 blocks, 5.1 with 2, 8.2 with 1; the WALLABY warp 60 ms
-// with 2, 76 with 1). The others (of double, twice the registers, or of
-// the full kinematics) keep the compiler's choice, which a bound would
-// make spill more.
+// at the least (see __launch_bounds__), which bound the registers of a
+// thread (of 64K a multiprocessor): 3 of the plain float kernels, without
+// the full kinematics or the ring search (those of flat disks), 80
+// registers, and 2 of the float kernels with the ring search (those of
+// warped disks), 128. The compiler's own choice takes a few more and holds
+// a block less: at these bounds, the kernels of thick disks spill a little,
+// and still run faster. The others (of double, twice the registers, or of
+// the full kinematics) keep the compiler's choice, as they would spill
+// more.
 template<typename T, bool FullKinematics, bool RingSearch>
 constexpr int SMDISK_MIN_BLOCKS =
         !std::is_same_v<T, float> || FullKinematics ? 1
