@@ -288,6 +288,127 @@ def test_a_layer_thinner_than_a_voxel_keeps_its_light(
             coarse[20, 25:35], np.exp(-np.abs(x[25:35]) / 6), rtol=1e-3)
 
 
+# Warps of a disk of the nodes 0, 1, ..., 30: its rings turn (tilted),
+# its centre moves (loose), or its midplane is displaced (a vertical
+# distortion of order 1), each by enough to change the height of the
+# light per unit of depth along the line of sight by a tenth to a half
+WARP_NODES = np.arange(31.0)
+WARPS = dict(
+    tilted=(
+        dict(tilted=True),
+        dict(posa=list(30 + WARP_NODES), incl=list(60 - WARP_NODES / 2))),
+    loose=(
+        dict(loose=True),
+        dict(xpos=list(WARP_NODES / 5), ypos=list(-WARP_NODES / 10))),
+    displaced=(
+        dict(zptraits=dict(type='nw_harmonic', order=1, zmax=6)),
+        dict(zpt_a=list(WARP_NODES * 0.15), zpt_p=[30.0] * 31)))
+
+
+@pytest.mark.parametrize('warp', WARPS)
+def test_a_layer_thinner_than_a_voxel_keeps_its_light_in_a_warp(
+        driver, evaluate_cases, warp):
+    # As test_a_layer_thinner_than_a_voxel_keeps_its_light, of a warped
+    # disk: each voxel takes the mean of the profile over the heights it
+    # spans, which change along the line of sight as the slant of the
+    # warp there has them (not as in a flat disk), so that the voxels of
+    # a line of sight take each height once. The layer, of scale 0.1, is
+    # thinner than the heights between two voxels (about 0.5), where a
+    # wrong span counts it more or less than once (by up to 40 %). A
+    # voxel takes the density of its centre, not of where the layer
+    # crosses it: a flat disk is within 2.1 % of the fine steps
+    options, properties = WARPS[warp]
+
+    def image(depth):
+        case = image_case(
+            driver,
+            dict(type='pixel_brightness', size=[41, 41], step=[1, 1]),
+            rnodes=list(WARP_NODES), **options)
+        disk = case['galaxy']['components'][0]
+        disk['type'] = 'continuum_thick_disk'
+        disk |= dict(
+            rptraits=EXPONENTIAL, rhtraits=dict(type='gauss', zmax=5))
+        case['depth'] = dict(step=depth)
+        data, _ = evaluate_cases([case], dict(
+            xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=6,
+            rht_s=0.1) | properties)
+        return data[0]['brightness'].data
+    coarse, fine = image(1.0), image(0.02)
+    # (as there, but at the cusp at the centre)
+    bright = fine > 0.05 * fine.max()
+    bright[19:22, 19:22] = False
+    np.testing.assert_allclose(coarse[bright], fine[bright], rtol=4e-2)
+
+
+def sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta):
+    """
+    The change of the height above the midplane per unit of depth along
+    the line of sight at the points (r, theta) of the midplane of a disk
+    of the node-wise geometry and displacement a(r) cos(theta - p(r))
+    (angles in degrees) given at radii: of the Jacobian of its map to
+    the sky, from finite differences of the map.
+    """
+    def sky(r, theta, h):
+        # (the frame of the ring to the sky, as the kernels turn it)
+        def at(values):
+            return np.interp(r, radii, values)
+        i, q = np.radians(at(incl)), np.radians(at(posa))
+        x, y = r * np.cos(theta), r * np.sin(theta)
+        z = h + at(a) * np.cos(theta - np.radians(at(p)))
+        yr = y * np.cos(i) - z * np.sin(i)
+        return np.stack([
+            -x * np.sin(q) - yr * np.cos(q) + at(xpos),
+            x * np.cos(q) - yr * np.sin(q) + at(ypos),
+            y * np.sin(i) + z * np.cos(i)], axis=-1)
+    d = 1e-5
+    jacobian = np.stack([
+        (sky(r + d, theta, 0) - sky(r - d, theta, 0)) / (2 * d),
+        (sky(r, theta + d, 0) - sky(r, theta - d, 0)) / (2 * d),
+        (sky(r, theta, d) - sky(r, theta, -d)) / (2 * d)], axis=-1)
+    # dh/dz: of the inverse of the Jacobian, the row of h and column of z
+    return np.linalg.inv(jacobian)[..., 2, 2]
+
+
+@pytest.mark.parametrize('posa, incl, xpos, a', [
+    pytest.param(30, 60, 0, 0, id='flat'),
+    pytest.param((30, 60), (60, 45), 0, 0, id='tilted'),
+    # (nearly face-on, less inclined outwards: steeper than face-on)
+    pytest.param((30, 90), (30, 5), 0, 0, id='steep'),
+    pytest.param(30, 60, (0, 6), 0, id='loose'),
+    pytest.param(30, 60, 0, (0, 4.5), id='displaced'),
+    # (a displacement that changes its sign)
+    pytest.param(30, 60, 0, lambda r: 3 * np.sin(r / 5), id='wave'),
+    pytest.param((30, 60), (60, 45), (0, 6), (0, 4.5), id='all')])
+def test_the_ring_search_bounds_the_slope_of_the_heights(
+        request, posa, incl, xpos, a):
+    # The bound that the search of the rings of a thick tilted or loose
+    # disk takes of the change of the height per unit of depth (see
+    # _height_slope_bound) is at least that of the disk anywhere: in its
+    # rings and beyond the last, all around
+    from gbkfit.model.components.disks._nodal import _height_slope_bound
+    radii = np.linspace(0, 30, 21)
+
+    def nodewise(values):
+        # (from the values at the ends, or a function of the radius)
+        if callable(values):
+            return values(radii)
+        return np.linspace(*np.broadcast_to(values, 2), len(radii))
+    posa, incl, xpos, a = map(nodewise, (posa, incl, xpos, a))
+    ypos, p = -xpos / 2, np.full_like(radii, 30.0)
+    bound = _height_slope_bound(
+        radii, np.radians(posa), np.radians(incl), xpos, ypos,
+        [(1, dict(a=a, p=p))], np.max(np.abs(a)))
+    r, theta = np.meshgrid(
+        np.linspace(0.1, 40, 400), np.linspace(0, 2 * np.pi, 360))
+    slope = np.abs(sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta))
+    assert slope.max() <= bound
+    case = request.node.callspec.id
+    if case == 'flat':
+        assert bound == 1
+    if case == 'steep':
+        assert slope.max() > 1
+
+
 def test_a_loose_thick_disk_centres_its_rings(driver, evaluate_cases):
     # The face-on disk of test_loose_disk_centres_its_rings, thick: its
     # light along the line of sight is that of the thin one (its height

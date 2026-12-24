@@ -1207,8 +1207,8 @@ private:
                 "cos posa, sin incl and cos incl of each value of posa");
         require(!(disk.loose || disk.tilted)
                 || (disk.ring_bounds.is_valid()
-                    && disk.ring_bounds.shape(0) == 5),
-                "a loose or tilted disk needs ring_bounds, the five bounds "
+                    && disk.ring_bounds.shape(0) == 6),
+                "a loose or tilted disk needs ring_bounds, the six bounds "
                 "of the search of its rings (see DiskArgs::ring_bounds)");
 
         require(disk.rpt.has_value(), "a disk needs density traits");

@@ -32,8 +32,11 @@ struct DiskArgs
     // distance of the centre of a node from that of the first, and between
     // the centres of two nodes in a row; the largest turn of the axis of
     // the rings between two nodes in a row (|d incl| + |d posa|, radians);
-    // and the largest height of the light above the plane of a ring (of
-    // its height traits and its vertical distortions; 0 for a thin disk)
+    // the largest height of the light above the plane of a ring (of its
+    // height traits and its vertical distortions; 0 for a thin disk); and
+    // a bound of the change of the height of a point above the midplane
+    // of its ring per unit of depth along the line of sight (|area /
+    // volume|, see gmodel_disk_jacobian; infinite if there is none)
     const T* ring_bounds = nullptr;
 
     // Density (r), velocity (v) and dispersion (d) polar and height

@@ -990,9 +990,14 @@ struct RingCrossings
 // the bounds of the disk (see DiskArgs::ring_bounds): the smallest |cos
 // incl| of the nodes c, the largest distance of the centre of a node from
 // that of the first s, and between two nodes in a row s1, the largest turn
-// of the axis of the rings between two nodes in a row t1, and the largest
-// height of the light above the plane of a ring h (that of a thick disk;
-// half_depth, the largest half extent of a voxel along it, adds to it).
+// of the axis of the rings between two nodes in a row t1, and of a thick
+// disk, the largest height of its light above the plane of a ring h0 and
+// the largest change of the height of a point per unit of depth along the
+// line of sight k (|area / volume|, see gmodel_disk_jacobian). A voxel
+// takes the light of the heights half_depth k on either side of its
+// centre (half_depth, the largest half extent of a voxel along the line of
+// sight; see gmodel_smdisk_evaluate_ring): it has light within h = h0 +
+// half_depth k of the plane of a ring.
 //
 // In the frame of a node, the radius of a point of a thin disk is between
 // p - s and (p + s) / c (the sky stretches by up to 1 / c into the plane
@@ -1013,7 +1018,7 @@ ring_crossings_start(
     const T shift = bounds[1];
     const T shift_step = bounds[2];
     const T turn_step = bounds[3];
-    const T height = bounds[4] + half_depth;
+    const T height = bounds[4] + half_depth * bounds[5];
     x -= xpos[0];
     y -= ypos[0];
     const T p = std::sqrt(x * x + y * y + (thick ? z * z : T(0)));
@@ -1596,96 +1601,141 @@ gmodel_mcdisk_fields_moments(
 // (radians per unit of length) of a tilted disk, and of the centre of a
 // loose one, at the radius rn of the ring of the node rnidx: linear in it,
 // and 0 beyond the last node, where the disk keeps its geometry (see
-// nodewise); 0 for a disk that is not tilted or loose
+// nodewise_slope); 0 for a disk that is not tilted or loose
 template<typename T> constexpr void
 gmodel_disk_geometry_slopes(
         const DiskArgs<T>& a, int rnidx, T rn,
         T& dposa, T& dincl, T& dxpos, T& dypos)
 {
     dposa = dincl = dxpos = dypos = 0;
-    if (!(rn < a.rnodes[rnidx]))
-        return;
-    const T dr = a.rnodes[rnidx] - a.rnodes[rnidx - 1];
     if (a.tilted)
     {
-        dposa = (a.posa[rnidx] - a.posa[rnidx - 1]) / dr * DEG_TO_RAD<T>;
-        dincl = (a.incl[rnidx] - a.incl[rnidx - 1]) / dr * DEG_TO_RAD<T>;
+        dposa = nodewise_slope(rn, rnidx, a.rnodes, a.posa) * DEG_TO_RAD<T>;
+        dincl = nodewise_slope(rn, rnidx, a.rnodes, a.incl) * DEG_TO_RAD<T>;
     }
     if (a.loose)
     {
-        dxpos = (a.xpos[rnidx] - a.xpos[rnidx - 1]) / dr;
-        dypos = (a.ypos[rnidx] - a.ypos[rnidx - 1]) / dr;
+        dxpos = nodewise_slope(rn, rnidx, a.rnodes, a.xpos);
+        dypos = nodewise_slope(rn, rnidx, a.rnodes, a.ypos);
     }
 }
 
-// The volume of the sky that a unit of volume of a thick loose disk takes
-// at the azimuth of the position (xn, yn) in its plane (at the radius rn,
-// in the ring of the node rnidx, at the position angle posai and the
-// inclination incli, radians): the Jacobian |d(x, y, z of the sky) /
-// d(x, y, z of the disk)| of a frame whose centre moves with the radius,
-// c(r), which is
-//
-//   |1 + (R c') . (cos theta, sin theta, 0)|
-//
-// with R c' the move of the centre in the frame of the disk (R: the turn
-// of the sky into it, see transform_cpos_posa_incl) and theta the azimuth
-// in its plane; 1 for a disk whose centre stays. (The turns of a tilted
-// disk change it only in proportion to the height above its plane.)
+// The displacement of the midplane of a disk by its vertical distortion
+// traits at the point (r, theta) of its plane, in the ring rnidx (see
+// zp_trait), and its derivatives with r and theta, dr and dtheta (see
+// zp_trait_slopes)
 template<typename T> constexpr T
-gmodel_smdisk_sky_volume(
-        const DiskArgs<T>& a, int rnidx, T rn, T xn, T yn, T posai, T incli)
+gmodel_disk_displacement(
+        const DiskArgs<T>& a, int rnidx, T r, T theta, T& dr, T& dtheta)
 {
-    const T rho = std::sqrt(xn * xn + yn * yn);
-    const T cos_theta = rho > 0 ? xn / rho : T(1);
-    const T sin_theta = rho > 0 ? yn / rho : T(0);
-    T dposa, dincl, dxpos, dypos;
-    gmodel_disk_geometry_slopes(a, rnidx, rn, dposa, dincl, dxpos, dypos);
-    // (the move of the centre, a vector, turned into the frame of the
-    // disk as its points are)
-    T cx = dxpos, cy = dypos, cz = 0;
-    transform_posa(cx, cy, posai);
-    transform_incl(cy, cz, incli);
-    return std::abs(1 + cx * cos_theta + cy * sin_theta);
+    const T* cvalues = a.zpt.cvalues;
+    const T* pvalues = a.zpt.pvalues;
+    T sum = 0;
+    dr = dtheta = 0;
+    for (int i = 0; i < a.zpt.n; ++i)
+    {
+        const int uid = a.zpt.uids[i];
+        T value = 0, value_dr = 0, value_dtheta = 0;
+        zp_trait(
+                value, uid, cvalues, pvalues, rnidx, a.rnodes, a.nrnodes,
+                T(0), T(0), r, theta);
+        zp_trait_slopes(
+                value_dr, value_dtheta, value, uid, cvalues, pvalues,
+                rnidx, a.rnodes, a.nrnodes, r, theta);
+        sum += value;
+        dr += value_dr;
+        dtheta += value_dtheta;
+        cvalues += a.zpt.ccounts[i];
+        pvalues += a.zpt.pcounts[i];
+    }
+    return sum;
 }
 
-// The area of the sky that a unit of area of a thin tilted or loose disk
-// covers at the radius rn and the position (xn, yn) of its plane (in the
-// frame of its ring, at the position angle posai and the inclination
-// incli, radians; see transform_cpos_posa_incl): the Jacobian of its
-// rings, |d(x, y of the sky) / d(r, theta)| / r, of rings whose position
-// angle, inclination and centre change with the radius (linearly within
-// the ring of the node rnidx, and not beyond the last node: see
-// nodewise). Of the azimuth theta in the plane and the derivatives of
-// the geometry with the radius, it is
-//
-//   |cos i - r i' sin i sin^2 theta + r posa' sin^2 i sin theta cos theta
-//    + u cos i cos theta + w sin theta|
-//
-// with (u, w) the move of the centre in the frame of the ring; |cos i|
-// for a flat disk. It is 0 where the rings fold on the sky (at the edge of
-// a region where they overlap, see ring_crossing): the light of a thin
-// disk is unbounded there, though its integral is not, and a pixel takes
-// it at its centre.
-template<typename T> constexpr T
-gmodel_smdisk_sky_area(
-        const DiskArgs<T>& a, int rnidx, T rn, T xn, T yn, T posai, T incli)
+// The Jacobian of the map of a disk from the frame of its rings to the sky
+// at a point of its midplane (see gmodel_disk_jacobian), signed
+template<typename T>
+struct DiskJacobian
 {
+    T area = 0;
+    T volume = 0;
+};
+
+// The Jacobian of the map of a disk from the frame of its rings, the
+// radius r, the azimuth theta and the height h above its midplane, to the
+// sky, at the point of its midplane at the radius rn of the ring of the
+// node rnidx and the position (xn, yn) of the plane of the ring (at the
+// position angle posai and the inclination incli, radians; see
+// transform_cpos_posa_incl), where its vertical distortions displace the
+// midplane by zeta, of the derivatives dzeta_r and dzeta_theta (see
+// gmodel_disk_displacement). In the frame of the ring, where the line of
+// sight is n = (0, sin i, cos i), the derivatives of the map are
+//
+//   d/dr     = c' + w x (r cos theta, r sin theta, zeta)
+//              + (cos theta, sin theta, dzeta_r)
+//   d/dtheta = (-r sin theta, r cos theta, dzeta_theta)
+//   d/dh     = (0, 0, 1)
+//
+// with c' the move of the centre with the radius and w = posa' n + incl'
+// (1, 0, 0) the turn of the frame (see gmodel_disk_geometry_slopes). Of
+// them,
+//
+//   volume = |d(x, y, z of the sky) / d(r, theta, h)| / r
+//          = d/dr . (cos theta, sin theta, 0)
+//          = 1 + c' . (cos theta, sin theta, 0)
+//            + zeta (posa' sin i cos theta - incl' sin theta)
+//   area   = |d(x, y of the sky) / d(r, theta)| / r
+//          = (d/dr x d/dtheta) . n / r
+//          = cos i volume
+//            - sin i ((d/dr)_z sin theta + (d/dr)_x dzeta_theta / r)
+//
+// volume is the volume of the sky that a unit of volume of the disk takes
+// there, area the area of the sky that a unit of area of its midplane
+// covers, and area / volume the change of the height h per unit of depth
+// along the line of sight: 1, cos i and cos i for a flat disk. (Off the
+// midplane, the turns change them in proportion to the height.) area is 0
+// where the rings fold on the sky (at the edge of a region where they
+// overlap, see ring_crossing): the light of a thin disk is unbounded
+// there, though its integral is not, and a pixel takes it at its centre.
+// The terms of c' and w are only in the kernels of the disks whose rings
+// turn or move, RingSearch (see gmodel_disk_ring_search), so that the
+// kernels of the other disks have none of their registers; a disk whose
+// rings stay and whose midplane is not displaced is a plane, of cos i
+// and 1 everywhere.
+template<bool RingSearch, typename T> constexpr DiskJacobian<T>
+gmodel_disk_jacobian(
+        const DiskArgs<T>& a, int rnidx, T rn, T xn, T yn, T posai, T incli,
+        T zeta, T dzeta_r, T dzeta_theta)
+{
+    const T sin_incl = std::sin(incli), cos_incl = std::cos(incli);
+    DiskJacobian<T> j;
+    j.area = cos_incl;
+    j.volume = 1;
+    if (!RingSearch && !a.zpt.uids)
+        return j;
     const T rho = std::sqrt(xn * xn + yn * yn);
     const T cos_theta = rho > 0 ? xn / rho : T(1);
     const T sin_theta = rho > 0 ? yn / rho : T(0);
-    T dposa, dincl, dxpos, dypos;
-    gmodel_disk_geometry_slopes(a, rnidx, rn, dposa, dincl, dxpos, dypos);
-    const T sin_posa = std::sin(posai), cos_posa = std::cos(posai);
-    const T sin_incl = std::sin(incli), cos_incl = std::cos(incli);
-    // (the move of the centre in the frame of the ring, as rnode_radius
-    // turns the sky into it)
-    const T u = - dxpos * sin_posa + dypos * cos_posa;
-    const T w = - dxpos * cos_posa - dypos * sin_posa;
-    return std::abs(
-            cos_incl
-            - rn * dincl * sin_incl * sin_theta * sin_theta
-            + rn * dposa * sin_incl * sin_incl * sin_theta * cos_theta
-            + u * cos_incl * cos_theta + w * sin_theta);
+    // (d/dr of rings that stay)
+    T drx = cos_theta, drz = dzeta_r;
+    if constexpr (RingSearch)
+    {
+        T dposa, dincl, cx, cy, cz = 0;
+        gmodel_disk_geometry_slopes(a, rnidx, rn, dposa, dincl, cx, cy);
+        // (c', a vector, turned into the frame of the ring as its points
+        // are)
+        if (a.loose)
+        {
+            transform_posa(cx, cy, posai);
+            transform_incl(cy, cz, incli);
+        }
+        drx += cx + dposa * (zeta * sin_incl - rn * cos_incl * sin_theta);
+        drz += cz + rn * (dincl * sin_theta - dposa * sin_incl * cos_theta);
+        j.volume += cx * cos_theta + cy * sin_theta
+                + zeta * (dposa * sin_incl * cos_theta - dincl * sin_theta);
+    }
+    j.area = cos_incl * j.volume - sin_incl * (
+            drz * sin_theta + (rn > 0 ? drx * dzeta_theta / rn : T(0)));
+    return j;
 }
 
 // The number of evaluations of a smooth disk along each spaxel: one for
@@ -1754,8 +1804,10 @@ struct SmdiskFields
 // sky (see SmdiskVoxel); rnidx -1 for a disk that is not loose or tilted,
 // whose one ring there follows from its plane. It gives its light to
 // light (see LightAdd), writes its other outputs, and adds its fields to
-// fields (see SmdiskFields).
-template<Output Out, bool FullKinematics, typename T, typename LightT>
+// fields (see SmdiskFields). FullKinematics and RingSearch: those of the
+// kernel (see SmdiskVoxel).
+template<Output Out, bool FullKinematics, bool RingSearch, typename T,
+         typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_ring(
         int x, int y, int z, T xn, T yn, T zn, int rnidx, T rn,
@@ -1793,7 +1845,7 @@ gmodel_smdisk_evaluate_ring(
     }
 
     // The radius and the ring of a disk that is not loose or tilted
-    if (!(a.loose || a.tilted)) {
+    if constexpr (!RingSearch) {
         rn = std::sqrt(xn * xn + yn * yn);
         rnidx = ring_index(rn, a.nrnodes, a.rnodes);
     }
@@ -1803,23 +1855,36 @@ gmodel_smdisk_evaluate_ring(
     if (!gmodel_selected(a.spt, rnidx, a.rnodes, a.nrnodes, xn, yn, rn, theta))
         return;
 
-    // Vertical distortion traits
+    // Vertical distortion traits (of a thick disk), and the slopes of the
+    // displacement (see gmodel_disk_displacement)
+    T zvalue = 0, zvalue_dr = 0, zvalue_dtheta = 0;
     if (a.zpt.uids)
     {
-        const T zvalue = gmodel_ptraits_sum<zp_trait<T>>(
-                a.zpt, rnidx, a.rnodes, a.nrnodes, xn, yn, rn, theta);
+        zvalue = gmodel_disk_displacement(
+                a, rnidx, rn, theta, zvalue_dr, zvalue_dtheta);
 
         // The distortion displaces the midplane: the height of the voxel
         // above it (as the Monte Carlo disk places its clouds)
         zn -= zvalue;
     }
 
+    // The Jacobian of the disk at the point of its midplane: of the slant
+    // of the disk, which its warps change (see gmodel_disk_jacobian)
+    const DiskJacobian<T> jacobian = gmodel_disk_jacobian<RingSearch>(
+            a, rnidx, rn, xn, yn, posai, incli,
+            zvalue, zvalue_dr, zvalue_dtheta);
+
     // Density traits: of a thick disk, the mean of their height traits
-    // over the heights that the voxel spans along the line of sight (half
-    // its depth times |cos incl| on either side of its centre), so that a
-    // layer thinner than a voxel keeps its light (see rh_trait_mean)
-    const T half_depth = is_thin
-            ? T(0) : std::abs(g.spat_step[2] * std::cos(incli)) / 2;
+    // over the heights that the voxel spans along the line of sight, so
+    // that a layer thinner than a voxel keeps its light (see
+    // rh_trait_mean): on either side of its centre, half its depth times
+    // the change of the height per unit of depth, area / volume. That is
+    // |cos incl| for a flat disk, and more or less than that where the
+    // rings of a warp turn or move with the radius, or its midplane
+    // slopes: each height along the line of sight is then still in one
+    // voxel, so that the layer is counted once
+    const T half_depth = is_thin ? T(0) : std::abs(
+            g.spat_step[2] * jacobian.area / jacobian.volume) / 2;
     T rvalue = gmodel_traits_sum<rp_trait<T>, rh_trait_mean<T>>(
             a.rpt, a.rht, rnidx, a.rnodes, a.nrnodes,
             xn, yn, rn, theta, zn, Unprojected{}, half_depth);
@@ -1834,22 +1899,20 @@ gmodel_smdisk_evaluate_ring(
     // |cos incl| for a flat disk (seen from either side: above 90 degrees,
     // and at 90 in float, the cosine is negative), and more or less than
     // that for a tilted or loose one, whose rings change their geometry
-    // with the radius (see gmodel_smdisk_sky_area)
+    // with the radius
     if (is_thin) {
-        rvalue /= (a.loose || a.tilted)
-                ? gmodel_smdisk_sky_area(a, rnidx, rn, xn, yn, posai, incli)
-                : std::abs(std::cos(incli));
+        rvalue /= std::abs(jacobian.area);
     }
 
     // A thick disk is integrated along the line of sight: the light of the
-    // voxel is its density times its volume as a volume of the disk, which
-    // is its own for a disk whose centre stays, and more or less than that
-    // for a loose one (see gmodel_smdisk_sky_volume)
+    // voxel is its density times its volume as a volume of the disk, its
+    // own over the volume of the sky that a unit of volume of the disk
+    // takes there: 1 for a flat disk or a tilted one whose midplane stays,
+    // and more or less than that for a loose one, or one whose rings turn
+    // where its midplane is displaced
     if (!is_thin) {
         rvalue *= g.spat_step[2];
-        if (a.loose)
-            rvalue /= gmodel_smdisk_sky_volume(
-                    a, rnidx, rn, xn, yn, posai, incli);
+        rvalue /= std::abs(jacobian.volume);
     }
 
     // Velocity traits: their speeds, projected on the line of sight
@@ -1986,13 +2049,13 @@ struct SmdiskVoxel
                     a.tilted, a.nrnodes, a.rnodes, a.xpos, a.ypos,
                     a.posa_incl_sincos))
                 return false;
-            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
+            gmodel_smdisk_evaluate_ring<Out, FullKinematics, RingSearch>(
                     x, y, z, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
             return true;
         }
         else
         {
-            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
+            gmodel_smdisk_evaluate_ring<Out, FullKinematics, RingSearch>(
                     x, y, z, xn, yn, zn, -1, T(0), a, g, f, fields, light);
             return false;
         }

@@ -464,7 +464,7 @@ class DiskPlan(BufferedPlan):
         # rings through each point of a loose or tilted disk, and the
         # bounds of that search
         sizes['posa_incl_sincos'] = 4 * sizes['posa']
-        sizes['ring_bounds'] = 5
+        sizes['ring_bounds'] = 6
         super().__init__(
             driver, dtype, sizes, nlines, bool(disk.traits('opt')))
         buffer = self._buffer
@@ -490,14 +490,16 @@ class DiskPlan(BufferedPlan):
             vpress=buffer.device('vpress')
             if disk.pressure_corrects_traits() else None)
         self._disk = disk
-        # The largest height of the light of a thick disk above the
-        # plane of a ring: that of its height traits, which its vertical
-        # distortions displace (none for a thin disk)
+        # The largest displacement of the midplane of a thick disk by its
+        # vertical distortions, and height of its light above the plane
+        # of a ring: that of its height traits, displaced (none for a
+        # thin disk)
+        self._displacement = sum(
+            trait.zmax() for trait in disk.traits('zpt'))
         self._light_height = 0.0
         if disk.traits('rht'):
-            self._light_height = (
-                max(trait.zmax() for trait in disk.traits('rht'))
-                + sum(trait.zmax() for trait in disk.traits('zpt')))
+            self._light_height = self._displacement + max(
+                trait.zmax() for trait in disk.traits('rht'))
 
     def evaluate(
             self,
@@ -627,6 +629,12 @@ class DiskPlan(BufferedPlan):
         """
         disk = self._disk
         buffer = self._buffer
+        # The values of the vertical distortion traits at the subnodes,
+        # for the bounds of the search (before they are written, which
+        # replaces those given at the nodes)
+        displacements = [
+            (trait.order(), values) for trait, values in zip(
+                disk.traits('zpt'), disk.trait_values('zpt', params))]
         params = dict(params)
         nodewise = disk.geometry_nodewise()
         for name, pdesc in disk.geometry_pdescs().items():
@@ -651,7 +659,10 @@ class DiskPlan(BufferedPlan):
             np.max(np.hypot(xpos - xpos[0], ypos - ypos[0])),
             np.max(np.hypot(np.diff(xpos), np.diff(ypos)), initial=0),
             np.max(np.abs(np.diff(incl)) + np.abs(np.diff(posa)), initial=0),
-            self._light_height)
+            self._light_height,
+            _height_slope_bound(
+                np.asarray(disk.subrnodes(), float), posa, incl, xpos, ypos,
+                displacements, self._displacement))
         buffer.copy_to_device()
         return params
 
@@ -690,3 +701,68 @@ class DiskPlan(BufferedPlan):
         functions.
         """
 
+
+def _height_slope_bound(
+        radii: np.ndarray,
+        posa: np.ndarray,
+        incl: np.ndarray,
+        xpos: np.ndarray,
+        ypos: np.ndarray,
+        displacements: Sequence[tuple[int, Mapping[str, np.ndarray]]],
+        zeta_max: float
+) -> float:
+    """
+    Return a bound of the change of the height of a point of a disk
+    above the midplane of its ring per unit of depth along the line of
+    sight: of |area / volume| of the native gmodel_disk_jacobian, which
+    sizes the heights that a voxel spans. The disk has its subnodes at
+    radii, its position angle and inclination (radians) and its centre
+    at each (or one of each, if it is not tilted or loose), and its
+    vertical distortions: of each, its order m and the values of its
+    parameters at the subnodes, a and p (degrees, of an order above 0),
+    of a displacement a(r) cos(m (theta - p(r))) (see traits.ZPTrait),
+    and of all, zeta_max, the largest displacement. In the interval of
+    two subnodes, of the terms of gmodel_disk_jacobian bounded by their
+    largest absolute values there (r at most the outer subnode),
+
+        |area / volume|
+        <= 1 + (|(d/dr)_z| + |(d/dr)_x| |dzeta_theta| / r) / volume
+
+    and beyond the last subnode, where the disk keeps its geometry and
+    its displacement keeps a and p, 1 + |dzeta_theta| / r. Infinite if
+    the volume can vanish, or a displacement of an order above 0 is not
+    0 at the centre (where |dzeta_theta| / r is not bounded).
+    """
+    dr = np.diff(radii)
+    outer = radii[1:]
+
+    def slope(values):
+        # The absolute slope of node-wise values in each interval (0 for
+        # one value: a geometry that does not change)
+        return np.abs(np.diff(np.broadcast_to(values, radii.shape))) / dr
+
+    dposa, dincl = slope(posa), slope(incl)
+    dcentre = np.hypot(slope(xpos), slope(ypos))
+    # The slopes of the displacements: |dzeta_r| and |dzeta_theta| / r
+    dzeta_r = np.zeros_like(dr)
+    dzeta_theta = np.zeros_like(dr)
+    tail = 1.0
+    for order, values in displacements:
+        dzeta_r += slope(values['a'])
+        a = np.abs(values['a'])
+        if order:
+            dzeta_r += order * np.maximum(a[:-1], a[1:]) * slope(
+                np.deg2rad(values['p']))
+            # (|a| / r is largest at an end of an interval, a linear)
+            with np.errstate(divide='ignore', invalid='ignore'):
+                ratio = np.where(
+                    radii > 0, a / radii, np.where(a > 0, np.inf, 0))
+            dzeta_theta += order * np.maximum(ratio[:-1], ratio[1:])
+            tail += order * ratio[-1]
+    volume = 1 - dcentre - zeta_max * (dposa + dincl)
+    drz = dcentre + outer * (dincl + dposa) + dzeta_r
+    drx = 1 + dcentre + dposa * (zeta_max + outer)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        bound = np.where(
+            volume > 0, 1 + (drz + drx * dzeta_theta) / volume, np.inf)
+    return float(max(np.max(bound, initial=1.0), tail))

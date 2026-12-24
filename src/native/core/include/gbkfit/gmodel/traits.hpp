@@ -120,6 +120,26 @@ nodewise(T x, int idx, const T* xdata, const T* ydata)
     return nodewise(x, idx, xdata, ydata, 0, 1);
 }
 
+// The derivative with x of the node-wise value (see nodewise): the slope of
+// the interval of the nodes that ends at the node idx, and 0 from the last
+// node on, where the value stays
+template<typename T> constexpr T
+nodewise_slope(
+        T x, int idx, const T* xdata, const T* ydata, int offset, int stride)
+{
+    if (!(x < xdata[idx]))
+        return 0;
+    const T y1 = ydata[offset + (idx - 1) * stride];
+    const T y2 = ydata[offset + idx * stride];
+    return (y2 - y1) / (xdata[idx] - xdata[idx - 1]);
+}
+
+template<typename T> constexpr T
+nodewise_slope(T x, int idx, const T* xdata, const T* ydata)
+{
+    return nodewise_slope(x, idx, xdata, ydata, 0, 1);
+}
+
 template<typename T> constexpr void
 p_trait_uniform(T& out, const T* params)
 {
@@ -2550,6 +2570,52 @@ zp_trait(
     }
     const T zmax = consts[0];
     out = std::min(std::max(out, -zmax), zmax);
+}
+
+// The derivatives with the radius and the azimuth of the displacement value
+// of a vertical distortion trait (see zp_trait) at (r, theta), in the ring
+// rnidx: of a(r) cos(m (theta - p(r))) of a harmonic one, of a(r) of a
+// uniform one (a and p node-wise, see nodewise_slope), and 0 where zmax
+// limits it
+template<typename T> constexpr void
+zp_trait_slopes(
+        T& dr, T& dtheta, T value,
+        int uid, const T* consts, const T* params,
+        int rnidx, const T* rnodes, int nrnodes,
+        T r, T theta)
+{
+    dr = dtheta = 0;
+    if (!(std::abs(value) < consts[0]))
+        return;
+    switch (uid)
+    {
+    case PT_UID_NW_UNIFORM:
+        dr = nodewise_slope(r, rnidx, rnodes, params, 0, 1);
+        break;
+    case PT_UID_NW_HARMONIC:
+    {
+        const int k = std::rint(consts[1]);
+        const T da = nodewise_slope(r, rnidx, rnodes, params, 0, 1);
+        if (!k) {
+            dr = da;
+            break;
+        }
+        const T a = nodewise(r, rnidx, rnodes, params, 0, 1);
+        const T p = nodewise(r, rnidx, rnodes, params, nrnodes, 1)
+                * DEG_TO_RAD<T>;
+        const T dp = nodewise_slope(r, rnidx, rnodes, params, nrnodes, 1)
+                * DEG_TO_RAD<T>;
+        const T c = std::cos(k * (theta - p));
+        const T s = std::sin(k * (theta - p));
+        dr = da * c + a * k * dp * s;
+        dtheta = - a * k * s;
+        break;
+    }
+    default:
+        dr = dtheta = NAN;
+        assert(false);
+        break;
+    }
 }
 
 template<typename T> constexpr void
