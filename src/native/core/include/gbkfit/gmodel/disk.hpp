@@ -25,7 +25,9 @@ struct DiskArgs
     const T* incl = nullptr;
     // sin(posa), cos(posa), sin(incl) and cos(incl) of each value of posa
     // and incl, for the search of the rings through a point of a loose or
-    // tilted disk (see ring_crossing), made once per evaluation
+    // tilted disk (see ring_crossing), or through a voxel of a thick disk
+    // that is loose or tilted or whose midplane is displaced (see
+    // SmdiskVoxel), made once per evaluation
     const T* posa_incl_sincos = nullptr;
     // The bounds of that search (see ring_crossings_start), made once per
     // evaluation: the smallest |cos(incl)| of the nodes; the largest
@@ -36,7 +38,9 @@ struct DiskArgs
     // height traits and its vertical distortions; 0 for a thin disk); and
     // a bound of the change of the height of a point above the midplane
     // of its ring per unit of depth along the line of sight (|area /
-    // volume|, see gmodel_disk_jacobian; infinite if there is none)
+    // volume|, see gmodel_disk_jacobian; infinite if there is none), by
+    // which a voxel of a thick disk skips the pieces of its line of sight
+    // far from the light (see SmdiskVoxel::piece)
     const T* ring_bounds = nullptr;
 
     // Density (r), velocity (v) and dispersion (d) polar and height

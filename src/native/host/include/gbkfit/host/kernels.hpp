@@ -336,7 +336,8 @@ gmodel_mcdisk_evaluate(
         mc.sums.bad[0] = 0;
 }
 
-template<typename T, Output Out, bool FullKinematics, bool RingSearch> void
+template<typename T, Output Out, bool FullKinematics, bool RingSearch,
+         bool Thick> void
 gmodel_smdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
@@ -351,8 +352,9 @@ gmodel_smdisk_evaluate(
     for (int x = 0; x < g.spat_size[0]; ++x) {
     for (int z = 0; z < size_z; ++z) {
 
-    gbkfit::gmodel_smdisk_evaluate_spaxel<Out, FullKinematics, RingSearch>(
-            x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
+    gbkfit::gmodel_smdisk_evaluate_spaxel<
+            Out, FullKinematics, RingSearch, Thick>(
+                    x, y, z, a, g, f, gbkfit::LightAdd<add<T>>{});
 
     }
     }
@@ -712,9 +714,11 @@ struct Wrapper
     gmodel_smdisk_evaluate(
             const DiskArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
-        with_disk_kernel(a, g, f, [&]<Output Out, bool Full, bool Search>() {
-            kernels::gmodel_smdisk_evaluate<T, Out, Full, Search>(
-                    a, g, f); });
+        with_disk_kernel(
+                a, g, f,
+                [&]<Output Out, bool Full, bool Search, bool Thick>() {
+                    kernels::gmodel_smdisk_evaluate<
+                            T, Out, Full, Search, Thick>(a, g, f); });
     }
 
     static void

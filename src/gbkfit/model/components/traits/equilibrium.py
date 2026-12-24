@@ -289,14 +289,16 @@ class RHTraitEquilibrium(RHTrait):
                 nnodes, title='Scale height',
                 desc="the scale height of the vertical equilibrium",
                 min=0, min_exclusive=True, unit='arcsec', default=0.2))
-        pdf, half = self._table_names()
+        pdf, tail, moment = self._table_names()
         heights = self.heights()
         tables = (
             (pdf, 'Density', "the pdf of the height at {z:.3g} arcsec",
              '1/arcsec'),
-            (half, 'Cumulative density',
-             "the share of the column between the midplane and the "
-             "height {z:.3g} arcsec", ''))
+            (tail, 'Tail', "the share of the column above the height "
+             "{z:.3g} arcsec", ''),
+            (moment, 'Tail first moment',
+             "the integral of the height times the pdf above the height "
+             "{z:.3g} arcsec", 'arcsec'))
         return {
             name: ParamVectorDesc(
                 nnodes, title=f'{title} at {z:.3g} arcsec',
@@ -305,16 +307,18 @@ class RHTraitEquilibrium(RHTrait):
             for names, title, desc, unit in tables
             for name, z in zip(names, heights)}
 
-    def _table_names(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    def _table_names(self) -> tuple[tuple[str, ...], ...]:
         """
-        Return the names of the parameters of its table: its pdf and its
-        cumulative half at each height, of 'galaxy'.
+        Return the names of the parameters of its table: its pdf, its
+        tail and the first moment of its tail at each height, of
+        'galaxy'.
         """
-        return (tuple(f'p{k}' for k in range(RHT_TABLE_NHEIGHTS)),
-                tuple(f'h{k}' for k in range(RHT_TABLE_NHEIGHTS)))
+        return tuple(
+            tuple(f'{prefix}{k}' for k in range(RHT_TABLE_NHEIGHTS))
+            for prefix in ('p', 'q', 'm'))
 
     def from_galaxy(self) -> HeightInput:
         if self._profile is not None:
             return HeightInput(('s',))
-        pdf, half = self._table_names()
-        return HeightInput(pdf + half)
+        pdf, tail, moment = self._table_names()
+        return HeightInput(pdf + tail + moment)

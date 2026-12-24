@@ -461,8 +461,9 @@ class DiskPlan(BufferedPlan):
         sizes['vpress'] = nsubrnodes if disk.pressure_corrects_traits() \
             else 0
         # The sines and cosines of posa and incl, for the search of the
-        # rings through each point of a loose or tilted disk, and the
-        # bounds of that search
+        # rings through each point of a loose or tilted disk (and through
+        # each voxel of a thick disk whose midplane is displaced), and
+        # the bounds of that search
         sizes['posa_incl_sincos'] = 4 * sizes['posa']
         sizes['ring_bounds'] = 6
         super().__init__(
@@ -714,16 +715,18 @@ def _height_slope_bound(
     """
     Return a bound of the change of the height of a point of a disk
     above the midplane of its ring per unit of depth along the line of
-    sight: of |area / volume| of the native gmodel_disk_jacobian, which
-    sizes the heights that a voxel spans. The disk has its subnodes at
-    radii, its position angle and inclination (radians) and its centre
-    at each (or one of each, if it is not tilted or loose), and its
-    vertical distortions: of each, its order m and the values of its
-    parameters at the subnodes, a and p (degrees, of an order above 0),
-    of a displacement a(r) cos(m (theta - p(r))) (see traits.ZPTrait),
-    and of all, zeta_max, the largest displacement. In the interval of
-    two subnodes, of the terms of gmodel_disk_jacobian bounded by their
-    largest absolute values there (r at most the outer subnode),
+    sight: of |area / volume| of the native gmodel_disk_jacobian, by
+    which the evaluation skips the pieces of the lines of sight far from
+    the light of a thick disk (see SmdiskVoxel::piece). The disk has its
+    subnodes at radii, its position angle and inclination (radians) and
+    its centre at each (or one of each, if it is not tilted or loose),
+    and its vertical distortions: of each, its order m and the values of
+    its parameters at the subnodes, a and p (degrees, of an order above
+    0), of a displacement a(r) cos(m (theta - p(r))) (see
+    traits.ZPTrait), and of all, zeta_max, the largest displacement. In
+    the interval of two subnodes, of the terms of gmodel_disk_jacobian
+    bounded by their largest absolute values there (r at most the outer
+    subnode),
 
         |area / volume|
         <= 1 + (|(d/dr)_z| + |(d/dr)_x| |dzeta_theta| / r) / volume

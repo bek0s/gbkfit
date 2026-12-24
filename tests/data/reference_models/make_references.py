@@ -43,6 +43,15 @@ the line of sight, instead of their value at its centre (so that a layer
 thinner than a voxel keeps its light, see rh_trait_mean). The thick disk
 changed by at most 9.7e-4 of its peak; the thin ones not at all.
 
+The thick one was made again (2026-12-25) when the voxels of thick
+smooth disks took the exact light of their height profiles along the
+line of sight, with their other traits and their kinematics at its
+centroid (see gmodel_smdisk_evaluate_piece). It changed by at most
+1.9e-3 of its peak. Against the same disk at a 16 times finer depth
+step, its error is the same as before (the root mean square 5.4e-5 of
+the peak, 5.3e-5 before, at most 9.4e-4 with the PSF, 9.7e-4 before),
+and its total flux is closer (4.8e-6, 1.0e-5 before).
+
 Usage:
 
     python make_references.py PYTHON

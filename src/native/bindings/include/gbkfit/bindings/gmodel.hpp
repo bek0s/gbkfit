@@ -1200,16 +1200,21 @@ private:
                 && disk.incl.shape(0) == ntilted,
                 "the geometry needs a value for each node of a loose or "
                 "tilted disk, and one value otherwise");
-        require(!(disk.loose || disk.tilted)
+        // (the disks that search their rings, see DiskArgs::ring_bounds)
+        const bool search = disk.loose || disk.tilted
+                || (disk.rht.has_value() && disk.zpt.has_value());
+        require(!search
                 || (disk.posa_incl_sincos.is_valid()
                     && disk.posa_incl_sincos.shape(0) == 4 * ntilted),
-                "a loose or tilted disk needs posa_incl_sincos: sin posa, "
-                "cos posa, sin incl and cos incl of each value of posa");
-        require(!(disk.loose || disk.tilted)
+                "a loose or tilted disk, or a thick one whose midplane is "
+                "displaced, needs posa_incl_sincos: sin posa, cos posa, "
+                "sin incl and cos incl of each value of posa");
+        require(!search
                 || (disk.ring_bounds.is_valid()
                     && disk.ring_bounds.shape(0) == 6),
-                "a loose or tilted disk needs ring_bounds, the six bounds "
-                "of the search of its rings (see DiskArgs::ring_bounds)");
+                "a loose or tilted disk, or a thick one whose midplane is "
+                "displaced, needs ring_bounds, the six bounds of the "
+                "search of its rings (see DiskArgs::ring_bounds)");
 
         require(disk.rpt.has_value(), "a disk needs density traits");
         a.rpt = trait_set(disk.rpt);

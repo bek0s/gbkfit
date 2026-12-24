@@ -193,18 +193,22 @@ struct VoxelPoint
 // The blocks of a smooth disk kernel that a multiprocessor holds at once
 // at the least (see __launch_bounds__): 3 of the plain float kernels,
 // without the full kinematics or the ring search (those of flat disks,
-// of most fits). Their code fits the 80 registers a thread that this
-// leaves (of 64K a multiprocessor), but the compiler's own choice can
-// take a few more, for the slow paths of the divisions of the incomplete
-// gamma and beta functions (see ggauss_1d_cdf and moffat_1d_cdf), and
-// lose one block in three. The others (of double, twice the registers)
-// keep the compiler's choice, which this bound would make spill.
+// of most fits), which leaves 80 registers a thread (of 64K a
+// multiprocessor), and 2 of the float kernels with the ring search (of
+// warped disks), 128. The compiler's own choice takes a few more and
+// loses a block: the kernels of thick disks spill a little at these
+// bounds, and still run faster than with fewer blocks (a flat thick disk
+// 4.7 ms with 3 blocks, 5.1 with 2, 8.2 with 1; the WALLABY warp 60 ms
+// with 2, 76 with 1). The others (of double, twice the registers, or of
+// the full kinematics) keep the compiler's choice, which a bound would
+// make spill more.
 template<typename T, bool FullKinematics, bool RingSearch>
 constexpr int SMDISK_MIN_BLOCKS =
-        std::is_same_v<T, float> && !FullKinematics && !RingSearch ? 3 : 1;
+        !std::is_same_v<T, float> || FullKinematics ? 1
+        : RingSearch ? 2 : 3;
 
 template<typename T, Output Out, bool FullKinematics, bool RingSearch,
-         bool PerWarp>
+         bool Thick>
 __global__ void
 __launch_bounds__(
         BLOCK_SIZE, SMDISK_MIN_BLOCKS<T, FullKinematics, RingSearch>)
@@ -218,9 +222,10 @@ gmodel_smdisk_evaluate(
     // warp_spaxel_evaluate). A thin disk takes a thread per spaxel, which
     // evaluates its rings in turn, as on the host. Either adds the light
     // of a spaxel in the same order on every run.
-    if constexpr (PerWarp)
+    if constexpr (Thick)
     {
-        using Voxel = gbkfit::SmdiskVoxel<Out, FullKinematics, RingSearch, T>;
+        using Voxel = gbkfit::SmdiskVoxel<
+                Out, FullKinematics, RingSearch, true, T>;
         warp_spaxel_evaluate(
                 gbkfit::gmodel_smdisk_size_z(a, g), g,
                 [&](int x, int y, int z) { return Voxel(x, y, z, a, g, f); });
@@ -231,7 +236,7 @@ gmodel_smdisk_evaluate(
         if (!thread_voxel(g.spat_size[0], g.spat_size[1], 1, x, y, z))
             return;
         gbkfit::gmodel_smdisk_evaluate_spaxel<
-                Out, FullKinematics, RingSearch>(
+                Out, FullKinematics, RingSearch, false>(
                         x, y, z, a, g, f, LightAdd<add<T>>{});
     }
 }
