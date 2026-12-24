@@ -65,6 +65,10 @@ thread_voxel(int size_x, int size_y, int size_z, int& x, int& y, int& z)
     return true;
 }
 
+// The threads of a block of a kernel (see launch.cuh), which the launch
+// bounds of the kernels assume (see __launch_bounds__)
+constexpr int BLOCK_SIZE = 256;
+
 // The threads of a warp
 constexpr int WARP_SIZE = 32;
 

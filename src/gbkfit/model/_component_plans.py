@@ -18,7 +18,8 @@ from gbkfit.grid import Coords, Grid, GridData
 from gbkfit.params import ParamValues
 from .components.base import Bounded
 from .components.plan import (
-    Absorbing, DepthAxis, NativeGrid, OpacityCubes, SceneTarget, Truncated)
+    Absorbing, DepthAxis, NativeGrid, OpacityCubes, PixelPoint, SceneTarget,
+    Truncated)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -276,27 +277,39 @@ class ComponentPlans:
             i: self._galaxy.component_values(i, params)
             for i in sorted(self.plans)}
 
+    def grid_at(
+            self, i: int, grid: NativeGrid, point: PixelPoint
+    ) -> NativeGrid:
+        """
+        Return the grid on which the component i is evaluated for a
+        point of the pixels of a grid: moved to it, if it samples its
+        light at points (see ComponentPlan.samples_points).
+        """
+        return point.of(grid) if self.plans[i].samples_points() else grid
+
     def evaluate_opacity(
             self,
             params: dict[int, ParamValues],
             states: dict[int, ComponentState],
             grid: NativeGrid,
+            point: PixelPoint,
             odata: DeviceArray,
             extras: dict[int, dict[str, Any]] | None
     ) -> None:
         """
         Add the optical depth of each voxel of the grid of the absorbers
         to the cubes of opacity odata (of shape (ncubes, nz, ny, nx)),
-        each with the parameters of its index in params and what its
-        galaxy gives it, its state, if any (see GalaxyState). With
-        extras, the extra outputs of each absorber go to extras[index].
+        at a point of the pixels (see grid_at), each with the parameters
+        of its index in params and what its galaxy gives it, its state,
+        if any (see GalaxyState). With extras, the extra outputs of each
+        absorber go to extras[index].
         """
         for i in self.absorbers:
             cube, scale = self._deposits[i]
             extra = {} if extras is not None else None
             self._absorbing[i].evaluate_opacity(
-                params[i], grid, odata[cube], float(scale[0]), extra,
-                states.get(i))
+                params[i], self.grid_at(i, grid, point), odata[cube],
+                float(scale[0]), extra, states.get(i))
             if extras is not None:
                 extras.setdefault(i, {}).update(extra)
 

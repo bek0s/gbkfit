@@ -52,6 +52,7 @@ def check_orbits(
              "a PSF that varies"),
             (instrument.primary_beam() is not None, "a primary beam"),
             (scenes.lensed(), "a lens in front of them"),
+            (options.subpixels > 1, "subpixels"),
             (any(scene.has_dust() for scene in scenes.scenes),
              "dust in the galaxies it sees")):
         if applies:

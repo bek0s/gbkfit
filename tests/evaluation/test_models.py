@@ -17,7 +17,7 @@ import pytest
 from modelutils import split_case
 from gbkfit.grid import Coords, Grid, GridData
 from gbkfit.model import ContinuumTracer, View, galaxy_parser
-from gbkfit.model.components.plan import SceneTarget
+from gbkfit.model.components.plan import PIXEL_CENTRES, SceneTarget
 from gbkfit.model._opacity import opacity_cubes
 from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
 from gbkfit.observation import Depth
@@ -254,7 +254,7 @@ def image_plan(driver, galaxy, size):
 def evaluate_image(driver, plan, size, params):
     image = driver.mem_alloc_d(size[::-1], np.float32)
     driver.mem_fill(image, 0)
-    plan.evaluate(params, {}, dict(image=image), None)
+    plan.evaluate(params, {}, dict(image=image), PIXEL_CENTRES, None)
     return driver.mem_copy_d2h(image)
 
 

@@ -21,7 +21,8 @@ from ..plan import ModelData
 from . import _model_cube, _moments
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
-from ._options import MedianSize, Oversampling2, check_median_size
+from ._options import (
+    MedianSize, Oversampling2, Subpixels, check_median_size)
 from .base import DType, ObservationSky, SkyOptions
 from .depth import Depth
 from .weights import Weights
@@ -185,6 +186,7 @@ class ObservationPixelMoments(_moments.ObservationMoments):
             offsets: Mapping[str, bool] | None = None,
             noise: Noise | None = None,
             oversampling: Oversampling2 = (1, 1),
+            subpixels: Subpixels = 1,
             depth: Depth | None = None,
             dtype: DType | None = None,
             fft_dtype: DType = 'float64',
@@ -202,8 +204,8 @@ class ObservationPixelMoments(_moments.ObservationMoments):
             method)
         super().__init__(
             self._make_grid(**options), source_grid, instrument, tracer,
-            pixel_weights, flux_scale, offsets, noise, oversampling, depth,
-            dtype, fft_dtype, name, unit)
+            pixel_weights, flux_scale, offsets, noise, oversampling,
+            subpixels, depth, dtype, fft_dtype, name, unit)
 
     def _data_pixels_shape(self) -> tuple[int, int]:
         return self._grid.size[1::-1]

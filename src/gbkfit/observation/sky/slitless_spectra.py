@@ -30,7 +30,7 @@ from . import _model_cube, _moments
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
 from ._footprints import pixel_footprint, pixel_footprints, unique_rows
-from ._options import Oversampling2
+from ._options import Oversampling2, Subpixels
 from ._sparse_sums import SparseSumsPlan
 from .base import DType, ObservationSky, SkyOptions
 from .depth import Depth
@@ -285,6 +285,7 @@ class ObservationSlitlessSpectra(ObservationSky):
             offsets: Mapping[str, bool] | None = None,
             noise: Noise | None = None,
             oversampling: Oversampling2 = (1, 1),
+            subpixels: Subpixels = 1,
             depth: Depth | None = None,
             dtype: DType | None = None,
             fft_dtype: DType = 'float64',
@@ -318,8 +319,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         self._resampled = resampled
         super().__init__(
             self._make_grid(**grid), source_grid, instrument, tracer,
-            pixel_weights, flux_scale, offsets, noise, oversampling, depth,
-            dtype, fft_dtype, name, unit)
+            pixel_weights, flux_scale, offsets, noise, oversampling,
+            subpixels, depth, dtype, fft_dtype, name, unit)
 
     def spectral(self) -> SpectralAxis:
         """Return the spectral axis of the model."""

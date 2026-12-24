@@ -64,7 +64,7 @@ struct LineChannels
           nan(std::isnan(centre) || std::isnan(sigma))
     {
         if (!nan) {
-            edge_lo = gauss_1d_tail(
+            edge_lo = gauss_1d_tail_at(
                     spec_zero + (cmin - T{0.5}) * spec_step, centre, sigma);
         }
     }
@@ -75,7 +75,7 @@ struct LineChannels
     {
         if (nan)
             return T(NAN);
-        const auto edge_hi = gauss_1d_tail(
+        const auto edge_hi = gauss_1d_tail_at(
                 spec_zero + (c++ + T{0.5}) * spec_step, centre, sigma);
         const T value = flux * gauss_1d_mass(edge_lo, edge_hi) / spec_step;
         edge_lo = edge_hi;
@@ -464,21 +464,13 @@ gmodel_ptraits_sum(
     return sum;
 }
 
-// Each polar trait of the set pt at the point (x, y, r, theta) of the
-// plane of a component, in the ring rnidx, times its height trait of the
-// set ht at the height |h| (or alone without height traits: a thin
-// component), passed to visit(i, value) one at a time (no array of their
-// values, see traits_each). project(i, value) transforms the value of
-// polar trait i first (e.g. the speed of a velocity trait onto the line
-// of sight; see vp_disk_project). Further arguments (hargs) go to the
-// height traits, after the height (e.g. the half width of rh_trait_mean).
-template<auto PTraitFunT, auto HTraitFunT, typename T, typename VisitT,
-         typename ProjectT, typename ...HArgs>
-constexpr void
-gmodel_traits_each(
-        VisitT visit, const TraitSet<T>& pt, const TraitSet<T>& ht,
-        int rnidx, const T* rnodes, int nrnodes,
-        T x, T y, T r, T theta, T h, ProjectT project, HArgs ...hargs)
+// Each polar trait i of the set pt and its height trait of the set ht
+// (one for each, or none: a thin component), passed to
+// fn(i, pconsts, pparams, hconsts, hparams) one at a time, of their
+// constants and parameters (those of the height trait null without
+// height traits)
+template<typename T, typename F> constexpr void
+gmodel_traits_pairs(const TraitSet<T>& pt, const TraitSet<T>& ht, F fn)
 {
     const T* pcvalues = pt.cvalues;
     const T* ppvalues = pt.pvalues;
@@ -486,41 +478,64 @@ gmodel_traits_each(
     const T* hpvalues = ht.pvalues;
     for (int i = 0; i < pt.n; ++i)
     {
+        fn(i, pcvalues, ppvalues, hcvalues, hpvalues);
+        pcvalues += pt.ccounts[i];
+        ppvalues += pt.pcounts[i];
+        if (ht.uids)
+        {
+            hcvalues += ht.ccounts[i];
+            hpvalues += ht.pcounts[i];
+        }
+    }
+}
+
+// Each polar trait of the set pt at the point (x, y, r, theta) of the
+// plane of a component, in the ring rnidx, times its height trait of the
+// set ht at the height |h| (or alone without height traits: a thin
+// component), passed to visit(i, value) one at a time (no array of their
+// values, see traits_each). project(i, value) transforms the value of
+// polar trait i first (e.g. the speed of a velocity trait onto the line
+// of sight; see vp_disk_project).
+template<auto PTraitFunT, auto HTraitFunT, typename T, typename VisitT,
+         typename ProjectT>
+constexpr void
+gmodel_traits_each(
+        VisitT visit, const TraitSet<T>& pt, const TraitSet<T>& ht,
+        int rnidx, const T* rnodes, int nrnodes,
+        T x, T y, T r, T theta, T h, ProjectT project)
+{
+    gmodel_traits_pairs(pt, ht, [&](
+            int i, const T* pconsts, const T* pparams, const T* hconsts,
+            const T* hparams) {
         T value = 0;
         PTraitFunT(
-                value, pt.uids[i], pcvalues, ppvalues, rnidx, rnodes, nrnodes,
+                value, pt.uids[i], pconsts, pparams, rnidx, rnodes, nrnodes,
                 x, y, r, theta);
         value = project(i, value);
         if (ht.uids)
         {
             T hvalue = 0;
             HTraitFunT(
-                    hvalue, ht.uids[i], hcvalues, hpvalues, rnidx, rnodes,
-                    nrnodes, r, std::abs(h), hargs...);
+                    hvalue, ht.uids[i], hconsts, hparams, rnidx, rnodes,
+                    nrnodes, r, std::abs(h));
             value *= hvalue;
-            hcvalues += ht.ccounts[i];
-            hpvalues += ht.pcounts[i];
         }
         visit(i, value);
-        pcvalues += pt.ccounts[i];
-        ppvalues += pt.pcounts[i];
-    }
+    });
 }
 
 // The sum of the traits of gmodel_traits_each
-template<auto PTraitFunT, auto HTraitFunT, typename T, typename ProjectT,
-         typename ...HArgs>
+template<auto PTraitFunT, auto HTraitFunT, typename T, typename ProjectT>
 constexpr T
 gmodel_traits_sum(
         const TraitSet<T>& pt, const TraitSet<T>& ht,
         int rnidx, const T* rnodes, int nrnodes,
-        T x, T y, T r, T theta, T h, ProjectT project, HArgs ...hargs)
+        T x, T y, T r, T theta, T h, ProjectT project)
 {
     T sum = 0;
     gmodel_traits_each<PTraitFunT, HTraitFunT>(
             [&](int, T value) { sum += value; },
-            pt, ht, rnidx, rnodes, nrnodes, x, y, r, theta, h, project,
-            hargs...);
+            pt, ht, rnidx, rnodes, nrnodes, x, y, r, theta, h, project);
     return sum;
 }
 
@@ -748,27 +763,36 @@ gmodel_disk_ring_search(const DiskArgs<T>& a)
     return a.loose || a.tilted;
 }
 
-// Call fn with the output of the kernel of a disk on a grid, with fields or
-// not (see with_gmodel_output), whether it has the full kinematics (see
-// gmodel_disk_full_kinematics), and whether it searches its rings (see
-// gmodel_disk_ring_search), as its template arguments: for the drivers,
-// which launch the kernel of those
+// Call fn with flag as its template argument
+template<typename F> void
+with_flag(bool flag, F&& fn)
+{
+    if (flag)
+        fn.template operator()<true>();
+    else
+        fn.template operator()<false>();
+}
+
+// Call fn with the output of the kernel of a smooth disk on a grid, with
+// fields or not (see with_gmodel_output), whether it has the full
+// kinematics (see gmodel_disk_full_kinematics), whether it searches its
+// rings (see gmodel_disk_ring_search), and whether it is thick (has height
+// traits), as its template arguments: for the drivers, which launch the
+// kernel of those. Each kernel has the code of one kind of disk only, thin
+// or thick (see SmdiskVoxel), which compiles in half the time.
 template<typename T, typename F> void
 with_disk_kernel(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
         F&& fn)
 {
     with_gmodel_output(g, f, [&]<Output Out>() {
-        const bool full = gmodel_disk_full_kinematics(a);
-        const bool search = gmodel_disk_ring_search(a);
-        if (full && search)
-            fn.template operator()<Out, true, true>();
-        else if (full)
-            fn.template operator()<Out, true, false>();
-        else if (search)
-            fn.template operator()<Out, false, true>();
-        else
-            fn.template operator()<Out, false, false>();
+    with_flag(gmodel_disk_full_kinematics(a), [&]<bool Full>() {
+    with_flag(gmodel_disk_ring_search(a), [&]<bool Search>() {
+    with_flag(a.rht.uids != nullptr, [&]<bool Thick>() {
+        fn.template operator()<Out, Full, Search, Thick>();
+    });
+    });
+    });
     });
 }
 
@@ -923,20 +947,108 @@ rnode_radius(
     return std::sqrt(xr * xr + yr * yr);
 }
 
-// The radius of a point (x, y, z) in the frame of the node of the given
-// index of a disk: its cylindrical radius (see the 2d rnode_radius)
-template<typename T> constexpr T
-rnode_radius(
-        T x, T y, T z, bool loose, bool tilted, int index,
-        const T* xpos, const T* ypos, const T* sincos)
+// The line of sight through the point (x, y, z) of the sky (along z) in
+// the frame of the node of the given index of a disk, of the radius node:
+// at the depth t from the point, its position across the axis of the
+// ring xr and along the other axis of its plane y = b + t sin_incl, of the
+// cylindrical radius sqrt(xr^2 + y^2) (see radius). It is within the ring
+// of the node (its radius below the node's) at the depths [lo, hi] of
+// [-half_depth, half_depth], none if lo = hi = half_depth.
+template<typename T>
+struct NodeLine
+{
+    T xr = 0, b = 0, sin_incl = 0;
+    T lo = 0, hi = 0;
+
+    constexpr T
+    radius(T t) const
+    {
+        const T y = b + t * sin_incl;
+        return std::sqrt(xr * xr + y * y);
+    }
+
+    // The depth where it is closest to the axis of the ring (its radius
+    // is least), not a number for a ring seen face-on (the same at every
+    // depth)
+    constexpr T
+    closest() const
+    {
+        return sin_incl ? -b / sin_incl : T(NAN);
+    }
+};
+
+// The line of sight through the point (x, y, z) of the sky in the frame of
+// the node of the given index of the radius node of a disk (see NodeLine),
+// with the sines and cosines of its posa and incl (see the 2d
+// rnode_radius). It is within the ring of the node where
+// |b + t sin_incl| < sqrt(node^2 - xr^2).
+template<typename T> constexpr NodeLine<T>
+node_line(
+        T x, T y, T z, T half_depth, bool loose, bool tilted, int index,
+        T node, const T* xpos, const T* ypos, const T* sincos)
 {
     const T* sc = sincos + 4 * (tilted ? index : 0);
     x -= loose ? xpos[index] : xpos[0];
     y -= loose ? ypos[index] : ypos[0];
     // (transform_posa, then transform_incl: transform_lh_rotate_x by incl)
-    const T xr = - x * sc[0] + y * sc[1];
-    const T yr = (- x * sc[1] - y * sc[0]) * sc[3] + z * sc[2];
-    return std::sqrt(xr * xr + yr * yr);
+    NodeLine<T> l;
+    l.xr = - x * sc[0] + y * sc[1];
+    l.b = (- x * sc[1] - y * sc[0]) * sc[3] + z * sc[2];
+    l.sin_incl = sc[2];
+    l.lo = l.hi = half_depth;
+    const T q = node * node - l.xr * l.xr;
+    if (!(q > 0))
+        return l;
+    const T w = std::sqrt(q);
+    T lo = -half_depth, hi = half_depth;
+    if (l.sin_incl)
+    {
+        const T t0 = (-w - l.b) / l.sin_incl;
+        const T t1 = (w - l.b) / l.sin_incl;
+        lo = std::max(std::min(t0, t1), lo);
+        hi = std::min(std::max(t0, t1), hi);
+    }
+    else if (!(std::abs(l.b) < w))
+    {
+        return l;
+    }
+    if (lo < hi)
+    {
+        l.lo = lo;
+        l.hi = hi;
+    }
+    return l;
+}
+
+// The pieces of the depths of a line of sight (see NodeLine) within
+// exactly one of [lo0, hi0] and [lo1, hi1] (none: lo = hi at the end of
+// the depths), fn(t0, t1) for each, at most two
+template<typename T, typename F> constexpr void
+depth_pieces(T lo0, T hi0, T lo1, T hi1, F fn)
+{
+    const auto piece = [&](T t0, T t1) {
+        if (t0 < t1)
+            fn(t0, t1);
+    };
+    piece(lo0, std::min(hi0, lo1));
+    piece(std::max(lo0, hi1), hi0);
+    piece(lo1, std::min(hi1, lo0));
+    piece(std::max(lo1, hi0), hi1);
+}
+
+// The ring of a radius (see ring_index), searched from the ring index (of
+// a radius near it: a step or two). A radius that is not a number stays
+// in that ring.
+template<typename T> constexpr int
+ring_index_near(T radius, int index, int nnodes, const T* nodes)
+{
+    // Linear search for the first node beyond the radius: the outer node
+    // of its ring
+    while (index < nnodes - 1 && radius >= nodes[index])
+        ++index;
+    while (index > 1 && radius < nodes[index - 1])
+        --index;
+    return index;
 }
 
 // The ring of a radius (not negative) of a component of the nodes (from
@@ -947,32 +1059,15 @@ rnode_radius(
 template<typename T> constexpr int
 ring_index(T radius, int nnodes, const T* nodes)
 {
-    // Linear search for the first node beyond the radius: the outer node
-    // of its ring
-    int index = 1;
-    while (index < nnodes - 1 && radius >= nodes[index])
-        ++index;
-    return index;
+    return ring_index_near(radius, 1, nnodes, nodes);
 }
 
-// The radius of a point in the frame of the node of the given index of a
-// disk: of a point (x, y) of the sky for a thin disk, (x, y, z) for a thick
-// one (see the 2d and 3d rnode_radius)
-template<typename T> constexpr T
-rnode_radius(
-        T x, T y, T z, bool thick, bool loose, bool tilted, int index,
-        const T* xpos, const T* ypos, const T* sincos)
-{
-    return thick
-            ? rnode_radius(x, y, z, loose, tilted, index, xpos, ypos, sincos)
-            : rnode_radius(x, y, loose, tilted, index, xpos, ypos, sincos);
-}
-
-// The search of the rings of the nodes (from 0) of a loose or tilted disk
-// that pass through a point (see ring_crossing): the first node to look
-// at, the next, the radius beyond which no ring passes through the point,
-// and of the node before the next, the point's radius in its frame and the
-// node's radius less that.
+// The search of the rings of the nodes (from 0) of a disk that pass
+// through a point of a thin disk (see ring_crossing), or through the line
+// of sight of a voxel of a thick one (see SmdiskVoxel): the first node to
+// look at, the next, the radius beyond which no ring passes through them,
+// and (of a thin disk) of the node before the next, the point's radius in
+// its frame and the node's radius less that.
 template<typename T>
 struct RingCrossings
 {
@@ -983,49 +1078,64 @@ struct RingCrossings
     T d = 0;
 };
 
-// Start the search of the rings of the nodes (from 0) of a loose or tilted
-// disk that pass through a point (x, y) of the sky, or (x, y, z) of a
-// thick disk, from bounds of its radius in the frame of each node (see
-// rnode_radius) by its distance p from the centre of the first node, and
-// the bounds of the disk (see DiskArgs::ring_bounds): the smallest |cos
-// incl| of the nodes c, the largest distance of the centre of a node from
-// that of the first s, and between two nodes in a row s1, the largest turn
-// of the axis of the rings between two nodes in a row t1, and the largest
-// height of the light above the plane of a ring h (that of a thick disk;
-// half_depth, the largest half extent of a voxel along it, adds to it).
+// Start the search of the rings of the nodes (from 0) of a disk that pass
+// through a point (x, y) of the sky of a thin disk (see ring_crossing), or
+// through the line of sight within half_depth of the point (x, y, z) of a
+// thick one (the depths of its voxel, see SmdiskVoxel), from bounds of its
+// radius in the frame of each node (see rnode_radius) by its distance p
+// from the centre of the first node, and the bounds of the disk (see
+// DiskArgs::ring_bounds): the smallest |cos incl| of the nodes c, the
+// largest distance of the centre of a node from that of the first s, and
+// between two nodes in a row s1, the largest turn of the axis of the
+// rings between two nodes in a row t1, and of a thick disk, the largest
+// height of its light above the plane of a ring h. The disk is loose or
+// tilted, of the centres (xpos, ypos) and the angles (posa, incl,
+// degrees) of its nodes.
 //
-// In the frame of a node, the radius of a point of a thin disk is between
+// A thin disk: in the frame of a node, the radius of the point is between
 // p - s and (p + s) / c (the sky stretches by up to 1 / c into the plane
-// of a ring): the point is outside the rings of the nodes below the lower
-// bound, and inside those of the nodes above the upper. That of a thick
-// disk, a cylindrical radius, is at most p + s, and it is at least
-// L = sqrt((p - s)^2 - h^2) where the point has light: no ring of light
-// passes through it within the nodes below L - 2 m, m = s1 + (p + s) t1,
-// the most that the radius of the point can change from one node to the
-// next (so the radius of the point in the frame of a ring that passes
-// through it between two nodes is within 2 m of the outer one).
+// of a ring). The point is outside the rings of the nodes below the lower
+// bound, and inside those of the nodes above the upper.
+//
+// A thick disk: the points of the line of sight are within half_depth of
+// the point, so their cylindrical radius is at most P + s, P = p +
+// half_depth, and at least L = sqrt((p - half_depth - s)^2 - h^2) where
+// they have light. The radius of a point in the frame of a ring that
+// passes through it between the nodes k - 1 and k is within 2 m_k of that
+// in the frame of node k, m_k = s_k + (P + s) t_k, the most that it can
+// change from one node to the other (s_k, t_k: the distance of their
+// centres and the turn of their axes): no ring of light passes through the
+// points between them if node k is below L - 2 m_k. The search skips the
+// nodes below L - 2 m, m of s1 and t1 (a binary search), then those above
+// while that holds of their own steps (a warp that turns fast in some of
+// its rings only, e.g. near its centre, has far fewer to search).
 template<typename T> constexpr RingCrossings<T>
 ring_crossings_start(
         T x, T y, T z, bool thick, T half_depth, int nnodes, const T* nodes,
-        const T* xpos, const T* ypos, const T* bounds)
+        bool loose, bool tilted, const T* xpos, const T* ypos,
+        const T* posa, const T* incl, const T* bounds)
 {
     const T cos_min = bounds[0];
     const T shift = bounds[1];
     const T shift_step = bounds[2];
     const T turn_step = bounds[3];
-    const T height = bounds[4] + half_depth;
+    const T height = bounds[4];
     x -= xpos[0];
     y -= ypos[0];
     const T p = std::sqrt(x * x + y * y + (thick ? z * z : T(0)));
     RingCrossings<T> s;
-    s.reach = thick ? p + shift : (p + shift) / cos_min;
     T lower = p - shift;
+    T least = 0;
     if (thick)
     {
-        const T near = std::max(lower, T(0));
-        const T margin = shift_step + (p + shift) * turn_step;
-        lower = std::sqrt(std::max(near * near - height * height, T(0)))
-                - 2 * margin;
+        s.reach = p + half_depth + shift;
+        const T near = std::max(lower - half_depth, T(0));
+        least = std::sqrt(std::max(near * near - height * height, T(0)));
+        lower = least - 2 * (shift_step + s.reach * turn_step);
+    }
+    else
+    {
+        s.reach = (p + shift) / cos_min;
     }
     // Binary search for the last node below the lower bound
     int lo = 0, hi = nnodes;
@@ -1037,13 +1147,29 @@ ring_crossings_start(
         else
             hi = mid;
     }
-    s.first = s.next = lo > 0 ? lo - 1 : 0;
+    s.first = lo > 0 ? lo - 1 : 0;
+    // (of a thick disk, the nodes above it below L - 2 m_k)
+    while (thick && s.first + 1 < nnodes)
+    {
+        const int k = s.first + 1;
+        const T shift_k = loose
+                ? std::hypot(xpos[k] - xpos[k - 1], ypos[k] - ypos[k - 1])
+                : T(0);
+        const T turn_k = tilted
+                ? (std::abs(incl[k] - incl[k - 1])
+                   + std::abs(posa[k] - posa[k - 1])) * DEG_TO_RAD<T>
+                : T(0);
+        if (!(nodes[k] < least - 2 * (shift_k + s.reach * turn_k)))
+            break;
+        s.first = k;
+    }
+    s.next = s.first;
     return s;
 }
 
-// The next ring of the nodes (from 0) of a loose or tilted disk that passes
-// through a point (x, y) of the sky, or (x, y, z) of a thick disk, in the
-// search s (see ring_crossings_start): false when there are no more, else
+// The next ring of the nodes (from 0) of a thin loose or tilted disk that
+// passes through a point (x, y) of the sky, in the search s (see
+// ring_crossings_start): false when there are no more, else
 // true, with the index of the node that ends the ring (see ring_index) and
 // the radius of the point in it. The point is within the ring of a node
 // where its radius in the node's frame (see rnode_radius) is below the
@@ -1060,8 +1186,7 @@ ring_crossings_start(
 template<typename T> constexpr bool
 ring_crossing(
         RingCrossings<T>& s, int& index, T& radius,
-        T x, T y, T z, bool thick, bool loose, bool tilted,
-        int nnodes, const T* nodes,
+        T x, T y, bool loose, bool tilted, int nnodes, const T* nodes,
         const T* xpos, const T* ypos, const T* sincos)
 {
     while (s.next <= nnodes)
@@ -1075,7 +1200,7 @@ ring_crossing(
             return !(s.d > 0);
         }
         const T r = rnode_radius(
-                x, y, z, thick, loose, tilted, k, xpos, ypos, sincos);
+                x, y, loose, tilted, k, xpos, ypos, sincos);
         const T d = nodes[k] - r;
         if (std::isnan(d))
         {
@@ -1596,96 +1721,235 @@ gmodel_mcdisk_fields_moments(
 // (radians per unit of length) of a tilted disk, and of the centre of a
 // loose one, at the radius rn of the ring of the node rnidx: linear in it,
 // and 0 beyond the last node, where the disk keeps its geometry (see
-// nodewise); 0 for a disk that is not tilted or loose
+// nodewise_slope); 0 for a disk that is not tilted or loose
 template<typename T> constexpr void
 gmodel_disk_geometry_slopes(
         const DiskArgs<T>& a, int rnidx, T rn,
         T& dposa, T& dincl, T& dxpos, T& dypos)
 {
     dposa = dincl = dxpos = dypos = 0;
-    if (!(rn < a.rnodes[rnidx]))
-        return;
-    const T dr = a.rnodes[rnidx] - a.rnodes[rnidx - 1];
     if (a.tilted)
     {
-        dposa = (a.posa[rnidx] - a.posa[rnidx - 1]) / dr * DEG_TO_RAD<T>;
-        dincl = (a.incl[rnidx] - a.incl[rnidx - 1]) / dr * DEG_TO_RAD<T>;
+        dposa = nodewise_slope(rn, rnidx, a.rnodes, a.posa) * DEG_TO_RAD<T>;
+        dincl = nodewise_slope(rn, rnidx, a.rnodes, a.incl) * DEG_TO_RAD<T>;
     }
     if (a.loose)
     {
-        dxpos = (a.xpos[rnidx] - a.xpos[rnidx - 1]) / dr;
-        dypos = (a.ypos[rnidx] - a.ypos[rnidx - 1]) / dr;
+        dxpos = nodewise_slope(rn, rnidx, a.rnodes, a.xpos);
+        dypos = nodewise_slope(rn, rnidx, a.rnodes, a.ypos);
     }
 }
 
-// The volume of the sky that a unit of volume of a thick loose disk takes
-// at the azimuth of the position (xn, yn) in its plane (at the radius rn,
-// in the ring of the node rnidx, at the position angle posai and the
-// inclination incli, radians): the Jacobian |d(x, y, z of the sky) /
-// d(x, y, z of the disk)| of a frame whose centre moves with the radius,
-// c(r), which is
-//
-//   |1 + (R c') . (cos theta, sin theta, 0)|
-//
-// with R c' the move of the centre in the frame of the disk (R: the turn
-// of the sky into it, see transform_cpos_posa_incl) and theta the azimuth
-// in its plane; 1 for a disk whose centre stays. (The turns of a tilted
-// disk change it only in proportion to the height above its plane.)
+// The displacement of the midplane of a disk by its vertical distortion
+// traits at the point (r, theta) of its plane, in the ring rnidx (see
+// zp_trait), and its derivatives with r and theta, dr and dtheta (see
+// zp_trait_slopes)
 template<typename T> constexpr T
-gmodel_smdisk_sky_volume(
-        const DiskArgs<T>& a, int rnidx, T rn, T xn, T yn, T posai, T incli)
+gmodel_disk_displacement(
+        const DiskArgs<T>& a, int rnidx, T r, T theta, T& dr, T& dtheta)
 {
-    const T rho = std::sqrt(xn * xn + yn * yn);
-    const T cos_theta = rho > 0 ? xn / rho : T(1);
-    const T sin_theta = rho > 0 ? yn / rho : T(0);
-    T dposa, dincl, dxpos, dypos;
-    gmodel_disk_geometry_slopes(a, rnidx, rn, dposa, dincl, dxpos, dypos);
-    // (the move of the centre, a vector, turned into the frame of the
-    // disk as its points are)
-    T cx = dxpos, cy = dypos, cz = 0;
-    transform_posa(cx, cy, posai);
-    transform_incl(cy, cz, incli);
-    return std::abs(1 + cx * cos_theta + cy * sin_theta);
+    const T* cvalues = a.zpt.cvalues;
+    const T* pvalues = a.zpt.pvalues;
+    T sum = 0;
+    dr = dtheta = 0;
+    for (int i = 0; i < a.zpt.n; ++i)
+    {
+        const int uid = a.zpt.uids[i];
+        T value = 0, value_dr = 0, value_dtheta = 0;
+        zp_trait(
+                value, uid, cvalues, pvalues, rnidx, a.rnodes, a.nrnodes,
+                T(0), T(0), r, theta);
+        zp_trait_slopes(
+                value_dr, value_dtheta, value, uid, cvalues, pvalues,
+                rnidx, a.rnodes, a.nrnodes, r, theta);
+        sum += value;
+        dr += value_dr;
+        dtheta += value_dtheta;
+        cvalues += a.zpt.ccounts[i];
+        pvalues += a.zpt.pcounts[i];
+    }
+    return sum;
 }
 
-// The area of the sky that a unit of area of a thin tilted or loose disk
-// covers at the radius rn and the position (xn, yn) of its plane (in the
-// frame of its ring, at the position angle posai and the inclination
-// incli, radians; see transform_cpos_posa_incl): the Jacobian of its
-// rings, |d(x, y of the sky) / d(r, theta)| / r, of rings whose position
-// angle, inclination and centre change with the radius (linearly within
-// the ring of the node rnidx, and not beyond the last node: see
-// nodewise). Of the azimuth theta in the plane and the derivatives of
-// the geometry with the radius, it is
-//
-//   |cos i - r i' sin i sin^2 theta + r posa' sin^2 i sin theta cos theta
-//    + u cos i cos theta + w sin theta|
-//
-// with (u, w) the move of the centre in the frame of the ring; |cos i|
-// for a flat disk. It is 0 where the rings fold on the sky (at the edge of
-// a region where they overlap, see ring_crossing): the light of a thin
-// disk is unbounded there, though its integral is not, and a pixel takes
-// it at its centre.
-template<typename T> constexpr T
-gmodel_smdisk_sky_area(
-        const DiskArgs<T>& a, int rnidx, T rn, T xn, T yn, T posai, T incli)
+// A point of a disk in the frame of its ring (see gmodel_smdisk_point)
+template<typename T>
+struct DiskPoint
 {
-    const T rho = std::sqrt(xn * xn + yn * yn);
-    const T cos_theta = rho > 0 ? xn / rho : T(1);
-    const T sin_theta = rho > 0 ? yn / rho : T(0);
-    T dposa, dincl, dxpos, dypos;
-    gmodel_disk_geometry_slopes(a, rnidx, rn, dposa, dincl, dxpos, dypos);
-    const T sin_posa = std::sin(posai), cos_posa = std::cos(posai);
-    const T sin_incl = std::sin(incli), cos_incl = std::cos(incli);
-    // (the move of the centre in the frame of the ring, as rnode_radius
-    // turns the sky into it)
-    const T u = - dxpos * sin_posa + dypos * cos_posa;
-    const T w = - dxpos * cos_posa - dypos * sin_posa;
-    return std::abs(
-            cos_incl
-            - rn * dincl * sin_incl * sin_theta * sin_theta
-            + rn * dposa * sin_incl * sin_incl * sin_theta * cos_theta
-            + u * cos_incl * cos_theta + w * sin_theta);
+    // The ring: the index of its node (see ring_index) and its radius
+    int rnidx = 0;
+    T rn = 0;
+    // The systemic velocity, the position angle and the inclination
+    // (radians) of the ring
+    T vsys = 0, posa = 0, incl = 0;
+    // The point in the frame of the ring (see transform_cpos_posa_incl),
+    // its azimuth there, and its height above the midplane, which the
+    // vertical distortion traits displace by zeta, of the derivatives
+    // zeta_dr and zeta_dtheta (see gmodel_disk_displacement)
+    T x = 0, y = 0, h = 0, theta = 0;
+    T zeta = 0, zeta_dr = 0, zeta_dtheta = 0;
+};
+
+// Place the point p of a disk, of its position (x, y) in the frame of its
+// ring and its height h above the plane of the ring: the radius and the
+// ring of a disk that is not loose or tilted (RingSearch false: see
+// gmodel_disk_ring_search), from the ring of p (a step or two away, see
+// ring_index_near), its azimuth, and its height above the midplane, which
+// the vertical distortion traits displace (of a thick disk; as the Monte
+// Carlo disk places its clouds), with the slopes of the displacement
+template<bool RingSearch, typename T> constexpr void
+gmodel_disk_point_place(const DiskArgs<T>& a, DiskPoint<T>& p)
+{
+    if constexpr (!RingSearch) {
+        p.rn = std::sqrt(p.x * p.x + p.y * p.y);
+        p.rnidx = ring_index_near(p.rn, p.rnidx, a.nrnodes, a.rnodes);
+    }
+    p.theta = std::atan2(p.y, p.x);
+    if (a.zpt.uids)
+    {
+        p.zeta = gmodel_disk_displacement(
+                a, p.rnidx, p.rn, p.theta, p.zeta_dr, p.zeta_dtheta);
+        p.h -= p.zeta;
+    }
+}
+
+// The point (xn, yn, zn) of the sky of a smooth disk, in the frame of the
+// ring of the node rnidx at the radius rn; the ring of a disk that is not
+// loose or tilted (RingSearch false: see gmodel_disk_ring_search) follows
+// from its plane (rnidx 1, or a ring near it). A thin disk has no
+// heights: its point is where its plane crosses the line of sight of
+// (xn, yn), and its h is zn as it is.
+template<bool RingSearch, typename T> constexpr DiskPoint<T>
+gmodel_smdisk_point(
+        const DiskArgs<T>& a, bool is_thin, T xn, T yn, T zn, int rnidx, T rn)
+{
+    DiskPoint<T> p;
+    p.vsys = !a.vsys ? 0
+            : a.loose ? nodewise(rn, rnidx, a.rnodes, a.vsys) : a.vsys[0];
+    const T xposi = a.loose
+            ? nodewise(rn, rnidx, a.rnodes, a.xpos) : a.xpos[0];
+    const T yposi = a.loose
+            ? nodewise(rn, rnidx, a.rnodes, a.ypos) : a.ypos[0];
+    p.posa = (a.tilted ? nodewise(rn, rnidx, a.rnodes, a.posa) : a.posa[0])
+            * DEG_TO_RAD<T>;
+    p.incl = (a.tilted ? nodewise(rn, rnidx, a.rnodes, a.incl) : a.incl[0])
+            * DEG_TO_RAD<T>;
+
+    // world-to-disk transform
+    if (is_thin) {
+        transform_cpos_posa_incl(xn, yn, xposi, yposi, p.posa, p.incl);
+    } else {
+        transform_cpos_posa_incl(xn, yn, zn, xposi, yposi, p.posa, p.incl);
+    }
+
+    p.x = xn;
+    p.y = yn;
+    p.h = zn;
+    p.rnidx = rnidx;
+    p.rn = rn;
+    gmodel_disk_point_place<RingSearch>(a, p);
+    return p;
+}
+
+// The point p of a smooth disk that is not loose or tilted, its rings one
+// plane, shift further along the line of sight (of the sky): (0, sin incl,
+// cos incl) in the frame of the plane (see transform_incl), from its
+// height above the plane, not its midplane
+template<typename T> constexpr DiskPoint<T>
+gmodel_smdisk_point_deeper(const DiskArgs<T>& a, DiskPoint<T> p, T shift)
+{
+    p.y += shift * std::sin(p.incl);
+    p.h += p.zeta + shift * std::cos(p.incl);
+    gmodel_disk_point_place<false>(a, p);
+    return p;
+}
+
+// The Jacobian of the map of a disk from the frame of its rings to the sky
+// at a point of its midplane (see gmodel_disk_jacobian), signed
+template<typename T>
+struct DiskJacobian
+{
+    T area = 0;
+    T volume = 0;
+};
+
+// The Jacobian of the map of a disk from the frame of its rings, the
+// radius r, the azimuth theta and the height h above its midplane, to the
+// sky, at the point of its midplane under the point p (see DiskPoint):
+// at the radius rn of its ring and the position (x, y) of the plane of
+// the ring (at the position angle posa and the inclination incl), where
+// its vertical distortions displace the midplane by zeta, of the
+// derivatives dzeta_r and dzeta_theta. In the frame of the ring, where a
+// step along the line of sight is n = (0, sin i, cos i) (deeper, see
+// transform_incl), the derivatives of the map are
+//
+//   d/dr     = c' + w x (r cos theta, r sin theta, zeta)
+//              + (cos theta, sin theta, dzeta_r)
+//   d/dtheta = (-r sin theta, r cos theta, dzeta_theta)
+//   d/dh     = (0, 0, 1)
+//
+// with c' the move of the centre with the radius and w = posa' n + incl'
+// (1, 0, 0) the turn of the frame (see gmodel_disk_geometry_slopes). Of
+// them,
+//
+//   volume = |d(x, y, z of the sky) / d(r, theta, h)| / r
+//          = d/dr . (cos theta, sin theta, 0)
+//          = 1 + c' . (cos theta, sin theta, 0)
+//            + zeta (posa' sin i cos theta - incl' sin theta)
+//   area   = |d(x, y of the sky) / d(r, theta)| / r
+//          = (d/dr x d/dtheta) . n / r
+//          = cos i volume
+//            - sin i ((d/dr)_z sin theta + (d/dr)_x dzeta_theta / r)
+//
+// volume is the volume of the sky that a unit of volume of the disk takes
+// there, and area the area of the sky that a unit of area of its midplane
+// covers. By Cramer's rule, of n for (0, 0, 1), the change of the height
+// per unit of depth along the line of sight is area / volume: 1, cos i
+// and cos i for a flat disk. (Off the midplane, the turns change it in
+// proportion to the height.)
+//
+// area is 0 where the rings fold on the sky (at the edge of a region where
+// they overlap, see ring_crossing): the light of a thin disk is unbounded
+// there, though its integral is not, and a pixel takes it at its centre.
+//
+// The terms of c' and w are only in the kernels of the disks whose rings
+// turn or move, RingSearch (see gmodel_disk_ring_search), so that the
+// kernels of the other disks have none of their registers. A disk whose
+// rings stay and whose midplane is not displaced is a plane, of cos i
+// and 1 everywhere.
+template<bool RingSearch, typename T> constexpr DiskJacobian<T>
+gmodel_disk_jacobian(const DiskArgs<T>& a, const DiskPoint<T>& p)
+{
+    const T rn = p.rn, zeta = p.zeta;
+    const T sin_incl = std::sin(p.incl), cos_incl = std::cos(p.incl);
+    DiskJacobian<T> j;
+    j.area = cos_incl;
+    j.volume = 1;
+    if (!RingSearch && !a.zpt.uids)
+        return j;
+    const T rho = std::sqrt(p.x * p.x + p.y * p.y);
+    const T cos_theta = rho > 0 ? p.x / rho : T(1);
+    const T sin_theta = rho > 0 ? p.y / rho : T(0);
+    // (d/dr of rings that stay)
+    T drx = cos_theta, drz = p.zeta_dr;
+    if constexpr (RingSearch)
+    {
+        T dposa, dincl, cx, cy, cz = 0;
+        gmodel_disk_geometry_slopes(a, p.rnidx, rn, dposa, dincl, cx, cy);
+        // (c', a vector, turned into the frame of the ring as its points
+        // are)
+        if (a.loose)
+        {
+            transform_posa(cx, cy, p.posa);
+            transform_incl(cy, cz, p.incl);
+        }
+        drx += cx + dposa * (zeta * sin_incl - rn * cos_incl * sin_theta);
+        drz += cz + rn * (dincl * sin_theta - dposa * sin_incl * cos_theta);
+        j.volume += cx * cos_theta + cy * sin_theta
+                + zeta * (dposa * sin_incl * cos_theta - dincl * sin_theta);
+    }
+    j.area = cos_incl * j.volume - sin_incl * (
+            drz * sin_theta + (rn > 0 ? drx * p.zeta_dtheta / rn : T(0)));
+    return j;
 }
 
 // The number of evaluations of a smooth disk along each spaxel: one for
@@ -1748,132 +2012,44 @@ struct SmdiskFields
     }
 };
 
-// Evaluate the ring of the node rnidx of a smooth disk at the radius rn
-// that passes through the voxel (x, y, z) of a thick disk, or the line of
-// sight of the spaxel (x, y) of a thin one (z = 0), at (xn, yn, zn) of the
-// sky (see SmdiskVoxel); rnidx -1 for a disk that is not loose or tilted,
-// whose one ring there follows from its plane. It gives its light to
-// light (see LightAdd), writes its other outputs, and adds its fields to
-// fields (see SmdiskFields).
+// Write the light rvalue of a smooth disk at its point p (see DiskPoint)
+// to the outputs of the voxel (x, y, z) of a thick disk, or of the
+// spaxel (x, y) of a thin one (z = 0), at the position pz along the depth
+// axis (in voxels): its velocity and dispersion there, its light to light
+// (see LightAdd), dimmed by the opacity in front of it, its maps, its
+// fields to fields (see SmdiskFields), and of a thick disk, its line
+// opacity
 template<Output Out, bool FullKinematics, typename T, typename LightT>
 constexpr void
-gmodel_smdisk_evaluate_ring(
-        int x, int y, int z, T xn, T yn, T zn, int rnidx, T rn,
-        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
-        SmdiskFields<T>& fields, const LightT& light)
+gmodel_smdisk_emit(
+        int x, int y, int z, T pz, bool is_thin, T rvalue,
+        const DiskPoint<T>& p, const DiskArgs<T>& a, const GridArgs<T>& g,
+        const FieldsArgs<T>& f, SmdiskFields<T>& fields, const LightT& light)
 {
-    const bool is_thin = a.rht.uids == nullptr;
-    const bool has_depth = g.spat_step[2] != 0;
-
-    // Calculate systemic velocity and geometrical parameters
-    const T vsysi = !a.vsys ? 0
-            : a.loose ? nodewise(rn, rnidx, a.rnodes, a.vsys) : a.vsys[0];
-    const T xposi = a.loose
-            ? nodewise(rn, rnidx, a.rnodes, a.xpos) : a.xpos[0];
-    const T yposi = a.loose
-            ? nodewise(rn, rnidx, a.rnodes, a.ypos) : a.ypos[0];
-    T posai = a.tilted ? nodewise(rn, rnidx, a.rnodes, a.posa) : a.posa[0];
-    T incli = a.tilted ? nodewise(rn, rnidx, a.rnodes, a.incl) : a.incl[0];
-    posai *= DEG_TO_RAD<T>;
-    incli *= DEG_TO_RAD<T>;
-
-    // world-to-disk transform
-    if (is_thin) {
-        transform_cpos_posa_incl(xn, yn, xposi, yposi, posai, incli);
-    } else {
-        transform_cpos_posa_incl(xn, yn, zn, xposi, yposi, posai, incli);
-    }
-
-    // The position along the depth axis (in voxels) of the light: that of
-    // the voxel, or for a thin disk that of the crossing of its plane, at
-    // the depth yn * sin(incl)
-    T pz = z;
-    if (is_thin && has_depth) {
-        pz = (yn * std::sin(incli) - g.spat_zero[2]) / g.spat_step[2];
-    }
-
-    // The radius and the ring of a disk that is not loose or tilted
-    if (!(a.loose || a.tilted)) {
-        rn = std::sqrt(xn * xn + yn * yn);
-        rnidx = ring_index(rn, a.nrnodes, a.rnodes);
-    }
-    const T theta = std::atan2(yn, xn);
-
-    // Selection traits
-    if (!gmodel_selected(a.spt, rnidx, a.rnodes, a.nrnodes, xn, yn, rn, theta))
-        return;
-
-    // Vertical distortion traits
-    if (a.zpt.uids)
-    {
-        const T zvalue = gmodel_ptraits_sum<zp_trait<T>>(
-                a.zpt, rnidx, a.rnodes, a.nrnodes, xn, yn, rn, theta);
-
-        // The distortion displaces the midplane: the height of the voxel
-        // above it (as the Monte Carlo disk places its clouds)
-        zn -= zvalue;
-    }
-
-    // Density traits: of a thick disk, the mean of their height traits
-    // over the heights that the voxel spans along the line of sight (half
-    // its depth times |cos incl| on either side of its centre), so that a
-    // layer thinner than a voxel keeps its light (see rh_trait_mean)
-    const T half_depth = is_thin
-            ? T(0) : std::abs(g.spat_step[2] * std::cos(incli)) / 2;
-    T rvalue = gmodel_traits_sum<rp_trait<T>, rh_trait_mean<T>>(
-            a.rpt, a.rht, rnidx, a.rnodes, a.nrnodes,
-            xn, yn, rn, theta, zn, Unprojected{}, half_depth);
-
-    // Discard pixels with zero density
-    if (!rvalue) {
-        return;
-    }
-
-    // A thin disk is seen at a slant: its light is its surface density
-    // over the area of the sky that a unit of its area covers, that is
-    // |cos incl| for a flat disk (seen from either side: above 90 degrees,
-    // and at 90 in float, the cosine is negative), and more or less than
-    // that for a tilted or loose one, whose rings change their geometry
-    // with the radius (see gmodel_smdisk_sky_area)
-    if (is_thin) {
-        rvalue /= (a.loose || a.tilted)
-                ? gmodel_smdisk_sky_area(a, rnidx, rn, xn, yn, posai, incli)
-                : std::abs(std::cos(incli));
-    }
-
-    // A thick disk is integrated along the line of sight: the light of the
-    // voxel is its density times its volume as a volume of the disk, which
-    // is its own for a disk whose centre stays, and more or less than that
-    // for a loose one (see gmodel_smdisk_sky_volume)
-    if (!is_thin) {
-        rvalue *= g.spat_step[2];
-        if (a.loose)
-            rvalue /= gmodel_smdisk_sky_volume(
-                    a, rnidx, rn, xn, yn, posai, incli);
-    }
-
     // Velocity traits: their speeds, projected on the line of sight
-    // (a thin disk is in its plane: zn is not a height)
+    // (a thin disk is in its plane: h is not a height)
     T vvalue = gmodel_disk_los_velocity<FullKinematics>(
-            a, rnidx, xn, yn, rn, theta, zn, is_thin ? T(0) : zn, incli);
+            a, p.rnidx, p.x, p.y, p.rn, p.theta, p.h,
+            is_thin ? T(0) : p.h, p.incl);
 
     // Apply systemic velocity
-    vvalue += vsysi;
+    vvalue += p.vsys;
 
     // The velocity as a vector of the grid (if wanted)
     T vvec[3] = {0, 0, 0};
     if (g.vvec_cmp) {
         gmodel_disk_velocity(
-                vvec, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes,
-                a.nrnodes, xn, yn, rn, theta, zn, is_thin ? T(0) : zn,
-                incli, FullKinematics ? a.vpress : nullptr);
-        gmodel_vector_to_grid(vvec, posai, incli, g);
+                vvec, a.vpt, a.vht, a.vpt_directions, p.rnidx, a.rnodes,
+                a.nrnodes, p.x, p.y, p.rn, p.theta, p.h,
+                is_thin ? T(0) : p.h, p.incl,
+                FullKinematics ? a.vpress : nullptr);
+        gmodel_vector_to_grid(vvec, p.posa, p.incl, g);
     }
 
     // Dispersion traits, and the dispersion of the vertical equilibrium,
     // on the line of sight
     const T dvalue = gmodel_disk_dispersion<FullKinematics>(
-            a, rnidx, xn, yn, rn, theta, zn, incli);
+            a, p.rnidx, p.x, p.y, p.rn, p.theta, p.h, p.incl);
 
     // The opacity in front of the light (that of a thin disk is a layer,
     // which only the opacity in front of it dims), and the light that it
@@ -1913,38 +2089,311 @@ gmodel_smdisk_evaluate_ring(
     // each line
     if (Out == Output::Fields && !is_thin && a.opt.uids) {
         gmodel_line_opacity_fields_write(
-                idx, rvalue, rnidx, xn, yn, rn, theta, a, g, f);
+                idx, rvalue, p.rnidx, p.x, p.y, p.rn, p.theta, a, g, f);
     }
 }
 
+// Evaluate the ring of the node rnidx at the radius rn of a thin smooth
+// disk that passes through the line of sight of the spaxel (x, y), at
+// (xn, yn, zn) of the sky (see SmdiskVoxel); rnidx 1 for a disk that is
+// not loose or tilted, whose one ring there follows from its plane. It
+// gives its light to light (see LightAdd), writes its other outputs, and
+// adds its fields to fields (see gmodel_smdisk_emit). FullKinematics and
+// RingSearch: those of the kernel (see SmdiskVoxel).
+//
+// A thin disk is seen at a slant: its light is its surface density over
+// the area of the sky that a unit of its area covers (see
+// gmodel_disk_jacobian), that is |cos incl| for a flat disk (seen from
+// either side: above 90 degrees, and at 90 in float, the cosine is
+// negative), and more or less than that for a tilted or loose one, whose
+// rings change their geometry with the radius. On a grid with a depth
+// axis, it is where its plane crosses the line of sight, at the depth
+// y sin(incl).
+template<Output Out, bool FullKinematics, bool RingSearch, typename T,
+         typename LightT>
+constexpr void
+gmodel_smdisk_evaluate_ring(
+        int x, int y, T xn, T yn, T zn, int rnidx, T rn,
+        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
+        SmdiskFields<T>& fields, const LightT& light)
+{
+    const DiskPoint<T> p = gmodel_smdisk_point<RingSearch>(
+            a, true, xn, yn, zn, rnidx, rn);
+    T pz = 0;
+    if (g.spat_step[2] != 0) {
+        pz = (p.y * std::sin(p.incl) - g.spat_zero[2]) / g.spat_step[2];
+    }
+    if (!gmodel_selected(
+            a.spt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn, p.theta))
+        return;
+    T rvalue = gmodel_ptraits_sum<rp_trait<T>>(
+            a.rpt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn, p.theta);
+    if (!rvalue)
+        return;
+    rvalue /= std::abs(gmodel_disk_jacobian<RingSearch>(a, p).area);
+    gmodel_smdisk_emit<Out, FullKinematics>(
+            x, y, 0, pz, true, rvalue, p, a, g, f, fields, light);
+}
+
+// An end of a piece of the line of sight through a voxel of a thick
+// smooth disk (see gmodel_smdisk_evaluate_piece): its depth t from the
+// centre of the voxel, the height h of its point above the midplane of
+// its ring, and there the change of the height per unit of depth, slope
+// (area / volume, see gmodel_disk_jacobian), and the volume of the sky
+// that a unit of volume of the disk takes, both linear in the depth over
+// the piece (see SmdiskVoxel::piece)
+template<typename T>
+struct PieceEnd
+{
+    T t = 0, h = 0, slope = 0, volume = 1;
+};
+
+// The most parts of a piece of the line of sight (see
+// gmodel_smdisk_parts). The last part next to a fold, where the slope of
+// the height is 0, is 2^-15 of its side of the fold: its heights span
+// 2^-30 of those of the side, over which a height trait is constant to the
+// rounding of floats.
+constexpr int SMDISK_PARTS_MAX = 16;
+
+// The parts of a piece of the line of sight through a voxel of a thick
+// smooth disk from the end e0 to the end e1 (see PieceEnd), whose height
+// is monotonic, fn(t0, t1, h0, h1, s0, s1) for each: its depths, and the
+// heights and the slopes of the height at them. The slope is linear
+// between the ends, and the height its integral, a quadratic, scaled to
+// the heights of the ends (exact, so that the pieces of a line of sight
+// take each height once). The parts are where the slope changes by a
+// factor of 2, from the end of the larger slope, finer toward the other:
+// toward a fold, where it is 0, SMDISK_PARTS_MAX. A piece of no depth
+// has none (a side of a fold that rounds to an end of its piece).
+template<typename T, typename F> constexpr void
+gmodel_smdisk_parts(const PieceEnd<T>& e0, const PieceEnd<T>& e1, F fn)
+{
+    const T dt = e1.t - e0.t;
+    if (!(dt > 0))
+        return;
+    const T s0 = e0.slope, s1 = e1.slope;
+    const T mean = (s0 + s1) / 2;
+    // (at the depth u from e0)
+    const auto slope = [&](T u) { return s0 + (s1 - s0) * u / dt; };
+    const auto height = [&](T u) {
+        const T share = mean ? u * (s0 + slope(u)) / (2 * mean * dt) : u / dt;
+        return e0.h + (e1.h - e0.h) * share;
+    };
+    const T big = std::max(std::abs(s0), std::abs(s1));
+    const T small = std::min(std::abs(s0), std::abs(s1));
+    const bool rising = std::abs(s1) >= std::abs(s0);
+    T u = rising ? dt : T(0);
+    T s = big;
+    for (int k = 1; ; ++k)
+    {
+        s /= 2;
+        const bool last = !(s > small) || k == SMDISK_PARTS_MAX;
+        // (the depth where the slope is s, from the end of the larger)
+        const T share = last ? T(1) : (big - s) / (big - small);
+        const T v = rising ? dt * (1 - share) : dt * share;
+        const T u0 = std::min(u, v), u1 = std::max(u, v);
+        fn(e0.t + u0, e0.t + u1, height(u0), height(u1), slope(u0),
+           slope(u1));
+        if (last)
+            return;
+        u = v;
+    }
+}
+
+// The fold of a piece of the line of sight from the end e0 to the end e1,
+// whose slopes have opposite signs (see PieceEnd): where the slope, linear
+// between them, is 0, and the height, its integral, turns (the line of
+// sight grazes the layers of the disk there)
+template<typename T> constexpr PieceEnd<T>
+gmodel_smdisk_fold(const PieceEnd<T>& e0, const PieceEnd<T>& e1)
+{
+    const T u = e0.slope * (e1.t - e0.t) / (e0.slope - e1.slope);
+    PieceEnd<T> fold;
+    fold.t = e0.t + u;
+    fold.h = e0.h + e0.slope * u / 2;
+    return fold;
+}
+
+// The light of a height trait along a piece of the line of sight (see
+// gmodel_smdisk_piece_light): the integral of its profile over the depths
+// of the piece, and the depth t of its centroid (if it has light)
+template<typename T>
+struct PieceLight
+{
+    T value = 0, t = 0;
+};
+
+// The light of the height trait uid, of the constants and parameters given,
+// at the radius rn of the ring of the node rnidx, along the piece of the
+// line of sight from the end e0 to the end e1 (see PieceEnd).
+//
+// The piece is split at its fold, if any, and each side of that in parts
+// (see gmodel_smdisk_parts). A part from the depth t0 to t1, of the heights
+// h0 to h1, takes the mean m of the profile between them and the centroid
+// of its light, at phi of the span from their middle (see rh_trait_window),
+// exact whatever the span (e.g. of a layer thinner than a voxel). Its
+// light is at the depth t0 + (t1 - t0) (1/2 + phi), and is
+// m (t1 - t0) S / |s|, s the slope of the height there and S the mean one
+// of the part. That is exact for a height linear in the depth, for a layer
+// thinner than the part (its light is where it crosses the line of sight),
+// and for one thicker (its density is even there, its centroid at the
+// middle, where s is S).
+template<typename T> constexpr PieceLight<T>
+gmodel_smdisk_piece_light(
+        const PieceEnd<T>& e0, const PieceEnd<T>& e1,
+        int uid, const T* consts, const T* params,
+        int rnidx, const T* rnodes, int nrnodes, T rn)
+{
+    const bool folds = e0.slope * e1.slope < 0;
+    const PieceEnd<T> fold = folds ? gmodel_smdisk_fold(e0, e1) : e1;
+    T value = 0, value_t = 0;
+    const auto add = [&](T t0, T t1, T h0, T h1, T s0, T s1) {
+        Window1d<T> window;
+        rh_trait_window(
+                window, uid, consts, params, rnidx, rnodes, nrnodes, rn,
+                (h0 + h1) / 2, std::abs(h1 - h0) / 2);
+        // (no offset without a window: its span may be 0)
+        const T phi = window.offset ? window.offset / (h1 - h0) : T(0);
+        const T s = s0 + (s1 - s0) * (T(0.5) + phi);
+        const T scale = s0 == s1 || !s ? T(1) : (s0 + s1) / (2 * s);
+        const T part = window.mean * (t1 - t0) * std::abs(scale);
+        value += part;
+        value_t += part * (t0 + (t1 - t0) * (T(0.5) + phi));
+    };
+    gmodel_smdisk_parts(e0, fold, add);
+    if (folds)
+        gmodel_smdisk_parts(fold, e1, add);
+    PieceLight<T> light;
+    light.value = value;
+    if (value)
+        light.t = value_t / value;
+    return light;
+}
+
+// Evaluate the piece of the line of sight through the voxel (x, y, z) of
+// a thick smooth disk from the end e0 to the end e1 (see PieceEnd), in the
+// ring of the node rnidx at the radius rn (of its height traits), whose
+// point at the depth t is point(t) (see DiskPoint): it gives its light to
+// light (see LightAdd), writes its other outputs, and adds its fields to
+// fields (see gmodel_smdisk_emit). FullKinematics: that of the kernel
+// (see SmdiskVoxel).
+//
+// The light of a density trait is that of its height trait along the piece
+// (see gmodel_smdisk_piece_light), times its polar trait and over the
+// volume of the sky that a unit of volume of the disk takes (see
+// gmodel_disk_jacobian; linear between the ends), both at the centroid of
+// that light, where the selection traits select it. The velocity and the
+// dispersion are those at the centroid of the light of all the traits. The
+// geometry of parameters out of their range (not a number) has the light
+// NaN, so that it is seen.
+template<Output Out, bool FullKinematics, typename T, typename PointT,
+         typename LightT>
+constexpr void
+gmodel_smdisk_evaluate_piece(
+        int x, int y, int z, const PieceEnd<T>& e0, const PieceEnd<T>& e1,
+        int rnidx, T rn, const PointT& point,
+        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
+        SmdiskFields<T>& fields, const LightT& light)
+{
+    const bool nan = std::isnan(e0.h + e1.h + e0.slope + e1.slope);
+
+    // Density traits: the light of each, its centroid, and the point there
+    T rvalue = 0, weight = 0, weighted_t = 0;
+    int nlit = 0;
+    DiskPoint<T> lit;
+    gmodel_traits_pairs(a.rpt, a.rht, [&](
+            int i, const T* pconsts, const T* pparams, const T* hconsts,
+            const T* hparams) {
+        if (nan)
+            return;
+        const PieceLight<T> height = gmodel_smdisk_piece_light(
+                e0, e1, a.rht.uids[i], hconsts, hparams, rnidx, a.rnodes,
+                a.nrnodes, rn);
+        if (!height.value)
+            return;
+        const T t = height.t;
+        const DiskPoint<T> p = point(t);
+        if (!gmodel_selected(
+                a.spt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn,
+                p.theta))
+            return;
+        T value = 0;
+        rp_trait(
+                value, a.rpt.uids[i], pconsts, pparams, p.rnidx, a.rnodes,
+                a.nrnodes, p.x, p.y, p.rn, p.theta);
+        const T volume = e0.volume
+                + (e1.volume - e0.volume) * (t - e0.t) / (e1.t - e0.t);
+        value *= height.value / std::abs(volume);
+        rvalue += value;
+        weight += std::abs(value);
+        weighted_t += std::abs(value) * t;
+        if (nlit++ == 0)
+            lit = p;
+    });
+    if (nan) {
+        rvalue = NAN;
+        weighted_t = (e0.t + e1.t) / 2;
+        weight = 1;
+    }
+
+    // Discard pieces with zero density
+    if (!rvalue)
+        return;
+
+    // The kinematics are those at the centroid of the light
+    if (nlit != 1)
+        lit = point(weighted_t / weight);
+    gmodel_smdisk_emit<Out, FullKinematics>(
+            x, y, z, T(z), false, rvalue, lit, a, g, f, fields, light);
+}
+
 // The evaluation of the voxel (x, y, z) of a thick smooth disk, or of the
-// spaxel (x, y) of a thin one (z = 0), one ring at a time: each ring that
-// passes through it (see gmodel_smdisk_evaluate_ring), the one there of a
-// disk that is not loose or tilted, and of one that is, those of
-// ring_crossing (several where the rings of a warp overlap on the sky).
-// On a grid with a depth axis, the light of a thin disk is in the voxel
-// where its plane crosses the line of sight of the spaxel (none if that is
-// outside the grid, though its light still reaches the image or spectral
-// cube), dimmed by the opacity in front of the crossing. The light of each
-// ring of the voxel goes to the pixel and the spectrum of its spaxel,
-// which the other voxels of the spaxel add to too: one thread adds them in
-// turn, or a warp keeps them to add up in order (see LightAdd). Only this
-// voxel writes to its other outputs. Out is what it writes (see Output),
-// FullKinematics whether it has the rarer terms of the kinematics (see
-// gmodel_disk_full_kinematics), and RingSearch whether it searches the
-// rings of a loose or tilted disk (see gmodel_disk_ring_search).
-template<Output Out, bool FullKinematics, bool RingSearch, typename T>
+// spaxel (x, y) of a thin one (z = 0), one light at a time.
+//
+// A thin disk: one ring that passes through the line of sight at a time
+// (see gmodel_smdisk_evaluate_ring), the one there of a disk that is not
+// loose or tilted, and of one that is, those of ring_crossing (several
+// where the rings of a warp overlap on the sky). On a grid with a depth
+// axis, its light is in the voxel where its plane crosses the line of
+// sight (none if that is outside the grid, though its light still reaches
+// the image or spectral cube), dimmed by the opacity in front of that.
+//
+// A thick disk: one piece of the line of sight through the voxel at a time
+// (see gmodel_smdisk_evaluate_piece). The voxel of a plane, a disk that is
+// not loose or tilted and whose midplane is not displaced, is one piece:
+// its height is linear in the depth. That of another disk has a piece in
+// each ring that passes through it (see next_piece): the geometry and the
+// displacements of the disk are linear between its nodes only.
+//
+// The light goes to the pixel and the spectrum of the spaxel, which its
+// other voxels add to too: one thread adds them in turn, or a warp keeps
+// them to add up in order (see LightAdd). Only this voxel writes to its
+// other outputs.
+//
+// Out is what it writes (see Output), FullKinematics whether it has the
+// rarer terms of the kinematics (see gmodel_disk_full_kinematics),
+// RingSearch whether it searches the rings of a loose or tilted disk (see
+// gmodel_disk_ring_search), and Thick whether the disk is thick (see
+// with_disk_kernel).
+template<Output Out, bool FullKinematics, bool RingSearch, bool Thick,
+         typename T>
 struct SmdiskVoxel
 {
     const DiskArgs<T>& a;
     const GridArgs<T>& g;
     const FieldsArgs<T>& f;
     int x, y, z;
-    // The voxel on the sky, the search of its rings (see RingCrossings,
-    // with RingSearch), and their fields (see SmdiskFields)
+    // The voxel on the sky, the search of its rings (see RingCrossings),
+    // and their fields (see SmdiskFields). Of a thick disk that is not a
+    // plane, its line of sight in the frames of the last two nodes of the
+    // search (see NodeLine), and the node of the ring between them, if a
+    // piece of it is left (see next_piece), and its depths.
     T xn, yn, zn;
     RingCrossings<T> search;
     SmdiskFields<T> fields;
+    NodeLine<T> lines[2];
+    int left = 0;
+    T left_t0 = 0, left_t1 = 0;
 
     constexpr
     SmdiskVoxel(
@@ -1957,45 +2406,284 @@ struct SmdiskVoxel
         yn = g.spat_zero[1] + y * g.spat_step[1];
         zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
         transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
-        if constexpr (RingSearch)
+        if (RingSearch || walks())
         {
             search = ring_crossings_start(
-                    xn, yn, zn, !thin(), std::abs(g.spat_step[2]) / 2,
-                    a.nrnodes, a.rnodes, a.xpos, a.ypos, a.ring_bounds);
+                    xn, yn, zn, Thick, half_depth(), a.nrnodes, a.rnodes,
+                    a.loose, a.tilted, a.xpos, a.ypos, a.posa, a.incl,
+                    a.ring_bounds);
         }
     }
 
+    // Whether the voxel is split where its line of sight crosses the rings
+    // of the nodes: that of a thick disk that is not a plane
     constexpr bool
-    thin() const
+    walks() const
     {
-        return a.rht.uids == nullptr;
+        return Thick && (RingSearch || a.zpt.uids);
     }
 
-    // Evaluate the next ring of the voxel, if any, with light, which
-    // takes its light (see LightAdd); whether there may be more (the one
-    // ring of a disk that is not loose or tilted is the last)
-    template<typename LightT> constexpr bool
+    // The half extent of the voxel along the line of sight
+    constexpr T
+    half_depth() const
+    {
+        return std::abs(g.spat_step[2]) / 2;
+    }
+
+    // Evaluate the next light of the voxel, if any, with light, which
+    // takes it (see LightAdd); whether there may be more
+    template<typename LightT> GBKFIT_INLINE constexpr bool
     next(const LightT& light)
     {
-        if constexpr (RingSearch)
+        if constexpr (!Thick)
         {
-            int rnidx = 0;
-            T rn = 0;
-            if (!ring_crossing(
-                    search, rnidx, rn, xn, yn, zn, !thin(), a.loose,
-                    a.tilted, a.nrnodes, a.rnodes, a.xpos, a.ypos,
-                    a.posa_incl_sincos))
+            if constexpr (RingSearch)
+            {
+                int rnidx = 0;
+                T rn = 0;
+                if (!ring_crossing(
+                        search, rnidx, rn, xn, yn, a.loose, a.tilted,
+                        a.nrnodes, a.rnodes, a.xpos, a.ypos,
+                        a.posa_incl_sincos))
+                    return false;
+                gmodel_smdisk_evaluate_ring<Out, FullKinematics, RingSearch>(
+                        x, y, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
+                return true;
+            }
+            else
+            {
+                gmodel_smdisk_evaluate_ring<Out, FullKinematics, RingSearch>(
+                        x, y, xn, yn, zn, 1, T(0), a, g, f, fields, light);
                 return false;
-            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
-                    x, y, z, xn, yn, zn, rnidx, rn, a, g, f, fields, light);
-            return true;
+            }
         }
         else
         {
-            gmodel_smdisk_evaluate_ring<Out, FullKinematics>(
-                    x, y, z, xn, yn, zn, -1, T(0), a, g, f, fields, light);
-            return false;
+            // Its next piece, of one call (each call inlines it and the
+            // traits of the disk)
+            int k = 0;
+            T t0 = -half_depth(), t1 = half_depth();
+            DiskPoint<T> centre;
+            if (walks())
+            {
+                if (!next_piece(k, t0, t1))
+                    return false;
+            }
+            else
+            {
+                centre = gmodel_smdisk_point<false>(
+                        a, false, xn, yn, zn, 1, T(0));
+            }
+            piece(k, t0, t1, centre, light);
+            return walks();
         }
+    }
+
+    // The point at the depth t of the line of sight in the ring of the
+    // node k, of its lines in the frames of the nodes k - 1 and k (lines):
+    // at the radius where the difference of the radius of a node and that
+    // of the point, linear between the nodes, is 0 (see ring_crossing). For
+    // k = nrnodes, it is in the tail of the last node, at its radius in the
+    // frame of that.
+    //
+    // The radius is kept within the nodes. In exact arithmetic it is: the
+    // differences have opposite signs in the ring. Rounding can give them
+    // one sign, or 0 both, where the line of sight crosses both nodes at
+    // nearly the same depth, in a warp whose rings overlap.
+    constexpr DiskPoint<T>
+    ring_point(int k, T t) const
+    {
+        const T r0 = lines[0].radius(t);
+        int index = k - 1;
+        T rn = r0;
+        if (k < a.nrnodes)
+        {
+            const T d0 = a.rnodes[k - 1] - r0;
+            const T d1 = a.rnodes[k] - lines[1].radius(t);
+            // (the share of the way from node k - 1 to k)
+            const T share = d0 != d1
+                    ? std::min(std::max(d0 / (d0 - d1), T(0)), T(1)) : T(0);
+            index = k;
+            rn = a.rnodes[k - 1] + (a.rnodes[k] - a.rnodes[k - 1]) * share;
+        }
+        return gmodel_smdisk_point<true>(a, false, xn, yn, zn + t, index, rn);
+    }
+
+    // The ends e0 and e1 (see PieceEnd) of the piece from the depth e0.t to
+    // e1.t of the voxel of a plane, of the given point at its centre: the
+    // height is linear in the depth, of the slope there
+    constexpr void
+    plane_ends(
+            const DiskPoint<T>& centre, PieceEnd<T>& e0, PieceEnd<T>& e1) const
+    {
+        const DiskJacobian<T> j = gmodel_disk_jacobian<RingSearch>(a, centre);
+        e0.slope = e1.slope = j.area / j.volume;
+        e0.volume = e1.volume = j.volume;
+        e0.h = centre.h + e0.slope * e0.t;
+        e1.h = centre.h + e1.slope * e1.t;
+    }
+
+    // The ends e0 and e1 (see PieceEnd) of the piece from the depth e0.t to
+    // e1.t in the ring of the node k (see ring_point), and the ring rnidx
+    // and the mean radius rn of its Gauss points; false if it is too far
+    // from the layer to have light (most are, of a voxel far from it).
+    //
+    // The heights are those of the points at the ends. The slope of the
+    // height and the volume, linear in the depth, are those of the two
+    // points of the Gauss-Legendre rule, at sqrt(1/3) of the way from the
+    // middle to the ends: within the piece, as at its ends its ring may
+    // change (at a node) or its radius be 0 (at the centre, where the
+    // azimuth, and so the slope, is not defined).
+    //
+    // The slopes at the Gauss points are within the bound b of those of
+    // the disk (see DiskArgs::ring_bounds), so those at the ends are within
+    // (1 + sqrt(3)) b, and the height at the fold, if any, is within
+    // (1 + sqrt(3)) b (e1.t - e0.t) / 2 of those at the ends: a piece whose
+    // ends are both beyond the light by that, on one side, has none.
+    constexpr bool
+    ring_ends(int k, PieceEnd<T>& e0, PieceEnd<T>& e1, int& rnidx, T& rn) const
+    {
+        const T root = std::sqrt(T(3));
+        const T mid = (e0.t + e1.t) / 2;
+        const T gauss = (e1.t - e0.t) / (2 * root);
+        const T far = a.ring_bounds[4]
+                + (1 + root) / 2 * a.ring_bounds[5] * (e1.t - e0.t);
+        e0.h = ring_point(k, e0.t).h;
+        e1.h = ring_point(k, e1.t).h;
+        if ((e0.h > far && e1.h > far) || (e0.h < -far && e1.h < -far))
+            return false;
+        const DiskPoint<T> p0 = ring_point(k, mid - gauss);
+        const DiskPoint<T> p1 = ring_point(k, mid + gauss);
+        const DiskJacobian<T> j0 = gmodel_disk_jacobian<RingSearch>(a, p0);
+        const DiskJacobian<T> j1 = gmodel_disk_jacobian<RingSearch>(a, p1);
+        rnidx = p1.rnidx;
+        rn = p0.rn / 2 + p1.rn / 2;
+        // (the line through the values at the Gauss points, at the ends)
+        const auto extrapolate = [&](T value0, T value1, T& end0, T& end1) {
+            const T mean = (value0 + value1) / 2;
+            const T change = root / 2 * (value1 - value0);
+            end0 = mean - change;
+            end1 = mean + change;
+        };
+        extrapolate(
+                j0.area / j0.volume, j1.area / j1.volume, e0.slope, e1.slope);
+        extrapolate(j0.volume, j1.volume, e0.volume, e1.volume);
+        return true;
+    }
+
+    // Evaluate the piece of the line of sight from the depth t0 to t1 in
+    // the ring of the node k (see ring_point), or for k = 0 the voxel of a
+    // plane, of the point centre (see gmodel_smdisk_point_deeper)
+    template<typename LightT> constexpr void
+    piece(int k, T t0, T t1, const DiskPoint<T>& centre, const LightT& light)
+    {
+        PieceEnd<T> e0, e1;
+        e0.t = t0;
+        e1.t = t1;
+        int rnidx = centre.rnidx;
+        T rn = centre.rn;
+        if (!k)
+            plane_ends(centre, e0, e1);
+        else if (!ring_ends(k, e0, e1, rnidx, rn))
+            return;
+        const auto point = [&](T t) {
+            return k ? ring_point(k, t)
+                     : gmodel_smdisk_point_deeper(a, centre, t);
+        };
+        gmodel_smdisk_evaluate_piece<Out, FullKinematics>(
+                x, y, z, e0, e1, rnidx, rn, point, a, g, f, fields, light);
+    }
+
+    // The next piece of the voxel of a thick disk that is not a plane, if
+    // any (else false): the node k of its ring (see ring_point), and its
+    // depths t0 to t1.
+    //
+    // The pieces are, of the rings of the nodes in turn, where the line of
+    // sight is within exactly one of the rings of the nodes before and
+    // after (see depth_pieces), up to two; after the last node, its tail:
+    // outside the ring of the last.
+    //
+    // Where the line of sight is closest to the axis of the node before
+    // (see NodeLine), its azimuth turns the fastest, and at the centre
+    // (where the radius is 0) the geometry has a corner (the midplane of a
+    // loose disk is a cone there): a piece that holds that depth, the only
+    // one of its ring, is split there. (One of two holds it only in a warp
+    // whose rings overlap: the line of sight is within the ring of the
+    // node before there.)
+    //
+    // A line of sight that is not a number (of parameters out of their
+    // range) is one piece, of the light NaN.
+    constexpr bool
+    next_piece(int& k, T& t0, T& t1)
+    {
+        if (left)
+        {
+            k = left;
+            t0 = left_t0;
+            t1 = left_t1;
+            left = 0;
+            return true;
+        }
+        const T half = half_depth();
+        while (search.next <= a.nrnodes)
+        {
+            k = search.next++;
+            lines[0] = lines[1];
+            if (k < a.nrnodes)
+            {
+                lines[1] = node_line(
+                        xn, yn, zn, half, a.loose, a.tilted, k, a.rnodes[k],
+                        a.xpos, a.ypos, a.posa_incl_sincos);
+                if (std::isnan(lines[1].xr + lines[1].b))
+                {
+                    search.next = a.nrnodes + 1;
+                    k = std::max(k, 1);
+                    t0 = -half;
+                    t1 = half;
+                    return true;
+                }
+                // Beyond the reach of the rings, the voxel is inside
+                // each: no other passes through it
+                if (a.rnodes[k] > search.reach)
+                    search.next = a.nrnodes + 1;
+            }
+            else
+            {
+                lines[1].lo = -half;
+                lines[1].hi = half;
+            }
+            if (k == search.first)
+                continue;
+            // (the first piece now, the second left for the next call)
+            int n = 0;
+            depth_pieces(
+                    lines[0].lo, lines[0].hi, lines[1].lo, lines[1].hi,
+                    [&](T u0, T u1) {
+                        if (n++ == 0)
+                        {
+                            t0 = u0;
+                            t1 = u1;
+                        }
+                        else
+                        {
+                            left = k;
+                            left_t0 = u0;
+                            left_t1 = u1;
+                        }
+                    });
+            if (n == 0)
+                continue;
+            const T closest = lines[0].closest();
+            if (n == 1 && t0 < closest && closest < t1)
+            {
+                left = k;
+                left_t0 = closest;
+                left_t1 = t1;
+                t1 = closest;
+            }
+            return true;
+        }
+        return false;
     }
 
     // Write the fields of the voxel, once its rings are evaluated: of the
@@ -2009,7 +2697,7 @@ struct SmdiskVoxel
             return;
         T vvalue = 0, dvalue = 0, pz = 0;
         fields.line(vvalue, dvalue, pz);
-        if (thin())
+        if constexpr (!Thick)
         {
             const long long nimage = 1LL * g.spat_size[0] * g.spat_size[1];
             const int idx = index_2d_to_1d(x, y, g.spat_size[0]);
@@ -2030,14 +2718,15 @@ struct SmdiskVoxel
 // Evaluate the voxel (x, y, z) of a thick smooth disk, or the spaxel (x, y)
 // of a thin one (z = 0): its rings in turn, their light by light (see
 // SmdiskVoxel)
-template<Output Out, bool FullKinematics, bool RingSearch, typename T,
-         typename LightT>
+template<Output Out, bool FullKinematics, bool RingSearch, bool Thick,
+         typename T, typename LightT>
 constexpr void
 gmodel_smdisk_evaluate_spaxel(
         int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
         const FieldsArgs<T>& f, const LightT& light)
 {
-    SmdiskVoxel<Out, FullKinematics, RingSearch, T> voxel(x, y, z, a, g, f);
+    SmdiskVoxel<Out, FullKinematics, RingSearch, Thick, T> voxel(
+            x, y, z, a, g, f);
     while (voxel.next(light)) {}
     voxel.finish();
 }

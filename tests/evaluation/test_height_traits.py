@@ -172,6 +172,34 @@ def test_selections_keep_what_every_trait_selects(driver):
         driver, component, PROPERTIES | ring | dict(spt2_p=0, spt2_s=360))
     assert half_ring.sum() == pytest.approx(0.5 * whole_ring.sum(), rel=0.05)
 
+
+def face_on_heights(data):
+    """
+    The heights of the light of the voxels of the extra output of the
+    face-on disk (of DISK and PROPERTIES), and which of them are within
+    zmax of its plane. A voxel takes the traits of the disk at the mean
+    height of the light over its depth: of the sech2 density, truncated
+    at zmax.
+    """
+    coords = data.coords
+    nz = data.data.shape[0]
+    z = coords.rval[2] + (np.arange(nz) - coords.rpix[2]) * coords.step[2]
+    zmax = DISK['rhtraits']['zmax']
+    lo = np.clip(z - coords.step[2] / 2, -zmax, zmax)
+    hi = np.clip(z + coords.step[2] / 2, -zmax, zmax)
+    # The integrals of sech2(z / s) and of z sech2(z / s)
+    s = PROPERTIES['rht_s']
+
+    def mass(z):
+        return s * np.tanh(z / s)
+
+    def moment(z):
+        return s * z * np.tanh(z / s) - s ** 2 * np.log(np.cosh(z / s))
+
+    heights = (moment(hi) - moment(lo)) / (mass(hi) - mass(lo))
+    return heights, np.abs(z) < zmax
+
+
 @pytest.mark.parametrize('height, values, factor', [
     (dict(type='linear'), dict(dht2_z0=1),
      lambda z: np.maximum(0, np.abs(z) - 1)),
@@ -180,9 +208,9 @@ def test_selections_keep_what_every_trait_selects(driver):
     (dict(type='gauss'), dict(dht2_s=2),
      lambda z: np.exp(-0.5 * (z / 2) ** 2))])
 def test_height_traits_at_each_height(driver, height, values, factor):
-    # A face-on thick disk, whose voxels are at the height of their z:
-    # its dispersion is 20, plus 5 times the factor of the height trait
-    # (the velocity height traits have the same factors)
+    # A face-on thick disk, whose voxels are at the heights of their
+    # light: its dispersion is 20, plus 5 times the factor of the height
+    # trait (the velocity height traits have the same factors)
     component, properties = with_second(
         'd', dict(type='uniform'), height, dict(dpt2_a=5), values)
     plan = observe(driver, component)
@@ -191,13 +219,10 @@ def test_height_traits_at_each_height(driver, height, values, factor):
     extra = Extras()
     plan.model_h(params.evaluate(), extra)
     ddata = extra.get('ddata', component='component0')
-    coords = ddata.coords
-    nz = ddata.data.shape[0]
-    z = coords.rval[2] + (np.arange(nz) - coords.rpix[2]) * coords.step[2]
+    z, within = face_on_heights(ddata)
     # The spaxel nearest the centre of the disk, at pixel (15.8, 19.4),
     # where it has density: within zmax of its plane
     centre = ddata.data[:, 19, 16]
-    within = np.abs(z) < DISK['rhtraits']['zmax']
     np.testing.assert_allclose(
         centre[within], 20 + 5 * factor(z[within]), rtol=1e-5)
 
@@ -375,13 +400,10 @@ def test_outward_speeds_of_a_thick_disk_leave_both_faces(driver):
     extra = Extras()
     plan.model_h(params.evaluate(), extra)
     vdata = extra.get('vdata', component='component0')
-    coords = vdata.coords
-    nz = vdata.data.shape[0]
-    z = coords.rval[2] + (np.arange(nz) - coords.rpix[2]) * coords.step[2]
+    z, within = face_on_heights(vdata)
     # The spaxel (20, 19), 4.2 and 0.4 arcsec from the centre of the
     # disk, at the pixel (15.8, 19.4); within zmax of its plane
     R = np.hypot(20 - 15.8, 19 - 19.4)
-    within = np.abs(z) < DISK['rhtraits']['zmax']
     np.testing.assert_allclose(
         vdata.data[within, 19, 20], 40 * z[within] / np.hypot(R, z[within]),
         rtol=1e-5, atol=1e-4)
@@ -401,10 +423,7 @@ def test_speeds_away_from_the_plane_leave_both_faces(driver):
     extra = Extras()
     plan.model_h(params.evaluate(), extra)
     vdata = extra.get('vdata', component='component0')
-    coords = vdata.coords
-    nz = vdata.data.shape[0]
-    z = coords.rval[2] + (np.arange(nz) - coords.rpix[2]) * coords.step[2]
-    within = np.abs(z) < DISK['rhtraits']['zmax']
+    z, within = face_on_heights(vdata)
     np.testing.assert_allclose(
         vdata.data[within, 19, 20], 40 * np.sign(z[within]), atol=1e-4)
 

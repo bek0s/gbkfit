@@ -12,7 +12,7 @@ from gbkfit.config import ConfigError, strict_mode
 from gbkfit.grid import Coords, Grid
 from gbkfit.model import (
     ContinuumTracer, LinesTracer, View, component_parser, galaxy_parser)
-from gbkfit.model.components.plan import SceneTarget
+from gbkfit.model.components.plan import PIXEL_CENTRES, SceneTarget
 from gbkfit.model.components._nodal import HEIGHT_KINDS, TRAIT_OPTIONS
 from gbkfit.model._opacity import opacity_cubes
 from gbkfit.observation import Depth
@@ -316,7 +316,7 @@ def test_thick_disk_with_several_velocity_traits(name):
         opacity_cubes(
             [galaxy], [(0,)], View(True, LinesTracer()), np.float32)[0],
         Depth(extent='legacy').axis(spatial, 0))
-    plan.evaluate(params, {}, dict(scube=scube), None)
+    plan.evaluate(params, {}, dict(scube=scube), PIXEL_CENTRES, None)
     assert scube.sum() > 0
 
 

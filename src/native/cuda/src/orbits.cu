@@ -61,7 +61,7 @@ OrbitsWrapper<T>::orbits_integrate(const OrbitArgs<T>& a)
             launch_blocks("orbits_trajectories", count, 32,
                     kernels::orbits_trajectories<T>, a, first, count);
         }
-        launch_grid("orbits_record", count, BLOCK_SIZE, shared,
+        launch_grid("orbits_record", count, kernels::BLOCK_SIZE, shared,
                 kernels::orbits_record<T>, a, first, ntile);
     }
     // (the sums of the spectra and of the moments of the cells, see

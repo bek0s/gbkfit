@@ -160,6 +160,10 @@ class PointPlan(ComponentPlan):
     def line_values(self, params: ParamValues) -> np.ndarray:
         return self._light.line_values(params)
 
+    def samples_points(self) -> bool:
+        # Its flux is in the pixels around it
+        return False
+
     def _spectrum(
             self,
             params: dict[str, float],
@@ -234,7 +238,8 @@ class PointPlan(ComponentPlan):
             grid: NativeGrid,
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            weight: float = 1.0
     ) -> None:
         driver = self._driver
         image = outputs.get('image')
@@ -248,7 +253,7 @@ class PointPlan(ComponentPlan):
         if scube is not None:
             values = brightness * self._spectrum(params, grid)
         maps = host_maps(grid, outputs, out_extra, self._spectral)
-        for x, y, weight in _pixels(params, grid):
+        for x, y, share in _pixels(params, grid):
             # The fraction of the light of each line (or of the image)
             # that the opacity in front of the point lets through at the
             # pixel
@@ -260,7 +265,7 @@ class PointPlan(ComponentPlan):
             if maps is not None:
                 # Its light after the opacity: that of its first line,
                 # as the kernels have it
-                light = brightness * weight
+                light = brightness * share
                 maps.add(
                     x, y, depth, light,
                     None if transmission is None
@@ -272,14 +277,15 @@ class PointPlan(ComponentPlan):
                     flux *= transmission[0]
                 pixel = image.reshape(-1, *image.shape[-2:])[0, y, x:x + 1]
                 driver.math_add(pixel, self._dtype.type(
-                    brightness * weight * flux), out=pixel)
+                    weight * brightness * share * flux), out=pixel)
             if scube is not None:
                 if transmission is not None:
                     values = brightness * self._spectrum(
                         params, grid, transmission)
                 spectrum = scube[:, y, x]
                 driver.math_add(spectrum, driver.mem_copy_h2d(
-                    (weight * values).astype(self._dtype)), out=spectrum)
+                    (weight * share * values).astype(self._dtype)),
+                    out=spectrum)
         if maps is not None:
             maps.collect(driver, self._dtype, outputs, out_extra)
 

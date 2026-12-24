@@ -7,9 +7,9 @@
 #include <stdexcept>
 #include <string>
 
-namespace gbkfit::cuda {
+#include "gbkfit/cuda/kernels_common.hpp"
 
-constexpr int BLOCK_SIZE = 256;
+namespace gbkfit::cuda {
 
 // Turn a cuda error into an exception, which nanobind raises in Python
 inline void
@@ -64,12 +64,12 @@ launch_grid(
     check(cudaDeviceSynchronize(), name);
 }
 
-// Launch a kernel with one thread per item, in blocks of BLOCK_SIZE (see
-// launch_blocks)
+// Launch a kernel with one thread per item, in blocks of
+// kernels::BLOCK_SIZE (see launch_blocks)
 template<typename Kernel, typename... Args> void
 launch(const char* name, long long n, Kernel kernel, Args... args)
 {
-    launch_blocks(name, n, BLOCK_SIZE, kernel, args...);
+    launch_blocks(name, n, kernels::BLOCK_SIZE, kernel, args...);
 }
 
 } // namespace gbkfit::cuda

@@ -262,7 +262,8 @@ def plan_scene(
         driver: Driver,
         grid: Grid,
         dtype: np.dtype,
-        smoothing: float | None
+        smoothing: float | None,
+        subpixels: int = 1
 ) -> ScenePlan:
     """
     Plan the evaluation of a scene as it needs (see Scene.evaluation),
@@ -296,6 +297,9 @@ def plan_scene(
     smoothing : float or None
         The dispersion (km/s) by which the instrument smooths the
         spectra of the model; None for an image.
+    subpixels : int, optional
+        How finely each pixel is sampled (see ObservationSky); 1 for a
+        scene with light from behind it.
 
     Returns
     -------
@@ -305,14 +309,14 @@ def plan_scene(
     match scene.evaluation():
         case SceneEvaluation.PLANE:
             return AdditiveScenePlan(
-                scene, driver, grid, None, dtype, smoothing)
+                scene, driver, grid, None, dtype, smoothing, subpixels)
         case SceneEvaluation.DEPTH:
             return AdditiveScenePlan(
-                scene, driver, grid, axes[0], dtype, smoothing)
+                scene, driver, grid, axes[0], dtype, smoothing, subpixels)
         case SceneEvaluation.TRANSFER:
             return TransferScenePlan(
                 scene, driver, grid, list(axes), dtype, depth.slab(),
-                depth.subchannels(), smoothing)
+                depth.subchannels(), smoothing, subpixels)
 
 
 def plan_scenes(
@@ -323,6 +327,7 @@ def plan_scenes(
         grid: Grid,
         dtype: np.dtype,
         smoothing: float | None,
+        subpixels: int,
         footprint: Callable[[], np.ndarray],
         reference: Reference | None
 ) -> SceneDrawing:
@@ -351,6 +356,9 @@ def plan_scenes(
     smoothing : float or None
         The dispersion (km/s) by which the instrument smooths the
         spectra of the model; None for an image.
+    subpixels : int
+        How finely each pixel is sampled (see ObservationSky): 1 with
+        planes behind lenses.
     footprint : callable
         Return the pixels of the grid whose light can reach the data (a
         bool array of shape (ny, nx)), from which the rays through the
@@ -378,7 +386,7 @@ def plan_scenes(
         scene = scenes.scene()
         return plan_scene(
             scene, depth, depth_axes(scene, depth, grid), driver, grid,
-            dtype, smoothing)
+            dtype, smoothing, subpixels)
     if reference is None:
         raise ValueError(
             "an observation that sees planes behind lenses lays out their "

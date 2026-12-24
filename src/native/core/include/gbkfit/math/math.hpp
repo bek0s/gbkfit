@@ -135,21 +135,164 @@ _trunc_1d_pdf(T xmin, T xmax, T x, Ts ...args)
             : 0;
 }
 
-// The mean of a distribution truncated to [xmin, xmax] (see _trunc_1d_pdf)
-// over the interval [x - w, x + w]: its probability there over the width
-// of the interval, from its CDF, exact whatever the width (e.g. of a
-// profile far narrower than the interval); its pdf at x for w = 0
-template<auto PDF, auto CDF, typename T, typename ...Ts> constexpr T
-_trunc_1d_mean(T xmin, T xmax, T x, T w, Ts ...args)
+// The nodes of the Gauss-Legendre rule of 8 nodes over [a, b] (see
+// gauss_legendre_8) in pairs, from the middle out: fn(x0, x1, weight) of
+// each pair x0 < x1, of the weight of each over [-1, 1]
+template<typename T, typename F> constexpr void
+gauss_legendre_8_pairs(T a, T b, const F& fn)
 {
-    if (!(w > 0))
-        return _trunc_1d_pdf<PDF, CDF>(xmin, xmax, x, args...);
-    const T mass = CDF(xmax, args...) - CDF(xmin, args...);
-    const T lo = std::max(x - w, xmin);
-    const T hi = std::min(x + w, xmax);
-    return mass >= TRUNC_MASS_MIN<T> && hi > lo
-            ? (CDF(hi, args...) - CDF(lo, args...)) / mass / (2 * w)
-            : 0;
+    // (the nodes over [-1, 1], +-x[i])
+    const T x[4] = {
+        T(0.1834346424956498), T(0.5255324099163290),
+        T(0.7966664774136267), T(0.9602898564975363)};
+    const T w[4] = {
+        T(0.3626837833783620), T(0.3137066458778873),
+        T(0.2223810344533745), T(0.1012285362903763)};
+    const T mid = (a + b) / 2;
+    const T half = (b - a) / 2;
+    for (int i = 0; i < 4; ++i)
+        fn(mid - half * x[i], mid + half * x[i], w[i]);
+}
+
+// The integral of f over [a, b] by the Gauss-Legendre rule of 8 nodes
+// (exact for polynomials of degree 15 or less)
+template<typename T, typename F> constexpr T
+gauss_legendre_8(T a, T b, const F& f)
+{
+    T sum = 0;
+    gauss_legendre_8_pairs(a, b, [&](T x0, T x1, T weight) {
+        sum += weight * (f(x0) + f(x1));
+    });
+    return (b - a) / 2 * sum;
+}
+
+// The CDF of a distribution symmetric about b, of TAIL(u, args...), its
+// probability beyond the distance u >= 0 from b on one side: precise
+// below b, where it is TAIL (1 - TAIL is not, where TAIL is small)
+template<auto TAIL, typename T, typename ...Ts> constexpr T
+_symmetric_1d_cdf(T x, T b, Ts ...args)
+{
+    return x < b ? TAIL(b - x, args...) : 1 - TAIL(x - b, args...);
+}
+
+// A distribution over an interval [x - w, x + w] (see _trunc_1d_window):
+// its mean there, and the offset of its centroid there from x
+template<typename T>
+struct Window1d
+{
+    T mean = 0;
+    T offset = 0;
+};
+
+// The factor by which the pdf of a distribution changes over a stretch of
+// an interval at or above which _window_1d takes the probability there
+// from the tails of the distribution, not by integrating its pdf
+template<typename T>
+constexpr T WINDOW_TAIL_RATIO = T{4};
+
+// A distribution of the centre b, symmetric about b and monotonic on each
+// side, of the probability mass within [xmin, xmax] (none beyond), over the
+// interval [x - w, x + w] (w > 0): its mean there (its probability there
+// over the width of the interval), and the offset of its centroid there
+// from x (its first moment about x there over its probability; kept within
+// the interval, which it leaves only by rounding, where the probability
+// there is tiny).
+//
+// Each stretch of the interval on one side of b and within [xmin, xmax],
+// from x + u0 to x + u1, adds its probability and its first moment about x
+// to share and moment, by one of two functions of (u0, u1, share, moment):
+// - flat, where the pdf, pdf(u) at x + u, changes by less than
+//   WINDOW_TAIL_RATIO over it: from its integral, at the distances from x.
+//   That is precise to the rounding of floats, as differences of the CDF
+//   are not there (they keep only the digits in which the CDF at the two
+//   ends differs, and the moment about x fewer still).
+// - steep, elsewhere: from the tails beyond the ends of the stretch. That
+//   is precise there, as its probability is no small part of the tail
+//   beyond its nearer end.
+//
+// An interval whose densest point, the nearest to b, has a pdf below the
+// rounding of the pdf at b (machine epsilon times it) is dark, of the mean
+// 0: the light of a layer there is below the rounding of that of its
+// densest part (most voxels of a thick disk, which then write nothing).
+template<typename T, typename P, typename F, typename S>
+constexpr Window1d<T>
+_window_1d(
+        T xmin, T xmax, T x, T w, T b, T mass,
+        const P& pdf, const F& flat, const S& steep)
+{
+    Window1d<T> window;
+    const T lo = std::max(-w, xmin - x);
+    const T hi = std::min(w, xmax - x);
+    if (!(hi > lo))
+        return window;
+    const T centre = b - x;
+    const T densest = std::min(std::max(centre, lo), hi);
+    if (pdf(densest) < std::numeric_limits<T>::epsilon() * pdf(centre))
+        return window;
+    T share = 0, moment = 0;
+    const auto stretch = [&](T u0, T u1) {
+        const T f0 = pdf(u0), f1 = pdf(u1);
+        if (std::max(f0, f1) < WINDOW_TAIL_RATIO<T> * std::min(f0, f1))
+            flat(u0, u1, share, moment);
+        else
+            steep(u0, u1, share, moment);
+    };
+    if (lo < centre && centre < hi) {
+        stretch(lo, centre);
+        stretch(centre, hi);
+    } else {
+        stretch(lo, hi);
+    }
+    window.mean = share / mass / (2 * w);
+    if (share > 0)
+        window.offset = std::min(std::max(moment / share, lo), hi);
+    return window;
+}
+
+// A distribution of the centre b truncated to [xmin, xmax] (see
+// _trunc_1d_pdf), symmetric about b and monotonic on each side, over the
+// interval [x - w, x + w] (see _window_1d), exact whatever the width (e.g.
+// of a profile far narrower than the interval). Of a stretch over which
+// its pdf changes little, by the Gauss-Legendre rule of 8 nodes of its pdf
+// (see gauss_legendre_8_pairs): to the rounding of floats, of a pdf smooth
+// there (that of a generalised Gaussian of a shape under 1 has a cusp at
+// b: to about 1e-4 of a stretch from there). Of another, from TAIL, its
+// probability beyond a distance from b on one side (see
+// _symmetric_1d_cdf), and MOMENT, an antiderivative of (x - b) times its
+// pdf, each precise in its tails. For w = 0, its pdf at x and no offset.
+template<auto PDF, auto TAIL, auto MOMENT, typename T, typename ...Ts>
+constexpr Window1d<T>
+_trunc_1d_window(T xmin, T xmax, T x, T w, T b, Ts ...args)
+{
+    Window1d<T> window;
+    const T mass = _symmetric_1d_cdf<TAIL>(xmax, b, args...)
+            - _symmetric_1d_cdf<TAIL>(xmin, b, args...);
+    if (!(mass >= TRUNC_MASS_MIN<T>))
+        return window;
+    if (!(w > 0)) {
+        if (x >= xmin && x <= xmax)
+            window.mean = PDF(x, b, args...) / mass;
+        return window;
+    }
+    const auto pdf = [&](T u) { return PDF(x + u, b, args...); };
+    const auto flat = [&](T u0, T u1, T& share, T& moment) {
+        T sum = 0, sum_u = 0;
+        gauss_legendre_8_pairs(u0, u1, [&](T v0, T v1, T weight) {
+            const T f0 = pdf(v0), f1 = pdf(v1);
+            sum += weight * (f0 + f1);
+            sum_u += weight * (v0 * f0 + v1 * f1);
+        });
+        share += (u1 - u0) / 2 * sum;
+        moment += (u1 - u0) / 2 * sum_u;
+    };
+    const auto steep = [&](T u0, T u1, T& share, T& moment) {
+        const T p = std::abs(TAIL(std::abs(x + u0 - b), args...)
+                             - TAIL(std::abs(x + u1 - b), args...));
+        share += p;
+        moment += MOMENT(x + u1, b, args...) - MOMENT(x + u0, b, args...)
+                - (x - b) * p;
+    };
+    return _window_1d(xmin, xmax, x, w, b, mass, pdf, flat, steep);
 }
 
 template<auto FUN, auto CDF, typename T, typename ...Ts> constexpr T
@@ -217,16 +360,35 @@ uniform_wm_1d_fun_trunc(T x, T a, T b, T c, T xmin, T xmax)
     return _trunc_1d_fun<uniform_wm_1d_fun<T>>(xmin, xmax, x, a, b, c);
 }
 
+// The probability of uniform_wm_1d_pdf beyond the distance u from b on
+// one side (see _symmetric_1d_cdf), (c - u) / (2 c) within c
+template<typename T> constexpr T
+uniform_wm_1d_tail(T u, T c)
+{
+    return std::max(c - u, T{0}) / (2 * c);
+}
+
 template<typename T> constexpr T
 uniform_wm_1d_cdf(T x, T b, T c)
 {
-    return uniform_1d_cdf(x, b - c, b + c);
+    return _symmetric_1d_cdf<uniform_wm_1d_tail<T>>(x, b, c);
 }
 
 template<typename T> constexpr T
 uniform_wm_1d_pdf(T x, T b, T c)
 {
     return uniform_1d_pdf(x, b - c, b + c);
+}
+
+// An antiderivative of (x - b) times the pdf of uniform_wm_1d_pdf (see
+// _trunc_1d_window): minus its first moment about b beyond the distance
+// |u| on one side, (u - c) (u + c) / (4 c) of u = x - b within [-c, c]
+// (u^2 - c^2 loses the precision of a u near c)
+template<typename T> constexpr T
+uniform_wm_1d_moment(T x, T b, T c)
+{
+    const T u = std::min(std::max(x - b, -c), c);
+    return (u - c) * (u + c) / (4 * c);
 }
 
 template<typename T> constexpr T
@@ -258,26 +420,6 @@ normal_rnd(RNG<T>& rng)
     const T u1 = rng();
     const T u2 = rng();
     return std::sqrt(-2 * std::log(u1)) * std::cos(2 * PI<T> * u2);
-}
-
-// The integral of f over [a, b] by the Gauss-Legendre rule of 8 nodes
-// (exact for polynomials of degree 15 or less)
-template<typename T, typename F> constexpr T
-gauss_legendre_8(T a, T b, const F& f)
-{
-    // (its nodes over [-1, 1] in pairs +-x[i], of the weights w[i])
-    const T x[4] = {
-        T(0.1834346424956498), T(0.5255324099163290),
-        T(0.7966664774136267), T(0.9602898564975363)};
-    const T w[4] = {
-        T(0.3626837833783620), T(0.3137066458778873),
-        T(0.2223810344533745), T(0.1012285362903763)};
-    const T mid = (a + b) / 2;
-    const T half = (b - a) / 2;
-    T sum = 0;
-    for (int i = 0; i < 4; ++i)
-        sum += w[i] * (f(mid - half * x[i]) + f(mid + half * x[i]));
-    return half * sum;
 }
 
 // The point x of [a, b] where the integral of a density f >= 0 from a
@@ -352,10 +494,19 @@ exponential_1d_fun_trunc(T x, T a, T b, T c, T xmin, T xmax)
 {
     return _trunc_1d_fun<exponential_1d_fun<T>>(xmin, xmax, x, a, b, c);
 }
+
+// The probability of exponential_1d_pdf beyond the distance u from b on
+// one side (see _symmetric_1d_cdf), exp(-u / c) / 2
+template<typename T> constexpr T
+exponential_1d_tail(T u, T c)
+{
+    return std::exp(-u / c) / 2;
+}
+
 template<typename T> constexpr T
 exponential_1d_cdf(T x, T b, T c)
 {
-    return T{0.5} + T{0.5} * sign(x - b) * (1 - std::exp(-std::abs(x - b) / c));
+    return _symmetric_1d_cdf<exponential_1d_tail<T>>(x, b, c);
 }
 
 template<typename T> constexpr T
@@ -363,6 +514,16 @@ exponential_1d_pdf(T x, T b, T c)
 {
     T a = 1 / (2 * c);
     return exponential_1d_fun(x, a, b, c);
+}
+
+// An antiderivative of (x - b) times the pdf of exponential_1d_pdf: its
+// first moment about b below x, up to a constant (see _trunc_1d_window),
+// -(|u| + c) exp(-|u| / c) / 2 of u = x - b
+template<typename T> constexpr T
+exponential_1d_moment(T x, T b, T c)
+{
+    const T u = std::abs(x - b);
+    return -(u + c) * std::exp(-u / c) / 2;
 }
 
 template<typename T> constexpr T
@@ -400,13 +561,19 @@ gauss_1d_fun_trunc(T x, T a, T b, T c, T xmin, T xmax)
     return _trunc_1d_fun<gauss_1d_fun<T>>(xmin, xmax, x, a, b, c);
 }
 
+// The probability of gauss_1d_pdf beyond the distance u from b on one
+// side (see _symmetric_1d_cdf), erfc(u / (c sqrt(2))) / 2; none of a width
+// 0, a step at b
+template<typename T> constexpr T
+gauss_1d_tail(T u, T c)
+{
+    return c == 0 ? T{0} : std::erfc(u / (c * std::sqrt(T{2}))) / 2;
+}
+
 template<typename T> constexpr T
 gauss_1d_cdf(T x, T b, T c)
 {
-    // A Gaussian of width 0 is a step at b
-    if (c == 0)
-        return x < b ? T{0} : T{1};
-    return T{0.5} * (1 + std::erf((x - b) / (c * std::sqrt(T{2}))));
+    return _symmetric_1d_cdf<gauss_1d_tail<T>>(x, b, c);
 }
 
 // The log of the normal cdf, log Phi(z), precise over its whole range (in
@@ -437,17 +604,13 @@ struct GaussTail
 };
 
 template<typename T> constexpr GaussTail<T>
-gauss_1d_tail(T x, T b, T c)
+gauss_1d_tail_at(T x, T b, T c)
 {
-    // A Gaussian of width 0 is a step at b (as for gauss_1d_cdf)
-    if (c == 0)
-        return {T{0}, x >= b};
-    const T u = (x - b) / (c * std::sqrt(T{2}));
-    return {T{0.5} * std::erfc(std::abs(u)), u >= 0};
+    return {gauss_1d_tail(std::abs(x - b), c), x >= b};
 }
 
 // The mass of a Gaussian between two of its points x1 <= x2, given as
-// their tails (see gauss_1d_tail): a difference of two tails, or one
+// their tails (see gauss_1d_tail_at): a difference of two tails, or one
 // minus both, never a difference of two values near 1.
 template<typename T> constexpr T
 gauss_1d_mass(GaussTail<T> x1, GaussTail<T> x2)
@@ -464,6 +627,15 @@ gauss_1d_pdf(T x, T b, T c)
 {
     T a = 1 / (c * std::sqrt(2 * PI<T>));
     return gauss_1d_fun(x, a, b, c);
+}
+
+// An antiderivative of (x - b) times the pdf of gauss_1d_pdf: its first
+// moment about b below x, up to a constant (see _trunc_1d_window), -c^2
+// times its pdf; 0 of a width 0, a step at b (as for gauss_1d_cdf)
+template<typename T> constexpr T
+gauss_1d_moment(T x, T b, T c)
+{
+    return c == 0 ? T{0} : -c * c * gauss_1d_pdf(x, b, c);
 }
 
 template<typename T> constexpr T
@@ -497,17 +669,18 @@ ggauss_1d_fun_trunc(T x, T a, T b, T c, T d, T xmin, T xmax)
 {
     return _trunc_1d_fun<ggauss_1d_fun<T>>(xmin, xmax, x, a, b, c, d);
 }
-// The regularised lower incomplete gamma function P(a, x), for a > 0 and
-// x >= 0: by its series for x < a + 1, and otherwise by the continued
-// fraction of 1 - P (modified Lentz)
+
+// The regularised upper incomplete gamma function Q(a, x) = 1 - P(a, x),
+// for a > 0 and x >= 0: by the series of P for x < a + 1, and otherwise
+// by its continued fraction (modified Lentz), precise where it is small
 template<typename T> constexpr T
-gamma_p(T a, T x)
+gamma_q(T a, T x)
 {
     constexpr int MAX_TERMS = 500;
     constexpr T EPS = sizeof(T) == sizeof(float) ? T{1.2e-7} : T{2.3e-16};
     constexpr T TINY = T{1e-30};
     if (x <= 0)
-        return 0;
+        return 1;
     const T scale = std::exp(-x + a * std::log(x) - std::lgamma(a));
     if (x < a + 1)
     {
@@ -522,7 +695,7 @@ gamma_p(T a, T x)
             if (std::abs(term) < std::abs(sum) * EPS)
                 break;
         }
-        return sum * scale;
+        return 1 - sum * scale;
     }
     T b = x + 1 - a;
     T c = 1 / TINY;
@@ -542,7 +715,7 @@ gamma_p(T a, T x)
         if (std::abs(delta - 1) < EPS)
             break;
     }
-    return 1 - scale * h;
+    return scale * h;
 }
 
 // The regularised incomplete beta function I_x(a, b), for a, b > 0 and
@@ -599,13 +772,19 @@ beta_inc(T a, T b, T x)
     return swap ? 1 - scale * h : scale * h;
 }
 
-// The cdf of the generalised Gaussian exp(-(|x - b| / c)^d) (normalised):
-// 1/2 + sign(x - b) P(1 / d, (|x - b| / c)^d) / 2
+// The probability of the generalised Gaussian exp(-(|x - b| / c)^d)
+// (normalised) beyond the distance u from b on one side (see
+// _symmetric_1d_cdf), Q(1 / d, (u / c)^d) / 2 (see gamma_q)
+template<typename T> constexpr T
+ggauss_1d_tail(T u, T c, T d)
+{
+    return gamma_q(1 / d, std::pow(u / c, d)) / 2;
+}
+
 template<typename T> constexpr T
 ggauss_1d_cdf(T x, T b, T c, T d)
 {
-    const T p = gamma_p(1 / d, std::pow(std::abs(x - b) / c, d));
-    return T{0.5} + T{0.5} * (x < b ? -p : p);
+    return _symmetric_1d_cdf<ggauss_1d_tail<T>>(x, b, c, d);
 }
 
 template<typename T> constexpr T
@@ -613,6 +792,19 @@ ggauss_1d_pdf(T x, T b, T c, T d)
 {
     T a = d / (2 * c * std::tgamma(1 / d));
     return ggauss_1d_fun(x, a, b, c, d);
+}
+
+// An antiderivative of (x - b) times the pdf of ggauss_1d_pdf (see
+// _trunc_1d_window): minus its first moment about b beyond the distance
+// |x - b| on one side,
+// -c Gamma(2 / d) / (2 Gamma(1 / d)) Q(2 / d, (|x - b| / c)^d) (see
+// gamma_q)
+template<typename T> constexpr T
+ggauss_1d_moment(T x, T b, T c, T d)
+{
+    const T ratio = std::exp(std::lgamma(2 / d) - std::lgamma(1 / d));
+    const T q = gamma_q(2 / d, std::pow(std::abs(x - b) / c, d));
+    return -c * ratio * q / 2;
 }
 
 template<typename T> constexpr T
@@ -650,10 +842,18 @@ lorentz_1d_fun_trunc(T x, T a, T b, T c, T xmin, T xmax)
     return _trunc_1d_fun<lorentz_1d_fun<T>>(xmin, xmax, x, a, b, c);
 }
 
+// The probability of lorentz_1d_pdf beyond the distance u from b on one
+// side (see _symmetric_1d_cdf), atan(c / u) / pi
+template<typename T> constexpr T
+lorentz_1d_tail(T u, T c)
+{
+    return std::atan2(c, u) / PI<T>;
+}
+
 template<typename T> constexpr T
 lorentz_1d_cdf(T x, T b, T c)
 {
-    return T{0.5} + std::atan((x - b) / c) / PI<T>;
+    return _symmetric_1d_cdf<lorentz_1d_tail<T>>(x, b, c);
 }
 
 template<typename T> constexpr T
@@ -661,6 +861,17 @@ lorentz_1d_pdf(T x, T b, T c)
 {
     T a = 1 / (PI<T> * c);
     return lorentz_1d_fun(x, a, b, c);
+}
+
+// An antiderivative of (x - b) times the pdf of lorentz_1d_pdf: its first
+// moment about b below x, up to a constant (see _trunc_1d_window; it has
+// none over the whole line, but a truncated one has),
+// c log(1 + u^2) / (2 pi) of u = (x - b) / c
+template<typename T> constexpr T
+lorentz_1d_moment(T x, T b, T c)
+{
+    const T u = (x - b) / c;
+    return c * std::log1p(u * u) / (2 * PI<T>);
 }
 
 template<typename T> constexpr T
@@ -696,20 +907,26 @@ moffat_1d_fun_trunc(T x, T a, T b, T c, T d, T xmin, T xmax)
     return _trunc_1d_fun<moffat_1d_fun<T>>(xmin, xmax, x, a, b, c, d);
 }
 
-// The cdf of the Moffat profile (1 + ((x - b) / c)^2)^-d (normalised, for
-// d > 1/2), a Student's t distribution of 2d - 1 degrees of freedom: with
-// u = (x - b) / c, the mass beyond |u| on either side is half of
-// I_{1 / (1 + u^2)}(d - 1/2, 1/2) = 1 - I_{u^2 / (1 + u^2)}(1/2, d - 1/2),
-// whichever has an argument of at most 1/2 (1 - x loses the precision of
-// an x near 1)
+// The probability of the Moffat profile (1 + ((x - b) / c)^2)^-d
+// (normalised, for d > 1/2), a Student's t distribution of 2d - 1 degrees
+// of freedom, beyond the distance u from b on one side (see
+// _symmetric_1d_cdf): with v = u / c, half of I_{1 / (1 + v^2)}(d - 1/2,
+// 1/2) = 1 - I_{v^2 / (1 + v^2)}(1/2, d - 1/2), whichever has an argument
+// of at most 1/2 (1 - x loses the precision of an x near 1)
+template<typename T> constexpr T
+moffat_1d_tail(T u, T c, T d)
+{
+    const T v2 = (u / c) * (u / c);
+    const T beyond = v2 > 1
+            ? beta_inc(d - T{0.5}, T{0.5}, 1 / (1 + v2))
+            : 1 - beta_inc(T{0.5}, d - T{0.5}, v2 / (1 + v2));
+    return beyond / 2;
+}
+
 template<typename T> constexpr T
 moffat_1d_cdf(T x, T b, T c, T d)
 {
-    const T u2 = ((x - b) / c) * ((x - b) / c);
-    const T beyond = u2 > 1
-            ? beta_inc(d - T{0.5}, T{0.5}, 1 / (1 + u2))
-            : 1 - beta_inc(T{0.5}, d - T{0.5}, u2 / (1 + u2));
-    return x < b ? beyond / 2 : 1 - beyond / 2;
+    return _symmetric_1d_cdf<moffat_1d_tail<T>>(x, b, c, d);
 }
 
 template<typename T> constexpr T
@@ -718,6 +935,26 @@ moffat_1d_pdf(T x, T b, T c, T d)
     T a = std::exp(std::lgamma(d) - std::lgamma(d - T{0.5}))
             / (c * std::sqrt(PI<T>));
     return moffat_1d_fun(x, a, b, c, d);
+}
+
+// An antiderivative of (x - b) times the pdf of moffat_1d_pdf (see
+// _trunc_1d_window), of u = (x - b) / c and a its pdf at b: for d >= 3/2,
+// minus its first moment about b beyond the distance |x - b| on one side,
+// -a c^2 (1 + u^2)^(1 - d) / (2 (d - 1)) (at most a c^2 in size, and
+// precise far from b, where the moments of stretches are small); for
+// d < 3/2, its first moment about b between b and x (for d <= 1, it has
+// none over the whole line, but a truncated one has), a c^2
+// ((1 + u^2)^(1 - d) - 1) / (2 (1 - d)), and a c^2 log(1 + u^2) / 2 at
+// d = 1 (expm1 keeps it precise near there)
+template<typename T> constexpr T
+moffat_1d_moment(T x, T b, T c, T d)
+{
+    const T u = (x - b) / c;
+    const T log = std::log1p(u * u);
+    const T e = 1 - d;
+    const T power = d >= T{1.5} ? std::exp(e * log) / e
+                  : e == 0 ? log : std::expm1(e * log) / e;
+    return moffat_1d_pdf(b, b, c, d) * c * c * power / 2;
 }
 
 template<typename T> constexpr T
@@ -757,10 +994,20 @@ sech2_1d_fun_trunc(T x, T a, T b, T c, T xmin, T xmax)
     return _trunc_1d_fun<sech2_1d_fun<T>>(xmin, xmax, x, a, b, c);
 }
 
+// The probability of sech2_1d_pdf beyond the distance u from b on one
+// side (see _symmetric_1d_cdf), (1 - tanh(u / c)) / 2, as e / (1 + e) of
+// e = exp(-2 u / c)
+template<typename T> constexpr T
+sech2_1d_tail(T u, T c)
+{
+    const T e = std::exp(-2 * u / c);
+    return e / (1 + e);
+}
+
 template<typename T> constexpr T
 sech2_1d_cdf(T x, T b, T c)
 {
-    return T{0.5} * (1 + std::tanh((x - b) / c));
+    return _symmetric_1d_cdf<sech2_1d_tail<T>>(x, b, c);
 }
 
 template<typename T> constexpr T
@@ -768,6 +1015,19 @@ sech2_1d_pdf(T x, T b, T c)
 {
     T a = 1 / (2 * c);
     return sech2_1d_fun(x, a, b, c);
+}
+
+// An antiderivative of (x - b) times the pdf of sech2_1d_pdf: its first
+// moment about b below x, up to a constant (see _trunc_1d_window),
+// (u tanh(u / c) - c log cosh(u / c)) / 2 of u = x - b, as
+// -|u| e / (1 + e) - c log(1 + e) / 2 of e = exp(-2 |u| / c) (with
+// neither the large terms that cancel far from b, nor overflow)
+template<typename T> constexpr T
+sech2_1d_moment(T x, T b, T c)
+{
+    const T u = std::abs(x - b);
+    const T e = std::exp(-2 * u / c);
+    return -u * e / (1 + e) - c * std::log1p(e) / 2;
 }
 
 template<typename T> constexpr T

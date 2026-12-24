@@ -1,8 +1,9 @@
 """
 The options of the kinds of observations on the sky: the types of their
-oversampling and median filter (those of their grids are those of every
-grid on the sky, see gbkfit.grid.options), the configuration of grids
-and of the options their data give, and checks of options.
+oversampling, subpixels and median filter (those of their grids are
+those of every grid on the sky, see gbkfit.grid.options), the
+configuration of grids and of the options their data give, and checks of
+options.
 """
 
 from collections.abc import Sequence
@@ -30,6 +31,10 @@ GRID_OPTIONS = ('size', 'step', 'rpix', 'rval', 'rota')
 # spectra along a slit, a dispersed image) or of three (a cube)
 Oversampling2: TypeAlias = Annotated[Sequence[PositiveInt], Len(2, 2)]
 Oversampling3: TypeAlias = Annotated[Sequence[PositiveInt], Len(3, 3)]
+
+# How finely each pixel of the model is sampled on the sky
+# (see ObservationSky)
+Subpixels: TypeAlias = PositiveInt
 
 # The size of a median filter (see check_median_size)
 MedianSize: TypeAlias = Annotated[int, Ge(3)]

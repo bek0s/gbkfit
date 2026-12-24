@@ -207,8 +207,9 @@ class GalaxyLayer:
     heights : np.ndarray
         The heights of its table (arcsec).
     names : tuple of str
-        The names of the parameters of its table: its pdf and its
-        cumulative half at each height (see NodalDisk.height_params).
+        The names of the parameters of its table: its pdf, its tail
+        and the first moment of its tail at each height (see
+        NodalDisk.height_params).
     radii : np.ndarray
         The subnodes of the disk (arcsec).
     sigma : np.ndarray
@@ -282,13 +283,30 @@ class GalaxyLayer:
 
     def values(self, unknown: np.ndarray) -> ParamValues:
         """
-        Return its table of an unknown: its pdf and its cumulative half
-        at its heights, by the names of their parameters.
+        Return its table of an unknown: its pdf at its heights, and
+        above each its tail and the first moment of that (exact for the
+        pdf linear between them, as the kernels draw it; summed from
+        zmax down, so that each is precise where it is small, as the
+        kernels need), by the names of their parameters. On each step
+        from z0 to z1,
+
+            int p(z) dz = (z1 - z0) (p0 + p1) / 2
+            int z p(z) dz = (z1 - z0) / 6
+                            (p0 (2 z0 + z1) + p1 (z0 + 2 z1))
         """
         pdf = self._pdfs(unknown)
-        half = scipy.integrate.cumulative_trapezoid(
-            pdf, self._heights, initial=0, axis=1)
-        return dict(zip(self._names, [*pdf.T, *half.T]))
+        z0, z1 = self._heights[:-1], self._heights[1:]
+        p0, p1 = pdf[:, :-1], pdf[:, 1:]
+
+        def tails(steps):
+            # (of the steps above each height, from the last)
+            above = np.cumsum(steps[:, ::-1], axis=1)[:, ::-1]
+            return np.concatenate(
+                [above, np.zeros((len(pdf), 1))], axis=1)
+        tail = tails((z1 - z0) * (p0 + p1) / 2)
+        moment = tails(
+            (z1 - z0) / 6 * (p0 * (2 * z0 + z1) + p1 * (z0 + 2 * z1)))
+        return dict(zip(self._names, [*pdf.T, *tail.T, *moment.T]))
 
     def _pdfs(self, unknown: np.ndarray) -> np.ndarray:
         """Return the pdf of its table at its heights, of an unknown."""

@@ -82,6 +82,46 @@ class NativeGrid(TypedDict):
     spec_zero: float
 
 
+class PixelPoint(NamedTuple):
+    """
+    A point of each pixel of a grid where light is sampled: its offset
+    from the centre of the pixel along x and y (in pixels), and its
+    weight in the mean of the pixel.
+    """
+    x: float
+    y: float
+    weight: float
+
+    def of(self, grid: NativeGrid) -> NativeGrid:
+        """Return a grid moved so that its pixels are centred on it."""
+        (x0, y0, z0), (dx, dy, _) = grid['spat_zero'], grid['spat_step']
+        return grid | dict(
+            spat_zero=(x0 + self.x * dx, y0 + self.y * dy, z0))
+
+
+# The centres of the pixels alone
+PIXEL_CENTRES = (PixelPoint(0.0, 0.0, 1.0),)
+
+
+def pixel_points(subpixels: int) -> tuple[PixelPoint, ...]:
+    """
+    Return the points where the option subpixels of an observation
+    samples each pixel (see ObservationSky): n x n of them of equal
+    weights, one in each of the n x n squares of the pixel, on a grid
+    turned by atan(1/n), so that no two share a row or a column (the
+    centre alone for 1). An edge or a thin ridge of light along the rows
+    or the columns then crosses the points one by one, in n^2 steps, not
+    in n: the rotated grid of graphics cards and, for 2, that of
+    GALACTUS.
+    """
+    n = subpixels
+    return tuple(
+        PixelPoint(
+            (i + (j + 0.5) / n) / n - 0.5,
+            (j + (n - 0.5 - i) / n) / n - 0.5, 1 / n ** 2)
+        for j in range(n) for i in range(n))
+
+
 class FieldsLayout(NamedTuple):
     """
     How an emitter holds its fields for the march of radiative transfer
@@ -113,11 +153,12 @@ class SceneTarget:
     (see View: its tracer, on a spectral axis or in an image), the unit
     of the data of the observation, which the light takes (None without
     data; see Component.plan), the dispersion (km/s) by which the
-    instrument smooths the spectra of the model (None for an image), and
+    instrument smooths the spectra of the model (None for an image),
     whether the grid is the source plane of a gravitational lens
     (lensed), whose image the lens draws by sampling it at the rays of
     the image: light drawn on it must be a surface brightness that the
-    grid resolves.
+    grid resolves; and how finely each pixel is sampled (subpixels,
+    see pixel_points).
     """
     driver: Driver
     spatial: Grid
@@ -127,6 +168,7 @@ class SceneTarget:
     data_unit: DataUnit | None
     smoothing: float | None
     lensed: bool = False
+    subpixels: int = 1
 
 
 class ComponentPlan(abc.ABC):
@@ -140,13 +182,24 @@ class ComponentPlan(abc.ABC):
     """
 
     @abc.abstractmethod
+    def samples_points(self) -> bool:
+        """
+        Return whether the light of each pixel is that at its centre (a
+        smooth component), so that the mean of several points of the
+        pixel is closer to that of the pixel (see pixel_points); or all
+        that falls in it, wherever it does (e.g. clouds, particles or a
+        point).
+        """
+
+    @abc.abstractmethod
     def evaluate_emission(
             self,
             params: ParamValues,
             grid: NativeGrid,
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            weight: float = 1.0
     ) -> None:
         """
         Add the light of the component to the outputs.
@@ -169,6 +222,9 @@ class ComponentPlan(abc.ABC):
             Where its extra outputs (on the host) go, if wanted.
         state : ComponentState, optional
             Its state in the evaluation (see ComponentStage.state).
+        weight : float, optional
+            What multiplies the light it adds to the image or the cube
+            (see PixelPoint); not its other outputs.
         """
 
     @abc.abstractmethod
