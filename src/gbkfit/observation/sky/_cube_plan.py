@@ -107,7 +107,7 @@ class CubePlan(ObservationPlan):
             else model_cube.spectral_smoothing())
         self._model_plan = plan_scenes(
             scenes, options.depth, options.source_grid, driver, grid, dtype,
-            smoothing,
+            smoothing, options.subpixels,
             lambda: model_cube_plan.footprint(drawing.measured()),
             drawing.reference)
 

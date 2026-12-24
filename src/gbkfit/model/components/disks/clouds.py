@@ -437,6 +437,10 @@ class CloudDiskPlan(_nodal.DiskPlan):
         self._sums_bad = driver.mem_alloc_d(1, np.int32)
         driver.mem_fill(self._sums_bad, 0)
 
+    def samples_points(self) -> bool:
+        # Its clouds add their light to the pixels that they are in
+        return False
+
     def _pool_flux(self, params: ParamValues) -> np.ndarray:
         """
         Return the (signed) flux of each pool: of each trait

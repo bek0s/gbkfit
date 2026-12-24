@@ -31,7 +31,8 @@ from ._transfer import (
     check_emitters, warn_resolution)
 from .components import DataUnit
 from .components.base import Bounded, FrameParams
-from .components.plan import DepthAxis, SceneTarget
+from .components.plan import (
+    PIXEL_CENTRES, DepthAxis, PixelPoint, SceneTarget, pixel_points)
 from .components.stage import ComponentState
 from .components.tracers import LosvdTracer, View
 from .extras import Extras
@@ -292,20 +293,21 @@ class Scene:
             driver: Driver,
             grid: Grid,
             dtype: np.dtype,
-            smoothing: float | None
+            smoothing: float | None,
+            subpixels: int
     ) -> SceneTarget:
         """
         Return what it asks of each galaxy that it draws, and of their
         components, on a driver, a grid (of an image, without a spectral
         axis: one channel, IMAGE_SPECTRAL_AXIS), in a floating type, of
         the spectral smoothing of the instrument (km/s; None for an
-        image): see SceneTarget.
+        image), with the subpixels of the observation: see SceneTarget.
         """
         image = grid.spectral_axis is None
         return SceneTarget(
             driver, grid if image else grid.spatial(),
             IMAGE_SPECTRAL_AXIS if image else grid.spectral(), dtype,
-            self._view, self._data_unit, smoothing, self._lensed)
+            self._view, self._data_unit, smoothing, self._lensed, subpixels)
 
     def galaxy_label(self, galaxy: int) -> str:
         """
@@ -404,6 +406,12 @@ class ScenePlan(abc.ABC):
     galaxy, whose light adds up in the image or spectral cube, and of a
     scene with light from behind it (see Scene.behind), the transmission
     of its column at each evaluation (see transmission).
+
+    The light of each pixel is its mean over the points of the subpixels
+    of the target (see pixel_points), each evaluated as a scene of its
+    own, with the opacity along its line of sight. A scene with light
+    from behind it takes one point, the centre, where its transmission
+    is.
     """
 
     def __init__(self, scene: Scene, grid: Grid, target: SceneTarget):
@@ -412,6 +420,7 @@ class ScenePlan(abc.ABC):
         self._target = target
         self._spatial = target.spatial
         self._spectral = target.spectral
+        self._points = pixel_points(target.subpixels)
 
     def evaluate(
             self,
@@ -423,7 +432,8 @@ class ScenePlan(abc.ABC):
         """
         Add the light of the galaxies to the data. The extra outputs of
         each galaxy have its label as the id 'galaxy', and those of a
-        group of galaxies its name as the id 'group'.
+        group of galaxies its name as the id 'group'; they are those at
+        the centres of the pixels.
 
         Parameters
         ----------
@@ -441,11 +451,21 @@ class ScenePlan(abc.ABC):
         values = [
             {name: params[full] for name, full in mapping.items()}
             for mapping in scene.mappings()]
+        states = [galaxy.states for galaxy in state.galaxies]
         extras = None if out_extra is None else [
             out_extra.scoped(galaxy=label) for label in scene.labels()]
+        if extras is not None and len(self._points) > 1:
+            # The extra outputs come from an evaluation of their own, at
+            # the centres of the pixels, whose light is left out
+            left_out = self._target.driver.mem_alloc_d(
+                data.shape, self._target.dtype)
+            self._evaluate(
+                params, values, states, {self._key: left_out}, PIXEL_CENTRES,
+                extras, out_extra)
+            extras = out_extra = None
         self._evaluate(
-            params, values, [galaxy.states for galaxy in state.galaxies],
-            {self._key: data}, extras, out_extra)
+            params, values, states, {self._key: data}, self._points, extras,
+            out_extra)
 
     @abc.abstractmethod
     def transmission(self) -> DeviceArray | None:
@@ -470,11 +490,13 @@ class ScenePlan(abc.ABC):
             params: list[ParamValues],
             states: Sequence[dict[int, ComponentState]],
             outputs: dict[str, DeviceArray],
+            points: Sequence[PixelPoint],
             extras: list[Extras] | None,
             group_extras: Extras | None
     ) -> None:
         """
-        Add the light of the galaxies to the output array
+        Add the light of the galaxies, its mean over the given points of
+        each pixel (one with extras), to the output array
         (see evaluate), with the parameters of the observation group
         (group_params: e.g. the separations of the galaxies of a group,
         see DepthUnit), those of each galaxy (by its own names), and
@@ -502,9 +524,10 @@ class AdditiveScenePlan(ScenePlan):
             grid: Grid,
             depth: DepthAxis | None,
             dtype: np.dtype,
-            smoothing: float | None
+            smoothing: float | None,
+            subpixels: int = 1
     ):
-        target = scene.target(driver, grid, dtype, smoothing)
+        target = scene.target(driver, grid, dtype, smoothing, subpixels)
         super().__init__(scene, grid, target)
         # The dust of each galaxy alone, see opacity_cubes
         cubes = [
@@ -548,6 +571,7 @@ class AdditiveScenePlan(ScenePlan):
             params: list[ParamValues],
             states: Sequence[dict[int, ComponentState]],
             outputs: dict[str, DeviceArray],
+            points: Sequence[PixelPoint],
             extras: list[Extras] | None,
             group_extras: Extras | None
     ) -> None:
@@ -557,7 +581,7 @@ class AdditiveScenePlan(ScenePlan):
                 dust.update([params[g]])
         resolutions = [
             plan.evaluate(
-                params[g], states[g], outputs,
+                params[g], states[g], outputs, points,
                 extras[g] if extras is not None else None)
             for g, plan in enumerate(self._plans)]
         if extras is not None and self._depth is not None:
@@ -600,9 +624,10 @@ class TransferScenePlan(ScenePlan):
             dtype: np.dtype,
             slab: int | None,
             subchannels: int,
-            smoothing: float | None
+            smoothing: float | None,
+            subpixels: int = 1
     ):
-        target = scene.target(driver, grid, dtype, smoothing)
+        target = scene.target(driver, grid, dtype, smoothing, subpixels)
         super().__init__(scene, grid, target)
         spatial = self._spatial
         # The rows of the light from behind, if any: those of the march,
@@ -690,14 +715,37 @@ class TransferScenePlan(ScenePlan):
             params: list[ParamValues],
             states: Sequence[dict[int, ComponentState]],
             outputs: dict[str, DeviceArray],
+            points: Sequence[PixelPoint],
             extras: list[Extras] | None,
             group_extras: Extras | None
     ) -> None:
+        if self._dust is not None:
+            self._dust.update(params)
+        for point in points:
+            self._evaluate_point(
+                group_params, params, states, outputs, point, extras,
+                group_extras)
+        if self._transmission is not None:
+            self._transmit()
+
+    def _evaluate_point(
+            self,
+            group_params: ParamValues,
+            params: list[ParamValues],
+            states: Sequence[dict[int, ComponentState]],
+            outputs: dict[str, DeviceArray],
+            point: PixelPoint,
+            extras: list[Extras] | None,
+            group_extras: Extras | None
+    ) -> None:
+        """
+        Add the light of the galaxies at one point of each pixel to the
+        output array (see _evaluate): a march from the viewer through
+        all the units.
+        """
         for state in (self._opacity_front, self._tau):
             if state is not None:
                 self._driver.mem_fill(state, 0)
-        if self._dust is not None:
-            self._dust.update(params)
         # Each unit marches from the dust and the line opacity in front
         # of it, if any; with extras, its march tells how finely it
         # resolves its lines, and the worst gets a warning. The extras
@@ -718,13 +766,12 @@ class TransferScenePlan(ScenePlan):
                 for name in unit.separations]
             resolution = plan.evaluate(
                 [params[g] for g in unit.galaxies],
-                [states[g] for g in unit.galaxies], outputs, unit_extras,
-                march_extra, self._opacity_front if dust else None,
+                [states[g] for g in unit.galaxies], outputs, point,
+                unit_extras, march_extra,
+                self._opacity_front if dust else None,
                 self._tau if line_opacity else None, positions)
             if resolution is not None:
                 resolutions.append(resolution)
-        if self._transmission is not None:
-            self._transmit()
         if resolutions:
             warn_resolution(
                 LineResolution(*np.max(resolutions, axis=0)),

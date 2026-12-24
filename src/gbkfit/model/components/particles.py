@@ -246,13 +246,18 @@ class ParticlesPlan(ComponentPlan):
     def line_values(self, params: ParamValues) -> np.ndarray:
         return self._light.line_values(params)
 
+    def samples_points(self) -> bool:
+        # Each particle is in the pixel that holds it
+        return False
+
     def evaluate_emission(
             self,
             params: ParamValues,
             grid: NativeGrid,
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            weight: float = 1.0
     ) -> None:
         driver = self._driver
         image = outputs.get('image')
@@ -262,7 +267,8 @@ class ParticlesPlan(ComponentPlan):
             odata = driver.mem_copy_d2h(odata)
         size_x, size_y = grid['spat_size'][:2]
         area = grid['spat_step'][0] * grid['spat_step'][1]
-        rows = self.line_values(params)
+        # The flux of each line, or of the image, times the weight
+        rows = self.line_values(params) * (1, 1, weight)
         npixels = size_x * size_y
         h_image = np.zeros(npixels) if image is not None else None
         h_scube = np.zeros(grid['spec_size'] * npixels) \

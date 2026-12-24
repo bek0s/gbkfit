@@ -194,7 +194,7 @@ def test_point_plan_takes_a_dtype_or_its_type(driver):
     from gbkfit.model import galaxy_parser
     from gbkfit.model._opacity import opacity_cubes
     from gbkfit.model import ContinuumTracer, View
-    from gbkfit.model.components.plan import SceneTarget
+    from gbkfit.model.components.plan import PIXEL_CENTRES, SceneTarget
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.grid import make_grid
     galaxy = galaxy_parser.load(copy.deepcopy(BAND_POINT))
@@ -209,5 +209,6 @@ def test_point_plan_takes_a_dtype_or_its_type(driver):
             [galaxy], [(0,)], View(False, ContinuumTracer()), np.float32)[0],
         None)
     plan.evaluate(
-        dict(xpos=0.5, ypos=0.5, flux=2), {}, dict(image=image), None)
+        dict(xpos=0.5, ypos=0.5, flux=2), {}, dict(image=image),
+        PIXEL_CENTRES, None)
     assert driver.mem_copy_d2h(image).sum() == 2

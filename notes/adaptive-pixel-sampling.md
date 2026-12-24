@@ -47,6 +47,15 @@ tolerance, with the exact share of the pixels cut by known edges.
 fit, and it made the kernels much harder to read. Centre sampling stays,
 and `scale` (as DysmalPy's oversampling) is the remedy where it matters.
 
+**Since then** (December 2026): a real fit showed the need. In a fit of
+rings to a WALLABY cube, the thin layer of a warped disk crossed the
+centres of some pixels and missed others, and the chi-square rose and
+fell by thousands along a straight line to a better solution. The option
+`subpixels` (n x n fixed points per pixel, no two in a row or a column)
+takes the mean of each pixel without any change of the kernels: each
+point is the same evaluation of a shifted grid. It is not adaptive: every
+pixel takes all its points.
+
 **If it comes back** (the likely regime: data at z ~ 1.5, galaxies a few
 pixels across, edges inside the data, high S/N): first show the problem
 in a real fit, by running the same fit to the end with centre, `scale` 2

@@ -16,7 +16,8 @@ import gbkfit.units
 from gbkfit.driver import DeviceArray
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ._component_plans import ComponentPlans
-from .components.plan import DepthAxis, NativeGrid, OpacityCubes, SceneTarget
+from .components.plan import (
+    DepthAxis, NativeGrid, OpacityCubes, PixelPoint, SceneTarget)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -253,6 +254,7 @@ class TransferPlan:
             params: Sequence[ParamValues],
             states: Sequence[dict[int, ComponentState]],
             outputs: dict[str, DeviceArray | None],
+            point: PixelPoint,
             out_extra: Sequence[Extras] | None,
             march_extra: Extras | None,
             opacity_front: DeviceArray | None,
@@ -261,8 +263,9 @@ class TransferPlan:
     ) -> LineResolution | None:
         """
         Add the light of the emitters that reaches the viewer to the
-        output array, dimmed by the opacity in front of the galaxies and
-        their own, and add their own opacity to that in front.
+        output array, at a point of each pixel, dimmed by the opacity in
+        front of the galaxies and their own, and add their own opacity
+        to that in front.
 
         The extra outputs of the components of each galaxy go to its
         item of out_extra, with the totals of each galaxy over several
@@ -285,6 +288,8 @@ class TransferPlan:
             (see GalaxyStage.evaluate).
         outputs : dict of str to DeviceArray or None
             The output arrays: the 'image' or the 'scube'.
+        point : PixelPoint
+            The point, whose weight multiplies the light.
         out_extra : Sequence of Extras, optional
             Where the extra outputs of each galaxy go; None for none.
         march_extra : Extras, optional
@@ -332,7 +337,7 @@ class TransferPlan:
                 values[m][i])
             if self._layouts[key].layer:
                 self._evaluate_fields(
-                    values, states, key, grids[m], extras)
+                    values, states, key, grids[m], point, extras)
         driver.mem_copy_h2d(lines_h, lines_d)
         for key, ratios in self._ratios_h.items():
             driver.mem_copy_h2d(ratios, self._ratios[key])
@@ -366,13 +371,13 @@ class TransferPlan:
                 driver.mem_fill(odata, 0)
                 for m, plans in enumerate(self._plans):
                     plans.evaluate_opacity(
-                        values[m], states[m], slab_grids[m], odata,
+                        values[m], states[m], slab_grids[m], point, odata,
                         None if extra is None else extra[m])
             for key in self._keys:
                 m = key[0]
                 if not self._layouts[key].layer:
                     self._evaluate_fields(
-                        values, states, key, slab_grids[m], extra)
+                        values, states, key, slab_grids[m], point, extra)
                 if resolution is not None and self._layouts[key].line_opacity:
                     resolution.add(key, driver.mem_copy_d2h(_view(
                         self._fields[key],
@@ -477,21 +482,30 @@ class TransferPlan:
             states: Sequence[dict[int, ComponentState]],
             key: tuple[int, int],
             grid: NativeGrid,
+            point: PixelPoint,
             extras: list[dict[int, dict[str, Any]]] | None
     ) -> None:
         """
         Write the fields of the emitter of the given key (the index of
         its galaxy and its own) on the grid (the whole grid of a layer,
-        or a slab of a volume), with its values and state (if any) in
-        those of its galaxy; with extras, its extra outputs go to the
-        item of its galaxy, by its index.
+        or a slab of a volume), at a point of its pixels
+        (see ComponentPlans.grid_at), whose weight multiplies the light,
+        with its values and state (if any) in those of its galaxy; with
+        extras, its extra outputs go to the item of its galaxy, by its
+        index.
         """
         m, i = key
         extra = {} if extras is not None else None
+        fields = _view(self._fields[key], self._layouts[key].shape(grid))
         self._plan(key).evaluate_fields(
-            values[m][i], grid,
-            _view(self._fields[key], self._layouts[key].shape(grid)), extra,
-            states[m].get(i))
+            values[m][i], self._plans[m].grid_at(i, grid, point), fields,
+            extra, states[m].get(i))
+        if point.weight != 1:
+            # Not through the flux of the lines, which their opacity has
+            # too
+            light = fields[0]
+            self._driver.math_mul(
+                light, light.dtype.type(point.weight), out=light)
         if extras is not None:
             extras[m].setdefault(i, {}).update(extra)
 

@@ -21,7 +21,7 @@ from ..plan import FluxScale, ModelData, ModelItem
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
-from ._options import Oversampling2, warn_unsmoothed_weights
+from ._options import Oversampling2, Subpixels, warn_unsmoothed_weights
 from .base import DType, ObservationSky, SkyOptions
 from .depth import Depth
 from .weights import Weights
@@ -167,6 +167,7 @@ class ObservationSlitSpectra(ObservationSky):
             offsets: Mapping[str, bool] | None = None,
             noise: Noise | None = None,
             oversampling: Oversampling2 = (1, 1),
+            subpixels: Subpixels = 1,
             depth: Depth | None = None,
             dtype: DType | None = None,
             fft_dtype: DType = 'float64',
@@ -189,7 +190,8 @@ class ObservationSlitSpectra(ObservationSky):
         self._smooth_weights = smooth_weights
         super().__init__(
             grid, source_grid, instrument, tracer, pixel_weights, flux_scale,
-            offsets, noise, oversampling, depth, dtype, fft_dtype, name, unit)
+            offsets, noise, oversampling, subpixels, depth, dtype, fft_dtype,
+            name, unit)
 
     def slit_pa(self) -> float:
         """Return the position angle of the slit (see the class)."""

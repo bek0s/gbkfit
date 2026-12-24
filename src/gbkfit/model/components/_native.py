@@ -90,6 +90,13 @@ class NativePlan(abc.ABC):
         """
 
     @abc.abstractmethod
+    def samples_points(self) -> bool:
+        """
+        Return whether it samples its light at the centres of the pixels
+        (see ComponentPlan.samples_points).
+        """
+
+    @abc.abstractmethod
     def fields_layout(self) -> FieldsLayout:
         """
         Return how the component holds its fields for the march of
@@ -126,6 +133,10 @@ class BufferedPlan(NativePlan):
         self._lines_d = self._buffer.device('lines').reshape(nlines, 3) \
             if nlines else None
         self._backend = driver.native_class('GModel', dtype)()
+
+    def samples_points(self) -> bool:
+        # The smooth components do; clouds override this
+        return True
 
     def fields_layout(self) -> FieldsLayout:
         # A volume fills the voxels with j, v, s and its line opacity: a
@@ -239,16 +250,22 @@ class NativeComponentPlan(ComponentPlan):
     def line_values(self, params: ParamValues) -> np.ndarray:
         return self._light.line_values(params)
 
+    def samples_points(self) -> bool:
+        return self._plan.samples_points()
+
     def evaluate_emission(
             self,
             params: ParamValues,
             grid: NativeGrid,
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
-            state: ComponentState | None
+            state: ComponentState | None,
+            weight: float = 1.0
     ) -> None:
-        lines = self.line_values(params) if self._light.lines is not None \
-            else None
+        # The flux of each line, or of the image, times the weight
+        lines = None
+        if self._light.lines is not None:
+            lines = self.line_values(params) * (1, 1, weight)
         odata = outputs.get('odata')
         if odata is not None:
             self._driver.mem_copy_h2d(
@@ -263,7 +280,7 @@ class NativeComponentPlan(ComponentPlan):
             ordata=outputs.get('obdata'))
         self._plan.evaluate(
             params, grid, plan_outputs, out_extra, 'bdata', lines,
-            image_scale=self._image_scale(params), state=state)
+            image_scale=self._image_scale(params) * weight, state=state)
 
     def fields_layout(self) -> FieldsLayout:
         return self._plan.fields_layout()

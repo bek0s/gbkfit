@@ -83,6 +83,8 @@ class SkyOptions(NamedTuple):
     oversampling : tuple of int
         How many times the model is oversampled along each axis of the
         data.
+    subpixels : int
+        How finely each pixel of the model is sampled on the sky.
     dtype : np.dtype
         The floating type of the model.
     fft_dtype : np.dtype
@@ -101,6 +103,7 @@ class SkyOptions(NamedTuple):
     source_grid: SourceGrid
     instrument: Instrument
     oversampling: tuple[int, ...]
+    subpixels: int
     dtype: np.dtype
     fft_dtype: np.dtype
     pixel_weights: Weights | None
@@ -217,17 +220,31 @@ class ObservationSky(Observation, abc.ABC):
     noise : Noise, optional
         The noise of its mock data (see Observation).
     oversampling : Sequence of int, optional
-        How many times the model is oversampled along each axis of the
-        data (an accuracy setting); 1 along each by default. The smooth
-        components are sampled at the centre of each (sub)pixel, which
-        differs from the mean of the pixel where the light or the
-        velocity changes within it: at the centre of a disk a few pixels
-        across, at edges inside the data, and in cubes, whose lines then
-        miss the broadening by the velocity gradient within the pixel.
-        On a mock disk of scale length 2.5 pixels at peak S/N 20, 1
-        biased the dispersion by +2 error bars and 2 by +0.5; on data of
-        many pixels per beam (e.g. the cubes of LVHIS), it changed
-        nothing.
+        How many times finer than the data the grid of the model is
+        along each axis (an accuracy setting); 1 along each by default.
+        The instrument is applied on that grid, so it also resolves a
+        PSF or an LSF narrower than the pixels or the channels, and
+        takes memory accordingly. To only take the mean of the light in
+        each pixel, see subpixels.
+    subpixels : int, optional
+        How finely each pixel of the model is sampled on the sky (an
+        accuracy setting): its light is the mean of n x n points in it,
+        placed so that no two share a row or a column
+        (see pixel_points); 1, its centre, by default. The grid of the
+        model stays the same, and so does its memory; its light takes
+        n^2 times the time. The centre of a pixel differs from its mean
+        where the light or the velocity changes within it: at the centre
+        of a disk a few pixels across, at edges inside the data, where
+        the rings of a warp crowd, and in cubes, whose lines then miss
+        the broadening by the velocity gradient within the pixel. Such
+        errors jump as the parameters move the light across the centres,
+        which can also stop a fit early. On a mock disk of scale length
+        2.5 pixels at peak S/N 20, the centre biased the dispersion by
+        +2 error bars and an oversampling of 2 by +0.5; on data of many
+        pixels per beam (e.g. the cubes of LVHIS), it changed nothing.
+        Clouds, particles and points need none: all their light is in
+        the pixels that hold it. The extra outputs of the components are
+        those at the centres.
     depth : Depth, optional
         The depth axis along the line of sight, if what it sees needs
         one (thick components, or opacity; see Scene.evaluation), and
@@ -310,6 +327,7 @@ class ObservationSky(Observation, abc.ABC):
         flux_scale='Flux scale',
         offsets='Offsets',
         oversampling='Oversampling',
+        subpixels='Subpixels',
         depth='Depth',
         dtype='Precision',
         fft_dtype='FFT precision',
@@ -483,6 +501,7 @@ class ObservationSky(Observation, abc.ABC):
             offsets: Mapping[str, bool] | None,
             noise: Noise | None,
             oversampling: Sequence[int],
+            subpixels: int,
             depth: Depth | None,
             dtype: DType | None,
             fft_dtype: DType,
@@ -527,8 +546,9 @@ class ObservationSky(Observation, abc.ABC):
             depth=depth if depth is not None else Depth(),
             source_grid=source_grid if source_grid is not None
             else SourceGrid(),
-            instrument=instrument, oversampling=oversampling, dtype=dtype,
-            fft_dtype=fft_dtype, pixel_weights=pixel_weights,
+            instrument=instrument, oversampling=oversampling,
+            subpixels=subpixels, dtype=dtype, fft_dtype=fft_dtype,
+            pixel_weights=pixel_weights,
             flux_scale_param=scale[0] if one else None)
         self._check_options(self._sky_options)
         check_psf_sampling(self, instrument.psf())
@@ -601,6 +621,7 @@ class ObservationSky(Observation, abc.ABC):
                 instrument=instrument_parser.dump(
                     options.instrument, **kwargs),
                 oversampling=options.oversampling,
+                subpixels=options.subpixels,
                 fft_dtype=options.fft_dtype.name))
 
     def _dump_kind(
@@ -703,8 +724,9 @@ class ObservationSky(Observation, abc.ABC):
             pixel_weights=options.pixel_weights,
             flux_scale=self._flux_scale, offsets=self._offsets,
             noise=self._noise, oversampling=options.oversampling,
-            depth=options.depth, dtype=self._given_dtype,
-            fft_dtype=options.fft_dtype.name, name=self._name, unit=unit)
+            subpixels=options.subpixels, depth=options.depth,
+            dtype=self._given_dtype, fft_dtype=options.fft_dtype.name,
+            name=self._name, unit=unit)
 
     @abc.abstractmethod
     def _kind_options(self) -> dict[str, Any]:
@@ -1094,6 +1116,10 @@ class ObservationSky(Observation, abc.ABC):
         """Return the oversampling of the model along each axis."""
         return self._sky_options.oversampling
 
+    def subpixels(self) -> int:
+        """Return how finely each pixel of the model is sampled."""
+        return self._sky_options.subpixels
+
     def dtype(self) -> np.dtype:
         """Return the floating type of the model."""
         return self._sky_options.dtype
@@ -1152,8 +1178,10 @@ class ObservationSky(Observation, abc.ABC):
         """
         Check that it can see its scenes (see make_scenes) through its
         instrument, with its flux scale of one value, if any, before any
-        plan. Here, that it sees the stars on orbits whose weights are
-        solved, if any (see orbit_stars); the kinds of moments also
+        plan. Here, that it sees none of them through lenses with
+        subpixels (the rays are of the centres of the pixels), and that
+        it sees the stars on orbits whose weights are solved, if any
+        (see orbit_stars); the kinds of moments also
         check that they see one line (see _moments.check_one_line), and
         ObservationRegionMoments more.
 
@@ -1167,6 +1195,9 @@ class ObservationSky(Observation, abc.ABC):
         ValueError
             If it cannot.
         """
+        if scenes.lensed() and self.subpixels() > 1:
+            raise ValueError(
+                "subpixels does not apply through lenses; use oversampling")
         if scenes.orbit_emitters() and self.orbit_stars is None:
             seeing = sorted(
                 f"{type_} (their {cls.orbit_stars})" for type_, cls

@@ -9,7 +9,8 @@ from gbkfit.driver import DeviceArray
 from gbkfit.params import ParamValues
 from ._component_plans import ComponentPlans
 from ._transfer import LineResolution
-from .components.plan import DepthAxis, OpacityCubes, SceneTarget
+from .components.plan import (
+    PIXEL_CENTRES, DepthAxis, OpacityCubes, PixelPoint, SceneTarget)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -57,10 +58,15 @@ class GalaxyPlan:
             params: ParamValues,
             states: dict[int, ComponentState],
             outputs: dict[str, DeviceArray | None],
+            points: Sequence[PixelPoint],
             out_extra: Extras | None
     ) -> LineResolution | None:
         """
-        Add the light of the emitters to the output array. The extra
+        Add the light of the emitters to the output array: its mean over
+        the given points of each pixel, each with the opacity at the
+        point (that of an emitter that does not sample its light at
+        points, without opacity, once for all of them;
+        see ComponentPlan.samples_points). The extra
         outputs of each component have its label as the id 'component'
         (see Component.label), and their totals over several components
         none (see ComponentPlans.add_extras): here of the light of
@@ -77,8 +83,10 @@ class GalaxyPlan:
             (see GalaxyStage.evaluate).
         outputs : dict of str to DeviceArray or None
             The output arrays: the 'image' or the 'scube'.
+        points : Sequence of PixelPoint
+            The points of each pixel.
         out_extra : Extras, optional
-            Where the extra outputs go; None for none.
+            Where the extra outputs go, with one point; None for none.
 
         Returns
         -------
@@ -106,23 +114,34 @@ class GalaxyPlan:
         if out_extra is not None:
             plans.warn_truncation(values, states)
 
-        # The absorbers write the optical depth of each voxel, which
-        # then becomes the optical depth from the viewer to the far side
-        # of each voxel, which the emitters read
-        if odata is not None:
-            driver.mem_fill(odata, 0)
-            plans.evaluate_opacity(values, states, grid, odata, extras)
-            for cube in odata:
-                self._gmodel.opacity_accumulate(
-                    spat_size=grid['spat_size'], opacity=cube)
-
         outputs = outputs | dict(bdata=bdata, odata=odata, obdata=obdata)
-        for i in plans.emitters:
+
+        def emit(i: int, point: PixelPoint) -> None:
             extra = {} if extras is not None else None
             plans.plans[i].evaluate_emission(
-                values[i], grid, outputs, extra, states.get(i))
+                values[i], plans.grid_at(i, grid, point), outputs, extra,
+                states.get(i), point.weight)
             if extras is not None:
                 extras.setdefault(i, {}).update(extra)
+
+        if odata is None:
+            for i in plans.emitters:
+                samples = plans.plans[i].samples_points()
+                for point in points if samples else PIXEL_CENTRES:
+                    emit(i, point)
+        else:
+            for point in points:
+                # The absorbers write the optical depth of each voxel,
+                # which then becomes the optical depth from the viewer
+                # to the far side of each voxel, which the emitters read
+                driver.mem_fill(odata, 0)
+                plans.evaluate_opacity(
+                    values, states, grid, point, odata, extras)
+                for cube in odata:
+                    self._gmodel.opacity_accumulate(
+                        spat_size=grid['spat_size'], opacity=cube)
+                for i in plans.emitters:
+                    emit(i, point)
 
         if out_extra is None:
             return None

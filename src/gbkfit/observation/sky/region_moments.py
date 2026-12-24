@@ -24,7 +24,7 @@ from ..plan import ModelData, ObservationPlan
 from . import _model_cube, _moments
 from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits, LightUnit, flux_data_unit
-from ._options import Oversampling2
+from ._options import Oversampling2, Subpixels
 from ._orbit_moments import OrbitMomentsPlan, check_orbits
 from ._orbit_sky import bins_sky_grid
 from ._regions import (
@@ -175,6 +175,7 @@ class ObservationRegionMoments(
             offsets: Mapping[str, bool] | None = None,
             noise: Noise | None = None,
             oversampling: Oversampling2 = (1, 1),
+            subpixels: Subpixels = 1,
             depth: Depth | None = None,
             dtype: DType | None = None,
             fft_dtype: DType = 'float64',
@@ -196,7 +197,8 @@ class ObservationRegionMoments(
                 "of regions)")
         super().__init__(
             grid, source_grid, instrument, tracer, pixel_weights, flux_scale,
-            offsets, noise, oversampling, depth, dtype, fft_dtype, name, unit)
+            offsets, noise, oversampling, subpixels, depth, dtype, fft_dtype,
+            name, unit)
 
     def flux_floor(self) -> float:
         """

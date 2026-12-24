@@ -21,7 +21,7 @@ from ..plan import FluxScale, ModelData, ModelItem
 from . import _model_cube
 from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits, LightUnit, flux_data_unit
-from ._options import Oversampling3
+from ._options import Oversampling3, Subpixels
 from ._regions import (
     ObservationRegions, RegionsPlan, spatial_options_from_regions)
 from .base import DType, SkyOptions
@@ -138,6 +138,7 @@ class ObservationRegionSpectra(ObservationRegions):
             offsets: Mapping[str, bool] | None = None,
             noise: Noise | None = None,
             oversampling: Oversampling3 = (1, 1, 1),
+            subpixels: Subpixels = 1,
             depth: Depth | None = None,
             dtype: DType | None = None,
             fft_dtype: DType = 'float64',
@@ -157,7 +158,8 @@ class ObservationRegionSpectra(ObservationRegions):
                 f"{grid.spectral().size[0]}")
         super().__init__(
             grid, source_grid, instrument, tracer, pixel_weights, flux_scale,
-            offsets, noise, oversampling, depth, dtype, fft_dtype, name, unit)
+            offsets, noise, oversampling, subpixels, depth, dtype, fft_dtype,
+            name, unit)
 
     def spectral_grid(self) -> Grid:
         """Return the grid of the spectral axis (one axis)."""

@@ -14,7 +14,7 @@ import { firstSentence, isObject, membersOf, propertiesOf, resolve, typeOf, with
 // channels, its regions, its UV coverage) are its sampling.
 export const SEES_KEYS = ['tracer'];
 export const MATCHING_KEYS = ['unit', 'offsets', 'flux_scale', 'pixel_weights', 'smooth_weights', 'median_size', 'name'];
-export const ACCURACY_KEYS = ['oversampling', 'depth', 'source_grid', 'dtype', 'fft_dtype'];
+export const ACCURACY_KEYS = ['oversampling', 'subpixels', 'depth', 'source_grid', 'dtype', 'fft_dtype'];
 const GROUPED = new Set(['type', 'instrument', 'noise', ...SEES_KEYS, ...MATCHING_KEYS, ...ACCURACY_KEYS]);
 
 // The options of the sampling that place it on the sky (its reference
