@@ -187,6 +187,8 @@ class ObservationGroup:
             observation_names, 'observations', 'observation', False)
         _check_names(galaxy_names, observation_names, lens_names)
         self._cosmology = DEFAULT if cosmology is None else cosmology
+        self._depth_order = (
+            None if depth_order is None else tuple(depth_order))
         self._depth = None if depth_order is None else DepthOrder(
             depth_order, galaxy_names, observation_names, self._prefixes)
         self._separations = (
@@ -213,9 +215,10 @@ class ObservationGroup:
             self._multiplane = MultiPlane(
                 self._plane_layout(), self._lenses, self._cosmology)
             self._lensing = self._check_masses()
+        self._names_seen = _names_seen(seen, len(observations))
         self._place(
             observations, _labels(observation_names, 'observation'),
-            self._seen_by_each(seen, len(observations)))
+            self._seen_by_each())
         self._warn_unused_masses()
         self._warn_idle_lenses()
         self._check_observations()
@@ -419,39 +422,26 @@ class ObservationGroup:
                 member.observation.check(member.galaxies)
 
     def _seen_by_each(
-            self,
-            seen: str | Sequence[str | Sequence[str] | None] | None,
-            nobservations: int
+            self
     ) -> list[tuple[tuple[int, ...], tuple[tuple[int, ...] | None, ...]]]:
         """
-        Return what each observation sees of the galaxies (see _seen),
-        of the option seen.
+        Return what each observation sees of the galaxies (see _seen).
         """
-        if seen is None:
-            seen = [None] * nobservations
-        elif isinstance(seen, str):
-            seen = [seen]
-        if len(seen) != nobservations:
-            with config_path('seen'):
-                raise ValueError(
-                    f"seen has {len(seen)} items for {nobservations} "
-                    f"observations: give one for each observation, in "
-                    f"their order (null for one that sees everything)")
         found = []
-        for i, names in enumerate(seen):
+        for i, names in enumerate(self._names_seen):
             with config_path('seen', i):
                 found.append(self._seen(names))
         return found
 
     def _seen(
-            self, names: str | Sequence[str] | None
+            self, names: tuple[str, ...] | None
     ) -> tuple[tuple[int, ...], tuple[tuple[int, ...] | None, ...]]:
         """
-        Return what an observation sees of the galaxies, of an item of
-        the option seen: the indices of the galaxies, and of each, those
-        of the components it sees (None for all those whose light it
-        sees). Everything if None (an observation sees what is in its
-        field).
+        Return what an observation sees of the galaxies, of the names of
+        what it sees (see seen): the indices of the galaxies, and of
+        each, those of the components it sees (None for all those whose
+        light it sees). Everything if None (an observation sees what is
+        in its field).
 
         Raises
         ------
@@ -462,7 +452,6 @@ class ObservationGroup:
         if names is None:
             everything = range(len(self._galaxies))
             return tuple(everything), tuple(None for _ in everything)
-        names = [names] if isinstance(names, str) else list(names)
         if not names:
             raise ValueError(
                 "an observation sees at least one galaxy or component; "
@@ -793,6 +782,17 @@ class ObservationGroup:
         """
         return self._members[index].label
 
+    def depth_order(self) -> tuple[str | DepthGroup, ...] | None:
+        """Return the order of the galaxies as given, if any."""
+        return self._depth_order
+
+    def seen(self) -> tuple[tuple[str, ...] | None, ...]:
+        """
+        Return the names of what each observation sees, as given (see
+        the option seen): None for everything.
+        """
+        return self._names_seen
+
     def lenses(self) -> tuple[Lens, ...]:
         """Return the lenses."""
         return self._lenses
@@ -991,6 +991,29 @@ def _check_names(
                 raise ValueError(
                     f"the {kind} and the {other} must have different names; "
                     f"repeated: {repeated}")
+
+
+def _names_seen(
+        seen: str | Sequence[str | Sequence[str] | None] | None,
+        nobservations: int
+) -> tuple[tuple[str, ...] | None, ...]:
+    """
+    Return the names of what each observation sees, of the option seen
+    (see ObservationGroup): None for everything. Raise ValueError if it
+    has not one item for each observation.
+    """
+    if seen is None:
+        return (None,) * nobservations
+    items = [seen] if isinstance(seen, str) else seen
+    if len(items) != nobservations:
+        with config_path('seen'):
+            raise ValueError(
+                f"seen has {len(items)} items for {nobservations} "
+                f"observations: give one for each observation, in "
+                f"their order (null for one that sees everything)")
+    return tuple(
+        None if names is None else iterutils.tuplify(names)
+        for names in items)
 
 
 def _labels(names: Sequence[str | None], kind: str) -> list[str]:

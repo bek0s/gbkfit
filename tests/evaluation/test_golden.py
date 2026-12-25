@@ -14,6 +14,8 @@ import pathlib
 
 import pytest
 
+import gbkfit
+
 
 GOLDEN_DIR = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
 
@@ -62,6 +64,22 @@ def test_golden(case, driver):
     problems = make_golden.compare(
         actual, golden, make_golden.tolerance(folder, name))
     assert not problems, f"{case} on {name}:\n" + '\n'.join(problems[:20])
+
+
+@pytest.mark.parametrize('case', CASES)
+def test_golden_of_dumped_setups(case, tmp_path):
+    # Each case written by its setup (see Setup.dump), and loaded again,
+    # on the host
+    folder = GOLDEN_DIR / case
+    with gbkfit.load(str(folder / 'config.yaml')) as setup:
+        setup.dump(str(tmp_path / 'config.yaml'))
+    with open(
+            make_golden.reference_file(folder, 'host'), encoding='utf-8') as f:
+        golden = json.load(f)
+    problems = make_golden.compare(
+        make_golden.golden_values(tmp_path, 'host'), golden,
+        make_golden.tolerance(folder, 'host'))
+    assert not problems, f"{case}:\n" + '\n'.join(problems[:20])
 
 
 @pytest.mark.slow

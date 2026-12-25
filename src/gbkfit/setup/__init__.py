@@ -1,7 +1,7 @@
 """
 The front door of GBKFIT: galaxies, their observations and their
 parameters set up on drivers (see Setup), in Python or from a
-configuration (see load).
+configuration (see load), and written as one (see Setup.dump).
 
 A configuration (a YAML or JSON file, or a dictionary) has the section
 'version', the version of its format (see gbkfit.config.FORMAT_VERSION;

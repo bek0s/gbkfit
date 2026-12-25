@@ -25,6 +25,7 @@ from gbkfit.outputs import Output
 from gbkfit.parallel import WorkerPool, Workers
 from gbkfit.params import ParamSpace, ParamValues
 from gbkfit.utils import iterutils
+from ._dump import dump_setup
 from ._outputs import data_outputs, evaluation_outputs
 
 
@@ -361,6 +362,45 @@ class Setup:
             setup._objective.share(self._objective)
         return setup
 
+    def dump(self, filename: str, overwrite: bool = False) -> None:
+        """
+        Write the setup as a configuration file, which load and the
+        command line read, with its data and its other arrays (e.g. the
+        image of a PSF) in files beside it, of names that start with its
+        own.
+
+        The files that its pieces were made from and that it does not
+        hold (e.g. of a user function) stay where they are: the
+        configuration has their paths.
+
+        Parameters
+        ----------
+        filename : str
+            The file: JSON if it ends in .json, or else YAML. Its
+            directory is made if it does not exist.
+        overwrite : bool, optional
+            Whether to overwrite existing files.
+
+        Raises
+        ------
+        FileExistsError
+            If the file exists, without overwrite.
+        OSError
+            If a file cannot be written (e.g. one of its data exists,
+            without overwrite).
+        TypeError
+            If a piece has no configuration (e.g. a likelihood of a
+            Python function that is not of a file).
+
+        Examples
+        --------
+        >>> setup = Setup(group, params, likelihoods, fitter)
+        >>> setup.dump('ngc2403/config.yaml')
+        >>> with gbkfit.load('ngc2403/config.yaml') as same:
+        ...     result = same.fit()
+        """
+        dump_setup(self, filename, overwrite)
+
     def group(self) -> ObservationGroup:
         """Return the group: the galaxies and their observations."""
         return self._group_plan.group()
@@ -387,6 +427,10 @@ class Setup:
     def fitter(self) -> Fitter | None:
         """Return the fitter, if given."""
         return self._fitter
+
+    def workers(self) -> Workers | None:
+        """Return the workers, if given (see pool)."""
+        return self._workers
 
     def pool(self) -> WorkerPool | None:
         """

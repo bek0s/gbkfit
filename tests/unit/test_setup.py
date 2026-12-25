@@ -1019,3 +1019,111 @@ def test_a_lens_alone_is_described_with_its_problems_at_their_paths():
     described = setup.describe_lens(lens)
     assert described.problems == ()
     assert 'main_theta_e' in described.lens.pdescs()
+
+
+def test_a_dumped_setup_loads_as_the_same(tmp_path):
+    # Every section, of several drivers: the same parameters and
+    # evaluation, and the same configuration when dumped again; its data
+    # are beside it
+    (tmp_path / 'data').mkdir()
+    datasets = [
+        noisy_image(tmp_path / 'data' / 'a.fits', 1),
+        noisy_image(tmp_path / 'data' / 'b.fits', 2)]
+    names = ['xpos', 'ypos', 'posa', 'incl', 'rpt_a', 'rpt_s']
+    properties = {
+        f'{galaxy}_{name}': PARAMS['properties'][name]
+        for galaxy in ('g', 'h') for name in names}
+    config = dict(
+        version=VERSION, root=str(tmp_path / 'data'),
+        drivers=dict(cpu1=HOST, cpu2=HOST),
+        galaxies=[GALAXY | dict(name='g'), GALAXY | dict(name='h')],
+        observations=[
+            imaged('a', driver='cpu1', oversampling=[2, 2], instrument=dict(
+                psf=dict(type='gauss', sigma=1))),
+            imaged('b', driver='cpu2')],
+        seen=[None, 'h'], depth_order=[dict(pair=['g', 'h'])],
+        cosmology=dict(type='published', name='Planck15'),
+        datasets=datasets,
+        likelihoods=dict(b=dict(type='gauss', fitted_noise=dict(
+            brightness=dict(scale=True, scale_min=0.1)))),
+        pdescs=dict(ratio=dict(type='scalar', min=0)),
+        params=dict(
+            properties=properties | dict(
+                h_separation=1, b_noise_scale_brightness=2, ratio=0.5,
+                h_rpt_a='ratio * g_rpt_a'),
+            derived=dict(total='g_rpt_a + h_rpt_a')),
+        fitter=dict(type='scipy.least_squares'),
+        workers=dict(type='threads', drivers=[HOST]),
+        bootstrap=dict(nsamples=3, scheme=dict(type='gauss')))
+    filename = str(tmp_path / 'fits' / 'dumped.yaml')
+
+    def check_same(actual, expected):
+        assert actual.evaluate().values == expected.evaluate().values
+        assert tuple(actual.evaluate().objective.merits) == pytest.approx(
+            tuple(expected.evaluate().objective.merits), rel=1e-12)
+    with gbkfit.load(config) as expected:
+        expected.dump(filename)
+        dumped = setup.read_config(filename).config
+        # Again, over its own files
+        with gbkfit.load(filename) as loaded:
+            check_same(loaded, expected)
+            loaded.dump(filename, overwrite=True)
+            check_same(loaded, expected)
+        with gbkfit.load(filename) as loaded:
+            check_same(loaded, expected)
+    assert setup.read_config(filename).config == dumped
+    assert [item['data'] for item in dumped['datasets']] == [
+        'dumped_a_brightness_d.fits', 'dumped_b_brightness_d.fits']
+    assert dumped['seen'] == [None, ['h']]
+    assert dumped['depth_order'] == [dict(pair=['g', 'h'])]
+    assert list(dumped['pdescs']) == ['ratio']
+    assert dumped['workers'] == config['workers']
+
+
+def test_a_dumped_setup_has_the_paths_of_files_elsewhere(tmp_path):
+    # Of a user likelihood: relative to the configuration, wherever the
+    # setup was made (here, also in JSON)
+    (tmp_path / 'user.py').write_text(
+        'def difference(item, data, model, error, mask, params):\n'
+        '    return 2 * (model - data)\n')
+    config = dict(
+        version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+        observations=[imaged()],
+        datasets=[noisy_image(tmp_path / 'image.fits')], params=PARAMS,
+        likelihoods=dict(
+            type='user', file='user.py', func='difference',
+            form='residuals'))
+    filename = str(tmp_path / 'fits' / 'dumped.json')
+    with gbkfit.load(config) as expected:
+        expected.dump(filename)
+        dumped = setup.read_config(filename).config
+        assert dumped['likelihoods']['file'] == '../user.py'
+        with gbkfit.load(filename) as loaded:
+            assert loaded.evaluate().objective.merits.chi2 \
+                == pytest.approx(
+                    expected.evaluate().objective.merits.chi2, rel=1e-12)
+
+
+def test_a_setup_that_cannot_be_dumped_writes_nothing(tmp_path):
+    # Over a file that exists, or of a Python function, which has no
+    # configuration
+    from gbkfit.objective import Likelihoods, LikelihoodUser
+    with gbkfit.load(dict(
+            version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+            observations=[imaged()],
+            datasets=[noisy_image(tmp_path / 'image.fits')],
+            params=PARAMS)) as loaded:
+        existing = tmp_path / 'existing.yaml'
+        existing.write_text('mine')
+        with pytest.raises(FileExistsError, match="existing.yaml"):
+            loaded.dump(str(existing))
+        likelihoods = Likelihoods(
+            loaded.group(), loaded.likelihoods().datasets(),
+            LikelihoodUser(lambda data, model, params: {}, 'residuals'))
+        with gbkfit.Setup(
+                loaded.group(), loaded.params(), likelihoods) as built:
+            with pytest.raises(TypeError, match="Python function"):
+                built.dump(str(tmp_path / 'fits' / 'dumped.yaml'))
+    assert existing.read_text() == 'mine'
+    assert {path.name for path in tmp_path.iterdir()} == {
+        'image.fits', 'existing.yaml'}
