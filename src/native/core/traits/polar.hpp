@@ -20,131 +20,46 @@ p_trait_uniform(T& out, const T* params)
     out = params[0];
 }
 
-template<typename T> constexpr void
-p_trait_exponential(T& out, T r, const T* params)
+// The profile of a distribution (see distributions.hpp) at the radius r:
+// its amplitude at 0, then its parameters
+template<typename Distribution, typename T> constexpr void
+p_trait_profile(T& out, T r, const T* params)
 {
-    T a = params[0];
-    T s = params[1];
-    out = exponential_1d_fun<T>(r, a, 0, s);
+    const T a = params[0];
+    out = distribution_of<Distribution>([&](int i) {
+        return params[1 + i];
+    }).profile(r, a);
 }
 
-template<typename T> constexpr void
-p_trait_gauss(T& out, T r, const T* params)
-{
-    T a = params[0];
-    T s = params[1];
-    out = gauss_1d_fun<T>(r, a, 0, s);
-}
-
-template<typename T> constexpr void
-p_trait_ggauss(T& out, T r, const T* params)
-{
-    T a = params[0];
-    T s = params[1];
-    T b = params[2];
-    out = ggauss_1d_fun<T>(r, a, 0, s, b);
-}
-
-template<typename T> constexpr void
-p_trait_lorentz(T& out, T r, const T* params)
-{
-    T a = params[0];
-    T s = params[1];
-    out = lorentz_1d_fun<T>(r, a, 0, s);
-}
-
-template<typename T> constexpr void
-p_trait_moffat(T& out, T r, const T* params)
-{
-    T a = params[0];
-    T s = params[1];
-    T b = params[2];
-    out = moffat_1d_fun<T>(r, a, 0, s, b);
-}
-
-template<typename T> constexpr void
-p_trait_sech2(T& out, T r, const T* params)
-{
-    T a = params[0];
-    T s = params[1];
-    out = sech2_1d_fun<T>(r, a, 0, s);
-}
-
-template<auto FUN, typename T> constexpr void
-p_trait_mixture_1p(T& out, T r, T theta, const T* consts, const T* params)
+// The sum of blobs, each the profile of a distribution over the elliptical
+// distance from its centre
+template<typename Distribution, typename T> constexpr void
+p_trait_mixture(T& out, T r, T theta, const T* consts, const T* params)
 {
     T res = 0;
-    int nblobs = std::rint(consts[0]);
-    for(int i = 0; i < nblobs; ++i)
+    const int nblobs = std::rint(consts[0]);
+    const int nshape = Distribution::NPARAMS;
+    for (int i = 0; i < nblobs; ++i)
     {
-        T blob_r = params[         i];  // polar coord (radius)
-        T blob_t = params[1*nblobs+i];  // polar coord (angle)
-        T blob_a = params[2*nblobs+i];  // amplitude
-        T blob_s = params[3*nblobs+i];  // scale
-        T blob_q = params[4*nblobs+i];  // axis ratio
-        T blob_p = params[5*nblobs+i];  // blob roll (relative to blob_t)
+        const auto param = [&](int k) { return params[k * nblobs + i]; };
+        const T blob_r = param(0);  // polar coord (radius)
+        T blob_t = param(1);  // polar coord (angle)
+        const T blob_a = param(2);  // amplitude
+        // The scale, and the shape if any
+        const auto profile = distribution_of<Distribution>([&](int k) {
+            return param(3 + k);
+        });
+        const T blob_q = param(3 + nshape);  // axis ratio
+        T blob_p = param(4 + nshape);  // blob roll (relative to blob_t)
         blob_t *= DEG_TO_RAD<T>;
         blob_p *= DEG_TO_RAD<T>;
         T xn = r * std::cos(theta) - blob_r * std::cos(blob_t);
         T yn = r * std::sin(theta) - blob_r * std::sin(blob_t);
         transform_lh_rotate_z(xn, yn, xn, yn, blob_t + blob_p);
-        T rn = std::sqrt(xn * xn + (yn * yn) / (blob_q * blob_q));
-        res += FUN(rn, blob_a, 0, blob_s);
+        const T rn = std::sqrt(xn * xn + (yn * yn) / (blob_q * blob_q));
+        res += profile.profile(rn, blob_a);
     }
     out = res;
-}
-
-template<auto FUN, typename T> constexpr void
-p_trait_mixture_2p(T& out, T r, T theta, const T* consts, const T* params)
-{
-    T res = 0;
-    int nblobs = std::rint(consts[0]);
-    for(int i = 0; i < nblobs; ++i)
-    {
-        T blob_r = params[         i];  // polar coord (radius)
-        T blob_t = params[1*nblobs+i];  // polar coord (angle)
-        T blob_a = params[2*nblobs+i];  // amplitude
-        T blob_s = params[3*nblobs+i];  // scale
-        T blob_b = params[4*nblobs+i];  // shape
-        T blob_q = params[5*nblobs+i];  // axis ratio
-        T blob_p = params[6*nblobs+i];  // blob roll (relative to blob_t)
-        blob_t *= DEG_TO_RAD<T>;
-        blob_p *= DEG_TO_RAD<T>;
-        T xn = r * std::cos(theta) - blob_r * std::cos(blob_t);
-        T yn = r * std::sin(theta) - blob_r * std::sin(blob_t);
-        transform_lh_rotate_z(xn, yn, xn, yn, blob_t + blob_p);
-        T rn = std::sqrt(xn * xn + (yn * yn) / (blob_q * blob_q));
-        res += FUN(rn, blob_a, 0, blob_s, blob_b);
-    }
-    out = res;
-}
-
-template<typename T> constexpr void
-p_trait_mixture_exponential(
-        T& out, T r, T theta, const T* consts, const T* params)
-{
-    p_trait_mixture_1p<exponential_1d_fun<T>>(out, r, theta, consts, params);
-}
-
-template<typename T> constexpr void
-p_trait_mixture_gauss(
-        T& out, T r, T theta, const T* consts, const T* params)
-{
-    p_trait_mixture_1p<gauss_1d_fun<T>>(out, r, theta, consts, params);
-}
-
-template<typename T> constexpr void
-p_trait_mixture_ggauss(
-        T& out, T r, T theta, const T* consts, const T* params)
-{
-    p_trait_mixture_2p<ggauss_1d_fun<T>>(out, r, theta, consts, params);
-}
-
-template<typename T> constexpr void
-p_trait_mixture_moffat(
-        T& out, T r, T theta, const T* consts, const T* params)
-{
-    p_trait_mixture_2p<moffat_1d_fun<T>>(out, r, theta, consts, params);
 }
 
 template <typename T> constexpr void
@@ -164,7 +79,8 @@ p_trait_nw_harmonic(
 {
     int k = std::rint(consts[0]);
     T a =     nodewise(r, rnidx, rnodes, params,       0, 1);
-    T p = k ? nodewise(r, rnidx, rnodes, params, nrnodes, 1) * DEG_TO_RAD<T> :0;
+    T p = k ? nodewise(r, rnidx, rnodes, params, nrnodes, 1) * DEG_TO_RAD<T>
+            : 0;
     out = a * std::cos(k * (theta - p));
 }
 
@@ -202,43 +118,43 @@ p_trait_shape(
                 out, params);
         break;
     case PT_UID_EXP:
-        p_trait_exponential(
+        p_trait_profile<Exponential<T>>(
                 out, r, params);
         break;
     case PT_UID_GAUSS:
-        p_trait_gauss(
+        p_trait_profile<Gaussian<T>>(
                 out, r, params);
         break;
     case PT_UID_GGAUSS:
-        p_trait_ggauss(
+        p_trait_profile<GeneralisedGaussian<T>>(
                 out, r, params);
         break;
     case PT_UID_LORENTZ:
-        p_trait_lorentz(
+        p_trait_profile<Lorentzian<T>>(
                 out, r, params);
         break;
     case PT_UID_MOFFAT:
-        p_trait_moffat(
+        p_trait_profile<Moffat<T>>(
                 out, r, params);
         break;
     case PT_UID_SECH2:
-        p_trait_sech2(
+        p_trait_profile<Sech2<T>>(
                 out, r, params);
         break;
     case PT_UID_MIXTURE_EXP:
-        p_trait_mixture_exponential(
+        p_trait_mixture<Exponential<T>>(
                 out, r, theta, consts, params);
         break;
     case PT_UID_MIXTURE_GAUSS:
-        p_trait_mixture_gauss(
+        p_trait_mixture<Gaussian<T>>(
                 out, r, theta, consts, params);
         break;
     case PT_UID_MIXTURE_GGAUSS:
-        p_trait_mixture_ggauss(
+        p_trait_mixture<GeneralisedGaussian<T>>(
                 out, r, theta, consts, params);
         break;
     case PT_UID_MIXTURE_MOFFAT:
-        p_trait_mixture_moffat(
+        p_trait_mixture<Moffat<T>>(
                 out, r, theta, consts, params);
         break;
     case PT_UID_NW_UNIFORM:

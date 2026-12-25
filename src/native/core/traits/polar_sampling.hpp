@@ -49,23 +49,12 @@ rp_trait_sample_polar_coords_ring(
     auto density = [&](T r) { return r * weight(r); };
     const T inner = gauss_legendre_8(rmin, rmid, density);
     const T outer = gauss_legendre_8(rmid, rmax, density);
-    // (in this order on every driver)
+    // In this order on every driver
     const T target = rng() * (inner + outer);
     out_t = 2 * PI<T> * rng();
     out_r = target < inner
             ? invert_integral(rmin, rmid, inner, target, density)
             : invert_integral(rmid, rmax, outer, target - inner, density);
-}
-
-// A point of the ring of the node rnidx of a radial profile (|profile(r)|)
-template<typename T, typename Profile> constexpr void
-rp_trait_profile_rnd(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        const Profile& profile)
-{
-    rp_trait_sample_polar_coords_ring(
-            out_r, out_t, rng, rnidx, rnodes,
-            [&](T r) { return std::abs(profile(r)); });
 }
 
 template<typename T> constexpr void
@@ -77,170 +66,59 @@ rp_trait_uniform_rnd(
     rp_trait_sample_polar_coords(out_r, out_t, rng, rmin, rmax);
 }
 
-template<typename T> constexpr void
-rp_trait_exponential_rnd(
+// A point of the ring of the node rnidx of the profile of a distribution
+// (see p_trait_profile), of the density of its absolute value
+template<typename Distribution, typename T> constexpr void
+rp_trait_profile_rnd(
         T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
         const T* params)
 {
-    rp_trait_profile_rnd(out_r, out_t, rng, rnidx, rnodes, [&](T r) {
+    rp_trait_sample_polar_coords_ring(
+            out_r, out_t, rng, rnidx, rnodes, [&](T r) {
         T out = 0;
-        p_trait_exponential(out, r, params);
-        return out;
+        p_trait_profile<Distribution>(out, r, params);
+        return std::abs(out);
     });
 }
 
-template<typename T> constexpr void
-rp_trait_gauss_rnd(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        const T* params)
-{
-    rp_trait_profile_rnd(out_r, out_t, rng, rnidx, rnodes, [&](T r) {
-        T out = 0;
-        p_trait_gauss(out, r, params);
-        return out;
-    });
-}
-
-template<typename T> constexpr void
-rp_trait_ggauss_rnd(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        const T* params)
-{
-    rp_trait_profile_rnd(out_r, out_t, rng, rnidx, rnodes, [&](T r) {
-        T out = 0;
-        p_trait_ggauss(out, r, params);
-        return out;
-    });
-}
-
-template<typename T> constexpr void
-rp_trait_lorentz_rnd(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        const T* params)
-{
-    rp_trait_profile_rnd(out_r, out_t, rng, rnidx, rnodes, [&](T r) {
-        T out = 0;
-        p_trait_lorentz(out, r, params);
-        return out;
-    });
-}
-
-template<typename T> constexpr void
-rp_trait_moffat_rnd(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        const T* params)
-{
-    rp_trait_profile_rnd(out_r, out_t, rng, rnidx, rnodes, [&](T r) {
-        T out = 0;
-        p_trait_moffat(out, r, params);
-        return out;
-    });
-}
-
-template<typename T> constexpr void
-rp_trait_sech2_rnd(
-        T& out_r, T& out_t, RNG<T>& rng, int rnidx, const T* rnodes,
-        const T* params)
-{
-    rp_trait_profile_rnd(out_r, out_t, rng, rnidx, rnodes, [&](T r) {
-        T out = 0;
-        p_trait_sech2(out, r, params);
-        return out;
-    });
-}
-
-// The integral over the plane of the radial profile f of a round blob of
-// amplitude 1, size s and shape b, and a random radius of a point of the
-// blob (of density f(rho) rho): exponential exp(-rho / s), Gaussian
-// exp(-rho^2 / (2 s^2)), generalised Gaussian exp(-(rho / s)^b) and Moffat
-// (1 + (rho / s)^2)^(-b) (for b > 1)
-template<typename T> constexpr T
-mixture_blob_norm_exponential(T s, T b)
-{
-    (void)b;
-    return 2 * PI<T> * s * s;
-}
-
-template<typename T> constexpr T
-mixture_blob_radius_exponential(RNG<T>& rng, T s, T b)
-{
-    (void)b;
-    return -s * std::log(rng() * rng());
-}
-
-template<typename T> constexpr T
-mixture_blob_norm_gauss(T s, T b)
-{
-    (void)b;
-    return 2 * PI<T> * s * s;
-}
-
-template<typename T> constexpr T
-mixture_blob_radius_gauss(RNG<T>& rng, T s, T b)
-{
-    (void)b;
-    return s * std::sqrt(-2 * std::log(rng()));
-}
-
-template<typename T> constexpr T
-mixture_blob_norm_ggauss(T s, T b)
-{
-    return 2 * PI<T> * s * s * std::tgamma(2 / b) / b;
-}
-
-template<typename T> constexpr T
-mixture_blob_radius_ggauss(RNG<T>& rng, T s, T b)
-{
-    return s * std::pow(gamma_rnd(rng, 2 / b), 1 / b);
-}
-
-template<typename T> constexpr T
-mixture_blob_norm_moffat(T s, T b)
-{
-    return PI<T> * s * s / (b - 1);
-}
-
-template<typename T> constexpr T
-mixture_blob_radius_moffat(RNG<T>& rng, T s, T b)
-{
-    return s * std::sqrt(std::pow(rng(), 1 / (1 - b)) - 1);
-}
-
-// A random point of a mixture of nblobs blobs (see p_trait_mixture_1p and
-// p_trait_mixture_2p, of NP parameters each): a blob, drawn by its flux
-// (|amplitude| times its integral times its axis ratio), a point of it,
-// and the sign of its amplitude
-template<auto Norm, auto Radius, int NP, typename T> constexpr void
+// A random point of a mixture of nblobs blobs (see p_trait_mixture): a
+// blob, drawn by its flux (|amplitude| times its integral times its axis
+// ratio), a point of it, and the sign of its amplitude
+template<typename Distribution, typename T> constexpr void
 rp_trait_mixture_rnd(
         T& out_s, T& out_r, T& out_t, RNG<T>& rng,
         const T* consts, const T* params)
 {
     const int nblobs = std::rint(consts[0]);
-    // The parameters of the blobs: r, t, a, s, (b,) q, p
+    // The parameters of the blobs: r, t, a, those of the profile, q, p
     const T* blob_r = params;
     const T* blob_t = params + nblobs;
     const T* blob_a = params + 2 * nblobs;
-    const T* blob_s = params + 3 * nblobs;
-    const T* blob_b = NP == 7 ? params + 4 * nblobs : nullptr;
-    const T* blob_q = params + (NP - 2) * nblobs;
-    const T* blob_p = params + (NP - 1) * nblobs;
+    const T* blob_q = params + (3 + Distribution::NPARAMS) * nblobs;
+    const T* blob_p = params + (4 + Distribution::NPARAMS) * nblobs;
+    const auto profile = [&](int i) {
+        return distribution_of<Distribution>([&](int k) {
+            return params[(3 + k) * nblobs + i];
+        });
+    };
+    const auto flux = [&](int i) {
+        return std::abs(blob_a[i] * blob_q[i]) * profile(i).plane_integral();
+    };
     T total = 0;
     for (int i = 0; i < nblobs; ++i)
-        total += std::abs(blob_a[i] * blob_q[i])
-                * Norm(blob_s[i], blob_b ? blob_b[i] : T{0});
+        total += flux(i);
     // Draw a blob by its flux
     const T u = rng() * total;
     int i = 0;
     T sum = 0;
     for (; i < nblobs - 1; ++i)
     {
-        sum += std::abs(blob_a[i] * blob_q[i])
-                * Norm(blob_s[i], blob_b ? blob_b[i] : T{0});
+        sum += flux(i);
         if (u < sum)
             break;
     }
     // A point of the blob, in its frame (elongated along its x axis)
-    const T rho = Radius(rng, blob_s[i], blob_b ? blob_b[i] : T{0});
+    const T rho = profile(i).plane_radius(rng);
     const T psi = 2 * PI<T> * rng();
     const T xb = rho * std::cos(psi);
     const T yb = blob_q[i] * rho * std::sin(psi);
@@ -255,46 +133,6 @@ rp_trait_mixture_rnd(
     out_r = std::sqrt(x * x + y * y);
     out_t = std::atan2(y, x);
     out_s = blob_a[i] < 0 ? -1 : 1;
-}
-
-template<typename T> constexpr void
-rp_trait_mixture_exponential_rnd(
-        T& out_s, T& out_r, T& out_t, RNG<T>& rng,
-        const T* consts, const T* params)
-{
-    rp_trait_mixture_rnd<
-            mixture_blob_norm_exponential<T>, mixture_blob_radius_exponential<T>,
-            6>(out_s, out_r, out_t, rng, consts, params);
-}
-
-template<typename T> constexpr void
-rp_trait_mixture_gauss_rnd(
-        T& out_s, T& out_r, T& out_t, RNG<T>& rng,
-        const T* consts, const T* params)
-{
-    rp_trait_mixture_rnd<
-            mixture_blob_norm_gauss<T>, mixture_blob_radius_gauss<T>,
-            6>(out_s, out_r, out_t, rng, consts, params);
-}
-
-template<typename T> constexpr void
-rp_trait_mixture_ggauss_rnd(
-        T& out_s, T& out_r, T& out_t, RNG<T>& rng,
-        const T* consts, const T* params)
-{
-    rp_trait_mixture_rnd<
-            mixture_blob_norm_ggauss<T>, mixture_blob_radius_ggauss<T>,
-            7>(out_s, out_r, out_t, rng, consts, params);
-}
-
-template<typename T> constexpr void
-rp_trait_mixture_moffat_rnd(
-        T& out_s, T& out_r, T& out_t, RNG<T>& rng,
-        const T* consts, const T* params)
-{
-    rp_trait_mixture_rnd<
-            mixture_blob_norm_moffat<T>, mixture_blob_radius_moffat<T>,
-            7>(out_s, out_r, out_t, rng, consts, params);
 }
 
 // A point of the ring of the node rnidx of the node-wise amplitude a
@@ -593,52 +431,52 @@ rp_trait_rnd(
                 rng, rnodes, nrnodes);
         break;
     case PT_UID_EXP:
-        rp_trait_exponential_rnd(
+        rp_trait_profile_rnd<Exponential<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
     case PT_UID_GAUSS:
-        rp_trait_gauss_rnd(
+        rp_trait_profile_rnd<Gaussian<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
     case PT_UID_GGAUSS:
-        rp_trait_ggauss_rnd(
+        rp_trait_profile_rnd<GeneralisedGaussian<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
     case PT_UID_LORENTZ:
-        rp_trait_lorentz_rnd(
+        rp_trait_profile_rnd<Lorentzian<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
     case PT_UID_MOFFAT:
-        rp_trait_moffat_rnd(
+        rp_trait_profile_rnd<Moffat<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
     case PT_UID_SECH2:
-        rp_trait_sech2_rnd(
+        rp_trait_profile_rnd<Sech2<T>>(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
     case PT_UID_MIXTURE_EXP:
-        rp_trait_mixture_exponential_rnd(
+        rp_trait_mixture_rnd<Exponential<T>>(
                 out_s, out_r, out_t,
                 rng, consts, params);
         break;
     case PT_UID_MIXTURE_GAUSS:
-        rp_trait_mixture_gauss_rnd(
+        rp_trait_mixture_rnd<Gaussian<T>>(
                 out_s, out_r, out_t,
                 rng, consts, params);
         break;
     case PT_UID_MIXTURE_GGAUSS:
-        rp_trait_mixture_ggauss_rnd(
+        rp_trait_mixture_rnd<GeneralisedGaussian<T>>(
                 out_s, out_r, out_t,
                 rng, consts, params);
         break;
     case PT_UID_MIXTURE_MOFFAT:
-        rp_trait_mixture_moffat_rnd(
+        rp_trait_mixture_rnd<Moffat<T>>(
                 out_s, out_r, out_t,
                 rng, consts, params);
         break;

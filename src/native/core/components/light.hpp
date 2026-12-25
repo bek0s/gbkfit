@@ -52,7 +52,7 @@ gmodel_line_range(
 // mean of the line over each channel (the cube holds flux per unit
 // velocity), which conserves the flux of lines of any width, including
 // 0. The channels share their edges, so each channel needs one tail of
-// the line (see gauss_1d_mass: precise far in its wings too). A line of
+// the line (see gauss_mass: precise far in its wings too). A line of
 // a centre or dispersion that is not a number is NaN in every channel.
 template<typename T>
 struct LineChannels
@@ -67,7 +67,7 @@ struct LineChannels
           nan(std::isnan(centre) || std::isnan(sigma))
     {
         if (!nan) {
-            edge_lo = gauss_1d_tail_at(
+            edge_lo = gauss_tail_at(
                     spec_zero + (cmin - T{0.5}) * spec_step, centre, sigma);
         }
     }
@@ -78,9 +78,9 @@ struct LineChannels
     {
         if (nan)
             return T(NAN);
-        const auto edge_hi = gauss_1d_tail_at(
+        const auto edge_hi = gauss_tail_at(
                 spec_zero + (c++ + T{0.5}) * spec_step, centre, sigma);
-        const T value = flux * gauss_1d_mass(edge_lo, edge_hi) / spec_step;
+        const T value = flux * gauss_mass(edge_lo, edge_hi) / spec_step;
         edge_lo = edge_hi;
         return value;
     }

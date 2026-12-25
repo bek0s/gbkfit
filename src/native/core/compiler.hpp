@@ -22,3 +22,15 @@
 #else
 #define GBKFIT_INLINE inline
 #endif
+
+// Out of line on the host: a function of many cases that the loops call,
+// whose registers would otherwise slow all of them (the choice of a height
+// profile, see rh_trait_window: 5% for a thick disk, 10% for a cone). A GPU
+// inlines it, where a call costs more.
+#if defined(__CUDACC__)
+#define GBKFIT_HOST_NOINLINE
+#elif defined(_MSC_VER)
+#define GBKFIT_HOST_NOINLINE __declspec(noinline)
+#else
+#define GBKFIT_HOST_NOINLINE __attribute__((noinline))
+#endif
