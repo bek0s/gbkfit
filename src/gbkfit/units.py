@@ -25,6 +25,8 @@ from typing import TypeAlias
 
 import astropy.units
 import numpy as np
+import numpy.typing as npt
+from astropy.utils.masked import Masked
 
 
 __all__ = [
@@ -34,7 +36,8 @@ __all__ = [
     'format_unit',
     'parse_quantity',
     'parse_unit',
-    'spatial_unit'
+    'spatial_unit',
+    'values_and_unit'
 ]
 
 
@@ -281,6 +284,33 @@ def check_radii(radii: object) -> astropy.units.Quantity:
         raise ValueError(
             f"the radii must be finite and at least 0; they are {radii}")
     return radii
+
+
+def values_and_unit(
+        array: npt.ArrayLike
+) -> tuple[np.ndarray, AnyUnit | None]:
+    """
+    Return the values of an array and its unit, which numpy drops.
+
+    Parameters
+    ----------
+    array : array_like
+        The array: it can be masked, as numpy or as astropy mask arrays,
+        and have a unit, as a Quantity or a column of a table.
+
+    Returns
+    -------
+    tuple of (ndarray, AnyUnit or None)
+        The values, NaN where they are masked, and their unit, if any.
+    """
+    unit = getattr(array, 'unit', None)
+    if isinstance(array, np.ma.MaskedArray):
+        values, mask = array.data, np.ma.getmaskarray(array)
+    elif isinstance(array, Masked):
+        values, mask = array.unmasked, array.mask
+    else:
+        return np.asarray(array), unit
+    return np.where(mask, np.nan, np.asarray(values)), unit
 
 
 def spatial_unit(unit: AnyUnit) -> astropy.units.UnitBase:

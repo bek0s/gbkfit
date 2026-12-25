@@ -4,6 +4,7 @@ correlation on the sky and along the spectral axis, and its
 configuration.
 """
 
+import astropy.units as u
 import numpy as np
 import pytest
 
@@ -70,6 +71,13 @@ def test_student_t_noise_of_an_error_map(tmp_path):
     np.testing.assert_array_equal(
         loaded.sigma(GRID, SIGNAL), np.broadcast_to(error, SIGNAL.shape))
     assert NoiseStudentT(5, rms=2).rms() == 2
+
+
+def test_an_error_map_can_be_masked_and_has_no_unit():
+    error = np.ma.array([1.0, 2.0], mask=[True, False])
+    np.testing.assert_array_equal(NoiseGauss(error=error).error(), [np.nan, 2])
+    with pytest.raises(ValueError, match="without a unit; they are in 'mJy'"):
+        NoiseGauss(error=[1.0, 2.0] * u.mJy)
 
 
 def test_poisson_noise_counts_the_signal():

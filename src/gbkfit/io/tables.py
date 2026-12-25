@@ -13,7 +13,6 @@ from astropy.io.registry import IORegistryError
 from astropy.table import Table
 from astropy.table.meta import YamlParseError, get_header_from_yaml
 from astropy.utils.data import get_readable_fileobj
-from astropy.utils.masked import Masked
 
 import gbkfit.units
 from gbkfit.config import DataFile, InputError, split_data_file
@@ -155,22 +154,12 @@ def read_column(table: Table, name: str, unit: str | None) -> u.Quantity:
     column = table[name]
     if np.iscomplexobj(column):
         raise InputError(f"the column {name!r} is of complex numbers")
-    # The values (NaN where masked) and the unit of the column. In a
-    # QTable, a column with a unit is a Quantity, masked the astropy
-    # way; in a Table, a column holds plain values, masked the numpy
-    # way, and its unit apart.
-    if isinstance(column, u.Quantity):
-        if isinstance(column, Masked):
-            column = column.filled(np.nan)
-        values, column_unit = column.value.astype(float), column.unit
-    else:
-        try:
-            values = np.ma.filled(
-                np.ma.asarray(column, dtype=float), np.nan)
-        except (TypeError, ValueError):
-            raise InputError(
-                f"the column {name!r} is not of numbers") from None
-        column_unit = column.unit
+    values, column_unit = gbkfit.units.values_and_unit(column)
+    try:
+        values = values.astype(float)
+    except (TypeError, ValueError):
+        raise InputError(
+            f"the column {name!r} is not of numbers") from None
     if unit is None:
         return values * (column_unit or u.dimensionless_unscaled)
     given = gbkfit.units.parse_unit(unit)

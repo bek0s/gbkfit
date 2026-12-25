@@ -6,6 +6,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 from astropy.io import fits
+from astropy.utils.masked import Masked
 
 from gbkfit.config import ConfigError
 from gbkfit.dataset import *
@@ -362,6 +363,36 @@ def test_data_take_any_error_of_the_values_left_out():
     data = Data(values, mask, error)
     np.testing.assert_array_equal(data.mask(), [[0, 0, 0], [1, 1, 1]])
     assert np.isnan(data.error()[0]).all()
+
+
+@pytest.mark.parametrize('masked', [np.ma.array, Masked])
+def test_data_leave_out_the_values_of_masked_arrays(masked):
+    values = np.array([1, 2, 3, 4], np.float32)
+    data = Data(
+        masked(values, mask=[True, False, False, False]),
+        error=masked(values, mask=[False, False, True, False]))
+    np.testing.assert_array_equal(data.mask(), [0, 1, 0, 1])
+    np.testing.assert_array_equal(data.data(), [np.nan, 2, np.nan, 4])
+    assert data.dtype() == np.float32
+    # Masked integers too, which hold no NaN
+    counts = Data(masked(np.arange(3), mask=[False, True, False]))
+    np.testing.assert_array_equal(counts.data(), [0, np.nan, 2])
+
+
+def test_data_of_arrays_with_a_unit():
+    values = np.array([1.0, 2.0])
+    data = Data(values * u.Jy, error=values * u.mJy)
+    assert data.unit() == u.Jy
+    np.testing.assert_allclose(data.error(), values * 1e-3)
+    data = Data(values * u.Jy, error=values, unit='mJy')
+    assert data.unit() == u.mJy
+    np.testing.assert_allclose(data.data(), values * 1e3)
+    np.testing.assert_array_equal(data.error(), values)
+    for kwargs, message in (
+            (dict(data=values * u.Jy, unit='K'), "cannot be converted to 'K'"),
+            (dict(data=values, error=values * u.Jy), "the data have no unit")):
+        with pytest.raises(ValueError, match=message):
+            Data(**kwargs)
 
 
 def test_data_keep_their_precision(tmp_path):

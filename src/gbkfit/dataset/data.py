@@ -198,9 +198,9 @@ class Data:
 
     Where the values were measured (e.g. on the pixels of a grid) is
     described by their dataset, as where the instrument looked
-    (see DatasetGrid). The values that are masked (mask 0), not finite,
-    or have an error that is not finite or is 0 (e.g. blank pixels of an
-    error map) are NaN, with mask 0.
+    (see DatasetGrid). The values that are masked (mask 0, or by a
+    masked array), not finite, or have an error that is not finite or is
+    0 (e.g. blank pixels of an error map) are NaN, with mask 0.
 
     The noise of values on the sky can be correlated (e.g. by the beam
     of a radio image, or by the resampling of the spaxels of an IFU
@@ -250,7 +250,9 @@ class Data:
         (e.g. -1) where the values are masked or not finite.
     unit : str or astropy.units.UnitBase, optional
         The unit of the values and the errors
-        (see gbkfit.units.parse_unit).
+        (see gbkfit.units.parse_unit); by default, that of the values,
+        if they have one (e.g. a Quantity). Arrays with a unit are
+        converted to it.
     beam : Beam or Mapping, optional
         Their beam, for units per beam (e.g. Jy/beam): a Beam, or its
         options bmaj, bmin and bpa.
@@ -282,11 +284,15 @@ class Data:
             spatial_correlation: PSF | None = None,
             spectral_correlation: LSF | None = None
     ):
-        arrays = _Arrays.checked(data, mask, error)
+        if unit is None:
+            unit = getattr(data, 'unit', None)
         self._set_facts(
-            arrays.data.shape, error is not None, unit, beam,
+            np.shape(data), error is not None, unit, beam,
             spatial_correlation, spectral_correlation)
-        self._arrays: _Arrays | None = arrays
+        data = _in_unit(data, self._unit, 'data')
+        if error is not None:
+            error = _in_unit(error, self._unit, 'errors')
+        self._arrays: _Arrays | None = _Arrays.checked(data, mask, error)
         self._read: Callable[[], Any] | None = None
 
     @classmethod
@@ -777,6 +783,32 @@ def dump_items(
     return {
         key: _dump_item(item, f'{prefix}{key}_', write, dump_path, overwrite)
         for key, item in items.items()}
+
+
+def _in_unit(
+        array: np.ndarray, unit: gbkfit.units.AnyUnit | None, kind: str
+) -> np.ndarray:
+    """
+    Return the values of an array of a data item (kind: 'data' or
+    'errors') in the unit of the item: converted, if the array has a
+    unit, and NaN where it is masked. Raise ValueError if they cannot be
+    converted.
+    """
+    values, own = gbkfit.units.values_and_unit(array)
+    if own is None:
+        return values
+    name = gbkfit.units.format_unit(own) or 'dimensionless'
+    if unit is None:
+        raise ValueError(
+            f"the {kind} are in {name!r}, but the data have no unit: give "
+            f"the data their unit")
+    try:
+        return own.to(unit, values)
+    except astropy.units.UnitConversionError:
+        target = gbkfit.units.format_unit(unit) or 'dimensionless'
+        raise ValueError(
+            f"the {kind} are in {name!r}, which cannot be converted to "
+            f"{target!r}") from None
 
 
 def _as_float(x: np.ndarray, dtype: np.dtype | None = None) -> np.ndarray:

@@ -12,6 +12,7 @@ import numpy.typing as npt
 import scipy.fft
 from annotated_types import Ge, Gt
 
+import gbkfit.units
 from gbkfit.config import (
     Choices, DataFile, TypedParser, TypedSerializable, check_options,
     dumped_file, errors_at, split_data_file)
@@ -164,14 +165,14 @@ class NoiseOfDispersion(Noise):
     error : array_like, optional
         The dispersion of each value: an array that broadcasts to the
         shape of the data (e.g. one value per pixel, ny by nx, for all
-        the channels of a cube); values whose error is not finite are
-        missing (NaN).
+        the channels of a cube); values whose error is masked or not
+        finite are missing (NaN).
 
     Raises
     ------
     ValueError
         If not exactly one of rms and error is given, or the error map
-        has negative values.
+        has negative values or a unit.
     """
 
     config_titles = dict(rms='RMS', error='Error map')
@@ -184,7 +185,13 @@ class NoiseOfDispersion(Noise):
         if (rms is None) == (error is None):
             raise ValueError("give one of rms and error")
         if error is not None:
-            error = np.asarray(error, dtype=float)
+            error, unit = gbkfit.units.values_and_unit(error)
+            if unit is not None:
+                raise ValueError(
+                    f"the error map is in the unit of the model: give its "
+                    f"values without a unit; they are in "
+                    f"{gbkfit.units.format_unit(unit)!r}")
+            error = error.astype(float)
             if np.any(error < 0):
                 raise ValueError("the error map has negative values")
         self._rms = rms
