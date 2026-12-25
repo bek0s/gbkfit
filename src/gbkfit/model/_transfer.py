@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import astropy.units
 import numpy as np
 
-import gbkfit.units
 from gbkfit.driver import DeviceArray
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ._component_plans import ComponentPlans
@@ -319,28 +318,19 @@ class TransferPlan:
         values = [
             plans.params(galaxy_params)
             for plans, galaxy_params in zip(self._plans, params)]
-        extras = None
-        if out_extra is not None:
-            extras = [{} for _ in self._plans]
+        with_extras = out_extra is not None
+        # The extra outputs of each component, by galaxy: here those of
+        # the layers, and slab by slab those of the volumes and the
+        # absorbers
+        extras = [{} for _ in self._plans] if with_extras else None
+        extras_by_slab = []
+        if with_extras:
             for plans, galaxy_values, galaxy_states in zip(
                     self._plans, values, states):
                 plans.warn_truncation(galaxy_values, galaxy_states)
-        # Those of the volumes and the absorbers of each slab, by
-        # galaxy
-        slab_extras = []
 
-        # The lines of the emitters, and the fields of the layers
-        lines_h, lines_d = self._lines
-        for key in self._keys:
-            m, i = key
-            lines_h[self._rows[key]] = self._plan(key).line_values(
-                values[m][i])
-            if self._layouts[key].layer:
-                self._evaluate_fields(
-                    values, states, key, grids[m], point, extras)
-        driver.mem_copy_h2d(lines_h, lines_d)
-        for key, ratios in self._ratios_h.items():
-            driver.mem_copy_h2d(ratios, self._ratios[key])
+        self._write_lines(values)
+        self._write_fields(values, states, grids, point, extras, layers=True)
 
         image = outputs.get('image') is not None
         out = outputs['image'] if image else outputs['scube']
@@ -351,83 +341,44 @@ class TransferPlan:
         unabsorbed = None
         tau_front = None
         resolution = None
-        grid = grids[0]
-        if out_extra is not None:
+        if with_extras:
             unabsorbed = driver.mem_alloc_d(out.shape, self._dtype)
             driver.mem_fill(unabsorbed, 0)
             if self.has_line_opacity():
                 tau_front = driver.mem_copy_d2h(tau)
                 resolution = _ResolutionTracker(
-                    grid['spec_step'] / subchannels,
-                    grid['spat_size'][1::-1])
+                    grids[0]['spec_step'] / subchannels,
+                    grids[0]['spat_size'][1::-1])
+
         for z0, size in self._slabs:
-            slab_grids = [_slab_grid(g, z0, size) for g in grids]
-            extra = None if extras is None else [{} for _ in self._plans]
-            odata = None
-            if self._odata is not None:
-                odata = _view(
-                    self._odata,
-                    (self._ncubes,) + slab_grids[0]['spat_size'][::-1])
-                driver.mem_fill(odata, 0)
-                for m, plans in enumerate(self._plans):
-                    plans.evaluate_opacity(
-                        values[m], states[m], slab_grids[m], point, odata,
-                        None if extra is None else extra[m])
-            for key in self._keys:
-                m = key[0]
-                if not self._layouts[key].layer:
-                    self._evaluate_fields(
-                        values, states, key, slab_grids[m], point, extra)
-                if resolution is not None and self._layouts[key].line_opacity:
-                    resolution.add(key, driver.mem_copy_d2h(_view(
-                        self._fields[key],
-                        self._layouts[key].shape(slab_grids[m]))),
-                        lines_h[self._rows[key], 1])
+            slab_grids = [_slab_grid(grid, z0, size) for grid in grids]
+            slab_extras = [{} for _ in self._plans] if with_extras else None
+            odata = self._write_opacity(
+                values, states, slab_grids, point, slab_extras)
+            self._write_fields(
+                values, states, slab_grids, point, slab_extras, layers=False)
+            if resolution is not None:
+                self._track_resolution(resolution, slab_grids)
             self._march(
                 slab_grids[0], image, self._emitters[size, dust, True],
                 subchannels, odata, opacity_front, tau, out)
-            if unabsorbed is not None:
+            if with_extras:
                 self._march(
                     slab_grids[0], image, self._emitters[size, False, False],
                     1, None, None, None, unabsorbed)
-            if extra is not None:
-                slab_extras.append(extra)
+                extras_by_slab.append(slab_extras)
 
-        if out_extra is None:
+        if not with_extras:
             return None
-        light = 0.0
-        for m, plans in enumerate(self._plans):
-            # The extras of the slabs, along the depth axis
-            for i in slab_extras[0][m]:
-                extras[m].setdefault(i, {}).update({
-                    key: np.concatenate(
-                        [extra[m][i][key] for extra in slab_extras])
-                    for key in slab_extras[0][m][i]})
-            bdata = [
-                extras[m][i]['bdata'] for i in plans.emitters
-                if 'bdata' in extras[m].get(i, {})]
-            plans.add_extras(
-                out_extra[m], extras[m],
-                dict(bdata=sum(bdata)) if len(bdata) > 1 else {},
-                grids[m]['spat_zero'][2])
-            if self._smoothing is not None:
-                light = max(light, plans.light_resolution(
-                    values[m], extras[m], self._smoothing))
-        plans = self._plans[0]
-
-        def add(
-                name: str, data: np.ndarray, unit: gbkfit.units.AnyUnit | None
-        ) -> None:
-            march_extra.add(
-                name, plans.output_extra(data, unit), *_MARCH_EXTRAS[name])
-        add('total_unabsorbed', driver.mem_copy_d2h(unabsorbed),
-            self._light_unit)
+        light = self._add_galaxy_extras(
+            out_extra, extras, extras_by_slab, values, grids)
+        line_tau = None if tau_front is None \
+            else driver.mem_copy_d2h(tau) - tau_front
+        self._add_march_extras(
+            march_extra, driver.mem_copy_d2h(unabsorbed), line_tau,
+            subchannels)
         spectral = depth = 0.0
-        if tau_front is not None:
-            line_tau = driver.mem_copy_d2h(tau) - tau_front
-            add('total_line_tau', line_tau.reshape(
-                (-1, subchannels) + line_tau.shape[1:]).mean(axis=1),
-                astropy.units.dimensionless_unscaled)
+        if line_tau is not None:
             spectral, depth = resolution.resolution(
                 line_tau.max(axis=0) >= _THIN_TAU)
         return LineResolution(spectral, depth, light)
@@ -475,6 +426,140 @@ class TransferPlan:
             spec_size=grid['spec_size'], spec_step=grid['spec_step'],
             spec_zero=grid['spec_zero'], subchannels=subchannels,
             opacity=opacity, opacity_front=opacity_front, tau=tau, out=out)
+
+    def _write_lines(self, values: list[dict[int, ParamValues]]) -> None:
+        """
+        Write the lines of every emitter, of the values of the
+        parameters of each galaxy, and the ratios of the cubes of
+        opacity at them, to the device.
+        """
+        lines_h, lines_d = self._lines
+        for key in self._keys:
+            m, i = key
+            lines_h[self._rows[key]] = self._plan(key).line_values(
+                values[m][i])
+        self._driver.mem_copy_h2d(lines_h, lines_d)
+        for key, ratios in self._ratios_h.items():
+            self._driver.mem_copy_h2d(ratios, self._ratios[key])
+
+    def _write_opacity(
+            self,
+            values: list[dict[int, ParamValues]],
+            states: Sequence[dict[int, ComponentState]],
+            grids: list[NativeGrid],
+            point: PixelPoint,
+            extras: list[dict[int, dict[str, Any]]] | None
+    ) -> DeviceArray | None:
+        """
+        Write the optical depth of the dust of all the galaxies at each
+        voxel of a slab (the grid of each galaxy), and return its cubes
+        (see OpacityCubes), None without dust.
+        """
+        if self._odata is None:
+            return None
+        odata = _view(
+            self._odata, (self._ncubes,) + grids[0]['spat_size'][::-1])
+        self._driver.mem_fill(odata, 0)
+        for m, plans in enumerate(self._plans):
+            plans.evaluate_opacity(
+                values[m], states[m], grids[m], point, odata,
+                None if extras is None else extras[m])
+        return odata
+
+    def _write_fields(
+            self,
+            values: list[dict[int, ParamValues]],
+            states: Sequence[dict[int, ComponentState]],
+            grids: list[NativeGrid],
+            point: PixelPoint,
+            extras: list[dict[int, dict[str, Any]]] | None,
+            layers: bool
+    ) -> None:
+        """
+        Write the fields of the emitters that are layers, on the whole
+        grid of each galaxy, or of those that are volumes, on a slab of
+        it (see _evaluate_fields).
+        """
+        for key in self._keys:
+            if self._layouts[key].layer == layers:
+                self._evaluate_fields(
+                    values, states, key, grids[key[0]], point, extras)
+
+    def _track_resolution(
+            self, resolution: _ResolutionTracker, grids: list[NativeGrid]
+    ) -> None:
+        """
+        Add the fields of the emitters with line opacity on a slab (the
+        grid of each galaxy) to the resolution of the march.
+        """
+        for key in self._keys:
+            layout = self._layouts[key]
+            if layout.line_opacity:
+                fields = _view(
+                    self._fields[key], layout.shape(grids[key[0]]))
+                resolution.add(
+                    key, self._driver.mem_copy_d2h(fields),
+                    self._lines[0][self._rows[key], 1])
+
+    def _add_galaxy_extras(
+            self,
+            out_extra: Sequence[Extras],
+            extras: list[dict[int, dict[str, Any]]],
+            extras_by_slab: list[list[dict[int, dict[str, Any]]]],
+            values: list[dict[int, ParamValues]],
+            grids: list[NativeGrid]
+    ) -> float:
+        """
+        Add the extra outputs of each galaxy to its item of out_extra
+        (see evaluate): those of its layers (extras), and those of its
+        volumes and absorbers of each slab, joined along the depth axis.
+        Return how finely the depth axis resolves the light of the
+        galaxies, the worst of them (see LineResolution).
+        """
+        light = 0.0
+        for m, plans in enumerate(self._plans):
+            slabs = [slab_extras[m] for slab_extras in extras_by_slab]
+            for i, first in slabs[0].items():
+                extras[m].setdefault(i, {}).update({
+                    name: np.concatenate([slab[i][name] for slab in slabs])
+                    for name in first})
+            brightness = [
+                extras[m][i]['bdata'] for i in plans.emitters
+                if 'bdata' in extras[m].get(i, {})]
+            plans.add_extras(
+                out_extra[m], extras[m],
+                dict(bdata=sum(brightness)) if len(brightness) > 1 else {},
+                grids[m]['spat_zero'][2])
+            if self._smoothing is not None:
+                light = max(light, plans.light_resolution(
+                    values[m], extras[m], self._smoothing))
+        return light
+
+    def _add_march_extras(
+            self,
+            march_extra: Extras,
+            unabsorbed: np.ndarray,
+            line_tau: np.ndarray | None,
+            subchannels: int
+    ) -> None:
+        """
+        Add the extra outputs of the march (see evaluate): the light
+        without opacity, and the optical depth of the lines at each
+        sub-channel, if they have any, as its mean over each channel.
+        """
+        plans = self._plans[0]
+        march_extra.add(
+            'total_unabsorbed',
+            plans.output_extra(unabsorbed, self._light_unit),
+            *_MARCH_EXTRAS['total_unabsorbed'])
+        if line_tau is not None:
+            channels = line_tau.reshape(
+                (-1, subchannels) + line_tau.shape[1:]).mean(axis=1)
+            march_extra.add(
+                'total_line_tau',
+                plans.output_extra(
+                    channels, astropy.units.dimensionless_unscaled),
+                *_MARCH_EXTRAS['total_line_tau'])
 
     def _evaluate_fields(
             self,

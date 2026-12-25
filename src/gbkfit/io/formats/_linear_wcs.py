@@ -83,97 +83,129 @@ def linear_header(
         raise InputError(
             f"{source}: the world coordinates have {low.pixel_n_dim} pixel "
             f"and {low.world_n_dim} world axes; the array has {n}")
-    sizes = tuple(shape[::-1])
+    sizes = shape[::-1]
     centre = np.array([(size - 1) / 2 for size in sizes])
     components = low.world_axis_object_components
     classes = low.world_axis_object_classes
-    correlation = np.asarray(low.axis_correlation_matrix)
+    sky = [
+        j for j, (key, *_) in enumerate(components)
+        if classes[key][0] is astropy.coordinates.SkyCoord]
     linear = astropy.wcs.WCS(naxis=n)
     ctype, cunit = [''] * n, [''] * n
     crval, cd = np.zeros(n), np.zeros((n, n))
     # The world axis of each pixel axis
     axes = [-1] * n
-    sky = [
-        j for j, (key, *_) in enumerate(components)
-        if classes[key][0] is astropy.coordinates.SkyCoord]
     for j in range(n):
-        if j in sky:
-            continue
-        unit = u.Unit(low.world_axis_units[j])
-        pixels = np.flatnonzero(correlation[j])
-        if not any(unit.is_equivalent(x) for x in SPECTRAL_UNITS):
-            raise InputError(
-                f"{source}: the world axis "
-                f"{low.world_axis_physical_types[j]!r} is neither celestial "
-                f"nor spectral")
-        if len(pixels) != 1:
-            raise InputError(
-                f"{source}: the spectral axis varies along more than one "
-                f"pixel axis")
-        k = int(pixels[0])
-        axes[k] = j
-        ctype[k], cunit[k], crval[k], cd[k, k] = _linear_spectral_axis(
-            source, low, j, k, centre, sizes[k])
+        if j not in sky:
+            k = _spectral_pixel_axis(source, low, j)
+            axes[k] = j
+            ctype[k], cunit[k], crval[k], cd[k, k] = _linear_spectral_axis(
+                source, low, j, k, centre, sizes[k])
     if sky:
-        pixels = np.flatnonzero(correlation[sky].any(axis=0))
-        if len(sky) != 2 or len(pixels) != 2:
-            raise InputError(
-                f"{source}: the celestial axes must be two, of two pixel "
-                f"axes")
-        lon, lat = sorted(sky, key=lambda j: components[j][1])
-        frame = astropy.wcs.utils.celestial_frame_to_wcs(
-            classes[components[lon][0]][2]['frame'], projection='TAN')
-        a, b = (int(k) for k in pixels)
-        axes[a], axes[b] = lon, lat
-        world = _world_values(low, centre)
-        ctype[a], ctype[b] = frame.wcs.ctype
-        cunit[a] = cunit[b] = 'deg'
-        crval[a], crval[b] = world[lon], world[lat]
-        linear.wcs.radesys, linear.wcs.equinox = (
-            frame.wcs.radesys, frame.wcs.equinox)
-        # The step along each of their pixel axes, on the plane tangent
-        # to the sky at the centre (a WCS whose pixels are degrees of
-        # it)
-        tangent = frame.deepcopy()
-        tangent.wcs.crval = crval[a], crval[b]
-        tangent.wcs.crpix = 1, 1
-        tangent.wcs.cdelt = 1, 1
-        tangent.wcs.set()
-        for k in (a, b):
-            half = np.zeros(n)
-            half[k] = 0.5
-            ends = [_world_values(low, centre + sign * half)
-                    for sign in (1, -1)]
-            plus, minus = (
-                tangent.wcs_world2pix([[end[lon], end[lat]]], 0)[0]
-                for end in ends)
-            cd[[a, b], k] = plus - minus
+        pixels, world, plane, steps = _tangent_axes(source, low, sky, centre)
+        for i, k in enumerate(pixels):
+            axes[k] = world[i]
+            ctype[k], cunit[k] = plane.wcs.ctype[i], 'deg'
+            crval[k] = plane.wcs.crval[i]
+        cd[np.ix_(pixels, pixels)] = steps
+        linear.wcs.radesys = plane.wcs.radesys
+        linear.wcs.equinox = plane.wcs.equinox
     linear.wcs.ctype = ctype
     linear.wcs.cunit = cunit
     linear.wcs.crval = crval
     linear.wcs.crpix = centre + 1
     linear.wcs.cd = cd
     linear.wcs.set()
-    # The factor from the unit of the world axis of each pixel axis to
-    # that of the header
-    factors = [
-        u.Unit(low.world_axis_units[axes[k]]).to(linear.world_axis_units[k])
-        for k in range(n)]
-    # The pixels of the world coordinates at the corners, the centres of
-    # the edges and the centre, by the header
-    points = np.array(np.meshgrid(*[
-        [0, (size - 1) / 2, size - 1] for size in sizes])).reshape(n, -1)
-    world = _world_values(low, points)
-    pixels = linear.world_to_pixel_values(*[
-        world[axes[k]] * factors[k] for k in range(n)])
-    pixels = np.array(pixels).reshape(points.shape)
-    if not np.allclose(pixels, points, rtol=0, atol=_LINEAR_TOLERANCE):
+    if not _gives_pixels(linear, low, axes, sizes):
         raise InputError(
             f"{source}: the world coordinates are not those of a grid the "
             f"model represents (e.g. they have distortions, or a spectral "
             f"axis linear in none of wavelength, frequency, velocity or log "
             f"wavelength): resample the data first")
     return linear.to_header()
+
+
+def _spectral_pixel_axis(
+        source: str, low: BaseLowLevelWCS, axis: int
+) -> int:
+    """
+    Return the pixel axis along which a world axis of APE 14 coordinates
+    varies, which must be one, and the world axis spectral.
+    """
+    unit = u.Unit(low.world_axis_units[axis])
+    if not any(unit.is_equivalent(x) for x in SPECTRAL_UNITS):
+        raise InputError(
+            f"{source}: the world axis "
+            f"{low.world_axis_physical_types[axis]!r} is neither celestial "
+            f"nor spectral")
+    pixels = np.flatnonzero(low.axis_correlation_matrix[axis])
+    if len(pixels) != 1:
+        raise InputError(
+            f"{source}: the spectral axis varies along more than one pixel "
+            f"axis")
+    return int(pixels[0])
+
+
+def _tangent_axes(
+        source: str,
+        low: BaseLowLevelWCS,
+        sky: list[int],
+        centre: np.ndarray
+) -> tuple[list[int], list[int], astropy.wcs.WCS, np.ndarray]:
+    """
+    Return the celestial axes of APE 14 coordinates (their world axes
+    sky) as those of a grid on the plane tangent to the sky at the
+    centre pixel: their two pixel axes, their world axes (longitude and
+    latitude), the coordinates of the plane, whose pixels are degrees of
+    it, and the steps of the pixel axes on it (by columns).
+    """
+    correlation = np.asarray(low.axis_correlation_matrix)
+    pixels = [int(k) for k in np.flatnonzero(correlation[sky].any(axis=0))]
+    if len(sky) != 2 or len(pixels) != 2:
+        raise InputError(
+            f"{source}: the celestial axes must be two, of two pixel axes")
+    components = low.world_axis_object_components
+    lon, lat = sorted(sky, key=lambda j: components[j][1])
+    frame = low.world_axis_object_classes[components[lon][0]][2]['frame']
+    plane = astropy.wcs.utils.celestial_frame_to_wcs(frame, projection='TAN')
+    world = _world_values(low, centre)
+    plane.wcs.crval = world[lon], world[lat]
+    plane.wcs.crpix = 1, 1
+    plane.wcs.cdelt = 1, 1
+    plane.wcs.set()
+    steps = np.zeros((2, 2))
+    for i, k in enumerate(pixels):
+        half = np.zeros_like(centre)
+        half[k] = 0.5
+        ends = [_world_values(low, centre + sign * half) for sign in (1, -1)]
+        plus, minus = (
+            plane.wcs_world2pix([[end[lon], end[lat]]], 0)[0] for end in ends)
+        steps[:, i] = plus - minus
+    return pixels, [lon, lat], plane, steps
+
+
+def _gives_pixels(
+        linear: astropy.wcs.WCS,
+        low: BaseLowLevelWCS,
+        axes: list[int],
+        sizes: tuple[int, ...]
+) -> bool:
+    """
+    Check whether linear coordinates give the pixels of APE 14 ones
+    (whose world axis of each pixel axis is axes) at the corners, the
+    centres of the edges and the centre of an array of the given sizes.
+    """
+    points = np.array(np.meshgrid(*[
+        [0, (size - 1) / 2, size - 1] for size in sizes]))
+    points = points.reshape(len(sizes), -1)
+    world = _world_values(low, points)
+    # In the units of the header
+    values = [
+        world[axis] * u.Unit(low.world_axis_units[axis]).to(unit)
+        for axis, unit in zip(axes, linear.world_axis_units)]
+    pixels = np.array(linear.world_to_pixel_values(*values))
+    return np.allclose(
+        pixels.reshape(points.shape), points, rtol=0, atol=_LINEAR_TOLERANCE)
 
 
 def _world_values(

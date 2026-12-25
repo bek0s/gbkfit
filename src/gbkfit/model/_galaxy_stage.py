@@ -11,6 +11,7 @@ takes, change.
 import dataclasses
 import functools
 import logging
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
@@ -21,7 +22,8 @@ from gbkfit.math.fixed_point import fixed_point
 from gbkfit.params import (
     ModelEvaluationError, ParamValues, ParamView, StageCache)
 from ._capabilities import Capability
-from .components.stage import Balanced, GalaxyMass, Placed, Thickened
+from .components.stage import (
+    Balanced, Frame, GalaxyMass, Placed, Thickened)
 from .extras import Extras
 from .mass.base import MassContext
 from .mass.placement import (
@@ -265,15 +267,7 @@ class GalaxyStage:
         # (see Galaxy.placed)
         self._followed = tuple(
             i for i in self._stages if components[i].name() in followed)
-        self._placed: dict[int, Placed] = {}
-        for i in galaxy.placed():
-            stage = self._stages.get(i)
-            if not isinstance(stage, Placed):
-                raise TypeError(
-                    f"the component {self._labels.get(i, i)!r} is where the "
-                    f"mass of its galaxy is, but its part in the stage does "
-                    f"not say where its parts are (see Placed)")
-            self._placed[i] = stage
+        self._placed = {i: self._placed_part(i) for i in galaxy.placed()}
         # The caches of its parts (see evaluate): of its scale and its
         # mass, if it has mass, and of each component that takes part,
         # by its index; they read the parameters of the galaxy
@@ -281,47 +275,87 @@ class GalaxyStage:
             i: StageCache(mappings[i][p] for p in stage.light_params())
             for i, stage in self._stages.items()}
         self._scale_cache: StageCache[float] | None = None
-        self._mass_cache: StageCache[GalaxyMass] | None = None
-        self._field_cache: StageCache[GalaxyMass] | None = None
         if galaxy.distance() is not None:
             self._scale_cache = StageCache(galaxy.distance().pdescs())
+        self._mass_cache: StageCache[GalaxyMass] | None = None
+        self._field_cache: StageCache[GalaxyMass] | None = None
         if mass_model is not None:
-            scale = () if self._scale_cache is None else (self._scale_cache,)
-            followed_lights = tuple(lights[i] for i in self._followed)
-            parts = mass_model.pdescs()
-            if self._balanced:
-                # The mass with its field, which sets the layers it
-                # takes
-                self._mass_cache = StageCache(
-                    (*parts, *galaxy.gravity().pdescs()),
-                    (*scale, *followed_lights))
-            else:
-                self._mass_cache = StageCache(
-                    parts, (*scale, *followed_lights))
-                self._field_cache = StageCache(
-                    galaxy.gravity().pdescs(), (self._mass_cache,))
-        # A sky of the same layers is not new, see the class
+            self._mass_cache, self._field_cache = self._mass_caches(
+                [lights[i] for i in self._followed])
         self._sky_cache: StageCache[SkyMass] | None = None
         if sky_mass:
-            if (gap := galaxy.gives()[Capability.LENSING]) is not None:
-                raise ValueError(
-                    f"the galaxy cannot lay out its mass on the sky: {gap}")
-            self._sky_cache = StageCache(
-                (*mass_model.place_pdescs(), *dict.fromkeys(
-                    mappings[i][p] for i in self._followed
-                    for p in self._placed[i].placement_params())),
-                (self._mass_cache,), _same_sky)
-        # What the components take of the mass: its field
-        field = () if mass_model is None else (
-            self._mass_cache if self._field_cache is None
-            else self._field_cache,)
-        self._parts: dict[int, _ComponentParts] = {}
+            self._sky_cache = self._new_sky_cache(mappings)
+        self._parts = self._component_parts(lights, mappings)
+
+    def _placed_part(self, index: int) -> Placed:
+        """
+        Return the part of a component at the centre of the mass, which
+        must say where its parts are.
+        """
+        stage = self._stages.get(index)
+        if not isinstance(stage, Placed):
+            raise TypeError(
+                f"the component {self._labels.get(index, index)!r} is where "
+                f"the mass of its galaxy is, but its part in the stage does "
+                f"not say where its parts are (see Placed)")
+        return stage
+
+    def _mass_caches(
+            self, followed_lights: Sequence[StageCache[ParamValues]]
+    ) -> tuple[StageCache[GalaxyMass], StageCache[GalaxyMass] | None]:
+        """
+        Return the caches of the mass, which takes the scale and the
+        light of the components it follows, and of its field; None for
+        the latter with balanced layers, whose mass comes with its
+        field, which sets the layers it takes.
+        """
+        pdescs = self._galaxy.mass_model().pdescs()
+        gravity_pdescs = self._galaxy.gravity().pdescs()
+        scale = () if self._scale_cache is None else (self._scale_cache,)
+        sources = (*scale, *followed_lights)
+        if self._balanced:
+            return StageCache((*pdescs, *gravity_pdescs), sources), None
+        mass = StageCache(pdescs, sources)
+        return mass, StageCache(gravity_pdescs, (mass,))
+
+    def _new_sky_cache(
+            self, mappings: Sequence[Mapping[str, str]]
+    ) -> StageCache[SkyMass]:
+        """
+        Return the cache of the mass laid out on the sky, which the
+        galaxy must be able to do; a sky of the same layers is not new
+        (see the class).
+        """
+        if (gap := self._galaxy.gives()[Capability.LENSING]) is not None:
+            raise ValueError(
+                f"the galaxy cannot lay out its mass on the sky: {gap}")
+        placement = dict.fromkeys(
+            mappings[i][p] for i in self._followed
+            for p in self._placed[i].placement_params())
+        return StageCache(
+            (*self._galaxy.mass_model().place_pdescs(), *placement),
+            (self._mass_cache,), _same_sky)
+
+    def _component_parts(
+            self,
+            lights: Mapping[int, StageCache[ParamValues]],
+            mappings: Sequence[Mapping[str, str]]
+    ) -> dict[int, _ComponentParts]:
+        """
+        Return the caches of the parts of each component, by its index:
+        its light, and its groundwork and its state, which take the
+        field of the mass, if any.
+        """
+        field = self._field_cache or self._mass_cache
+        fields = () if field is None else (field,)
+        parts = {}
         for i, stage in self._stages.items():
-            groundwork = StageCache((), (lights[i], *field))
+            groundwork = StageCache((), (lights[i], *fields))
             state = StageCache(
                 (mappings[i][p] for p in stage.state_params()),
-                (lights[i], groundwork, *field))
-            self._parts[i] = _ComponentParts(lights[i], groundwork, state)
+                (lights[i], groundwork, *fields))
+            parts[i] = _ComponentParts(lights[i], groundwork, state)
+        return parts
 
     def caches(self) -> dict[str, StageCache[Any]]:
         """
@@ -824,55 +858,94 @@ class GalaxyStage:
             return
         place = MassPlace(None, None) if self._sky_cache is None \
             else self._galaxy.mass_model().place(params)
-        if place.centre is not None:
-            ref, centre = "the mass (mass_xpos, mass_ypos)", place.centre
-        else:
-            ref, first = parts[0]
-            ref, centre = repr(ref), (first.x, first.y)
-        for label, frame in parts:
-            if not np.allclose(
-                    (frame.x, frame.y), centre, rtol=0,
-                    atol=_CENTRE_TOLERANCE):
-                where = f" at the radius {frame.radius:g}" \
-                    if frame.radius else ""
-                raise ModelEvaluationError(
-                    f"the mass of a galaxy has one centre, but the "
-                    f"components it moves, holds up or follows have "
-                    f"different centres: {label!r}{where} at ({frame.x:g}, "
-                    f"{frame.y:g}), {ref} at ({centre[0]:g}, {centre[1]:g}); "
-                    f"tie them (e.g. the xpos and ypos of {label!r} to those "
-                    f"of {ref})")
-        planes = [
-            (repr(self._labels[i]), own[0].posa, own[0].incl)
+        _check_centre(parts, place.centre)
+        # The plane of the mass, if it has one, and those of the
+        # components that it follows, each with what is in it
+        planes = [] if place.plane is None \
+            else [("the mass (mass_posa, mass_incl)", place.plane)]
+        planes += [
+            (repr(self._labels[i]), MassPlane(own[0].posa, own[0].incl))
             for i, own in frames.items()
             if i in self._followed and own and own[0].posa is not None]
-        if place.plane is not None:
-            planes.insert(0, ("the mass (mass_posa, mass_incl)", *place.plane))
-        for label, posa, incl in planes[1:]:
-            ref, ref_posa, ref_incl = planes[0]
-            if plane_tilt((ref_posa, ref_incl), (posa, incl)) \
-                    > _PLANE_TOLERANCE:
-                raise ModelEvaluationError(
-                    f"the mass of a galaxy lies in one plane, but the "
-                    f"component {label}, which it follows, is at posa "
-                    f"{posa:g}, incl {incl:g}, {ref} at posa {ref_posa:g}, "
-                    f"incl {ref_incl:g}; tie them")
-        tilted = [(label, f) for label, f in parts if f.posa is not None]
-        if not warn or not tilted:
-            return
-        ref, first_posa, first_incl = planes[0] if planes else (
-            repr(tilted[0][0]), tilted[0][1].posa, tilted[0][1].incl)
-        tilt, label, radius = max(
-            (plane_tilt((first_posa, first_incl), (f.posa, f.incl)), label,
-             f.radius)
-            for label, f in tilted)
-        if tilt > _MAX_TILT:
-            where = f" at the radius {radius:g}" if radius else ""
-            _log.warning(
-                f"the gravity takes the components it moves, holds up and "
-                f"follows as in one plane, but {label}{where} is tilted by "
-                f"{tilt:.0f} degrees from the plane of {ref}: its circular "
-                f"velocities can be off by 1% or more there")
+        _check_plane(planes)
+        if warn:
+            _warn_tilt(parts, planes)
+
+
+def _check_centre(
+        parts: Sequence[tuple[str, Frame]],
+        centre: tuple[float, float] | None
+) -> None:
+    """
+    Raise ModelEvaluationError if a part of a component (of the given
+    label) is not at the centre of the mass, or if it has none, at that
+    of the first part.
+    """
+    of_centre = "the mass (mass_xpos, mass_ypos)"
+    if centre is None:
+        label, first = parts[0]
+        of_centre, centre = repr(label), (first.x, first.y)
+    for label, frame in parts:
+        if not np.allclose(
+                (frame.x, frame.y), centre, rtol=0, atol=_CENTRE_TOLERANCE):
+            raise ModelEvaluationError(
+                f"the mass of a galaxy has one centre, but the components "
+                f"it moves, holds up or follows have different centres: "
+                f"{label!r}{_at_radius(frame.radius)} at ({frame.x:g}, "
+                f"{frame.y:g}), {of_centre} at ({centre[0]:g}, "
+                f"{centre[1]:g}); tie them (e.g. the xpos and ypos of "
+                f"{label!r} to those of {of_centre})")
+
+
+def _check_plane(planes: Sequence[tuple[str, MassPlane]]) -> None:
+    """
+    Raise ModelEvaluationError if a plane (each with what is in it) is
+    not the first.
+    """
+    for label, plane in planes[1:]:
+        of_first, first = planes[0]
+        if plane_tilt(first, plane) > _PLANE_TOLERANCE:
+            raise ModelEvaluationError(
+                f"the mass of a galaxy lies in one plane, but the "
+                f"component {label}, which it follows, is at posa "
+                f"{plane.posa:g}, incl {plane.incl:g}, {of_first} at posa "
+                f"{first.posa:g}, incl {first.incl:g}; tie them")
+
+
+def _warn_tilt(
+        parts: Sequence[tuple[str, Frame]],
+        planes: Sequence[tuple[str, MassPlane]]
+) -> None:
+    """
+    Log a warning if a part of a component (of the given label) is
+    tilted by more than _MAX_TILT from the plane of the mass, the first
+    of the planes, or without one, from that of the first part: of the
+    part tilted the most.
+    """
+    tilted = [
+        (label, frame.radius, MassPlane(frame.posa, frame.incl))
+        for label, frame in parts if frame.posa is not None]
+    if not tilted:
+        return
+    of_first, first = planes[0] if planes \
+        else (repr(tilted[0][0]), tilted[0][2])
+    tilt, label, radius = max(
+        (plane_tilt(first, plane), label, radius)
+        for label, radius, plane in tilted)
+    if tilt > _MAX_TILT:
+        _log.warning(
+            f"the gravity takes the components it moves, holds up and "
+            f"follows as in one plane, but {label}{_at_radius(radius)} is "
+            f"tilted by {tilt:.0f} degrees from the plane of {of_first}: its "
+            f"circular velocities can be off by 1% or more there")
+
+
+def _at_radius(radius: float) -> str:
+    """
+    Return where a ring is, for messages; nothing for a component
+    without rings (see Frame).
+    """
+    return f" at the radius {radius:g}" if radius else ""
 
 
 class _SkyPlacements:

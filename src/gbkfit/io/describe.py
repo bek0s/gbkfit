@@ -12,7 +12,7 @@ import astropy.io.fits
 import astropy.units
 
 import gbkfit.units
-from gbkfit.config import ConfigProblem, InputError
+from gbkfit.config import ConfigProblem
 from gbkfit.grid import Coords, Medium
 from .arrays import ErrorKind
 from .beams import Beam, header_beam
@@ -229,93 +229,141 @@ def _describe(
         if found not in problems:
             problems.append(found)
 
-    order = _model_order(filename, header)
-    file_shape = header_shape(header)
-    # World axes beyond those of the array are of length 1,
-    # see model_header
-    sizes = file_shape[::-1]
-    sizes += (1,) * (len(order) - len(sizes))
-    shape = tuple(sizes[axis] for axis in order)
-    axes = tuple(
-        header_ctype(header, axis + 1) for axis in order)
-    axis_units = tuple(
-        str(header.get(f'CUNIT{axis + 1}', '')).strip() for axis in order)
+    shape, axes, axis_units = _axes(filename, header)
     errors = statement_errors(
-        filename, header, file_shape, spectral=spectral, unit=unit,
+        filename, header, header_shape(header), spectral=spectral, unit=unit,
         stated=stated)
-    for error in errors:
+    coords, sky_step, unread = _world_coordinates(
+        filename, header, spectral, errors)
+    for error in (*errors, *unread):
         problem(error)
-    coords = None
-    if not any(map(blocks_reading, errors)):
-        try:
-            model, _ = model_header(
-                filename, header, file_shape, spectral)
-            coords = coords_from_header(
-                filename, model, rest=spectral.rest,
-                medium=spectral.medium)
-        except ValueError as e:
-            problem(e)
-    sky_step = None
-    if coords is not None:
-        sky_step = coords.step[:2]
-    # Of coordinates unread, those of the axes but the spectral one
-    elif not any(blocks_reading(error, sky=True) for error in errors):
-        try:
-            sky_step = _sky_coords(filename, header, file_shape).step[:2]
-        except ValueError as e:
-            problem(e)
-    if spectral.unit is None:
-        try:
-            missing = missing_unit(
-                filename, header, file_shape, spectral.kind)
-        except ValueError:
-            # Of a type not given: a problem of the coordinates
-            missing = None
-        if missing is not None:
-            problem(
-                f"CUNIT{missing[0]} missing", ['spectral', 'unit'], 'warning')
+    if (axis := _axis_without_unit(filename, header, spectral)) is not None:
+        problem(f"CUNIT{axis} missing", ['spectral', 'unit'], 'warning')
     beam = None
     try:
         beam = header_beam(header, filename if beams else None)
     except ValueError as e:
         problem(e, ['beam'])
-    try:
-        values_unit = data_unit(filename, header, unit)
-    except InputError:
-        # A problem of the statements
-        values_unit = None
-    if values_unit is not None and beam is None and _per_beam(values_unit):
+    if beam is None and _per_beam(filename, header, unit):
         said = (
             f"unit {unit}" if unit is not None
             else f"BUNIT {header_unit(header)}")
         problem(f"BMAJ, BMIN missing ({said})", ['beam'])
-    rms = next(
-        (float(header[key]) for key in _RMS_KEYS
-         if isinstance(header.get(key), (int, float))
-         and not isinstance(header.get(key), bool)), None)
     quantity, medium = spectral_quantity(
-        filename, header, file_shape, spectral.kind) or (None, None)
-    error_kind = None
-    if str(header.get('HDUCLAS2', '')).strip().upper() == 'ERROR':
-        error_kind = _ERROR_CLASSES.get(
-            str(header.get('HDUCLAS3', '')).strip().upper())
+        filename, header, header_shape(header), spectral.kind) or (None, None)
     return HDUDescription(
         index=index, name=name, shape=shape, axes=axes,
         axis_units=axis_units,
         unit=unit if unit is not None else header_unit(header),
         beam=beam, coords=coords, spectral_quantity=quantity,
-        spectral_medium=medium, sky_step=sky_step, rms=rms,
+        spectral_medium=medium, sky_step=sky_step, rms=_stated_rms(header),
         ambiguous_velocity=velocity_is_ambiguous(header),
-        problems=tuple(problems), error_kind=error_kind)
+        problems=tuple(problems), error_kind=_error_kind(header))
 
 
-def _per_beam(unit: gbkfit.units.AnyUnit) -> bool:
+def _axes(
+        source: str, header: astropy.io.fits.Header
+) -> tuple[tuple[int, ...], tuple[str, ...], tuple[str, ...]]:
     """
-    Check whether a unit is of light per beam: not, if it is of no
-    light (e.g. arcsec, of an array of coordinates, as MaNGA has).
+    Return the size, the type and the unit of each axis of a header, in
+    the order of the model (see HDUDescription).
+    """
+    order = _model_order(source, header)
+    # World axes beyond those of the array are of length 1,
+    # see model_header
+    sizes = header_shape(header)[::-1]
+    sizes += (1,) * (len(order) - len(sizes))
+    return (
+        tuple(sizes[axis] for axis in order),
+        tuple(header_ctype(header, axis + 1) for axis in order),
+        tuple(str(header.get(f'CUNIT{axis + 1}', '')).strip()
+              for axis in order))
+
+
+def _world_coordinates(
+        source: str,
+        header: astropy.io.fits.Header,
+        spectral: SpectralReading,
+        errors: Sequence[ValueError]
+) -> tuple[Coords | None, tuple[float, float] | None, list[ValueError]]:
+    """
+    Return the world coordinates of a header and the size of its pixels
+    on the sky (see HDUDescription), None for what cannot be read, and
+    the errors of reading them. What the errors of its statements block
+    (see blocks_reading) is not read.
+    """
+    shape = header_shape(header)
+    unread = []
+    if not any(map(blocks_reading, errors)):
+        try:
+            model, _ = model_header(source, header, shape, spectral)
+            coords = coords_from_header(
+                source, model, rest=spectral.rest, medium=spectral.medium)
+            return coords, coords.step[:2], unread
+        except ValueError as e:
+            unread.append(e)
+    # The axes but the spectral one can be read without it
+    if not any(blocks_reading(error, sky=True) for error in errors):
+        try:
+            return None, _sky_coords(source, header, shape).step[:2], unread
+        except ValueError as e:
+            unread.append(e)
+    return None, None, unread
+
+
+def _axis_without_unit(
+        source: str,
+        header: astropy.io.fits.Header,
+        spectral: SpectralReading
+) -> int | None:
+    """
+    Return the number of the spectral axis of a header if neither the
+    header nor the user (spectral) gives its unit (see missing_unit).
+    """
+    if spectral.unit is not None:
+        return None
+    try:
+        missing = missing_unit(
+            source, header, header_shape(header), spectral.kind)
+    except ValueError:
+        # Of a type not given: a problem of the coordinates
+        return None
+    return None if missing is None else missing[0]
+
+
+def _stated_rms(header: astropy.io.fits.Header) -> float | None:
+    """Return the noise that a header states, if any (see _RMS_KEYS)."""
+    for key in _RMS_KEYS:
+        value = header.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    return None
+
+
+def _error_kind(header: astropy.io.fits.Header) -> ErrorKind | None:
+    """
+    Return what the values of an HDU are, as errors, if its header
+    states it (see _ERROR_CLASSES).
+    """
+    if str(header.get('HDUCLAS2', '')).strip().upper() != 'ERROR':
+        return None
+    return _ERROR_CLASSES.get(str(header.get('HDUCLAS3', '')).strip().upper())
+
+
+def _per_beam(
+        source: str, header: astropy.io.fits.Header, unit: str | None
+) -> bool:
+    """
+    Check whether the values of an HDU, of the unit given or that of its
+    header, are of light per beam: not, if they are of no light
+    (e.g. arcsec, of an array of coordinates, as MaNGA has), nor if the
+    unit is invalid, a problem of the statements.
     """
     try:
-        return gbkfit.units.spatial_unit(unit) == astropy.units.beam
+        values_unit = data_unit(source, header, unit)
+        return (values_unit is not None
+                and gbkfit.units.spatial_unit(values_unit)
+                == astropy.units.beam)
     except ValueError:
         return False
 

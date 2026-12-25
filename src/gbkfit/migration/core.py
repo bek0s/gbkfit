@@ -9,7 +9,8 @@ import copy
 import os
 import secrets
 import shutil
-from collections.abc import Generator, Mapping, MutableMapping
+from collections.abc import (
+    Collection, Generator, Mapping, MutableMapping, Sequence)
 from typing import Any, TextIO
 
 import ruamel.yaml
@@ -182,98 +183,138 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
         If a piece or a setup is not YAML.
     """
     project = gbkfit.project.open(path)
-    if (version := project.version()) == FORMAT_VERSION:
+    version = project.version()
+    if version == FORMAT_VERSION:
         return {}
-    folders = {
-        section: gbkfit.project.piece_folder(section)
-        for section in _SECTIONS}
+    # The pieces of each section, and their files
     files = {
-        section: [
-            project.piece_file(folder, name)
-            for name in project.names(folder)]
-        for section, folder in folders.items()}
+        section: _files(project, gbkfit.project.piece_folder(section))
+        for section in _SECTIONS}
     pieces = {
-        section: [_read(file) for file in section_files]
-        for section, section_files in files.items()}
-    setup_files = [
-        project.piece_file('setups', name)
-        for name in project.names('setups')]
-    setups = [_read(file) for file in setup_files]
+        section: [_read(file) for file in files[section].values()]
+        for section in _SECTIONS}
+    setups = {
+        file: _read(file) for file in _files(project, 'setups').values()}
     # The galaxy, observation and lens pieces as they were, by name, for
-    # the setups that name them; and the galaxies and observations
-    # inline in the setups, whose parameters the params pieces can have
-    # (rules that rename or add parameters take the galaxies, the
-    # observations and the lenses they are with: see _setup_view)
+    # the setups that name them (see _setup_view)
     originals = {
-        section: dict(zip(
-            project.names(folders[section]), copy.deepcopy(pieces[section])))
+        section: dict(zip(files[section], copy.deepcopy(pieces[section])))
         for section in _NAMED}
-    inline = {
-        section: [
-            copy.deepcopy(item) for setup in setups
-            for item in _listed(setup, section) if isinstance(item, Mapping)]
-        for section in _VIEWED}
-    by_piece: dict[tuple[str, int], list[Change]] = {}
-    together = PiecesView(
-        pieces, names={
-            section: project.names(folder)
-            for section, folder in folders.items()},
-        **{section: pieces[section] + inline[section]
-           for section in _VIEWED})
-    for change in _rewrite(together, version):
-        section, index, *rest = change.path
-        # Not the copies of the viewed pieces of the setups;
-        # those beyond the files of other sections are pieces that the
-        # rules added, new files of their names
-        if index < len(files[section]) or section not in _VIEWED:
-            by_piece.setdefault((section, index), []).append(
-                Change(rest, change.message))
-    for section in _SECTIONS:
-        for piece in pieces[section][len(files[section]):]:
-            files[section].append(
-                project.piece_file(folders[section], piece['name']))
-    changes = {
-        files[section][index]: piece_changes
-        for (section, index), piece_changes in by_piece.items()}
-    rewritten = {
-        files[section][index]: pieces[section][index]
-        for section, index in by_piece}
-    for file, setup in zip(setup_files, setups):
-        if not isinstance(setup, MutableMapping):
-            continue
-        view, named = _setup_view(setup, originals)
-        setup_changes = [
-            change for change in _rewrite(view, version)
-            if not (len(change.path) > 1 and change.path[0] in named
-                    and change.path[1] in named[change.path[0]])]
-        if view is not setup:
-            _write_back(setup, view, named)
-        if setup_changes:
-            rewritten[file] = setup
-            changes[file] = setup_changes
+    rewritten, changes, deferred = _rewrite_pieces(
+        project, version, files, pieces, setups.values())
+    for file, setup in setups.items():
+        if isinstance(setup, MutableMapping):
+            if found := _rewrite_setup(setup, version, originals):
+                rewritten[file] = setup
+                changes[file] = found
     # Written only once all are rewritten: a rule that refuses one
     # leaves the project as it was
     for file, config in rewritten.items():
         _write(file, config)
     _mark_current(project.path)
-    # The work that the rules left to the end, on the pieces of the
-    # current version; written once all is done
+    for file, found in _give_data_options(project, deferred).items():
+        changes.setdefault(file, []).extend(found)
+    return {
+        os.path.relpath(file, project.path): file_changes
+        for file, file_changes in changes.items()}
+
+
+def _files(project: gbkfit.project.Project, folder: str) -> dict[str, str]:
+    """Return the files of a folder of a project, by the names in it."""
+    return {
+        name: project.piece_file(folder, name)
+        for name in project.names(folder)}
+
+
+def _rewrite_pieces(
+        project: gbkfit.project.Project,
+        version: int,
+        files: Mapping[str, Mapping[str, str]],
+        pieces: Mapping[str, list[Any]],
+        setups: Collection[Any]
+) -> tuple[dict[str, Any], dict[str, list[Change]], list[DataOptions]]:
+    """
+    Rewrite the pieces of a project (by section, and their files by
+    section and name), together, in place. Return the pieces that
+    changed, with those that the rules added, and their changes, both by
+    file; and the work that the rules left to the end.
+    """
+    # With the galaxies and observations inline in the setups, whose
+    # parameters the params pieces can have (rules that rename or add
+    # parameters take the galaxies, the observations and the lenses they
+    # are with: see _setup_view)
+    inline = {
+        section: [
+            copy.deepcopy(item) for setup in setups
+            for item in _listed(setup, section) if isinstance(item, Mapping)]
+        for section in _VIEWED}
+    together = PiecesView(
+        pieces,
+        names={section: list(found) for section, found in files.items()},
+        **{section: pieces[section] + inline[section]
+           for section in _VIEWED})
+    rewritten: dict[str, Any] = {}
+    changes: dict[str, list[Change]] = {}
+    for change in _rewrite(together, version):
+        section, index, *rest = change.path
+        section_files = list(files[section].values())
+        if index < len(section_files):
+            file = section_files[index]
+        elif section in _VIEWED:
+            # Of a copy of an item of a setup
+            continue
+        else:
+            # A piece that the rules added: a new file of its name
+            file = project.piece_file(
+                gbkfit.project.piece_folder(section),
+                pieces[section][index]['name'])
+        rewritten[file] = pieces[section][index]
+        changes.setdefault(file, []).append(Change(rest, change.message))
+    return rewritten, changes, together.deferred
+
+
+def _rewrite_setup(
+        setup: MutableMapping[str, Any],
+        version: int,
+        originals: Mapping[str, Mapping[str, Any]]
+) -> list[Change]:
+    """
+    Rewrite a setup in place, with copies of the pieces it names as they
+    were (originals, see _setup_view), and return its changes: not those
+    of the copies.
+    """
+    view, named = _setup_view(setup, originals)
+    changes = [
+        change for change in _rewrite(view, version)
+        if not (len(change.path) > 1 and change.path[0] in named
+                and change.path[1] in named[change.path[0]])]
+    if view is not setup:
+        _write_back(setup, view, named)
+    return changes
+
+
+def _give_data_options(
+        project: gbkfit.project.Project, deferred: Sequence[DataOptions]
+) -> dict[str, list[Change]]:
+    """
+    Do the work that the rules left to the end, on the observation
+    pieces of the current version, written once all is done. Return the
+    changes, by file.
+    """
+    changes: dict[str, list[Change]] = {}
     filled = {}
-    for work in together.deferred:
+    for work in deferred:
         file = project.piece_file('observations', work.observation)
         piece = _read(file)
         found = give_data_options(
             project, work.observation, piece, _current_dataset(work))
         changes.setdefault(file, []).extend(found)
-        # (a change at no path is to make by hand: the piece is as it
-        # was)
+        # A change at no path is to make by hand: the piece is as it was
         if any(change.path for change in found):
             filled[file] = piece
     for file, piece in filled.items():
         _write(file, piece)
-    return {
-        os.path.relpath(file, project.path): file_changes
-        for file, file_changes in changes.items()}
+    return changes
 
 
 def _current_dataset(work: DataOptions) -> Any:

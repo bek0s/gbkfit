@@ -189,31 +189,12 @@ class ObservationGroup:
         self._cosmology = DEFAULT if cosmology is None else cosmology
         self._depth = None if depth_order is None else DepthOrder(
             depth_order, galaxy_names, observation_names, self._prefixes)
-        # The parameters of the galaxies, with those of where the masses
-        # are on the sky of the galaxies that pieces of lenses are the
-        # masses of (which lay them out there; see Galaxy.sky_pdescs and
-        # _check_masses), and of their separations, to which those of
-        # the lenses and of the observations are added
-        lensing = {
-            piece.galaxy() for lens in self._lenses for piece in lens.pieces()
-            if isinstance(piece, OfGalaxy)}
-        galaxy_pdescs, self._mappings = iterutils.merge_with_prefixes(
-            [galaxy.pdescs() | (
-                galaxy.sky_pdescs() if galaxy.name() in lensing else {})
-             for galaxy in self._galaxies], self._prefixes)
-        # The separations of the galaxies of groups, by galaxy
-        separations = {} if self._depth is None else self._depth.pdescs()
         self._separations = (
             {} if self._depth is None else self._depth.separations())
-        if taken := sorted(separations.keys() & galaxy_pdescs.keys()):
-            raise ValueError(
-                f"the parameters of the separations of galaxies have the "
-                f"names of parameters of the galaxies: {taken}; rename their "
-                f"components")
-        galaxy_pdescs |= separations
         lens_pdescs, self._lens_mappings = iterutils.merge_with_prefixes(
             [lens.pdescs() for lens in self._lenses],
             [f'{name}_' for name in lens_names])
+        galaxy_pdescs, self._mappings = self._galaxy_pdescs()
         if taken := sorted(lens_pdescs.keys() & galaxy_pdescs.keys()):
             raise ValueError(
                 f"the parameters of the lenses have the names of parameters "
@@ -222,15 +203,7 @@ class ObservationGroup:
             galaxy_pdescs | lens_pdescs, observations)
         self._constants, _ = iterutils.merge_with_prefixes(
             [galaxy.constants() for galaxy in self._galaxies], self._prefixes)
-        # The ids of the galaxies and of the observations in the extra
-        # outputs: their names, or their positions if they have none
-        # (e.g. 'galaxy0', 'observation0')
-        self._galaxy_labels = [
-            f'galaxy{i}' if name is None else name
-            for i, name in enumerate(galaxy_names)]
-        labels = [
-            f'observation{i}' if name is None else name
-            for i, name in enumerate(observation_names)]
+        self._galaxy_labels = _labels(galaxy_names, 'galaxy')
         # The paths of the light of the planes through the lenses, if
         # any, and the galaxies whose masses pieces of them are
         # (see _check_masses)
@@ -244,21 +217,8 @@ class ObservationGroup:
         frames = [observation.sky_frame() for observation in observations]
         first = first_on_sky(frames)
         self._sky_origin = None if first is None else frames[first].origin
-        if seen is None:
-            seen = [None] * len(observations)
-        elif isinstance(seen, str):
-            seen = [seen]
-        if len(seen) != len(observations):
-            with config_path('seen'):
-                raise ValueError(
-                    f"seen has {len(seen)} items for {len(observations)} "
-                    f"observations: give one for each observation, in "
-                    f"their order (null for one that sees everything)")
-        chosen = []
-        for i, names in enumerate(seen):
-            with config_path('seen', i):
-                chosen.append(self._seen(names))
-        seen = [galaxies for galaxies, _ in chosen]
+        chosen = self._seen_by_each(seen, len(observations))
+        labels = _labels(observation_names, 'observation')
         self._members = tuple(
             _Member(
                 observation, label, indices, self._galaxies_seen(
@@ -267,11 +227,36 @@ class ObservationGroup:
                         alignment)))
             for observation, label, (indices, components), frame, alignment
             in zip(observations, labels, chosen, frames, alignments(frames)))
-        check_offsets(self._galaxies, frames, seen)
-        warn_frames(self._galaxies, frames, seen)
+        seen_galaxies = [indices for indices, _ in chosen]
+        check_offsets(self._galaxies, frames, seen_galaxies)
+        warn_frames(self._galaxies, frames, seen_galaxies)
         self._warn_unused_masses()
         self._warn_idle_lenses()
         self._check_observations()
+
+    def _galaxy_pdescs(
+            self
+    ) -> tuple[dict[str, ParamDesc], tuple[dict[str, str], ...]]:
+        """
+        Return the parameters of the galaxies and of the separations of
+        those of groups, and the names of those of each galaxy. A galaxy
+        whose mass is a piece of a lens has those of where its mass is
+        on the sky too (see Galaxy.sky_pdescs and _check_masses).
+        """
+        lensing = {
+            piece.galaxy() for lens in self._lenses for piece in lens.pieces()
+            if isinstance(piece, OfGalaxy)}
+        pdescs, mappings = iterutils.merge_with_prefixes(
+            [galaxy.pdescs() | (
+                galaxy.sky_pdescs() if galaxy.name() in lensing else {})
+             for galaxy in self._galaxies], self._prefixes)
+        separations = {} if self._depth is None else self._depth.pdescs()
+        if taken := sorted(separations.keys() & pdescs.keys()):
+            raise ValueError(
+                f"the parameters of the separations of galaxies have the "
+                f"names of parameters of the galaxies: {taken}; rename their "
+                f"components")
+        return pdescs | separations, mappings
 
     def _plane_layout(self) -> tuple[Plane, ...]:
         """
@@ -413,6 +398,31 @@ class ObservationGroup:
         for i, member in enumerate(self._members):
             with config_path('observations', i):
                 member.observation.check(member.galaxies)
+
+    def _seen_by_each(
+            self,
+            seen: str | Sequence[str | Sequence[str] | None] | None,
+            nobservations: int
+    ) -> list[tuple[tuple[int, ...], tuple[tuple[int, ...] | None, ...]]]:
+        """
+        Return what each observation sees of the galaxies (see _seen),
+        of the option seen.
+        """
+        if seen is None:
+            seen = [None] * nobservations
+        elif isinstance(seen, str):
+            seen = [seen]
+        if len(seen) != nobservations:
+            with config_path('seen'):
+                raise ValueError(
+                    f"seen has {len(seen)} items for {nobservations} "
+                    f"observations: give one for each observation, in "
+                    f"their order (null for one that sees everything)")
+        found = []
+        for i, names in enumerate(seen):
+            with config_path('seen', i):
+                found.append(self._seen(names))
+        return found
 
     def _seen(
             self, names: str | Sequence[str] | None
@@ -955,6 +965,17 @@ def _check_names(
                 raise ValueError(
                     f"the {kind} and the {other} must have different names; "
                     f"repeated: {repeated}")
+
+
+def _labels(names: Sequence[str | None], kind: str) -> list[str]:
+    """
+    Return the ids of the galaxies or the observations of a group in the
+    extra outputs: their names, or their positions if they have none
+    (e.g. 'galaxy0', 'observation0').
+    """
+    return [
+        f'{kind}{i}' if name is None else name
+        for i, name in enumerate(names)]
 
 
 def _with_observation_pdescs(

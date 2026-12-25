@@ -158,40 +158,17 @@ def evaluation_outputs(
     ValueError
         If the residuals are wanted without an objective.
     """
-    group = group_plan.group()
     if residuals and objective is None:
         raise ValueError("the residuals need an objective")
-    outputs = []
+    if not (model or residuals):
+        return {}
     extras = Extras() if extra else None
     # As the objective compares them, if any
-    models = [] if not (model or residuals) \
-        else objective.model_h(values, extras) if objective is not None \
-        else group_plan.model_h(values, extras)
+    source = group_plan if objective is None else objective
+    models = source.model_h(values, extras)
+    outputs = []
     if model:
-        for i, data_i in enumerate(models):
-            observation = group.observations()[i]
-            name = group.observation_label(i)
-            for key, item in data_i.items():
-                for kind, array in (
-                        ('model', item.data), ('model_mask', item.mask),
-                        ('model_weight', item.weights)):
-                    if array is None:
-                        continue
-                    unit = (observation.model_unit(key)[0]
-                            if kind == 'model' else None)
-                    output = observation.output(array, unit)
-                    outputs.append(
-                        _observation_output(name, kind, key, output))
-            outputs += _images(
-                observation, datasets[i],
-                group_plan.observation_drivers()[i], name,
-                {key: item.data for key, item in data_i.items()})
-            scale = _flux_scale_map(observation, values, data_i)
-            if scale is not None:
-                outputs.append(Output(
-                    f'observations/{name}/flux_scale'
-                    f'{product_extension(scale)}',
-                    'flux_scale', scale, dict(observation=name)))
+        outputs += _model_outputs(group_plan, datasets, values, models)
     if residuals:
         outputs += _residual_outputs(objective, values, models)
     outputs += [_extra_output(x) for x in extras or ()]
@@ -219,6 +196,45 @@ def _weights(dataset: Dataset | None) -> dict[str, np.ndarray] | None:
     return {
         key: np.where(np.isfinite(x.error()), 1 / x.error() ** 2, 0)
         for key, x in dataset.items()}
+
+
+def _model_outputs(
+        group_plan: GroupPlan,
+        datasets: Sequence[Dataset | None],
+        values: ParamValues,
+        models: Sequence[HostModelData]
+) -> list[Output]:
+    """
+    Return the models of the observations of a group (one for each), as
+    outputs (see evaluation_outputs): of each data item, its values
+    ('model', in the unit of the model), mask ('model_mask') and pixel
+    weights ('model_weight'); then the images the observation makes of
+    them, and its flux scale, if of several values ('flux_scale').
+    """
+    group = group_plan.group()
+    outputs = []
+    for i, model in enumerate(models):
+        observation = group.observations()[i]
+        name = group.observation_label(i)
+        for key, item in model.items():
+            model_unit = observation.model_unit(key)[0]
+            outputs += [
+                _observation_output(
+                    name, kind, key, observation.output(array, unit))
+                for kind, array, unit in (
+                    ('model', item.data, model_unit),
+                    ('model_mask', item.mask, None),
+                    ('model_weight', item.weights, None))
+                if array is not None]
+        outputs += _images(
+            observation, datasets[i], group_plan.observation_drivers()[i],
+            name, {key: item.data for key, item in model.items()})
+        scale = _flux_scale_map(observation, values, model)
+        if scale is not None:
+            outputs.append(Output(
+                f'observations/{name}/flux_scale{product_extension(scale)}',
+                'flux_scale', scale, dict(observation=name)))
+    return outputs
 
 
 def _residual_outputs(

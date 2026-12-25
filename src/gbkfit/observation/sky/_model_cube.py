@@ -300,23 +300,14 @@ class ModelCubePlan:
     def __init__(
             self, model_cube: ModelCube, driver: Driver, has_weights: bool
     ):
-        grid_lo = model_cube.grid()
-        size_lo = grid_lo.size
-        step_lo = grid_lo.coords.step
-        rpix_lo = grid_lo.coords.rpix
-        oversampling = model_cube.oversampling()
-        psf = model_cube.psf()
-        lsf = model_cube.lsf()
+        psf, lsf = model_cube.psf(), model_cube.lsf()
         dtype = model_cube.dtype()
         fft_dtype = model_cube.fft_dtype()
         backend_fft = driver.fft(fft_dtype)
-
-        # The size and step of the high-resolution cube, before the
-        # padding
-        size_high_res = tuple(size_lo[i] * oversampling[i] for i in range(3))
-        step_high_res = tuple(step_lo[i] / oversampling[i] for i in range(3))
-        spat_step_high_res = step_high_res[:2]
-        spec_step_high_res = step_high_res[2]
+        self._model_cube = model_cube
+        self._driver = driver
+        self._has_weights = has_weights
+        self._backend_dmodel = driver.native_class('DModel', dtype)()
 
         # A PSF or an LSF that varies along the spectral axis has one
         # for each channel: then the PSF is convolved along y and x,
@@ -324,129 +315,100 @@ class ModelCubePlan:
         # (see _separable_padding and _separable_kernels); so are
         # constant ones on drivers whose FFT does it faster
         # (see DriverFFT.separable)
-        varies = bool(psf and psf.varies()) or model_cube.lsf_varies()
-        separable = varies or (backend_fft.separable and bool(psf or lsf))
-        if separable:
-            size_high_res, edge_high_res, lsf_size_high_res = (
-                _separable_padding(
-                    model_cube, size_high_res, step_high_res, backend_fft))
-        else:
-            # The convolution is FFT-based, so the cube is padded for
-            # the size of the PSF and the LSF (1 for the one not given)
-            edge_high_res = (0, 0, 0)
-            if psf or lsf:
-                psf_size_high_res = (
-                    psf.size(spat_step_high_res) if psf else (1, 1))
-                lsf_size_high_res = (
-                    model_cube.axis_lsf().size(spec_step_high_res)
-                    if lsf else 1)
-                size_high_res, edge_high_res = (
-                    backend_fft.convolution_shape(
-                        size_high_res,
-                        psf_size_high_res + (lsf_size_high_res,)))
+        self._varies = bool(psf and psf.varies()) or model_cube.lsf_varies()
+        self._separable = self._varies or (
+            backend_fft.separable and bool(psf or lsf))
+        self._grid_high_res, self._edge_high_res, self._lsf_size_high_res = (
+            _padded_grid(model_cube, backend_fft, self._separable))
 
-        # The high-resolution grid: oversampling pixels for each
-        # low-resolution pixel, centred on it, after edge_high_res
-        # pixels of padding
-        rpix_high_res = tuple(
-            (rpix_lo[i] + 0.5) * oversampling[i] - 0.5 + edge_high_res[i]
-            for i in range(3))
-        grid_high_res = Grid(
-            tuple(size_high_res), grid_lo.coords._replace(
-                step=step_high_res, rpix=rpix_high_res), 2)
-        # The shapes of the arrays are the reversed sizes
-        shape_lo = size_lo[::-1]
-        shape_high_res = size_high_res[::-1]
-        # The cube at high resolution grows with the oversampling
-        try:
-            check_array_size(shape_high_res)
-        except ValueError as e:
-            raise ValueError(
-                f"the model cube at high resolution: {e}; lower the option "
-                f"oversampling or cut the data") from None
-
-        # If they are convolved separately: the convolution of each
-        # channel by its image of the PSF (or by the only one), and the
-        # LSF of each channel
+        # The convolution of each channel by its image of the PSF (or by
+        # the only one) and the LSF of each channel, if they are
+        # convolved separately; otherwise, that by the PSF/LSF cube
         self._psf_convolution = None
         self._lsf_kernels_high_res = None
-        self._lsf_size_high_res = None
         self._zscratch_high_res = None
-        if separable:
-            psf_images, lsf_kernels = _separable_kernels(
-                model_cube, grid_high_res, lsf_size_high_res)
-            if psf_images is not None:
-                self._psf_convolution = backend_fft.convolution(
-                    DriverFFT.shift_kernel(
-                        psf_images, axes=(1, 2)).astype(fft_dtype),
-                    shape_high_res, axes=(1, 2), dtype=dtype)
-            if lsf_kernels is not None:
-                self._lsf_kernels_high_res = driver.mem_copy_h2d(
-                    lsf_kernels.astype(dtype))
-                self._zscratch_high_res = driver.mem_alloc_d(
-                    shape_high_res, dtype)
-            self._lsf_size_high_res = lsf_size_high_res
-
-        # Otherwise, the convolution by the PSF/LSF cube
-        # (see _kernel_cube)
         self._convolution = None
-        if (psf or lsf) and not separable:
+        if self._separable:
+            self._plan_separable_convolution(backend_fft)
+        elif psf or lsf:
             self._convolution = backend_fft.convolution(
-                _kernel_cube(model_cube, grid_high_res).astype(
+                _kernel_cube(model_cube, self._grid_high_res).astype(
                     fft_dtype, copy=False),
-                shape_high_res, dtype=dtype)
+                self._grid_high_res.size[::-1], dtype=dtype)
 
-        # The response of the primary beam on the high-resolution grid,
-        # if there is one: one image for all channels, or one for each
-        # channel of a beam that varies with the frequency
-        self._pbeam_high_res = None
-        beam = model_cube.primary_beam()
-        if beam is not None:
-            velocities = grid_high_res.centres(2)
-            beams = (
-                beam.at(
-                    velocities * _KMS,
-                    VelocityConvention.of(grid_high_res.coords.spectral))
-                if beam.varies() else [beam])
-            pbeam_high_res = np.array(
-                [x.response(grid_high_res, model_cube.beam_centre())
-                 for x in beams])
-            self._pbeam_high_res = driver.mem_copy_h2d(
-                pbeam_high_res.astype(dtype))
+        self._pbeam_high_res = self._primary_beam_response()
 
-        # The low- and high-resolution data and weight cubes; without
-        # oversampling and padding they are one
-        self._cube_lo = driver.mem_alloc_d(shape_lo, dtype)
-        self._cube_high_res = self._cube_lo
-        driver.mem_fill(self._cube_lo, 0)
-        if size_lo != size_high_res:
-            self._cube_high_res = driver.mem_alloc_d(shape_high_res, dtype)
-            driver.mem_fill(self._cube_high_res, 0)
-        self._weights_lo = None
-        self._weights_high_res = None
-        if has_weights:
-            self._weights_lo = driver.mem_alloc_d(shape_lo, dtype)
-            self._weights_high_res = self._weights_lo
-            driver.mem_fill(self._weights_lo, 1)
-            if size_lo != size_high_res:
-                self._weights_high_res = driver.mem_alloc_d(
-                    shape_high_res, dtype)
-                driver.mem_fill(self._weights_high_res, 1)
+        # The low- and high-resolution data and weight cubes
+        self._cube_lo, self._cube_high_res = self._cubes(0)
+        self._weights_lo, self._weights_high_res = (
+            self._cubes(1) if has_weights else (None, None))
 
         # The scratch cube of the median filter, if any (of the
         # low-resolution cube)
         self._smoothed_lo = None
         if model_cube.median_size() is not None:
-            self._smoothed_lo = driver.mem_alloc_d(shape_lo, dtype)
+            self._smoothed_lo = driver.mem_alloc_d(
+                model_cube.grid().size[::-1], dtype)
 
-        self._model_cube = model_cube
-        self._varies = varies
-        self._separable = separable
-        self._grid_high_res = grid_high_res
-        self._edge_high_res = edge_high_res
-        self._has_weights = has_weights
-        self._driver = driver
-        self._backend_dmodel = driver.native_class('DModel', dtype)()
+    def _plan_separable_convolution(self, backend_fft: DriverFFT) -> None:
+        """
+        Make the convolution by the PSF along y and x, and the LSF of
+        each channel, for that along z (see _separable_kernels).
+        """
+        driver, dtype = self._driver, self._model_cube.dtype()
+        shape = self._grid_high_res.size[::-1]
+        psf_images, lsf_kernels = _separable_kernels(
+            self._model_cube, self._grid_high_res, self._lsf_size_high_res)
+        if psf_images is not None:
+            self._psf_convolution = backend_fft.convolution(
+                DriverFFT.shift_kernel(psf_images, axes=(1, 2)).astype(
+                    self._model_cube.fft_dtype()),
+                shape, axes=(1, 2), dtype=dtype)
+        if lsf_kernels is not None:
+            self._lsf_kernels_high_res = driver.mem_copy_h2d(
+                lsf_kernels.astype(dtype))
+            self._zscratch_high_res = driver.mem_alloc_d(shape, dtype)
+
+    def _primary_beam_response(self) -> DeviceArray | None:
+        """
+        Return the response of the primary beam on the high-resolution
+        grid: one image for all channels, or one for each channel of a
+        beam that varies with the frequency; None without a beam.
+        """
+        beam = self._model_cube.primary_beam()
+        if beam is None:
+            return None
+        grid = self._grid_high_res
+        beams = [beam]
+        if beam.varies():
+            beams = beam.at(
+                grid.centres(2) * _KMS,
+                VelocityConvention.of(grid.coords.spectral))
+        response = np.array(
+            [x.response(grid, self._model_cube.beam_centre()) for x in beams])
+        return self._driver.mem_copy_h2d(
+            response.astype(self._model_cube.dtype()))
+
+    def _cubes(self, value: float) -> tuple[DeviceArray, DeviceArray]:
+        """
+        Return new cubes filled with a value on the grid of the data and
+        on the high-resolution one: without oversampling and padding,
+        one cube for both.
+        """
+        size_lo = self._model_cube.grid().size
+        size_high_res = self._grid_high_res.size
+        cube_lo = self._filled_cube(size_lo, value)
+        if size_high_res == size_lo:
+            return cube_lo, cube_lo
+        return cube_lo, self._filled_cube(size_high_res, value)
+
+    def _filled_cube(
+            self, size: tuple[int, ...], value: float
+    ) -> DeviceArray:
+        """Return a new cube of a size, filled with a value."""
+        cube = self._driver.mem_alloc_d(size[::-1], self._model_cube.dtype())
+        self._driver.mem_fill(cube, value)
+        return cube
 
     def high_res_grid(self) -> Grid:
         """Return the high-resolution grid, with its padding."""
@@ -715,6 +677,49 @@ def plain_extra(data: np.ndarray, grid: Grid) -> np.ndarray:
 def _distinct[T](items: Sequence[T]) -> list[T]:
     """Return the distinct objects of a list (by identity), in order."""
     return list({id(item): item for item in items}.values())
+
+
+def _padded_grid(
+        model_cube: ModelCube, backend_fft: DriverFFT, separable: bool
+) -> tuple[Grid, tuple[int, int, int], int]:
+    """
+    Return the high-resolution grid of a ModelCube, with oversampling
+    pixels for each pixel of the data, centred on it, and the padding of
+    its convolution (separable, or not: see ModelCubePlan); the padding
+    before the data (edge); and the size of the LSF arrays on the grid.
+    Raise ValueError if its cube is too large, or as _separable_padding.
+    """
+    grid_lo = model_cube.grid()
+    coords = grid_lo.coords
+    psf, lsf = model_cube.psf(), model_cube.lsf()
+    oversampling = model_cube.oversampling()
+    size = tuple(grid_lo.size[i] * oversampling[i] for i in range(3))
+    step = tuple(coords.step[i] / oversampling[i] for i in range(3))
+    edge = (0, 0, 0)
+    lsf_size = 1
+    if separable:
+        size, edge, lsf_size = _separable_padding(
+            model_cube, size, step, backend_fft)
+    elif psf or lsf:
+        # The convolution is FFT-based, so the cube is padded for the
+        # size of the PSF and the LSF (1 for the one not given)
+        psf_size = psf.size(step[:2]) if psf else (1, 1)
+        if lsf:
+            lsf_size = model_cube.axis_lsf().size(step[2])
+        size, edge = backend_fft.convolution_shape(
+            size, psf_size + (lsf_size,))
+    # The cube at high resolution grows with the oversampling
+    try:
+        check_array_size(size[::-1])
+    except ValueError as e:
+        raise ValueError(
+            f"the model cube at high resolution: {e}; lower the option "
+            f"oversampling or cut the data") from None
+    rpix = tuple(
+        (coords.rpix[i] + 0.5) * oversampling[i] - 0.5 + edge[i]
+        for i in range(3))
+    grid = Grid(tuple(size), coords._replace(step=step, rpix=rpix), 2)
+    return grid, edge, lsf_size
 
 
 def _separable_padding(

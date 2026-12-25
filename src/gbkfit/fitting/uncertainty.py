@@ -4,7 +4,7 @@ Jacobian of the residuals, and the Gaussian (Laplace) approximation of
 the posterior from it.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Annotated, Any, Literal
 
 import numpy as np
@@ -188,107 +188,88 @@ def jacobian(
         If the function cannot take the points of a variable on either
         side of x.
     """
-    # Each column is (f(a) - f(b)) / d: the two points a and b of its
-    # difference (None for x itself, whose value is f0), and d
-    differences = []
-    for i, h in enumerate(steps):
-        room_up = upper[i] - x[i]
-        room_down = x[i] - lower[i]
-        if h > room_up and h > room_down:
-            # The bounds are narrower than the step: step to the bound
-            # with more room
-            h = max(room_up, room_down)
-        up, down = x.copy(), x.copy()
-        up[i] += h
-        down[i] -= h
-        can_up = h <= room_up
-        if scheme == 'central' and can_up and h <= room_down:
-            differences.append((up, down, 2 * h))
-        elif can_up:
-            differences.append((up, None, h))
-        else:
-            differences.append((None, down, h))
-    points = [p for a, b, _ in differences for p in (a, b) if p is not None]
-    needs_f0 = f0 is None and any(
-        a is None or b is None for a, b, _ in differences)
-    values = iter(func_batch(np.array(([x] if needs_f0 else []) + points)))
-    if needs_f0:
-        f0 = next(values)
-    columns, sides = [], []
-    for a, b, d in differences:
-        fa = f0 if a is None else next(values)
-        fb = f0 if b is None else next(values)
-        # Of a point the function cannot take, not finite (inf - inf):
-        # taken on the other side below
+    # The difference of each variable is that of a point above x and one
+    # below it, at these distances from it (0 for x itself)
+    differences = [
+        _difference(step, room_up, room_down, scheme == 'central')
+        for step, room_up, room_down in zip(steps, upper - x, x - lower)]
+    # The function at the points of the differences, by the variable and
+    # its change; at x itself, None
+    values: dict[tuple[int, float] | None, np.ndarray] = (
+        {} if f0 is None else {None: f0})
+
+    def ends(i: int) -> list[tuple[int, float] | None]:
+        above, below = differences[i]
+        return [(i, above) if above else None, (i, -below) if below else None]
+
+    def evaluate(variables: Iterable[int]) -> None:
+        points = dict.fromkeys(end for i in variables for end in ends(i))
+        new = [point for point in points if point not in values]
+        if new:
+            values.update(zip(new, func_batch(np.array(
+                [x if point is None else _changed(x, *point)
+                 for point in new]))))
+
+    def column(i: int) -> np.ndarray:
+        above, below = ends(i)
+        # Not finite (inf - inf), of a point the function cannot take
         with np.errstate(invalid='ignore'):
-            columns.append((fa - fb) / d)
-        sides.append((fa, fb))
-    bad = [i for i, column in enumerate(columns)
-           if not np.all(np.isfinite(column))]
-    if bad:
-        _other_sides(
-            func_batch, x, lower, upper, f0, differences, sides, columns, bad)
+            return (values[above] - values[below]) / sum(differences[i])
+
+    evaluate(range(len(x)))
+    columns = [column(i) for i in range(len(x))]
+    bad = [i for i, found in enumerate(columns)
+           if not np.all(np.isfinite(found))]
+    # Those are taken on the side of x whose point the function takes:
+    # of a central difference, known; of a one-sided one, the other
+    for i in bad:
+        above, below = differences[i]
+        if above and below:
+            takes_above = np.all(np.isfinite(values[i, above]))
+            differences[i] = (above, 0.0) if takes_above else (0.0, below)
+        else:
+            differences[i] = below, above
+            if below > upper[i] - x[i] or above > x[i] - lower[i]:
+                raise _no_side(x, i)
+    evaluate(bad)
+    for i in bad:
+        columns[i] = column(i)
+        if not np.all(np.isfinite(columns[i])):
+            raise _no_side(x, i)
     return np.stack(columns, axis=1)
 
 
-def _other_sides(
-        func_batch: Callable[[np.ndarray], Sequence[np.ndarray]],
-        x: np.ndarray,
-        lower: np.ndarray,
-        upper: np.ndarray,
-        f0: np.ndarray | None,
-        differences: list[tuple[np.ndarray | None, np.ndarray | None, float]],
-        sides: list[tuple[np.ndarray, np.ndarray]],
-        columns: list[np.ndarray],
-        bad: list[int]
-) -> None:
+def _difference(
+        step: float, room_up: float, room_down: float, central: bool
+) -> tuple[float, float]:
     """
-    Replace the columns of a Jacobian (see jacobian) that are not finite
-    by the one-sided difference on the side of x whose point the
-    function takes: of the central difference, its other point; of a
-    one-sided one, the point on the other side, if within the bounds.
+    Return how far above and below x the two points of the difference of
+    a variable are (see jacobian), of a step within its bounds, room_up
+    above x and room_down below: both a step away if central, else one
+    of them (above, if it can be) and x itself (0).
+    """
+    if step > room_up and step > room_down:
+        # The bounds are narrower than the step: step to the bound with
+        # more room
+        step = max(room_up, room_down)
+    if central and step <= room_up and step <= room_down:
+        return step, step
+    return (step, 0.0) if step <= room_up else (0.0, step)
 
-    Raises
-    ------
-    ModelEvaluationError
-        If the function takes the points on neither side.
-    """
-    def failure(i: int) -> ModelEvaluationError:
-        return ModelEvaluationError(
-            f"the Jacobian cannot be evaluated: the function cannot be "
-            f"evaluated on either side of the free values {x.tolist()} "
-            f"along the free value {i}")
-    # Each column becomes sign (f(point) - f0) / h, f(point) known or
-    # evaluated (None)
-    plans = []
-    for i in bad:
-        a, b, d = differences[i]
-        fa, fb = sides[i]
-        if a is not None and b is not None:
-            if np.all(np.isfinite(fa)):
-                plans.append((i, None, 1, d / 2, fa))
-            elif np.all(np.isfinite(fb)):
-                plans.append((i, None, -1, d / 2, fb))
-            else:
-                raise failure(i)
-            continue
-        point, sign = x.copy(), 1 if a is None else -1
-        point[i] += sign * d
-        if not lower[i] <= point[i] <= upper[i]:
-            raise failure(i)
-        plans.append((i, point, sign, d, None))
-    points = [point for _, point, _, _, f in plans if f is None]
-    values = (
-        iter(func_batch(np.array(([x] if f0 is None else []) + points)))
-        if f0 is None or points else iter(()))
-    if f0 is None:
-        f0 = next(values)
-    for i, _, sign, h, f in plans:
-        f = next(values) if f is None else f
-        column = sign * (f - f0) / h
-        if not np.all(np.isfinite(column)):
-            raise failure(i)
-        columns[i] = column
+
+def _changed(x: np.ndarray, i: int, change: float) -> np.ndarray:
+    """Return a copy of x with its value i changed by change."""
+    point = x.copy()
+    point[i] += change
+    return point
+
+
+def _no_side(x: np.ndarray, i: int) -> ModelEvaluationError:
+    """Return the error of a function that takes no point near x."""
+    return ModelEvaluationError(
+        f"the Jacobian cannot be evaluated: the function cannot be "
+        f"evaluated on either side of the free values {x.tolist()} "
+        f"along the free value {i}")
 
 
 def sample_values(

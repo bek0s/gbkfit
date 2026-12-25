@@ -492,8 +492,34 @@ class _RowsSolver:
         Return the values at the standard deviation std of all priors
         (theirs if None), and the chi-square of the rows of the data.
         """
-        rows, target = self._rows, self._target
         mean, stds, lower = _priors(self._solves, self._sizes, std)
+        values, factor = self._newton(mean, stds, lower, std)
+        log_term = 0.0
+        if self._solves[0].likelihood() == 'integrated':
+            log_term = -float(np.sum(np.log(np.diag(factor[0]))))
+        counted = len(self._target) if self._ndata is None else self._ndata
+        diagonal = _inverse_diagonal(factor)
+        m_eff = counted - float(np.sum(diagonal[:counted]))
+        residuals = self._rows[:counted] @ values - self._target[:counted]
+        solution = Solution(
+            values, (values - mean) / stds, log_term, m_eff)
+        return solution, float(residuals @ residuals)
+
+    def _newton(
+            self,
+            mean: np.ndarray,
+            stds: np.ndarray,
+            lower: np.ndarray,
+            std: float | None
+    ) -> tuple[np.ndarray, tuple[np.ndarray, bool]]:
+        """
+        Return the best values, of priors of the given means, standard
+        deviations and minima, by Newton steps on their dual y; and the
+        Cholesky factor of the Newton matrix at them. With one standard
+        deviation std of all priors, from the last solution, if any,
+        which this one replaces.
+        """
+        rows, target = self._rows, self._target
         # The variances: scale times those of a scale of 1, base
         # Exactly 1 with one standard deviation of all priors, so that
         # the matrix of all values is made once for all of them
@@ -540,15 +566,8 @@ class _RowsSolver:
                     1 + np.linalg.norm(target)):
                 break
             step = -scipy.linalg.cho_solve(factor, gradient)
-            # Backtracking, over the kinks of max
-            slope = float(step @ gradient)
-            length = 1.0
-            while True:
-                trial, trial_values = dual(y + length * step)
-                if (trial <= value + _ROWS_ARMIJO * length * slope
-                        or length < _ROWS_MIN_STEP):
-                    break
-                length /= 2
+            length, trial, trial_values = _backtrack(
+                dual, y, step, value, float(step @ gradient))
             # The solution to rounding: a full step that keeps F, or no
             # step that lowers the dual beyond rounding, e.g. of a value
             # at its minimum, in F and out of it from step to step
@@ -564,26 +583,7 @@ class _RowsSolver:
                 f"{_ROWS_MAX_STEPS} Newton steps")
         if std is not None:
             self._last = y, free, gram
-        log_term = 0.0
-        if self._solves[0].likelihood() == 'integrated':
-            log_term = -float(np.sum(np.log(np.diag(factor[0]))))
-        # The diagonal of H^-1, of the inverse of its Cholesky factor:
-        # H = U^T U, or L L^T
-        triangle, is_lower = factor
-        trtri, = scipy.linalg.get_lapack_funcs(('trtri',), (triangle,))
-        inverse, info = trtri(triangle, lower=is_lower)
-        if info != 0:
-            raise ModelEvaluationError(
-                f"the Newton matrix of the values solved on rows is "
-                f"singular (trtri: {info})")
-        inverse = np.tril(inverse) if is_lower else np.triu(inverse)
-        diagonal = np.sum(inverse ** 2, axis=0 if is_lower else 1)
-        counted = len(y) if self._ndata is None else self._ndata
-        m_eff = counted - float(np.sum(diagonal[:counted]))
-        residuals = rows[:counted] @ values - target[:counted]
-        solution = Solution(
-            values, (values - mean) / stds, log_term, m_eff)
-        return solution, float(residuals @ residuals)
+        return values, factor
 
     def _all_matrix(self, base: np.ndarray) -> np.ndarray:
         """
@@ -622,6 +622,43 @@ class _RowsSolver:
                 self._all_matrix(base)
                 - (rows[:, fixed] * base[fixed]) @ rows[:, fixed].T)
         return (rows[:, free] * base[free]) @ rows[:, free].T
+
+
+def _backtrack(
+        dual: Callable[[np.ndarray], tuple[float, np.ndarray]],
+        y: np.ndarray,
+        step: np.ndarray,
+        value: float,
+        slope: float
+) -> tuple[float, float, np.ndarray]:
+    """
+    Return how much of a Newton step from y to take: all of it, halved
+    until it lowers the dual enough (from value, along slope), over the
+    kinks of its max; with the dual there, and its values.
+    """
+    length = 1.0
+    while True:
+        trial, trial_values = dual(y + length * step)
+        if (trial <= value + _ROWS_ARMIJO * length * slope
+                or length < _ROWS_MIN_STEP):
+            return length, trial, trial_values
+        length /= 2
+
+
+def _inverse_diagonal(factor: tuple[np.ndarray, bool]) -> np.ndarray:
+    """
+    Return the diagonal of the inverse of a matrix from its Cholesky
+    factor (U^T U, or L L^T), by the inverse of the factor.
+    """
+    triangle, is_lower = factor
+    trtri, = scipy.linalg.get_lapack_funcs(('trtri',), (triangle,))
+    inverse, info = trtri(triangle, lower=is_lower)
+    if info != 0:
+        raise ModelEvaluationError(
+            f"the Newton matrix of the values solved on rows is singular "
+            f"(trtri: {info})")
+    inverse = np.tril(inverse) if is_lower else np.triu(inverse)
+    return np.sum(inverse ** 2, axis=0 if is_lower else 1)
 
 
 def check_together(solves: Sequence[Solve], sizes: Sequence[int]) -> None:

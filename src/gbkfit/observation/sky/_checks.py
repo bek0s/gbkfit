@@ -279,9 +279,9 @@ def check_beams(
                     f"per beam of the data")
             continue
         # A beam for each channel, against the PSF at the point of each
-        beams = [
+        channel_beams = [
             Beam(*values) for values in zip(beam.bmaj, beam.bmin, beam.bpa)]
-        psfs = [None] * len(beams)
+        psfs = [None] * len(channel_beams)
         if psf is not None:
             try:
                 psfs = psf.at(
@@ -292,18 +292,18 @@ def check_beams(
                 # place; the model says so
                 continue
         differ = [
-            i for i, (x, y) in enumerate(zip(psfs, beams))
+            i for i, (x, y) in enumerate(zip(psfs, channel_beams))
             if not _is_beam(x, y)]
         if differ:
             i = differ[0]
             warn(
                 f"the data ({key}) have a beam for each channel, but the PSF "
                 f"of the instrument is another at {len(differ)} of their "
-                f"{len(beams)} channels: e.g. at "
+                f"{len(channel_beams)} channels: e.g. at "
                 f"{gbkfit.units.format_quantity(beam.spectral[i])}, the beam "
-                f"{_beam_text(beams[i])} and the PSF {_psf_text(psfs[i])}; "
-                f"the model is smoothed by the PSF, and its light per beam "
-                f"is per beam of the data")
+                f"{_beam_text(channel_beams[i])} and the PSF "
+                f"{_psf_text(psfs[i])}; the model is smoothed by the PSF, "
+                f"and its light per beam is per beam of the data")
 
 
 def _is_beam(psf: PSF | None, beam: Beam) -> bool:
