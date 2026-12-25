@@ -61,13 +61,16 @@ class FreeElement:
     n : int, optional
         The number of values of a grid, evenly spaced from the minimum
         to the maximum.
+    step : float, optional
+        The relative step of the finite differences of least squares
+        (see FitParamLeastSquares).
 
     Raises
     ------
     ValueError
         If the bounds, with the support of the prior, are empty, the
-        value is not finite or not within them, sigma or width is not
-        finite and positive, or n is not an integer of at least 2.
+        value is not finite or not within them, sigma, width or step is
+        not finite and positive, or n is not an integer of at least 2.
     """
 
     @classmethod
@@ -97,12 +100,13 @@ class FreeElement:
             prior: Prior | None = None,
             sigma: float | None = None,
             width: float | None = None,
-            n: int | None = None
+            n: int | None = None,
+            step: float | None = None
     ):
         check_range(min, max)
         self._given = dict(
             value=value, min=min, max=max, prior=prior, sigma=sigma,
-            width=width, n=n)
+            width=width, n=n, step=step)
         minimum, maximum = min, max
         if prior is not None:
             low, high = prior.support()
@@ -117,7 +121,8 @@ class FreeElement:
                 raise ValueError(
                     f"option 'value' ({value}) must be in the range "
                     f"[{minimum}, {maximum}]")
-        for name, option in (('sigma', sigma), ('width', width)):
+        for name, option in (
+                ('sigma', sigma), ('width', width), ('step', step)):
             if option is not None and not (
                     math.isfinite(option) and option > 0):
                 raise ValueError(
@@ -135,6 +140,7 @@ class FreeElement:
         self._sigma = sigma
         self._width = width
         self._n = n
+        self._step = step
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, FreeElement) and self.dump() == other.dump()
@@ -200,6 +206,13 @@ class FreeElement:
     def n(self) -> int | None:
         """Return the number of values of a grid, if any."""
         return self._n
+
+    def step(self) -> float | None:
+        """
+        Return the relative step of the finite differences of least
+        squares, if any.
+        """
+        return self._step
 
 
 @dataclasses.dataclass(frozen=True)

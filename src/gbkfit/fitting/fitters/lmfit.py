@@ -12,9 +12,8 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
-    LeastSquaresFunctions, inside_bounds, relative_step)
-from gbkfit.fitting.fitparams import (
-    FitParam, FitParamBounded, FitParamLeastSquares)
+    LeastSquaresFunctions, inside_bounds, relative_steps)
+from gbkfit.fitting.fitparams import FitParam, FitParamLeastSquares
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps)
@@ -42,7 +41,8 @@ class FitterLMFitLeastSquares(Fitter):
     each value.
 
     The free elements take a value (where to start), and optional min,
-    max and a Gaussian or uniform prior (see FitParamLeastSquares).
+    max, a Gaussian or uniform prior, and step (see
+    FitParamLeastSquares; the option step of the fitter is the default).
 
     Parameters
     ----------
@@ -131,6 +131,9 @@ class FitterLMFitLeastSquares(Fitter):
         self._gtol = gtol
         self._step = step
 
+    def _tuning(self) -> dict[str, Any]:
+        return {} if self._step is None else dict(step=self._step)
+
     def _run(
             self,
             problem: FitProblem,
@@ -138,21 +141,21 @@ class FitterLMFitLeastSquares(Fitter):
             rng: np.random.Generator
     ) -> FitRun:
         import lmfit
-        params = typing.cast(list[FitParamBounded], fit_params)
+        params = typing.cast(list[FitParamLeastSquares], fit_params)
         x0 = np.array([p.value() for p in params])
         lower, upper, scales = Bounds.of(params)
-        step = self._step or relative_step(problem.precision(), 'forward')
+        steps = relative_steps(params, problem.precision(), 'forward')
         # MINPACK's own steps (sqrt(epsfcn) times the value) are too
         # small for float32 models at small values, and scipy's at 0
         # (see LeastSquaresFunctions)
         minpack = self._method == 'leastsq'
         functions = LeastSquaresFunctions(
-            problem.residuals_batch, lower, upper, scales, 'forward', step,
+            problem.residuals_batch, lower, upper, scales, 'forward', steps,
             problem.names(), takes_bad_points=not minpack)
         # A start on a bound does not move: lmfit's map of bounded
         # values (leastsq) is flat there, and TRF's first steps are tiny
         x0 = inside_bounds(
-            x0, lower, upper, finite_difference_steps(x0, scales, step))
+            x0, lower, upper, finite_difference_steps(x0, scales, steps))
         # lmfit names its parameters; the names of elements
         # (e.g. 'v[3]') are not valid ones
         lmfit_params = lmfit.Parameters()

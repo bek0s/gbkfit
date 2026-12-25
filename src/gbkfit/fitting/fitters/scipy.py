@@ -13,9 +13,8 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
-    LeastSquaresFunctions, inside_bounds, relative_step)
-from gbkfit.fitting.fitparams import (
-    FitParam, FitParamBounded, FitParamLeastSquares)
+    LeastSquaresFunctions, inside_bounds, relative_steps)
+from gbkfit.fitting.fitparams import FitParam, FitParamLeastSquares
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps)
@@ -50,7 +49,8 @@ class FitterScipyLeastSquares(Fitter):
     by finite differences.
 
     The free elements take a value (where to start), and optional min,
-    max and a Gaussian or uniform prior (see FitParamLeastSquares).
+    max, a Gaussian or uniform prior, and step (see
+    FitParamLeastSquares; the option step of the fitter is the default).
 
     Parameters
     ----------
@@ -166,18 +166,21 @@ class FitterScipyLeastSquares(Fitter):
         self._gtol = gtol
         self._step = step
 
+    def _tuning(self) -> dict[str, Any]:
+        return {} if self._step is None else dict(step=self._step)
+
     def _run(
             self,
             problem: FitProblem,
             fit_params: list[FitParam],
             rng: np.random.Generator
     ) -> FitRun:
-        params = typing.cast(list[FitParamBounded], fit_params)
+        params = typing.cast(list[FitParamLeastSquares], fit_params)
         x0 = np.array([p.value() for p in params])
         lower, upper, scales = Bounds.of(params)
         scheme: Literal['forward', 'central'] = (
             'central' if self._jac == '3-point' else 'forward')
-        step = self._step or relative_step(problem.precision(), scheme)
+        steps = relative_steps(params, problem.precision(), scheme)
         options: dict[str, Any] = dict(
             method=self._method, x_scale=self._x_scale, loss=self._loss,
             f_scale=self._f_scale, max_nfev=self._max_nfev, ftol=self._ftol,
@@ -185,7 +188,7 @@ class FitterScipyLeastSquares(Fitter):
         # A start on a bound does not move: the map of bounded values of
         # 'lm' is flat there, and TRF's first steps are tiny
         x0 = inside_bounds(
-            x0, lower, upper, finite_difference_steps(x0, scales, step))
+            x0, lower, upper, finite_difference_steps(x0, scales, steps))
         # The residuals are new arrays each call, which scipy needs (it
         # keeps those of earlier calls; scipy issue #11493)
         if self._method == 'lm':
@@ -197,14 +200,14 @@ class FitterScipyLeastSquares(Fitter):
                 lambda ps: problem.residuals_batch(
                     [transform.to_bounded(p) for p in ps]),
                 -unbounded, unbounded, transform.internal_scales(scales),
-                scheme, step, problem.names(), takes_bad_points=False)
+                scheme, steps, problem.names(), takes_bad_points=False)
             result = scipy.optimize.least_squares(
                 functions.residuals, transform.to_internal(x0),
                 jac=functions.jacobian, **options)
             x = transform.to_bounded(result.x)
         else:
             functions = LeastSquaresFunctions(
-                problem.residuals_batch, lower, upper, scales, scheme, step,
+                problem.residuals_batch, lower, upper, scales, scheme, steps,
                 problem.names())
             result = scipy.optimize.least_squares(
                 functions.residuals, x0, jac=functions.jacobian,

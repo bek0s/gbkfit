@@ -110,7 +110,7 @@ class UncertaintyOptions(Serializable):
 def finite_difference_steps(
         x: np.ndarray,
         scales: np.ndarray,
-        relative: float
+        relative: float | np.ndarray
 ) -> np.ndarray:
     """
     Return the steps of finite differences for each free element: a
@@ -128,8 +128,8 @@ def finite_difference_steps(
         The free values.
     scales : np.ndarray
         The typical scale of each.
-    relative : float
-        The relative step.
+    relative : float or np.ndarray
+        The relative step: one for all, or of each.
 
     Returns
     -------

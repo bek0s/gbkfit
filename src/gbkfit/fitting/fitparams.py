@@ -177,18 +177,47 @@ class FitParamLeastSquares(FitParamBounded):
     (see FitParamBounded): a prior must have a residual
     (see Prior.residual; e.g. Gaussian or uniform, not log-uniform).
 
+    Parameters
+    ----------
+    value : float
+        The initial value.
+    minimum, maximum : float, optional
+        The bounds (config: min, max; by default none).
+    prior : Prior, optional
+        The prior.
+    step : float, optional
+        The relative step of its finite differences
+        (see finite_difference_steps; by default, that of the fitter,
+        if any, or else the best for the precision of the models). A
+        value that changes the model by little more than its rounding
+        needs a larger one.
+
     Raises
     ------
     ValueError
-        As FitParamBounded, or if the prior has no residual.
+        As FitParamBounded, or if the prior has no residual, or the step
+        is not finite and positive.
     """
+
+    properties = FitParamBounded.properties + ('step',)
+
+    @classmethod
+    def of(
+            cls, element: FreeElement, defaults: Mapping[str, Any]
+    ) -> Self:
+        bounded = FitParamBounded.of(element, defaults)
+        step = element.step()
+        return cls(
+            bounded.value(), bounded.minimum(), bounded.maximum(),
+            bounded.prior(), defaults.get('step') if step is None else step)
 
     def __init__(
             self,
             value: float,
             minimum: float = -math.inf,
             maximum: float = math.inf,
-            prior: Prior | None = None
+            prior: Prior | None = None,
+            step: float | None = None
     ):
         if prior is not None and not prior.has_residual():
             raise ValueError(
@@ -196,6 +225,14 @@ class FitParamLeastSquares(FitParamBounded):
                 f"'{prior.type()}' (it has no residual); use a Gaussian or "
                 f"a uniform prior, or another optimizer")
         super().__init__(value, minimum, maximum, prior)
+        if step is not None and not (math.isfinite(step) and step > 0):
+            raise ValueError(
+                f"option 'step' must be finite and positive; it is {step}")
+        self._step = step
+
+    def step(self) -> float | None:
+        """Return the relative step of its differences, if any."""
+        return self._step
 
 
 class FitParamPrior(FitParam):

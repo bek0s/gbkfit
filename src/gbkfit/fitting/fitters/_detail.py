@@ -13,7 +13,7 @@ import numpy as np
 
 from gbkfit.config import config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, NoSolutionError
-from gbkfit.fitting.fitparams import FitParamWalkers
+from gbkfit.fitting.fitparams import FitParamLeastSquares, FitParamWalkers
 from gbkfit.fitting.result import Evidence
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps, jacobian)
@@ -238,6 +238,21 @@ def relative_step(
     return precision ** (1 / 3 if scheme == 'central' else 1 / 2)
 
 
+def relative_steps(
+        params: Sequence[FitParamLeastSquares],
+        precision: float,
+        scheme: Literal['forward', 'central']
+) -> np.ndarray:
+    """
+    Return the relative step of the finite differences of each free
+    element: its own (or that of the fitter: see FitParamLeastSquares),
+    or else the best for models of a precision (see relative_step).
+    """
+    best = relative_step(precision, scheme)
+    steps = (param.step() for param in params)
+    return np.array([best if step is None else step for step in steps])
+
+
 def corrected_evidence(
         evidence: Evidence,
         normalisation: Evidence
@@ -326,8 +341,9 @@ class LeastSquaresFunctions:
         The typical scales of the variables (see FitParam.scale).
     scheme : {'forward', 'central'}
         The finite differences.
-    relative : float
-        The relative step (see relative_step).
+    relative : float or np.ndarray
+        The relative step: one for all, or of each variable
+        (see relative_steps).
     names : Sequence[str]
         The names of the variables (of the warnings).
     takes_bad_points : bool, optional
@@ -345,7 +361,7 @@ class LeastSquaresFunctions:
             upper: np.ndarray,
             scales: np.ndarray,
             scheme: Literal['forward', 'central'],
-            relative: float,
+            relative: float | np.ndarray,
             names: Sequence[str],
             takes_bad_points: bool = True
     ):
@@ -453,7 +469,7 @@ class LeastSquaresFunctions:
             _log.warning(
                 "the residuals do not change with %s here at its step of "
                 "the finite differences, %s", self._names[i],
-                "but do at 100 times it: give the fitter a larger step"
+                "but do at 100 times it: give it a larger step"
                 if moves else "nor at 100 times it: it cannot move from here")
 
     def _change_at_wider_steps(

@@ -3,6 +3,7 @@ Tests for the fitting core (priors, the options of the free elements,
 the uncertainty) and the fitters, on a mock image with known parameters.
 """
 
+import importlib
 import inspect
 import logging
 import math
@@ -236,6 +237,13 @@ def test_the_tuning_of_an_element_or_else_of_its_fitter():
     unstarted = FreeElement.load(dict(min=0, max=4))
     assert FitParamWalkers.of(element, dict(width=0.5)).width() == 0.5
     assert FitParamWalkers.of(unstarted, dict(width=0.5)).width() is None
+    from gbkfit.fitting.fitparams import FitParamLeastSquares
+    stepped = FreeElement.load(dict(value=1, step=0.01))
+    assert FitParamLeastSquares.of(stepped, dict(step=0.1)).step() == 0.01
+    assert FitParamLeastSquares.of(element, dict(step=0.1)).step() == 0.1
+    assert FitParamLeastSquares.of(element, {}).step() is None
+    with pytest.raises(ValueError, match="'step' must be finite and pos"):
+        FreeElement.load(dict(value=1, step=0))
     # A property of another fitter is known; a typo is not
     with pytest.raises(
             ConfigError, match=r"'sigmaa' \(did you mean 'sigma'\?\)"):
@@ -399,8 +407,7 @@ def test_the_jacobian_warns_of_values_the_residuals_do_not_change_with(
         functions.jacobian(np.full(3, 0.25))
     assert [r.getMessage() for r in caplog.records] == [
         "the residuals do not change with b here at its step of the "
-        "finite differences, but do at 100 times it: give the fitter a "
-        "larger step",
+        "finite differences, but do at 100 times it: give it a larger step",
         "the residuals do not change with c here at its step of the "
         "finite differences, nor at 100 times it: it cannot move from "
         "here"]
@@ -1713,6 +1720,42 @@ def test_least_squares_move_values_from_awkward_starts(fitter):
     # With float64 FFTs, scipy's 'lm' stops 1.4e-5 above the others,
     # where its xtol is met with the default step
     assert result.best().chi2 == pytest.approx(local.chi2, rel=1e-4)
+
+
+@pytest.mark.parametrize('module, fitter', [
+    ('scipy', dict(type='scipy.least_squares', method='trf', max_nfev=2)),
+    ('scipy', dict(type='scipy.least_squares', method='lm', max_nfev=2)),
+    ('lmfit', dict(type='lmfit.least_squares', max_nfev=2))])
+def test_each_value_takes_its_own_step(monkeypatch, module, fitter):
+    # Its own, or else that of the fitter, or else that of the precision
+    # of the models; also in each start of a multi-start
+    pytest.importorskip('lmfit')
+    module = importlib.import_module(f'gbkfit.fitting.fitters.{module}')
+    from gbkfit.fitting import fitter_parser
+    steps = []
+    functions = module.LeastSquaresFunctions
+
+    def recording(func_batch, lower, upper, scales, scheme, relative,
+                  names, *args, **kwargs):
+        steps.append(dict(zip(names, relative, strict=True)))
+        return functions(func_batch, lower, upper, scales, scheme,
+                         relative, names, *args, **kwargs)
+    monkeypatch.setattr(module, 'LeastSquaresFunctions', recording)
+    objective = mock_objective(DriverHost())
+    properties = bounded_properties()
+    properties['posa']['step'] = 0.01
+    params = ParamSpace.from_properties(objective.pdescs(), properties)
+    for options, others in (
+            (fitter, pytest.approx(2 ** -11.5)),
+            (fitter | dict(step=0.002), 0.002),
+            (dict(type='multistart', local=fitter | dict(step=0.002),
+                  nstarts=2), 0.002)):
+        steps.clear()
+        fitter_parser.load(options).fit(objective, params)
+        assert steps
+        for taken in steps:
+            assert taken == dict.fromkeys(properties, others) | dict(
+                posa=0.01)
 
 
 @pytest.mark.parametrize('fitter', [
