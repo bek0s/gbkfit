@@ -53,6 +53,10 @@ class StageCache[Output]:
     the same as the last is not kept, and its version stays, so that the
     stages that take it are not evaluated again.
 
+    A stage that fails leaves no output: it may write its outputs in one
+    memory, whose last output it then wrote over in part. It is
+    evaluated again the next time, at whatever values.
+
     Parameters
     ----------
     reads : Iterable of str
@@ -151,13 +155,15 @@ class StageCache[Output]:
             The output of the stage.
         """
         view = self.view(params)
+        # A stage that fails may have written over part of its output
+        last, self._kept = self._kept, None
         output = stage(view)
         values = {
             name: value if np.isscalar(value) else np.array(value)
             for name, value in view.items()}
-        if (self._kept is not None and self._same is not None
-                and self._same(output, self._kept[2])):
-            output = self._kept[2]
+        if (last is not None and self._same is not None
+                and self._same(output, last[2])):
+            output = last[2]
         else:
             self._version += 1
         self._kept = (values, self._taken(), output)

@@ -1,11 +1,14 @@
 """
 Tests for the caches of the stages of evaluations (see StageCache): a
 stage is evaluated again only when the values it reads, or the stages it
-takes, change; and an output that comes out the same as the last keeps
-its version, so that the stages that take it are not evaluated again.
+takes, change; an output that comes out the same as the last keeps its
+version, so that the stages that take it are not evaluated again; and a
+stage that fails leaves no output to give again.
 """
 
-from gbkfit.params import StageCache
+import pytest
+
+from gbkfit.params import ModelEvaluationError, StageCache
 
 
 def counted(output):
@@ -52,3 +55,28 @@ def test_an_output_the_same_as_the_last_keeps_its_version():
     # Forgotten, its next output is new
     first.forget()
     assert first.evaluate(dict(a=6), stage) == 6 and first.version() == 4
+
+
+def test_a_stage_that_fails_is_evaluated_again_at_the_values_before():
+    # A stage writes its output in its own memory, so one that fails
+    # halfway leaves half of a new output there: back at the values of
+    # its last output, it is evaluated again, and so are those that take
+    # it
+    first = StageCache(['a'])
+    second = StageCache([], (first,))
+    memory = [0.0, 0.0]
+
+    def stage(view):
+        memory[0] = view['a']
+        if view['a'] < 0:
+            raise ModelEvaluationError("a is negative")
+        memory[1] = view['a']
+        return memory
+
+    assert first.evaluate(dict(a=1.0), stage) == [1.0, 1.0]
+    assert second.evaluate(dict(a=1.0), lambda view: sum(memory)) == 2.0
+    with pytest.raises(ModelEvaluationError):
+        first.evaluate(dict(a=-5.0), stage)
+    assert first.evaluate(dict(a=1.0), stage) == [1.0, 1.0]
+    taker, taken = counted(lambda view: sum(memory))
+    assert second.evaluate(dict(a=1.0), taker) == 2.0 and len(taken) == 1
