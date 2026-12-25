@@ -93,6 +93,7 @@ def test_slit_spectra_width_is_the_mean_of_its_rows(driver):
         lslit, scube[:, 19:22, :].mean(axis=1), rtol=1e-4,
         atol=1e-5 * scube.max())
 
+
 def test_slit_spectra_objective_residual(driver):
     # Data equal to the model plus 1, with errors of 2: every residual
     # (model - data) / error is -0.5

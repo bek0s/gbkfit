@@ -1926,6 +1926,7 @@ def test_cosmologies_give_their_epochs():
     with pytest.raises(ValueError, match="name: must be one of"):
         gbkfit.cosmology.CosmologyPublished('Planck99')
 
+
 MASS = [
     dict(type='disk', name='stars', surface=dict(type='exponential'),
          vertical=dict(type='thin')),

@@ -67,10 +67,11 @@ def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
 
 
 def test_data_without_errors_are_warned_of_at_their_dataset(tmp_path):
-    # Each of their values counts with an error of 1 in their unit, which
-    # the chi-square and the uncertainties of a fit then take as their
-    # noise (a reduced chi-square of 7e-5 on data of mJy/beam), unless
-    # the scale of their noise is fitted; a jitter alone adds to the 1
+    # Each of their values counts with an error of 1 in their unit,
+    # which the chi-square and the uncertainties of a fit then take as
+    # their noise (a reduced chi-square of 7e-5 on data of mJy/beam),
+    # unless the scale of their noise is fitted; a jitter alone adds to
+    # the 1
     data = image(tmp_path / 'image.fits') | dict(unit='Jy/beam')
     config = dict(
         version=VERSION, root=str(tmp_path), galaxies=[GALAXY],

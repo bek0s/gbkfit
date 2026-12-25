@@ -78,4 +78,3 @@ class Comparisons:
                         ref.setup, ref.number, index, fitted, run.state,
                         run.created))
         return sorted(found, key=lambda r: r.created, reverse=True)
-

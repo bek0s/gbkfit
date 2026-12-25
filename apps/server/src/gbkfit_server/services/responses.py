@@ -206,6 +206,7 @@ class Responses:
         # as much as they are, or of channels of the data, each of width
         # 1
         data = 1.0 if axis == u.pix else channel
+
         def on(width: float) -> ChannelLSF:
             width = width if data is None else data
             return lsf.on(

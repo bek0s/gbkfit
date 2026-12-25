@@ -196,6 +196,8 @@ class _Parents(NamedTuple):
     output: argparse.ArgumentParser
     results: argparse.ArgumentParser
     config: argparse.ArgumentParser
+
+
 def _make_parser() -> argparse.ArgumentParser:
     """Return the parser of the command line."""
     from gbkfit import __version__ as version

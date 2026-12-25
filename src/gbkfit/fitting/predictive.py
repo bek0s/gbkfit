@@ -33,7 +33,6 @@ __all__ = [
 ]
 
 
-
 @dataclasses.dataclass(frozen=True)
 class PriorPredictive:
     """
@@ -57,7 +56,6 @@ class PriorPredictive:
     chi2: np.ndarray
     bands: list[dict[str, np.ndarray]]
     coverage: list[dict[str, float]]
-
 
 
 @dataclasses.dataclass(frozen=True)
@@ -86,7 +84,6 @@ class PredictiveScore:
     p_eff: float
     pointwise: np.ndarray
     pareto_k: np.ndarray | None = None
-
 
 
 def prior_predictive(
@@ -170,7 +167,6 @@ def prior_predictive(
     return PriorPredictive(chi2=chi2, bands=bands, coverage=coverage)
 
 
-
 def pointwise_log_likelihoods(
         objective: Objective,
         params: ParamSpace,
@@ -211,7 +207,6 @@ def pointwise_log_likelihoods(
         for x in np.atleast_2d(np.asarray(samples, dtype=float))])
 
 
-
 def waic(
         log_likelihoods: npt.ArrayLike,
         blocks: npt.ArrayLike | None = None
@@ -248,7 +243,6 @@ def waic(
     lppd = _lppd(ll)
     pointwise = lppd - np.var(ll, axis=0, ddof=1)
     return _score(pointwise, lppd, None)
-
 
 
 def loo(
@@ -307,7 +301,6 @@ def loo(
     return _score(pointwise, lppd, pareto_k)
 
 
-
 def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     """
     Return the difference of the elpd of two fits of the same data
@@ -342,13 +335,11 @@ def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     return float(difference.sum()), _error(difference)
 
 
-
 def _coverage(data: np.ndarray, band: np.ndarray) -> float:
     """Return the share of the finite data within the 5-95 band."""
     good = np.isfinite(data) & np.isfinite(band[0]) & np.isfinite(band[2])
     inside = (data[good] >= band[0][good]) & (data[good] <= band[2][good])
     return float(inside.mean()) if good.any() else float('nan')
-
 
 
 def _blocked(
@@ -374,14 +365,12 @@ def _blocked(
     return summed
 
 
-
 def _lppd(ll: np.ndarray) -> np.ndarray:
     """
     Return the log of the mean likelihood of each point over the
     samples of log-likelihoods (samples, points).
     """
     return scipy.special.logsumexp(ll, axis=0) - np.log(len(ll))
-
 
 
 def _score(
@@ -396,11 +385,9 @@ def _score(
         pareto_k=pareto_k)
 
 
-
 def _error(pointwise: np.ndarray) -> float:
     """Return the standard error of the sum of values of points."""
     return float(np.sqrt(len(pointwise) * np.var(pointwise, ddof=1)))
-
 
 
 def _smoothed_log_weights(
@@ -430,7 +417,6 @@ def _smoothed_log_weights(
             # None above the largest ratio
             log_ratios = np.minimum(log_ratios, 0)
     return log_ratios - scipy.special.logsumexp(log_ratios), float(k)
-
 
 
 def _fit_generalised_pareto(x: np.ndarray) -> tuple[float, float]:

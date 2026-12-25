@@ -723,6 +723,7 @@ def test_files_are_written_and_can_be_emptied(client):
         == 204
     assert client.get(f'/api/v1/files/{path}').text == ''
 
+
 def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
     psf = client.post('/api/v1/views/psf', json=dict(
         project='study', options=dict(type='gauss', sigma=1.0))).json()
@@ -1793,7 +1794,6 @@ def test_a_job_prepares_moment_maps_with_one_mask(client, root):
     assert np.isfinite(prepared).sum() == 18
 
 
-
 def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     # Its rotation curve is fitted; it emits no light
     galaxy = dict(distance=dict(type='parameter'), mass=[dict(
@@ -1818,6 +1818,7 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
         project='study', galaxy=galaxy, size=32))
     assert response.status_code == 400
     assert 'no component that emits light' in response.text
+
 
 def test_the_files_of_moment_maps_are_lists(client):
     job = client.post('/api/v1/jobs', json=dict(
@@ -2369,6 +2370,7 @@ def test_a_lens_is_drawn_without_its_hidden_pieces(client):
     # source_redshift, which only its hidden shear takes, is no problem
     lens = LENS | dict(pieces=[
         dict(type='sie', source_redshift=3.0), dict(type='shear')])
+
     def view(properties, hidden):
         response = client.post('/api/v1/views/lens', json=dict(
             project='study', lens=lens, properties=properties, size=32,

@@ -198,6 +198,7 @@ def test_the_near_side_is_where_outflows_approach(driver, evaluate_cases):
     near, far = np.argsort(transmitted)
     assert mean_velocity[near] < 0 < mean_velocity[far]
 
+
 def image_and_optical_depth(driver, evaluate_cases, opacity, depth_step):
     """
     The image of an inclined thick disk whose dust has the same

@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 
 
-
 # The profiles, of a = 2 and s = 3 (and b = 1.5), at the radius r
 PROFILES = dict(
     uniform=lambda r: 2 + 0 * r,

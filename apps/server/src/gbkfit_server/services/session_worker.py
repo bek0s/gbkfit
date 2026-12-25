@@ -100,5 +100,6 @@ def _arrays(
                 data))
     return arrays
 
+
 if __name__ == '__main__':
     main()

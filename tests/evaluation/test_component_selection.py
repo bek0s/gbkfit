@@ -14,7 +14,6 @@ from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 
 
-
 THIN = dict(rptraits=dict(type='exponential'))
 THICK = THIN | dict(rhtraits=dict(type='sech2', zmax=8))
 

@@ -134,7 +134,6 @@ def _one_or_by_name(
     return _by_name(values, names), True, changes
 
 
-
 class ObservationLikelihoods(Rule):
     """
     The likelihoods of the observations are the section 'likelihoods' of

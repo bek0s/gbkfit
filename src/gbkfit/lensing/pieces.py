@@ -1074,6 +1074,7 @@ def _check_finite(data: np.ndarray, key: str) -> None:
             f"{bad} of {data.size} pixels not finite · give a deflection "
             f"at every pixel", [key])
 
+
 def _along_model_axes(
         maps: Sequence[np.ndarray],
         orientations: Sequence[Orientation],

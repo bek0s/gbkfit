@@ -319,7 +319,6 @@ def test_other_region_spectra_give_their_spectral_axis():
     assert copied.spectral_grid() == dataset.spectral_grid()
 
 
-
 @pytest.mark.parametrize('kind', ['apertures', 'bins'])
 def test_region_spectra_observation_of_data_on_a_rotated_grid(kind):
     # The spectral axis of a rotated spatial grid is not rotated: it
@@ -338,6 +337,7 @@ def test_region_spectra_observation_of_data_on_a_rotated_grid(kind):
         spectral=SpectralAxis(step=10, convention='relativistic'))
     ObservationRegionSpectra.from_data(
         dataset, regions=regions, spectral=spectral, **grid)
+
 
 def test_region_spectra_spatial_grid_options():
     from gbkfit.observation import ObservationRegionSpectra

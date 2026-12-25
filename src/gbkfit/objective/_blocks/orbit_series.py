@@ -536,4 +536,3 @@ def _cells_integral(
         if not len(squares):
             break
     return integral
-

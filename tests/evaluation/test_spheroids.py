@@ -731,7 +731,6 @@ def test_the_jeans_tables_take_a_mass_disk_far_from_it():
     assert np.all(with_disk.sigma_z > alone.sigma_z)
 
 
-
 def test_jeans_stars_without_a_solution_where_they_are_bright_raise():
     # Round isotropic stars over a thin disk of 1e10 Msun: <v_phi^2> <
     # 0 at a fifth of their peak; their NaN tables were scored as a
@@ -746,6 +745,7 @@ def test_jeans_stars_without_a_solution_where_they_are_bright_raise():
     with pytest.raises(ModelEvaluationError, match="negative at"):
         galaxy.plan_stage().evaluate(
             JEANS_PROPERTIES | dict(mass_disk_log_m=10, mass_disk_rd=1))
+
 
 def test_the_jeans_equations_have_no_solution_at_beta_z_1():
     # sigma_R^2 = sigma_z^2 / (1 - beta_z): no model there, a point
@@ -804,7 +804,6 @@ def test_the_jeans_tables_of_a_rotating_flattened_spheroid():
     np.testing.assert_allclose(model, expected, rtol=3e-3)
 
 
-
 @pytest.mark.parametrize('kappa', [3.0, -3.0])
 def test_a_jeans_rotation_beyond_the_motion_of_the_stars_is_capped(kappa):
     # Audit 2026-10-31 #7: from kappa about 1.15 on, sigma_phi^2 was
@@ -818,6 +817,7 @@ def test_a_jeans_rotation_beyond_the_motion_of_the_stars_is_capped(kappa):
     capped = (tables.sigma_phi == 0) & (tables.vphi != 0)
     assert capped.any()
     assert (np.sign(tables.vphi[capped]) == np.sign(kappa)).all()
+
 
 def stars_cube(driver, spheroid):
     """

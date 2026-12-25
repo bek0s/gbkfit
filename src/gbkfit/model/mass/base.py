@@ -467,9 +467,9 @@ class MassComponent(TypedSerializable, abc.ABC):
         Return the names of the mass components of its model whose
         gravity it responds to (e.g. a halo contracted by the baryons),
         whose squared circular velocities and masses within spheres its
-        context gives (see MassContext), each with the path of its option
-        that names it (e.g. ('baryons', 0)), for the errors of the name;
-        none here.
+        context gives (see MassContext), each with the path of its
+        option that names it (e.g. ('baryons', 0)), for the errors of
+        the name; none here.
         """
         return {}
 

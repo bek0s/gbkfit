@@ -167,6 +167,7 @@ def test_primary_beam_points_at_its_position():
     j, i = np.unravel_index(np.argmax(response), response.shape)
     assert (i, j) == (13, 8)
 
+
 def test_a_primary_beam_of_each_channel_is_not_read_yet(tmp_path):
     # A cube, e.g. a CASA .pb cube: its spectral axis was read, and of
     # one of frequencies, the rest was asked for

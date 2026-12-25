@@ -651,4 +651,3 @@ def _contracted(
     x_averaged = a0 * r_vir * (np.exp((lo + hi) / 2) / r_vir) ** w
     out[valid] = halo_vcirc2(x_averaged) * x_averaged / averaged
     return out
-

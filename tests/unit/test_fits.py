@@ -893,7 +893,6 @@ def test_the_keywords_of_a_rest_wavelength_without_a_medium(tmp_path):
     assert read_data(path)[1].spectral.medium == 'vacuum'
 
 
-
 def test_a_rest_in_air_is_in_vacuum_in_headers(tmp_path):
     # An axis of wavelengths in air, read in velocities of Halpha in
     # air: its rest is in air, as given, and its header has it in vacuum

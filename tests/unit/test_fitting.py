@@ -87,7 +87,6 @@ def bounded_properties():
         for name, (value, lo, hi) in START.items()}
 
 
-
 def test_fitter_configs_round_trip():
     # The fitters whose libraries are installed
     from gbkfit.fitting import fitter_parser
@@ -121,6 +120,7 @@ def test_fitters_say_what_they_are_give_and_need():
     with pytest.raises(ValueError, match="at least 2 free elements"):
         fitter_parser.load(dict(type='nautilus')).load_fit_params(one_free)
 
+
 @pytest.mark.parametrize('prior', [
     PriorUniform(-1, 3), PriorLogUniform(0.1, 10), PriorGauss(1, 2),
     PriorGaussTrunc(1, 2, 0, 2), PriorSine(20, 85), PriorHalfGauss(2),
@@ -152,6 +152,7 @@ def test_the_residual_of_the_sine_prior_is_smooth_through_edge_on():
     np.testing.assert_allclose(prior.residual(x) ** 2, prior.chi2(x))
     slopes = np.diff(prior.residual([89.8, 89.9, 90, 90.1, 90.2])) / 0.1
     np.testing.assert_allclose(slopes, np.radians(1), rtol=1e-4)
+
 
 @pytest.mark.parametrize('prior, slope', [
     (PriorHalfGauss(2), 0.5), (PriorHalfCauchy(0.5), math.sqrt(2) / 0.5)])
@@ -596,6 +597,7 @@ def test_a_prior_on_an_expression_acts_as_the_prior_of_an_element(
     assert best.free['incl'] == pytest.approx(x + s, abs=0.1 * s)
     assert best.covariance.std['incl'] == pytest.approx(
         s / np.sqrt(2), rel=0.05)
+
 
 def test_points_where_a_prior_cannot_be_evaluated_are_rejected():
     # Where the derived value that a prior reads is NaN (xpos < 0), the
@@ -1211,8 +1213,6 @@ def test_least_squares_take_priors_with_residuals_only():
             value=2, prior=dict(type='log_uniform', min=1, max=10))), {})
 
 
-
-
 def test_errors_propagate_to_tied_and_fixed_elements():
     pytest.importorskip('lmfit')
     from gbkfit.fitting.fitters.lmfit import FitterLMFitLeastSquares
@@ -1307,6 +1307,7 @@ def test_derived_values_that_fail_are_reported():
     assert result.best().derived == {}
     assert result.best().covariance.derived_std == {}
     assert "derived value 'bad'" in result.diagnostics['derived_errors'][0]
+
 
 def test_a_bootstrap_refits_the_model_plus_its_residuals_redrawn():
     # Refits of the residuals redrawn in blocks: of white noise, they
@@ -1477,7 +1478,6 @@ def test_workers_stop_their_sub_fits(kind):
         assert time.perf_counter() - begin < 30
 
 
-
 def _failing_at_zero(copy, item, control):
     """A sub-fit of a bug at item 0 (for test_a_bug_in_an_item_...)."""
     if item == 0:
@@ -1499,6 +1499,7 @@ def test_a_bug_in_an_item_stops_the_other_workers():
         with pytest.raises(ValueError, match="a bug"):
             pool.map_lazily(_failing_at_zero, make, 40)
     assert len(made) < 5
+
 
 def test_a_gaussian_bootstrap_draws_the_noise_anew():
     # Refits of the model plus Gaussian noise of the errors: of white
@@ -1866,6 +1867,7 @@ def test_multistart_skips_starts_the_parameters_reject():
     assert any('error' in start for start in starts)
     assert result.best().free['xpos'] == pytest.approx(TRUE['xpos'], abs=0.05)
 
+
 def prior_properties(nsigma):
     # Uniform priors of +-nsigma errors around the truth (see the lmfit
     # test), so that the samplers need few evaluations
@@ -2053,6 +2055,7 @@ def test_nested_evidence_with_a_prior_on_an_expression_is_corrected():
     z_alone = FitterDynestyStatic(nlive=300).fit(objective, alone).evidence
     error = math.hypot(z_joint.log_z_error, z_alone.log_z_error)
     assert z_joint.log_z == pytest.approx(z_alone.log_z, abs=3 * error)
+
 
 @pytest.mark.slow
 @pytest.mark.filterwarnings('ignore:invalid value:RuntimeWarning')

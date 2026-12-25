@@ -99,7 +99,6 @@ def test_lsf_analytic(lsf_type, lsf_class, lsf_params):
     assert vars(loaded_lsf) == vars(lsf)
 
 
-
 def assert_profile(array, profile):
     """
     The array is the profile (unnormalised) at the centres of its
@@ -153,7 +152,6 @@ def test_psf_image_round_trip():
     np.testing.assert_array_equal(loaded._data, psf._data)
 
 
-
 def test_an_undersampled_psf_image_has_no_negative_pixels():
     # The splines ring below 0 near the peak of a Gaussian of a sigma
     # of 0.6 pixels drawn on finer pixels; those values are 0
@@ -201,6 +199,7 @@ def test_kernels_of_too_heavy_wings_are_an_error():
           np.errstate(divide='ignore')):
         LSFMoffat(kms(1), 0.6).on(AT).size(1)
 
+
 def test_image_kernels_keep_their_edges():
     # Resampling an image samples it up to half a pixel beyond the
     # centres of its edge pixels (always, for an even size): there it
@@ -215,6 +214,7 @@ def test_image_kernels_keep_their_edges():
                                   rel=0.02)
     psf = PSFImage(np.ones((2, 2)), 1).asarray((1, 1))
     assert (psf > 0).all()
+
 
 def test_psf_image_pixel_scale_is_in_arcsec():
     from astropy.io import fits

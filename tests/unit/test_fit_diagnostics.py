@@ -45,7 +45,6 @@ def test_loo_and_waic_of_a_gaussian_mean():
     assert compare(found, found) == (0, 0)
 
 
-
 # Code review 2026-12 (analysis pass)
 
 

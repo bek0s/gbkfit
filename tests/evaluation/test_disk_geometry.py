@@ -320,11 +320,11 @@ def test_a_layer_thinner_than_a_voxel_keeps_its_light_in_a_warp(
     # spans, which change along the line of sight as the slant of the
     # warp there has them (not as in a flat disk), so that the voxels of
     # a line of sight take each height once, and the density of the ring
-    # that passes through the centroid of that light. The layer, of scale
-    # 0.1, is thinner than the heights between two voxels (about 0.5),
-    # where a wrong span counts it more or less than once (by up to
-    # 40 %), and the density of the centre of a voxel is up to 3.4 % off
-    # (within 0.12 %)
+    # that passes through the centroid of that light. The layer, of
+    # scale 0.1, is thinner than the heights between two voxels (about
+    # 0.5), where a wrong span counts it more or less than once (by up
+    # to 40 %), and the density of the centre of a voxel is up to 3.4 %
+    # off (within 0.12 %)
     options, properties = WARPS[warp]
 
     def image(depth):
@@ -368,15 +368,15 @@ FOLDS = dict(
 @pytest.mark.parametrize('fold', FOLDS)
 def test_a_thin_layer_in_a_fold_is_smooth_in_the_geometry(
         driver, evaluate_cases, fold):
-    # The image of a thick disk of a layer of scale 0.3 in floats, through
-    # depth steps of 1, in steps of 0.001 degrees of its inclination:
-    # next to a fold, the voxels split their lines of sight in parts whose
-    # heights span a sliver of the profile, whose light and centroid
-    # change smoothly with the geometry (differences of the CDF of the
-    # profile at the ends of a part, of the same first digits, made them
-    # jump by up to 2 %), so that the image is smooth too: its second
-    # differences are small against its first, to within rounding (0.005
-    # to 0.014; with the jumps, 0.11 to 0.48)
+    # The image of a thick disk of a layer of scale 0.3 in floats,
+    # through depth steps of 1, in steps of 0.001 degrees of its
+    # inclination: next to a fold, the voxels split their lines of sight
+    # in parts whose heights span a sliver of the profile, whose light
+    # and centroid change smoothly with the geometry (differences of the
+    # CDF of the profile at the ends of a part, of the same first
+    # digits, made them jump by up to 2 %), so that the image is smooth
+    # too: its second differences are small against its first, to within
+    # rounding (0.005 to 0.014; with the jumps, 0.11 to 0.48)
     options, properties = FOLDS[fold]
 
     def image(d):
@@ -428,7 +428,8 @@ def sky_slope(radii, posa, incl, xpos, ypos, a, p, r, theta):
         (sky(r + d, theta, 0) - sky(r - d, theta, 0)) / (2 * d),
         (sky(r, theta + d, 0) - sky(r, theta - d, 0)) / (2 * d),
         (sky(r, theta, d) - sky(r, theta, -d)) / (2 * d)], axis=-1)
-    # dh/dz: of the inverse of the Jacobian, the row of h and column of z
+    # dh/dz: of the inverse of the Jacobian, the row of h and the column
+    # of z
     return np.linalg.inv(jacobian)[..., 2, 2]
 
 

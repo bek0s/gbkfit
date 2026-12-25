@@ -120,7 +120,6 @@ class LineOpacity(Opacity, Serializable):
         return self._coefficients
 
 
-
 def line_opacity_traits(
         opacity: Opacity | None,
         light: Light | None

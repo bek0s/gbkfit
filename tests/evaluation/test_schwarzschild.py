@@ -737,6 +737,7 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
             depth=depth, dtype='float64')]).plan(driver).model_h(
         truth | dict(stars_beta_z=0.0, stars_kappa=0.6))[0]
     errors = {1: 3.0, 2: 3.0, 3: 0.02, 4: 0.02}
+
     def item(m):
         return Data(
             model[KEYS[m]].data, error=np.full(regions.nregions(), errors[m]))

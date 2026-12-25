@@ -34,6 +34,7 @@ def properties(thick, **values):
     """The parameter properties of a thin or thick disk."""
     return PROPERTIES | (dict(rht_s=1) if thick else {}) | values
 
+
 # The traits along every direction (sigma_R, sigma_phi, sigma_z)
 DIRECTIONS = [
     dict(type='uniform', direction='rad'),

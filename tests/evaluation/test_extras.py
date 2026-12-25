@@ -249,7 +249,6 @@ def test_a_galaxy_has_totals_only_of_several_emitters(
     assert bool(extra.find('obdata', component='gas0')) == dust
 
 
-
 MOVING_SPHEROID = dict(
     type='continuum_spheroid', profile=dict(type='sersic'), rmax=6,
     rnodes=[0, 6],

@@ -330,7 +330,6 @@ class RPTrait(PTrait, abc.ABC):
         central_desc="the surface density at the centre", unit=None,
         min=None, default=1)
 
-
     @abc.abstractmethod
     def has_analytical_integral(self) -> bool:
         """
@@ -534,7 +533,6 @@ class DPTrait(PTrait, abc.ABC):
         desc="the velocity dispersion", central_title='Central dispersion',
         central_desc="the velocity dispersion at the centre", unit='km/s',
         min=0, default=20)
-
 
     def direction(self) -> str:
         """

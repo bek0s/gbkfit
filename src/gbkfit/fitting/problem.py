@@ -971,4 +971,3 @@ def _residuals_or_failure(
 def _points(xs: npt.ArrayLike) -> np.ndarray:
     """Return points of free values, one per row."""
     return np.atleast_2d(np.asarray(xs, dtype=float))
-

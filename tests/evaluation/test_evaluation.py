@@ -220,7 +220,6 @@ def test_cuda_smooth_disk_of_more_voxels_than_an_int_holds(driver):
     assert many.sum() == pytest.approx(few.sum(), rel=0.01)
 
 
-
 def two_observations(driver, noise=None):
     """
     A plan of two spectral cubes of a disk, 'a' and 'b' (which fits the

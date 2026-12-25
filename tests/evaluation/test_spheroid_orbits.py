@@ -159,6 +159,7 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
         again.cell_moments.sum(axis=(0, 1)),
         anew.cell_moments.sum(axis=(0, 1)), rtol=1e-4)
 
+
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])
 def test_the_spectra_and_the_cell_moments_are_the_same_bits_every_time(
         driver, dtype):

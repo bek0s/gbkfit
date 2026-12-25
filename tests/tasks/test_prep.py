@@ -243,6 +243,7 @@ def test_minify_without_valid_pixels_is_an_error():
     with pytest.raises(Exception, match="no valid pixels"):
         prep_pixel_brightness('image.fits', clip_min=0, minify=True)
 
+
 def test_pixel_moments_use_the_sigma_clipping_of_each_map():
     rng = np.random.default_rng(1)
     for name in ['moment0', 'moment1']:
@@ -418,6 +419,7 @@ def test_error_and_mask_are_reversed_with_the_data():
     np.testing.assert_array_equal(mask_out[-1], 0)
     np.testing.assert_array_equal(mask_out[:-1], 1)
 
+
 def test_channels_are_those_of_the_axis_in_velocities():
     # A frequency axis becomes radio velocities before the crop: the
     # channels (roi_spec) are those of the velocities, increasing, the
@@ -453,6 +455,7 @@ def test_data_in_an_extension_keep_their_world_coordinates():
     prep_pixel_spectra('cube.fits', roi_spat=[2, 22, 2, 18])
     _, coords = read_data('prep_cube.fits')
     np.testing.assert_allclose(coords.step, (1, 1, 10))
+
 
 def test_each_prepared_file_of_data_has_the_record_of_its_preparation():
     # Beside it, with paths relative to it, so that it follows the files
@@ -561,7 +564,6 @@ def test_velocity_axis_gets_the_rest():
     assert coords.rval[2] == pytest.approx(HEADER['CRVAL3'])
 
 
-
 def test_velocity_axis_takes_another_rest_exactly():
     # A velocity axis with a rest refers to it: the same one changes
     # nothing, and another one turns its velocities into those of the
@@ -606,6 +608,7 @@ def test_rest_of_the_convention_of_the_axis_first():
         HEADER, CTYPE3='VRAD', RESTWAV=2.6e-3, RESTFRQ=1.420405752e9))
     _, coords = read_data('cube.fits')
     np.testing.assert_allclose(coords.spectral.rest.to_value('Hz'), 1.420405752e9)
+
 
 @pytest.mark.parametrize('velocity, ctype', [
     ('radio', 'VRAD'), ('optical', 'VOPT')])
@@ -668,6 +671,7 @@ def test_integer_data_are_prepared():
     data = fits.getdata('prep_image.fits')
     assert np.isnan(data[0, 0]) and data[0, 1] == 1
 
+
 def test_slit_spectra_crops_positions_and_channels():
     # A slit of 40 positions (FITS x) and 8 channels (FITS y): roi_spat
     # crops the positions and roi_spec the channels, and the prepared
@@ -685,6 +689,7 @@ def test_slit_spectra_crops_positions_and_channels():
     _, coords_out = read_data('prep_slit.fits')
     np.testing.assert_allclose(
         coords_out.rpix, np.subtract(coords_in.rpix, (10, 2)))
+
 
 def test_binned_maps_to_one_value_per_bin():
     # Maps whose pixels hold the value of their bin (as DAP and GIST

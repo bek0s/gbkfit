@@ -48,6 +48,7 @@ from .varying import SpectralTable
 
 __all__ = [
     'LSF',
+    'WIDTH_KINDS',
     'AnyChannel',
     'ChannelLSF',
     'LSFConvolution',
@@ -63,7 +64,6 @@ __all__ = [
     'LSFTables',
     'UnitChannel',
     'VelocityChannel',
-    'WIDTH_KINDS',
     'lsf_parser'
 ]
 
@@ -1226,7 +1226,6 @@ def _read_profiles(
                 f"of their channels (step)")
         step = abs(axis_step)
     return filename, (data[..., ::-1] if against else data), wcs, step
-
 
 
 lsf_parser = TypedParser(LSF, [

@@ -176,6 +176,7 @@ def test_spectral_axis_partly_from_the_data(given, size, rval):
             step=2, convention='relativistic', **given)).spectral()
     assert (spectral.size(), spectral.rval()) == (size, rval)
 
+
 def test_at_least_one_moment_order():
     # The moments kernel reads past an empty list of orders
     from gbkfit.observation import ObservationPixelMoments

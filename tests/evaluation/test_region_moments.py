@@ -180,6 +180,7 @@ def test_region_moments_observation_dumps_its_bins_with_the_prefix(tmp_path):
             observation, prefix=prefix, overwrite=True)
     assert dumped['regions']['file'] == f'{prefix}bins.fits'
 
+
 def test_region_moments_objective_residual(driver):
     # Data equal to the model plus 1, with errors of 2: every residual
     # (model - data) / error is -0.5

@@ -24,6 +24,7 @@ __all__ = [
 # disks that shared it
 _RINGS = ('rnmax', 'rnsep', 'rnlen', 'rnodes')
 
+
 class OwnGeometries(Rule):
     """
     Every component has a geometry of its own (2026-11-04): the galaxy
@@ -291,7 +292,6 @@ def _renamed_in_expressions(
             changes.append(Change(path + [key], (
                 f"{old} -> {new} in its expressions")))
     return changes
-
 
 
 class RingNodes(Rule):

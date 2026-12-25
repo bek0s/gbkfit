@@ -275,8 +275,8 @@ class OrbitIntegrator:
 
         # The spectra and the moments of the cells add up in fixed point
         # (see the native OrbitArgs): in words, two for float64 and for
-        # the moments (weighted by velocities), else one, and a flag of a
-        # term out of range
+        # the moments (weighted by velocities), else one, and a flag of
+        # a term out of range
         self._sums_bad = None
         if (cells is not None and cell_moments) or nchannels is not None:
             self._sums_bad = driver.mem_alloc_d((1,), np.int32)

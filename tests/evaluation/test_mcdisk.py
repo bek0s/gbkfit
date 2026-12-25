@@ -167,6 +167,7 @@ def test_mcdisk_height_traits_of_a_distorted_disk_match_smdisk(driver):
     difference = mcdisk_velocity[bright] - smdisk_velocity[bright]
     assert np.sqrt(np.mean(difference ** 2)) < 0.1
 
+
 @pytest.mark.parametrize('height', ['exponential', 'gauss', 'uniform'])
 def test_mcdisk_flux_does_not_depend_on_height_profile(driver, height):
     # All clouds carry the same flux, and with these thin profiles they
@@ -302,6 +303,7 @@ def test_mcdisk_nclouds_must_be_in_range(nclouds):
             Exception, match="nclouds: must be at least 1 and at most "
                              "100000000; it is"):
         evaluate_disk('mcdisk', 'host', clouds(nclouds))
+
 
 def test_mcdisk_without_clouds(driver):
     # A disk with zero flux has no clouds; its model is empty
