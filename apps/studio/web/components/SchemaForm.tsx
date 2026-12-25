@@ -90,29 +90,6 @@ export function SchemaForm({
   );
 }
 
-// The field of a node of the schema alone, without its row (e.g. of an
-// option a screen lays out in a row of its own), of its value
-export function SchemaField({
-  defs,
-  node,
-  project,
-  value,
-  onChange,
-}: {
-  defs: Defs;
-  node: Schema;
-  project: string;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  const blockFolders = useBlockFolders();
-  return (
-    <Context.Provider value={{ defs, project, firstTypes: {}, blocks: {}, blockFolders, sliders: false }}>
-      <Field node={node} value={value} onChange={onChange} />
-    </Context.Provider>
-  );
-}
-
 // A new member of a family (e.g. one added to a list): of the type it
 // starts as (see FormContext), with the library's start of it
 function newMember(defs: Defs, family: string, type: string | undefined): Options {

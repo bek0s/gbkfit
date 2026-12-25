@@ -369,12 +369,6 @@ uniform_wm_1d_tail(T u, T c)
 }
 
 template<typename T> constexpr T
-uniform_wm_1d_cdf(T x, T b, T c)
-{
-    return _symmetric_1d_cdf<uniform_wm_1d_tail<T>>(x, b, c);
-}
-
-template<typename T> constexpr T
 uniform_wm_1d_pdf(T x, T b, T c)
 {
     return uniform_1d_pdf(x, b - c, b + c);

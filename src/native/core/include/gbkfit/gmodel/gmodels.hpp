@@ -916,6 +916,24 @@ transform_cpos_posa_incl_inverse(
     transform_cpos(x, y, -xposi, -yposi);
 }
 
+// The point (xn, yn) of the sky at (x, y) of the grid g, in pixels
+template<typename T> constexpr void
+gmodel_pixel_to_sky(T x, T y, const GridArgs<T>& g, T& xn, T& yn)
+{
+    xn = g.spat_zero[0] + x * g.spat_step[0];
+    yn = g.spat_zero[1] + y * g.spat_step[1];
+    transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
+}
+
+// The same of a point (x, y, z) of the grid, in voxels, and its depth zn
+template<typename T> constexpr void
+gmodel_voxel_to_sky(
+        T x, T y, T z, const GridArgs<T>& g, T& xn, T& yn, T& zn)
+{
+    gmodel_pixel_to_sky(x, y, g, xn, yn);
+    zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
+}
+
 // A vector of the frame of a component at the position angle posa and the
 // inclination incl (radians; see transform_cpos_posa_incl) as a vector of
 // the grid g: along its x and y axes and the line of sight (see
@@ -2361,11 +2379,11 @@ gmodel_piece_gauss_ends(T value0, T value1, T& end0, T& end1)
 //
 // A thick disk: one piece of the line of sight through the voxel at a time
 // (see gmodel_piece_light), with the kinematics at the centroid of its
-// light. The voxel of a plane, a disk that is
-// not loose or tilted and whose midplane is not displaced, is one piece:
-// its height is linear in the depth. That of another disk has a piece in
-// each ring that passes through it (see next_piece): the geometry and the
-// displacements of the disk are linear between its nodes only.
+// light. The voxel of a plane, a disk that is not loose or tilted and
+// whose midplane is not displaced, is one piece: its height is linear in
+// the depth. That of another disk has a piece in each ring that passes
+// through it (see next_piece): the geometry and the displacements of the
+// disk are linear between its nodes only.
 //
 // The light goes to the pixel and the spectrum of the spaxel, which its
 // other voxels add to too: one thread adds them in turn, or a warp keeps
@@ -2403,11 +2421,7 @@ struct SmdiskVoxel
             const FieldsArgs<T>& f)
         : a(a), g(g), f(f), x(x), y(y), z(z)
     {
-        // image-to-world transform
-        xn = g.spat_zero[0] + x * g.spat_step[0];
-        yn = g.spat_zero[1] + y * g.spat_step[1];
-        zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
-        transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
+        gmodel_voxel_to_sky(T(x), T(y), T(z), g, xn, yn, zn);
         if (RingSearch || walks())
         {
             search = ring_crossings_start(
@@ -2789,13 +2803,7 @@ struct SmconeVoxel
         cos_wall = std::cos(a.wall[0] * DEG_TO_RAD<T>);
         start = -half_depth();
 
-        // image-to-world transform
-        xn = g.spat_zero[0] + x * g.spat_step[0];
-        yn = g.spat_zero[1] + y * g.spat_step[1];
-        zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
-        transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
-
-        // world-to-cone transform
+        gmodel_voxel_to_sky(T(x), T(y), T(z), g, xn, yn, zn);
         transform_cpos_posa_incl(
                 xn, yn, zn, a.xpos[0], a.ypos[0], posa, incl);
     }
@@ -3142,13 +3150,7 @@ gmodel_spheroid_point(
         const SpheroidArgs<T>& a, const GridArgs<T>& g,
         T& xn, T& yn, T& zn)
 {
-    // image-to-world transform
-    xn = g.spat_zero[0] + x * g.spat_step[0];
-    yn = g.spat_zero[1] + y * g.spat_step[1];
-    zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
-    transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
-
-    // world-to-spheroid transform
+    gmodel_voxel_to_sky(x, y, z, g, xn, yn, zn);
     transform_cpos_posa_incl(xn, yn, zn, a.xpos[0], a.ypos[0], posa, incl);
 }
 
@@ -3160,12 +3162,7 @@ gmodel_spheroid_sky_point(
         T x, T y, T posa,
         const SpheroidArgs<T>& a, const GridArgs<T>& g, T& xn, T& yn)
 {
-    // image-to-world transform
-    xn = g.spat_zero[0] + x * g.spat_step[0];
-    yn = g.spat_zero[1] + y * g.spat_step[1];
-    transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
-
-    // world-to-projection transform
+    gmodel_pixel_to_sky(x, y, g, xn, yn);
     transform_cpos(xn, yn, a.xpos[0], a.ypos[0]);
     transform_posa(xn, yn, posa);
 }
