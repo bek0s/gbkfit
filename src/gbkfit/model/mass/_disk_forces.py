@@ -67,6 +67,7 @@ import scipy.sparse
 import scipy.special
 
 from gbkfit.constants import G
+from gbkfit.utils import threadutils
 from . import _quadrature
 from ._cache import cached
 from ._rings import (
@@ -128,10 +129,11 @@ def sheet_weights(
     radii = from_key(radii_key)
     panels = Panels.from_knots(from_key(knots_key), degree)
     kernel = _KERNELS[axis]
-    weights = np.array([
-        -panels.integral(R, lambda a, d: kernel(
-            a[..., None], d[..., None], R, _ZETAS))
-        for R in radii])
+    # Seconds of elliptic integrals, in threads
+    weights = np.array(threadutils.thread_map(
+        lambda R: -panels.integral(R, lambda a, d: kernel(
+            a[..., None], d[..., None], R, _ZETAS)),
+        radii))
     means = np.array([_mean_basis(panels, R) for R in radii])
     if axis == 'z':
         # C: the jump of the sheet taken out, above it

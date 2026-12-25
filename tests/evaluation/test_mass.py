@@ -16,6 +16,7 @@ import pytest
 import scipy.integrate
 import scipy.sparse
 import scipy.special
+import threadpoolctl
 
 import gbkfit.cosmology
 from gbkfit.config import ConfigError
@@ -556,6 +557,19 @@ def test_the_heights_of_a_thick_disk_are_split_where_its_pdfs_end():
     plain = _rings.height_grid([], outer)
     assert abs(2 * outer * (pdf(plain.nodes * outer) @ plain.weights) - 1) \
         > 1e-6
+
+
+def test_the_weights_of_a_disk_do_not_depend_on_the_threads():
+    geometry = _rings.Geometry.from_knots(
+        np.linspace(0, 10, 11), np.linspace(0, 12, 15), 1)
+
+    def weights(threads):
+        with threadpoolctl.threadpool_limits(threads, user_api='blas'):
+            return _disk_forces.sheet_weights.__wrapped__(
+                geometry.knots_key, geometry.radii_key, 1, axis).weights
+
+    for axis in ('R', 'z'):
+        np.testing.assert_array_equal(weights(1), weights(4))
 
 
 def test_the_weights_of_disks_are_cached_by_their_bytes():

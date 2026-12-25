@@ -1,19 +1,29 @@
 """
-Limits on the threads of the BLAS libraries that numpy and scipy use.
+Limits on the threads of the BLAS libraries that numpy and scipy use,
+and functions run in the threads of this process.
 """
 
+import concurrent.futures
 import contextlib
 import functools
+import os
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Sequence
 
 import threadpoolctl
 
 
 __all__ = [
     'blas_limit',
-    'single_threaded_blas'
+    'process_threads',
+    'single_threaded_blas',
+    'thread_map'
 ]
+
+
+# The most threads of thread_map: with more, they wait for each other
+# (for the memory and the interpreter lock), and are no faster
+_MAX_MAP_THREADS = 8
 
 
 @functools.cache
@@ -55,6 +65,13 @@ class _BlasLimits:
             with self._lock:
                 self._limits.remove(threads)
                 self._apply()
+
+    def own(self) -> list[int]:
+        """Return the own threads of each library, unlimited."""
+        with self._lock:
+            if self._applied is not None:
+                return self._own
+            return [library.num_threads for library in _blas_libraries()]
 
     def _apply(self) -> None:
         """Apply the fewest threads of the contexts entered, if any."""
@@ -126,3 +143,49 @@ def single_threaded_blas() -> contextlib.AbstractContextManager:
         once, are allowed.
     """
     return blas_limit(1)
+
+
+def process_threads() -> int:
+    """
+    Return the threads that this process may compute with.
+
+    They are those of its BLAS libraries, whatever the limits of
+    blas_limit: as many as its cores, or fewer if OMP_NUM_THREADS or the
+    worker that it is (e.g. of Dask) says so.
+
+    Returns
+    -------
+    int
+        The threads, at least 1.
+    """
+    return max(_BLAS_LIMITS.own(), default=os.process_cpu_count() or 1)
+
+
+def thread_map[Item, Result](
+        function: Callable[[Item], Result],
+        items: Sequence[Item]
+) -> list[Result]:
+    """
+    Return the results of a function at each item, computed in the
+    threads of this process (see process_threads), at most 8.
+
+    It is faster than a loop only if the function spends its time in
+    code that releases the interpreter lock (e.g. numpy and scipy on
+    large arrays).
+
+    Parameters
+    ----------
+    function : callable
+        The function of an item. Several threads call it at once.
+    items : sequence
+        The items.
+
+    Returns
+    -------
+    list
+        The results, in the order of the items.
+    """
+    threads = min(process_threads(), _MAX_MAP_THREADS)
+    with concurrent.futures.ThreadPoolExecutor(
+            threads, thread_name_prefix='gbkfit-map') as executor:
+        return list(executor.map(function, items))
