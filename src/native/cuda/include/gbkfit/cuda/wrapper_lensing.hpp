@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gbkfit/lensing/layers.hpp>
+#include <gbkfit/lensing/args.hpp>
 
 namespace gbkfit::cuda {
 

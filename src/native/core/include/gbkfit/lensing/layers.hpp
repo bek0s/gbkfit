@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "gbkfit/lensing/args.hpp"
+
 // The deflections of the layers of the mass of a galaxy laid out on the
 // sky (see gbkfit.model.mass.sky and gbkfit.lensing._layers), at one
 // point each, without the factors of K = 4 G / c^2 that the callers
@@ -126,17 +128,6 @@ struct LensNodes
         : n(count), nodes(table), one_minus(table + count),
           weights(table + 2 * count), inverse_d(table + 3 * count),
           weights_d(table + 4 * count) {}
-};
-
-// The Gauss-Legendre rules of 1 to n nodes over [-1, 1] (see
-// _layers.gauss_legendre): those of the rule of m nodes at the offset m
-// (m - 1) / 2 of nodes and weights
-template<typename T>
-struct LensGauss
-{
-    int n = 0;
-    const T* nodes = nullptr;
-    const T* weights = nullptr;
 };
 
 // The factor of a sheet of no factor (see lens_elliptical_slice)
@@ -343,34 +334,6 @@ lens_band_slice(
     alpha = alpha + d0 * j1 + d1 * j2 + d2 * j3;
 }
 
-// The most terms of the vertical structure of a thick layer (see
-// LensHeights), whose tops cut the rule of its height
-constexpr int LENS_HEIGHT_TERMS = 8;
-
-// The vertical structure of a thick layer (see sky.HeightProfile): of
-// each of its nterms terms at each of its nknots knots (radii in its
-// plane, kpc), the pdf of the height (1/kpc) at ntable heights evenly
-// from 0 to the top of the term, cubic between them (as lens_table, of
-// the values) and 0 beyond, and the share of the term; of each term, its
-// top and its scale height (kpc). Its shape at a knot is the sum over its
-// terms of their shares times their pdfs, linear in the radius between
-// the knots and held beyond the first and the last. Of a thin layer,
-// nterms is 0. The Gauss-Legendre rules of the quadratures of its height
-// (see lens_height_rule) and of its sheets near their line (see
-// lens_elliptical_slice), of a thin layer too.
-template<typename T>
-struct LensHeights
-{
-    int nterms = 0, nknots = 0;
-    const T* knots = nullptr;
-    const T* shares = nullptr;
-    int ntable = 0;
-    const T* tables = nullptr;
-    const T* tops = nullptr;
-    const T* scales = nullptr;
-    LensGauss<T> gauss;
-};
-
 // The pdf of the height of the term t at the knot k at the height h
 template<typename T> constexpr T
 lens_height_pdf(const LensHeights<T>& p, int t, int k, T h)
@@ -403,9 +366,8 @@ lens_height_shape(const LensHeights<T>& p, int k, T h)
 
 // The quadrature of the height of a thick layer at a point (see
 // lens_height_rule): this many nodes per e-fold of the graded length of
-// each of its parts, and this many at least
+// each of its parts (at least LENS_HEIGHT_FEWEST)
 constexpr double LENS_HEIGHT_DENSITY = 5;
-constexpr int LENS_HEIGHT_FEWEST = 3;
 
 // The smallest scale of the parts graded from where a point meets the
 // line of nodes of a layer, relative to its scale height (see
@@ -562,25 +524,6 @@ struct LensSheetPath
     }
 };
 
-// An elliptical layer (see _layers._elliptical): its frame (the sine and
-// cosine of the position angle of its major axis, its axis ratio q and
-// sigma1), its centre, the normal of its plane, the table of the surface
-// density in its plane (n values of the logarithm at the radii exp(start
-// + k step)), the nodes of the quadrature of its sheets (see LensNodes)
-// and its vertical structure (none, thin)
-template<typename T>
-struct LensEllipse
-{
-    T sin_p, cos_p, q, sigma1;
-    T cx, cy, nx, ny;
-    int n;
-    T start, step;
-    const T* table;
-    int nnodes;
-    const T* nodes;
-    LensHeights<T> heights;
-};
-
 // The shape of a thick elliptical layer of knots at the height h (see
 // LensHeights), as the factor of its sheet there (see
 // lens_elliptical_slice) at a^2, a / sigma1 the radius: between the two
@@ -682,26 +625,6 @@ lens_elliptical_point(
     alpha_x = - ju * e.sin_p - jv * e.cos_p;
     alpha_y = ju * e.cos_p - jv * e.sin_p;
 }
-
-// Bands of rings (see _layers._bands): of each of nbands, its centre
-// (centres, (nbands, 2)), its frame (frames, (nbands, 5): the sine and
-// cosine of the position angle of its major axis, its axis ratio q and
-// its inner and outer semi-major axes), the normal of its plane (normals,
-// (nbands, 2)) and the coefficients of q Sigma_sky(a) (coefficients,
-// (nbands, 2, 3)); thin, of the first row, and thick (of their vertical
-// structure, see LensHeights), of the sum of the rows times the shapes at
-// the knots of their indices (knots, (nbands, 2))
-template<typename T>
-struct LensBands
-{
-    int nbands;
-    const T* centres;
-    const T* frames;
-    const T* normals;
-    const T* coefficients;
-    const int* knots;
-    LensHeights<T> heights;
-};
 
 // Add w times the deflection over 2 pi K of a band of the coefficients
 // d0, d1 and d2 at the point (dx, dy) from its centre to alpha_x and

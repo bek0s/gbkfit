@@ -115,4 +115,12 @@ struct SpheroidArgs
     bool projected = false;
 };
 
+// Whether the stars of a spheroid move: it has kinematics, of the Jeans
+// tables or of traits (see SpheroidArgs::jeans and SpheroidArgs::vpt)
+template<typename T> constexpr bool
+gmodel_spheroid_moves(const SpheroidArgs<T>& a)
+{
+    return a.jeans || a.vpt.uids;
+}
+
 } // namespace gbkfit

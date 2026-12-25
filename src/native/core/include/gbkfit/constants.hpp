@@ -3,6 +3,15 @@
 namespace gbkfit {
 
 template<typename T>
+constexpr T PI = T{3.14159265358979323846};
+
+template<typename T>
+constexpr T DEG_TO_RAD = PI<T> / 180;
+
+template<typename T>
+constexpr T RAD_TO_DEG = 180 / PI<T>;
+
+template<typename T>
 constexpr T LINE_WIDTH_MULTIPLIER = 5;
 
 // The most traits of a set (e.g. TiRiFiC's 16 velocity terms). The

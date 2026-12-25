@@ -102,4 +102,13 @@ struct FieldsArgs
     T* fields = nullptr;
 };
 
+// The number of planes of line opacity in the fields of a thick
+// component a, a thick disk, a cone or a spheroid (see FieldsArgs::fields):
+// one for each line with line opacity (traits a.opt), none without
+template<typename A, typename T> constexpr int
+gmodel_fields_lines(const A& a, const GridArgs<T>& g)
+{
+    return a.opt.uids ? g.nlines : 0;
+}
+
 } // namespace gbkfit

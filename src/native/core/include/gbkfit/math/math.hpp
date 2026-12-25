@@ -3,18 +3,11 @@
 #include <cmath>
 #include <limits>
 
+#include "gbkfit/constants.hpp"
+
 namespace gbkfit {
 
 template<typename T> struct RNG;
-
-template<typename T>
-constexpr T PI = T{3.14159265358979323846};
-
-template<typename T>
-constexpr T DEG_TO_RAD = PI<T> / 180;
-
-template<typename T>
-constexpr T RAD_TO_DEG = 180 / PI<T>;
 
 template<typename T> constexpr T
 deg_to_rad(T deg)

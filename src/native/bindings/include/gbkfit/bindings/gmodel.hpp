@@ -14,11 +14,10 @@
 #include <nanobind/stl/vector.h>
 
 #include <gbkfit/constants.hpp>
-#include <gbkfit/math/math.hpp>
 #include <gbkfit/gmodel/cone.hpp>
 #include <gbkfit/gmodel/disk.hpp>
 #include <gbkfit/gmodel/spheroid.hpp>
-#include <gbkfit/gmodel/transfer.hpp>
+#include <gbkfit/gmodel/transfer_args.hpp>
 
 #include "gbkfit/bindings/arrays.hpp"
 #include "gbkfit/bindings/fixedsums.hpp"

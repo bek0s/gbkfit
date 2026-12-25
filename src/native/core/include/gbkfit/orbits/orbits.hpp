@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include "gbkfit/gmodel/gmodels.hpp"
+#include "gbkfit/gmodel/sky.hpp"
 #include "gbkfit/math/math.hpp"
 #include "gbkfit/orbits/dop853.hpp"
 #include "gbkfit/orbits/orbit.hpp"

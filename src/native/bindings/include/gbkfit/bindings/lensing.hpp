@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-#include <gbkfit/lensing/layers.hpp>
+#include <gbkfit/lensing/args.hpp>
 
 #include "gbkfit/bindings/arrays.hpp"
 #include "gbkfit/bindings/gil.hpp"
