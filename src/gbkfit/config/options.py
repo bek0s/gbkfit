@@ -14,7 +14,8 @@ from typing import Any
 from gbkfit.utils import funcutils, iterutils
 from .annotations import option_types
 from .errors import (
-    ConfigError, config_path, quoted_names, raise_missing_options)
+    ConfigError, config_path, quoted_names, raise_missing_options,
+    value_text)
 from .problems import report_unknown
 from .validation import type_error
 
@@ -201,7 +202,7 @@ def parse_options(
             f"{quoted_names(both)}")
     if not isinstance(info, Mapping):
         raise ConfigError(
-            f"must be a dictionary of options; it is {info!r}")
+            f"must be a dictionary of options; it is {value_text(info)}")
     known = required | optional
     if unknown := set(info) - known:
         report_unknown("unknown options", unknown, known)

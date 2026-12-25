@@ -24,7 +24,7 @@ from gbkfit.config import (
 from gbkfit.dataset import Dataset
 from gbkfit.params import (
     ParamDesc, ParamScalarDesc, ParamValues, pdescs_with_units)
-from gbkfit.utils import funcutils
+from gbkfit.utils import funcutils, iterutils
 
 if TYPE_CHECKING:
     from gbkfit.observation import Observation, ObservationGroup
@@ -906,10 +906,11 @@ class Likelihoods:
     ----------
     group : ObservationGroup
         The group.
-    datasets : Sequence, optional
+    datasets : Dataset or Sequence, optional
         The data of each observation of the group, in their order, None
-        for one without (e.g. one that predicts a band without data); no
-        data by default (e.g. a setup of mock data).
+        for one without (e.g. one that predicts a band without data), or
+        those of the only one; no data by default (e.g. a setup of mock
+        data).
     likelihoods : Likelihood or Mapping of str to Likelihood, optional
         One likelihood for every observation, or likelihoods by
         observation name; Gaussian by default.
@@ -961,14 +962,15 @@ class Likelihoods:
     def __init__(
             self,
             group: ObservationGroup,
-            datasets: Sequence[Dataset | None] | None = None,
+            datasets: Dataset | Sequence[Dataset | None] | None = None,
             likelihoods: Likelihood | Mapping[str, Likelihood] | None = None,
             mocked: bool = False
     ):
         observations = group.observations()
-        if datasets is None:
-            datasets = [None] * len(observations)
-        elif len(datasets) != len(observations):
+        datasets = (
+            (None,) * len(observations) if datasets is None
+            else iterutils.tuplify(datasets))
+        if len(datasets) != len(observations):
             raise ValueError(
                 f"the group has {len(observations)} observations, and there "
                 f"are {len(datasets)} datasets: give one for each, in their "
@@ -1095,7 +1097,7 @@ class Likelihoods:
     def with_datasets(
             self,
             group: ObservationGroup,
-            datasets: Sequence[Dataset | None]
+            datasets: Dataset | Sequence[Dataset | None]
     ) -> Likelihoods:
         """
         Return the likelihoods as given of another group of the same
@@ -1107,9 +1109,9 @@ class Likelihoods:
         ----------
         group : ObservationGroup
             The other group.
-        datasets : Sequence
+        datasets : Dataset or Sequence
             The data of each observation, in their order, None for one
-            without.
+            without, or those of the only one.
 
         Returns
         -------

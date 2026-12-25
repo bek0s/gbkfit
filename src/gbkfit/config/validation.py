@@ -26,6 +26,7 @@ import gbkfit.units
 from .annotations import (
     SEQUENCE_ORIGINS, item_annotation, split_bounds, unannotated,
     union_members, unit_kinds_of, without_none)
+from .errors import value_text
 from .families import member_of
 from .serializable import TypedSerializable
 
@@ -184,21 +185,22 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
                 _choices(x) is not None or split_bounds(x)[1]
                 for x in members):
             alternatives = ' or '.join(_describe_member(x) for x in members)
-            return ValueError(f"must be {alternatives}; it is {value!r}")
+            return ValueError(f"must be {alternatives}; it is {_shown(value)}")
         if (choices := _choices(type_)) is not None:
             listed = ', '.join(repr(x) for x in choices)
-            return ValueError(f"must be one of {listed}; it is {value!r}")
+            return ValueError(
+                f"must be one of {listed}; it is {_shown(value)}")
         if (item := _item_error(value, unannotated(type_))) is not None:
             return item
         # A list of a given length, as such
         if any(isinstance(x, annotated_types.Len) for x in bounds):
             return TypeError(
                 f"must be {_describe_member(Annotated[type_, *bounds])}; "
-                f"it is {value!r}")
+                f"it is {_shown(value)}")
         if (typed := _typed_error(value, members)) is not None:
             return typed
         return TypeError(
-            f"must be of type {describe_type(type_)}; it is {value!r}")
+            f"must be of type {describe_type(type_)}; it is {_shown(value)}")
     checks = [_bound(x) for x in bounds]
     if not all(check(value) for _, check in checks):
         # The whole range; "finite" only if the value is not
@@ -273,11 +275,10 @@ def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
     if not all(isinstance(x, type) and member_of(x) for x in members):
         return None
     expected = ', '.join(repr(x.type()) for x in members)
-    shown = repr(
-        value.type() if isinstance(value, TypedSerializable) else value)
+    given = value.type() if isinstance(value, TypedSerializable) else value
     plural = 's' if len(members) > 1 else ''
     return TypeError(
-        f"must be of the type{plural} {expected}; it is {shown}")
+        f"must be of the type{plural} {expected}; it is {_shown(given)}")
 
 
 def _without_markers(type_: Any) -> Any:
@@ -325,10 +326,13 @@ def _member_of_form(value: Any, members: tuple[Any, ...]) -> Any:
 
 
 def _shown(value: Any) -> str:
-    """Return a value as messages show it: a Quantity as its text."""
+    """
+    Return a value as messages show it (see value_text): a Quantity as
+    its text.
+    """
     if isinstance(value, astropy.units.Quantity) and value.isscalar:
         return gbkfit.units.format_quantity(value)
-    return repr(value)
+    return value_text(value)
 
 
 def _lacks_unit(value: Any) -> bool:

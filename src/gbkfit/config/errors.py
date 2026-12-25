@@ -8,7 +8,7 @@ several together (see raise_all), and the words of their messages.
 import contextlib
 import contextvars
 from collections.abc import Generator, Iterable, Iterator, Sequence
-from typing import TypeAlias
+from typing import Any, TypeAlias
 
 
 __all__ = [
@@ -25,8 +25,13 @@ __all__ = [
     'quoted_names',
     'raise_all',
     'raise_missing_options',
-    'shape_text'
+    'shape_text',
+    'value_text'
 ]
+
+
+# The most characters of a value that messages show (see value_text)
+_VALUE_LENGTH = 200
 
 
 class _AtPath(Exception):
@@ -368,6 +373,26 @@ def quoted_names(names: Iterable) -> str:
         The names (e.g. "'a', 'b'").
     """
     return ', '.join(f"'{name}'" for name in sorted(names))
+
+
+def value_text(value: Any) -> str:
+    """
+    Return a value as messages show it: a long one (e.g. an array) cut.
+
+    Parameters
+    ----------
+    value : Any
+        The value.
+
+    Returns
+    -------
+    str
+        Its representation, or the start of it.
+    """
+    text = repr(value)
+    if len(text) <= _VALUE_LENGTH:
+        return text
+    return f'{text[:_VALUE_LENGTH]}...'
 
 
 def shape_text(shape: Sequence[int]) -> str:

@@ -134,7 +134,7 @@ class _Arrays(NamedTuple):
             cls,
             data: np.ndarray,
             mask: np.ndarray | None,
-            error: np.ndarray | None
+            error: np.ndarray | float | None
     ) -> _Arrays:
         """
         Return the arrays of values, their mask and errors as Data keeps
@@ -146,6 +146,8 @@ class _Arrays(NamedTuple):
             else _as_float(mask, data.dtype))
         if error is not None:
             error = _as_float(error, data.dtype)
+            if error.ndim == 0:
+                error = np.full_like(data, error)
         if np.any(~np.isfinite(mask)):
             raise ValueError("the mask must be finite")
         if data.shape != mask.shape:
@@ -245,9 +247,10 @@ class Data:
         The values.
     mask : ndarray, optional
         The mask: 0 for the values to leave out; by default, none.
-    error : ndarray, optional
-        The error of each value (its standard deviation); any value
-        (e.g. -1) where the values are masked or not finite.
+    error : ndarray or float, optional
+        The error of each value (its standard deviation), or one for
+        all; any value (e.g. -1) where the values are masked or not
+        finite.
     unit : str or astropy.units.UnitBase, optional
         The unit of the values and the errors
         (see gbkfit.units.parse_unit); by default, that of the values,
@@ -278,7 +281,7 @@ class Data:
             self,
             data: np.ndarray,
             mask: np.ndarray | None = None,
-            error: np.ndarray | None = None,
+            error: np.ndarray | float | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             beam: Beam | Mapping[str, Any] | None = None,
             spatial_correlation: PSF | None = None,

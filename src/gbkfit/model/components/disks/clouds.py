@@ -12,7 +12,7 @@ from annotated_types import Gt, Le
 
 from gbkfit.config import (
     Choices, Seed, TypedParser, TypedSerializable, check_options)
-from gbkfit.driver import Driver
+from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ModelEvaluationError, ParamValues
 from .. import traits

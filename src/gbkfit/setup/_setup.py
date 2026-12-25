@@ -24,6 +24,7 @@ from gbkfit.observation import GroupPlan, ObservationGroup, draw_mocks
 from gbkfit.outputs import Output
 from gbkfit.parallel import WorkerPool, Workers
 from gbkfit.params import ParamSpace, ParamValues
+from gbkfit.utils import iterutils
 from ._outputs import data_outputs, evaluation_outputs
 
 
@@ -301,7 +302,9 @@ class Setup:
             self.close()
             raise
 
-    def with_datasets(self, datasets: Sequence[Dataset | None]) -> Self:
+    def with_datasets(
+            self, datasets: Dataset | Sequence[Dataset | None]
+    ) -> Self:
         """
         Return the setup with other data (e.g. of another galaxy, or
         mock data, see mock): its observations made for them
@@ -317,9 +320,9 @@ class Setup:
 
         Parameters
         ----------
-        datasets : Sequence
+        datasets : Dataset or Sequence
             The data of each observation, in their order, None for one
-            without.
+            without, or those of the only one.
 
         Returns
         -------
@@ -342,11 +345,12 @@ class Setup:
 
         >>> with gbkfit.load('config.yaml') as setup:
         ...     for name, dataset in datasets.items():
-        ...         with setup.with_datasets([dataset]) as other:
+        ...         with setup.with_datasets(dataset) as other:
         ...             results[name] = other.fit()
         """
         group_plan = self._group_plan.for_datasets({
-            i: dataset for i, dataset in enumerate(datasets)
+            i: dataset
+            for i, dataset in enumerate(iterutils.tuplify(datasets))
             if dataset is not None})
         likelihoods = self._likelihoods.with_datasets(
             group_plan.group(), datasets)

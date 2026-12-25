@@ -252,6 +252,15 @@ def test_the_parameters_of_likelihoods_have_the_units_of_their_data():
     assert other.of(0).noise_params('brightness') == (None, jitter)
 
 
+def test_likelihoods_take_the_data_of_the_only_observation_alone():
+    group, [dataset] = image_group('a')
+    assert Likelihoods(group, dataset).datasets() \
+        == Likelihoods(group, [dataset]).datasets()
+    group, [dataset, _] = image_group('a', 'b', data=(True, True))
+    with pytest.raises(ValueError, match="2 observations, and there are 1"):
+        Likelihoods(group, dataset)
+
+
 def test_a_group_with_other_data_is_a_copy_of_the_same_parameters():
     # A copy shares what the group made of each observation, and its
     # parameters, which the data do not change; the observations it

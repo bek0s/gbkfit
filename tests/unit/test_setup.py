@@ -169,7 +169,7 @@ def test_a_setup_with_other_data_is_that_of_their_configuration(tmp_path):
     with gbkfit.load(config) as loaded, \
             gbkfit.load(config | dict(datasets=[other])) as expected:
         before = loaded.evaluate().objective.merits.chi2
-        with loaded.with_datasets([dataset]) as changed:
+        with loaded.with_datasets(dataset) as changed:
             assert changed.group().sky_origin() == (150, 2)
             assert changed.evaluate().objective.merits.chi2 \
                 == pytest.approx(

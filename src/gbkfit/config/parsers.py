@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from typing import Any, TypeAlias
 
 from gbkfit.utils import iterutils
-from .errors import ConfigError, config_path, quoted_names
+from .errors import ConfigError, config_path, quoted_names, value_text
 from .families import register_family
 from .problems import describe_unknown
 from .serializable import Serializable, TypedSerializable, missing_modules
@@ -241,7 +241,7 @@ class Parser(abc.ABC):
         with config_path(*([] if index is None else [index])):
             if not isinstance(x, dict | None):
                 raise ConfigError(
-                    f"must be a dictionary of options; it is {x!r}")
+                    f"must be a dictionary of options; it is {value_text(x)}")
             if x is None:
                 return None
             return self._load_object(x, *args, **kwargs)
@@ -476,7 +476,7 @@ def _per_item(
         if not iterutils.is_sequence(value) or len(value) != length:
             raise ValueError(
                 f"{name} must be a sequence of a value for each of the "
-                f"{length} items; it is {value!r}")
+                f"{length} items; it is {value_text(value)}")
         return value
     args_list: list[list[Any]] = [[] for _ in range(length)]
     for i, arg in enumerate(args):

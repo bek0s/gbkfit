@@ -269,6 +269,13 @@ def test_problems_say_which_item_is_wrong(value, type_, message):
     assert type_problem(value, type_) == message
 
 
+def test_problems_cut_long_values():
+    # E.g. an array given for the file of data
+    message = type_problem(np.ones((200, 200)), str)
+    assert message.startswith("must be of type str; it is array([[1.")
+    assert message.endswith('...') and len(message) < 250
+
+
 # One value of at least 1 for every axis, or one for each of two axes
 _COUNT = Annotated[int, Ge(1)]
 _PER_AXIS = _COUNT | Annotated[Sequence[_COUNT], Len(2, 2)]

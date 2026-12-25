@@ -6,8 +6,6 @@ failures of wcslib and astropy, and the unit of the values, stated or of
 the header (see data_unit).
 """
 
-import glob
-import os
 import re
 
 import numpy as np
@@ -20,9 +18,6 @@ from gbkfit.io import (
     SpectralReading, describe_fits, read_arrays, read_oriented)
 from gbkfit.prep.arrays import FitsArrays
 
-
-CRAFTED = os.path.expanduser(
-    '~/work/dev/gbkfit/scratch/overhaul/census/crafted')
 
 SKY = dict(
     CTYPE1='RA---SIN', CRVAL1=150.0, CDELT1=-1 / 3600, CRPIX1=4.0,
@@ -146,16 +141,23 @@ def test_every_independent_problem_is_found_together(tmp_path):
     assert any('skewed' in message for _, message in found)
 
 
-@pytest.mark.skipif(not os.path.isdir(CRAFTED), reason="no crafted files")
-@pytest.mark.parametrize('name, expected', [
-    ('lv-ctype1-badproj.fits', "CTYPE1 'RA---XXX' invalid"),
-    ('lv-ctype-mixed-pair.fits', "CTYPE2 'GLAT-NCP' mismatched"),
-    ('lv-ctype1-missing.fits', "CTYPE2 'DEC--NCP' unpaired"),
-    ('lv-cunit1-degrees.fits', "CUNIT1 'DEGREES' invalid"),
-    ('lv-cdelt1-zero.fits', 'CDELT/PC/CD matrix singular')])
-def test_the_convention_does_not_hide_the_sky_of_crafted_files(
-        name, expected):
-    found = problems(os.path.join(CRAFTED, name))
+# A header as those of LVHIS: velocities without a unit or VELREF, and a
+# unit of the values that is not of FITS
+LVHIS = without(SKY | SPECTRAL, 'CUNIT1', 'CUNIT2', 'CUNIT3') | dict(
+    CTYPE1='RA---NCP', CTYPE2='DEC--NCP', CTYPE3='VELO-HEL', CRVAL3=2e5,
+    CDELT3=4000.0, RESTFREQ=1.420405752e9, SPECSYS='BARYCENT',
+    BUNIT='JY/BEAM')
+
+
+@pytest.mark.parametrize('header, expected', [
+    (LVHIS | dict(CTYPE1='RA---XXX'), "CTYPE1 'RA---XXX' invalid"),
+    (LVHIS | dict(CTYPE2='GLAT-NCP'), "CTYPE2 'GLAT-NCP' mismatched"),
+    (without(LVHIS, 'CTYPE1'), "CTYPE2 'DEC--NCP' unpaired"),
+    (LVHIS | dict(CUNIT1='DEGREES', CUNIT2='DEGREES'),
+     "CUNIT1 'DEGREES' invalid"),
+    (LVHIS | dict(CDELT1=0.0), 'CDELT/PC/CD matrix singular')])
+def test_the_convention_does_not_hide_the_sky(tmp_path, header, expected):
+    found = problems(write(tmp_path / 'cube.fits', header))
     assert (['spectral', 'convention'], 'VELREF missing') in found
     assert any(message.startswith(expected) for _, message in found)
 
@@ -164,25 +166,56 @@ def test_the_convention_does_not_hide_the_sky_of_crafted_files(
 _RAW = re.compile(r'\.c:|line \d|ERROR \d|wcsset|/home')
 
 
-@pytest.mark.skipif(not os.path.isdir(CRAFTED), reason="no crafted files")
-def test_no_message_is_raw_text_of_wcslib_or_astropy():
-    messages = []
-    for path in sorted(glob.glob(os.path.join(CRAFTED, '*'))):
-        for options in ({}, dict(spectral=SpectralReading(convention='radio'))):
-            try:
-                messages += [
-                    problem.message for hdu in describe_fits(path, **options)
-                    for problem in hdu.problems]
-            except OSError as e:
-                messages.append(str(e).removeprefix(f"{path}: "))
+@pytest.mark.parametrize('header', [
+    LVHIS | dict(CTYPE1='RA---XXX'),
+    LVHIS | dict(CTYPE2='GLAT-NCP'),
+    without(LVHIS, 'CTYPE1'),
+    without(LVHIS, 'CTYPE1', 'CTYPE2'),
+    without(LVHIS, 'CTYPE3'),
+    LVHIS | dict(CTYPE3='VELOCITY'),
+    LVHIS | dict(CTYPE3='WAVELENGTH', CUNIT3='Angstroms'),
+    LVHIS | dict(CTYPE3='WAVE', CUNIT3='Angstrom'),
+    without(LVHIS, 'RESTFREQ') | dict(CTYPE3='FREQ', CUNIT3='Hz'),
+    LVHIS | dict(CUNIT1='DEGREES', CUNIT2='DEGREES'),
+    LVHIS | dict(CUNIT3='KMS'),
+    LVHIS | dict(CDELT1=0.0),
+    LVHIS | dict(CDELT3=0.0),
+    LVHIS | dict(CD1_1=-1 / 3600, CD2_2=1 / 3600),
+    LVHIS | dict(PC1_2=0.3),
+    LVHIS | dict(PC3_1=0.1),
+    LVHIS | dict(EQUINOX=1950.0, RADESYS='FK4'),
+    LVHIS | dict(SPECSYS='HELIO'),
+    LVHIS | dict(SPECSYS='LSRK', VELREF=2),
+    LVHIS | dict(BMAJ='0.0157'),
+    LVHIS | dict(BMAJ=0.0, BMIN=0.0)])
+def test_no_problem_is_raw_text_of_wcslib_or_astropy(tmp_path, header):
+    path = write(tmp_path / 'cube.fits', header)
+    messages = [
+        problem.message
+        for options in ({}, dict(spectral=SpectralReading(convention='radio')))
+        for hdu in describe_fits(path, **options) for problem in hdu.problems]
     assert messages and not [m for m in messages if _RAW.search(m)]
-    assert 'not FITS' in messages and 'empty or truncated' in messages
 
 
-@pytest.mark.skipif(not os.path.isdir(CRAFTED), reason="no crafted files")
-def test_the_data_of_a_truncated_file_are_an_error_of_the_file():
+@pytest.mark.parametrize('content, message', [
+    (b'', 'empty or truncated'),
+    (b'# RA DEC V\n1 2 3\n', 'not FITS'),
+    (b'\x89PNG\r\n\x1a\n' + bytes(5000), 'not FITS')])
+def test_a_file_that_is_not_fits_is_said_so(tmp_path, content, message):
+    path = tmp_path / 'cube.fits'
+    path.write_bytes(content)
+    with pytest.raises(OSError) as e:
+        describe_fits(str(path))
+    assert str(e.value) == f"{path}: {message}"
+
+
+def test_the_data_of_a_truncated_file_are_an_error_of_the_file(tmp_path):
+    path = tmp_path / 'cube.fits'
+    write(path, SKY | SPECTRAL, (50, 60, 70))
+    content = path.read_bytes()
+    path.write_bytes(content[:len(content) // 2])
     with pytest.raises(OSError, match="truncated$"):
-        read_oriented(os.path.join(CRAFTED, 'lv-truncated.fits'))
+        read_oriented(str(path))
 
 
 def test_a_unit_that_is_not_of_fits_is_refused_alike_everywhere(tmp_path):

@@ -23,7 +23,7 @@ from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigLeaf, Family, SchemaWriter,
     config_leaves, config_path, from_config,
     name_problem, paths_relative_to, plain_values, raise_all,
-    registered_families, report_unknown, type_problem, warn)
+    registered_families, report_unknown, type_problem, value_text, warn)
 from gbkfit.cosmology import Cosmology, cosmology_parser
 from gbkfit.dataset import Dataset, dataset_parser
 import gbkfit.lensing
@@ -554,7 +554,8 @@ def _root(config: dict[str, Any]) -> str | None:
     """
     root = config.pop('root', None)
     if root is not None and not isinstance(root, str):
-        raise ConfigError(f"must be a directory; it is {root!r}", ['root'])
+        raise ConfigError(
+            f"must be a directory; it is {value_text(root)}", ['root'])
     return root
 
 
@@ -656,11 +657,13 @@ def _prepare_config(
             f"the configuration needs the sections {missing}")
     for s, value in config.items():
         if s in _DICTIONARIES and not iterutils.is_mapping(value):
-            raise ConfigError(f"must be a dictionary; it is {value!r}", [s])
+            raise ConfigError(
+                f"must be a dictionary; it is {value_text(value)}", [s])
         if s in _LISTED:
             if not iterutils.is_sequence_or_mapping(value):
                 raise ConfigError(
-                    f"must be a dictionary or a list; it is {value!r}", [s])
+                    f"must be a dictionary or a list; it is "
+                    f"{value_text(value)}", [s])
             config[s] = iterutils.listify(value)
     return plain_values(config)
 
@@ -728,7 +731,7 @@ def _check_driver(info: Any) -> None:
     if type_ not in driver_parser.types():
         raise ConfigError(
             f"a driver is a dictionary of one of the types "
-            f"{driver_parser.types()}; it is {info!r}")
+            f"{driver_parser.types()}; it is {value_text(info)}")
 
 
 def _load_drivers(cfg: dict[str, Any]) -> dict[str | None, Driver]:
@@ -1112,7 +1115,7 @@ def _load_depth_order(info: Any) -> list[str | DepthGroup] | None:
     if info is None:
         return None
     if not iterutils.is_sequence(info):
-        raise ConfigError(f"must be a list; it is {info!r}")
+        raise ConfigError(f"must be a list; it is {value_text(info)}")
     order = []
     for i, item in enumerate(info):
         if not iterutils.is_mapping(item):

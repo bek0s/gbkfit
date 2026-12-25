@@ -351,6 +351,17 @@ def test_data_mask_errors_of_0_and_reject_negative_ones():
         Data(np.ones((2, 3)), error=error)
 
 
+def test_data_take_one_error_for_all_their_values():
+    values = np.array([[1.0, 2.0], [np.nan, 4.0]])
+    data = Data(values, error=0.5, unit='Jy')
+    np.testing.assert_array_equal(data.error(), [[0.5, 0.5], [np.nan, 0.5]])
+    # With a unit, in that of the values
+    data = Data(values, error=500 * u.mJy, unit='Jy')
+    assert data.error()[0, 0] == 0.5
+    with pytest.raises(ValueError, match="cannot be negative"):
+        Data(values, error=-1.0)
+
+
 def test_data_take_any_error_of_the_values_left_out():
     # An error map can mark the values left out (not finite or masked)
     # with a negative error, e.g. -1

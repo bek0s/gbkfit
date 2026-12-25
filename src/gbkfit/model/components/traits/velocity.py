@@ -690,8 +690,8 @@ class VPTraitNWBar(VPTraitPlanar):
     its centre. As DysmalPy's VariableXBarFlow, it is as VPTraitBar,
     with the speed v(|x|) at the distance |x| from the centre along the
     axis, of a value at each node (at the distances of the radii of the
-    nodes); 0 within the first or beyond the last (e.g. a bar of a
-    length: speeds of 0 beyond it). Its parameters: p (degrees) and s
+    nodes), and beyond the last node, that of the last (a bar that ends:
+    speeds of 0 from its length on). Its parameters: p (degrees) and s
     (arcsec); v, node-wise. Fit s with a fitter that takes no slopes
     (see VPTraitBar).
 
