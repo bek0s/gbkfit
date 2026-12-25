@@ -187,6 +187,43 @@ def test_at_least_one_moment_order():
             spectral=SpectralAxis(convention='relativistic'))
 
 
+@pytest.mark.parametrize('velocities, cut', [
+    # Lines of a dispersion of 10, on an axis from -100 to 100
+    ((0, 60, -60), 0), ((0, 80, 0), 1), ((0, 80, -120), 2)])
+def test_lines_cut_by_the_spectral_axis_have_a_warning(
+        driver, caplog, velocities, cut):
+    # Of the first model that has them, and not of data; a spectrum
+    # below the flux floor does not count
+    from gbkfit.moments import MomentsPlan
+    axis = np.arange(-100, 101, 2)[:, None]
+    cube = np.exp(-0.5 * ((axis - np.array(velocities + (100,))) / 10) ** 2)
+    cube[:, -1] *= 1e-4
+    cube = driver.mem_copy_h2d(cube[:, None, :].copy())
+    plan = MomentsPlan(driver, (4, 1), (0, 1), 1e-3, 'moments', np.float64)
+    args = (1, 1, 2), (0, 0, -100), cube, None
+    plan.measure(*args)
+    assert not caplog.records
+    plan.evaluate(*args)
+    plan.evaluate(*args)
+    messages = [record.getMessage() for record in caplog.records]
+    assert messages == [
+        f"the spectral axis cuts the lines of the model in {cut} of 3 "
+        f"spectra: raise the size of the option spectral of the observation "
+        f"(101)"] * bool(cut)
+
+
+def test_a_galaxy_too_fast_for_the_spectral_axis_has_a_warning(
+        driver, caplog):
+    from gbkfit.observation import ObservationPixelMoments
+    observation = ObservationPixelMoments(
+        size=(32, 32),
+        spectral=SpectralAxis(size=401, convention='relativistic'))
+    evaluate_mmaps(driver, observation)
+    assert not caplog.records
+    evaluate_mmaps(driver, observation, vpt_vt=250)
+    assert "the spectral axis cuts the lines of the model" in caplog.text
+
+
 def test_a_cube_without_flux_somewhere_is_a_failed_model(driver):
     # A spectrum below the flux floor has no moments (a value missing
     # from the model); one whose flux is not a number is a model that

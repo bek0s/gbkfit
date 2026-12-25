@@ -5,6 +5,7 @@ at each evaluation of a model (MomentsPlan), and of a cube on the host
 """
 
 import dataclasses
+import logging
 from collections.abc import Sequence
 from typing import Annotated, NamedTuple, TypeAlias
 
@@ -26,6 +27,14 @@ __all__ = [
     'moment_maps'
 ]
 
+
+_log = logging.getLogger(__name__)
+
+# A line of a model is cut by an end of its spectral axis if the channel
+# there is above this fraction of the mean channel of its spectrum: a
+# Gaussian line then loses more than about 0.1% (one narrow for the
+# axis) to 1% (one as wide as fits in it) of its light
+_MAX_EDGE = 0.2
 
 # The flux floor of the moments: a fraction of the flux of the brightest
 # spectrum (see MomentsPlan)
@@ -123,7 +132,8 @@ class MomentsPlan:
     shared by them (with the method moments). evaluate takes models, in
     which a moment 0 that is not a number (NaN) is a model that failed
     there, not one without flux; measure takes data, whose channels can
-    have no value.
+    have no value. The first model whose lines are cut by the ends of
+    the spectral axis has a warning.
 
     Parameters
     ----------
@@ -171,6 +181,7 @@ class MomentsPlan:
         self._flux_weights_d = driver.mem_alloc_d(shape, dtype)
         driver.mem_copy_h2d(
             np.zeros(1, dtype=np.int32), self._flux_orders_d)
+        self._warned_cut = False
         self._driver = driver
         self._backend = driver.native_class('DModel', dtype)()
 
@@ -215,7 +226,10 @@ class MomentsPlan:
                 f"the model has no flux (NaN) in {failed} of its spectra: it "
                 f"cannot be evaluated there (e.g. a rotation or a dispersion "
                 f"without a solution)")
-        return self.measure(step, zero, cube, wcube, self._cutoff(flux))
+        cutoff = self._cutoff(flux)
+        if not self._warned_cut:
+            self._warn_cut(step[2], cube, flux, cutoff)
+        return self.measure(step, zero, cube, wcube, cutoff)
 
     def measure(
             self,
@@ -261,6 +275,32 @@ class MomentsPlan:
             {moment_item(order, self._method): self._maps_d[i]
              for i, order in enumerate(self._orders)},
             self._mask_d, self._weights_d)
+
+    def _warn_cut(
+            self,
+            step: float,
+            cube: DeviceArray,
+            flux: np.ndarray,
+            cutoff: float
+    ) -> None:
+        """
+        Log a warning, once, if the lines of a model are cut by the ends
+        of its spectral axis (of the given step): if the first or last
+        channel of a spectrum that is not masked (its moment 0, of the
+        map flux, is above cutoff) is above _MAX_EDGE of its mean
+        channel.
+        """
+        mem_copy = self._driver.mem_copy_d2h
+        edge = np.maximum(mem_copy(cube[0]), mem_copy(cube[-1]))
+        mean = flux[0] / (len(cube) * step)
+        seen = np.abs(flux[0]) > cutoff
+        cut = np.count_nonzero(seen & (edge > _MAX_EDGE * np.abs(mean)))
+        if cut:
+            self._warned_cut = True
+            _log.warning(
+                f"the spectral axis cuts the lines of the model in {cut} of "
+                f"{np.count_nonzero(seen)} spectra: raise the size of the "
+                f"option spectral of the observation ({len(cube)})")
 
     def _flux(
             self,
