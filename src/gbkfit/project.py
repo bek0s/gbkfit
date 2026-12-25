@@ -1328,7 +1328,7 @@ def _named_piece(
             raise ConfigError(
                 "an item that uses a piece gives only the piece (use) and "
                 "its name (name)")
-        piece = _piece(project, item['use'], section, index)
+        piece = _content(project, item['use'], section)
         if not isinstance(piece, Mapping):
             return piece
         own = piece.get('name')
@@ -1367,49 +1367,64 @@ def _layers(
     """
     layers, files, sources = [], [], []
     for i, item in enumerate(items):
-        if not (isinstance(item, Mapping) and 'of' in item):
-            layers.append(_piece(project, item, 'params', i))
-            files.append(source('params', item))
-            sources.append(files[-1])
-            continue
-        with config_path('params', i):
-            of = item['of']
-            if of not in prefixes:
-                raise ConfigError(
-                    f"the parameters are of {of!r}, which names no galaxy, "
-                    f"lens or observation of the configuration (by name: "
-                    f"{sorted(prefixes)})")
-            rest = {k: v for k, v in item.items() if k not in ('of', 'use')}
-            if 'use' in item and rest:
-                raise ConfigError(
-                    "the parameters of an item are from pieces (use) or in "
-                    "place, not both")
-            uses = item.get('use')
-            uses = [uses] if isinstance(uses, str) else uses
-            if uses is not None and not (
-                    isinstance(uses, list)
-                    and all(isinstance(u, str) for u in uses)):
-                raise ConfigError(
-                    "use names a params piece, or a list of them")
-            blocks = [rest] if uses is None else [
-                _piece(project, use, 'params', i) for use in uses]
-            used = [source('params', None)] if uses is None else [
-                source('params', use) for use in uses]
-            for block, file in zip(blocks, used):
-                if not isinstance(block, Mapping):
-                    raise ConfigError(
-                        "a layer of parameters must be a dictionary")
-                try:
-                    layers.append(prefixed_params(block, prefixes[of]))
-                except ValueError as e:
-                    raise ConfigError(str(e)) from None
-                sources.append(file)
+        if isinstance(item, Mapping) and 'of' in item:
+            with config_path('params', i):
+                own, used = _item_layers(project, item, prefixes, source)
+            layers += own
+            sources += used
             files.append(
                 used if isinstance(item.get('use'), list) else used[0])
+        else:
+            layers.append(_piece(project, item, 'params', i))
+            sources.append(source('params', item))
+            files.append(sources[-1])
     with config_path('params'):
         merged, owners = merge_layers(layers)
     return merged, files, {
         name: sources[layer] for name, layer in owners.items()}
+
+
+def _item_layers(
+        project: Project | None,
+        item: Mapping[str, Any],
+        prefixes: Mapping[str, str],
+        source: Callable[[str, Any], str]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    Return the layers of the parameters of an item of a configuration
+    (of: its name), from the params pieces it uses (use) or in place,
+    with the prefix of the item in their names (see resolve); and the
+    file of each layer.
+    """
+    of = item['of']
+    if of not in prefixes:
+        raise ConfigError(
+            f"the parameters are of {of!r}, which names no galaxy, lens or "
+            f"observation of the configuration (by name: {sorted(prefixes)})")
+    in_place = {k: v for k, v in item.items() if k not in ('of', 'use')}
+    if 'use' in item and in_place:
+        raise ConfigError(
+            "the parameters of an item are from pieces (use) or in place, "
+            "not both")
+    uses = item.get('use')
+    if isinstance(uses, str):
+        uses = [uses]
+    if uses is None:
+        blocks, files = [in_place], [source('params', None)]
+    elif isinstance(uses, list) and all(isinstance(u, str) for u in uses):
+        blocks = [_content(project, use, 'params') for use in uses]
+        files = [source('params', use) for use in uses]
+    else:
+        raise ConfigError("use names a params piece, or a list of them")
+    layers = []
+    for block in blocks:
+        if not isinstance(block, Mapping):
+            raise ConfigError("a layer of parameters must be a dictionary")
+        try:
+            layers.append(prefixed_params(block, prefixes[of]))
+        except ValueError as e:
+            raise ConfigError(str(e)) from None
+    return layers, files
 
 
 def _piece(
@@ -1420,19 +1435,27 @@ def _piece(
 ) -> Any:
     """
     Return an item of a section (or an option) of a configuration: the
-    piece it names, or itself.
+    piece it names, or itself; its errors are at its path.
+    """
+    with config_path(section, *index):
+        return _content(project, item, section)
+
+
+def _content(project: Project | None, item: Any, section: str) -> Any:
+    """
+    Return the piece that an item of a section (or an option) of a
+    configuration names, or the item itself.
     """
     if not isinstance(item, str):
         return item
-    with config_path(section, *index):
-        if project is None:
-            raise ConfigError(
-                f"'{item}' names a piece of a project, but the "
-                f"configuration is not in one (no {MARKER} above it)")
-        try:
-            return project.piece(_FOLDER_OF[section], item)
-        except ValueError as e:
-            raise ConfigError(str(e)) from None
+    if project is None:
+        raise ConfigError(
+            f"'{item}' names a piece of a project, but the configuration is "
+            f"not in one (no {MARKER} above it)")
+    try:
+        return project.piece(_FOLDER_OF[section], item)
+    except ValueError as e:
+        raise ConfigError(str(e)) from None
 
 
 def _name_places(folder: str, content: Any) -> Iterator[_Place]:

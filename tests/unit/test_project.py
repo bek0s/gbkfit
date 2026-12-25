@@ -150,6 +150,18 @@ def test_invalid_names_and_layers(study, setup, message):
     assert message in str(e.value)
 
 
+@pytest.mark.parametrize('setup, path', [
+    (dict(galaxies=[dict(name='a', use='spiral')]), 'galaxies[0]'),
+    (dict(galaxies=[GALAXY | dict(name='g')],
+          params=[dict(of='g', use='spiral')]),
+     'params[0]')])
+def test_a_missing_piece_used_under_a_name_is_at_its_item(study, setup, path):
+    with pytest.raises(ConfigError) as e:
+        project.resolve(
+            setup, os.path.join(study.path, 'setups/fit.yaml'), study)
+    assert str(e.value).startswith(f"{path}: the project has no piece")
+
+
 def test_pieces_need_a_project(tmp_path):
     with pytest.raises(ConfigError, match="not in one"):
         project.resolve(
