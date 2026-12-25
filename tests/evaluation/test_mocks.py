@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from gbkfit.config import FORMAT_VERSION, ConfigError
+from gbkfit.instrument import LSFGauss, PSFGauss
 from gbkfit.model import Extras
 from gbkfit.observation import NoiseGauss, NoisePoisson, draw_mocks
 from gbkfit.setup import MockOptions
@@ -367,22 +368,28 @@ def test_mocks_take_a_dataset_for_each_observation(driver):
         draw_mocks(plan, params, [None, None])
 
 
-@pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
-def test_the_noise_of_recorded_data_is_that_of_their_errors(driver, name):
+@pytest.mark.parametrize('name, correlation', [
+    ('pixel_brightness', dict(spatial_correlation=PSFGauss(1.5))),
+    ('pixel_spectra', dict(spatial_correlation=PSFGauss(1.5))),
+    ('slit_spectra', dict(spectral_correlation=LSFGauss(20 * u.km / u.s))),
+    ('slitless_spectra', dict())])
+def test_the_noise_of_recorded_data_is_that_of_their_errors(
+        driver, name, correlation):
     # Without a noise of its own, an observation of what its instrument
-    # records (an image, a cube) has Gaussian noise of the errors of its
-    # data, with their correlation
+    # records (e.g. an image, a cube) has Gaussian noise of the errors
+    # of its data, with their correlation
     from gbkfit.dataset import Data
-    from gbkfit.instrument import PSFGauss
     plan = plan_of(driver, dict(type=name) | RECORDED[name])
     model, _, params = evaluate(plan)
     [(key, value)] = model.items()
     error = np.linspace(0.01, 0.02, value.size).reshape(value.shape)
     data = plan.group().observations()[0].make_dataset({key: Data(
-        value, error=error, spatial_correlation=PSFGauss(1.5))})
+        value, error=error, **correlation)})
     [mock] = mock_data(plan.for_datasets({0: data}), params, data, seed=1)
     np.testing.assert_allclose(mock[key].error(), error, rtol=1e-6)
     assert mock[key].spatial_correlation() == data[key].spatial_correlation()
+    assert mock[key].spectral_correlation() \
+        == data[key].spectral_correlation()
     assert ((mock[key].data() - value) / error).std() \
         == pytest.approx(1, rel=0.1)
 

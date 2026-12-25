@@ -17,7 +17,7 @@ from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
 from ..noise import Noise
-from ..plan import FluxScale, ModelData, ModelItem
+from ..plan import FluxScale, HostModelData, ModelData, ModelItem
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import ItemUnits, LightUnit, data_unit
@@ -278,7 +278,8 @@ class ObservationSlitSpectra(ObservationSky):
                 rpix=(rpix[0], 0, rpix[1]), rval=(rval[0], 0, rval[1])), 2),
             options, oversampling=(along, across, options.oversampling[1]),
             smooth_weights=self._smooth_weights)
-        return SlitSpectraPlan(model_cube, driver, drawing, options)
+        return SlitSpectraPlan(
+            model_cube, self._grid, driver, drawing, options)
 
 
 class SlitSpectraPlan(CubePlan):
@@ -286,8 +287,21 @@ class SlitSpectraPlan(CubePlan):
     The evaluation of an observation of the spectra of a slit
     (see ObservationSlitSpectra): its cube of one row across the slit
     (see CubePlan), whose extra outputs are plain arrays, as the slit
-    has no position on the sky.
+    has no position on the sky. The noise of its mock data is drawn on
+    the grid of its data, of the positions along the slit and the
+    channels.
     """
+
+    def __init__(
+            self,
+            model_cube: _model_cube.ModelCube,
+            grid: Grid,
+            driver: Driver,
+            drawing: SkyDrawing,
+            options: SkyOptions
+    ):
+        super().__init__(model_cube, driver, drawing, options)
+        self._grid = grid
 
     def _model_extra(self, value: GridData) -> np.ndarray:
         # The slit has no position on the sky, so the extra outputs of
@@ -300,8 +314,17 @@ class SlitSpectraPlan(CubePlan):
     def _exact_errors(
             self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray]:
-        return dict(
-            spectra=noise.sigma(self._model_cube.grid(), recorded)[:, 0, :])
+        return dict(spectra=noise.sigma(self._grid, recorded[:, 0, :]))
+
+    def _mock_once(
+            self,
+            recorded: np.ndarray,
+            noise: Noise,
+            rng: np.random.Generator
+    ) -> HostModelData:
+        spectra = recorded[:, 0, :]
+        noisy = spectra + noise.draw(rng, self._grid, None, spectra)
+        return dict(spectra=ModelItem(noisy.astype(self._dtype)))
 
     # Its model data are the slits of the low-resolution cubes; the slit
     # has no position on the sky, so the extra outputs of the
