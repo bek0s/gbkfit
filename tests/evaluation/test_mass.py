@@ -1330,14 +1330,14 @@ def test_dark_fractions_need_baryons_that_pull():
 
 @pytest.mark.parametrize('a0, w', [(0.85, 0.8), (1.6, 0.7)])
 def test_gnedin_and_cautun_contractions(a0, w):
-    # Gnedin et al. (2004): within R = r_bar, the dark matter the halo
-    # had within r_bar' of the shell r', with r' M(r_bar') / (1 - f_b) =
-    # r (M(r_bar') + M_b(R)), r_bar = a0 r_vir (r / r_vir)^w (by default
-    # 0.85 and 0.8), of the virial radius of their calibration (180
-    # times the mean matter density), for any parameterisation, against
-    # r' found by root finding; by default, it contracts the halo less
-    # than Blumenthal et al. Cautun et al. (2020): its formula, of the
-    # baryon fraction of the context
+    # Gnedin et al. (2004; 2011, Eqs. 2 and 7): within R, the dark
+    # matter the halo had within r', with r' M(r_bar') / (1 - f_b) =
+    # R (M(r_bar') + M_b(R_bar)), r_bar = a0 r_vir (r / r_vir)^w (by
+    # default 0.85 and 0.8), of the virial radius of their calibration
+    # (180 times the mean matter density), for any parameterisation,
+    # against r' found by root finding; by default, it contracts the
+    # halo less than Blumenthal et al. Cautun et al. (2020): its
+    # formula, of the baryon fraction of the context
     params = BARYON_VALUES | dict(
         mass_halo_log_m=12, mass_halo_c=5, mass_halo_a0=a0, mass_halo_w=w)
     radius = np.array([0.5, 2, 5, 20])
@@ -1368,18 +1368,18 @@ def test_gnedin_and_cautun_contractions(a0, w):
             np.array([r]), params, context)
         return G * float(masses['stars'][0] + masses['bulge'][0])
     keep = 1 - baryons_at(r_vir) / (baryons_at(r_vir) + halo_mass(r_vir))
-    baryons = np.array([baryons_at(R) for R in radius])
-    for R, baryon, v2 in zip(radius, baryons, parts['gnedin04']['halo']):
-        r = r_vir * (R / (a0 * r_vir)) ** (1 / w)
+    for R, v2 in zip(radius, parts['gnedin04']['halo']):
+        baryon = baryons_at(averaged(R))
         initial = scipy.optimize.brentq(
-            lambda x: x * mass(x) / keep - r * (mass(x) + baryon),
-            r, 1e4 * r, xtol=1e-14, rtol=1e-15)
-        assert v2 == pytest.approx(mass(initial) / R, rel=1e-9)
+            lambda x: x * mass(x) / keep - R * (mass(x) + baryon),
+            R, 1e4 * R, xtol=1e-14, rtol=1e-15)
+        assert v2 == pytest.approx(halo_mass(initial) / R, rel=1e-9)
     before = halo.vcirc2(radius, halo_params, context)
     if (a0, w) == (0.85, 0.8):
         assert np.all(before < parts['gnedin04']['halo'])
         assert np.all(
             parts['gnedin04']['halo'] < parts['blumenthal86']['halo'])
+    baryons = np.array([baryons_at(R) for R in radius])
     eta = baryons / radius * 0.84 / (0.16 * before)
     np.testing.assert_allclose(
         parts['cautun20']['halo'],
@@ -1550,12 +1550,15 @@ def test_sidm_cores(profile, sigma_m, baryons):
     np.testing.assert_array_equal(without, halo_v2(R))
 
 
-@pytest.mark.parametrize('sigma_m, size', [(1, 0.01), (10, 0.02)])
+@pytest.mark.parametrize('sigma_m, size', [(1, 0.0084), (10, 0.018)])
 def test_sidm_cores_collapse_in_compact_galaxies(sigma_m, size):
-    # Jiang et al. (2023, Sect. 5.2): in a halo of 1e11 Msun and c = 10,
-    # 10 Gyr old, that contracts, a galaxy (a Hernquist sphere) of 0.02
-    # of its mass has the core collapse if its half-mass radius is below
-    # about 0.01 of the virial radius for 1 cm^2/g, and 0.02 for 10
+    # In a halo of 1e11 Msun and c = 10, 10 Gyr old, that contracts, a
+    # galaxy (a Hernquist sphere) of 0.02 of its mass has the core
+    # collapse if its half-mass radius is below 0.0084 of the virial
+    # radius for 1 cm^2/g, and 0.018 for 10: of the contraction of Jiang
+    # et al. (2023; their code galhalo.py). They give about 0.01 and
+    # 0.02 (Sect. 5.2), of a Dekel-Zhao halo fitted to the contracted
+    # one
     halo = Halo('h', ProfileNFW(), overdensity='vir')
     own = dict(log_m=np.log10(0.98e11), c=10)
     r_vir = np.cbrt(

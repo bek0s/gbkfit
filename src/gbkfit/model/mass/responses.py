@@ -190,13 +190,19 @@ class ContractionGnedin04(Contraction):
     """
     The adiabatic contraction of Gnedin et al. 2004: that of Blumenthal
     et al. 1986 on orbit-averaged radii, which contracts the halo less.
-    It is that of Blumenthal et al. (see ContractionBlumenthal86) with
-    the orbit-averaged radii r_bar = a0 r_vir (r / r_vir)^w in the
-    masses, of the virial radius r_vir of their calibration (within
-    which the mean density of the halo is 180 times the mean matter
-    density). Its parameters: a0 and w, 0.85 and 0.8 by default (Gnedin
-    et al. 2004). Gnedin et al. 2011 calibrate A0 = 1.6 and w = 0.8
-    about r0 = 0.03 r_vir: here a0 = A0 0.03^(1 - w), about 0.79.
+    Each shell keeps r M(r_bar), of the mass within its orbit-averaged
+    radius r_bar = a0 r_vir (r / r_vir)^w: the dark matter within r'
+    ends within r, with
+
+        r' M(r_bar') / (1 - f_b) = r (M(r_bar') + M_b(r_bar))
+
+    (Gnedin et al. 2011, Eqs. 2 and 7; the masses, f_b and v as in
+    ContractionBlumenthal86), of the virial radius r_vir of their
+    calibration (within which the mean density of the halo is 180 times
+    the mean matter density). Its parameters: a0 and w, 0.85 and 0.8 by
+    default (Gnedin et al. 2004). Gnedin et al. 2011 calibrate A0 = 1.6
+    and w = 0.8 about r0 = 0.03 r_vir: here a0 = A0 0.03^(1 - w), about
+    0.79.
     """
 
     @staticmethod
@@ -645,39 +651,40 @@ def _contracted(
     contracted adiabatically by baryons, of the virial radius r_vir, of
     the orbit-averaged radii r_bar = a0 r_vir (r / r_vir)^w (Gnedin et
     al. 2004; r_bar = r, a0 = w = 1: Blumenthal et al. 1986): the dark
-    matter within r_bar' of the shell of the radius r' ends within r_bar
-    of r, with r' M(r_bar') / (1 - f_b) = r (M(r_bar') + M_b(r_bar))
-    (Blumenthal et al. 1986; Gnedin et al. 2004), of the masses within
-    spheres of the halo before (M = v^2 r / G, of halo_vcirc2) and of
-    the baryons (baryons_mass), functions of the radius, and the share
-    of the baryons in the mass within r_vir, f_b = M_b / (M_b + M)
-    there: at R = r_bar, v^2 = G M(r_bar') / R. Within r_vir only,
-    where f_b is defined; beyond it, as before (there the equation
-    would take the baryons that never fell in for gone and expand the
-    halo; at r_vir it gives the halo before).
+    matter within r' ends within r, with r' M(r_bar') / (1 - f_b) =
+    r (M(r_bar') + M_b(r_bar)), of the masses within spheres of the halo
+    before (M = v^2 r / G, of halo_vcirc2) and of the baryons
+    (baryons_mass), functions of the radius, and the share of the
+    baryons in the mass within r_vir, f_b = M_b / (M_b + M) there: at
+    R = r, v^2 = G M(r') / R. Within r_vir only, where f_b is defined;
+    beyond it, as before (there the equation would take the baryons that
+    never fell in for gone and expand the halo; at r_vir it gives the
+    halo before, to some 0.1% of v where r_bar is not r).
     """
     out = np.zeros_like(R)
     beyond = R >= r_vir
     out[beyond] = halo_vcirc2(R[beyond])
     valid = (R > 0) & ~beyond
-    averaged = R[valid]
-    # G M of both
-    baryons = G * baryons_mass(averaged)
+    r = R[valid]
+
+    def averaged(x: np.ndarray) -> np.ndarray:
+        return a0 * r_vir * (x / r_vir) ** w
+
+    def halo_mass(x: np.ndarray) -> np.ndarray:
+        # G M, as that of the baryons
+        return halo_vcirc2(x) * x
+    baryons = G * baryons_mass(averaged(r))
     virial = np.array([r_vir])
-    halo_vir = float(halo_vcirc2(virial)[0]) * r_vir
+    halo_vir = float(halo_mass(virial)[0])
     baryons_vir = G * float(baryons_mass(virial)[0])
     keep = 1 - baryons_vir / (baryons_vir + halo_vir)
-    # The radius of the shell whose orbit-averaged radius is R
-    r = r_vir * (averaged / (a0 * r_vir)) ** (1 / w)
     lo = np.log(r) - _CONTRACTION_RANGE
     hi = np.log(r) + _CONTRACTION_RANGE
     for _ in range(_CONTRACTION_BISECTIONS):
         mid = (lo + hi) / 2
         x = np.exp(mid)
-        x_averaged = a0 * r_vir * (x / r_vir) ** w
-        halo = halo_vcirc2(x_averaged) * x_averaged
+        halo = halo_mass(averaged(x))
         inside = x * halo / keep < r * (halo + baryons)
         lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
-    x_averaged = a0 * r_vir * (np.exp((lo + hi) / 2) / r_vir) ** w
-    out[valid] = halo_vcirc2(x_averaged) * x_averaged / averaged
+    out[valid] = halo_mass(np.exp((lo + hi) / 2)) / r
     return out
