@@ -538,11 +538,13 @@ class ThickDisk(Disk, abc.ABC):
     density trait (its density height traits).
 
     A smooth one takes the light of each ring that crosses a voxel
-    (several where the rings of a tilted or loose disk overlap) at its
-    centre, with its height traits averaged over the depth of the
-    voxel. Where the light changes across the voxel on the sky, that is
-    not its mean (e.g. a layer thinner than a voxel seen near edge-on).
-    Its clouds have no such limit.
+    (several where the rings of a tilted or loose disk overlap), along
+    the whole line of sight through the centre of the voxel: a layer
+    thinner than a voxel is deep keeps its light. Where the light
+    changes across the voxel on the sky, that is not its mean (e.g. a
+    layer thinner than a voxel seen near edge-on): the subpixels of an
+    observation take the mean of more lines of sight. Its clouds have no
+    such limit.
 
     Parameters
     ----------

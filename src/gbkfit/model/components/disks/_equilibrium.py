@@ -298,7 +298,7 @@ class GalaxyLayer:
         z0, z1 = self._heights[:-1], self._heights[1:]
         p0, p1 = pdf[:, :-1], pdf[:, 1:]
 
-        def tails(steps):
+        def tails(steps: np.ndarray) -> np.ndarray:
             # (of the steps above each height, from the last)
             above = np.cumsum(steps[:, ::-1], axis=1)[:, ::-1]
             return np.concatenate(

@@ -28,15 +28,15 @@ HOLLOW_PROPERTIES = dict(wall=30, rpt_a=HOLLOW_A, rht_s=0.5)
 GEOMETRY = dict(xpos=1.5, ypos=-1, posa=30, incl=60)
 
 
-def case(driver, cone, observable, components=()):
+def case(driver, cone, observable, components=(), depth=0.25):
     """
     A galaxy of a cone and other components, seen as the observable,
-    with a depth axis of voxels of 0.25 arcsec.
+    with a depth axis of voxels of the given depth (arcsec).
     """
     return dict(
         driver=dict(type=driver.type()),
         observation=observable,
-        depth=dict(step=0.25),
+        depth=dict(step=depth),
         galaxy=dict(components=[cone, *components]))
 
 
@@ -46,14 +46,14 @@ def image(driver, cone, **options):
     return case(driver, cone, observable, **options)
 
 
-def cone_frame(grid_data, xpos, ypos, posa, incl):
+def cone_frame(grid_data, xpos, ypos, posa, incl, shift=0):
     """
     The position of each voxel of an extra output on a 3d grid in the
     frame of a cone of the given apex (xpos, ypos) and axis
     (see traits): x along the major axis of the disk of the axis, on the
     side of posa (from north, +y, towards -x), y towards the far side,
     and z along the axis, away from the viewer for inclinations below 90
-    degrees.
+    degrees. That of its centre, or of the point shift (arcsec) deeper.
     """
     coords = grid_data.coords
     depth, y, x = np.meshgrid(*(
@@ -62,7 +62,7 @@ def cone_frame(grid_data, xpos, ypos, posa, incl):
         for axis, size in zip((2, 1, 0), grid_data.data.shape)),
         indexing='ij')
     p, i = np.radians(posa), np.radians(incl)
-    x, y = x - xpos, y - ypos
+    x, y, depth = x - xpos, y - ypos, depth + shift
     major = -x * np.sin(p) + y * np.cos(p)
     far = -x * np.cos(p) - y * np.sin(p)
     return (
@@ -98,6 +98,49 @@ def test_a_cone_has_the_light_of_its_walls_on_its_sides(
     assert sides != 'negative' or (z[lit] < 0).all()
 
 
+@pytest.mark.parametrize('wall', [20, 90])
+def test_the_light_of_a_side_ends_at_the_plane_of_the_apex(
+        driver, evaluate_cases, wall):
+    # A voxel that the plane of the apex crosses has the light of each
+    # side of it: the two sides of a cone add up to the cone of both,
+    # and those of walls in the plane (wall = 90 degrees) have half of
+    # it each, but on the lines of sight along the edge of the wall
+    # within the plane
+    images = {}
+    for sides in ('both', 'positive', 'negative'):
+        data, _ = evaluate_cases(
+            [image(driver, HOLLOW | dict(sides=sides), depth=1)],
+            GEOMETRY | dict(wall=wall, rpt_a=HOLLOW_A, rht_s=0.3))
+        images[sides] = data[0]['brightness'].data
+    peak = images['both'].max()
+    np.testing.assert_allclose(
+        images['positive'] + images['negative'], images['both'],
+        atol=1e-5 * peak)
+    if wall == 90:
+        assert images['positive'].sum() == pytest.approx(
+            images['both'].sum() / 2, rel=1e-3)
+
+
+def test_walls_thinner_than_a_voxel(driver, evaluate_cases):
+    # Walls 20 times thinner than a voxel is deep have the light, and
+    # the velocities, that they have through voxels that resolve them
+    cone = HOLLOW | dict(
+        type='line_cone',
+        vptraits=dict(type='uniform', direction='out'), dptraits=UNIFORM)
+    observable = dict(
+        type='pixel_spectra', size=[48, 48], step=[0.5, 0.5],
+        spectral=dict(size=41, step=10, convention='relativistic'))
+    coarse, fine = (
+        evaluate_cases(
+            [case(driver, cone, observable, depth=depth)],
+            GEOMETRY | dict(
+                wall=30, rpt_a=HOLLOW_A, rht_s=0.05, vsys=20, dpt_a=20,
+                vpt_vo=100))[0][0]['spectra'].data
+        for depth in (1, 0.02))
+    assert coarse.sum() == pytest.approx(fine.sum(), rel=1e-2)
+    assert np.abs(coarse - fine).sum() < 0.02 * fine.sum()
+
+
 @pytest.mark.parametrize('direction, speed', [('tan', 'vt'), ('out', 'vo')])
 def test_the_velocity_of_each_voxel(
         driver, evaluate_cases, direction, speed):
@@ -105,7 +148,9 @@ def test_the_velocity_of_each_voxel(
     # the apex (out), projected on the line of sight: in the frame of
     # the cone, whose line of sight is (0, sin(incl), cos(incl)), 100 x
     # sin(incl) / R (R the distance from the axis) or 100 (y sin(incl) +
-    # z cos(incl)) / r (r the distance from the apex)
+    # z cos(incl)) / r (r the distance from the apex). The velocity of a
+    # voxel is that at the centroid of its light: within those of its
+    # line of sight.
     cone = HOLLOW | dict(
         type='line_cone',
         vptraits=dict(type='uniform', direction=direction),
@@ -118,17 +163,25 @@ def test_the_velocity_of_each_voxel(
         GEOMETRY | HOLLOW_PROPERTIES | dict(vsys=20, dpt_a=10) | {
             f'vpt_{speed}': 100})
     vdata = extra.get('vdata', component='component0')
-    x, y, z = cone_frame(vdata, **GEOMETRY)
     incl = np.radians(GEOMETRY['incl'])
-    if direction == 'tan':
-        speed_los = x * np.sin(incl) / np.hypot(x, y)
-    else:
-        speed_los = (y * np.sin(incl) + z * np.cos(incl)) / np.sqrt(
-            x ** 2 + y ** 2 + z ** 2)
+    speeds = []
+    for shift in np.linspace(-0.125, 0.125, 21):
+        x, y, z = cone_frame(vdata, **GEOMETRY, shift=shift)
+        if direction == 'tan':
+            speeds.append(x * np.sin(incl) / np.hypot(x, y))
+        else:
+            speeds.append((y * np.sin(incl) + z * np.cos(incl)) / np.sqrt(
+                x ** 2 + y ** 2 + z ** 2))
+    low, high = (20 + 100 * f(speeds, axis=0) for f in (np.min, np.max))
     on_cone = np.isfinite(vdata.data)
     assert on_cone.sum() > 1000
-    np.testing.assert_allclose(
-        vdata.data[on_cone], 20 + 100 * speed_los[on_cone], atol=1e-3)
+    velocity = vdata.data[on_cone]
+    assert (velocity > low[on_cone] - 1e-2).all()
+    assert (velocity < high[on_cone] + 1e-2).all()
+    # (its light is near its centre: most walls are thicker than it)
+    centre = 20 + 100 * speeds[len(speeds) // 2][on_cone]
+    assert np.abs(velocity - centre).mean() < 0.2 * (
+        high - low)[on_cone].mean()
 
 
 def test_a_uniform_wall_is_a_hard_cone(driver, evaluate_cases):
@@ -139,24 +192,28 @@ def test_a_uniform_wall_is_a_hard_cone(driver, evaluate_cases):
     # it: a uniform height trait of that half-width at each node, which
     # is linear in r between them as the cone interpolates it (of the
     # hollow cone, whose density is 0 within 3.5: the half-width there
-    # is that at 3.5).
+    # is that at 3.5). A voxel has light where its line of sight is in
+    # the walls.
     cone = HOLLOW | dict(
         rhtraits=dict(type='uniform', zmax=2, nodewise=True))
     _, extra = evaluate_cases([image(driver, cone)], GEOMETRY | dict(
         wall=30, rpt_a=HOLLOW_A, rht_s=list(np.multiply(
             np.maximum(HOLLOW_RNODES, 3.5), np.sin(np.radians(10))))))
     bdata = extra.get('bdata', component='component0')
-    x, y, z = cone_frame(bdata, **GEOMETRY)
-    r = np.sqrt(x ** 2 + y ** 2 + z ** 2)
-    theta = np.degrees(np.arctan2(np.hypot(x, y), np.abs(z)))
-    inside = (r > 3.5) & (r < 10.5) & (theta > 20) & (theta < 40)
-    # But where the voxels are on the edges, to rounding, and within a
-    # subring, 0.25 arcsec, of the shells 3.5 and 10.5, where the
-    # density, linear between the subnodes, is not quite 0
-    clear = (np.abs(theta - 20) > 0.1) & (np.abs(theta - 40) > 0.1) \
-        & (np.abs(r - 3.5) > 0.25) & (np.abs(r - 10.5) > 0.25)
+    inside, near = np.zeros((2, *bdata.data.shape), dtype=bool)
+    for shift in np.linspace(-0.125, 0.125, 21):
+        x, y, z = cone_frame(bdata, **GEOMETRY, shift=shift)
+        r = np.sqrt(x ** 2 + y ** 2 + z ** 2)
+        theta = np.degrees(np.arctan2(np.hypot(x, y), np.abs(z)))
+        # But within half a degree of the edges, as a voxel takes the
+        # half-width at its middle, and within a subring and a voxel of
+        # the shells 3.5 and 10.5, where the density, linear between the
+        # subnodes, is not quite 0, and is that at the centroid
+        inside |= (r > 4) & (r < 10) & (theta > 20.5) & (theta < 39.5)
+        near |= (r > 3) & (r < 11) & (theta > 19.5) & (theta < 40.5)
     assert inside.sum() > 1000
-    np.testing.assert_array_equal((bdata.data > 0)[clear], inside[clear])
+    assert (bdata.data > 0)[inside].all()
+    assert not (bdata.data > 0)[~near].any()
 
 
 @pytest.mark.parametrize('evaluation', ['depth', 'transfer'])

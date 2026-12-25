@@ -1961,21 +1961,22 @@ gmodel_smdisk_size_z(const DiskArgs<T>& a, const GridArgs<T>& g)
     return a.rht.uids ? g.spat_size[2] : 1;
 }
 
-// The fields of a voxel of a thick smooth disk, or of the layer of a thin
-// one, from the rings that cross it (see ring_crossings and
-// FieldsArgs::fields): the sum of their light j, and of their absolute
-// light w, times dv and dv^2 + s^2 (dv their velocity relative to that of
-// the first, s their dispersion) and times their position along the depth
-// axis pz. Several rings make one line of the same light and the same mean
-// and variance of velocity, at their mean position (as the clouds of a
-// voxel of a Monte Carlo disk do, see gmodel_mcdisk_fields_moments); one
-// ring keeps its own.
+// The fields of a voxel of a smooth component, or of the layer of a thin
+// disk, from its lights (see FieldsArgs::fields): those of the rings of a
+// disk that cross it (see ring_crossings), or of the pieces of the line of
+// sight through it (see SmdiskVoxel and SmconeVoxel). They are the sum of
+// the light j, and of the absolute light w, times dv and dv^2 + s^2 (dv the
+// velocity relative to that of the first, s the dispersion) and times the
+// position along the depth axis pz. Several lights make one line of the
+// same light and the same mean and variance of velocity, at their mean
+// position (as the clouds of a voxel of a Monte Carlo disk do, see
+// gmodel_mcdisk_fields_moments); one light keeps its own.
 template<typename T>
-struct SmdiskFields
+struct VoxelFields
 {
     int n = 0;
     T j = 0, w = 0, wdv = 0, wdv2 = 0, wpz = 0;
-    // The velocity, dispersion and position of the first ring
+    // The velocity, dispersion and position of the first light
     T v = 0, s = 0, pz = 0;
 
     constexpr void
@@ -1995,7 +1996,7 @@ struct SmdiskFields
         wpz += weight * pzvalue;
     }
 
-    // The velocity, dispersion and position of the line of the rings
+    // The velocity, dispersion and position of the line of the lights
     constexpr void
     line(T& vvalue, T& dvalue, T& pzvalue) const
     {
@@ -2017,14 +2018,14 @@ struct SmdiskFields
 // spaxel (x, y) of a thin one (z = 0), at the position pz along the depth
 // axis (in voxels): its velocity and dispersion there, its light to light
 // (see LightAdd), dimmed by the opacity in front of it, its maps, its
-// fields to fields (see SmdiskFields), and of a thick disk, its line
+// fields to fields (see VoxelFields), and of a thick disk, its line
 // opacity
 template<Output Out, bool FullKinematics, typename T, typename LightT>
 constexpr void
 gmodel_smdisk_emit(
         int x, int y, int z, T pz, bool is_thin, T rvalue,
         const DiskPoint<T>& p, const DiskArgs<T>& a, const GridArgs<T>& g,
-        const FieldsArgs<T>& f, SmdiskFields<T>& fields, const LightT& light)
+        const FieldsArgs<T>& f, VoxelFields<T>& fields, const LightT& light)
 {
     // Velocity traits: their speeds, projected on the line of sight
     // (a thin disk is in its plane: h is not a height)
@@ -2115,7 +2116,7 @@ constexpr void
 gmodel_smdisk_evaluate_ring(
         int x, int y, T xn, T yn, T zn, int rnidx, T rn,
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
-        SmdiskFields<T>& fields, const LightT& light)
+        VoxelFields<T>& fields, const LightT& light)
 {
     const DiskPoint<T> p = gmodel_smdisk_point<RingSearch>(
             a, true, xn, yn, zn, rnidx, rn);
@@ -2135,13 +2136,14 @@ gmodel_smdisk_evaluate_ring(
             x, y, 0, pz, true, rvalue, p, a, g, f, fields, light);
 }
 
-// An end of a piece of the line of sight through a voxel of a thick
-// smooth disk (see gmodel_smdisk_evaluate_piece): its depth t from the
-// centre of the voxel, the height h of its point above the midplane of
-// its ring, and there the change of the height per unit of depth, slope
-// (area / volume, see gmodel_disk_jacobian), and the volume of the sky
-// that a unit of volume of the disk takes, both linear in the depth over
-// the piece (see SmdiskVoxel::piece)
+// An end of a piece of the line of sight through a voxel of a thick smooth
+// disk or a smooth cone (see gmodel_piece_light): its depth t from the
+// centre of the voxel, the height h of its point (above the midplane of
+// its ring, or from the mid-surface of the walls of a cone), and there the
+// change of the height per unit of depth, slope (of a disk, area / volume,
+// see gmodel_disk_jacobian), and the volume of the sky that a unit of
+// volume of the component takes, both linear in the depth over the piece
+// (see SmdiskVoxel::piece and SmconeVoxel::piece)
 template<typename T>
 struct PieceEnd
 {
@@ -2149,24 +2151,24 @@ struct PieceEnd
 };
 
 // The most parts of a piece of the line of sight (see
-// gmodel_smdisk_parts). The last part next to a fold, where the slope of
+// gmodel_piece_parts). The last part next to a fold, where the slope of
 // the height is 0, is 2^-15 of its side of the fold: its heights span
 // 2^-30 of those of the side, over which a height trait is constant to the
 // rounding of floats.
-constexpr int SMDISK_PARTS_MAX = 16;
+constexpr int PIECE_PARTS_MAX = 16;
 
-// The parts of a piece of the line of sight through a voxel of a thick
-// smooth disk from the end e0 to the end e1 (see PieceEnd), whose height
-// is monotonic, fn(t0, t1, h0, h1, s0, s1) for each: its depths, and the
-// heights and the slopes of the height at them. The slope is linear
-// between the ends, and the height its integral, a quadratic, scaled to
-// the heights of the ends (exact, so that the pieces of a line of sight
-// take each height once). The parts are where the slope changes by a
-// factor of 2, from the end of the larger slope, finer toward the other:
-// toward a fold, where it is 0, SMDISK_PARTS_MAX. A piece of no depth
-// has none (a side of a fold that rounds to an end of its piece).
+// The parts of a piece of the line of sight through a voxel from the end
+// e0 to the end e1 (see PieceEnd), whose height is monotonic,
+// fn(t0, t1, h0, h1, s0, s1) for each: its depths, and the heights and the
+// slopes of the height at them. The slope is linear between the ends, and
+// the height its integral, a quadratic, scaled to the heights of the ends
+// (exact, so that the pieces of a line of sight take each height once).
+// The parts are where the slope changes by a factor of 2, from the end of
+// the larger slope, finer toward the other: toward a fold, where it is 0,
+// PIECE_PARTS_MAX. A piece of no depth has none (a side of a fold that
+// rounds to an end of its piece).
 template<typename T, typename F> constexpr void
-gmodel_smdisk_parts(const PieceEnd<T>& e0, const PieceEnd<T>& e1, F fn)
+gmodel_piece_parts(const PieceEnd<T>& e0, const PieceEnd<T>& e1, F fn)
 {
     const T dt = e1.t - e0.t;
     if (!(dt > 0))
@@ -2187,7 +2189,7 @@ gmodel_smdisk_parts(const PieceEnd<T>& e0, const PieceEnd<T>& e1, F fn)
     for (int k = 1; ; ++k)
     {
         s /= 2;
-        const bool last = !(s > small) || k == SMDISK_PARTS_MAX;
+        const bool last = !(s > small) || k == PIECE_PARTS_MAX;
         // (the depth where the slope is s, from the end of the larger)
         const T share = last ? T(1) : (big - s) / (big - small);
         const T v = rising ? dt * (1 - share) : dt * share;
@@ -2203,9 +2205,9 @@ gmodel_smdisk_parts(const PieceEnd<T>& e0, const PieceEnd<T>& e1, F fn)
 // The fold of a piece of the line of sight from the end e0 to the end e1,
 // whose slopes have opposite signs (see PieceEnd): where the slope, linear
 // between them, is 0, and the height, its integral, turns (the line of
-// sight grazes the layers of the disk there)
+// sight grazes the layers of the disk, or the walls of the cone, there)
 template<typename T> constexpr PieceEnd<T>
-gmodel_smdisk_fold(const PieceEnd<T>& e0, const PieceEnd<T>& e1)
+gmodel_piece_fold(const PieceEnd<T>& e0, const PieceEnd<T>& e1)
 {
     const T u = e0.slope * (e1.t - e0.t) / (e0.slope - e1.slope);
     PieceEnd<T> fold;
@@ -2215,7 +2217,7 @@ gmodel_smdisk_fold(const PieceEnd<T>& e0, const PieceEnd<T>& e1)
 }
 
 // The light of a height trait along a piece of the line of sight (see
-// gmodel_smdisk_piece_light): the integral of its profile over the depths
+// gmodel_piece_trait_light): the integral of its profile over the depths
 // of the piece, and the depth t of its centroid (if it has light)
 template<typename T>
 struct PieceLight
@@ -2228,7 +2230,7 @@ struct PieceLight
 // line of sight from the end e0 to the end e1 (see PieceEnd).
 //
 // The piece is split at its fold, if any, and each side of that in parts
-// (see gmodel_smdisk_parts). A part from the depth t0 to t1, of the heights
+// (see gmodel_piece_parts). A part from the depth t0 to t1, of the heights
 // h0 to h1, takes the mean m of the profile between them and the centroid
 // of its light, at phi of the span from their middle (see rh_trait_window),
 // exact whatever the span (e.g. of a layer thinner than a voxel). Its
@@ -2239,13 +2241,13 @@ struct PieceLight
 // and for one thicker (its density is even there, its centroid at the
 // middle, where s is S).
 template<typename T> constexpr PieceLight<T>
-gmodel_smdisk_piece_light(
+gmodel_piece_trait_light(
         const PieceEnd<T>& e0, const PieceEnd<T>& e1,
         int uid, const T* consts, const T* params,
         int rnidx, const T* rnodes, int nrnodes, T rn)
 {
     const bool folds = e0.slope * e1.slope < 0;
-    const PieceEnd<T> fold = folds ? gmodel_smdisk_fold(e0, e1) : e1;
+    const PieceEnd<T> fold = folds ? gmodel_piece_fold(e0, e1) : e1;
     T value = 0, value_t = 0;
     const auto add = [&](T t0, T t1, T h0, T h1, T s0, T s1) {
         Window1d<T> window;
@@ -2260,9 +2262,9 @@ gmodel_smdisk_piece_light(
         value += part;
         value_t += part * (t0 + (t1 - t0) * (T(0.5) + phi));
     };
-    gmodel_smdisk_parts(e0, fold, add);
+    gmodel_piece_parts(e0, fold, add);
     if (folds)
-        gmodel_smdisk_parts(fold, e1, add);
+        gmodel_piece_parts(fold, e1, add);
     PieceLight<T> light;
     light.value = value;
     if (value)
@@ -2270,49 +2272,41 @@ gmodel_smdisk_piece_light(
     return light;
 }
 
-// Evaluate the piece of the line of sight through the voxel (x, y, z) of
-// a thick smooth disk from the end e0 to the end e1 (see PieceEnd), in the
-// ring of the node rnidx at the radius rn (of its height traits), whose
-// point at the depth t is point(t) (see DiskPoint): it gives its light to
-// light (see LightAdd), writes its other outputs, and adds its fields to
-// fields (see gmodel_smdisk_emit). FullKinematics: that of the kernel
-// (see SmdiskVoxel).
+// The light of a component a (DiskArgs of a thick smooth disk, or ConeArgs)
+// along the piece of the line of sight from the end e0 to the end e1 (see
+// PieceEnd), in the ring of the node rnidx at the radius rn (of its height
+// traits), whose point at the depth t is point(t) (see DiskPoint and
+// ConePoint), and if it has any, the point at its centroid, lit.
 //
 // The light of a density trait is that of its height trait along the piece
-// (see gmodel_smdisk_piece_light), times its polar trait and over the
-// volume of the sky that a unit of volume of the disk takes (see
-// gmodel_disk_jacobian; linear between the ends), both at the centroid of
-// that light, where the selection traits select it. The velocity and the
-// dispersion are those at the centroid of the light of all the traits. The
-// geometry of parameters out of their range (not a number) has the light
-// NaN, so that it is seen.
-template<Output Out, bool FullKinematics, typename T, typename PointT,
-         typename LightT>
-constexpr void
-gmodel_smdisk_evaluate_piece(
-        int x, int y, int z, const PieceEnd<T>& e0, const PieceEnd<T>& e1,
-        int rnidx, T rn, const PointT& point,
-        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
-        SmdiskFields<T>& fields, const LightT& light)
+// (see gmodel_piece_trait_light), times its polar trait and over the
+// volume of the sky that a unit of volume of the component takes (linear
+// between the ends), both at the centroid of that light, where the
+// selection traits select it. The geometry of parameters out of their
+// range (not a number) has the light NaN, so that it is seen.
+template<typename A, typename T, typename PointFunT, typename PointT>
+constexpr T
+gmodel_piece_light(
+        const PieceEnd<T>& e0, const PieceEnd<T>& e1, int rnidx, T rn,
+        const PointFunT& point, const A& a, PointT& lit)
 {
     const bool nan = std::isnan(e0.h + e1.h + e0.slope + e1.slope);
 
     // Density traits: the light of each, its centroid, and the point there
     T rvalue = 0, weight = 0, weighted_t = 0;
     int nlit = 0;
-    DiskPoint<T> lit;
     gmodel_traits_pairs(a.rpt, a.rht, [&](
             int i, const T* pconsts, const T* pparams, const T* hconsts,
             const T* hparams) {
         if (nan)
             return;
-        const PieceLight<T> height = gmodel_smdisk_piece_light(
+        const PieceLight<T> height = gmodel_piece_trait_light(
                 e0, e1, a.rht.uids[i], hconsts, hparams, rnidx, a.rnodes,
                 a.nrnodes, rn);
         if (!height.value)
             return;
         const T t = height.t;
-        const DiskPoint<T> p = point(t);
+        const PointT p = point(t);
         if (!gmodel_selected(
                 a.spt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn,
                 p.theta))
@@ -2336,15 +2330,22 @@ gmodel_smdisk_evaluate_piece(
         weight = 1;
     }
 
-    // Discard pieces with zero density
-    if (!rvalue)
-        return;
-
-    // The kinematics are those at the centroid of the light
-    if (nlit != 1)
+    // The centroid of the light of all the traits
+    if (rvalue && nlit != 1)
         lit = point(weighted_t / weight);
-    gmodel_smdisk_emit<Out, FullKinematics>(
-            x, y, z, T(z), false, rvalue, lit, a, g, f, fields, light);
+    return rvalue;
+}
+
+// The values end0 and end1, at the ends of a piece of the line of sight, of
+// the line through the values value0 and value1 at the two points of its
+// Gauss-Legendre rule, at sqrt(1/3) of the way from its middle to its ends
+template<typename T> constexpr void
+gmodel_piece_gauss_ends(T value0, T value1, T& end0, T& end1)
+{
+    const T mean = (value0 + value1) / 2;
+    const T change = std::sqrt(T(3)) / 2 * (value1 - value0);
+    end0 = mean - change;
+    end1 = mean + change;
 }
 
 // The evaluation of the voxel (x, y, z) of a thick smooth disk, or of the
@@ -2359,7 +2360,8 @@ gmodel_smdisk_evaluate_piece(
 // the image or spectral cube), dimmed by the opacity in front of that.
 //
 // A thick disk: one piece of the line of sight through the voxel at a time
-// (see gmodel_smdisk_evaluate_piece). The voxel of a plane, a disk that is
+// (see gmodel_piece_light), with the kinematics at the centroid of its
+// light. The voxel of a plane, a disk that is
 // not loose or tilted and whose midplane is not displaced, is one piece:
 // its height is linear in the depth. That of another disk has a piece in
 // each ring that passes through it (see next_piece): the geometry and the
@@ -2384,13 +2386,13 @@ struct SmdiskVoxel
     const FieldsArgs<T>& f;
     int x, y, z;
     // The voxel on the sky, the search of its rings (see RingCrossings),
-    // and their fields (see SmdiskFields). Of a thick disk that is not a
+    // and their fields (see VoxelFields). Of a thick disk that is not a
     // plane, its line of sight in the frames of the last two nodes of the
     // search (see NodeLine), and the node of the ring between them, if a
     // piece of it is left (see next_piece), and its depths.
     T xn, yn, zn;
     RingCrossings<T> search;
-    SmdiskFields<T> fields;
+    VoxelFields<T> fields;
     NodeLine<T> lines[2];
     int left = 0;
     T left_t0 = 0, left_t1 = 0;
@@ -2558,16 +2560,9 @@ struct SmdiskVoxel
         const DiskJacobian<T> j1 = gmodel_disk_jacobian<RingSearch>(a, p1);
         rnidx = p1.rnidx;
         rn = p0.rn / 2 + p1.rn / 2;
-        // (the line through the values at the Gauss points, at the ends)
-        const auto extrapolate = [&](T value0, T value1, T& end0, T& end1) {
-            const T mean = (value0 + value1) / 2;
-            const T change = root / 2 * (value1 - value0);
-            end0 = mean - change;
-            end1 = mean + change;
-        };
-        extrapolate(
+        gmodel_piece_gauss_ends(
                 j0.area / j0.volume, j1.area / j1.volume, e0.slope, e1.slope);
-        extrapolate(j0.volume, j1.volume, e0.volume, e1.volume);
+        gmodel_piece_gauss_ends(j0.volume, j1.volume, e0.volume, e1.volume);
         return true;
     }
 
@@ -2590,8 +2585,13 @@ struct SmdiskVoxel
             return k ? ring_point(k, t)
                      : gmodel_smdisk_point_deeper(a, centre, t);
         };
-        gmodel_smdisk_evaluate_piece<Out, FullKinematics>(
-                x, y, z, e0, e1, rnidx, rn, point, a, g, f, fields, light);
+        DiskPoint<T> lit;
+        const T rvalue = gmodel_piece_light(e0, e1, rnidx, rn, point, a, lit);
+        // (discard pieces with zero density)
+        if (!rvalue)
+            return;
+        gmodel_smdisk_emit<Out, FullKinematics>(
+                x, y, z, T(z), false, rvalue, lit, a, g, f, fields, light);
     }
 
     // The next piece of the voxel of a thick disk that is not a plane, if
@@ -2689,7 +2689,7 @@ struct SmdiskVoxel
     // Write the fields of the voxel, once its rings are evaluated: of the
     // layer of a thin disk, wherever its plane crosses the line of sight
     // (even outside the grid), or of the voxel of a thick one; of its
-    // rings, one line (see SmdiskFields)
+    // rings, one line (see VoxelFields)
     constexpr void
     finish() const
     {
@@ -2731,103 +2731,250 @@ gmodel_smdisk_evaluate_spaxel(
     voxel.finish();
 }
 
-// Evaluate the voxel (x, y, z) of a smooth cone. A point of its frame (see
-// ConeArgs) is in the shell of its distance r from the apex, at the
-// azimuth theta around the axis and on the side of the sign of z, and its
-// height traits are at its distance from the mid-surface of the walls, d
-// = R cos(wall) - |z| sin(wall) (R the distance from the axis; on a disk,
-// wall = 90 degrees, |d| = |z|). light takes the light of the voxel for
-// the pixel and the spectrum of its spaxel (see LightAdd), which the
-// other voxels of the spaxel add to too: one thread adds them in turn, or
-// a warp keeps them to add up in order. Only this voxel writes to its
+// A point of a smooth cone in its frame (see ConeArgs)
+template<typename T>
+struct ConePoint
+{
+    // Its shell: the index of its node (see ring_index) and its radius, the
+    // distance from the apex
+    int rnidx = 0;
+    T rn = 0;
+    // Its position, its azimuth around the axis, and its height, the
+    // distance from the mid-surface of the walls (see SmconeVoxel::height)
+    T x = 0, y = 0, z = 0, theta = 0, h = 0;
+};
+
+// The evaluation of the voxel (x, y, z) of a smooth cone, one piece of the
+// line of sight through it at a time (see gmodel_piece_light), with the
+// kinematics at the centroid of its light.
+//
+// The voxel is split where the line of sight crosses the plane of the apex,
+// from one side of the cone to the other, and where it is closest to the
+// axis, where the azimuth turns the fastest (and the distance from the axis
+// has a corner, if it crosses it). The height is a convex function of the
+// depth in each piece, so it has at most one fold there.
+//
+// The light goes to the pixel and the spectrum of the spaxel, which its
+// other voxels add to too: one thread adds them in turn, or a warp keeps
+// them to add up in order (see LightAdd). Only this voxel writes to its
 // other outputs. Out is what it writes (see Output; its line opacity, if
 // a.opt has traits, of its shells, as its density traits).
+template<Output Out, typename T>
+struct SmconeVoxel
+{
+    const ConeArgs<T>& a;
+    const GridArgs<T>& g;
+    const FieldsArgs<T>& f;
+    int x, y, z;
+    // The geometry of the cone (radians), and the centre of the voxel in
+    // its frame, where the line of sight is (0, sin incl, cos incl) (see
+    // transform_incl)
+    T posa, incl, sin_incl, cos_incl, sin_wall, cos_wall;
+    T xn, yn, zn;
+    // The depth where the next piece of the voxel starts, and its fields
+    T start;
+    VoxelFields<T> fields;
+
+    constexpr
+    SmconeVoxel(
+            int x, int y, int z, const ConeArgs<T>& a, const GridArgs<T>& g,
+            const FieldsArgs<T>& f)
+        : a(a), g(g), f(f), x(x), y(y), z(z)
+    {
+        posa = a.posa[0] * DEG_TO_RAD<T>;
+        incl = a.incl[0] * DEG_TO_RAD<T>;
+        sin_incl = std::sin(incl);
+        cos_incl = std::cos(incl);
+        sin_wall = std::sin(a.wall[0] * DEG_TO_RAD<T>);
+        cos_wall = std::cos(a.wall[0] * DEG_TO_RAD<T>);
+        start = -half_depth();
+
+        // image-to-world transform
+        xn = g.spat_zero[0] + x * g.spat_step[0];
+        yn = g.spat_zero[1] + y * g.spat_step[1];
+        zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
+        transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
+
+        // world-to-cone transform
+        transform_cpos_posa_incl(
+                xn, yn, zn, a.xpos[0], a.ypos[0], posa, incl);
+    }
+
+    // The half extent of the voxel along the line of sight
+    constexpr T
+    half_depth() const
+    {
+        return std::abs(g.spat_step[2]) / 2;
+    }
+
+    // Evaluate the next piece of the voxel with light, which takes its
+    // light (see LightAdd); whether there are more
+    template<typename LightT> GBKFIT_INLINE constexpr bool
+    next(const LightT& light)
+    {
+        const T t0 = start;
+        T t1 = half_depth();
+        // (where it crosses the plane of the apex, and is closest to the
+        // axis; neither if it is parallel to them)
+        for (const T cut : {-zn / cos_incl, -yn / sin_incl}) {
+            if (t0 < cut && cut < t1)
+                t1 = cut;
+        }
+        start = t1;
+        piece(t0, t1, light);
+        return t1 < half_depth();
+    }
+
+    // The height of the point at the depth t, its distance from the
+    // mid-surface of the walls: R cos(wall) - |z| sin(wall), R its
+    // distance from the axis (of a disk, wall = 90 degrees, -|z|)
+    constexpr T
+    height(T t) const
+    {
+        const T yt = yn + t * sin_incl, zt = zn + t * cos_incl;
+        return std::sqrt(xn * xn + yt * yt) * cos_wall
+                - std::abs(zt) * sin_wall;
+    }
+
+    // The change of the height per unit of depth at the depth t
+    constexpr T
+    slope(T t) const
+    {
+        const T yt = yn + t * sin_incl, zt = zn + t * cos_incl;
+        const T radius = std::sqrt(xn * xn + yt * yt);
+        return (radius > 0 ? yt / radius : T(0)) * sin_incl * cos_wall
+                - (zt < 0 ? -cos_incl : cos_incl) * sin_wall;
+    }
+
+    // The point at the depth t
+    constexpr ConePoint<T>
+    point(T t) const
+    {
+        ConePoint<T> p;
+        p.x = xn;
+        p.y = yn + t * sin_incl;
+        p.z = zn + t * cos_incl;
+        p.rn = std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+        p.rnidx = ring_index(p.rn, a.nrnodes, a.rnodes);
+        p.theta = std::atan2(p.y, p.x);
+        p.h = height(t);
+        return p;
+    }
+
+    // Evaluate the piece of the line of sight from the depth t0 to t1. Its
+    // height is that at its ends; the slope of that, linear in the depth,
+    // is that of the points of its Gauss-Legendre rule: at an end on the
+    // axis, it is not defined.
+    template<typename LightT> constexpr void
+    piece(T t0, T t1, const LightT& light)
+    {
+        const T mid = (t0 + t1) / 2;
+        const T ymid = yn + mid * sin_incl, zmid = zn + mid * cos_incl;
+        if ((zmid > 0 && !a.positive) || (zmid < 0 && !a.negative))
+            return;
+        PieceEnd<T> e0, e1;
+        e0.t = t0;
+        e1.t = t1;
+        e0.h = height(t0);
+        e1.h = height(t1);
+        const T gauss = (t1 - t0) / (2 * std::sqrt(T(3)));
+        gmodel_piece_gauss_ends(
+                slope(mid - gauss), slope(mid + gauss), e0.slope, e1.slope);
+        // (its height traits are those of the shell at its middle)
+        const T rn = std::sqrt(xn * xn + ymid * ymid + zmid * zmid);
+        const int rnidx = ring_index(rn, a.nrnodes, a.rnodes);
+        ConePoint<T> lit;
+        const T rvalue = gmodel_piece_light(
+                e0, e1, rnidx, rn, [&](T t) { return point(t); }, a, lit);
+        // (discard pieces with zero density)
+        if (!rvalue)
+            return;
+        emit(rvalue, lit, light);
+    }
+
+    // Write the light rvalue at the point p to the outputs: its velocity
+    // and dispersion there, its light to light (see LightAdd), dimmed by
+    // the opacity in front of it, its maps, and its fields
+    template<typename LightT> constexpr void
+    emit(T rvalue, const ConePoint<T>& p, const LightT& light)
+    {
+        // Velocity traits: their speeds, projected on the line of sight,
+        // and the systemic velocity
+        T vvalue = gmodel_traits_sum<vp_trait<T>, vh_trait<T>>(
+                a.vpt, a.vht, p.rnidx, a.rnodes, a.nrnodes,
+                p.x, p.y, p.rn, p.theta, p.h,
+                [&](int i, T value) {
+                    return vp_cone_project(
+                            value, a.vpt_directions[i], p.x, p.y, p.z, p.rn,
+                            incl);
+                });
+        vvalue += a.vsys ? a.vsys[0] : 0;
+
+        // The velocity as a vector of the grid (if wanted)
+        T vvec[3] = {0, 0, 0};
+        if (g.vvec_cmp) {
+            gmodel_cone_velocity(
+                    vvec, a, p.rnidx, p.x, p.y, p.z, p.rn, p.theta, p.h);
+            gmodel_vector_to_grid(vvec, posa, incl, g);
+        }
+
+        // Dispersion traits (positive, as that of a disk)
+        const T dvalue = std::abs(gmodel_traits_sum<dp_trait<T>, dh_trait<T>>(
+                a.dpt, a.dht, p.rnidx, a.rnodes, a.nrnodes,
+                p.x, p.y, p.rn, p.theta, p.h, Unprojected{}));
+
+        // The opacity in front of the light, and the light that it lets
+        // through (that of the image, or of the first line)
+        constexpr bool dimmed = Out == Output::Dimmed;
+        VoxelOpacity<T> opacity;
+        if (dimmed)
+            opacity = gmodel_voxel_opacity(x, y, z, g);
+        const T orvalue = dimmed
+                ? rvalue * gmodel_attenuation(
+                        opacity, g.nopacity, g.opacity_ratios)
+                : rvalue;
+        light(x, y, rvalue, orvalue, vvalue, dvalue,
+              dimmed ? &opacity : nullptr, g);
+
+        const int idx = index_3d_to_1d(
+                x, y, z, g.spat_size[0], g.spat_size[1]);
+        gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
+        if constexpr (Out == Output::Fields) {
+            fields.add(rvalue, vvalue, dvalue, T(z));
+            if (a.opt.uids) {
+                gmodel_line_opacity_fields_write(
+                        idx, rvalue, p.rnidx, p.x, p.y, p.rn, p.theta,
+                        a, g, f);
+            }
+        }
+    }
+
+    // Write the fields of the voxel, once its pieces are evaluated: of
+    // those, one line (see VoxelFields)
+    constexpr void
+    finish() const
+    {
+        if (!(Out == Output::Fields && fields.n > 0))
+            return;
+        T vvalue = 0, dvalue = 0, pz = 0;
+        fields.line(vvalue, dvalue, pz);
+        const int idx = index_3d_to_1d(
+                x, y, z, g.spat_size[0], g.spat_size[1]);
+        gmodel_volume_fields_write(idx, fields.j, vvalue, dvalue, g, f);
+    }
+};
+
+// Evaluate the voxel (x, y, z) of a smooth cone, its pieces in turn (see
+// SmconeVoxel), their light by light
 template<Output Out, typename T, typename LightT>
 constexpr void
 gmodel_smcone_evaluate_voxel(
         int x, int y, int z, const ConeArgs<T>& a, const GridArgs<T>& g,
         const FieldsArgs<T>& f, const LightT& light)
 {
-    // image-to-world transform
-    T xn = g.spat_zero[0] + x * g.spat_step[0];
-    T yn = g.spat_zero[1] + y * g.spat_step[1];
-    T zn = g.spat_zero[2] + (z + g.slab_zero) * g.spat_step[2];
-    transform_rh_rotate_z(xn, yn, xn, yn, g.spat_rota * DEG_TO_RAD<T>);
-
-    // world-to-cone transform
-    const T incli = a.incl[0] * DEG_TO_RAD<T>;
-    transform_cpos_posa_incl(
-            xn, yn, zn, a.xpos[0], a.ypos[0], a.posa[0] * DEG_TO_RAD<T>,
-            incli);
-
-    // The side, the shell, the azimuth and the distance from the
-    // mid-surface of the walls
-    if (!((zn >= 0 && a.positive) || (zn <= 0 && a.negative)))
-        return;
-    const T rn = std::sqrt(xn * xn + yn * yn + zn * zn);
-    const int rnidx = ring_index(rn, a.nrnodes, a.rnodes);
-    const T theta = std::atan2(yn, xn);
-    const T wall = a.wall[0] * DEG_TO_RAD<T>;
-    const T dn = std::sqrt(xn * xn + yn * yn) * std::cos(wall)
-            - std::abs(zn) * std::sin(wall);
-
-    // Selection traits
-    if (!gmodel_selected(a.spt, rnidx, a.rnodes, a.nrnodes, xn, yn, rn, theta))
-        return;
-
-    // Density traits, integrated along the spatial z axis
-    T rvalue = gmodel_traits_sum<rp_trait<T>, rh_trait<T>>(
-            a.rpt, a.rht, rnidx, a.rnodes, a.nrnodes,
-            xn, yn, rn, theta, dn, Unprojected{});
-    if (!rvalue)
-        return;
-    rvalue *= g.spat_step[2];
-
-    // Velocity traits: their speeds, projected on the line of sight, and
-    // the systemic velocity
-    T vvalue = gmodel_traits_sum<vp_trait<T>, vh_trait<T>>(
-            a.vpt, a.vht, rnidx, a.rnodes, a.nrnodes,
-            xn, yn, rn, theta, dn,
-            [&](int i, T value) {
-                return vp_cone_project(
-                        value, a.vpt_directions[i], xn, yn, zn, rn, incli);
-            });
-    vvalue += a.vsys ? a.vsys[0] : 0;
-
-    // The velocity as a vector of the grid (if wanted)
-    T vvec[3] = {0, 0, 0};
-    if (g.vvec_cmp) {
-        gmodel_cone_velocity(vvec, a, rnidx, xn, yn, zn, rn, theta, dn);
-        gmodel_vector_to_grid(vvec, a.posa[0] * DEG_TO_RAD<T>, incli, g);
-    }
-
-    // Dispersion traits (positive, as that of a disk)
-    const T dvalue = std::abs(gmodel_traits_sum<dp_trait<T>, dh_trait<T>>(
-            a.dpt, a.dht, rnidx, a.rnodes, a.nrnodes,
-            xn, yn, rn, theta, dn, Unprojected{}));
-
-    // The opacity in front of the light, and the light that it lets
-    // through (that of the image, or of the first line)
-    constexpr bool dimmed = Out == Output::Dimmed;
-    VoxelOpacity<T> opacity;
-    if (dimmed)
-        opacity = gmodel_voxel_opacity(x, y, z, g);
-    const T orvalue = dimmed
-            ? rvalue * gmodel_attenuation(
-                    opacity, g.nopacity, g.opacity_ratios)
-            : rvalue;
-    light(x, y, rvalue, orvalue, vvalue, dvalue,
-          dimmed ? &opacity : nullptr, g);
-
-    const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
-    gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
-    if constexpr (Out == Output::Fields) {
-        gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
-        if (a.opt.uids) {
-            gmodel_line_opacity_fields_write(
-                    idx, rvalue, rnidx, xn, yn, rn, theta, a, g, f);
-        }
-    }
+    SmconeVoxel<Out, T> voxel(x, y, z, a, g, f);
+    while (voxel.next(light)) {}
+    voxel.finish();
 }
 
 // The voxels of a spheroid whose centres are within

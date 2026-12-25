@@ -142,12 +142,12 @@ warp_light_add(
 // their light to the spaxel (see warp_light_add), a point of each voxel at
 // a time. voxel(x, y, z) gives the evaluation of a voxel: its next(light)
 // evaluates its next point, with light a LightKeep, and returns whether
-// it may have more, and its finish() ends it (see gbkfit::SmdiskVoxel,
-// and VoxelPoint for a voxel of one point). The light of a spaxel is then
-// added up in the same order on every run, unlike by atomic adds, and
-// the voxels of a spaxel are still evaluated in parallel: one thread per
-// spaxel would leave the GPU too few threads (and the slow voxels near the
-// centre of a spheroid to a few of them).
+// it may have more, and its finish() ends it (see gbkfit::SmdiskVoxel and
+// gbkfit::SmconeVoxel, and VoxelPoint for a voxel of one point). The light
+// of a spaxel is then added up in the same order on every run, unlike by
+// atomic adds, and the voxels of a spaxel are still evaluated in parallel:
+// one thread per spaxel would leave the GPU too few threads (and the slow
+// voxels near the centre of a spheroid to a few of them).
 template<typename T, typename VoxelT> __device__ void
 warp_spaxel_evaluate(int size_z, const GridArgs<T>& g, VoxelT voxel)
 {
@@ -239,20 +239,23 @@ gmodel_smdisk_evaluate(
     }
 }
 
+// The same of the smooth cone kernels: 2 of the float ones, which run 1.6
+// times faster than at the compiler's own choice of 1
+template<typename T>
+constexpr int SMCONE_MIN_BLOCKS = std::is_same_v<T, float> ? 2 : 1;
+
 template<typename T, Output Out> __global__ void
+__launch_bounds__(BLOCK_SIZE, SMCONE_MIN_BLOCKS<T>)
 gmodel_smcone_evaluate(
         GBKFIT_GRID_CONSTANT const ConeArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
     // Parallelization: per spaxel, a warp each (see warp_spaxel_evaluate)
-    const auto evaluate = [&](int x, int y, int z, const auto& light) {
-        gbkfit::gmodel_smcone_evaluate_voxel<Out>(x, y, z, a, g, f, light);
-    };
+    using Voxel = gbkfit::SmconeVoxel<Out, T>;
     warp_spaxel_evaluate(
-            g.spat_size[2], g, [&](int x, int y, int z) {
-                return VoxelPoint<decltype(evaluate)>{evaluate, x, y, z};
-            });
+            g.spat_size[2], g,
+            [&](int x, int y, int z) { return Voxel(x, y, z, a, g, f); });
 }
 
 template<typename T, Output Out> __global__ void

@@ -55,7 +55,9 @@ class Cone(NodalShape[_nodal.NodalCone], abc.ABC):
     the distance from the mid-surface across the walls (height traits;
     see traits). Its density traits are the density per unit area of the
     mid-surface, and its density height traits its profile across the
-    walls (uniform: a wall of hard edges).
+    walls (uniform: a wall of hard edges). A voxel takes the light along
+    the whole line of sight through its centre, however thin the walls,
+    as that of a thick disk does (see ThickDisk).
 
     Parameters
     ----------

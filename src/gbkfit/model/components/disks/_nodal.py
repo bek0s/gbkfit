@@ -461,9 +461,9 @@ class DiskPlan(BufferedPlan):
         sizes['vpress'] = nsubrnodes if disk.pressure_corrects_traits() \
             else 0
         # The sines and cosines of posa and incl, for the search of the
-        # rings through each point of a loose or tilted disk (and through
-        # each voxel of a thick disk whose midplane is displaced), and
-        # the bounds of that search
+        # rings through each point of a loose or tilted disk (and
+        # through each voxel of a thick disk whose midplane is
+        # displaced), and the bounds of that search
         sizes['posa_incl_sincos'] = 4 * sizes['posa']
         sizes['ring_bounds'] = 6
         super().__init__(
@@ -491,10 +491,10 @@ class DiskPlan(BufferedPlan):
             vpress=buffer.device('vpress')
             if disk.pressure_corrects_traits() else None)
         self._disk = disk
-        # The largest displacement of the midplane of a thick disk by its
-        # vertical distortions, and height of its light above the plane
-        # of a ring: that of its height traits, displaced (none for a
-        # thin disk)
+        # The largest displacement of the midplane of a thick disk by
+        # its vertical distortions, and height of its light above the
+        # plane of a ring: that of its height traits, displaced (none
+        # for a thin disk)
         self._displacement = sum(
             trait.zmax() for trait in disk.traits('zpt'))
         self._light_height = 0.0
@@ -739,7 +739,7 @@ def _height_slope_bound(
     dr = np.diff(radii)
     outer = radii[1:]
 
-    def slope(values):
+    def slope(values: np.ndarray) -> np.ndarray:
         # The absolute slope of node-wise values in each interval (0 for
         # one value: a geometry that does not change)
         return np.abs(np.diff(np.broadcast_to(values, radii.shape))) / dr
