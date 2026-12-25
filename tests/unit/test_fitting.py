@@ -1408,12 +1408,57 @@ def test_a_stopped_bootstrap_resumes_from_its_log(tmp_path):
     np.testing.assert_array_equal(resumed.samples, whole.samples)
 
 
+def test_a_bootstrap_resumes_only_from_its_own_log(tmp_path):
+    # The refits of the log were taken as those of whatever bootstrap
+    # resumed from it; it can resume with more refits, and from a best
+    # fit that differs by round-off
+    from gbkfit.fitting import (
+        BootstrapBlocks, BootstrapGauss, BootstrapOptions, fitter_parser,
+        run_bootstrap)
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), bounded_properties())
+    fitter = fitter_parser.load(dict(type='scipy.least_squares'))
+    start = fitter.fit(objective, params).best().elements
+    filename = str(tmp_path / 'bootstrap.jsonl')
+
+    def bootstrap(log, options, start=start, fitter=fitter, params=params):
+        try:
+            return run_bootstrap(
+                objective, params, start, fitter, options, log=log)
+        finally:
+            log.close()
+
+    first = bootstrap(
+        SubFitLog(filename), BootstrapOptions(2, BootstrapGauss()))
+    more = bootstrap(
+        SubFitLog.resume(filename), BootstrapOptions(3, BootstrapGauss()),
+        {name: value * (1 + 1e-9) for name, value in start.items()})
+    np.testing.assert_array_equal(more.samples[:2], first.samples)
+    same = BootstrapOptions(3, BootstrapGauss())
+    for other, changed in (
+            ('scheme', dict(options=BootstrapOptions(
+                3, BootstrapBlocks([4, 4])))),
+            ('seed', dict(options=BootstrapOptions(
+                3, BootstrapGauss(), seed=7))),
+            ('fitter', dict(options=same, fitter=fitter_parser.load(
+                dict(type='scipy.least_squares', max_nfev=3)))),
+            ('elements', dict(options=same, params=ParamSpace.from_properties(
+                objective.pdescs(), bounded_properties(),
+                derived=dict(d='xpos + 2 * ypos')))),
+            ('best fit', dict(
+                options=same, start=start | dict(xpos=start['xpos'] + 1)))):
+        with pytest.raises(ValueError, match=f"of another {other}: delete"):
+            bootstrap(SubFitLog.resume(filename), **changed)
+
+
 def test_a_resumed_log_of_sub_fits_is_appended_to(tmp_path):
     # Its outcomes stay as they were (a line cut short too), the new
     # ones follow on lines of their own; an empty file (a fit killed
     # before its first outcome) is a log without any
     filename = str(tmp_path / 'subfits.jsonl')
     log = SubFitLog(filename)
+    log.begin(dict(seed=1))
     log.append(0, dict(a=1))
     log.close()
     with open(filename, 'a', encoding='utf-8') as file:
@@ -1429,6 +1474,7 @@ def test_a_resumed_log_of_sub_fits_is_appended_to(tmp_path):
     open(filename, 'w', encoding='utf-8').close()
     log = SubFitLog.resume(filename)
     assert log.outcomes() == {}
+    log.begin(dict(seed=1))
     log.append(0, dict(a=1))
     log.close()
     assert SubFitLog.resume(filename).outcomes() == {0: dict(a=1)}
@@ -1848,6 +1894,12 @@ def test_a_stopped_multistart_resumes_from_the_starts_of_its_log(tmp_path):
     log.close()
     assert resumed.best().free == whole.best().free
     assert resumed.nevals == whole.nevals
+    # The starts of another seed are others
+    log = EvaluationLog.resume(filename)
+    with pytest.raises(ValueError, match="of another seed: delete"):
+        fitter_parser.load(fitter | dict(seed=1)).fit(
+            objective, params, log=log)
+    log.close()
 
 
 def test_multistart_skips_starts_the_parameters_reject():

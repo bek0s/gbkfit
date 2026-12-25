@@ -168,6 +168,12 @@ class FitterMultiStart(Fitter):
             starts += list(lower + points * (upper - lower))
         seeds = np.random.SeedSequence(
             int(rng.integers(2 ** 63))).spawn(len(starts))
+        log = problem.subfit_log()
+        if log is not None:
+            log.begin(dict(
+                start=starts[0].tolist(), min=lower.tolist(),
+                max=upper.tolist(), local=fitter_parser.dump(self._local),
+                merit=problem.merit(), seed=self.seed()))
 
         def make(k: int) -> _Start:
             return _Start(
@@ -190,7 +196,7 @@ class FitterMultiStart(Fitter):
         # parameters cannot be evaluated), and its model evaluations
         outcomes = run_subfits(
             problem.objective(), _run_start, make, len(starts),
-            problem.pool(), problem.control(), problem.subfit_log(), report)
+            problem.pool(), problem.control(), log, report)
         runs = [x for x in outcomes if 'error' not in x]
         starts_info = [
             {key: x[key] for key in ('error', 'cost', 'success') if key in x}

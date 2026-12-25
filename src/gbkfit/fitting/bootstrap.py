@@ -18,7 +18,7 @@ from gbkfit.dataset import Dataset
 from gbkfit.fitting._subfits import Outcome, run_subfits
 from gbkfit.fitting.base import Fitter, NoSolutionError
 from gbkfit.control import StopControl, Stopped
-from gbkfit.fitting.evaluation_log import SubFitLog
+from gbkfit.fitting.evaluation_log import SubFitLog, fingerprint
 from gbkfit.fitting.result import Bootstrap
 from gbkfit.objective import Likelihoods, Objective
 from gbkfit.params import (
@@ -415,8 +415,9 @@ def run_bootstrap(
         The control of the bootstrap, to stop it.
     log : SubFitLog, optional
         The log of the refits: a new one, or that of a bootstrap to
-        resume (with the same fit, options and seed), whose refits are
-        taken as they are.
+        resume, whose refits are taken as they are. It must be of the
+        same fit, scheme, fitter and seed; the number of refits can
+        differ.
 
     Returns
     -------
@@ -427,8 +428,9 @@ def run_bootstrap(
     ------
     ValueError
         If the options do not suit the observations or the parameters
-        (see BootstrapOptions.check), or the data of an observation
-        cannot be redrawn by its scheme (see BootstrapScheme.resample).
+        (see BootstrapOptions.check), the data of an observation cannot
+        be redrawn by its scheme (see BootstrapScheme.resample), or the
+        log is of another bootstrap (see SubFitLog.begin).
     Stopped
         If it was asked to stop (see control).
 
@@ -478,6 +480,12 @@ def run_bootstrap(
     except ParamEvaluationError:
         derived = ()
     names = tuple(params.kinds()) + derived
+    if log is not None:
+        log.begin(
+            dict(data=fingerprint(objective.datasets()), elements=names,
+                 scheme=options.dump()['scheme'], fitter=refitter.dump(),
+                 seed=seed),
+            evaluation.merits.chi2)
 
     def make(k: int) -> _Refit:
         rng = np.random.default_rng(seeds[k])

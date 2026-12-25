@@ -39,8 +39,13 @@ _log = logging.getLogger(__name__)
 # The first line of the files of a log (of the version of their format)
 _MAGIC = b'GBKFIT EVALUATIONS 2\n'
 
-# The first line of the files of a log of sub-fits
-_SUBFITS_HEADER = dict(format='GBKFIT SUBFITS 1')
+# The format of a log of sub-fits, in its first line
+_SUBFITS_FORMAT = 'GBKFIT SUBFITS 2'
+
+# The most by which the chi-square of a best fit changes when the fit is
+# run again (e.g. on other threads): a tenth of the change that is one
+# standard deviation of a parameter
+_CHI2_TOLERANCE = 0.1
 
 # The numbers of each evaluation
 _NNUMBERS = len(Merits._fields)
@@ -396,11 +401,13 @@ class SubFitLog:
     A file of the outcomes of the sub-fits of a fit (e.g. the refits of
     a bootstrap, or the starts of multistart), each written as its
     sub-fit finishes: a fit that resumes from it takes them as they are,
-    and runs only the others. Writes can come from several threads.
+    and runs only the others. The log keeps what the sub-fits are made
+    of (see begin): a fit whose sub-fits are made of anything else
+    cannot resume from it. Writes can come from several threads.
 
-    The file: a line of JSON naming the format, then one per outcome,
-    {index, outcome}. A line cut short (a fit killed while writing it)
-    is ignored.
+    The file: a line of JSON, of the format and what the sub-fits are
+    made of, then one per outcome, {index, outcome}. A line cut short (a
+    fit killed while writing it) is ignored.
 
     Parameters
     ----------
@@ -411,6 +418,7 @@ class SubFitLog:
     def __init__(self, filename: str):
         self._filename = filename
         self._outcomes: dict[int, dict[str, Any]] = {}
+        self._header: dict[str, Any] | None = None
         self._file: TextIO | None = None
         self._lock = threading.Lock()
         # Whether the file is that of a log it resumes, appended to
@@ -430,7 +438,7 @@ class SubFitLog:
         """
         log = cls(filename)
         if os.path.exists(filename) and os.path.getsize(filename) > 0:
-            log._outcomes = _read_subfits(filename)
+            log._header, log._outcomes = _read_subfits(filename)
             log._resumed = True
         return log
 
@@ -438,13 +446,55 @@ class SubFitLog:
         """Return the file of the log."""
         return self._filename
 
+    def begin(
+            self,
+            options: Mapping[str, Any],
+            chi2: float | None = None
+    ) -> None:
+        """
+        Give what the sub-fits are made of, before the first outcome.
+
+        Parameters
+        ----------
+        options : Mapping
+            What the outcome of each sub-fit depends on, by name (JSON
+            values): not their number, as a fit can resume with more.
+        chi2 : float, optional
+            The chi-square of the best fit they start from, if any. That
+            of a log to resume can differ by a tenth, as a fit that runs
+            again ends within its round-off.
+
+        Raises
+        ------
+        ValueError
+            If those of the log of a fit to resume are made of anything
+            else.
+        """
+        # As the file gives them back (e.g. tuples as lists)
+        header = json.loads(json.dumps(dict(
+            format=_SUBFITS_FORMAT, options=options, chi2=chi2)))
+        if self._header is None:
+            self._header = header
+            return
+        ours, logged = header['options'], self._header['options']
+        changed = [
+            name for name in {**ours, **logged}
+            if ours.get(name) != logged.get(name)]
+        if not _same_chi2(header['chi2'], self._header['chi2']):
+            changed.append('best fit')
+        if changed:
+            raise ValueError(
+                f"{self._filename}: the log is of another "
+                f"{', '.join(changed)}: delete it to start anew")
+
     def outcomes(self) -> dict[int, dict[str, Any]]:
         """Return the outcomes, by the index of their sub-fit."""
         return dict(self._outcomes)
 
     def append(self, index: int, outcome: Mapping[str, Any]) -> None:
         """
-        Write the outcome of a sub-fit (a dictionary of JSON values).
+        Write the outcome of a sub-fit (a dictionary of JSON values),
+        once the log has begun.
         """
         with self._lock:
             if self._file is None:
@@ -467,8 +517,9 @@ class SubFitLog:
         rewritten, which a fit killed meanwhile would lose), or anew.
         """
         if not self._resumed:
+            assert self._header is not None
             file = open(self._filename, 'w', encoding='utf-8')
-            file.write(json.dumps(_SUBFITS_HEADER) + '\n')
+            file.write(json.dumps(self._header) + '\n')
             return file
         with open(self._filename, 'rb') as file:
             file.seek(-1, os.SEEK_END)
@@ -520,15 +571,30 @@ def _read(
     return header, values.reshape(-1, width), size
 
 
-def _read_subfits(filename: str) -> dict[int, dict[str, Any]]:
-    """Return the outcomes of a log of sub-fits, by index."""
+def _same_chi2(first: float | None, second: float | None) -> bool:
+    """
+    Check whether two chi-squares are of one best fit (None: there is
+    none).
+    """
+    if first is None or second is None:
+        return first is second
+    return abs(first - second) <= _CHI2_TOLERANCE
+
+
+def _read_subfits(
+        filename: str
+) -> tuple[dict[str, Any], dict[int, dict[str, Any]]]:
+    """
+    Return the first line of a log of sub-fits (see SubFitLog.begin),
+    and its outcomes, by index.
+    """
     with open(filename, encoding='utf-8') as file:
         lines = file.read().split('\n')
     try:
         header = json.loads(lines[0])
     except json.JSONDecodeError:
-        header = None
-    if header != _SUBFITS_HEADER:
+        header = {}
+    if header.get('format') != _SUBFITS_FORMAT:
         raise ValueError(
             f"{filename} is not a log of sub-fits of this version of GBKFIT")
     outcomes = {}
@@ -539,4 +605,4 @@ def _read_subfits(filename: str) -> dict[int, dict[str, Any]]:
             # Cut short, or the empty end
             continue
         outcomes[int(record['index'])] = record['outcome']
-    return outcomes
+    return header, outcomes
