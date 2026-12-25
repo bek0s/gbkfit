@@ -16,7 +16,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, data, type SetupParamInfo } from '../../api/client';
-import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
+import { blockPath, keys, useFitterKinds, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { unitText } from '../../components/units';
@@ -33,7 +33,7 @@ import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { countsOf, FitParams, settingOfParam } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { SetupDraft } from './FitScreen';
-import { FitterOptionRows, fitterOptionsText, fitterTypeEntries } from './fitter';
+import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
 import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutItem, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
@@ -605,10 +605,8 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
   const named = typeof fitter === 'string' ? fitter : null;
   const own = isObject(fitter) ? fitter : null;
   const info = useProject(project).data;
-  const sharedPath = named ? blockPath(project, info, 'fitters', named) : null;
-  const sharedOptions = usePiece(sharedPath).data;
-  const sharedFitter = isObject(sharedOptions) ? sharedOptions : null;
-  const shown = own ?? sharedFitter;
+  const shown = useFitterOptions(project, fitter);
+  const sharedFitter = named ? shown : null;
   const choice = types.find((t) => t.value === shown?.type);
   const family = kinds.find((k) => k.type === shown?.type)?.family_title;
   const setFitter = (value: unknown) => draft.edit((s) => (value === undefined ? withoutKey(s, 'fitter') : { ...s, fitter: value }));
@@ -658,7 +656,7 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
       )}
       {named && (
         <>
-          <p className="sh-say">{sharedFitter ? fitterOptionsText(defs, sharedFitter) || 'its defaults' : sharedOptions === undefined ? 'Reading it…' : `The project has no fitter ${named}`}</p>
+          <p className="sh-say">{sharedFitter ? fitterOptionsText(defs, sharedFitter) || 'its defaults' : sharedFitter === undefined ? 'Reading it…' : `The project has no fitter ${named}`}</p>
           <div className="fx-fitter-acts">
             {blocks.fitters?.includes(named) && (
               <Button kind="small" onClick={() => go({ kind: 'block', folder: 'fitters', name: named })}>

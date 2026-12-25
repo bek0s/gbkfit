@@ -2,13 +2,50 @@
 // recipe of a fit (see Recipe) share: the menu of the fitters of the
 // library, by family (each with what it is), and the options of a fitter
 // of a type, a row each, by the schema of its type (see OptionRows).
-import type { useFitterKinds } from '../../api/queries';
-import { memberOf, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
+import { blockPath, useFitterKinds, usePiece, useProject } from '../../api/queries';
+import { isObject, memberOf, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 
 // A kind of fitter of the library, as the server says it (see /fitters)
 export type FitterKind = NonNullable<ReturnType<typeof useFitterKinds>['data']>[number];
+
+// The options of a fitter as a fit (or a fitter that runs another) gives
+// it: written there, or, by its name, of the project (undefined: not read
+// yet; null: none)
+export function useFitterOptions(project: string, fitter: unknown): Options | null | undefined {
+  const info = useProject(project).data;
+  const piece = usePiece(typeof fitter === 'string' ? blockPath(project, info, 'fitters', fitter) : null).data;
+  if (isObject(fitter)) return fitter;
+  if (typeof fitter !== 'string') return null;
+  return piece === undefined ? undefined : isObject(piece) ? piece : null;
+}
+
+// The step of the finite differences that free parameters take in a fit,
+// by the option of its fitter: its title, what it is, and the one the
+// fitter gives those without their own (null: it picks it)
+export interface StepOption {
+  title: string;
+  desc: string | undefined;
+  given: number | null;
+}
+
+// The step free parameters take with the fitter of a fit (of one that
+// runs another, e.g. a multistart, that other); null: they take none
+export function useStepOption(project: string, fitter: unknown, defs: Defs | undefined): StepOption | null {
+  const kinds = useFitterKinds().data ?? [];
+  const kindOf = (options: Options | null | undefined) => kinds.find((kind) => kind.type === options?.type);
+  const outer = useFitterOptions(project, fitter);
+  const inner = useFitterOptions(project, outer?.local);
+  const options = kindOf(outer)?.properties === null ? inner : outer;
+  if (!options || !kindOf(options)?.properties?.includes('step')) return null;
+  const node = propertiesOf(memberOf(defs, 'fitter', options.type)).step;
+  return {
+    title: typeof node?.title === 'string' ? node.title : 'Step',
+    desc: typeof node?.description === 'string' ? node.description : undefined,
+    given: typeof options.step === 'number' ? options.step : null,
+  };
+}
 
 // The entries of a menu of the types of fitters of the library: under the
 // title of each family (in the order of the kinds), each by its title,

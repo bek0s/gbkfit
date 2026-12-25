@@ -1705,6 +1705,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-ghead-sub { font: var(--text-caption); letter-spacing: normal; text-transform: none; color: var(--faint); }
 .fx-from-note [data-own] { color: var(--accent-text); }
 .sh-num.fx-ro { text-align: left; }
+.fx-step { font: var(--text-caption); color: var(--muted); }
 /* the picture of a fit as a whole (see screens/fit/SetupMap): its pieces
    in columns, the lines between them drawn over them */
 .fx-map-area { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 72px; padding: 4px 14px 14px; }

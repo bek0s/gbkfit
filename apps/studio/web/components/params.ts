@@ -118,6 +118,22 @@ export function withRange(property: unknown, min: number, max: number): unknown 
   return isObject(property) ? { ...property, min, max } : property;
 }
 
+// The step of a property of free elements (see the library's FreeElement):
+// one for all of them; null: none, or several (one each)
+export function stepOf(property: unknown): number | 'several' | null {
+  const steps = Array.isArray(property) ? property.map((item) => (isObject(item) ? item.step : undefined)) : isObject(property) ? (Array.isArray(property['*step']) ? property['*step'] : [property.step]) : [];
+  if (steps.every((step) => step === undefined || step === null)) return null;
+  return typeof steps[0] === 'number' && steps.every((step) => step === steps[0]) ? steps[0] : 'several';
+}
+
+// The property of free elements with one step for all of them (null: none)
+export function withStep(property: unknown, step: number | null): unknown {
+  if (Array.isArray(property)) return property.map((item) => withStep(item, step));
+  if (!isObject(property)) return property;
+  const { step: _, '*step': __, ...rest } = property;
+  return step === null ? rest : { ...rest, step };
+}
+
 // --- Ranges ----------------------------------------------------------------
 
 // The ends of the valid range of a parameter

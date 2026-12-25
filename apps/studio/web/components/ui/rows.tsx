@@ -149,6 +149,7 @@ export function ParamRow({
   current,
   box,
   onDone,
+  children,
 }: {
   param: RowParam;
   value: RowValue;
@@ -169,6 +170,8 @@ export function ParamRow({
   box?: ReactNode;
   // (as the value typed is left)
   onDone?: () => void;
+  // (under its slider, as it opens)
+  children?: ReactNode;
 }) {
   const { number, free } = value;
   // (the span of a fixed parameter: its natural one as the row opens, or
@@ -207,6 +210,7 @@ export function ParamRow({
           <End value={span[1]} title={free ? 'Greatest value in a fit' : 'Where the slider ends'} onChange={(v) => setEnd(1, v)} />
         </div>
       )}
+      {open && children}
     </Row>
   );
 }

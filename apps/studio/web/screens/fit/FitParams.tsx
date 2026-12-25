@@ -2,9 +2,9 @@
 // moves through, as the parameters of a galaxy (see the galaxy's Params):
 // each a row (see ParamRow: its title, its start or value in its box, its
 // unit, free or fixed; opened, its slider over its fit range, or over a
-// span of the screen's own) grouped by what makes it (a component of a
-// galaxy, its mass, a lens, an observation), with how many are free, fixed
-// and tied. A search finds them by title or name. An edit goes to the
+// span of the screen's own, and its step, if the fitter takes one) grouped
+// by what makes it (a component of a galaxy, its mass, a lens, an
+// observation), with how many are free, fixed and tied. A search finds them by title or name. An edit goes to the
 // fit's own layer (in its names: a property replaced whole), and a value
 // of its own can go back to what the layers before give it; or, as
 // chosen, to the values of its galaxy (or lens), kept with its piece by
@@ -22,10 +22,11 @@ import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../
 import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
-import { ParamRow, Row } from '../../components/ui/rows';
+import { NumberInput, ParamRow, Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
 import { componentName, componentsOf } from '../galaxy/options';
-import { naturalSpan, settingOf, withFreedom, withRange, withValues, type Param, type Setting } from '../../components/params';
+import { naturalSpan, settingOf, stepOf, withFreedom, withRange, withStep, withValues, type Param, type Setting } from '../../components/params';
+import { useStepOption, type StepOption } from './fitter';
 import type { SetupDraft } from './FitScreen';
 import type { SetupParam } from './Recipe';
 import { itemsOf, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
@@ -81,6 +82,7 @@ export function FitParams({
   const pieceOf = (item: string) => placed.find((it) => (it.name ?? '') === item)?.piece ?? null;
   const pieceNames = [...new Set(placed.map((it) => it.piece).filter((n): n is string => n !== null))];
   const own = ownProperties(setup);
+  const step = useStepOption(project, setup.fitter, defs);
 
   // (each parameter with its properties as the layers give them, as one
   // of a galaxy is: for the settings of the galaxy's own rows)
@@ -227,6 +229,7 @@ export function FitParams({
                   property={properties[p.name]}
                   from={sourceOf(p.source, setupFile)}
                   own={p.name in own}
+                  step={step}
                   open={opened === p.name}
                   onOpen={() => {
                     setSelected(p.name);
@@ -263,15 +266,17 @@ export function FitParams({
 }
 
 // A parameter of the fit as a row: as one of a galaxy (its start, or its
-// value, free or fixed; opened, its slider and fit range, and where its
-// properties come from), or, of a tie or a value set element by element,
-// what it is, read only
+// value, free or fixed; opened, its slider and fit range, its step, if
+// the fitter takes one, and where its properties come from), or, of a tie
+// or a value set element by element, what it is, read only (but the step
+// of free elements, one for all)
 function ParamLine({
   param,
   setting,
   property,
   from,
   own,
+  step,
   open,
   onOpen,
   current,
@@ -282,6 +287,7 @@ function ParamLine({
   property: unknown;
   from: { label: string; own: boolean } | null;
   own: boolean;
+  step: StepOption | null;
   open: boolean;
   onOpen: () => void;
   current: boolean;
@@ -307,6 +313,7 @@ function ParamLine({
       )}
     </span>
   );
+  const stepLine = step && setting.kind === 'free' && <StepLine step={step} value={stepOf(property)} name={param.name} onChange={(v) => onSet(withStep(property, v))} />;
   if (param.size === 1 && (setting.kind === 'fixed' || setting.kind === 'free')) {
     const number = setting.values[0] ?? param.default ?? 0;
     const natural = naturalSpan(p, [number], FIELD);
@@ -330,7 +337,9 @@ function ParamLine({
         }}
         note={open ? note : undefined}
         current={current}
-      />
+      >
+        {stepLine}
+      </ParamRow>
     );
   }
   // (a tie, a value per element, or properties by element: in the file)
@@ -339,12 +348,36 @@ function ParamLine({
     <Row
       title={param.title ?? param.name}
       titleProps={{ title: param.desc ?? undefined }}
-      sub={param.name}
+      sub={open && stepLine ? note : param.name}
+      open={open && Boolean(stepLine)}
+      onOpen={stepLine ? onOpen : undefined}
       box={<span className="sh-num ob-ro fx-ro" title={setting.kind === 'tied' ? 'Tied: its value follows the expression' : 'A value per element (e.g. per ring), set in the file'}>{text}</span>}
       wideBox
       pill={setting.kind === 'tied' ? <span className="sh-state" data-kind="tied">tied</span> : undefined}
       current={current}
-    />
+    >
+      {open && stepLine}
+    </Row>
+  );
+}
+
+// The step of a free parameter, in the columns of its row: typed, or
+// cleared, for that of the fitter
+function StepLine({ step, value, name, onChange }: { step: StepOption; value: number | 'several' | null; name: string; onChange: (value: number | null) => void }) {
+  return (
+    <>
+      <span className="fx-step" title={step.desc}>
+        {step.title}
+      </span>
+      <NumberInput
+        value={typeof value === 'number' ? value : undefined}
+        label={`${step.title}: ${name}`}
+        placeholder={value === 'several' ? 'several' : step.given === null ? 'auto' : String(step.given)}
+        valid={(v) => Number.isFinite(v) && v > 0}
+        onChange={onChange}
+        onClear={() => onChange(null)}
+      />
+    </>
   );
 }
 
