@@ -7,13 +7,15 @@ find_package(CUDAToolkit REQUIRED)
 add_library(
   gbkfit_cuda
   STATIC
-  dmodel.cu
-  gmodel.cu
-  gmodel_smdisk.cu
+  cubes.cu
+  device.cu
   lensing.cu
+  moments.cu
   objective.cu
   orbits.cu
-  wrapper.cu
+  smooth_disk.cu
+  trait_values.cu
+  transfer.cu
 )
 
 # Add the kernels of <family>.cuh for some template arguments, in a
@@ -34,14 +36,14 @@ foreach(T float double)
     foreach(FULL false true)
       foreach(SEARCH false true)
         foreach(THICK false true)
-          add_instance(gmodel_smdisk ${T} ${OUT} ${FULL} ${SEARCH} ${THICK})
+          add_instance(smooth_disk ${T} ${OUT} ${FULL} ${SEARCH} ${THICK})
         endforeach()
       endforeach()
     endforeach()
   endforeach()
-  add_instance(gmodel_mcdisk ${T})
-  add_instance(gmodel_smcone ${T})
-  add_instance(gmodel_smspheroid ${T})
+  add_instance(cloud_disk ${T})
+  add_instance(cone ${T})
+  add_instance(spheroid ${T})
 endforeach()
 
 # Link the CUDA runtime statically, so that the module only needs the
@@ -73,11 +75,14 @@ set_target_properties(
   VISIBILITY_INLINES_HIDDEN ON
 )
 
+# NB_DOMAIN: the modules of the drivers bind the same C++ types, which
+# nanobind would share between them
 # NOMINSIZE: nanobind optimises for size by default; we want speed
 nanobind_add_module(
   _cuda
   STABLE_ABI
   NB_STATIC
+  NB_DOMAIN gbkfit_cuda
   NOMINSIZE
   module.cpp
 )

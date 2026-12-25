@@ -50,7 +50,8 @@ class SmoothDiskPlan(_nodal.DiskPlan):
     def _impl_evaluate(
             self,
             params: ParamValues,
-            grid_and_outputs: dict[str, Any],
-            out_extra: dict[str, Any] | None
+            grid: Any,
+            outputs: Any
     ) -> None:
-        self._backend.smdisk_evaluate(self._native_disk, **grid_and_outputs)
+        self._backend.smooth_disk_evaluate(
+            self._native_disk, grid, outputs)

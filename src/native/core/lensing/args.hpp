@@ -84,4 +84,40 @@ struct LensBands
     LensHeights<T> heights;
 };
 
+// The light that leaves a plane of the sky toward the viewer, on the image
+// plane, from the light that the plane emits (emission) and that from
+// behind it (behind), which its transmission dims (back to front, the
+// composite of the planes of a lensed scene): at each pixel of out, in the
+// channel c,
+//
+//     out[c] = E[c] + mean over s of T[c S + s] behind[c S + s],
+//
+// of S sub-channels of each channel of out (subchannels; 1 for none).
+// E and T are the emission (nz channels) and the transmission (nz S
+// channels) of the plane, on a grid of source_size (x and y) pixels, at
+// the position of the pixel on the plane, in the pixel coordinates of the
+// grid (source_x and source_y, at index y * nx + x): their bilinear
+// interpolation there, of 0 light and a transmission of 1 off the grid
+// (no galaxy there). Without positions (null), the grid is the image
+// plane's and the pixel is its own (the plane of the image). A position
+// that is not a number (a ray not traced) takes neither: the light from
+// behind passes. A null emission is none, a null transmission is 1, and
+// a null behind is no light from behind (nz S channels of the image
+// plane). out can be behind without sub-channels: each pixel is read
+// before it is written. Plain data, so that it can be passed by value to a
+// cuda kernel.
+template<typename T>
+struct CompositeArgs
+{
+    int size[3] = {0, 0, 0};
+    int source_size[2] = {0, 0};
+    int subchannels = 1;
+    const T* source_x = nullptr;
+    const T* source_y = nullptr;
+    const T* emission = nullptr;
+    const T* transmission = nullptr;
+    const T* behind = nullptr;
+    T* out = nullptr;
+};
+
 } // namespace gbkfit

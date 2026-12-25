@@ -45,13 +45,13 @@ class GalaxyPlan:
         self._smoothing = target.smoothing
         # The cubes of opacity, and the kernels that accumulate them
         self._odata = None
-        self._gmodel: Any = None
+        self._transfer: Any = None
         if plans.ncubes:
             self._odata = target.driver.mem_alloc_d(
                 (plans.ncubes,) + plans.native_grid['spat_size'][::-1],
                 target.dtype)
-            self._gmodel = target.driver.native_class(
-                'GModel', target.dtype)()
+            self._transfer = target.driver.native_class(
+                'Transfer', target.dtype)()
 
     def evaluate(
             self,
@@ -139,7 +139,7 @@ class GalaxyPlan:
                 plans.evaluate_opacity(
                     values, states, grid, point, odata, extras)
                 for cube in odata:
-                    self._gmodel.opacity_accumulate(
+                    self._transfer.opacity_accumulate(
                         spat_size=grid['spat_size'], opacity=cube)
                 for i in plans.emitters:
                     emit(i, point)

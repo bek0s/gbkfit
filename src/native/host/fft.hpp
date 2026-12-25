@@ -4,11 +4,24 @@
 #include <type_traits>
 #include <vector>
 
+#include <omp.h>
 #include <pocketfft_hdronly.h>
 
-#include "host/kernels.hpp"
-
 namespace gbkfit::host {
+
+// Multiply the values of arr1 by those of arr2 and by scale, in place
+template<typename T> void
+math_complex_multiply_and_scale(
+        std::complex<T>* arr1, const std::complex<T>* arr2, int n, T scale)
+{
+    #pragma omp parallel for
+    for (int i = 0; i < n; ++i)
+    {
+        const T ar = arr1[i].real(), ai = arr1[i].imag();
+        const T br = arr2[i].real(), bi = arr2[i].imag();
+        arr1[i] = {(ar*br - ai*bi) * scale, (ar*bi + ai*br) * scale};
+    }
+}
 
 // The FFT convolution of real cubes of shape (z, y, x) by a kernel, in
 // place: of the whole cubes (axes {0, 1, 2}), or of each channel (z) by
@@ -167,7 +180,7 @@ private:
     {
         if (m_kernel_spectrum.size() == m_spectrum.size())
         {
-            kernels::math_complex_multiply_and_scale<U>(
+            math_complex_multiply_and_scale<U>(
                     m_spectrum.data(), m_kernel_spectrum.data(),
                     int(m_spectrum.size()), m_nfactor);
             return;
@@ -176,7 +189,7 @@ private:
         const auto plane = m_spectrum.size() / channels;
         for (std::size_t z = 0; z < channels; ++z)
         {
-            kernels::math_complex_multiply_and_scale<U>(
+            math_complex_multiply_and_scale<U>(
                     m_spectrum.data() + z * plane,
                     m_kernel_spectrum.data(), int(plane), m_nfactor);
         }

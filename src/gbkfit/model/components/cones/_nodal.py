@@ -170,8 +170,8 @@ class SmoothConePlan(BufferedPlan):
     ) -> None:
         self._write_params(params, lines)
         self._evaluate_native(
-            lambda kwargs: self._backend.smcone_evaluate(
-                self._native_cone, **kwargs),
+            lambda *native: self._backend.cone_evaluate(
+                self._native_cone, *native),
             grid, outputs, out_extra, density_key, rdata_scale, image_scale,
             velocity=bool(self._cone.traits('vpt')),
             dispersion=bool(self._cone.traits('dpt')))

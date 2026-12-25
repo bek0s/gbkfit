@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "core/math/special.hpp"
+#include "core/objective/args.hpp"
 
 namespace gbkfit {
 
@@ -42,46 +43,36 @@ objective_noise(T error, T scale, T jitter)
 // 'missing' times the weight: otherwise a model could lower the
 // chi-square by having no values.
 template<typename T> constexpr void
-objective_residual(
-        int i,
-        const T* obs_d, const T* obs_e, const T* obs_m,
-        const T* mdl_d, const T* mdl_w,
-        int size, T weight, T missing, T limit, T limit_error,
-        T scale, T jitter, T* res)
+objective_residual(int i, const ResidualArgs<T>& a)
 {
     // (the data are NaN where masked, and NaN times 0 is NaN)
-    if (obs_m && obs_m[i] == 0) {
-        if (std::isnan(limit)) {
-            res[i] = 0;
+    if (a.obs_m && a.obs_m[i] == 0) {
+        if (std::isnan(a.limit)) {
+            a.res[i] = 0;
             return;
         }
         T residual = objective_upper_limit_residual(
-                mdl_d[i], limit, objective_noise(limit_error, scale, jitter));
-        if (mdl_w) {
-            residual *= mdl_w[i];
-        }
-        res[i] = residual * weight;
+                a.mdl_d[i], a.limit,
+                objective_noise(a.limit_error, a.scale, a.jitter));
+        if (a.mdl_w)
+            residual *= a.mdl_w[i];
+        a.res[i] = residual * a.weight;
         return;
     }
 
-    if (std::isnan(mdl_d[i])) {
-        res[i] = missing * weight;
+    if (std::isnan(a.mdl_d[i])) {
+        a.res[i] = a.missing * a.weight;
         return;
     }
 
-    T residual = mdl_d[i] - obs_d[i];
-
-    residual /= objective_noise(obs_e ? obs_e[i] : T(1), scale, jitter);
-
-    if (mdl_w) {
-        residual *= mdl_w[i];
-    }
-
-    if (obs_m) {
-        residual *= obs_m[i];
-    }
-
-    res[i] = residual * weight;
+    T residual = a.mdl_d[i] - a.obs_d[i];
+    residual /= objective_noise(
+            a.obs_e ? a.obs_e[i] : T(1), a.scale, a.jitter);
+    if (a.mdl_w)
+        residual *= a.mdl_w[i];
+    if (a.obs_m)
+        residual *= a.obs_m[i];
+    a.res[i] = residual * a.weight;
 }
 
 // Add value i of a spectrum to the sums that its amplitude takes
@@ -93,24 +84,19 @@ objective_residual(
 // many GPUs); the sums in double precision.
 template<typename T> constexpr void
 objective_amplitude_terms(
-        long long i,
-        const T* obs_d, const T* obs_e, const T* obs_m,
-        const T* mdl_d, const T* mdl_w,
-        T scale, T jitter, double& a, double& b)
+        long long i, const AmplitudeArgs<T>& args, double& a, double& b)
 {
-    if ((obs_m && obs_m[i] == 0) || std::isnan(mdl_d[i])) {
+    if ((args.obs_m && args.obs_m[i] == 0) || std::isnan(args.mdl_d[i]))
         return;
-    }
-    T w = T(1) / objective_noise(obs_e ? obs_e[i] : T(1), scale, jitter);
-    if (mdl_w) {
-        w *= mdl_w[i];
-    }
-    if (obs_m) {
-        w *= obs_m[i];
-    }
-    const T wm = w * mdl_d[i];
+    T w = T(1) / objective_noise(
+            args.obs_e ? args.obs_e[i] : T(1), args.scale, args.jitter);
+    if (args.mdl_w)
+        w *= args.mdl_w[i];
+    if (args.obs_m)
+        w *= args.obs_m[i];
+    const T wm = w * args.mdl_d[i];
     a += wm * wm;
-    b += wm * w * obs_d[i];
+    b += wm * w * args.obs_d[i];
 }
 
 // The term of value i in the noise residual of a data item whose noise is
@@ -127,29 +113,22 @@ objective_amplitude_terms(
 // does not take the noise): without it, a missing value would save its
 // share.
 template<typename T> constexpr double
-objective_noise_term(
-        long long i,
-        const T* obs_e, const T* obs_m,
-        const T* mdl_d, const T* mdl_w,
-        T weight, T scale, T jitter, T scale_minimum)
+objective_noise_term(long long i, const NoiseArgs<T>& a)
 {
-    if (obs_m && obs_m[i] == 0) {
+    if (a.obs_m && a.obs_m[i] == 0)
         return 0;
-    }
-    double c = weight;
-    if (mdl_w) {
-        c *= mdl_w[i];
-    }
-    if (obs_m) {
-        c *= obs_m[i];
-    }
-    const double reference = scale_minimum < 1 ? double(scale_minimum) : 1.0;
-    if (std::isnan(mdl_d[i])) {
+    double c = a.weight;
+    if (a.mdl_w)
+        c *= a.mdl_w[i];
+    if (a.obs_m)
+        c *= a.obs_m[i];
+    const double reference = a.scale_minimum < 1
+            ? double(a.scale_minimum) : 1.0;
+    if (std::isnan(a.mdl_d[i]))
         return c * c * 2 * std::log(1 / reference);
-    }
     // (noise / (reference error), in double precision)
-    const double error = obs_e ? double(obs_e[i]) : 1.0;
-    const double ratio = std::hypot(double(scale), double(jitter) / error)
+    const double error = a.obs_e ? double(a.obs_e[i]) : 1.0;
+    const double ratio = std::hypot(double(a.scale), double(a.jitter) / error)
             / reference;
     return c * c * 2 * std::log(ratio);
 }

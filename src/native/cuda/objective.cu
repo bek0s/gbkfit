@@ -2,30 +2,43 @@
 #include <thrust/functional.h>
 #include <thrust/iterator/counting_iterator.h>
 #include <thrust/transform_reduce.h>
-#include "cuda/kernels_objective.hpp"
+
+#include "core/objective/objective.hpp"
 #include "cuda/launch.cuh"
-#include "cuda/wrapper_objective.hpp"
+#include "kernels.hpp"
 
 namespace gbkfit::cuda {
 
-template<typename T> void
-ObjectiveWrapper<T>::objective_residual(
-        const T* obs_d, const T* obs_e, const T* obs_m,
-        const T* mdl_d, const T* mdl_w,
-        int size, T weight, T missing, T limit, T limit_error,
-        T scale, T jitter, T* res)
+template<typename T> __global__ void
+objective_residual_kernel(ResidualArgs<T> a)
 {
-    const int n = size;
-    launch("objective_residual", n, kernels::objective_residual<T>,
-            obs_d, obs_e, obs_m,
-            mdl_d, mdl_w,
-            size, weight, missing, limit, limit_error,
-            scale, jitter, res);
+    // Parallelization: per value
+    const long long i = thread_item();
+    if (i < a.size)
+        objective_residual(i, a);
 }
 
-// The term of a residual sum, in double precision
+template<typename T> __global__ void
+objective_amplitude_sums_kernel(AmplitudeArgs<T> a)
+{
+    // Parallelization: per spectrum (see AmplitudeArgs): along the first
+    // axis, the threads of a warp read adjacent values of each channel
+    const long long s = thread_item();
+    if (s >= 1LL * a.nouter * a.ninner)
+        return;
+
+    const long long first = s / a.ninner * a.nchannels * a.ninner
+            + s % a.ninner;
+    double sum_a = 0, sum_b = 0;
+    for (int c = 0; c < a.nchannels; ++c)
+        objective_amplitude_terms(first + 1LL * c * a.ninner, a, sum_a, sum_b);
+    a.a[s] = sum_a;
+    a.b[s] = sum_b;
+}
+
+// The term of a residual in their sum
 template<typename T>
-struct ResidualSumTerm
+struct ResidualTerm
 {
     bool squared;
 
@@ -37,74 +50,71 @@ struct ResidualSumTerm
     }
 };
 
-template<typename T> void
-ObjectiveWrapper<T>::objective_residual_sum(
-        const T* residual, int size, bool squared, double* sum)
-{
-    // Accumulate in double precision: a cube can have millions of terms
-    const double result = thrust::transform_reduce(
-            thrust::device, residual, residual + size,
-            ResidualSumTerm<T>{squared}, 0.0, thrust::plus<double>());
-    check(cudaMemcpy(sum, &result, sizeof(double), cudaMemcpyHostToDevice),
-          "objective_residual_sum");
-}
-
-template<typename T> void
-ObjectiveWrapper<T>::objective_amplitude_sums(
-        const T* obs_d, const T* obs_e, const T* obs_m,
-        const T* mdl_d, const T* mdl_w,
-        T scale, T jitter, int nouter, int nchannels, int ninner,
-        double* a, double* b)
-{
-    const int n = nouter * ninner;
-    launch("objective_amplitude_sums", n,
-            kernels::objective_amplitude_sums<T>,
-            obs_d, obs_e, obs_m,
-            mdl_d, mdl_w,
-            scale, jitter, nouter, nchannels, ninner, a, b);
-}
-
-// The term of value i of a noise residual (see
-// gbkfit::objective_noise_term)
+// The term of the value i in a noise residual
 template<typename T>
-struct NoiseSumTerm
+struct NoiseTerm
 {
-    const T* obs_e;
-    const T* obs_m;
-    const T* mdl_d;
-    const T* mdl_w;
-    T weight, scale, jitter, scale_minimum;
+    NoiseArgs<T> args;
 
     __host__ __device__ double
     operator()(int i) const
     {
-        return gbkfit::objective_noise_term(
-                i, obs_e, obs_m, mdl_d, mdl_w,
-                weight, scale, jitter, scale_minimum);
+        return objective_noise_term(i, args);
     }
 };
 
-template<typename T> void
-ObjectiveWrapper<T>::objective_noise_sum(
-        const T* obs_e, const T* obs_m,
-        const T* mdl_d, const T* mdl_w,
-        int size, T weight, T scale, T jitter, T scale_minimum,
-        double* sum)
+// The sum of term(first[i]) for i < size, in double precision, into sum
+// (on the device)
+template<typename FirstT, typename TermT> void
+reduce(const char* name, FirstT first, int size, TermT term, double* sum)
 {
-    // Accumulate in double precision: a cube can have millions of terms
     const double result = thrust::transform_reduce(
-            thrust::device,
-            thrust::counting_iterator<int>(0),
-            thrust::counting_iterator<int>(size),
-            NoiseSumTerm<T>{
-                obs_e, obs_m, mdl_d, mdl_w,
-                weight, scale, jitter, scale_minimum},
-            0.0, thrust::plus<double>());
+            thrust::device, first, first + size, term, 0.0,
+            thrust::plus<double>());
     check(cudaMemcpy(sum, &result, sizeof(double), cudaMemcpyHostToDevice),
-          "objective_noise_sum");
+          name);
 }
 
-template struct ObjectiveWrapper<float>;
-template struct ObjectiveWrapper<double>;
-
 } // namespace gbkfit::cuda
+
+namespace gbkfit::kernels {
+
+template<typename T> void
+objective_residual(const ResidualArgs<T>& a)
+{
+    cuda::launch("objective_residual", a.size,
+            cuda::objective_residual_kernel<T>, a);
+}
+
+template<typename T> void
+objective_residual_sum(
+        const T* residual, int size, bool squared, double* sum)
+{
+    cuda::reduce("objective_residual_sum", residual, size,
+            cuda::ResidualTerm<T>{squared}, sum);
+}
+
+template<typename T> void
+objective_amplitude_sums(const AmplitudeArgs<T>& a)
+{
+    cuda::launch("objective_amplitude_sums", 1LL * a.nouter * a.ninner,
+            cuda::objective_amplitude_sums_kernel<T>, a);
+}
+
+template<typename T> void
+objective_noise_sum(const NoiseArgs<T>& a, double* sum)
+{
+    cuda::reduce("objective_noise_sum", thrust::counting_iterator<int>(0),
+            a.size, cuda::NoiseTerm<T>{a}, sum);
+}
+
+template void objective_residual(const ResidualArgs<float>&);
+template void objective_residual(const ResidualArgs<double>&);
+template void objective_residual_sum(const float*, int, bool, double*);
+template void objective_residual_sum(const double*, int, bool, double*);
+template void objective_amplitude_sums(const AmplitudeArgs<float>&);
+template void objective_amplitude_sums(const AmplitudeArgs<double>&);
+template void objective_noise_sum(const NoiseArgs<float>&, double*);
+template void objective_noise_sum(const NoiseArgs<double>&, double*);
+
+} // namespace gbkfit::kernels

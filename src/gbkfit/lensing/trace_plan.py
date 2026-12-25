@@ -194,8 +194,8 @@ class TracePlan:
         Return the positions of the rays on each of its planes at the
         values of the parameters, in the pixels of its grid (see grid),
         each an array (ny, nx) on the device, of x and of y, NaN off the
-        footprint (see lens_composite of the native module DModel); each
-        written again only if it changed (see the class).
+        footprint (see the native Lensing.composite); each written
+        again only if it changed (see the class).
 
         Parameters
         ----------

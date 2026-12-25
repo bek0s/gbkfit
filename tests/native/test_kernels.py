@@ -33,6 +33,17 @@ def original_datadir():
     return DATA_DIR / 'native_kernels'
 
 
+@pytest.fixture
+def host_and_cuda():
+    """The host and the CUDA driver, in one process."""
+    import cupy
+    from gbkfit.driver import DriverCuda
+    from gbkfit.driver import DriverHost
+    if not cupy.cuda.is_available():
+        pytest.skip("no CUDA device found")
+    return DriverHost(), DriverCuda()
+
+
 class Memory:
     """Copies arrays between the host and the memory of a driver."""
 
@@ -65,6 +76,13 @@ def check_against_reference(ndarrays_regression, basename, arrays):
         arrays, basename=basename, tolerances=tolerances)
 
 
+@pytest.mark.cuda
+def test_the_drivers_have_native_classes_of_their_own(host_and_cuda):
+    for driver in host_and_cuda:
+        grid = driver.native_class('Grid', DTYPE)
+        assert grid.__module__.endswith(f'_{driver.type()}')
+
+
 def test_fft_convolve(driver, ndarrays_regression):
     memory = Memory(driver)
     shape = (16, 24, 32)
@@ -95,12 +113,12 @@ def test_fft_convolve_channels(driver):
         memory.to_host(channels), memory.to_host(cube), rtol=1e-5)
 
 
-def test_dcube_downscale(driver, ndarrays_regression):
+def test_cube_downscale(driver, ndarrays_regression):
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    cubes = driver.native_class('Cubes', DTYPE)()
     cube_hi = memory.to_device(smooth_cube((40, 60, 80)))
     cube_lo = memory.to_device(np.zeros((20, 20, 20), DTYPE))
-    dmodel.dcube_downscale((4, 3, 2), (0, 0, 0), cube_hi, cube_lo)
+    cubes.downscale((4, 3, 2), (0, 0, 0), cube_hi, cube_lo)
     check_against_reference(
         ndarrays_regression, 'dcube_downscale',
         dict(result=memory.to_host(cube_lo)))
@@ -111,11 +129,11 @@ def test_arrays_are_checked(driver):
     # their arrays, instead of reading them as raw memory or converting
     # them to temporary copies (which would lose the outputs)
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    cubes = driver.native_class('Cubes', DTYPE)()
     cube_hi = memory.to_device(smooth_cube((40, 60, 80)))
 
     def downscale_into(cube_lo, scale=(4, 3, 2)):
-        dmodel.dcube_downscale(scale, (0, 0, 0), cube_hi, cube_lo)
+        cubes.downscale(scale, (0, 0, 0), cube_hi, cube_lo)
 
     with pytest.raises(TypeError, match="incompatible"):
         downscale_into(memory.to_device(np.zeros((20, 20, 20), np.float64)))
@@ -130,10 +148,10 @@ def test_arrays_are_checked(driver):
 def test_arrays_on_another_device_are_rejected(driver):
     # Apart from the other checks, which do not need cupy on the host
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    cubes = driver.native_class('Cubes', DTYPE)()
     cube_hi = memory.to_device(smooth_cube((40, 60, 80)))
     with pytest.raises(TypeError, match="incompatible"):
-        dmodel.dcube_downscale(
+        cubes.downscale(
             (4, 3, 2), (0, 0, 0), cube_hi,
             _array_on_other_device(driver, (20, 20, 20)))
 
@@ -174,12 +192,12 @@ def line_shapes():
 
 
 @pytest.mark.parametrize('zero', [-100, 15000])
-def test_mmaps_moments(driver, zero):
+def test_moments(driver, zero):
     # The moments of skewed lines, with weights, against those computed
     # here in double precision, as precise near velocity 0 as far from
     # it (15000 km/s: the cz of a galaxy at z = 0.05)
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    moments = driver.native_class('Moments', DTYPE)()
     amplitude, centre, sigma = line_shapes()
     cube = gaussian_lines(amplitude, centre, sigma) \
         + gaussian_lines(0.3 * amplitude, centre + 6, sigma)
@@ -190,8 +208,8 @@ def test_mmaps_moments(driver, zero):
     mmaps_m = memory.to_device(np.zeros(SPECTRA_SHAPE[1:], DTYPE))
     mmaps_w = memory.to_device(np.zeros(SPECTRA_SHAPE[1:], DTYPE))
     step = 5
-    dmodel.mmaps_moments(
-        (1, 1, step), (0, 0, zero),
+    moments.evaluate(
+        step, zero,
         memory.to_device(cube.astype(DTYPE)), memory.to_device(weights),
         0.1, memory.to_device(np.array(orders, np.int32)),
         mmaps_d, mmaps_m, mmaps_w)
@@ -231,17 +249,17 @@ def test_mmaps_moments(driver, zero):
 
 
 @pytest.mark.parametrize('orders, masked', [((0, 1), False), ((0, 1, 2), True)])
-def test_mmaps_moments_mask_negative_variances(driver, orders, masked):
+def test_moments_mask_negative_variances(driver, orders, masked):
     # A spectrum whose variance is negative (e.g. the faint ringing of a
     # convolution) has no dispersion: it is masked if the orders need it
     # (NaN from order 1; moment 0, its flux, keeps its value)
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    moments = driver.native_class('Moments', DTYPE)()
     cube = np.array([[[1, -1]], [[2, 3]], [[1, -1]]], DTYPE)
     mmaps_d = memory.to_device(np.zeros((len(orders), 1, 2), DTYPE))
     mmaps_m = memory.to_device(np.zeros((1, 2), DTYPE))
-    dmodel.mmaps_moments(
-        (1, 1, 1), (0, 0, -1), memory.to_device(cube), None, 0.1,
+    moments.evaluate(
+        1, -1, memory.to_device(cube), None, 0.1,
         memory.to_device(np.array(orders, np.int32)), mmaps_d, mmaps_m, None)
     np.testing.assert_array_equal(memory.to_host(mmaps_m), [[1, not masked]])
     result = memory.to_host(mmaps_d)
@@ -250,31 +268,31 @@ def test_mmaps_moments_mask_negative_variances(driver, orders, masked):
     assert np.isnan(result[1:, 0, 1]).all() == masked
 
 
-def test_mmaps_moments_need_weight_maps_with_weights(driver):
+def test_moments_need_weight_maps_with_weights(driver):
     # Else the weights of the moments would be written to no array
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    moments = driver.native_class('Moments', DTYPE)()
     cube = memory.to_device(smooth_cube(SPECTRA_SHAPE))
     with pytest.raises(ValueError, match="mmaps_w is required"):
-        dmodel.mmaps_moments(
-            (1, 1, 1), (0, 0, 0), cube, cube, 0.1,
+        moments.evaluate(
+            1, 0, cube, cube, 0.1,
             memory.to_device(np.array([0], np.int32)),
             memory.to_device(np.zeros((1,) + SPECTRA_SHAPE[1:], DTYPE)),
             memory.to_device(np.zeros(SPECTRA_SHAPE[1:], DTYPE)), None)
 
 
-def test_mmaps_gaussian(driver):
+def test_moments_gaussian(driver):
     # Gaussian lines are fitted exactly: their flux, velocity and
     # dispersion, in the units of the spectral axis
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    moments = driver.native_class('Moments', DTYPE)()
     amplitude, centre, sigma = line_shapes()
     cube = gaussian_lines(amplitude, centre, sigma)
     mmaps_d = memory.to_device(np.zeros((3,) + SPECTRA_SHAPE[1:], DTYPE))
     mmaps_m = memory.to_device(np.zeros(SPECTRA_SHAPE[1:], DTYPE))
     step, zero = 5, 1000
-    dmodel.mmaps_gaussian(
-        (1, 1, step), (0, 0, zero), memory.to_device(cube.astype(DTYPE)),
+    moments.evaluate_gaussian(
+        step, zero, memory.to_device(cube.astype(DTYPE)),
         0.1, memory.to_device(np.array([0, 1, 2], np.int32)),
         mmaps_d, mmaps_m, hermite=False)
 
@@ -384,7 +402,7 @@ def test_lens_composite(driver, subchannels, traced, given):
     # position of each pixel on the plane, averaged over the
     # sub-channels of each channel (see lens_composite_expected)
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    lensing = driver.native_class('Lensing', DTYPE)()
     nz = 2
     case = lens_composite_case(
         np.random.default_rng(3), nz, subchannels, traced)
@@ -392,7 +410,7 @@ def test_lens_composite(driver, subchannels, traced, given):
         if name not in given:
             case[name] = None
     out = memory.to_device(np.full((nz, 7, 9), -1, DTYPE))
-    dmodel.lens_composite(
+    lensing.composite(
         **{name: memory.to_device(value) for name, value in case.items()},
         out=out)
     expected = lens_composite_expected(**case, nz=nz, shape=(7, 9))
@@ -405,32 +423,27 @@ def test_lens_composite_in_place(driver):
     # that from behind it, in place (each pixel is read before it is
     # written)
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    lensing = driver.native_class('Lensing', DTYPE)()
     case = lens_composite_case(np.random.default_rng(4), 2, 1, True)
     expected = lens_composite_expected(**case, nz=2, shape=(7, 9))
     device = {name: memory.to_device(value) for name, value in case.items()}
-    dmodel.lens_composite(**device, out=device['behind'])
+    lensing.composite(**device, out=device['behind'])
     np.testing.assert_allclose(
         memory.to_host(device['behind']), expected, rtol=1e-6, atol=1e-6)
 
 
 @pytest.mark.cuda
-def test_lens_composite_on_the_host_and_cuda():
+def test_lens_composite_on_the_host_and_cuda(host_and_cuda):
     # The two drivers composite one case alike (in float64, to rounding)
-    import cupy
-    from gbkfit.driver import DriverCuda
-    from gbkfit.driver import DriverHost
-    if not cupy.cuda.is_available():
-        pytest.skip("no CUDA device found")
     rng = np.random.default_rng(5)
     case = {
         name: None if value is None else value.astype(np.float64)
         for name, value in lens_composite_case(rng, 3, 4, True).items()}
     outs = []
-    for driver in (DriverHost(), DriverCuda()):
+    for driver in host_and_cuda:
         memory = Memory(driver)
         out = memory.to_device(np.zeros((3, 7, 9)))
-        driver.native_class('DModel', np.float64)().lens_composite(
+        driver.native_class('Lensing', np.float64)().composite(
             **{name: memory.to_device(v) for name, v in case.items()},
             out=out)
         outs.append(memory.to_host(out))
@@ -450,24 +463,24 @@ def test_lens_composite_is_checked(driver, change, message):
     # What the kernel cannot composite is an error, not a read out of
     # bounds: arrays of other shapes are replaced
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    lensing = driver.native_class('Lensing', DTYPE)()
     case = lens_composite_case(np.random.default_rng(6), 2, 2, True)
     case |= {
         name: None if shape is None else np.zeros(shape, DTYPE)
         for name, shape in change.items()}
     with pytest.raises(ValueError, match=message):
-        dmodel.lens_composite(
+        lensing.composite(
             **{name: memory.to_device(v) for name, v in case.items()},
             out=memory.to_device(np.zeros((2, 7, 9), DTYPE)))
 
 
 def test_lens_composite_in_place_needs_one_subchannel(driver):
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    lensing = driver.native_class('Lensing', DTYPE)()
     case = lens_composite_case(np.random.default_rng(7), 1, 2, True)
     device = {name: memory.to_device(value) for name, value in case.items()}
     with pytest.raises(ValueError, match="out can be behind only"):
-        dmodel.lens_composite(**device, out=device['behind'][:1])
+        lensing.composite(**device, out=device['behind'][:1])
 
 
 @pytest.mark.parametrize('dust, lines', [
@@ -477,7 +490,7 @@ def test_transfer_transmission(driver, dust, lines):
     # the dust of each cube of opacity, at the ratio of the row, and of
     # the lines at the row
     memory = Memory(driver)
-    gmodel = driver.native_class('GModel', DTYPE)()
+    transfer = driver.native_class('Transfer', DTYPE)()
     rng = np.random.default_rng(8)
     nrows, ncubes, shape = 5, 3, (4, 6)
     front = rng.uniform(0, 2, (ncubes,) + shape).astype(DTYPE)
@@ -489,7 +502,7 @@ def test_transfer_transmission(driver, dust, lines):
     if lines:
         depth += tau
     out = memory.to_device(np.full((nrows,) + shape, -1, DTYPE))
-    gmodel.transfer_transmission(
+    transfer.transmission(
         opacity_front=memory.to_device(front) if dust else None,
         ratios=memory.to_device(ratios) if dust else None,
         tau=memory.to_device(tau) if lines else None, out=out)
@@ -506,22 +519,22 @@ def test_transfer_transmission(driver, dust, lines):
     (dict(tau=(4, 4, 6)), "tau must have the shape of out")])
 def test_transfer_transmission_is_checked(driver, arrays, message):
     memory = Memory(driver)
-    gmodel = driver.native_class('GModel', DTYPE)()
+    transfer = driver.native_class('Transfer', DTYPE)()
     arguments = dict(opacity_front=None, ratios=None, tau=None) | {
         name: memory.to_device(np.zeros(shape, DTYPE))
         for name, shape in arrays.items()}
     with pytest.raises(ValueError, match=message):
-        gmodel.transfer_transmission(
+        transfer.transmission(
             **arguments, out=memory.to_device(np.zeros((5, 4, 6), DTYPE)))
 
 
 @pytest.mark.parametrize('method', ['moments', 'gaussian'])
-def test_mmaps_mask_by_the_flux_in_the_units_of_the_axis(driver, method):
+def test_moments_mask_by_the_flux_in_the_units_of_the_axis(driver, method):
     # The spectra whose moment 0 (their flux, in the units of the
     # spectral axis: channels of 5 here) is not above the cutoff are
     # masked, with either method
     memory = Memory(driver)
-    dmodel = driver.native_class('DModel', DTYPE)()
+    moments = driver.native_class('Moments', DTYPE)()
     step, cutoff = 5, 1.0
     flux = np.array([0.5, 2.0, 0.9, 1.1]) * cutoff
     sigma = 3
@@ -531,12 +544,12 @@ def test_mmaps_mask_by_the_flux_in_the_units_of_the_axis(driver, method):
     mmaps_d = memory.to_device(np.zeros((1, 1, 4), DTYPE))
     mmaps_m = memory.to_device(np.zeros((1, 4), DTYPE))
     orders = memory.to_device(np.array([0], np.int32))
-    args = ((1, 1, step), (0, 0, 0), memory.to_device(cube.astype(DTYPE)))
+    args = (step, 0, memory.to_device(cube.astype(DTYPE)))
     if method == 'moments':
-        dmodel.mmaps_moments(
+        moments.evaluate(
             *args, None, cutoff, orders, mmaps_d, mmaps_m, None)
     else:
-        dmodel.mmaps_gaussian(
+        moments.evaluate_gaussian(
             *args, cutoff, orders, mmaps_d, mmaps_m, hermite=False)
     np.testing.assert_array_equal(memory.to_host(mmaps_m), [[0, 1, 0, 1]])
     np.testing.assert_allclose(
@@ -769,17 +782,19 @@ def evaluate_smdisk(driver, thick):
         dpt=trait_set(traits.DPTraitUniform(), (25.0,)),
         **heights)
     # A thin disk is on the plane of the sky: no depth axis, of step 0
-    driver.native_class('GModel', DTYPE).smdisk_evaluate(
-        disk,
+    grid = driver.native_class('Grid', DTYPE)(
         spat_size=spat_size,
         spat_step=(1.0, 1.0, 1.0 if thick else 0.0),
         spat_zero=(-24.0, -24.0, -(spat_size[2] // 2)),
         spat_rota=0,
-        spec_size=spec_size, spec_step=10.0, spec_zero=-300.0,
+        spec_size=spec_size, spec_step=10.0, spec_zero=-300.0)
+    native_outputs = driver.native_class('Outputs', DTYPE)(
         lines=memory.to_device(np.array([[0, 1, 1]], DTYPE)),
         image=outputs['image'], scube=outputs['scube'],
         vdata_cmp=outputs['velocity'], ddata_cmp=outputs['dispersion'],
         vdweight_cmp=outputs['weight'])
+    driver.native_class('Components', DTYPE).smooth_disk_evaluate(
+        disk, grid, native_outputs)
     # The velocity and dispersion are weighted sums; their means are 0
     # where the disk is not
     result = {name: memory.to_host(array) for name, array in outputs.items()}
@@ -844,14 +859,16 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
         options['vht'] = trait_set(traits.VHTraitOne(), [], 1)
     disk = driver.native_class('Disk', DTYPE)(**options)
     image = memory.to_device(np.zeros((8, 8), DTYPE))
-    grid = dict(
+    grid = driver.native_class('Grid', DTYPE)(
         spat_size=(8, 8, 4 if heights else 1), spat_step=(1.0, 1.0, 1.0),
         spat_zero=(-4.0, -4.0, -2.0), spat_rota=0,
-        spec_size=1, spec_step=1.0, spec_zero=0.0, image=image)
-    gmodel = driver.native_class('GModel', DTYPE)
+        spec_size=1, spec_step=1.0, spec_zero=0.0)
+    outputs = driver.native_class('Outputs', DTYPE)(image=image)
+    components = driver.native_class('Components', DTYPE)
     if monte_carlo:
-        gmodel.mcdisk_evaluate(
-            disk, cloud_flux=memory.to_device(np.ones(1, DTYPE)),
+        components.cloud_disk_evaluate(
+            disk, grid, outputs,
+            cloud_flux=memory.to_device(np.ones(1, DTYPE)),
             last_cloud_flux=memory.to_device(np.ones(1, DTYPE)), seed=0,
             quasi=False, linear=True, nclouds=10,
             ncloudscsum=memory.to_device(np.array([10], np.int32)),
@@ -860,9 +877,9 @@ def disk_image(driver, rnodes=21, ntraits=1, heights=False, vpt=False,
             # (the words of the sums of the image, in float32: one each)
             sums=dict(image=memory.to_device(np.zeros((64, 1), np.uint64))),
             sums_bad=memory.to_device(np.zeros(1, np.int32)),
-            light=10.0, line_flux=0.0, **grid)
+            light=10.0, line_flux=0.0)
     else:
-        gmodel.smdisk_evaluate(disk, **grid)
+        components.smooth_disk_evaluate(disk, grid, outputs)
     return memory.to_host(image)
 
 
@@ -906,18 +923,20 @@ def test_disk_traits_are_those_the_disk_kernels_evaluate(driver):
             (traits.RPTraitNWHarmonic(2),
              np.concatenate((0.3 * nodes, np.full(11, 40.0)))),
             edge=EDGE))
-    gmodel = driver.native_class('GModel', DTYPE)
+    components = driver.native_class('Components', DTYPE)
     image = memory.to_device(np.zeros((48, 48), DTYPE))
-    gmodel.smdisk_evaluate(
-        disk, spat_size=(48, 48, 1), spat_step=(1.0, 1.0, 1.0),
+    grid = driver.native_class('Grid', DTYPE)(
+        spat_size=(48, 48, 1), spat_step=(1.0, 1.0, 1.0),
         spat_zero=(-24.0, -24.0, 0.0), spat_rota=0,
-        spec_size=1, spec_step=1.0, spec_zero=0.0, image=image)
+        spec_size=1, spec_step=1.0, spec_zero=0.0)
+    components.smooth_disk_evaluate(
+        disk, grid, driver.native_class('Outputs', DTYPE)(image=image))
     # At posa 0 and incl 0, the azimuth is atan2(-dx, dy)
     y, x = np.indices((48, 48)) - 24.0
     dx, dy = x - 0.5, y + 1.0
     r, theta = np.hypot(dx, dy), np.degrees(np.arctan2(-dx, dy))
     out = memory.to_device(np.zeros((3, r.size), DTYPE))
-    gmodel.disk_ptraits_evaluate(
+    components.disk_ptraits_evaluate(
         disk, 'rpt', memory.to_device(r.ravel().astype(DTYPE)),
         memory.to_device(theta.ravel().astype(DTYPE)), out)
     values = memory.to_host(out).reshape(3, 48, 48)
@@ -958,9 +977,9 @@ def evaluate_disk_traits(
     other, in an output of nrows rows.
     """
     memory = Memory(driver)
-    gmodel = driver.native_class('GModel', DTYPE)
-    function = gmodel.disk_ptraits_evaluate if polar \
-        else gmodel.disk_htraits_evaluate
+    components = driver.native_class('Components', DTYPE)
+    function = components.disk_ptraits_evaluate if polar \
+        else components.disk_htraits_evaluate
     out = memory.to_device(np.zeros((nrows, len(r)), DTYPE))
     function(
         thick_disk(driver, memory), kind,
@@ -1007,11 +1026,11 @@ def test_opacity_accumulate(driver):
     # The optical depth of each voxel becomes that from the viewer
     # (before z = 0) to the far side of the voxel: a running sum along z
     memory = Memory(driver)
-    gmodel = driver.native_class('GModel', DTYPE)()
+    transfer = driver.native_class('Transfer', DTYPE)()
     tau = smooth_cube((12, 5, 7))
     opacity = memory.to_device(tau)
-    gmodel.opacity_accumulate((7, 5, 12), opacity)
+    transfer.opacity_accumulate((7, 5, 12), opacity)
     np.testing.assert_array_equal(
         memory.to_host(opacity), np.cumsum(tau, axis=0, dtype=DTYPE))
     with pytest.raises(ValueError, match="wrong number of elements"):
-        gmodel.opacity_accumulate((7, 5, 11), opacity)
+        transfer.opacity_accumulate((7, 5, 11), opacity)

@@ -473,8 +473,8 @@ class CloudDiskPlan(_nodal.DiskPlan):
     def _impl_evaluate(
             self,
             params: ParamValues,
-            grid_and_outputs: dict[str, Any],
-            out_extra: dict[str, Any] | None
+            grid: Any,
+            outputs: Any
     ) -> None:
         clouds = self._disk.clouds()
         driver = self._driver
@@ -498,8 +498,8 @@ class CloudDiskPlan(_nodal.DiskPlan):
             np.abs(self._s_cloud_flux[0]) * np.maximum(counts - 1, 0)
             + np.abs(self._s_last_cloud_flux[0]), 0))
         line_flux = np.sum(np.abs(self._lines_h[:, 2]))
-        self._backend.mcdisk_evaluate(
-            self._native_disk,
+        self._backend.cloud_disk_evaluate(
+            self._native_disk, grid, outputs,
             cloud_flux=self._s_cloud_flux[1],
             last_cloud_flux=self._s_last_cloud_flux[1],
             seed=clouds.seed(),
@@ -508,16 +508,15 @@ class CloudDiskPlan(_nodal.DiskPlan):
             nclouds=int(counts.sum()),
             ncloudscsum=self._s_ncloudscsum[1],
             has_analytical_integral=self._s_has_analytical_integral[1],
-            sums=self._sums_of(grid_and_outputs),
+            sums=self._sums_of(outputs),
             sums_bad=self._sums_bad,
             light=float(light),
-            line_flux=float(line_flux),
-            **grid_and_outputs)
+            line_flux=float(line_flux))
 
-    def _sums_of(self, grid_and_outputs: dict[str, Any]) -> dict[str, Any]:
+    def _sums_of(self, outputs: Any) -> dict[str, DeviceArray]:
         """
-        Return the words of the sums in fixed point of the outputs
-        that an evaluation has (see mcdisk_evaluate), by their names: a
+        Return the words of the sums in fixed point of the native
+        outputs (see cloud_disk_evaluate), by their names: a
         row for each value of the output (of the fields with a slot
         more, of the absolute light of the clouds), of two words for
         float64 and the outputs of light weighted by velocity,
@@ -525,14 +524,7 @@ class CloudDiskPlan(_nodal.DiskPlan):
         """
         weighted = ('vdata_cmp', 'ddata_cmp', 'vvec_cmp', 'fields')
         sums = {}
-        for name in (
-                'image', 'scube', 'rdata', 'rdata_cmp', 'ordata',
-                'ordata_cmp', 'vdata_cmp', 'ddata_cmp', 'vdweight_cmp',
-                'vvec_cmp', 'fields'):
-            output = grid_and_outputs.get(name)
-            if output is None:
-                continue
-            size = output.size
+        for name, size in outputs.sizes().items():
             if name == 'fields':
                 nslots = 3 + self._fields_lines()
                 size = size // nslots * (nslots + 1)

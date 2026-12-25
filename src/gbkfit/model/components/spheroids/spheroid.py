@@ -1098,8 +1098,8 @@ class SpheroidPlan(BufferedPlan):
         self._write_params(params, projected, lines, state)
         moves = self._spheroid.moves()
         self._evaluate_native(
-            lambda kwargs: self._backend.smspheroid_evaluate(
-                self._native_spheroid, projected=projected, **kwargs),
+            lambda *native: self._backend.spheroid_evaluate(
+                self._native_spheroid, *native, projected=projected),
             grid, outputs, out_extra, density_key, rdata_scale, image_scale,
             velocity=moves, dispersion=moves)
 

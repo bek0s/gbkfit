@@ -17,15 +17,16 @@
 
 namespace gbkfit {
 
-// The fields of a voxel of a smooth component, or of the layer of a thin
-// disk, from its lights (see FieldsArgs::fields): those of the rings of a
-// disk that cross it (see ring_crossings), or of the pieces of the line of
-// sight through it (see SmdiskVoxel and SmconeVoxel). They are the sum of
-// the light j, and of the absolute light w, times dv and dv^2 + s^2 (dv the
-// velocity relative to that of the first, s the dispersion) and times the
-// position along the depth axis pz. Several lights make one line of the
-// same light and the same mean and variance of velocity, at their mean
-// position (as the clouds of a voxel of a Monte Carlo disk do, see
+// The fields of a voxel of a smooth component, or of the layer of a
+// thin disk, from its lights (see FieldsArgs::fields): those of the
+// rings of a disk that cross it (see ring_crossings_start), or of the
+// pieces of the line of sight through it (see SmdiskVoxel and
+// SmconeVoxel). They are the sum of the light j, and of the absolute
+// light w, times dv and dv^2 + s^2 (dv the velocity relative to that of
+// the first, s the dispersion) and times the position along the depth
+// axis pz. Several lights make one line of the same light and the same
+// mean and variance of velocity, at their mean position (as the clouds
+// of a voxel of a Monte Carlo disk do, see
 // gmodel_mcdisk_fields_moments); one light keeps its own.
 template<typename T>
 struct VoxelFields

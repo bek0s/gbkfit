@@ -47,7 +47,7 @@ Shape: TypeAlias = int | tuple[int, ...]
 MAX_ARRAY_SIZE = 2 ** 31 - 1
 
 # The floating types of the native modules, and the suffixes of their
-# classes (e.g. GModelf32)
+# classes (e.g. Diskf32)
 NATIVE_CLASS_SUFFIXES = {
     np.dtype(np.float32): 'f32',
     np.dtype(np.float64): 'f64'}
@@ -729,7 +729,7 @@ class Driver(TypedSerializable, abc.ABC):
     def native_class(self, name: str, dtype: npt.DTypeLike) -> type:
         """
         Return a class of the native module, for a floating type
-        (e.g. 'GModel' for float32 is the class GModelf32).
+        (e.g. 'Disk' for float32 is the class Diskf32).
 
         Raises
         ------

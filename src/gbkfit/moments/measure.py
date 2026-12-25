@@ -183,7 +183,7 @@ class MomentsPlan:
             np.zeros(1, dtype=np.int32), self._flux_orders_d)
         self._warned_cut = False
         self._driver = driver
-        self._backend = driver.native_class('DModel', dtype)()
+        self._backend = driver.native_class('Moments', dtype)()
 
     def evaluate(
             self,
@@ -264,12 +264,13 @@ class MomentsPlan:
         if cutoff is None:
             cutoff = self._cutoff(self._flux(step, zero, cube))
         if self._method in ('gauss_fit', 'gauss_hermite'):
-            self._backend.mmaps_gaussian(
-                step, zero, cube, cutoff, self._orders_d, self._maps_d,
-                self._mask_d, hermite=self._method == 'gauss_hermite')
+            self._backend.evaluate_gaussian(
+                step[2], zero[2], cube, cutoff, self._orders_d,
+                self._maps_d, self._mask_d,
+                hermite=self._method == 'gauss_hermite')
         else:
-            self._backend.mmaps_moments(
-                step, zero, cube, wcube, cutoff, self._orders_d,
+            self._backend.evaluate(
+                step[2], zero[2], cube, wcube, cutoff, self._orders_d,
                 self._maps_d, self._mask_d, self._weights_d)
         return DeviceMomentMaps(
             {moment_item(order, self._method): self._maps_d[i]
@@ -312,9 +313,9 @@ class MomentsPlan:
         Return the map of the moment 0 of the spectra of cube, measured
         with nothing masked (a cutoff below 0), on the host.
         """
-        self._backend.mmaps_moments(
-            step, zero, cube, None, -1, self._flux_orders_d, self._flux_d,
-            self._flux_mask_d, self._flux_weights_d)
+        self._backend.evaluate(
+            step[2], zero[2], cube, None, -1, self._flux_orders_d,
+            self._flux_d, self._flux_mask_d, self._flux_weights_d)
         return self._driver.mem_copy_d2h(self._flux_d)
 
     def _cutoff(self, flux: np.ndarray) -> float:

@@ -522,7 +522,7 @@ class DiskPlan(BufferedPlan):
         params = self._write_params(
             dict(params) | self._disk.trait_inputs(state), lines)
         self._evaluate_native(
-            lambda kwargs: self._impl_evaluate(params, kwargs, out_extra),
+            lambda *native: self._impl_evaluate(params, *native),
             grid, outputs, out_extra, density_key, rdata_scale, image_scale,
             velocity=bool(self._disk.traits('vpt')),
             dispersion=bool(self._disk.traits('dpt')))
@@ -692,14 +692,13 @@ class DiskPlan(BufferedPlan):
     def _impl_evaluate(
             self,
             params: ParamValues,
-            grid_and_outputs: dict[str, Any],
-            out_extra: dict[str, Any] | None
+            grid: Any,
+            outputs: Any
     ) -> None:
         """
-        Evaluate the disk. params has the values of the node-wise
-        parameters at the subnodes, and grid_and_outputs the keyword
-        arguments of the grid and the outputs of the native evaluation
-        functions.
+        Evaluate the disk on the native grid, into the native outputs
+        (see _evaluate_native). params has the values of the node-wise
+        parameters at the subnodes.
         """
 
 

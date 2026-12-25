@@ -38,7 +38,7 @@ class SparseSumsPlan:
         self._npix = weights.shape[1]
         self._driver = driver
         self._dtype = dtype
-        self._backend = driver.native_class('DModel', dtype)()
+        self._backend = driver.native_class('Cubes', dtype)()
 
         def to_device(
                 values: npt.ArrayLike, item_dtype: npt.DTypeLike

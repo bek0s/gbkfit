@@ -1,19 +1,19 @@
 #pragma once
 
 #include <limits>
+#include <string>
 
 #include "bindings/arrays.hpp"
 #include "bindings/fixed_sums.hpp"
 #include "bindings/gil.hpp"
-#include "core/orbits/args.hpp"
+#include "kernels.hpp"
 
 namespace gbkfit::bindings {
 
-// The orbit operations of a native module: the potential of a galaxy and
-// the orbits in it (see gbkfit::PotentialArgs and gbkfit::OrbitArgs).
-// Kernels launches the kernels of the module, on the memory of Device:
-// each function on the device of the arrays it writes.
-template<typename T, typename Device, typename Kernels>
+// The potential of a galaxy and the orbits in it (see
+// gbkfit::PotentialArgs and gbkfit::OrbitArgs), on the device of the
+// arrays
+template<typename T, typename Device>
 struct Orbits
 {
     using Table = Array<Device, const T, nb::ndim<3>>;
@@ -54,13 +54,13 @@ struct Orbits
             Table table, Range range, Rows points, Out1 potential,
             Out2 forces)
     {
-        const typename Kernels::DeviceScope scope(potential.device_id());
+        const kernels::DeviceScope scope(potential.device_id());
         require(points.shape(1) == 3, "points must have rows of x, y, z");
         require(potential.shape(0) == points.shape(0),
                 "potential needs one value per point");
         require(forces.shape(0) == points.shape(0) && forces.shape(1) == 3,
                 "forces needs a row of 3 values per point");
-        Kernels::orbits_potential(
+        kernels::orbits_potential(
                 potential_args(table, range), int(points.shape(0)),
                 points.data(), potential.data(), forces.data());
     }
@@ -104,7 +104,7 @@ struct Orbits
             Words spectra_sums, Words cell_moments_sums, Flag sums_bad,
             Steps steps, Out2 energies, Out3 samples)
     {
-        const typename Kernels::DeviceScope scope(starts.device_id());
+        const kernels::DeviceScope scope(starts.device_id());
         OrbitArgs<T> a;
         a.potential = potential_args(table, range);
 
@@ -203,10 +203,10 @@ struct Orbits
             a.light = light.data();
             a.sums_bad = sums_bad.data();
         }
-        // (the unit of each sum comes from a bound of its terms, see
+        // The unit of each sum comes from a bound of its terms, see
         // fixed_plane: each orbit adds its light once to the cells, and
         // once to the targets of each grid of the sky; the cell moments
-        // are weighted by velocities, see fixed_add_weighted)
+        // are weighted by velocities, see fixed_add_weighted
         if (cell_moments.is_valid())
         {
             require(cells.is_valid()
@@ -258,7 +258,7 @@ struct Orbits
         a.velocity_scale = velocity_scale;
         a.samples = samples.data();
 
-        Kernels::orbits_integrate(a);
+        kernels::orbits_integrate(a);
     }
 
     static void

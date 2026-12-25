@@ -2,33 +2,7 @@
 
 #include <type_traits>
 
-namespace gbkfit
-{
-
-template<typename T> constexpr void
-index_1d_to_2d(T& idx0, T& idx1, T idx, T dim0)
-{
-    static_assert(std::is_integral_v<T>);
-
-    idx1 = idx / dim0;
-    idx -= idx1 * dim0;
-
-    idx0 = idx;
-}
-
-template<typename T> constexpr void
-index_1d_to_3d(T& idx0, T& idx1, T&idx2, T idx, T dim0, T dim1)
-{
-    static_assert(std::is_integral_v<T>);
-
-    idx2 = idx / (dim0 * dim1);
-    idx -= idx2 * dim0 * dim1;
-
-    idx1 = idx / dim0;
-    idx -= idx1 * dim0;
-
-    idx0 = idx;
-}
+namespace gbkfit {
 
 template<typename T> constexpr T
 index_2d_to_1d(T idx0, T idx1, T dim0)

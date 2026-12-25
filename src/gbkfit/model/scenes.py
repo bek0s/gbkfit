@@ -681,7 +681,7 @@ class TransferScenePlan(ScenePlan):
             if self._dust is not None:
                 ratios = self._dust.behind
                 self._behind_ratios = (ratios, driver.mem_copy_h2d(ratios))
-            self._gmodel = driver.native_class('GModel', dtype)()
+            self._transfer = driver.native_class('Transfer', dtype)()
 
     def transmission(self) -> DeviceArray | None:
         return self._transmission
@@ -790,7 +790,7 @@ class TransferScenePlan(ScenePlan):
         if self._behind_ratios is not None:
             host, ratios = self._behind_ratios
             self._driver.mem_copy_h2d(host, ratios)
-        self._gmodel.transfer_transmission(
+        self._transfer.transmission(
             opacity_front=self._opacity_front, ratios=ratios,
             tau=self._tau, out=self._transmission)
 

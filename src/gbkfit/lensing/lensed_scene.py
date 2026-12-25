@@ -251,9 +251,9 @@ class LensedScenePlan:
     (see ScenePlanner). Their light is then composited on the grid of
     the image, back to front: the light that leaves a plane toward the
     viewer is its own light at each ray, plus that from behind it
-    through its transmission at the ray (see lens_composite of the
-    native module DModel; the planes behind lenses at the positions of
-    the rays on them, see TracePlan.positions).
+    through its transmission at the ray (see the native
+    Lensing.composite; the planes behind lenses at the positions of the
+    rays on them, see TracePlan.positions).
 
     Behind a plane with line opacity, whose transmission is that of the
     sub-channels of each channel (see ScenePlan.transmission), the
@@ -318,7 +318,7 @@ class LensedScenePlan:
         self._trace = trace
         self._driver = driver
         self._image = grid if grid.spectral_axis is None else grid.spatial()
-        self._dmodel = driver.native_class('DModel', dtype)()
+        self._lensing = driver.native_class('Lensing', dtype)()
         image_channels = (
             1 if grid.spectral_axis is None
             else grid.size[grid.spectral_axis])
@@ -425,7 +425,7 @@ class LensedScenePlan:
             index = plane.plane.index
             source_x, source_y = (
                 (None, None) if index is None else positions[index])
-            self._dmodel.lens_composite(
+            self._lensing.composite(
                 source_x=source_x, source_y=source_y,
                 emission=plane.emission, transmission=plane.transmission,
                 behind=behind, out=plane.out)

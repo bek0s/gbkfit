@@ -74,4 +74,27 @@ struct TransferArgs
     T* out = nullptr;
 };
 
+// The transmission of the whole line of sight of each spaxel of a march,
+// after its last slab, for the light from behind it, into out (nrows
+// images of nx by ny pixels): a row for each channel of the march, or with
+// line opacity, for each sub-channel. The dust is that of nopacity cubes
+// of opacity, of the optical depth opacity_front (an image for each) times
+// the ratio of the wavelength of the row to that of the cube (ratios, a
+// column for each cube), and the lines have the optical depth tau at each
+// row; opacity_front and ratios are null without dust, and tau without
+// line opacity. Plain data, so that it can be passed by value to a cuda
+// kernel.
+template<typename T>
+struct TransmissionArgs
+{
+    int nx = 0;
+    int ny = 0;
+    int nrows = 0;
+    int nopacity = 0;
+    const T* opacity_front = nullptr;
+    const T* ratios = nullptr;
+    const T* tau = nullptr;
+    T* out = nullptr;
+};
+
 } // namespace gbkfit

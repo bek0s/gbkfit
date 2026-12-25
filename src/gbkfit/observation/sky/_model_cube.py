@@ -307,7 +307,7 @@ class ModelCubePlan:
         self._model_cube = model_cube
         self._driver = driver
         self._has_weights = has_weights
-        self._backend_dmodel = driver.native_class('DModel', dtype)()
+        self._backend = driver.native_class('Cubes', dtype)()
 
         # A PSF or an LSF that varies along the spectral axis has one
         # for each channel: then the PSF is convolved along y and x,
@@ -526,7 +526,6 @@ class ModelCubePlan:
         pbeam_high_res = self._pbeam_high_res
         has_weights = self._has_weights
         driver = self._driver
-        backend_dmodel = self._backend_dmodel
 
         if flux_scale is not None:
             driver.math_mul(cube_high_res, flux_scale, out=cube_high_res)
@@ -538,7 +537,7 @@ class ModelCubePlan:
         # The convolution, of the weights too if they are smoothed (in
         # float32, the rounding of the FFT leaves noise of about 1e-7 of
         # the peak in the faint parts of the cube, which spoils their
-        # moments: see dmodel_mmaps_moments; hence fft_dtype)
+        # moments: see core/moments; hence fft_dtype)
         cubes = [cube_high_res]
         if has_weights and model_cube.smooth_weights():
             cubes.append(weights_high_res)
@@ -549,7 +548,7 @@ class ModelCubePlan:
                 if self._psf_convolution is not None:
                     self._psf_convolution(cube)
                 if self._lsf_kernels_high_res is not None:
-                    backend_dmodel.dcube_convolve_z(
+                    self._backend.convolve_z(
                         self._lsf_kernels_high_res, cube,
                         self._zscratch_high_res)
         elif self._convolution is not None:
@@ -560,11 +559,11 @@ class ModelCubePlan:
         # always need it, smoothed or not, to reach the low-resolution
         # cube
         if cube_lo is not cube_high_res:
-            backend_dmodel.dcube_downscale(
+            self._backend.downscale(
                 model_cube.oversampling(), self._edge_high_res,
                 cube_high_res, cube_lo)
             if has_weights:
-                backend_dmodel.dcube_downscale(
+                self._backend.downscale(
                     model_cube.oversampling(), self._edge_high_res,
                     weights_high_res, weights_lo)
 

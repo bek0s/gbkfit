@@ -132,7 +132,9 @@ class BufferedPlan(NativePlan):
         self._lines_h = self._buffer.host('lines').reshape(nlines, 3)
         self._lines_d = self._buffer.device('lines').reshape(nlines, 3) \
             if nlines else None
-        self._backend = driver.native_class('GModel', dtype)()
+        self._backend = driver.native_class('Components', dtype)()
+        self._grid_class = driver.native_class('Grid', dtype)
+        self._outputs_class = driver.native_class('Outputs', dtype)
 
     def samples_points(self) -> bool:
         # The smooth components do; clouds override this
@@ -161,7 +163,7 @@ class BufferedPlan(NativePlan):
 
     def _evaluate_native(
             self,
-            evaluate: Callable[[dict[str, Any]], None],
+            evaluate: Callable[[Any, Any], None],
             grid: NativeGrid,
             outputs: dict[str, DeviceArray | None],
             out_extra: dict[str, Any] | None,
@@ -174,10 +176,10 @@ class BufferedPlan(NativePlan):
     ) -> None:
         """
         Evaluate the component (see evaluate): call evaluate with the
-        keyword arguments of its native evaluation function (the grid,
-        the outputs, the device memory of its lines and the scales),
-        with the maps of its extra outputs if they are wanted
-        (see ExtraMaps), which then go to out_extra: its density, and
+        native grid and outputs (the outputs, the device memory of its
+        lines and the scales; see the native Grid and Outputs), with the
+        maps of its extra outputs if they are wanted (see ExtraMaps),
+        which then go to out_extra: its density, and
         its velocity and dispersion if it has them (velocity and
         dispersion) and the evaluation sees them: on a spectral axis, of
         its lines (an image, without lines, sees none, see LightSetup).
@@ -191,9 +193,11 @@ class BufferedPlan(NativePlan):
                 dispersion=dispersion and kinematics,
                 opacity=outputs.get('opacity') is not None)
         evaluate(
-            grid | outputs | (maps.native() if maps is not None else {})
-            | dict(lines=self._lines_d, rdata_scale=rdata_scale,
-                   image_scale=image_scale))
+            self._grid_class(**grid),
+            self._outputs_class(
+                **outputs, **(maps.native() if maps is not None else {}),
+                lines=self._lines_d, rdata_scale=rdata_scale,
+                image_scale=image_scale))
         if maps is not None:
             maps.collect(out_extra, density_key)
 

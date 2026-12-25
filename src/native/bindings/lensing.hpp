@@ -3,25 +3,105 @@
 #include <array>
 #include <string>
 
+#include <nanobind/stl/array.h>
+
 #include "bindings/arrays.hpp"
 #include "bindings/gil.hpp"
 #include "core/lensing/args.hpp"
+#include "kernels.hpp"
 
 namespace gbkfit::bindings {
 
-// The deflections of the layers of the mass of a galaxy laid out on the
-// sky (see gbkfit.lensing._layers), at points of its plane (kpc), without
-// the factors of K = 4 G / c^2: of an elliptical layer over pi K, and of
-// bands of rings over 2 pi K, thin or thick, on the device of the arrays.
-// Kernels launches them.
-template<typename T, typename Device, typename Kernels>
+// Gravitational lenses, on the device of the arrays: the light of a lensed
+// scene, and the deflections of the layers of the mass of a galaxy laid
+// out on the sky (see gbkfit.lensing._layers), at points of its plane
+// (kpc), without the factors of K = 4 G / c^2: of an elliptical layer over
+// pi K, and of bands of rings over 2 pi K, thin or thick.
+template<typename T, typename Device>
 struct Lensing
 {
     using Vector = Array<Device, T, nb::ndim<1>>;
     using ConstVector = Array<Device, const T, nb::ndim<1>>;
     using ConstMatrix = Array<Device, const T, nb::ndim<2>>;
+    using Cube = Array<Device, T, nb::ndim<3>>;
     using ConstCube = Array<Device, const T, nb::ndim<3>>;
     using ConstIndices = Array<Device, const int, nb::ndim<2>>;
+
+    // The light that leaves a plane of a lensed scene toward the viewer,
+    // into out (nz, ny, nx), on the image plane: the light the plane emits
+    // (emission, (nz, sy, sx)) plus that from behind it (behind, (nz S, ny,
+    // nx)) through its transmission (transmission, (nz S, sy, sx)),
+    // averaged over the S sub-channels of each channel of out, each of
+    // emission and transmission at the position of each pixel on the
+    // plane, in the pixel coordinates of their grid (source_x and
+    // source_y, of shape (ny, nx); see gbkfit::lens_composite).
+    // Without positions, the plane is on the image grid. emission,
+    // transmission and behind are optional (none, 1, none); S is the
+    // number of channels of behind (or transmission) over those of out.
+    // out can be behind when S is 1.
+    static void
+    composite(
+            ConstMatrix source_x, ConstMatrix source_y,
+            ConstCube emission, ConstCube transmission, ConstCube behind,
+            Cube out)
+    {
+        const kernels::DeviceScope scope(out.device_id());
+        const auto dst = size_xyz(out);
+        require(dst[2] >= 1, "out needs a channel");
+        require(source_x.is_valid() == source_y.is_valid(),
+                "source_x and source_y are given together");
+        if (source_x.is_valid()) {
+            require(int(source_x.shape(0)) == dst[1]
+                    && int(source_x.shape(1)) == dst[0],
+                    "source_x must have shape (ny, nx) of out");
+            require_same_shape(source_y, source_x, "source_y", "source_x");
+        }
+        // (the grid of the plane: that of emission or of transmission, or
+        // without positions the image plane's)
+        std::array<int, 3> src = dst;
+        if (emission.is_valid())
+            src = size_xyz(emission);
+        else if (transmission.is_valid())
+            src = size_xyz(transmission);
+        require(source_x.is_valid() || (src[0] == dst[0] && src[1] == dst[1]),
+                "without positions, the plane must be on the grid of out");
+        require(!emission.is_valid() || src[2] == dst[2],
+                "emission must have the channels of out");
+        // The sub-channels of each channel of out, of the light from behind
+        int subchannels = 1;
+        if (behind.is_valid()) {
+            const auto from = size_xyz(behind);
+            require(from[0] == dst[0] && from[1] == dst[1]
+                    && from[2] % dst[2] == 0,
+                    "behind must have shape (nz S, ny, nx) of out, of S "
+                    "sub-channels of each of its channels");
+            subchannels = from[2] / dst[2];
+            require(subchannels == 1 || behind.data() != out.data(),
+                    "out can be behind only without sub-channels");
+        }
+        if (transmission.is_valid()) {
+            const auto through = size_xyz(transmission);
+            require(behind.is_valid(),
+                    "a transmission needs the light from behind");
+            require(through[0] == src[0] && through[1] == src[1]
+                    && through[2] == dst[2] * subchannels,
+                    "transmission must be on the grid of emission, with a "
+                    "channel for each of behind");
+        }
+        CompositeArgs<T> a;
+        for (int i = 0; i < 3; ++i)
+            a.size[i] = dst[i];
+        a.source_size[0] = src[0];
+        a.source_size[1] = src[1];
+        a.subchannels = subchannels;
+        a.source_x = data(source_x);
+        a.source_y = data(source_y);
+        a.emission = data(emission);
+        a.transmission = data(transmission);
+        a.behind = data(behind);
+        a.out = out.data();
+        kernels::lens_composite(a);
+    }
 
     static void
     require_points(
@@ -94,7 +174,7 @@ struct Lensing
             ConstVector gauss_nodes, ConstVector gauss_weights,
             Vector alpha_x, Vector alpha_y)
     {
-        const typename Kernels::DeviceScope scope(alpha_x.device_id());
+        const kernels::DeviceScope scope(alpha_x.device_id());
         require_points(x, y, alpha_x, alpha_y);
         require(table.shape(0) >= 4, "a table needs 4 values at least");
         require(nodes.shape(0) == 5, "nodes must have 5 rows");
@@ -106,7 +186,7 @@ struct Lensing
                 int(nodes.shape(1)), nodes.data(),
                 heights(knots, shares, tables, tops, scales, gauss_nodes,
                         gauss_weights)};
-        Kernels::lens_elliptical_deflection(
+        kernels::lens_elliptical_deflection(
                 int(x.shape(0)), x.data(), y.data(), ellipse,
                 alpha_x.data(), alpha_y.data());
     }
@@ -126,7 +206,7 @@ struct Lensing
             ConstVector gauss_nodes, ConstVector gauss_weights,
             Vector alpha_x, Vector alpha_y)
     {
-        const typename Kernels::DeviceScope scope(alpha_x.device_id());
+        const kernels::DeviceScope scope(alpha_x.device_id());
         require_points(x, y, alpha_x, alpha_y);
         const size_t nbands = frames.shape(0);
         require(frames.shape(1) == 5, "frames must have shape (bands, 5)");
@@ -145,7 +225,7 @@ struct Lensing
                 coefficients.data(), band_knots.data(),
                 heights(knots, shares, tables, tops, scales, gauss_nodes,
                         gauss_weights)};
-        Kernels::lens_band_deflection(
+        kernels::lens_band_deflection(
                 int(x.shape(0)), x.data(), y.data(), bands,
                 alpha_x.data(), alpha_y.data());
     }
@@ -155,6 +235,14 @@ struct Lensing
     {
         nb::class_<Lensing>(m, ("Lensing" + suffix).c_str())
                 .def(nb::init<>())
+                .def_static("composite", &composite,
+                        ReleaseGil(),
+                        nb::arg("source_x").noconvert().none(),
+                        nb::arg("source_y").noconvert().none(),
+                        nb::arg("emission").noconvert().none(),
+                        nb::arg("transmission").noconvert().none(),
+                        nb::arg("behind").noconvert().none(),
+                        nb::arg("out").noconvert())
                 .def_static("elliptical_deflection", &elliptical_deflection,
                         ReleaseGil(),
                         nb::arg("x").noconvert(), nb::arg("y").noconvert(),

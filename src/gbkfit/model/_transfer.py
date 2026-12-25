@@ -238,7 +238,7 @@ class TransferPlan:
                 self._native_emitters(slab_size, dust, line_opacity)
             for slab_size in {slab_size for _, slab_size in self._slabs}
             for dust, line_opacity in kinds}
-        self._gmodel = driver.native_class('GModel', dtype)()
+        self._transfer = driver.native_class('Transfer', dtype)()
 
     def has_dust(self) -> bool:
         """Return whether it has components with dust."""
@@ -416,10 +416,10 @@ class TransferPlan:
         """
         March through the planes of a slab, adding the light of the
         given native emitters to the image or the spectral cube out
-        (see the native GModel.transfer_march).
+        (see the native Transfer.march).
         """
         grid = self._plans[0].native_grid
-        self._gmodel.transfer_march(
+        self._transfer.march(
             emitters=emitters, spat_size=slab_grid['spat_size'],
             slab_zero=slab_grid['slab_zero'],
             depth_size=grid['spat_size'][2], image=image,
