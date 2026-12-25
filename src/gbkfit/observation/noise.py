@@ -297,8 +297,9 @@ class NoiseGauss(NoiseOfDispersion):
         The correlation on the sky: a PSF, or 'instrument' (the PSF of
         the instrument).
     spectral_correlation : LSF, optional
-        The correlation along the spectral axis (see Data), drawn at the
-        middle channel of the data (see LSF.on); it must not vary.
+        The correlation along the spectral axis (for Hanning-smoothed
+        channels, two hanning convolved: see Data), drawn at the middle
+        channel of the data (see LSF.on); it must not vary.
 
     Raises
     ------

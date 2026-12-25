@@ -123,7 +123,8 @@ class DatasetPixelSpectra(DatasetGrid):
         spatial_correlation : PSF, optional
             The correlation of the noise on the sky (see Data).
         spectral_correlation : LSF, optional
-            The correlation of the noise along the spectral axis.
+            The correlation of the noise along the spectral axis; for
+            Hanning-smoothed channels, two hanning convolved (see Data).
         outliers : Outliers, optional
             How the data are screened for outliers, which are masked
             (see screen_outliers).

@@ -138,8 +138,8 @@ class DatasetSlitSpectra(DatasetGrid):
             medium of the header, see coords_from_header); not its size,
             which the data give.
         spectral_correlation : LSF, optional
-            The correlation of the noise along the spectral axis
-            (see Data).
+            The correlation of the noise along the spectral axis; for
+            Hanning-smoothed channels, two hanning convolved (see Data).
         outliers : Outliers, optional
             How the data are screened for outliers, which are masked
             (see screen_outliers).

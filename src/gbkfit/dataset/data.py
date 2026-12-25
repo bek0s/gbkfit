@@ -62,7 +62,8 @@ class DataFiles(NamedTuple):
     spatial_correlation : PSF, optional
         The correlation of the noise on the sky.
     spectral_correlation : LSF, optional
-        The correlation of the noise along the spectral axis.
+        The correlation of the noise along the spectral axis; for
+        Hanning-smoothed channels, two hanning convolved (see Data).
     error_kind : ErrorKind, optional
         What the file of the errors holds: 'sigma' (standard
         deviations), 'variance' or 'inverse_variance' (see read_arrays).
@@ -218,6 +219,19 @@ class Data:
     The kinds of data whose noise can be correlated say where
     (see Dataset.noise_correlation).
 
+    The correlation is not the smoothing that made it: white noise that
+    is smoothed has the correlation of the smoothing convolved with
+    itself. That of Hanning-smoothed channels (2/3 between neighbours,
+    1/6 between channels two apart) is, in a configuration,
+
+        spectral_correlation:
+          type: convolution
+          lsfs:
+            - type: hanning
+            - type: hanning
+
+    A single hanning gives 1/2 and 0, and errors that are too small.
+
     A data item read from files (see from_files) knows its shape, unit,
     beam and correlations from their headers, and reads its values the
     first time they are used (data, mask, error or dtype), when the
@@ -245,8 +259,9 @@ class Data:
         see PSFGauss.from_beam); it must not vary along the spectral
         axis.
     spectral_correlation : LSF, optional
-        The correlation of their noise along the spectral axis; it must
-        not vary.
+        The correlation of their noise along the spectral axis (for
+        Hanning-smoothed channels, two hanning convolved: see above); it
+        must not vary.
 
     Raises
     ------
@@ -404,7 +419,8 @@ class Data:
         spatial_correlation : PSF, optional
             The correlation of their noise on the sky (see Data).
         spectral_correlation : LSF, optional
-            The correlation of their noise along the spectral axis.
+            The correlation of their noise along the spectral axis; for
+            Hanning-smoothed channels, two hanning convolved (see Data).
         error_kind : ErrorKind, optional
             What the file of the errors holds (see read_arrays).
         mask_kind : MaskKind, optional
