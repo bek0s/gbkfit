@@ -1,5 +1,8 @@
 import threading
 
+# (the BLAS libraries to limit: numpy's and scipy's)
+import numpy  # noqa: F401
+import scipy.linalg  # noqa: F401
 import threadpoolctl
 
 from gbkfit.utils import threadutils
@@ -30,6 +33,16 @@ def test_contexts_at_once_take_the_fewest_threads():
             assert blas_threads() == [1] * len(before)
         assert blas_threads() == [min(4, n) for n in before]
     assert blas_threads() == before
+
+
+def test_a_limit_does_not_raise_the_threads():
+    # (e.g. of OMP_NUM_THREADS=2)
+    with threadpoolctl.threadpool_limits(2, user_api='blas'):
+        before = blas_threads()
+        assert before and max(before) <= 2
+        with threadutils.blas_limit(4):
+            assert blas_threads() == before
+        assert blas_threads() == before
 
 
 def test_the_limit_lasts_while_any_thread_is_in_the_context():

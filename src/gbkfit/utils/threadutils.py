@@ -6,7 +6,6 @@ import contextlib
 import functools
 import threading
 from collections.abc import Generator
-from typing import Protocol
 
 import threadpoolctl
 
@@ -18,36 +17,31 @@ __all__ = [
 
 
 @functools.cache
-def _blas_libraries() -> threadpoolctl.ThreadpoolController:
+def _blas_libraries() -> list[threadpoolctl.LibController]:
     """
     Return the BLAS libraries loaded (e.g. the OpenBLAS of numpy and
     that of scipy), found once: scanning the loaded libraries takes
     about 2 ms.
     """
-    return threadpoolctl.ThreadpoolController().select(user_api='blas')
-
-
-class _Limiter(Protocol):
-    """A limit of threads of threadpoolctl, which restores their own."""
-
-    def restore_original_limits(self) -> None:
-        """Restore the limits of threads from before it."""
+    libraries = threadpoolctl.ThreadpoolController().select(user_api='blas')
+    return libraries.lib_controllers
 
 
 class _BlasLimits:
     """
     The contexts of blas_limit, one for all threads: the BLAS libraries
-    use the fewest threads of the contexts that threads are in, and
-    their own limits again once no thread is in one.
+    use the fewest threads of the contexts that threads are in, never
+    more than their own (e.g. of OMP_NUM_THREADS), and their own again
+    once no thread is in one.
     """
 
     def __init__(self):
         self._lock = threading.Lock()
         # The limits of the contexts entered (one per entry), the limit
-        # applied, and the limiter that restores the own limits
+        # applied, and the own threads of each library, from before it
         self._limits: list[int] = []
         self._applied: int | None = None
-        self._limiter: _Limiter | None = None
+        self._own: list[int] = []
 
     @contextlib.contextmanager
     def limit(self, threads: int) -> Generator[None]:
@@ -67,14 +61,12 @@ class _BlasLimits:
         fewest = min(self._limits, default=None)
         if fewest == self._applied:
             return
-        if fewest is None:
-            assert self._limiter is not None
-            self._limiter.restore_original_limits()
-            self._limiter = None
-        elif self._limiter is None:
-            self._limiter = _blas_libraries().limit(limits=fewest)
-        else:
-            _blas_libraries().limit(limits=fewest)
+        libraries = _blas_libraries()
+        if self._applied is None:
+            self._own = [library.num_threads for library in libraries]
+        for library, own in zip(libraries, self._own):
+            library.set_num_threads(
+                own if fewest is None else min(own, fewest))
         self._applied = fewest
 
 
