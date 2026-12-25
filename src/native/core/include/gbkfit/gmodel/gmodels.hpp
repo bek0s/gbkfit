@@ -947,22 +947,47 @@ gmodel_vector_to_grid(T* v, T posa, T incl, const GridArgs<T>& g)
             v[0], v[1], v[0], v[1], -g.spat_rota * DEG_TO_RAD<T>);
 }
 
-// The radius of a point (x, y) of the sky in the plane of the node of the
-// given index of a disk (transform_cpos_posa_incl), with the sines and
+// Turn a vector (x, y) of the sky into the plane of the node of the given
+// index of a disk (transform_posa and transform_incl), with the sines and
 // cosines of its posa and incl (sin posa, cos posa, sin incl, cos incl of
 // each node, see DiskArgs::posa_incl_sincos)
+template<typename T> constexpr void
+rnode_turn(T& x, T& y, bool tilted, int index, const T* sincos)
+{
+    const T* sc = sincos + 4 * (tilted ? index : 0);
+    const T xr = - x * sc[0] + y * sc[1];
+    const T yr = (- x * sc[1] - y * sc[0]) / sc[3];
+    x = xr;
+    y = yr;
+}
+
+// The radius of a point (x, y) of the sky in the plane of the node of the
+// given index of a disk (transform_cpos_posa_incl; see rnode_turn)
 template<typename T> constexpr T
 rnode_radius(
         T x, T y, bool loose, bool tilted, int index,
         const T* xpos, const T* ypos, const T* sincos)
 {
-    const T* sc = sincos + 4 * (tilted ? index : 0);
     x -= loose ? xpos[index] : xpos[0];
     y -= loose ? ypos[index] : ypos[0];
-    // (transform_posa: transform_lh_rotate_z by posa; transform_incl)
-    const T xr = - x * sc[0] + y * sc[1];
-    const T yr = (- x * sc[1] - y * sc[0]) / sc[3];
-    return std::sqrt(xr * xr + yr * yr);
+    rnode_turn(x, y, tilted, index, sincos);
+    return std::sqrt(x * x + y * y);
+}
+
+// The derivative of that radius with a step of the point along the vector
+// (ux, uy) of the sky (at the centre of the node, where the radius is 0,
+// that of a step away from it)
+template<typename T> constexpr T
+rnode_radius_slope(
+        T x, T y, T ux, T uy, bool loose, bool tilted, int index,
+        const T* xpos, const T* ypos, const T* sincos)
+{
+    x -= loose ? xpos[index] : xpos[0];
+    y -= loose ? ypos[index] : ypos[0];
+    rnode_turn(x, y, tilted, index, sincos);
+    rnode_turn(ux, uy, tilted, index, sincos);
+    const T r = std::sqrt(x * x + y * y);
+    return r > 0 ? (x * ux + y * uy) / r : std::sqrt(ux * ux + uy * uy);
 }
 
 // The line of sight through the point (x, y, z) of the sky (along z) in
@@ -1926,8 +1951,8 @@ struct DiskJacobian
 // proportion to the height.)
 //
 // area is 0 where the rings fold on the sky (at the edge of a region where
-// they overlap, see ring_crossing): the light of a thin disk is unbounded
-// there, though its integral is not, and a pixel takes it at its centre.
+// they overlap). A thin disk whose rings turn or move does not use it, but
+// the area of the radii of its crossings, gmodel_smdisk_crossing_area.
 //
 // The terms of c' and w are only in the kernels of the disks whose rings
 // turn or move, RingSearch (see gmodel_disk_ring_search), so that the
@@ -1968,6 +1993,58 @@ gmodel_disk_jacobian(const DiskArgs<T>& a, const DiskPoint<T>& p)
     j.area = cos_incl * j.volume - sin_incl * (
             drz * sin_theta + (rn > 0 ? drx * p.zeta_dtheta / rn : T(0)));
     return j;
+}
+
+// The area of the sky that a unit of area of a thin loose or tilted disk
+// covers at its point p (see DiskPoint), where the ring of a crossing
+// passes through the point (xn, yn) of the sky, signed.
+//
+// It is of the radius r that ring_crossing gives, not of that of the
+// exact rings (the area of gmodel_disk_jacobian): the two differ between
+// two nodes, the most where the rings fold on the sky. The light over an
+// area that is not of its own radii does not add up to that of the disk,
+// however fine the grid.
+//
+// With theta the azimuth of the point in the plane of its ring, at rho
+// from its centre (r, but for that difference), the area is
+//
+//   1 / (r |grad r x grad theta|) = cos i (rho / r) / (dr/drho)
+//
+// with dr/drho the derivative of r with a step in that plane away from
+// the centre. The change of theta with the frame, that of the ring at r,
+// is along grad r and drops out. The radius is r0 + (r1 - r0) d0 / (d0 -
+// d1), of d0 and d1, the radii of the two nodes less those of the point
+// in their frames.
+//
+// In the tail beyond the last node the disk is a plane, of cos i.
+template<typename T> constexpr T
+gmodel_smdisk_crossing_area(
+        const DiskArgs<T>& a, T xn, T yn, const DiskPoint<T>& p)
+{
+    const T cos_incl = std::cos(p.incl);
+    if (p.rn > a.rnodes[a.nrnodes - 1])
+        return cos_incl;
+    const T rho = std::sqrt(p.x * p.x + p.y * p.y);
+    // The step away from the centre, on the sky
+    T ux = rho > 0 ? p.x / rho : T(1);
+    T uy = rho > 0 ? p.y / rho * cos_incl : T(0);
+    transform_posa_inverse(ux, uy, p.posa);
+    // The difference of each node, and its derivative
+    T d[2], slope[2];
+    for (int i = 0; i < 2; ++i)
+    {
+        const int k = p.rnidx - 1 + i;
+        d[i] = a.rnodes[k] - rnode_radius(
+                xn, yn, a.loose, a.tilted, k, a.xpos, a.ypos,
+                a.posa_incl_sincos);
+        slope[i] = -rnode_radius_slope(
+                xn, yn, ux, uy, a.loose, a.tilted, k, a.xpos, a.ypos,
+                a.posa_incl_sincos);
+    }
+    const T span = d[0] - d[1];
+    const T dr = (a.rnodes[p.rnidx] - a.rnodes[p.rnidx - 1])
+            * (d[0] * slope[1] - d[1] * slope[0]) / (span * span);
+    return cos_incl * (p.rn > 0 ? rho / p.rn : T(1)) / dr;
 }
 
 // The number of evaluations of a smooth disk along each spaxel: one for
@@ -2121,13 +2198,12 @@ gmodel_smdisk_emit(
 // RingSearch: those of the kernel (see SmdiskVoxel).
 //
 // A thin disk is seen at a slant: its light is its surface density over
-// the area of the sky that a unit of its area covers (see
-// gmodel_disk_jacobian), that is |cos incl| for a flat disk (seen from
-// either side: above 90 degrees, and at 90 in float, the cosine is
-// negative), and more or less than that for a tilted or loose one, whose
-// rings change their geometry with the radius. On a grid with a depth
-// axis, it is where its plane crosses the line of sight, at the depth
-// y sin(incl).
+// the area of the sky that a unit of its area covers. That is |cos incl|
+// for a flat disk (seen from either side: above 90 degrees, and at 90 in
+// float, the cosine is negative), and more or less than that for a tilted
+// or loose one, whose rings change their geometry with the radius (see
+// gmodel_smdisk_crossing_area). On a grid with a depth axis, it is where
+// its plane crosses the line of sight, at the depth y sin(incl).
 template<Output Out, bool FullKinematics, bool RingSearch, typename T,
          typename LightT>
 constexpr void
@@ -2149,7 +2225,9 @@ gmodel_smdisk_evaluate_ring(
             a.rpt, p.rnidx, a.rnodes, a.nrnodes, p.x, p.y, p.rn, p.theta);
     if (!rvalue)
         return;
-    rvalue /= std::abs(gmodel_disk_jacobian<RingSearch>(a, p).area);
+    rvalue /= std::abs(
+            RingSearch ? gmodel_smdisk_crossing_area(a, xn, yn, p)
+                       : std::cos(p.incl));
     gmodel_smdisk_emit<Out, FullKinematics>(
             x, y, 0, pz, true, rvalue, p, a, g, f, fields, light);
 }

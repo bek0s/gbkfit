@@ -573,6 +573,11 @@ class ZPTrait(PTrait, abc.ABC):
     that overshoots) is limited to zmax; with extra outputs, a warning
     says where. With the zmax of the density height traits, it bounds
     the disk along z.
+
+    It moves the light of the disk but not its velocities, on purpose:
+    they stay those of the flat disk, as in TiRiFiC (WM0A to WM4A) and
+    GalactUS (warp_z). For the vertical motions of a warp, use a tilted
+    disk, or add a velocity trait of the direction 'ver'.
     """
 
     config_titles = dict(zmax='Largest displacement')

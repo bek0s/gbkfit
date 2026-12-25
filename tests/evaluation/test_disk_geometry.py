@@ -603,6 +603,33 @@ def test_rings_that_overlap_on_the_sky_add_their_light(
     assert flux == pytest.approx(2 * np.pi * 4 ** 2, rel=3e-3)
 
 
+@pytest.mark.parametrize('oversampling', [7, 15])
+@pytest.mark.parametrize('posa, incl', [
+    ((0, 0, 25), (65, 65, 80)), ((30, 30, 30), (45, 75, 60))])
+def test_a_finer_grid_keeps_the_light_of_overlapping_rings(
+        driver, evaluate_cases, oversampling, posa, incl):
+    # Where the rings of a warped thin disk fold on the sky, its light
+    # is unbounded but its sum is not: the disk has the flux of its
+    # rings, 2 pi h^2 of an exponential disk, however close to a fold
+    # the points of the grid fall. That needs the area of the radii at
+    # which its rings cross the lines of sight: with that of the exact
+    # rings, a few points near a fold can add more light than the whole
+    # disk has.
+    rnodes = [float(r) for r in range(0, 62, 2)]
+    properties = dict(
+        xpos=0, ypos=0, rpt_a=1, rpt_s=5,
+        posa=list(np.interp(rnodes, [0, 10, 30], posa)),
+        incl=list(np.interp(rnodes, [0, 10, 30], incl)))
+    case = image_case(
+        driver,
+        dict(type='pixel_brightness', size=[120, 120], step=[1, 1],
+             oversampling=[oversampling, oversampling]),
+        tilted=True, rnodes=rnodes)
+    data, _ = evaluate_cases([case], properties)
+    flux = data[0]['brightness'].data.sum()
+    assert flux == pytest.approx(2 * np.pi * 5 ** 2, rel=1e-2)
+
+
 @pytest.mark.parametrize('loose', [False, True])
 def test_a_centre_that_is_not_a_number_gives_nan(driver, loose):
     # A centre that is not a number (e.g. of an expression out of its
