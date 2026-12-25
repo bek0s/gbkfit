@@ -2,7 +2,11 @@
 Tests for the validation of trait options.
 """
 
+import importlib
 import inspect
+import pathlib
+import pkgutil
+import re
 
 import numpy as np
 import pytest
@@ -110,6 +114,27 @@ def test_each_type_of_a_family_has_a_uid_of_its_own(kind):
     uids = [cls.uid() for cls in kernel_classes(kind).values()
             if cls is not traits.RPTraitImage]
     assert len(set(uids)) == len(uids), sorted(uids)
+
+
+def test_the_kernels_know_the_traits_by_the_same_uids():
+    # The uids and the directions are written twice, in the kernels and
+    # in the modules of the traits: a difference would evaluate another
+    # trait
+    header = pathlib.Path(__file__).parents[2].joinpath(
+        'src/native/core/traits/uids.hpp')
+    if not header.exists():
+        pytest.skip("the tests of a wheel are without its native code")
+    native = {
+        name: int(value) for name, value in re.findall(
+            r'constexpr int (\w+) = (\d+);', header.read_text())}
+    python = {}
+    for info in pkgutil.iter_modules(traits.__path__):
+        module = importlib.import_module(f'{traits.__name__}.{info.name}')
+        python |= {
+            name: value for name, value in vars(module).items()
+            if re.match(r'[A-Z]+_(UID|DIRECTION)_', name)
+            and isinstance(value, int)}
+    assert python == native
 
 
 @pytest.mark.parametrize('kind', SHARING)

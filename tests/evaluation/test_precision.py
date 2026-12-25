@@ -92,7 +92,7 @@ def test_float64_ffts_keep_the_faint_values_of_float32_models(
     # The rounding of a float32 FFT adds about 1e-7 of the peak to every
     # value of the cube; float64 FFTs leave the error of the float32
     # model alone, about 1e-6 of each value (of each moment map), even
-    # far in the wings of the lines (see gauss_1d_mass)
+    # far in the wings of the lines (see gauss_mass)
     double = evaluate(driver, case, 'float64')
     errors = {
         fft_dtype: _largest_errors(

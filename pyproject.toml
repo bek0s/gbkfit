@@ -141,11 +141,13 @@ test-environment = { GBKFIT_REQUIRE_DRIVERS = 'host' }
 environment = { MACOSX_DEPLOYMENT_TARGET = '14.0' }
 
 # Linux and Windows wheels also include the cuda module (built with
-# CUDA 12.9 for Pascal to Blackwell GPUs, plus PTX for newer ones). It
-# only needs the NVIDIA driver and CuPy (the 'cuda' extra) at run time.
+# CUDA 12.9 for Pascal to Blackwell GPUs, plus PTX for newer ones). A
+# GPU runs the code of the first of its generation (e.g. 8.6 that of
+# 8.0). The module only needs the NVIDIA driver and CuPy (the 'cuda'
+# extra) at run time.
 [[tool.cibuildwheel.overrides]]
 select = ['*-manylinux_*', '*-win_*']
-config-settings = { 'cmake.define.GBKFIT_CUDA' = 'ON', 'cmake.define.CMAKE_CUDA_ARCHITECTURES' = '60-real;70-real;75-real;80-real;86-real;89-real;90-real;100-real;120-real;120-virtual' }
+config-settings = { 'cmake.define.GBKFIT_CUDA' = 'ON', 'cmake.define.CMAKE_CUDA_ARCHITECTURES' = '60-real;70-real;80-real;90-real;100-real;120-real;120-virtual' }
 test-command = [
     'pytest tests -m "not cuda"',
     'python -c "import gbkfit.driver.drivers.cuda._cuda"',
