@@ -2258,9 +2258,15 @@ gmodel_piece_trait_light(
         value += part;
         value_t += part * (t0 + (t1 - t0) * (T(0.5) + phi));
     };
-    gmodel_piece_parts(e0, fold, add);
-    if (folds)
-        gmodel_piece_parts(fold, e1, add);
+    // Each side in a loop with one call: a kernel holds a copy of the code
+    // of each call, and that of a window is large
+    PieceEnd<T> end = e0;
+    for (int side = folds ? 0 : 1; side < 2; ++side)
+    {
+        const PieceEnd<T> next = side == 0 ? fold : e1;
+        gmodel_piece_parts(end, next, add);
+        end = next;
+    }
     PieceLight<T> light;
     light.value = value;
     if (value)
