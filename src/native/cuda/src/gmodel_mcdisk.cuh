@@ -1,3 +1,5 @@
+#pragma once
+
 #include "gbkfit/cuda/kernels_gmodel.hpp"
 #include "launch.cuh"
 #include "gbkfit/cuda/wrapper_gmodel.hpp"
@@ -9,7 +11,7 @@ GModelWrapper<T>::gmodel_mcdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const MCDiskArgs<T>& mc,
         const FieldsArgs<T>& f)
 {
-    // (the kernel of the deposit of the clouds, see MCDiskArgs::linear)
+    // The kernel of the deposit of the clouds, see MCDiskArgs::linear
     if (mc.linear)
         launch("gmodel_mcdisk_evaluate", mc.nclouds,
                 kernels::gmodel_mcdisk_evaluate<T, true>, a, g, mc, f);
@@ -36,14 +38,10 @@ GModelWrapper<T>::gmodel_mcdisk_evaluate(
     }
 }
 
-// (only this member here: the disk kernels compile in files of their own,
-// at once)
+// Only this member here: the others are in files of their own
 #define INSTANTIATE(T)\
     template void GModelWrapper<T>::gmodel_mcdisk_evaluate(\
             const DiskArgs<T>&, const GridArgs<T>&, const MCDiskArgs<T>&,\
             const FieldsArgs<T>&);
-INSTANTIATE(float)
-INSTANTIATE(double)
-#undef INSTANTIATE
 
 } // namespace gbkfit::cuda

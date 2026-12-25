@@ -5,39 +5,6 @@
 namespace gbkfit::cuda {
 
 template<typename T> void
-GModelWrapper<T>::gmodel_smcone_evaluate(
-        const ConeArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
-{
-    // (one warp per spaxel, see kernels::gmodel_smcone_evaluate)
-    const long long n = 1LL * kernels::WARP_SIZE * g.spat_size[0]
-            * g.spat_size[1];
-    with_gmodel_output(g, f, [&]<Output Out>() {
-        launch("gmodel_smcone_evaluate", n,
-                kernels::gmodel_smcone_evaluate<T, Out>, a, g, f);
-    });
-}
-
-// (of the projection, or on voxels)
-template<typename T> void
-GModelWrapper<T>::gmodel_smspheroid_evaluate(
-        const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
-{
-    if (a.projected) {
-        launch("gmodel_smspheroid_evaluate_projected",
-                g.spat_size[0] * g.spat_size[1],
-                kernels::gmodel_smspheroid_evaluate_projected<T>, a, g);
-        return;
-    }
-    // (see gmodel_smcone_evaluate)
-    const long long n = 1LL * kernels::WARP_SIZE * g.spat_size[0]
-            * g.spat_size[1];
-    with_gmodel_output(g, f, [&]<Output Out>() {
-        launch("gmodel_smspheroid_evaluate", n,
-                kernels::gmodel_smspheroid_evaluate<T, Out>, a, g, f);
-    });
-}
-
-template<typename T> void
 GModelWrapper<T>::gmodel_opacity_accumulate(
         int size_x, int size_y, int size_z, T* opacity)
 {
@@ -80,13 +47,8 @@ GModelWrapper<T>::gmodel_disk_traits_evaluate(const DiskTraitsArgs<T>& a)
             kernels::gmodel_disk_traits_evaluate<T>, a);
 }
 
-// (the members of the disks are in gmodel_mcdisk.cu and gmodel_smdisk.cu)
+// The members of the components are in files of their own
 #define INSTANTIATE(T)\
-    template void GModelWrapper<T>::gmodel_smcone_evaluate(\
-            const ConeArgs<T>&, const GridArgs<T>&, const FieldsArgs<T>&);\
-    template void GModelWrapper<T>::gmodel_smspheroid_evaluate(\
-            const SpheroidArgs<T>&, const GridArgs<T>&,\
-            const FieldsArgs<T>&);\
     template void GModelWrapper<T>::gmodel_opacity_accumulate(\
             int, int, int, T*);\
     template void GModelWrapper<T>::gmodel_transfer_march(\

@@ -1,26 +1,27 @@
-#include "gbkfit/cuda/kernels_gmodel.hpp"
-#include "launch.cuh"
+#include <gbkfit/gmodel/gmodels.hpp>
+
 #include "gbkfit/cuda/wrapper_gmodel.hpp"
 
 namespace gbkfit::cuda {
+
+// Launch the kernel of a smooth disk of these template arguments (see
+// with_disk_kernel). Only declared here: the kernels take long to compile,
+// so each is in a file of its own (see gmodel_smdisk.cuh).
+template<typename T, Output Out, bool Full, bool Search, bool Thick> void
+gmodel_smdisk_launch(
+        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f);
 
 template<typename T> void
 GModelWrapper<T>::gmodel_smdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
-    // (a warp per spaxel of a thick disk, a thread per spaxel of a thin
-    // one, see kernels::gmodel_smdisk_evaluate)
-    const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1];
     with_disk_kernel(
             a, g, f, [&]<Output Out, bool Full, bool Search, bool Thick>() {
-        launch("gmodel_smdisk_evaluate",
-                (Thick ? kernels::WARP_SIZE : 1) * nspat,
-                kernels::gmodel_smdisk_evaluate<T, Out, Full, Search, Thick>,
-                a, g, f);
+        gmodel_smdisk_launch<T, Out, Full, Search, Thick>(a, g, f);
     });
 }
 
-// (only this member here, see gmodel_mcdisk.cu)
+// Only this member here: the others are in files of their own
 #define INSTANTIATE(T)\
     template void GModelWrapper<T>::gmodel_smdisk_evaluate(\
             const DiskArgs<T>&, const GridArgs<T>&, const FieldsArgs<T>&);
