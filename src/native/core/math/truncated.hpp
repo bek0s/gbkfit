@@ -101,14 +101,11 @@ _window_1d(
         else
             steep(u0, u1, share, moment);
     };
-    // Each side of b in a loop with one call: a kernel holds a copy of the
-    // code of each call
-    T u0 = lo;
-    for (int side = lo < centre && centre < hi ? 0 : 1; side < 2; ++side)
-    {
-        const T u1 = side == 0 ? centre : hi;
-        stretch(u0, u1);
-        u0 = u1;
+    if (lo < centre && centre < hi) {
+        stretch(lo, centre);
+        stretch(centre, hi);
+    } else {
+        stretch(lo, hi);
     }
     window.mean = share / mass / (2 * w);
     if (share > 0)
