@@ -3,6 +3,7 @@ The setups of GBKFIT: galaxies, their observations and their parameters
 set up on drivers (see Setup), and their evaluations.
 """
 
+import copy
 import dataclasses
 import logging
 from collections.abc import Mapping, Sequence
@@ -238,44 +239,123 @@ class Setup:
                 "the likelihoods of a setup of mock data are those of the "
                 "fits of its mock data, of every observation: "
                 "Likelihoods(group, ..., mocked=True)")
-        pdescs = group.pdescs() | likelihoods.pdescs()
-        if missing := [n for n in pdescs if n not in params.pdescs()]:
-            raise ValueError(
-                f"the parameters are not those of the group and its "
-                f"likelihoods: they lack {missing}")
         if unknown := sorted(
                 set(params.function_names()) - set(group.function_names())):
             raise ValueError(
                 f"the galaxies have no functions {unknown}; they have "
                 f"{list(group.function_names())}")
-        if fitter is not None:
-            fitter.check(params, likelihoods)
-        if bootstrap_options is not None and likelihoods.observations():
-            bootstrap_options.check(likelihoods, params)
-        # The grids of the planes behind lenses are laid out at the
-        # reference values of the parameters: e.g. the start of a fit
-        self._group_plan = group.plan(
-            driver, placement,
-            params.reference() if group.lenses() else None)
         self._params = params
-        self._likelihoods = likelihoods
-        self._objective = None
         self._fitter = fitter
+        self._workers = workers
         self._mock_options = mock_options
         self._bootstrap_options = bootstrap_options
+        self._check(likelihoods)
+        # The grids of the planes behind lenses are laid out at the
+        # reference values of the parameters: e.g. the start of a fit
+        self._set_up(
+            group.plan(
+                driver, placement,
+                params.reference() if group.lenses() else None),
+            likelihoods)
+
+    def _check(self, likelihoods: Likelihoods) -> None:
+        """
+        Raise ValueError if its parameters are not those of the group of
+        the likelihoods and of the likelihoods, or its fitter or its
+        options of a bootstrap do not suit the likelihoods or their
+        data.
+        """
+        params = self._params
+        pdescs = likelihoods.group().pdescs() | likelihoods.pdescs()
+        if missing := [n for n in pdescs if n not in params.pdescs()]:
+            raise ValueError(
+                f"the parameters are not those of the group and its "
+                f"likelihoods: they lack {missing}")
+        if self._fitter is not None:
+            self._fitter.check(params, likelihoods)
+        options = self._bootstrap_options
+        if options is not None and likelihoods.observations():
+            options.check(likelihoods, params)
+
+    def _set_up(
+            self, group_plan: GroupPlan, likelihoods: Likelihoods
+    ) -> None:
+        """
+        Set up its objective, of the likelihoods on the plan of their
+        group, if an observation has data, and its workers.
+        """
+        self._group_plan = group_plan
+        self._likelihoods = likelihoods
+        self._objective = None
         self._pool = None
         try:
             if likelihoods.observations():
                 _log.info("setting up objective...")
                 self._objective = Objective(
-                    self._group_plan, likelihoods, params.solves())
-            if workers is not None and self._objective is not None:
-                self._pool = workers.start(self._objective)
+                    group_plan, likelihoods, self._params.solves())
+            if self._workers is not None and self._objective is not None:
+                self._pool = self._workers.start(self._objective)
         # Of any kind, e.g. an interrupt: no one can close a setup that
         # was not made, and the plan holds the memory of devices
         except BaseException:
             self.close()
             raise
+
+    def with_datasets(self, datasets: Sequence[Dataset | None]) -> Self:
+        """
+        Return the setup with other data (e.g. of another galaxy, or
+        mock data, see mock): its observations made for them
+        (see ObservationGroup.for_datasets), and the rest as it is: the
+        galaxies (with their distances), the parameters, the
+        likelihoods, the fitter, the drivers, the workers and the
+        options of mock data and of a bootstrap.
+
+        It shares what it can with this one (see GroupPlan.for_datasets
+        and Objective.share): threads that evaluate both at the same
+        time wait for each other. Each is closed on its own (see close),
+        in any order.
+
+        Parameters
+        ----------
+        datasets : Sequence
+            The data of each observation, in their order, None for one
+            without.
+
+        Returns
+        -------
+        Setup
+            The setup.
+
+        Raises
+        ------
+        InputError
+            If a dataset is not of the kind of its observation.
+        ValueError
+            If there is not one dataset (or None) for each observation,
+            the data change the parameters of their observation (e.g.
+            the size of a flux scale per spectrum), or do not suit it,
+            its likelihood, the fitter or the bootstrap.
+
+        Examples
+        --------
+        The same fit of many galaxies, one after the other:
+
+        >>> with gbkfit.load('config.yaml') as setup:
+        ...     for name, dataset in datasets.items():
+        ...         with setup.with_datasets([dataset]) as other:
+        ...             results[name] = other.fit()
+        """
+        group_plan = self._group_plan.for_datasets({
+            i: dataset for i, dataset in enumerate(datasets)
+            if dataset is not None})
+        likelihoods = self._likelihoods.with_datasets(
+            group_plan.group(), datasets)
+        setup = copy.copy(self)
+        setup._check(likelihoods)
+        setup._set_up(group_plan, likelihoods)
+        if setup._objective is not None and self._objective is not None:
+            setup._objective.share(self._objective)
+        return setup
 
     def group(self) -> ObservationGroup:
         """Return the group: the galaxies and their observations."""

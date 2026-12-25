@@ -10,7 +10,7 @@ from collections.abc import Collection, Mapping, Sequence
 
 import numpy as np
 
-from gbkfit.dataset import Dataset
+from gbkfit.dataset import Dataset, NoiseCorrelation
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.observation import LinearPieces, ModelData, Observation
 from gbkfit.params import ParamValues
@@ -647,11 +647,11 @@ class ComparisonGauss(Comparison):
         if not isinstance(other, ComparisonGauss):
             return
         for key, whitener in other._whiteners.items():
-            item, old = self._dataset[key], other._dataset[key]
-            if (item.spatial_correlation() is old.spatial_correlation()
-                    and item.spectral_correlation()
-                    is old.spectral_correlation()
-                    and np.array_equal(item.mask(), old.mask())):
+            if (np.array_equal(
+                    self._dataset[key].mask(), other._dataset[key].mask())
+                    and _same_correlation(
+                        self._dataset.noise_correlation(key),
+                        other._dataset.noise_correlation(key))):
                 self._shared[key] = (whitener, other._nindependent[key])
 
     def _prepare(
@@ -1044,6 +1044,20 @@ def comparison_of(
                 observation, dataset, likelihood, driver)
     raise ValueError(
         f"no comparison is of the likelihood {likelihood.type()!r}")
+
+
+def _same_correlation(
+        a: NoiseCorrelation | None, b: NoiseCorrelation | None
+) -> bool:
+    """
+    Check whether the noise of two data items is correlated alike, on
+    the separations of their pixels and channels.
+    """
+    if a is None or b is None:
+        return a is b
+    # Along the axes without a correlation, both are None
+    return (np.array_equal(a.spatial, b.spatial)
+            and np.array_equal(a.spectral, b.spectral))
 
 
 def _read_only(array: np.ndarray | None) -> np.ndarray | None:

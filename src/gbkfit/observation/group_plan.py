@@ -311,7 +311,8 @@ class GroupPlan:
         evaluated at the same time (e.g. in two threads), they wait for
         each other (plans on other drivers do not,
         see ObservationGroup.plan). They share their last evaluations
-        too (see model_d).
+        too (see model_d). With data that move the frame of an
+        observation on the sky, it shares nothing.
 
         Parameters
         ----------
@@ -332,6 +333,12 @@ class GroupPlan:
         """
         group = self._group.for_datasets(datasets)
         olds, news = self._group.observations(), group.observations()
+        if any(group.seen_by(i) is not self._group.seen_by(i)
+               for i in range(len(news))):
+            # The stages and the plans take where the frames are
+            return type(self)(
+                group, self._galaxy_drivers, self._observation_drivers,
+                self._reference)
         copied = copy.copy(self)
         copied._group = group
         plans = []

@@ -149,6 +149,78 @@ def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):
             tuple(expected), rel=1e-12)
 
 
+def test_a_setup_with_other_data_is_that_of_their_configuration(tmp_path):
+    # Data of another size, of other pixels, elsewhere on the sky: the
+    # setup is that of the configuration with them, with the fitter,
+    # the workers and the options of a bootstrap; the first keeps its
+    # own data
+    from gbkfit.dataset import dataset_parser
+    other = noisy_image(tmp_path / 'other.fits', seed=2, size=(12, 10)) \
+        | dict(step=0.8, rpix=[5.5, 4.5], rval=[150, 2])
+    config = dict(
+        version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+        observations=[imaged()],
+        datasets=[noisy_image(tmp_path / 'image.fits')], params=PARAMS,
+        fitter=dict(type='scipy.least_squares'),
+        workers=dict(type='threads', drivers=[HOST, HOST]),
+        bootstrap=dict(nsamples=3, scheme=dict(image=dict(type='gauss'))))
+    dataset = dataset_parser.load(
+        other | dict(data=str(tmp_path / other['data'])))
+    with gbkfit.load(config) as loaded, \
+            gbkfit.load(config | dict(datasets=[other])) as expected:
+        before = loaded.evaluate().objective.merits.chi2
+        with loaded.with_datasets([dataset]) as changed:
+            assert changed.group().sky_origin() == (150, 2)
+            assert changed.evaluate().objective.merits.chi2 \
+                == pytest.approx(
+                    expected.evaluate().objective.merits.chi2, rel=1e-9)
+            assert changed.pool() is not loaded.pool()
+            best = changed.fit().best()
+            assert best.free == pytest.approx(
+                expected.fit().best().free, rel=1e-4)
+            assert len(changed.bootstrap(best.elements).samples) == 3
+        assert loaded.evaluate().objective.merits.chi2 == pytest.approx(
+            before, rel=1e-9)
+
+
+def test_a_setup_takes_data_and_none_by_observation(tmp_path):
+    # In the order of the observations, as the section 'datasets': from
+    # none, as a setup of a prediction has it, to one, and back
+    from gbkfit.dataset import dataset_parser
+    dataset = dataset_parser.load(noisy_image(
+        tmp_path / 'image.fits') | dict(data=str(tmp_path / 'image.fits')))
+    with gbkfit.load(dict(
+            version=VERSION, galaxies=[GALAXY],
+            observations=[observation(name='a'), observation(name='b')],
+            params=PARAMS)) as loaded:
+        assert loaded.objective() is None
+        fitted = loaded.with_datasets([None, dataset])
+        assert fitted.objective().observations() == (1,)
+        assert fitted.with_datasets([None, None]).objective() is None
+        # Data of the same pixels: the models are planned once
+        assert fitted.group_plan()._plans == loaded.group_plan()._plans
+        for datasets in ([dataset], [dataset] * 3):
+            with pytest.raises(ValueError, match="2 observations"):
+                loaded.with_datasets(datasets)
+
+
+def test_other_data_are_checked_against_the_bootstrap(tmp_path):
+    # As those of a new setup: a bootstrap that draws independent noise
+    # takes no data of correlated noise
+    from gbkfit.dataset import Data, DatasetPixelBrightness
+    from gbkfit.instrument import PSFGauss
+    correlated = DatasetPixelBrightness(Data(
+        np.zeros((8, 8)), error=np.full((8, 8), 0.1),
+        spatial_correlation=PSFGauss(1)))
+    with gbkfit.load(dict(
+            version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+            observations=[imaged()],
+            datasets=[noisy_image(tmp_path / 'image.fits')], params=PARAMS,
+            bootstrap=dict(nsamples=3, scheme=dict(type='gauss')))) as loaded:
+        with pytest.raises(ValueError, match="is correlated"):
+            loaded.with_datasets([correlated])
+
+
 def test_a_setup_takes_the_parameters_of_its_group():
     from gbkfit.model import galaxy_parser
     from gbkfit.observation import ObservationGroup, observation_parser
@@ -164,13 +236,13 @@ def test_a_setup_takes_the_parameters_of_its_group():
         gbkfit.Setup(group, params)
 
 
-def noisy_image(path, seed=1):
+def noisy_image(path, seed=1, size=(8, 8)):
     """
-    Write an image of 8 x 8 values of noise of errors 0.1, and return
-    its dataset.
+    Write an image of values of noise of errors 0.1, of a size (x, y),
+    and return its dataset.
     """
     rng = np.random.default_rng(seed)
-    fits.writeto(path, rng.normal(0, 0.1, (8, 8)))
+    fits.writeto(path, rng.normal(0, 0.1, size[::-1]))
     return dict(type='pixel_brightness', data=path.name, error=0.1)
 
 

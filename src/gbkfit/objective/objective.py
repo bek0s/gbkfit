@@ -345,9 +345,23 @@ class Objective:
             new.get(i, dataset)
             for i, dataset in enumerate(self._likelihoods.datasets())])
         objective = Objective(plan, likelihoods, self._solves)
-        for i, c in objective._comparisons.items():
-            c.share(self._comparisons[i])
+        objective.share(self)
         return objective
+
+    def share(self, other: Objective) -> None:
+        """
+        Take what its comparisons can share with those of an objective
+        of the same observations and likelihoods with other data, before
+        its first evaluation (see Comparison.share).
+
+        Parameters
+        ----------
+        other : Objective
+            The other objective.
+        """
+        for i, comparison in self._comparisons.items():
+            if i in other._comparisons:
+                comparison.share(other._comparisons[i])
 
     def close(self) -> None:
         """

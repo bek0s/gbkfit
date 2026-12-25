@@ -516,16 +516,49 @@ def test_a_copy_of_data_of_another_grid_does_not_share_its_plan():
     assert not observation.same_plan(observation.for_data(other), seen)
 
 
-def test_a_group_takes_no_data_that_change_its_frames():
-    # A copy of a group shares its parameters and frames: data that
-    # move the origin of the grid of an observation need a group of
-    # their own
+@pytest.mark.parametrize('moved', [(0,), (1,), (0, 1)])
+def test_data_from_elsewhere_on_the_sky_move_the_frames_of_a_group(moved):
+    # As in a new group of the observations made for them: the centres
+    # are from the origin of the first observation, and the others see
+    # the galaxies moved by where it is in their frames
     from gbkfit.dataset import DatasetPixelBrightness
-    group, _ = image_group('image')
-    moved = DatasetPixelBrightness(Data(np.ones((8, 8))), rval=(10, 20))
-    with pytest.raises(ValueError, match="change its parameters or its "
-                                         "frame"):
-        group.for_datasets({0: moved})
+    group, _ = image_group('a', 'b', data=(False, False))
+    params = dict.fromkeys(group.pdescs(), 0.0)
+    datasets = {
+        i: DatasetPixelBrightness(
+            Data(np.ones((6, 8))), rval=(0.001 * (i + 1), 0.002))
+        for i in moved}
+    copied = group.for_datasets(datasets)
+    new = ObservationGroup(group.galaxies(), copied.observations())
+    assert copied.sky_origin() == new.sky_origin()
+    for i in range(2):
+        assert copied.frame_shifts(i, params) == new.frame_shifts(i, params)
+    assert copied.frame_shifts(1, params) != group.frame_shifts(1, params)
+    # The plan is one of the new frames
+    plan = group.plan().for_datasets(datasets)
+    assert plan.group().sky_origin() == new.sky_origin()
+
+
+def test_a_group_takes_no_data_that_change_its_parameters():
+    # Data of more spectra have a flux scale of more elements
+    from gbkfit.dataset import DatasetSlitSpectra
+    from gbkfit.model import galaxy_parser
+    from gbkfit.observation import ObservationSlitSpectra
+
+    def spectra(nrows):
+        return DatasetSlitSpectra(
+            Data(np.ones((10, nrows))),
+            spectral=SpectralAxis(convention='relativistic', step=20))
+    galaxy = galaxy_parser.load(dict(components=[dict(
+        type='line_thin_disk', rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'),
+        vptraits=dict(type='uniform', direction='tan'),
+        dptraits=dict(type='uniform'))]))
+    group = ObservationGroup(galaxy, ObservationSlitSpectra.from_data(
+        spectra(4), slit_width=1, flux_scale='per_spectrum', name='slit'))
+    assert group.for_datasets({0: spectra(4)}).pdescs() == group.pdescs()
+    with pytest.raises(ValueError, match="slit change its parameters"):
+        group.for_datasets({0: spectra(6)})
 
 
 def test_oversampling_has_a_value_for_each_axis_of_each_kind():

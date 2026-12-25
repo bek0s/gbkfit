@@ -501,7 +501,6 @@ def test_fits_of_mocks_have_the_parameters_of_their_likelihoods():
     # A fitted noise of an observation without data, in a setup of mock
     # data: its parameter is the setup's, and that of the fit of a mock
     import gbkfit
-    from gbkfit import Setup
     image = dict(type='pixel_brightness') | RECORDED['pixel_brightness']
     config = mock_setup_config(image, dict(
         type='gauss',
@@ -510,10 +509,8 @@ def test_fits_of_mocks_have_the_parameters_of_their_likelihoods():
         img_noise_scale_brightness=dict(value=1, min=0.5, max=2))
     with gbkfit.load(config) as setup:
         assert 'img_noise_scale_brightness' in setup.params().pdescs()
-        [[mock]] = setup.mock(setup.evaluate().values)
-        group = setup.group().for_datasets({0: mock})
-        with Setup(group, setup.params(),
-                   setup.likelihoods().with_datasets(group, [mock])) as fit:
+        [mock] = setup.mock(setup.evaluate().values)
+        with setup.with_datasets(mock) as fit:
             evaluation = fit.evaluate()
     assert np.isfinite(evaluation.objective.merits.chi2)
 

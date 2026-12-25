@@ -213,12 +213,34 @@ class ObservationGroup:
             self._multiplane = MultiPlane(
                 self._plane_layout(), self._lenses, self._cosmology)
             self._lensing = self._check_masses()
-        # The origin of the frame of the parameters of the galaxies
+        self._place(
+            observations, _labels(observation_names, 'observation'),
+            self._seen_by_each(seen, len(observations)))
+        self._warn_unused_masses()
+        self._warn_idle_lenses()
+        self._check_observations()
+
+    def _place(
+            self,
+            observations: Sequence[Observation],
+            labels: Sequence[str],
+            chosen: Sequence[
+                tuple[tuple[int, ...], tuple[tuple[int, ...] | None, ...]]]
+    ) -> None:
+        """
+        Place its observations on the sky, of the given labels and of
+        what each sees (see _seen): the origin of the frame of the
+        parameters of the galaxies, and its members (see _Member).
+
+        Raises
+        ------
+        ValueError
+            If every observation of a galaxy has offsets of position or
+            of velocity (see check_offsets).
+        """
         frames = [observation.sky_frame() for observation in observations]
         first = first_on_sky(frames)
         self._sky_origin = None if first is None else frames[first].origin
-        chosen = self._seen_by_each(seen, len(observations))
-        labels = _labels(observation_names, 'observation')
         self._members = tuple(
             _Member(
                 observation, label, indices, self._galaxies_seen(
@@ -230,9 +252,6 @@ class ObservationGroup:
         seen_galaxies = [indices for indices, _ in chosen]
         check_offsets(self._galaxies, frames, seen_galaxies)
         warn_frames(self._galaxies, frames, seen_galaxies)
-        self._warn_unused_masses()
-        self._warn_idle_lenses()
-        self._check_observations()
 
     def _galaxy_pdescs(
             self
@@ -696,13 +715,13 @@ class ObservationGroup:
     def for_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
         """
         Return a copy of the group with some of its observations made
-        for other data (e.g. those of a bootstrap, or mock data;
-        see Observation.for_data); the others are as they are. Its
-        parameters and the frames of its observations are those of this
-        one: the data must not change them (data of another sampling
-        can, e.g. the size of a flux scale per spectrum, or the origin
-        of the frame of an observation on the sky; a group of the
-        observations made for them is then a new one).
+        for other data (e.g. those of a bootstrap, mock data, or data of
+        another galaxy; see Observation.for_data); the others are as
+        they are. Data from elsewhere on the sky move the frames of
+        their observations, and the centres of the galaxies with that of
+        the first (see the class). The parameters are those of this
+        group, which the data must not change (data of another sampling
+        can, e.g. the size of a flux scale per spectrum).
 
         Parameters
         ----------
@@ -718,29 +737,36 @@ class ObservationGroup:
         ------
         ValueError
             If an index is not that of an observation, a dataset does
-            not suit its observation, the data change the parameters or
-            the frame of their observation, or an observation made for
-            its new data cannot see its galaxies
-            (see Observation.check).
+            not suit its observation, the data change the parameters of
+            their observation, or an observation made for its new data
+            cannot see its galaxies (see Observation.check).
         """
         if unknown := sorted(set(datasets) - set(range(len(self._members)))):
             raise ValueError(
                 f"there are {len(self._members)} observations; there are no "
                 f"observations {unknown}")
         members = list(self._members)
+        moved = False
         for i, dataset in datasets.items():
             old = members[i].observation
             new = old.for_data(dataset)
-            if dump_pdescs(new.pdescs()) != dump_pdescs(
-                    old.pdescs()) or new.sky_frame() != old.sky_frame():
+            if dump_pdescs(new.pdescs()) != dump_pdescs(old.pdescs()):
                 raise ValueError(
                     f"the data of observation {members[i].label} change its "
-                    f"parameters or its frame (e.g. the size of a flux scale "
-                    f"per spectrum, or the origin of its grid on the sky): "
-                    f"make a group of the observations made for them")
+                    f"parameters (e.g. the size of a flux scale per "
+                    f"spectrum): make a group of the observations made for "
+                    f"them")
+            moved = moved or new.sky_frame() != old.sky_frame()
             members[i] = members[i]._replace(observation=new)
         group = copy.copy(self)
-        group._members = tuple(members)
+        if moved:
+            group._place(
+                [member.observation for member in members],
+                [member.label for member in members],
+                [(member.seen, member.galaxies.components)
+                 for member in members])
+        else:
+            group._members = tuple(members)
         # What an observation can see may depend on the data it is made
         # for: e.g. the radii of a profile are those of its data, and
         # radii in angles need a galaxy with a distance

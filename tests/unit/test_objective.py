@@ -973,6 +973,22 @@ def test_copies_with_other_data_share_the_whitening_of_their_masks(driver):
                     is whitener._spatial) == shared
 
 
+def test_copies_with_data_of_other_pixels_have_their_own_whitening(driver):
+    # The same beam spans half as many pixels of twice the size
+    from gbkfit.dataset import DatasetPixelBrightness
+    from gbkfit.instrument import PSFGauss
+    data = correlated_data(np.random.default_rng(11), PSFGauss(2))
+    objective, params = make_objective(driver, data)
+    objective.prepare()
+    other = DatasetPixelBrightness(data, step=2)
+    with objective.with_datasets([other]) as copy:
+        assert not copy._comparisons[0]._shared
+        shared = objective._comparisons[0]._whiteners['brightness']
+        copy.prepare()
+        own = copy._comparisons[0]._whiteners['brightness']
+        assert not np.array_equal(own._spatial, shared._spatial)
+
+
 def test_copies_with_other_data_release_the_whitening_they_share(driver):
     # A copy kept the whitening of the original, and its memory, past
     # its own close
