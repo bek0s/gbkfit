@@ -249,20 +249,28 @@ class DataUnit(NamedTuple):
 class LineFrame(NamedTuple):
     """
     Where a line is on the spectral axis of an observation
-    (see line_factor): its frequency there (in vacuum), how many Hz of
-    it and how many metres of the wavelengths of the axis (in their
-    medium; in vacuum for an axis of frequencies) one km/s of the axis
-    spans (hz_per_kms, m_per_kms), how many km/s of the axis one km/s of
-    the velocity of its component spans there (scale;
-    see LinePlacement), and the frequency at which the galaxy emits it,
-    in its rest frame (emitted; emitted / frequency is 1 + z, the
-    redshift of the line).
+    (see line_factor): its frequency there (in vacuum) and its
+    wavelength (in the medium of the axis; in vacuum for an axis of
+    frequencies), how many km/s of the axis one km/s of the velocity of
+    its component spans there (scale; see LinePlacement), and the
+    frequency at which the galaxy emits it, in its rest frame (emitted;
+    emitted / frequency is 1 + z, the redshift of the line).
     """
     frequency: u.Quantity
-    hz_per_kms: u.Quantity
-    m_per_kms: u.Quantity
+    wavelength: u.Quantity
     scale: float
     emitted: u.Quantity
+
+    def hz_per_kms(self) -> u.Quantity:
+        """Return how many Hz one km/s of the axis spans at the line."""
+        return self.frequency / (self.scale * C_KMS * u.km / u.s)
+
+    def m_per_kms(self) -> u.Quantity:
+        """
+        Return how many metres of the wavelength one km/s of the axis
+        spans at the line.
+        """
+        return self.wavelength / (self.scale * C_KMS * u.km / u.s)
 
 
 def line_factor(
@@ -323,7 +331,7 @@ def line_factor(
         light = _axis_integral(1 * source, frame)
         if integrated and _is_energy(target):
             return _per_element(
-                (light * frame.hz_per_kms).to(u.W / u.m ** 2 / u.sr), target,
+                (light * frame.hz_per_kms()).to(u.W / u.m ** 2 / u.sr), target,
                 beam, pixel)
         channel = target / (u.km / u.s) if integrated else target
         return _channel(light / (u.km / u.s), channel, frame, beam, pixel)
@@ -392,12 +400,11 @@ class LineFactors:
     which places it on the axis.
 
     Each factor is a power of that frequency (brightness temperature ~
-    nu^-2; the dimming by the redshift ~ nu^3; the frequency or
-    wavelength that a km/s of the axis spans ~ nu^0 or nu^2; the km/s of
-    the axis that a km/s of the component spans ~ nu or 1/nu,
-    see LinePlacement), which two frequencies give exactly; with a beam
-    for each channel, the factor is also that of the beam at the line,
-    interpolated between the channels.
+    nu^-2; the dimming by the redshift ~ nu^3; light per wavelength ~
+    nu^2) times one of the km/s of the axis that a km/s of the component
+    spans at the line (see LinePlacement), each of which two values give
+    exactly; with a beam for each channel, the factor is also that of
+    the beam at the line, interpolated between the channels.
 
     Raises
     ------
@@ -426,23 +433,17 @@ class LineFactors:
                 f"rest wavelength or frequency")
         self._convention = VelocityConvention.of(coords.spectral)
         self._placement = LinePlacement(redshifts, spectral)
-        # The velocity of each line on the axis at the systemic
-        # velocity 0
-        self._offsets = self._convention.velocity(redshifts)
         self._emitted = np.array(frequencies, dtype=float)
         self._beam = _BeamCurve(target, self._convention)
-        # The factor of each line at its frequency at the systemic
-        # velocity 0 (with a beam of 1 arcsec^2), and its power of the
-        # frequency
-        factors = []
-        powers = []
-        for offset, emitted in zip(self._offsets, self._emitted):
-            factor, power = self._line(source, target, offset, emitted)
-            factors.append(factor)
-            powers.append(power)
-        self._factors = np.array(factors)
-        self._powers = np.array(powers)
-        self._frequencies = self._frequency(0.0)
+        # Each line at the systemic velocity 0: its velocity on the
+        # axis, its factor (with a beam of 1 arcsec^2), the powers of
+        # its frequency and of its scale in that factor, and these two
+        offsets = self._convention.velocity(redshifts)
+        self._factors, self._powers, self._scale_powers = np.transpose([
+            self._line(source, target, offset, emitted)
+            for offset, emitted in zip(offsets, self._emitted)])
+        self._frequencies = self._convention.frequency(offsets)
+        self._scales = self._convention.stretch(offsets)
 
     def _line(
             self,
@@ -450,28 +451,25 @@ class LineFactors:
             target: DataUnit,
             offset: float,
             emitted: float
-    ) -> tuple[float, float]:
+    ) -> tuple[float, float, float]:
         """
         Return the factor of a line of the given offset, emitted at the
-        given frequency (Hz), at its frequency at the velocity 0, and
-        its power of the frequency.
+        given frequency (Hz), at the velocity 0, and its powers of the
+        frequency and of the scale of its frame (see LineFrame).
         """
-        def factor(velocity: float) -> float:
+        def factor(frame: LineFrame) -> float:
             return line_factor(
-                source, target.unit,
-                _frame(self._convention, velocity, emitted * u.Hz),
+                source, target.unit, frame,
                 None if target.beam is None else 1.0, target.pixel,
                 target.integrated)
-        frequency = self._convention.frequency(offset)
-        first = factor(offset)
-        second = factor(self._convention.velocity_at(2 * frequency))
-        return first, float(np.log2(second / first))
-
-    def _frequency(self, vsys: float) -> np.ndarray:
-        """
-        Return the frequency (Hz) of each line at a systemic velocity.
-        """
-        return self._convention.frequency(self._placement.centres(vsys))
+        frame = _frame(self._convention, offset, emitted * u.Hz)
+        value = factor(frame)
+        twice_the_frequency = factor(frame._replace(
+            frequency=2 * frame.frequency, wavelength=frame.wavelength / 2))
+        twice_the_scale = factor(frame._replace(scale=2 * frame.scale))
+        return (
+            value, float(np.log2(twice_the_frequency / value)),
+            float(np.log2(twice_the_scale / value)))
 
     def redshifts(self, vsys: float) -> np.ndarray:
         """
@@ -479,16 +477,21 @@ class LineFactors:
         emits it over that on the axis), with the component at the given
         systemic velocity (km/s).
         """
-        return self._emitted / self._frequency(vsys)
+        return self._emitted / self._convention.frequency(
+            self._placement.centres(vsys))
 
     def __call__(self, vsys: float) -> np.ndarray:
         """
         Return the factor of each line, with the component at the given
         systemic velocity (km/s).
         """
-        factors = self._factors * self._beam(self._placement.centres(vsys))
-        return factors * (self._frequency(vsys) / self._frequencies) \
-            ** self._powers
+        centres = self._placement.centres(vsys)
+        frequencies = self._convention.frequency(centres)
+        scales = self._convention.stretch(centres)
+        return (
+            self._factors * self._beam(centres)
+            * (frequencies / self._frequencies) ** self._powers
+            * (scales / self._scales) ** self._scale_powers)
 
 
 class OpacityScales:
@@ -664,12 +667,9 @@ def _frame(
     is on a spectral axis of the given convention at a velocity of the
     axis (see LineFrame; its scale as in LinePlacement).
     """
-    frequency = convention.frequency(velocity)
-    slope = convention.log_slope(velocity)
-    kms = u.km / u.s
     return LineFrame(
-        frequency * u.Hz, frequency * slope * u.Hz / kms,
-        convention.wavelength(velocity) * slope * u.m / kms,
+        convention.frequency(velocity) * u.Hz,
+        convention.wavelength(velocity) * u.m,
         convention.stretch(velocity), emitted)
 
 
@@ -757,7 +757,7 @@ def _channel(
             target, u.brightness_temperature(frame.frequency))
     spatial = gbkfit.units.spatial_unit(target)
     if (target * spatial).is_equivalent(u.W / u.m ** 3):
-        intensity = (intensity * frame.hz_per_kms / frame.m_per_kms).to(
+        intensity = (intensity * frame.hz_per_kms() / frame.m_per_kms()).to(
             u.W / u.m ** 3 / u.sr)
     return _element(intensity, spatial, beam, pixel).to_value(
         target * spatial)

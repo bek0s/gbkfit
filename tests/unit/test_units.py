@@ -455,6 +455,30 @@ def test_the_temperature_of_a_line_at_its_frequency():
         assert jansky(vsys) == pytest.approx(expected.to_value(u.Jy), rel=1e-9)
 
 
+@pytest.mark.parametrize('vsys', [0, 3000, 50000])
+def test_the_temperature_and_energy_of_a_line_on_relativistic_axes(vsys):
+    # A km/s of the galaxy spans 1 - (vsys / c)^2 km/s of an axis of
+    # relativistic velocities, which is no power of the frequency of the
+    # line: K are dimmed by (1 + z)^-1, and energy by (1 + z)^-4, over
+    # the Angstrom of a km/s of the axis (the wavelength of the line,
+    # 1 + z times that at rest, over c and the span). The integral of
+    # the energy over the axis has no span
+    span = 1 - (vsys / C) ** 2
+    options = dict(convention='relativistic')
+    assert factors('K km/s', 'K', **options)(vsys) == pytest.approx(
+        span / doppler(vsys), rel=1e-12)
+    halpha = factors(
+        '1e-17 erg/s/cm2/arcsec2', '1e-20 erg/s/cm2/Angstrom', HALPHA,
+        **options)
+    assert halpha(vsys) == pytest.approx(
+        1e-17 * PIXEL / 1e-20 * C / 6564.61 * span / doppler(vsys) ** 5,
+        rel=1e-12)
+    flux = factors(
+        '1e-17 erg/s/cm2/arcsec2', '1e-17 erg/s/cm2/arcsec2', HALPHA,
+        integrated=True, **options)
+    assert flux(vsys) == pytest.approx(doppler(vsys) ** -4, rel=1e-12)
+
+
 def test_lines_at_a_redshift_by_the_textbook():
     # At z = 1.5, CO 2-1 of 1 K km/s (I_CO, as the galaxy emits it) on
     # an axis of radio velocities at its observed frequency: L' = I_CO
