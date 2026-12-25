@@ -1,0 +1,9 @@
+// The kernels of @FAMILY@.cuh for these template arguments, in a file of
+// their own (written by CMake, see add_instance in CMakeLists.txt)
+#include "cuda/@FAMILY@.cuh"
+
+namespace gbkfit::cuda {
+
+INSTANTIATE(@ARGUMENTS@)
+
+} // namespace gbkfit::cuda

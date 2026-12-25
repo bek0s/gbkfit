@@ -120,7 +120,7 @@ def disk_to_sky(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return where points of a disk are on the sky, as the kernels place
-    them (transform_cpos_posa_incl_inverse in gmodels.hpp). The
+    them (transform_cpos_posa_incl_inverse in core/sky.hpp). The
     arguments broadcast together.
 
     Parameters
@@ -158,7 +158,7 @@ def plane_frame(posa: npt.ArrayLike, incl: npt.ArrayLike) -> np.ndarray:
     """
     Return the turns of the sky to the planes of disks of position
     angles and inclinations, as the kernels turn it (transform_posa and
-    transform_incl in gmodels.hpp). The arguments broadcast together.
+    transform_incl in core/sky.hpp). The arguments broadcast together.
 
     Parameters
     ----------

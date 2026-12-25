@@ -3,13 +3,7 @@ cmake_minimum_required(VERSION 3.26...4.4)
 
 project(gbkfit LANGUAGES CXX)
 
-option(GBKFIT_HOST "Build the host (CPU/OpenMP) native module" ON)
 option(GBKFIT_CUDA "Build the CUDA native module" OFF)
-
-if(NOT GBKFIT_HOST AND NOT GBKFIT_CUDA)
-  message(FATAL_ERROR
-    "No native module selected; enable GBKFIT_HOST and/or GBKFIT_CUDA")
-endif()
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -32,10 +26,7 @@ execute_process(
 find_package(nanobind CONFIG REQUIRED)
 
 add_subdirectory(src/native/core)
-
-if(GBKFIT_HOST)
-  add_subdirectory(src/native/host)
-endif()
+add_subdirectory(src/native/host)
 
 if(GBKFIT_CUDA)
   add_subdirectory(src/native/cuda)

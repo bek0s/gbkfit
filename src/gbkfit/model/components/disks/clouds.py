@@ -429,7 +429,7 @@ class CloudDiskPlan(_nodal.DiskPlan):
         self._s_cloud_flux = driver.mem_alloc_s(npools, dtype)
         self._s_last_cloud_flux = driver.mem_alloc_s(npools, dtype)
         # The clouds add up in fixed point, so that an evaluation gives
-        # the same bits every time (see gbkfit/utilities/fixedsums.hpp):
+        # the same bits every time (see core/fixed_sums.hpp):
         # the words of the sums of each output, by its name and shape
         # (made at its first evaluation, and left at 0 by each), and
         # the flag of a term out of their range

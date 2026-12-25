@@ -84,7 +84,7 @@ class LogTable:
     and beyond the last, the power laws of the two first and the two
     last. A table of several functions (e.g. of the slices of a layer)
     has one row of values for each. The native kernels interpolate it as
-    here (see gbkfit/lensing/layers.hpp).
+    here (see core/lensing/layers.hpp).
 
     Attributes
     ----------
@@ -188,7 +188,7 @@ class HeightProfile:
     pdfs : np.ndarray
         The pdf of the height (1/kpc, even in the height) of each term
         at each knot, at _HEIGHT_TABLE heights evenly from 0 to its top
-        (cubic between them, see gbkfit/lensing/layers.hpp): of shape
+        (cubic between them, see core/lensing/layers.hpp): of shape
         (terms, knots, _HEIGHT_TABLE).
     tops : np.ndarray
         The height (kpc) of each term above which its pdf is 0: where it

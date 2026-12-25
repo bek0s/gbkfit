@@ -28,8 +28,7 @@ class DriverHost(Driver):
 
     requires = {
         'gbkfit.driver.drivers.host._host':
-            "a build of gbkfit with its host module (CMake option "
-            "GBKFIT_HOST, on by default)"}
+            "a build of gbkfit (see the installation guide)"}
 
     @staticmethod
     def type() -> str:

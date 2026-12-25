@@ -11,14 +11,12 @@ nanobind_add_module(
   NB_STATIC
   NOMINSIZE
   LTO
-  src/bindings.cpp
+  module.cpp
 )
 
 target_include_directories(
   _host
   PRIVATE
-  include
-  ${PROJECT_SOURCE_DIR}/src/native/bindings/include
   ${PROJECT_SOURCE_DIR}/src/native/third_party/pocketfft
 )
 

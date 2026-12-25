@@ -15,7 +15,7 @@ from gbkfit.model.components.traits import shapes
 def kernel_consts_cases():
     """
     Each type of trait, options for it, and the constants the kernels
-    read from it (traits.hpp): the truncation and the node-wise switch
+    read from it (core/traits): the truncation and the node-wise switch
     of the density heights, the node-wise switch of the other heights,
     the largest displacement of the vertical distortions (and the order
     of a harmonic one), the number of blobs of mixtures, the order of
@@ -77,7 +77,7 @@ PARSERS = dict(
 
 # The families whose kernels take the shapes (polar) or the factors
 # (height) that they share in the default case of their switch
-# (see traits.hpp), by the suffix of the classes of those in shapes
+# (see core/traits), by the suffix of the classes of those in shapes
 SHARING = dict(rpt='Shape', vpt='Shape', dpt='Shape', zpt='Shape',
                vht='Factor', dht='Factor')
 
