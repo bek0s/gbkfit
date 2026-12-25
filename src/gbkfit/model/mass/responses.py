@@ -14,6 +14,7 @@ import astropy.units
 import numpy as np
 import scipy.integrate
 import scipy.interpolate
+from scipy.optimize import elementwise
 
 from gbkfit.config import TypedParser, TypedSerializable
 from gbkfit.constants import G
@@ -65,18 +66,23 @@ _TIME_UNIT = (1 * astropy.units.Unit('km Gyr / s')).to_value('kpc')
 _SIDM_RADII = np.geomspace(1e-4, 1e4, 801)
 
 # The isothermal core of SIDM: integrated by Runge-Kutta in ln r, of
-# these steps, from this fraction of r1 (uniform within); the density at
-# its centre searched from that of the halo at r1 to this many times it,
-# and its velocity dispersion over this range of that of the halo at r1
-# (Jiang et al. 2023), on a grid of these many values of each, then
-# refined by Newton iterations to the tolerance (in ln; at most this
-# many)
+# these steps, from this fraction of r1 (uniform within, which holds for
+# central densities up to START^-2 times that at r1); searched, in
+# coarser steps, over this many densities to that one, then refined by
+# Newton iterations to the tolerance (in ln; at most this many). A halo
+# whose mass within r1 is that of a uniform sphere, to this fraction
+# (the errors of the integration), has no other core
 _SIDM_STEP = 0.05
 _SIDM_START = 1e-4
-_SIDM_DENSITIES = (1e6, 48)
-_SIDM_DISPERSIONS = (0.5, 2.0, 24)
+_SIDM_SEARCH_STEP = 0.2
+_SIDM_DENSITIES = 128
 _SIDM_ITERATIONS = 50
 _SIDM_TOLERANCE = 1e-10
+_SIDM_UNIFORM = 1e-5
+
+_SIDM_COLLAPSED = (
+    "the SIDM core of the halo has collapsed: no isothermal core matches the "
+    "halo at r1; lower sigma_m or age, or the mass of the baryons")
 
 # The parameters of SIDM (see sidm_vcirc2)
 SIDM_PDESCS = dict(
@@ -314,18 +320,20 @@ def sidm_vcirc2(
     Phi of itself and of the baryons (Eq. 4-5), of rho0 and v0 such that
     its density and its mass match those of the halo before at r1 (the
     solution of the lower density: Elbert et al. 2018; Jiang et al.
-    2023, Sect. 2.3). Outside r1, it is the halo before. The baryons are
-    taken spherical, of their mass within spheres (as the contractions
-    take them; Jiang et al. 2023 take a Hernquist sphere). Without
-    scatterings within the age, the halo is that before. (Jiang et al.
-    2023 take v from a Dekel-Zhao profile fitted to the halo before, of
-    dark matter alone, for speed.)
+    2023, Sect. 2.3). Outside r1, it is the halo before. A halo of a
+    large sigma_m or age, or of massive and compact baryons, has no such
+    core: it has collapsed, which this model does not follow (Jiang et
+    al. 2023, Sect. 5.2). The baryons are taken spherical, of their mass
+    within spheres (as the contractions take them; Jiang et al. 2023
+    take a Hernquist sphere). Without scatterings within the age, the
+    halo is that before. (Jiang et al. 2023 take v from a Dekel-Zhao
+    profile fitted to the halo before, of dark matter alone, for speed.)
 
     Its parameters (SIDM_PDESCS): 'sigma_m', the cross-section per unit
     mass (cm^2/g), and 'age', the age of the halo (Gyr). The core is
     integrated by Runge-Kutta in ln r (steps of 0.05, from 1e-4 r1, to
     some 1e-6) and matched by Newton iterations (to 1e-10, from a grid
-    search of the lowest density that matches); some 0.1 s.
+    search of the lowest density that matches); some 0.05 s.
 
     Parameters
     ----------
@@ -346,8 +354,8 @@ def sidm_vcirc2(
     Raises
     ------
     ModelEvaluationError
-        If the halo scatters at every radius (to 1e4 kpc), or no core
-        matches it at r1.
+        If the halo scatters at every radius (to 1e4 kpc), or its core
+        has collapsed.
     """
     out = halo_vcirc2(R)
     core = sidm_core(halo_vcirc2, baryons_mass, params)
@@ -364,7 +372,8 @@ def sidm_core(
 ) -> SIDMCore | None:
     """
     Return the isothermal core of a halo of SIDM (see sidm_vcirc2 for
-    the arguments); None without scatterings within the age of the halo.
+    the arguments); None without scatterings within the age of the halo,
+    or if it is already uniform where it scatters.
 
     Parameters
     ----------
@@ -379,8 +388,8 @@ def sidm_core(
     Raises
     ------
     ModelEvaluationError
-        If the halo scatters at every radius (to 1e4 kpc), or no core
-        matches it at r1.
+        If the halo scatters at every radius (to 1e4 kpc), or its core
+        has collapsed.
     """
     rate = (4 / np.sqrt(np.pi) * params['sigma_m'] * _SIGMA_UNIT
             * params['age'] * _TIME_UNIT)
@@ -396,14 +405,14 @@ def _sidm_core(
     Return the isothermal core of SIDM of a halo (see sidm_vcirc2), of
     the squared circular velocity of the halo before, the mass of the
     baryons within spheres and rate = (4 / sqrt(pi)) sigma_m age
-    (kpc^3/Msun / (km/s)); None
-    without scatterings within the age.
+    (kpc^3/Msun / (km/s)); None without scatterings within the age, or
+    if the halo is already uniform where it scatters.
 
     Raises
     ------
     ModelEvaluationError
-        If the halo scatters at every radius of the grid, or no core
-        matches the halo at r1.
+        If the halo scatters at every radius of the grid, or its core
+        has collapsed.
     """
     radii = _SIDM_RADII
     lnr = np.log(radii)
@@ -432,9 +441,13 @@ def _sidm_core(
     r1 = float(np.exp(ln_r1))
     rho1 = float(np.exp(np.interp(ln_r1, lnr, np.log(density))))
     mass1 = float(mass(ln_r1))
-    v1 = float(np.interp(ln_r1, lnr, dispersion))
-    core = _IsothermalCore(r1, baryons_mass)
-    rho0, v0 = np.exp(_sidm_match(core, rho1, mass1, v1))
+    if mass1 < (1 + _SIDM_UNIFORM) * 4 * np.pi / 3 * rho1 * r1 ** 3:
+        return None
+    core = _IsothermalCore(r1, baryons_mass, _SIDM_STEP)
+    x, ln_v0 = _sidm_match(
+        core, _IsothermalCore(r1, baryons_mass, _SIDM_SEARCH_STEP),
+        rho1, mass1)
+    rho0, v0 = rho1 * np.exp(x), np.exp(ln_v0)
     return SIDMCore(
         r1, float(rho0), float(v0), core.mass_function(rho0, v0))
 
@@ -442,13 +455,14 @@ def _sidm_core(
 class _IsothermalCore:
     """
     The isothermal cores of SIDM to the radius r1 in the potential of
-    the baryons (of their mass within spheres): their density at r1 and
-    their mass within the radii, of their central density rho0 and
-    velocity dispersion v0 (arrays of several), by Runge-Kutta in ln r.
+    the baryons (of their mass within spheres): the depth of the
+    potential and their mass within the radii, of their central density
+    rho0 and velocity dispersion v0 (arrays of several), by Runge-Kutta
+    in ln r, in steps of about the given one.
     """
 
-    def __init__(self, r1: float, baryons_mass: _Mass):
-        nsteps = int(np.ceil(-np.log(_SIDM_START) / _SIDM_STEP))
+    def __init__(self, r1: float, baryons_mass: _Mass, step: float):
+        nsteps = int(np.ceil(-np.log(_SIDM_START) / step))
         # The radii of the steps and of their middles
         self.radii = r1 * np.exp(np.linspace(
             np.log(_SIDM_START), 0, 2 * nsteps + 1))
@@ -459,8 +473,9 @@ class _IsothermalCore:
             self, rho0: np.ndarray, v0: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the density at r1 and the masses within the radii of the
-        steps (one row each) of cores of rho0 and v0.
+        Return y = (Phi(r1) - Phi(0)) / v0^2, by which the density at r1
+        is rho0 exp(-y), and the masses within the radii of the steps
+        (one row each) of cores of rho0 and v0.
         """
         r, mb = self.radii, self.baryons
 
@@ -484,7 +499,7 @@ class _IsothermalCore:
             y = y + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0])
             m = m + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])
             masses.append(m)
-        return rho0 * np.exp(-y), np.array(masses)
+        return y, np.array(masses)
 
     def mass_function(
             self, rho0: float, v0: float
@@ -507,67 +522,82 @@ class _IsothermalCore:
 
 
 def _sidm_match(
-        core: _IsothermalCore, rho1: float, mass1: float, v1: float
+        core: _IsothermalCore,
+        search: _IsothermalCore,
+        rho1: float,
+        mass1: float
 ) -> tuple[float, float]:
     """
-    Return ln rho0 and ln v0 of the isothermal core whose density and
-    mass at r1 are those of the halo before (rho1, mass1; v1 its
-    velocity dispersion there), of the lowest rho0 that matches: on a
-    grid, for each rho0, the v0 of the density at r1 (which grows with
-    v0), and the first rho0 up from rho1 whose mass at r1 matches too;
-    then refined by Newton iterations.
+    Return x = ln(rho0 / rho1) and ln v0 of the isothermal core whose
+    density and mass at r1 are those of the halo before (rho1, mass1),
+    of the lowest rho0 that matches.
+
+    The density at r1 gives v0 for each x: v0^2 x is the depth of the
+    potential, Phi(r1) - Phi(0), that of the baryons plus that of the
+    core, which is between those of uniform spheres of rho1 and of rho0.
+    The mass at r1 then grows with x, from that of a uniform sphere of
+    rho1 (x = 0; below mass1, as the density of a halo falls with the
+    radius) to a peak. Either it reaches mass1 before the peak, or the
+    core has collapsed: the isothermal cores beyond are not those of
+    halos (Jiang et al. 2023, Sect. 5.2).
+
+    The core is found on a grid of x, of the coarser steps of search,
+    and refined by Newton iterations of core.
 
     Raises
     ------
     ModelEvaluationError
-        If no core matches.
+        If the core has collapsed.
     """
-    def misfits(ln_rho0: np.ndarray, ln_v0: np.ndarray) -> np.ndarray:
-        density, masses = core.integrate(np.exp(ln_rho0), np.exp(ln_v0))
-        return np.array([np.log(density / rho1),
-                         np.log(masses[-1] / mass1)])
+    r1 = core.radii[-1]
+    uniform_mass = 4 * np.pi / 3 * rho1 * r1 ** 3
+    uniform_depth = G * uniform_mass / (2 * r1)
+    baryons_depth = search.integrate(np.zeros(1), np.ones(1))[0][0]
 
-    ln_rho = np.log(rho1) + np.linspace(
-        0, np.log(_SIDM_DENSITIES[0]), _SIDM_DENSITIES[1])
-    ln_v = np.log(v1) + np.linspace(
-        *np.log(_SIDM_DISPERSIONS[:2]), _SIDM_DISPERSIONS[2])
-    grid_rho, grid_v = np.meshgrid(ln_rho, ln_v, indexing='ij')
-    density = misfits(grid_rho.ravel(), grid_v.ravel())[0].reshape(
-        grid_rho.shape)
-    matched = np.full(ln_rho.size, np.nan)
-    for j, row in enumerate(density):
-        up = np.flatnonzero((row[:-1] < 0) & (row[1:] >= 0))
-        if up.size:
-            k = up[0]
-            matched[j] = ln_v[k] + (ln_v[k + 1] - ln_v[k]) * (
-                -row[k] / (row[k + 1] - row[k]))
-    valid = np.flatnonzero(np.isfinite(matched))
-    mass = np.full(ln_rho.size, np.nan)
-    mass[valid] = misfits(ln_rho[valid], matched[valid])[1]
-    crossing = np.flatnonzero(
-        np.isfinite(mass[:-1]) & np.isfinite(mass[1:])
-        & (mass[:-1] < 0) & (mass[1:] >= 0))
-    if crossing.size == 0:
-        raise ModelEvaluationError(
-            "no isothermal SIDM core matches the density and the mass of "
-            "the halo at r1")
-    j = crossing[0]
-    t = mass[j] / (mass[j] - mass[j + 1])
-    x = np.array([ln_rho[j] + t * (ln_rho[j + 1] - ln_rho[j]),
-                  matched[j] + t * (matched[j + 1] - matched[j])])
+    def density_misfit(ln_depth: np.ndarray, x: np.ndarray) -> np.ndarray:
+        return x - search.integrate(
+            rho1 * np.exp(x), np.sqrt(np.exp(ln_depth) / x))[0]
+
+    x, spacing = np.linspace(
+        0, -2 * np.log(_SIDM_START), _SIDM_DENSITIES, retstep=True)
+    # The bounds of the depth (one value at x = 0, where v0 is
+    # infinite), with a margin for the errors of the integration
+    low = np.log(baryons_depth + uniform_depth)
+    high = np.log(baryons_depth + uniform_depth * np.exp(x[1:]))
+    ln_depth = np.append(low, elementwise.find_root(
+        density_misfit, (low - 0.01, high + 0.01), args=(x[1:],),
+        tolerances=dict(xatol=1e-8)).x)
+    v0 = np.append(np.inf, np.sqrt(np.exp(ln_depth[1:]) / x[1:]))
+    mass = search.integrate(rho1 * np.exp(x), v0)[1][-1]
+    # Relative to the uniform sphere, whose mass is known: the errors of
+    # the coarse steps cancel
+    misfit = np.log(mass / mass[0] * uniform_mass / mass1)
+    # The first interval where the mass reaches mass1, or falls
+    ends = np.flatnonzero((misfit[1:] >= 0) | (np.diff(misfit) < 0))
+    if ends.size == 0 or misfit[ends[0] + 1] < 0:
+        raise ModelEvaluationError(_SIDM_COLLAPSED)
+    j = ends[0]
+    t = misfit[j] / (misfit[j] - misfit[j + 1])
+    x0 = x[j] + t * spacing
+    depth0 = ln_depth[j] + t * (ln_depth[j + 1] - ln_depth[j])
+    point = np.array([x0, (depth0 - np.log(x0)) / 2])
     # Newton, of the Jacobian by forward differences, in one
-    # integration
+    # integration; it leaves the interval only where the core merges
+    # with those beyond the peak: where it collapses
     h = 1e-6
     for _ in range(_SIDM_ITERATIONS):
-        f = misfits(x[0] + np.array([0, h, 0]), x[1] + np.array([0, 0, h]))
+        x = point[0] + np.array([0, h, 0])
+        y, masses = core.integrate(
+            rho1 * np.exp(x), np.exp(point[1] + np.array([0, 0, h])))
+        f = np.array([x - y, np.log(masses[-1] / mass1)])
         jacobian = (f[:, 1:] - f[:, :1]) / h
         step = np.linalg.solve(jacobian, -f[:, 0])
-        x = x + step
+        point = point + step
         if np.max(np.abs(step)) < _SIDM_TOLERANCE:
-            return float(x[0]), float(x[1])
-    raise ModelEvaluationError(
-        "the isothermal SIDM core did not match the halo at r1 to the "
-        "tolerance")
+            return float(point[0]), float(point[1])
+        if abs(point[0] - x0) > spacing:
+            break
+    raise ModelEvaluationError(_SIDM_COLLAPSED)
 
 
 def _virial_radius(halo_vcirc2: _VCirc2, context: MassContext) -> float:

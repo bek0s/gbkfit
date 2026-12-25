@@ -1479,33 +1479,33 @@ SIGMA_UNIT = 2.0883573729600e-10
 TIME_UNIT = 1.0227121650456948
 
 
-@pytest.mark.parametrize('with_baryons', [False, True])
-def test_sidm_cores(with_baryons):
+@pytest.mark.parametrize('profile, sigma_m, baryons', [
+    (ProfileNFW, 1, []), (ProfileNFW, 1, BARYONS[:1]),
+    # In a halo of a flat centre, a core over twice as hot as it
+    (ProfileBurkert, 0.08, BARYONS)])
+def test_sidm_cores(profile, sigma_m, baryons):
     # The isothermal core of SIDM (Jiang et al. 2023): at r1, one
     # scattering in the age, (4 / sqrt(pi)) rho v sigma_m age = 1 (rho
     # and the Jeans velocity dispersion v of the halo before, in the
     # potential of the halo and of the baryons); within, the isothermal
     # Jeans-Poisson equation (solved here by solve_ivp), of the density
     # and the mass of the halo before at r1; outside, the halo before
-    baryons = [BARYONS[0]] if with_baryons else []
-    halo = dict(type='halo', name='halo', profile=dict(type='nfw'),
-                baryons=['stars'] if with_baryons else [], sidm=True)
+    halo = dict(type='halo', name='halo', profile=dict(type=profile.type()),
+                baryons=[info['name'] for info in baryons], sidm=True)
     model = mass_model(baryons + [halo])
     params = BARYON_VALUES | dict(
-        mass_halo_log_m=11, mass_halo_c=15, mass_halo_sigma_m=1,
+        mass_halo_log_m=11, mass_halo_c=15, mass_halo_sigma_m=sigma_m,
         mass_halo_age=10)
-    own = dict(log_m=11, c=15, sigma_m=1, age=10)
-    before = Halo('h', ProfileNFW())
+    own = dict(log_m=11, c=15, sigma_m=sigma_m, age=10)
+    before = Halo('h', profile())
 
     def halo_v2(r):
         return before.vcirc2(r, own, CONTEXT)
 
-    stars = mass_model(baryons) if with_baryons else None
-
     def baryons_mass(r):
-        if stars is None:
+        if not baryons:
             return np.zeros_like(r)
-        return stars.enclosed_mass(r, params, CONTEXT)
+        return mass_model(baryons).enclosed_mass(r, params, CONTEXT)
 
     def baryon_mass(r):
         return float(baryons_mass(np.array([r]))[0])
@@ -1516,14 +1516,14 @@ def test_sidm_cores(with_baryons):
     def mass(r, v2):
         return v2(np.array([r]))[0] * r / G
 
-    nfw = at(ProfileNFW(), own)
-    rho1 = nfw.density(np.array([r1]))[0]
+    density = at(profile(), own).density
+    rho1 = density(np.array([r1]))[0]
     pressure = scipy.integrate.quad(
-        lambda r: nfw.density(np.array([r]))[0] * G
+        lambda r: density(np.array([r]))[0] * G
         * (mass(r, halo_v2) + baryon_mass(r)) / r ** 2,
         r1, np.inf, epsrel=1e-10, limit=400)[0]
     scatterings = (4 / np.sqrt(np.pi) * rho1 * np.sqrt(pressure / rho1)
-                   * SIGMA_UNIT * 10 * TIME_UNIT)
+                   * sigma_m * SIGMA_UNIT * 10 * TIME_UNIT)
     assert scatterings == pytest.approx(1, rel=1e-3)
 
     def isothermal(r, state):
@@ -1548,6 +1548,56 @@ def test_sidm_cores(with_baryons):
     without = model.vcirc2_components(
         R, params | dict(mass_halo_sigma_m=0), CONTEXT)['halo']
     np.testing.assert_array_equal(without, halo_v2(R))
+
+
+@pytest.mark.parametrize('sigma_m, size', [(1, 0.01), (10, 0.02)])
+def test_sidm_cores_collapse_in_compact_galaxies(sigma_m, size):
+    # Jiang et al. (2023, Sect. 5.2): in a halo of 1e11 Msun and c = 10,
+    # 10 Gyr old, that contracts, a galaxy (a Hernquist sphere) of 0.02
+    # of its mass has the core collapse if its half-mass radius is below
+    # about 0.01 of the virial radius for 1 cm^2/g, and 0.02 for 10
+    halo = Halo('h', ProfileNFW(), overdensity='vir')
+    own = dict(log_m=np.log10(0.98e11), c=10)
+    r_vir = np.cbrt(
+        1e11 / (4 * np.pi / 3 * Overdensity('vir').density(CONTEXT)))
+    contraction = ContractionGnedin04()
+
+    def core(half_mass_radius):
+        a = half_mass_radius / (1 + np.sqrt(2))
+
+        def baryons_mass(r):
+            return 0.02e11 * r ** 2 / (r + a) ** 2
+
+        def halo_v2(r):
+            return contraction.vcirc2(
+                r, lambda x: halo.vcirc2(x, own, CONTEXT), baryons_mass,
+                dict(a0=0.85, w=0.8), CONTEXT)
+        return sidm_core(halo_v2, baryons_mass, dict(sigma_m=sigma_m, age=10))
+    assert core(1.1 * size * r_vir) is not None
+    with pytest.raises(ModelEvaluationError, match="has collapsed"):
+        core(0.9 * size * r_vir)
+
+
+@pytest.mark.parametrize('profile', [
+    'nfw', 'burkert', 'pseudo_isothermal'])
+def test_sidm_halos_have_a_core_until_it_collapses(profile):
+    # At every cross-section up to one, and at none above
+    model = mass_model(BARYONS + [
+        responding_halo(profile=dict(type=profile), sidm=True)])
+    params = BARYON_VALUES | dict(
+        mass_stars_log_m=11, mass_bulge_log_m=10.5, mass_halo_log_m=13,
+        mass_halo_c=10, mass_halo_age=10)
+    works = []
+    for sigma_m in np.geomspace(0.03, 300, 20):
+        try:
+            model.vcirc2(
+                np.array([2.0]), params | dict(mass_halo_sigma_m=sigma_m),
+                CONTEXT)
+            works.append(True)
+        except ModelEvaluationError:
+            works.append(False)
+    assert works[0] and not works[-1]
+    assert works == sorted(works, reverse=True)
 
 
 HALOS = [
