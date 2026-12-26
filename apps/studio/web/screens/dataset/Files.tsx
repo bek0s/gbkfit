@@ -18,7 +18,7 @@ import { useFileSource, type FileSource } from '../../components/FileSources';
 import { ProblemField, useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
 import { Close } from '../../components/ui/basics';
-import { Segments } from '../../components/ui/inputs';
+import { NumberField, Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import {
   ERROR_KINDS,
@@ -454,15 +454,7 @@ function CompanionLines({
         </FileLine>
         <FileLine>
           <FilePair marked={ofFile}>
-            <input
-              className="file-field file-value"
-              type="number"
-              step="any"
-              min="0"
-              value={value}
-              aria-label={`The ${name} of every value`}
-              onChange={(event) => onValue(event.target.value)}
-            />
+            <NumberField className="file-field file-value" value={value} valid={(each) => each >= 0} allowed="0 or more" label={`The ${name} of every value`} onChange={onValue} />
             {unit && <span className="file-text">{unit}</span>}
           </FilePair>
         </FileLine>

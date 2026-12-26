@@ -243,9 +243,8 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .facts + .note { margin-top: 10px; }
 
 /* (the components of Mantine, as the page shows them: see components/ui) */
-.ui-number input { font: var(--text-data); text-align: right; }
 /* (a quantity: its number and its unit side by side, of data type) */
-.ui-quantity { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.ui-quantity { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 .ui-quantity > * { flex: 1; min-width: 0; }
 .ui-quantity input { font: var(--text-data); }
 /* (the ring of focus in the accent as a mark: Mantine's, its filled colour,
@@ -352,8 +351,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 /* (autoscale, and the ends of the values typed when it is off) */
 .spectrum-scale { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--faint); }
 .spectrum-scale .ui-check { margin-right: 4px; }
-.spectrum-scale .ui-number { width: 64px; }
-.spectrum-scale .ui-number input { height: 22px; min-height: 22px; padding: 0 5px; font: var(--text-data-small); }
+.spectrum-scale .sh-num { width: 64px; height: 22px; padding: 0 5px; font: var(--text-data-small); }
 .spectrum { position: relative; margin: 4px 0 0; }
 .spectrum-plot { position: relative; }
 /* (the ends of the range of values, at their heights on the plot) */
@@ -577,10 +575,9 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .schema-required { margin-left: 2px; color: var(--warn); }
 .schema-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .schema-field > * { min-width: 0; }
-.schema-field > .ui-number, .schema-field > .ui-text, .schema-field > .ui-choice { flex: 1; }
+.schema-field > .ui-text, .schema-field > .ui-choice { flex: 1; }
 .schema-slide { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: 10px; min-width: 0; }
 .schema-slider { padding: 0 4px; }
-.schema-number.compact input { text-align: right; font-variant-numeric: tabular-nums; }
 .schema-unit { flex: none; width: 42px; font: var(--text-data-small); color: var(--faint); }
 .schema-note { margin: 0; font: var(--text-label); }
 .schema-list, .schema-object { display: grid; gap: 8px; width: 100%; }
@@ -1118,7 +1115,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ds-field { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
 .ds-field .ui-segments { justify-self: start; }
 .ds-label { font: var(--text-label); color: var(--muted); }
-.ds-inline { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 6px; }
+.ds-inline { display: grid; grid-template-columns: minmax(0, 1fr) 110px; align-items: center; gap: 6px; }
 .ds-mono { font: var(--text-data); }
 .ds-result { margin: 0; padding: 6px 9px; border-radius: 6px; background: var(--bg); color: var(--fg2); font: var(--text-data-small); }
 
@@ -1392,6 +1389,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-scrub { cursor: ew-resize; user-select: none; touch-action: none; }
 .sh-num { width: 100%; height: 26px; padding: 0 7px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data); text-align: right; outline: none; }
 .sh-num:focus-visible { border-color: var(--accent); }
+.sh-num:disabled { color: var(--faint); }
 .sh-num::placeholder { color: var(--faint); font-style: italic; }
 /* (a value that is not one it can take, or with a problem) */
 .sh-num[data-bad] { border-color: var(--err); color: var(--err); }

@@ -558,8 +558,9 @@ export function NamePicker({ label, node, names, value, none = 'None', empty = '
 // apart; apart, each is its own, and a click links them (y takes x). It
 // opens linked if they are equal or none is given, and is set apart when
 // they come to differ (e.g. copied from a dataset); the link is not
-// saved. A value typed while none is given is that of every box (shown
-// at once); either box cleared clears the option
+// saved. Each is set as it is left. A value typed while none is given is
+// that of every box; a box cleared takes its default, and clears the
+// option if it has none, or if all are then at theirs
 function AxesInput({ value, fallback, count, label, linkable, valid, onChange }: { value: unknown; fallback?: unknown; count: number; label: string; linkable: boolean; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
   const values = Array.isArray(value) ? value : Array.from({ length: count }, () => value);
   const at = (k: number) => (typeof values[k] === 'number' ? (values[k] as number) : undefined);
@@ -573,13 +574,18 @@ function AxesInput({ value, fallback, count, label, linkable, valid, onChange }:
   }, [equal]);
   const tied = linkable && count === 2 && linked;
   const set = (k: number, v: number) => onChange(Array.from({ length: count }, (_, i) => (i === k || tied ? v : (at(i) ?? byDefault(i) ?? v))));
+  const clear = (k: number) => {
+    if (value == null) return;
+    const rest = Array.from({ length: count }, (_, i) => (i === k || tied ? byDefault(i) : at(i)));
+    onChange(rest.includes(undefined) || rest.every((v, i) => v === byDefault(i)) ? undefined : rest);
+  };
   const link = () => {
     const x = at(0);
     setLinked(!linked);
     if (!linked && x !== undefined && at(1) !== x) onChange([x, x]);
   };
   const axis = (k: number) => (count === 2 ? ['x', 'y'][k] : `axis ${k + 1}`);
-  const box = (k: number) => <NumberInput key={k} value={at(k)} label={`${label}: ${axis(k)}`} placeholder={typeof byDefault(k) === 'number' ? significant(byDefault(k) as number, 6) : byDefault(k) !== undefined ? String(byDefault(k)) : 'none'} valid={valid} onChange={(v) => set(k, v)} onClear={() => onChange(undefined)} />;
+  const box = (k: number) => <NumberInput key={k} value={at(k)} label={`${label}: ${axis(k)}`} placeholder={typeof byDefault(k) === 'number' ? significant(byDefault(k) as number, 6) : byDefault(k) !== undefined ? String(byDefault(k)) : 'none'} valid={valid} settled onChange={(v) => set(k, v)} onClear={() => clear(k)} />;
   if (count !== 2) {
     return (
       <span className="sh-pair" data-count={count}>

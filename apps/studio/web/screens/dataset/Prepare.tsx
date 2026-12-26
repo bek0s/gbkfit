@@ -90,7 +90,8 @@ export function PrepareForm({
       {addNoise && (
         <>
           <span className="ds-label">Add noise of</span>
-          <NumberField value={edits.added} placeholder="none" label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors" onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })} />
+          {/* (as it is left: the seed is asked for once it is given) */}
+          <NumberField value={edits.added} settled placeholder="none" label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors" onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })} />
           <span className="ds-unit">{first.unit ?? ''}</span>
           {edits.added.trim() !== '' && (
             <>
@@ -194,9 +195,9 @@ function CropRow({ label, range, size, unit, onChange }: { label: string; range:
     <>
       <span className="ds-label">{label}</span>
       <span className="ds-range" onBlur={() => onChange(clampRange(range, size))}>
-        <NumberField value={range[0]} min={0} max={size - 1} placeholder="0" label={`The first of ${label}`} onChange={(first) => onChange([first, range[1]])} />
+        <NumberField value={range[0]} placeholder="0" label={`The first of ${label}`} onChange={(first) => onChange([first, range[1]])} />
         <span>to</span>
-        <NumberField value={range[1]} min={0} max={size - 1} placeholder={String(size - 1)} label={`The last of ${label}`} onChange={(last) => onChange([range[0], last])} />
+        <NumberField value={range[1]} placeholder={String(size - 1)} label={`The last of ${label}`} onChange={(last) => onChange([range[0], last])} />
       </span>
       <span className="ds-unit">{unit}</span>
     </>

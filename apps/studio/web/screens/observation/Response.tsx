@@ -898,7 +898,8 @@ function InVelocity({ project, path, options, units }: { project: string; path: 
             <div className="ui-quantity">
               <NumberField
                 value={of === null ? typedChannel : channel === null ? '' : String(significant(channel, 3))}
-                min={0}
+                valid={(width) => width > 0}
+                allowed="above 0"
                 placeholder={of === null ? 'width' : 'none'}
                 label="The width of the channels of the data (km/s)"
                 onChange={setTypedChannel}

@@ -7,7 +7,7 @@
 // forms. A file is one of the project (imported or uploaded), and its
 // array, if it has several. What the form cannot edit (e.g. a table along
 // the spectral axis) is shown as it is, and kept.
-import { NumberInput, Slider } from '@mantine/core';
+import { Slider } from '@mantine/core';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useDescription, usePieceFolders } from '../api/queries';
 import { arrayRef } from './arrays';
@@ -17,8 +17,10 @@ import { useFileSource } from './FileSources';
 import { Button, Close, TextField } from './ui/basics';
 import { joinPath } from './FilePicker';
 import { Choice, QuantityInput } from './ui/inputs';
-import { choicesOf, formLabel, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, type Defs, type Options, type Schema } from './schema';
+import { NumberInput } from './ui/rows';
+import { choicesOf, formLabel, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, withinBounds, type Defs, type Options, type Schema } from './schema';
 import { unitText } from './units';
+import { rangeText } from './values';
 
 // What the fields share: the definitions of the schema, the project (the
 // files are its own, relative to it), and the type a new member of a
@@ -503,8 +505,8 @@ export function sliderOf(name: string, property: Schema, defs: Defs, value: unkn
 // 2% of the value; 400 steps over the 4 decades of its range)
 const LOG_STEP = 0.01;
 
-// A number, as typed (blank: none, its default shown); out of its range,
-// marked; with a slider beside it, if it has one (see sliderOf)
+// A number (blank: none, its default shown), with a slider beside it, if
+// it has one (see sliderOf)
 function NumberValue({
   node,
   value,
@@ -516,39 +518,22 @@ function NumberValue({
   onChange: (value: unknown) => void;
   slider?: SliderSpec | null;
 }) {
-  const shown = (v: number | undefined | null) => (v == null ? '' : significant(v, 6));
-  const [text, setText] = useState(shown(value));
-  // (a value changed elsewhere, e.g. the type, is shown)
-  useEffect(() => {
-    if ((value ?? null) !== (text.trim() === '' ? null : Number(text))) setText(shown(value));
-  }, [value]);
   const at = typeof value === 'number' ? value : typeof node.default === 'number' ? node.default : null;
-  const low = (node.exclusiveMinimum ?? node.minimum) as number | undefined;
-  const high = (node.exclusiveMaximum ?? node.maximum) as number | undefined;
-  const n = text.trim() === '' ? null : Number(text);
-  const out =
-    n !== null &&
-    ((typeof node.exclusiveMinimum === 'number' && n <= node.exclusiveMinimum) ||
-      (typeof node.minimum === 'number' && n < node.minimum) ||
-      (typeof node.exclusiveMaximum === 'number' && n >= node.exclusiveMaximum) ||
-      (typeof node.maximum === 'number' && n > node.maximum));
-  const range = low !== undefined || high !== undefined ? `${node.exclusiveMinimum !== undefined ? '(' : '['}${low ?? '−∞'}, ${high ?? '∞'}${node.exclusiveMaximum !== undefined ? ')' : ']'}` : undefined;
-  const typed = (next: string) => {
-    setText(next);
-    if (next.trim() === '') onChange(undefined);
-    else if (Number.isFinite(Number(next))) onChange(Number(next));
-  };
+  const allowed = rangeText({
+    min: (node.exclusiveMinimum ?? node.minimum ?? null) as number | null,
+    max: (node.exclusiveMaximum ?? node.maximum ?? null) as number | null,
+    min_exclusive: node.exclusiveMinimum !== undefined,
+    max_exclusive: node.exclusiveMaximum !== undefined,
+  });
   const input = (
     <NumberInput
-      value={text}
-      onChange={(next) => typed(String(next))}
-      hideControls
+      value={typeof value === 'number' ? value : undefined}
+      label="a number"
       placeholder={node.default != null ? String(node.default) : undefined}
-      aria-label="a number"
-      title={range && `In ${range}`}
-      error={out ? `out of ${range}` : undefined}
-      size="xs"
-      className={slider ? 'ui-number schema-number compact' : 'ui-number schema-number'}
+      valid={(v) => withinBounds(v, [node])}
+      allowed={allowed}
+      onChange={onChange}
+      onClear={() => onChange(undefined)}
     />
   );
   if (!slider) return input;
@@ -574,7 +559,7 @@ function NumberValue({
         max={max}
         step={slider.step}
         value={Math.min(max, Math.max(min, position))}
-        onChange={(x) => typed(valueOf(x))}
+        onChange={(x) => onChange(Number(valueOf(x)))}
         label={valueOf}
         thumbLabel="a number"
         size="sm"

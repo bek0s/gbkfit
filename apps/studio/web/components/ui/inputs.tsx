@@ -4,9 +4,10 @@
 // choice of a few (segments) or of a list (a field whose list drops as the
 // menus do), or of several of a list (a field of the same look); and a
 // check.
-import { Autocomplete, Checkbox, defaultOptionsFilter, Input, NumberInput, SegmentedControl, Select, TextInput, type ComboboxItem, type ComboboxItemGroup, type OptionsFilter } from '@mantine/core';
-import { useRef, useState } from 'react';
+import { Autocomplete, Checkbox, defaultOptionsFilter, Input, SegmentedControl, Select, type ComboboxItem, type ComboboxItemGroup, type OptionsFilter } from '@mantine/core';
+import { useRef, useState, type ComponentProps } from 'react';
 import { DropMenu } from './overlays';
+import { NumberInput } from './rows';
 
 // The most choices of a list it shows without a search: a longer one is
 // searched, as it is typed into
@@ -141,43 +142,10 @@ export function Choice({
   );
 }
 
-// A number as typed (blank: none), clamped to min and max (if given) as
-// the field is left
-export function NumberField({
-  value,
-  onChange,
-  min,
-  max,
-  placeholder,
-  label,
-  title,
-  disabled,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  min?: number;
-  max?: number;
-  placeholder?: string;
-  label: string;
-  title?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <NumberInput
-      disabled={disabled}
-      value={value}
-      onChange={(next) => onChange(String(next))}
-      min={min}
-      max={max}
-      clampBehavior={min === undefined && max === undefined ? 'none' : 'blur'}
-      hideControls
-      placeholder={placeholder}
-      aria-label={label}
-      title={title}
-      size="xs"
-      className="ui-number"
-    />
-  );
+// A number of a form that keeps its values as text (blank: none), in the
+// number box of every screen (see NumberInput)
+export function NumberField({ value, onChange, ...box }: { value: string; onChange: (value: string) => void } & Omit<ComponentProps<typeof NumberInput>, 'value' | 'onChange' | 'onClear'>) {
+  return <NumberInput {...box} value={value.trim() === '' ? undefined : Number(value)} onChange={(next) => onChange(String(next))} onClear={() => onChange('')} />;
 }
 
 // A quantity as its text (e.g. '2.5 Angstrom', as the library reads it):
@@ -203,9 +171,6 @@ export function QuantityInput({
   disabled?: boolean;
 }) {
   const [number, unit] = splitQuantity(value);
-  // (the number as typed, while its box has the focus: one being typed,
-  // e.g. '-' or '1e', stays as it is, and is given once it is a number)
-  const [typing, setTyping] = useState<string | null>(null);
   // (the unit the field held as its list opened)
   const [opened, setOpened] = useState<string | null>(null);
   // (Mantine's own filter, of options of any value, keeps some of those
@@ -214,21 +179,7 @@ export function QuantityInput({
   const join = (n: string, u: string) => `${n.trim()} ${u.trim()}`.trim();
   return (
     <div className="ui-quantity">
-      <TextInput
-        className="ui-quantity-number"
-        disabled={disabled}
-        size="xs"
-        value={typing ?? number}
-        placeholder={placeholders[0]}
-        aria-label={`${label}: its value`}
-        inputMode="decimal"
-        onChange={(event) => {
-          const text = event.currentTarget.value;
-          setTyping(text);
-          if (text.trim() === '' || Number.isFinite(Number(text))) onChange(join(text, unit));
-        }}
-        onBlur={() => setTyping(null)}
-      />
+      <NumberField value={number} disabled={disabled} placeholder={placeholders[0]} label={`${label}: its value`} onChange={(next) => onChange(join(next, unit))} />
       <Autocomplete
         className="ui-quantity-unit"
         disabled={disabled}
