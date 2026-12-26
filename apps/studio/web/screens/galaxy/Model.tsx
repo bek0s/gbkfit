@@ -28,7 +28,7 @@ import { Close, Tag, TextField } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
-import type { EditHow, GalaxyDraft } from './draft';
+import type { DescribedState, EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
 import { ParamLine, paramText, type NumbersContext } from './Numbers';
 
@@ -160,7 +160,7 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
     types,
     project,
     set,
-    kpcPerArcsec: kpcPerArcsecOf(draft),
+    kpcPerArcsec: kpcPerArcsecOf({ params: draft.params, properties: draft.state?.properties ?? {}, kpcPerArcsec: draft.kpcPerArcsec }),
     folds,
     keep,
     row,
@@ -396,11 +396,11 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
 // parameter of distance in Mpc (D times pi / 648000 Mpc, in kpc), if it has
 // one with a value, else as the library gives it (e.g. of a distance from
 // the redshift)
-export function kpcPerArcsecOf(draft: GalaxyDraft): number | null {
-  const param = draft.params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
-  if (!param) return draft.kpcPerArcsec;
+export function kpcPerArcsecOf(galaxy: Omit<DescribedState, 'options'>): number | null {
+  const param = galaxy.params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
+  if (!param) return galaxy.kpcPerArcsec;
   if (param.unit !== 'Mpc') return null;
-  const setting = settingOf(draft.state?.properties ?? {}, param);
+  const setting = settingOf(galaxy.properties, param);
   const mpc = setting.kind === 'fixed' || setting.kind === 'free' ? setting.values[0] : undefined;
   return typeof mpc === 'number' && mpc > 0 ? (mpc * 1000 * Math.PI) / 648000 : null;
 }

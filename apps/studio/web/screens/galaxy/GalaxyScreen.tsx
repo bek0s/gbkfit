@@ -12,7 +12,7 @@ import { asList, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
 import { forRender } from '../../components/params';
-import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { pieceColour } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -71,13 +71,17 @@ export function GalaxyScreen({ name }: { name: string }) {
   const mass = asList(options.mass);
   const massColours = massColoursOf(mass, components, colours);
 
-  // (the render follows the state the library has described, as it settles)
-  const [rendered] = useDebouncedValue(draft.consistent, 60);
-  const renderedComponents = rendered ? componentsOf(rendered.options) : [];
+  // (the picture is all of the state the library described last, as it
+  // settles: see the draft)
+  const [drawn] = useDebouncedValue(draft.drawn, 60);
+  const drawnComponents = componentsOf(drawn?.options ?? {});
+  const drawnColours = drawnComponents.map((_, i) => pieceColour(i));
+  const drawnMass = asList(drawn?.options.mass);
+  const drawnMassColours = massColoursOf(drawnMass, drawnComponents, drawnColours);
   // (a galaxy is something to show with components or mass: of mass alone,
   // its curves, as a rotation curve is fitted)
   const something = (galaxy: Options) => componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
-  const renderProperties = useMemo(() => (rendered ? forRender(rendered.properties, draft.params) : {}), [rendered, draft.params]);
+  const drawnProperties = useMemo(() => (drawn ? forRender(drawn.properties, drawn.params) : {}), [drawn]);
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
@@ -100,7 +104,8 @@ export function GalaxyScreen({ name }: { name: string }) {
 
   // (the rings of the component unfolded last, marked on the profiles)
   const last = open.filter((key) => names.includes(key)).at(-1);
-  const rings = last === undefined ? null : ringRadii(components[names.indexOf(last)].rnodes);
+  const ringed = drawnComponents.find((c, i) => componentName(c, i) === last);
+  const rings = ringed ? ringRadii(ringed.rnodes) : null;
 
   return (
     // (its renders are of it, in the Activity drawer)
@@ -159,15 +164,13 @@ export function GalaxyScreen({ name }: { name: string }) {
               seenBy={seenBy}
               onSeenBy={setSeenBy}
               observations={observations}
-              galaxy={rendered && something(options) && something(rendered.options) ? rendered.options : undefined}
-              why={!something(options) ? 'empty' : hasError(draft.problems) ? 'problems' : 'waiting'}
-              properties={renderProperties}
-              components={renderedComponents.map((c, i) => ({ name: componentName(c, i), colour: pieceColour(i) }))}
-              mass={mass.map((m, i) => ({ name: String(m.name ?? ''), colour: massColours[i] }))}
+              galaxy={drawn && something(options) && something(drawn.options) ? drawn.options : undefined}
+              why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
+              properties={drawnProperties}
+              components={drawnComponents.map((c, i) => ({ name: componentName(c, i), colour: drawnColours[i] }))}
+              mass={drawnMass.map((m, i) => ({ name: String(m.name ?? ''), colour: drawnMassColours[i] }))}
               isolated={isolated}
-              options={options}
-              params={draft.params}
-              kpcPerArcsec={kpcPerArcsecOf(draft)}
+              kpcPerArcsec={drawn ? kpcPerArcsecOf(drawn) : null}
               rings={rings}
             />
           }

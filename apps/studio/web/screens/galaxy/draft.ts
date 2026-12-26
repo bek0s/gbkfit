@@ -17,6 +17,7 @@ import { hasError } from '../../components/Problems';
 import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
 import { ringRadii, withOpacitiesInStep } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from '../../components/params';
+import { useLast } from '../../components/useLast';
 import { useSaveBlocks } from '../editing';
 
 export interface State {
@@ -24,6 +25,13 @@ export interface State {
   properties: Properties;
 }
 
+// A state that the library has described: its parameters, and the length
+// (kpc) of an arcsec at it, if its distance has no parameters (e.g. from
+// its redshift)
+export interface DescribedState extends State {
+  params: Param[];
+  kpcPerArcsec: number | null;
+}
 
 // How an edit is made: the map of what it moved (for the properties of
 // the parameters; see params.transition), and a key that makes the edits
@@ -120,7 +128,8 @@ export function useGalaxyDraft(project: string, name: string) {
   // (valid: the library made the galaxy as a whole; it has parameters, or
   // no components to have them)
   const whole = description.data?.whole ?? true;
-  const valid = fresh && whole && (params.length > 0 || !hasError(problems));
+  const made = whole && (params.length > 0 || !hasError(problems));
+  const valid = fresh && made;
   // (of a galaxy not made as a whole, the parameters of its parts made on
   // their own, shown while it is as it is; the properties are not carried
   // over to them, so that those of a part with a problem stay as they
@@ -128,9 +137,9 @@ export function useGalaxyDraft(project: string, name: string) {
   const partial = fresh && !whole && settled !== undefined && state !== undefined && JSON.stringify(settled) === JSON.stringify(state.options) ? params : null;
 
   // The last valid description that has been taken in: the options it is
-  // of (their text, and them), and their parameters. As each new one comes,
-  // the properties are carried over to it (see the head).
-  const [described, setDescribed] = useState<{ key: string; options: Options; params: Param[] } | null>(null);
+  // of (their text, and them), and what it says of them. As each new one
+  // comes, the properties are carried over to it (see the head).
+  const [described, setDescribed] = useState<{ key: string; options: Options; params: Param[]; kpcPerArcsec: number | null } | null>(null);
   useEffect(() => {
     if (!valid || settled === undefined || state === undefined) return;
     // (the description of the options shown, not of those before)
@@ -140,7 +149,7 @@ export function useGalaxyDraft(project: string, name: string) {
     pending.current = [];
     const back = restored.current === key;
     if (back) restored.current = null;
-    setDescribed({ key, options: settled, params });
+    setDescribed({ key, options: settled, params, kpcPerArcsec: description.data?.kpc_per_arcsec ?? null });
     if (described === null || back) return;
     const moved: OwnerMap | null = moves.length ? (owner) => moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner) : null;
     const radii = (options: Options) => (component: number) => ringRadii(getAt(options, ['components', component, 'rnodes']));
@@ -149,12 +158,14 @@ export function useGalaxyDraft(project: string, name: string) {
     // (once per description, or state shown)
   }, [description.data, valid, state]);
 
-  // The state the library has described (its options, and its properties
-  // in step with them), to render: the one shown once it is, the last
-  // before while it is not (e.g. just after an edit of the options)
-  const consistentRef = useRef<State | undefined>(undefined);
-  if (state && described && described.key === JSON.stringify(state.options)) consistentRef.current = state;
-  const consistent = consistentRef.current;
+  // The state to draw: the one shown once the library has described it
+  // (its properties are in step with its options then), the last before
+  // while it has not (just after an edit of the options) or cannot
+  const current = useMemo<DescribedState | undefined>(
+    () => (state && described?.key === JSON.stringify(state.options) ? { ...state, params: described.params, kpcPerArcsec: described.kpcPerArcsec } : undefined),
+    [state, described],
+  );
+  const drawn = useLast(current);
 
   const dirty = state !== undefined && saved !== undefined && JSON.stringify(state) !== JSON.stringify(saved);
   const paramsDirty = state !== undefined && saved !== undefined && JSON.stringify(state.properties) !== JSON.stringify(saved.properties);
@@ -198,7 +209,10 @@ export function useGalaxyDraft(project: string, name: string) {
     saving: saving.isPending,
     saveError: saving.error,
     defs: schema.data?.$defs as Defs | undefined,
-    consistent,
+    drawn,
+    // Whether the library cannot make the galaxy as it is (and as it was
+    // until now, while its description comes)
+    failing: current === undefined && (!made || description.isError),
     // The description: the parameters (of the last valid one, or of the
     // parts made on their own of the options shown), the problems (of the
     // options shown), and whether it is of them

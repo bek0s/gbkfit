@@ -813,7 +813,8 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .gv-add { height: 26px; padding: 0 8px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: var(--text-label); }
 .gv-add:hover { color: var(--fg); background: var(--panel2); }
 .gv-seen { width: 220px; }
-.gv-status { margin-left: auto; font: var(--text-data-small); color: var(--muted); }
+.gv-status { min-width: 0; margin-left: auto; overflow: hidden; font: var(--text-data-small); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.gv-status[data-bad] { color: var(--err); }
 .gv-empty { display: grid; place-items: center; min-height: 0; padding: 14px; }
 .gv-empty > .gx-map-wait { width: 100%; height: 100%; border-radius: 8px; }
 /* (the views shrink with the screen: the dock lays them out again in the

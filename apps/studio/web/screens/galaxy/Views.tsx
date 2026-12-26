@@ -20,7 +20,6 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { CurvePlot, massCurves } from '../../components/CurvePlot';
 import { componentsOf } from './options';
 import type { Options } from '../../components/schema';
-import type { Param } from '../../components/params';
 import { preference, setPreference } from '../../api/preferences';
 import { PVPlot } from './PV';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
@@ -39,12 +38,14 @@ export type ViewKind =
   | { kind: 'pv'; axis: 'major' | 'minor' }
   | { kind: 'extra'; name: string; ids: Record<string, string>; title: string };
 
-// What the views share: the galaxy as it settles, what sees it, its
-// components and their colours, its parameters
+// What the views share: the galaxy as it settles (the last that the
+// library could make, while it has a problem), what sees it, its
+// components and their colours
 interface ViewsData {
   project: string;
   galaxy: Options | undefined;
   properties: Record<string, unknown>;
+  // Why there is no galaxy to draw, or (of problems) an earlier one
   why: 'empty' | 'problems' | 'waiting';
   components: { name: string; colour: string }[];
   // The parts of the mass and their colours
@@ -52,9 +53,6 @@ interface ViewsData {
   isolated: string | null;
   observations: string[];
   seenBy: string | null;
-  options: Options;
-  // The parameters of the galaxy (e.g. for the axes of its main component)
-  params: Param[];
   kpcPerArcsec: number | null;
   rings: number[] | null;
   // The render of the galaxy as seen, small: its curves, and the list of
@@ -69,6 +67,9 @@ function useViews(): ViewsData {
   if (data === null) throw new Error('a view is used out of Views');
   return data;
 }
+
+// What the bar says of the views while the galaxy has a problem
+const LAST_PICTURE = 'The last picture: the galaxy has an error (see the head)';
 
 const LAYOUT_KEY = 'galaxy-views';
 const isLayout = (value: unknown): value is object => typeof value === 'object' && value !== null;
@@ -169,8 +170,14 @@ export function Views(props: ViewsProps) {
               label="The observation that the views of what it sees take"
             />
           </div>
-          {/* (said only while it renders) */}
-          <span className="gv-status">{fetching > 0 ? 'rendering…' : ''}</span>
+          {galaxy !== undefined && props.why === 'problems' ? (
+            <span className="gv-status" data-bad title={LAST_PICTURE}>
+              {LAST_PICTURE}
+            </span>
+          ) : (
+            // (said only while it renders)
+            <span className="gv-status">{fetching > 0 ? 'rendering…' : ''}</span>
+          )}
         </div>
         {galaxy === undefined ? (
           <div className="gv-empty">{props.why === 'waiting' ? <div className="gx-map-wait" /> : <EmptyNote why={props.why} />}</div>
@@ -359,7 +366,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
     case 'map':
       return <RenderMap project={data.project} galaxy={galaxy} properties={data.properties} orientation={kind.orientation} quantity={kind.quantity} isolated={data.isolated} />;
     case 'profiles':
-      return <Profiles render={data.render} quantity={kind.quantity} options={data.options} colours={colours} massColours={massColours} rings={data.rings} />;
+      return <Profiles render={data.render} quantity={kind.quantity} options={galaxy} colours={colours} massColours={massColours} rings={data.rings} />;
     case 'mass':
       return data.render ? (
         <CurvePlot curves={massCurves(data.render, colours, massColours)} radius={data.render.curves.radius ?? []} rings={data.rings} unit="km/s" empty="No circular speeds: the galaxy has no mass." />
