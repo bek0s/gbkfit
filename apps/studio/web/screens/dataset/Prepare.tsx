@@ -82,7 +82,7 @@ export function PrepareForm({
           <Check
             checked={edits.noise && !edits.added.trim()}
             label="From the noise of each channel"
-            title="The robust noise of the negative values of each channel, measured before any values are left out"
+            title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
             onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}
           />
         </div>

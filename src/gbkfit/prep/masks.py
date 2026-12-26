@@ -86,28 +86,28 @@ def sigma_clip_mask(
         kept, sigma=sigma, maxiters=maxiters).mask
 
 
-def noise_errors(data: np.ndarray, mask: np.ndarray) -> np.ndarray:
+def noise_errors(data: np.ndarray) -> np.ndarray:
     """
     Return the errors of the values of a cube from its noise: for each
-    channel, the robust dispersion of its negative values v (of those
-    the mask keeps; NaN for channels with fewer than 5 of them):
+    channel, the robust dispersion of its negative values v (NaN for
+    channels with fewer than 5 of them):
 
         error = 1.4826 median(|v|)
 
-    The noise must be of mean 0: the cube must have no continuum (as
-    the models have none). Emission (positive) biases the error less
-    than it does the dispersion of all the values, even sigma-clipped
-    (its faint wings stay), but faint emission over much of a channel
-    biases it low, as it makes values of noise less negative: to 0.95
-    of the noise where 30% of the channel holds emission at 1 sigma,
-    0.85 where 60% does.
+    The cube must hold more than its source, whose light hides the
+    noise: not only the values that a mask of the source keeps. The
+    noise must be of mean 0: the cube must have no continuum (as the
+    models have none). Emission (positive) biases the error less than it
+    does the dispersion of all the values, even sigma-clipped (its faint
+    wings stay), but faint emission over much of a channel biases it
+    low, as it makes values of noise less negative: to 0.95 of the noise
+    where 30% of the channel holds emission at 1 sigma, 0.85 where 60%
+    does.
 
     Parameters
     ----------
     data : np.ndarray
-        The cube, of shape (nz, ny, nx).
-    mask : np.ndarray
-        The mask of the values that count (nonzero).
+        The cube, of shape (nz, ny, nx); its NaN values do not count.
 
     Returns
     -------
@@ -121,8 +121,8 @@ def noise_errors(data: np.ndarray, mask: np.ndarray) -> np.ndarray:
         negative values)
     """
     errors = np.full(data.shape[0], np.nan)
-    for channel, (values, kept) in enumerate(zip(data, mask)):
-        negative = values[(kept != 0) & (values < 0)]
+    for channel, values in enumerate(data):
+        negative = values[values < 0]
         if negative.size >= 5:
             errors[channel] = MAD_TO_STD * np.median(-negative)
     return np.broadcast_to(errors[:, None, None], data.shape).copy()
@@ -210,7 +210,7 @@ def signal_mask(
     ValueError
         If seed is below grow.
     """
-    noise = noise_errors(cube, np.isfinite(cube))
+    noise = noise_errors(cube)
     with np.errstate(divide='ignore', invalid='ignore'):
         mask = grown_mask(cube / noise, seed, grow)
     if min_ratio is not None:

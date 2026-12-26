@@ -1050,7 +1050,7 @@ def test_the_noise_of_a_cube_is_that_of_its_negative_values():
     sigma = np.linspace(0.01, 0.1, 6)[:, None, None]
     blob = np.exp(-((x - 50) ** 2 + (y - 40) ** 2) / 50)
     data = blob + sigma * rng.standard_normal(z.shape)
-    errors = noise_errors(data, np.ones(z.shape))
+    errors = noise_errors(data)
     np.testing.assert_allclose(
         errors, np.broadcast_to(sigma, errors.shape), rtol=0.08)
 
@@ -1067,6 +1067,30 @@ def test_the_errors_of_a_prepared_cube_can_be_its_noise():
         prep.prep_pixel_spectra(
             'cube.fits', 'errors.fits', None, **UNCHANGED_SPECTRA,
             noise_error=True)
+
+
+def test_the_noise_of_a_cube_is_measured_whatever_is_cropped_or_masked():
+    # A mask of the source, or a crop to it, leaves its light, which
+    # hides the noise; but flagged values (of -9 here) are no noise
+    z, y, x = np.indices((4, 60, 60))
+    source = np.hypot(x - 30, y - 30) < 12
+    noise = 0.05 * np.random.default_rng(3).standard_normal(z.shape)
+    data = (noise + 0.2 * source).astype(np.float32)
+    flags = x < 20
+    fits.writeto('cube.fits', data)
+    fits.writeto('source.fits', source.astype(np.uint8))
+    fits.writeto('flagged.fits', np.where(flags, -9, data))
+    fits.writeto('flags.fits', flags.astype(np.uint8))
+    for name, mask, options in (
+            ('cube', 'source.fits', {}),
+            ('cube', None, dict(roi_spat=[24, 37, 24, 37])),
+            ('flagged', 'flags.fits', dict(mask_kind='invalid'))):
+        prep.prep_pixel_spectra(
+            f'{name}.fits', None, mask, noise_error=True,
+            **UNCHANGED_SPECTRA | options)
+        errors = fits.getdata(f'prep_{name}_error.fits')
+        np.testing.assert_allclose(
+            errors[np.isfinite(errors)], 0.05, rtol=0.1)
 
 
 def test_noise_can_be_added_to_a_cube_without_it():

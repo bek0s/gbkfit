@@ -486,7 +486,7 @@ def prep_pixel_spectra(
     instrument looked, of the shape of the cube or of its sky
     (see FitsArrays.read); the prepared errors are standard deviations.
     With noise_error, the errors are the noise of each channel of the
-    cropped cube, from its negative values
+    whole cube, whatever is cropped or masked, from its negative values
     (see prep.noise_errors); with add_noise, Gaussian noise of that
     dispersion is added to it (e.g. to a simulation without noise),
     which is then its errors (of a seed, the same from run to run).
@@ -553,11 +553,17 @@ def prep_pixel_spectra(
         unit=unit, spectral=spectral, file_f=file_f)
     xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
     (channels,) = _roi_slices(roi_spec, 1, 'roi_spec')
-    arrays = arrays.crop((channels, ys, xs))
     if noise_error:
-        # Of the noise before the clipping, which masks some of it
+        # Of the whole cube: what is cropped or masked may be all but
+        # the galaxy, whose light hides the noise. Only the values
+        # marked as invalid (e.g. by flags) do not count
+        flags = file_m if mask_kind == 'invalid' else None
+        whole = _read_arrays(
+            file_d, None, flags, error_kind=error_kind, mask_kind=mask_kind,
+            unit=unit, spectral=spectral)
         arrays = dataclasses.replace(
-            arrays, error=prep.noise_errors(arrays.data, arrays.mask))
+            arrays, error=prep.noise_errors(whole.data))
+    arrays = arrays.crop((channels, ys, xs))
     if add_noise is not None:
         arrays = _with_noise(arrays, add_noise, seed)
     arrays = _clip(

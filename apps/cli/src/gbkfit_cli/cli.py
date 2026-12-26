@@ -549,10 +549,11 @@ def _add_prep(
         help="spectra on a grid of pixels (a spectral cube)")
     parser_prep_pixel_spectra.add_argument(
         '--noise-error', action='store_true',
-        help="estimate the errors from the noise of each channel, from its "
-             "negative values (instead of an errors file; the noise must be "
-             "of mean 0, e.g. without continuum; faint emission over much "
-             "of a channel makes it too low)")
+        help="estimate the errors from the noise of each channel of the "
+             "whole cube, whatever is cropped or masked, from its negative "
+             "values (instead of an errors file; the noise must be of mean "
+             "0, e.g. without continuum; faint emission over much of a "
+             "channel makes it too low)")
     parser_prep_gauss_hermite_moments = parsers_prep.add_parser(
         'gauss_hermite_moments', parents=[parents.output, parents.common],
         help="the mean and the dispersion of the Gauss-Hermite series of a "
