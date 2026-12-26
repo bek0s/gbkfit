@@ -2,8 +2,8 @@
 // of the run): whether its fitter ended well, its merits (χ² reduced, χ²,
 // AIC, BIC, the values fitted, the evaluations and the time), with what
 // makes its best values the starts of the fit; the board at its best fit
-// (see Board: its recipe at the best fit, fit/best.yaml, evaluated as the
-// fit evaluates it, through each observation); its free parameters at the
+// (see Board: its recipe at the best fit, see fittedConfig, evaluated as
+// the fit evaluates it, through each observation); its free parameters at the
 // best fit with their errors and where each sits in its range (one at a
 // bound is flagged); the curves of its galaxy, and its posterior.
 import { useMemo } from 'react';
@@ -22,6 +22,14 @@ interface Product {
   kind: string;
   path: string;
   ids?: Record<string, string>;
+}
+
+// The recipe of a run that starts at its best fit, the solution of its
+// result (fit/restart.yaml); of one that is still to write it, at the
+// lowest chi-square so far (fit/best.yaml), which can be of a point that
+// its fitter only tried
+export function fittedConfig<P extends { kind?: unknown }>(products: P[]): P | undefined {
+  return products.find((p) => p.kind === 'restart_config') ?? products.find((p) => p.kind === 'best_config');
 }
 
 export interface Solution {
@@ -86,7 +94,7 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
   const file = products.find((p) => p.kind === 'fit_result');
   const text = useFileText(file ? `${run}/${file.path}` : null);
   const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : undefined), [text.data]);
-  const bestConfig = products.find((p) => p.kind === 'best_config');
+  const bestConfig = fittedConfig(products);
   const observations = useRunObservations(run, products, bestConfig);
   if (!file) return <p className="ob-text">The run has no result: it did not end with one.</p>;
   if (text.error) return <p className="error">{text.error.message}</p>;
@@ -114,8 +122,8 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
 
 // The observations of a run: the name of each, as its setup named their
 // pieces (see setup.json of the run: their files, that of the setup itself
-// of those in place, which have none), and its type, as the best fit has
-// it (fit/best.yaml), in their order
+// of those in place, which have none), and its type, as the recipe of the
+// best fit has it, in their order
 function useRunObservations(run: string, products: Product[], best: Product | undefined): { name: string | null; type: string | null }[] {
   const setup = products.find((p) => p.kind === 'setup');
   const text = useFileText(setup ? `${run}/${setup.path}` : null);

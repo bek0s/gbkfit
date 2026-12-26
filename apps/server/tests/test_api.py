@@ -653,7 +653,7 @@ def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
     for number, posterior in enumerate(posteriors, 1):
         path = pathlib.Path(root, f'study/runs/disk/{number}')
         with gbkfit.outputs.create(str(path), 'fit') as writer:
-            writer.write('fit/best.yaml', 'best_config', config)
+            writer.write('fit/restart.yaml', 'restart_config', config)
             if posterior is not None:
                 writer.write(
                     'fit/posterior.ecsv', 'posterior', Table(posterior))

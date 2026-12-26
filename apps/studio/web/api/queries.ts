@@ -1190,7 +1190,7 @@ function setupDescriptionQuery(path: string, setup: Record<string, unknown> | un
 }
 
 // A setup of a project of the given options (null: as its file has them,
-// e.g. the best fit of a run, its fit/best.yaml; none yet: nothing) at
+// e.g. the best fit of a run, its fit/restart.yaml; none yet: nothing) at
 // the starts of its parameters, as a fit evaluates it, through one of its
 // observations (see the server's /views/setup-observed): as useObserved,
 // with the residuals over the noise of the data, the merits of the setup

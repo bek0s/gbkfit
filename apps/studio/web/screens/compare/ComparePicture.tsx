@@ -2,7 +2,7 @@
 // best fit of a run that fitted it (at the observation it fitted it with),
 // in a colour of its own. Its tabs: the board (see Board: the dataset,
 // then of each result shown its model and its residuals, as the run's
-// best fit, fit/best.yaml, is evaluated as the fit evaluates it); the
+// best fit, see fittedConfig, is evaluated as the fit evaluates it); the
 // merits (its χ² reduced on this dataset, and of the fit as a whole its χ²,
 // free parameters, AIC, BIC, how far its BIC is behind the best, its
 // evidence, evaluations, time and whether it converged: those of a joint
@@ -18,7 +18,7 @@ import { duration, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
-import { errorsText, estimateOf, unitOf, withBands, type Estimate, type FitResult, type RunCurves } from '../fit/Results';
+import { errorsText, estimateOf, fittedConfig, unitOf, withBands, type Estimate, type FitResult, type RunCurves } from '../fit/Results';
 import { grouped } from '../../components/format';
 import { unitText } from '../../components/units';
 
@@ -43,7 +43,7 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 // What is known of a result: its result (fit/result.json), its best fit
-// (fit/best.yaml), its evaluation there through its observation of the
+// (see fittedConfig), its evaluation there through its observation of the
 // dataset (and why not), the reduced χ² of the dataset there, and the
 // other datasets it fitted (their names; none in place: null)
 interface Known {
@@ -60,7 +60,7 @@ export function ComparePicture({ project, dataset, results }: { project: string;
   const runs = results.map((result) => result.run);
   const manifests = useRuns(runs);
   const best = manifests.map((manifest, i) => {
-    const product = manifest?.products.find((p) => p.kind === 'best_config');
+    const product = fittedConfig(manifest?.products ?? []);
     return product ? `${runs[i]}/${String(product.path)}` : null;
   });
   const fitTexts = useRunProductTexts(runs, 'fit_result');

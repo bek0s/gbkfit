@@ -7076,7 +7076,7 @@
           "path"
         ],
         "title": "SetupObservedRequest",
-        "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its fit/best.yaml),\nwith the index of its observation that sees it."
+        "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its fit/restart.yaml),\nwith the index of its observation that sees it."
       },
       "SetupParamInfo": {
         "properties": {

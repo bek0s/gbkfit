@@ -3049,7 +3049,7 @@ export interface components {
          * SetupObservedRequest
          * @description A setup to observe at the starts of its parameters
          *     (see Renders.setup_observed): as SetupRequest (without its options,
-         *     as its file has it: e.g. the best fit of a run, its fit/best.yaml),
+         *     as its file has it: e.g. the best fit of a run, its fit/restart.yaml),
          *     with the index of its observation that sees it.
          */
         SetupObservedRequest: {

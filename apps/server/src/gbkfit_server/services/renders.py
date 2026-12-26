@@ -699,8 +699,8 @@ class Renders:
         Evaluate a setup as a fit evaluates it (see Setup.evaluate): of
         the given options as the file of a path (of a project, relative
         to the workspace; e.g. as it is edited), or of the file itself
-        without them (e.g. the best fit of a run, its fit/best.yaml), at
-        the starts of its parameters (see ParamSpace.reference), its
+        without them (e.g. the best fit of a run, its fit/restart.yaml),
+        at the starts of its parameters (see ParamSpace.reference), its
         solved values solved there (a file of an older version of the
         format, e.g. of an older run, in the current one;
         see _current_texts): its model on the grid of its observation of
@@ -771,8 +771,8 @@ class Renders:
     ) -> RunCurves:
         """
         Return the curves of the first galaxy of a run (a folder of the
-        workspace) at its best fit (its fit/best.yaml at its starts, of
-        an older version of the format in the current one;
+        workspace) at its best fit (its fit/restart.yaml at its starts,
+        of an older version of the format in the current one;
         see _current_texts), and their bands of its posterior, if it has
         one, of at most the given number of its samples, evenly spread
         in their weight (see RunCurves); telling progress the stage it
@@ -788,7 +788,7 @@ class Renders:
         tell('setting up')
         try:
             record = gbkfit.outputs.open(self._workspace.path(run))
-            filename = record.filename(record.product('best_config'))
+            filename = record.filename(record.product('restart_config'))
             description = gbkfit.setup.describe(
                 filename, _current_texts(filename))
             errors = [
