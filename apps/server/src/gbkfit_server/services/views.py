@@ -38,6 +38,7 @@ from .workspace import Workspace
 __all__ = [
     'MADE_PREFIX',
     'Cube',
+    'CubeLine',
     'Profiles',
     'Reading',
     'Views'
@@ -91,6 +92,18 @@ class Reading:
 
 
 @dataclasses.dataclass(frozen=True)
+class CubeLine:
+    """
+    One of the lines of a cube: its name, the channels about it, where
+    its light is rather than that of the others, and their velocities as
+    of its own rest (km/s).
+    """
+    name: str
+    channels: slice
+    velocities: np.ndarray
+
+
+@dataclasses.dataclass(frozen=True)
 class Cube:
     """
     A cube in the orientation of the model: its values (channels, ny,
@@ -102,7 +115,8 @@ class Cube:
     rendered of a galaxy, the size of its pixels (arcsec; None of a
     file); and of an array of an observation, the value the observation
     gives of it (e.g. GridData, with its world coordinates), to write it
-    as the observation records it (see Views.fits; None if none).
+    as the observation records it (see Views.fits; None if none), and
+    the lines in it, if they are known.
     """
     values: np.ndarray
     spectral: np.ndarray | None
@@ -111,6 +125,7 @@ class Cube:
     extent: tuple[float, float] | None
     step: float | None = None
     record: Any = None
+    lines: tuple[CubeLine, ...] = ()
 
     @classmethod
     def of(
@@ -119,16 +134,17 @@ class Cube:
             spectral: np.ndarray | None = None,
             unit: str | None = None,
             step: float | None = None,
-            record: Any = None
+            record: Any = None,
+            lines: tuple[CubeLine, ...] = ()
     ) -> Cube:
         """
         Return the cube of values (with the coordinates of channels, of
         a galaxy rendered, the size of its pixels, and of an array of an
-        observation, the value it gives of it).
+        observation, the value it gives of it and the lines in it).
         """
         return cls(
             values, spectral, unit, cube_range(values), cube_extent(values),
-            step, record)
+            step, record, lines)
 
     def velocities(self) -> np.ndarray | None:
         """Return the velocities of its channels (km/s), if they are."""
@@ -168,8 +184,8 @@ class Views:
         self._cubes: collections.OrderedDict[tuple, Cube] = \
             collections.OrderedDict()
         # The moment maps of the cubes kept, by their signal-to-noise
-        # ratios, methods and the cubes of their masks; and the masks of
-        # their signal, by their signal-to-noise ratios
+        # ratios, methods, the cubes of their masks and their lines; and
+        # the masks of their signal, by their signal-to-noise ratios
         self._moments: dict[
             tuple, dict[tuple, dict[str, np.ndarray]]] = {}
         self._masks: dict[tuple, dict[float, np.ndarray]] = {}
@@ -354,7 +370,8 @@ class Views:
     def moments(
             self, path: str, hdu: int, snr: float,
             method: Literal['moments', 'gauss_hermite'] = 'moments',
-            reading: Reading = Reading(), mask: str | None = None
+            reading: Reading = Reading(), mask: str | None = None,
+            line: str | None = None
     ) -> dict[str, np.ndarray]:
         """
         Return the quick moment maps of a cube, by name, of the voxels
@@ -367,17 +384,19 @@ class Views:
         fitted to each spectrum (slower), its h3 and h4
         (see gbkfit.moments.moment_maps); of its channels as read so
         (see cube: those of wavelengths or frequencies are velocities of
-        the rest given).
+        the rest given); of all of them, or of those of one of its lines
+        (see CubeLine), by its name, if given.
 
         Raises
         ------
         Invalid
             If its channels are not of velocities, as read so, or the
-            cube of the mask is not of its shape (or as cube).
+            cube of the mask is not of its shape, or it has no such line
+            (or as cube).
         """
         cube = self.cube(path, hdu, reading)
         key = self._key(path, hdu, reading)
-        kept = (snr, method, mask)
+        kept = (snr, method, mask, line)
         with self._lock:
             if kept in self._moments.get(key, {}):
                 return self._moments[key][kept]
@@ -387,9 +406,14 @@ class Views:
                 f"the channels of '{path}' are not of velocities: its "
                 f"moments need them (of wavelengths or frequencies, the "
                 f"rest of a line)")
-        if snr == 0:
-            values, blank = cube.values, None
-        else:
+        channels = slice(None)
+        if line is not None:
+            about = next((x for x in cube.lines if x.name == line), None)
+            if about is None:
+                raise Invalid(f"the cube '{path}' has no line {line}")
+            channels, velocities = about.channels, about.velocities
+        values, blank = cube.values[channels], None
+        if snr != 0:
             signal = self.signal(mask or path, 0 if mask else hdu, snr,
                                  reading)
             if signal.shape != cube.values.shape:
@@ -400,7 +424,8 @@ class Views:
             # A voxel left out has no flux: a missing value (NaN) would
             # mask the moments of its whole spectrum; see moment_maps;
             # the pixels with none kept have no moments
-            values = np.where(signal, cube.values, 0)
+            signal = signal[channels]
+            values = np.where(signal, values, 0)
             blank = ~signal.any(axis=0)
         maps = gbkfit.moments.moment_maps(
             values, velocities, orders=(0, 1, 2, 3, 4), method=method)

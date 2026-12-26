@@ -12,6 +12,7 @@ import { useChannelsOf, useMaps, useMomentsOf, useProfilesOf, usePVs, useSpectra
 import { ColourBar } from '../../components/ColourBar';
 import { contourPath } from '../../components/contour';
 import { mapUnit, SNR } from '../../components/CubeViewer';
+import { LinePick, lineShown } from '../../components/LinePick';
 import { significant, ticks } from '../../components/format';
 import { robustRange } from '../../components/MapPanel';
 import { directionOf, frameOf, skyAlong, type SkyFrame } from '../../components/sky';
@@ -1212,12 +1213,23 @@ const MOMENTS = [
 ] as const;
 
 export function MomentsView(props: ViewProps) {
-  const first = cubeOf(props.models[0].items);
-  const cubes = props.models.map((model) => cubeOf(model.items));
-  const [data, ...models] = useMomentsOf([
-    { path: first.data?.path, snr: SNR, mask: null },
-    ...cubes.map((cube) => ({ path: cube.model.path, snr: first.data ? SNR : 0, mask: first.data?.path ?? null })),
-  ]);
+  // (of the lines of the model of the most; a model without the line
+  // chosen has no moments)
+  const lined = props.models.reduce((most, model) => (model.observed.lines.length > most.observed.lines.length ? model : most));
+  const { lines } = lined.observed;
+  const line = lineShown(lines, props.marks.line);
+  const first = cubeOf(lined.items);
+  const [data, ...models] = useMomentsOf(
+    [
+      { path: first.data?.path, snr: SNR, mask: null },
+      ...props.models.map((model) => ({
+        path: line === null || model.observed.lines.includes(line) ? cubeOf(model.items).model.path : undefined,
+        snr: first.data ? SNR : 0,
+        mask: first.data?.path ?? null,
+      })),
+    ],
+    line,
+  );
   const columns = MOMENTS.map(({ key, title, median }): MapColumn => {
     const d = data.data?.find((array) => array.info.name === key)?.values;
     return {
@@ -1239,7 +1251,12 @@ export function MomentsView(props: ViewProps) {
       cube={first}
       columns={columns}
       error={error?.message ?? null}
-      options={<span className="fx-faint fx-small">Measured alike from the cubes, in the mask of the data's signal.</span>}
+      options={
+        <>
+          <LinePick lines={lines} chosen={line} onChoose={(chosen) => props.onMarks((m) => ({ ...m, line: chosen }))} />
+          <span className="fx-faint fx-small">Measured alike from the cubes, in the mask of the data's signal.</span>
+        </>
+      }
       note={`For the eye: the fit compares the cube, channel by channel. Their residuals are the data minus the model${props.models.length > 1 ? 's' : ''}.`}
     />
   );

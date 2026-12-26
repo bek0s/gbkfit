@@ -54,15 +54,17 @@ export type Line = [Pixel, Pixel];
 
 // What the views of an observation mark: the pixels whose spectra are
 // pinned, the cut of PV (along the major and minor axes, or drawn, with
-// its ends), and the cut across moment maps (none: along the major axis)
+// its ends), the cut across moment maps (none: along the major axis), and
+// the line the moments of a cube are about (none: the first)
 export interface Marks {
   pins: Pixel[];
   cut: 'axes' | 'drawn';
   drawn: Line | null;
   across: Line | null;
+  line: string | null;
 }
 
-export const NO_MARKS: Marks = { pins: [], cut: 'axes', drawn: null, across: null };
+export const NO_MARKS: Marks = { pins: [], cut: 'axes', drawn: null, across: null, line: null };
 
 // A model on the board: its key, its name (of its rows), its colour (CSS;
 // none: the colour of the model of the board), the reduced χ² of its data

@@ -428,7 +428,9 @@ export interface paths {
          *     see Views.moments): measured as moments, its flux, velocity,
          *     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
          *     fitted to each spectrum, its h3 and h4. Its spectral axis is read so
-         *     (see _reading): its channels must be velocities.
+         *     (see _reading): its channels must be velocities. Of a cube of an
+         *     observation, they are about one of its lines, by name, if given (see
+         *     ObservedInfo).
          */
         get: operations["view_moments_api_v1_views_moments__path__get"];
         put?: never;
@@ -2543,11 +2545,13 @@ export interface components {
          * @description A galaxy as an observation of its project sees it: the type of the
          *     observation (e.g. 'pixel_spectra'), its arrays (the model of each
          *     item, and the data and errors of the data, if it has them), the
-         *     warnings of the library as it set them up, where the galaxy is for
-         *     it (of a setup, its first galaxy the observation sees; null without
-         *     one), and of a setup, the rotation of that galaxy along its major
-         *     axis (null if it has none) and its merits (null without data); and
-         *     the velocities of its channels (km/s; null without a spectral axis).
+         *     warnings of the library as it set them up, the lines of the galaxy
+         *     in its cube, by name, if they are known, which the moments can be
+         *     about (see /views/moments), where the galaxy is for it (of a setup,
+         *     its first galaxy the observation sees; null without one), and
+         *     of a setup, the rotation of that galaxy along its major axis (null
+         *     if it has none) and its merits (null without data); and the
+         *     velocities of its channels (km/s; null without a spectral axis).
          */
         ObservedInfo: {
             /** Type */
@@ -2556,6 +2560,8 @@ export interface components {
             arrays: components["schemas"]["ObservedArrayInfo"][];
             /** Notes */
             notes: string[];
+            /** Lines */
+            lines: string[];
             placement?: components["schemas"]["PlacementInfo"] | null;
             rotation?: components["schemas"]["RotationInfo"] | null;
             merits?: components["schemas"]["MeritsInfo"] | null;
@@ -4098,6 +4104,7 @@ export interface operations {
                 snr?: number;
                 method?: "moments" | "gauss_hermite";
                 mask?: string | null;
+                line?: string | null;
                 spectral_rest?: string | null;
                 spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;

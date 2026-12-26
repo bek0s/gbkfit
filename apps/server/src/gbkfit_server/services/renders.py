@@ -14,6 +14,7 @@ any).
 
 import dataclasses
 import functools
+import itertools
 import logging
 import math
 import os
@@ -42,15 +43,15 @@ from gbkfit.fitting import weighted_quantiles
 from gbkfit.grid import (
     GridData, SpectraData, VelocityConvention, doppler, sky_to_pixel)
 from gbkfit.model import (
-    Bounded, Component, Extras, Galaxy, GalaxyFunctions, galaxy_parser,
-    orbit_weights, plane_frame)
+    Bounded, Component, Extras, Galaxy, GalaxyFunctions, LinePlacement,
+    galaxy_parser, orbit_weights, plane_frame)
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.params import ParamSpace
 
 from .errors import Invalid
 from .galaxies import param_values
 from .observations import channels_of, field_of
-from .views import Cube
+from .views import Cube, CubeLine
 from .workspace import Workspace
 
 
@@ -103,6 +104,10 @@ _MASS_REACH = 30.0
 
 # The kinds of the arrays of an observation kept (see ObservedArray)
 _OBSERVED_KINDS = ('model', 'data', 'error', 'residual', 'wresidual')
+
+# Lines of a cube nearer to each other than this (km/s; e.g. [OII]) are
+# not told apart by the motions of a galaxy: one, for its moments
+_APART = 400.0
 
 # The radii the rotation along the major axis is given at, on each side
 _NROTATION = 16
@@ -314,8 +319,9 @@ class Observed:
     A galaxy as an observation sees it (see Renders.observed): the type
     of the observation (e.g. 'pixel_spectra'), its arrays (the model of
     each item, and the data and errors of the data, if it has them), the
-    velocities of its channels (km/s; None without a spectral axis), and
-    the warnings of the library as it set them up (e.g. a PSF narrower
+    velocities of its channels (km/s; None without a spectral axis), the
+    lines of the galaxy in its cube, if known (see _cube_lines), and the
+    warnings of the library as it set them up (e.g. a PSF narrower
     than the pixels), and its pixels on the sky: their size (x, y;
     arcsec) and the pixel (x, y; 0-based) that the model measures
     positions from; and where the galaxy is for it (see Placement; of a
@@ -330,6 +336,7 @@ class Observed:
     notes: list[str]
     step: tuple[float, float]
     rpix: tuple[float, float]
+    lines: tuple[CubeLine, ...] = ()
     placement: Placement | None = None
     rotation: Rotation | None = None
     merits: Merits | None = None
@@ -711,6 +718,7 @@ class Renders:
             raise Invalid(error_message(e)) from e
         observed = _observed(seen[0], outputs, None, notes)
         observed.placement = _placement(galaxy, values, seen[0])
+        observed.lines = _cube_lines(seen[0], galaxy, values)
         return observed
 
     def setup_observed(
@@ -784,6 +792,8 @@ class Renders:
                 group, first, group.moved(observation, evaluation.values))
             observed.placement = _placement(
                 group.galaxies()[first], values, seen)
+            observed.lines = _cube_lines(
+                seen, group.galaxies()[first], values)
             observed.rotation = _major_rotation(
                 group.galaxies()[first], values)
         return observed
@@ -1270,6 +1280,86 @@ def _placement(
         half = abs(channels.step) / 2
         in_channels = low - half <= velocity <= high + half
     return Placement(centre, posa, velocity, in_field, in_channels)
+
+
+def _line_factors(observation: Any, galaxy: Galaxy) -> dict[str, float]:
+    """
+    Return the lines of a galaxy that an observation sees, by name: the
+    1 + z of each on its spectral axis, with the galaxy at rest (see
+    gbkfit.model.Lines.factors).
+    """
+    axis = observation.grid().spectral()
+    seen = observation.tracer().line_names()
+    factors: dict[str, float] = {}
+    for component in galaxy.components():
+        light = component.light()
+        lines = None if light is None else light.lines()
+        if lines is None or lines.items() is None:
+            continue
+        for name, factor in zip(
+                lines.names(), lines.factors(axis, galaxy.redshift())):
+            if seen is None or name in seen:
+                factors.setdefault(name, float(factor))
+    return factors
+
+
+def _cube_lines(
+        observation: Any, galaxy: Galaxy, values: Mapping[str, Any]
+) -> tuple[CubeLine, ...]:
+    """
+    Return the lines of a galaxy, at the values of its parameters, in
+    the cube an observation makes of it (see CubeLine): that at the rest
+    of the channels first, then the others in their order. Each has the
+    channels to half-way to the lines beside it, at the systemic
+    velocity of the galaxy; those nearer than _APART are one, named by
+    all of them ('a + b'), at the first of them.
+    """
+    channels = channels_of(observation)
+    frame = _placing_frame(galaxy)
+    if observation.type() != 'pixel_spectra' or channels is None \
+            or frame is None or frame.vsys is None:
+        return ()
+    factors = _line_factors(observation, galaxy)
+    if not factors:
+        return ()
+    names = list(factors)
+    placement = LinePlacement(
+        np.array(list(factors.values())), observation.grid().spectral())
+    vsys = float(np.ravel(np.asarray(values[frame.vsys], dtype=float))[0])
+    offsets, scales = placement(vsys).T
+    centres = placement.centres(vsys)
+    # The rest of the channels is that of a line as emitted, or as
+    # observed
+    shifts = np.log(list(factors.values()))
+    at_rest = int(np.argmin(np.minimum(
+        np.abs(shifts), np.abs(shifts - math.log(1 + galaxy.redshift())))))
+    # The lines from the lowest velocity, those near each other as one,
+    # and the velocities half-way between them
+    groups: list[list[int]] = []
+    for i in np.argsort(centres):
+        if groups and centres[i] - centres[groups[-1][-1]] < _APART:
+            groups[-1].append(int(i))
+        else:
+            groups.append([int(i)])
+    edges = [-np.inf] + [
+        (centres[a[-1]] + centres[b[0]]) / 2
+        for a, b in itertools.pairwise(groups)] + [np.inf]
+    velocities = channels.first + channels.step * np.arange(channels.size)
+    low, high = velocities.min(), velocities.max()
+    found = {}
+    for group, start, end in zip(groups, edges, edges[1:]):
+        within = np.flatnonzero((velocities >= start) & (velocities < end))
+        if len(within) < 2 or not np.any(
+                (centres[group] >= low) & (centres[group] <= high)):
+            continue
+        first = min(group)
+        own = slice(int(within[0]), int(within[-1]) + 1)
+        # The motions about it as those about the line at rest
+        found[at_rest not in group, first] = CubeLine(
+            ' + '.join(names[i] for i in sorted(group)), own,
+            offsets[at_rest] + scales[at_rest] * (
+                velocities[own] - offsets[first]) / scales[first])
+    return tuple(found[key] for key in sorted(found))
 
 
 def _major_rotation(

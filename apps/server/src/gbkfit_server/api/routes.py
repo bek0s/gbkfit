@@ -406,7 +406,7 @@ def view_moments(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         snr: float = 5,
         method: Literal['moments', 'gauss_hermite'] = 'moments',
-        mask: str | None = None
+        mask: str | None = None, line: str | None = None
 ) -> Response:
     """
     Return the quick moment maps of a cube (NaN where they are not
@@ -417,9 +417,12 @@ def view_moments(
     see Views.moments): measured as moments, its flux, velocity,
     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
     fitted to each spectrum, its h3 and h4. Its spectral axis is read so
-    (see _reading): its channels must be velocities.
+    (see _reading): its channels must be velocities. Of a cube of an
+    observation, they are about one of its lines, by name, if given (see
+    ObservedInfo).
     """
-    maps = server.views.moments(path, hdu, snr, method, reading, mask)
+    maps = server.views.moments(
+        path, hdu, snr, method, reading, mask, line)
     arrays = [(dict(name=name), data) for name, data in maps.items()]
     return Response(
         frames.array_frame(dict(path=path, hdu=hdu), arrays),
@@ -880,7 +883,7 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
         spectral = observed.velocities if array.values.ndim == 3 else None
         cube = Cube.of(
             values, spectral, 'km/s' if spectral is not None else None,
-            record=array.record)
+            record=array.record, lines=observed.lines)
         nchannels, ny, nx = values.shape
         arrays.append(ObservedArrayInfo(
             kind=array.kind, item=array.item, path=server.views.put(cube),
@@ -901,6 +904,7 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
             observed.rotation, from_attributes=True)
     return ObservedInfo(
         type=observed.type, arrays=arrays, notes=observed.notes,
+        lines=[line.name for line in observed.lines],
         placement=placement, rotation=rotation, merits=merits,
         velocities=velocities)
 

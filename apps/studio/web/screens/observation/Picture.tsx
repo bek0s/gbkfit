@@ -22,6 +22,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
 import { isObject, type Options } from '../../components/schema';
 import { DropMenu } from '../../components/ui/overlays';
+import { LinePick, lineShown } from '../../components/LinePick';
 import { useLast } from '../../components/useLast';
 import { snap } from '../../components/values';
 import { problemText, useProblemList } from '../../components/Problems';
@@ -97,6 +98,7 @@ export function ObservationPicture({
   const channels = useLast(sampling?.channels ?? undefined) ?? null;
   const fieldWidth = field ? Math.max(field.size[0], field.size[1]) : null;
   const [quantity, setQuantity] = useState<Quantity>('velocity');
+  const [line, setLine] = useState<string | null>(null);
   const [showPsf, setShowPsf] = useState(true);
   const [showPixels, setShowPixels] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
@@ -147,7 +149,7 @@ export function ObservationPicture({
   // and how far it was moved)
   const current = observed.data && !observed.isPlaceholderData ? { ...observed.data, of: asked.galaxy?.label === 'test' ? 'the test galaxy' : (asked.galaxy?.label ?? ''), label: asked.galaxy?.label, moved: asked.moved } : undefined;
   const lastObserved = useLast(current);
-  const maps = useObservedMaps(observed.data, shownQuantity);
+  const maps = useObservedMaps(observed.data, shownQuantity, line);
   const mainMap = useLast(maps.map);
   const cube = maps.cube;
 
@@ -299,6 +301,7 @@ export function ObservationPicture({
             }
           />
         </span>
+        <LinePick lines={observed.data?.lines ?? []} chosen={line} onChoose={setLine} />
         <span className="lp-field">
           Field
           <span className="lp-grp">
@@ -408,13 +411,13 @@ export function ObservationPicture({
 }
 
 // The maps of a galaxy as an observation sees it, of a quantity (see
-// SkyMap): of the moments of its cube, or of its moment maps, or of its
-// image; and its cube, if it has one
-function useObservedMaps(observed: Observed | undefined, quantity: Quantity): { map: SkyMap | undefined; cube: Observed['arrays'][number] | undefined; pending: boolean } {
+// SkyMap): of the moments of its cube (about the line chosen, of several),
+// or of its moment maps, or of its image; and its cube, if it has one
+function useObservedMaps(observed: Observed | undefined, quantity: Quantity, line: string | null): { map: SkyMap | undefined; cube: Observed['arrays'][number] | undefined; pending: boolean } {
   const models = observed?.arrays.filter((a) => a.kind === 'model') ?? [];
   const type = observed?.type;
   const cube = type === 'pixel_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
-  const moments = useMoments(cube?.path ?? '', 0, 0, cube !== undefined);
+  const moments = useMoments(cube?.path ?? '', 0, 0, cube !== undefined, 'moments', null, null, lineShown(observed?.lines ?? [], line));
   const item = type === 'pixel_moments' ? models.find((a) => a.item === ITEM_MAPS[quantity]) : type === 'pixel_brightness' && quantity === 'intensity' ? models.find((a) => a.item === 'brightness') : undefined;
   const light = type === 'pixel_moments' ? models.find((a) => a.item === 'moment0') : undefined;
   const [itemValues, lightValues] = useMaps([...(item ? [{ path: item.path, hdu: 0 }] : []), ...(light && light !== item ? [{ path: light.path, hdu: 0 }] : [])]);

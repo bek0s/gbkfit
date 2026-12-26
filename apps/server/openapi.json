@@ -1391,7 +1391,7 @@
     "/api/v1/views/moments/{path}": {
       "get": {
         "summary": "View Moments",
-        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike;\nsee Views.moments): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. Its spectral axis is read so\n(see _reading): its channels must be velocities.",
+        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike;\nsee Views.moments): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. Its spectral axis is read so\n(see _reading): its channels must be velocities. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
         "operationId": "view_moments_api_v1_views_moments__path__get",
         "parameters": [
           {
@@ -1450,6 +1450,22 @@
                 }
               ],
               "title": "Mask"
+            }
+          },
+          {
+            "name": "line",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line"
             }
           },
           {
@@ -5891,6 +5907,13 @@
             "type": "array",
             "title": "Notes"
           },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
           "placement": {
             "anyOf": [
               {
@@ -5940,10 +5963,11 @@
         "required": [
           "type",
           "arrays",
-          "notes"
+          "notes",
+          "lines"
         ],
         "title": "ObservedInfo",
-        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, where the galaxy is for\nit (of a setup, its first galaxy the observation sees; null without\none), and of a setup, the rotation of that galaxy along its major\naxis (null if it has none) and its merits (null without data); and\nthe velocities of its channels (km/s; null without a spectral axis)."
+        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, the lines of the galaxy\nin its cube, by name, if they are known, which the moments can be\nabout (see /views/moments), where the galaxy is for it (of a setup,\nits first galaxy the observation sees; null without one), and\nof a setup, the rotation of that galaxy along its major axis (null\nif it has none) and its merits (null without data); and the\nvelocities of its channels (km/s; null without a spectral axis)."
       },
       "ObservedRequest": {
         "properties": {

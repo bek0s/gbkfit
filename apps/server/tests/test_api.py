@@ -2541,6 +2541,44 @@ def test_an_observation_with_offsets_is_drawn_without_them(client):
     assert spectra[0] == spectra[1]
 
 
+def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
+    # [NII] 6583 is 942 km/s from Halpha: about either, the velocity in
+    # the middle is the systemic one
+    galaxy = dict(copy.deepcopy(RENDERED), redshift=0)
+    gas = galaxy['components'][0]
+    gas['lines'] = ['halpha', 'nii6583']
+    cube = dict(
+        type='pixel_spectra', size=[9, 9], step=2, spectral=dict(
+            size=100, step=20, rval=400, rest='6564.61 Angstrom',
+            convention='optical'))
+    ids = dict(project='study', galaxy=galaxy, observation=cube)
+    response = client.post('/api/v1/views/observed', json=dict(
+        ids, properties=dict(gas_vsys=30)))
+    assert response.status_code == 200, response.text
+    info = response.json()
+    assert info['lines'] == ['halpha', 'nii6583']
+
+    def velocity(**about):
+        response = client.get(
+            f"/api/v1/views/moments/{info['arrays'][0]['path']}",
+            params=dict(hdu=0, snr=0, **about))
+        assert response.status_code == 200, response.text
+        return frames.arrays(*frames.decode(response.content))[1][4, 4]
+
+    for line in info['lines']:
+        assert velocity(line=line) == pytest.approx(30, abs=10)
+    assert velocity() > 200
+    response = client.get(
+        f"/api/v1/views/moments/{info['arrays'][0]['path']}",
+        params=dict(hdu=0, line='oiii5007'))
+    assert response.status_code == 400
+    # Two near each other are one
+    gas['lines'] = ['halpha', 'oii3726', 'oii3729']
+    cube['spectral'] |= dict(rest='3727.09 Angstrom')
+    assert client.post('/api/v1/views/observed', json=ids).json()[
+        'lines'] == ['oii3726 + oii3729']
+
+
 def test_a_galaxy_is_rendered_over_a_field_given(client):
     # A field 40 arcsec wide about (100, 0): the disk at the origin is
     # out of it, and one at (100, 0) is in the middle

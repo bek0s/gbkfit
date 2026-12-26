@@ -107,6 +107,7 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
         onBand={setBand}
         noiseless
         frame={frame}
+        lines={observed.lines}
       />
     );
   }

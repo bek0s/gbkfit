@@ -22,6 +22,7 @@ import type { FrameArray } from '../api/frames';
 import { useChannel, useMoments, useSpectrum, type Reading } from '../api/queries';
 import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
+import { LinePick, lineShown } from './LinePick';
 import { MapPanel, robustRange } from './MapPanel';
 import type { Region } from './MapView';
 import { SpectrumPlot, valueRange } from './SpectrumPlot';
@@ -93,6 +94,7 @@ export function CubeViewer({
   noiseless = false,
   moments: which = 'all',
   reading = null,
+  lines = [],
 }: {
   layers: Layer[];
   // Its shape in the order of the model (x, y, then its channels)
@@ -122,6 +124,9 @@ export function CubeViewer({
   // How its spectral axis is read, by every view of it (e.g. as velocities
   // of the rest of its dataset; none: as its file says)
   reading?: Reading | null;
+  // The lines in it, if they are known, which its moments are about, one
+  // at a time
+  lines?: string[];
 }) {
   const [nx, ny, nchannels] = shape;
   const [layerKey, setLayerKey] = useState<Layer['key']>('data');
@@ -132,6 +137,7 @@ export function CubeViewer({
   // The pixel picked (none: the total spectrum is shown)
   const [pixel, setPixel] = useState<[number, number] | null>(null);
   const [snr, setSnr] = useState(noiseless ? 0 : SNR);
+  const [line, setLine] = useState<string | null>(null);
   // The window of the spectrum shown (first and last channel; null: all)
   const [zoomedSpectrum, setSpectrumZoom] = useState<[number, number] | null>(null);
   const spectrumZoom = zoomedSpectrum !== null && zoomedSpectrum[1] < nchannels ? zoomedSpectrum : null;
@@ -170,7 +176,7 @@ export function CubeViewer({
   const more = MORE_MOMENTS.find((m) => m.view === shown);
   const plane = useChannel(layer.path, layer.hdu, channel, reading);
   const method = MOMENTS.find((m) => m.view === shown)?.method ?? 'moments';
-  const moments = useMoments(data.path, data.hdu, snr, shown !== 'channel', method, reading);
+  const moments = useMoments(data.path, data.hdu, snr, shown !== 'channel', method, reading, null, lineShown(lines, line));
   const spectrum = useSpectrum(layer.path, layer.hdu, shownPixel, selection, reading);
   // (a model without noise starts at the brightest channel of its total
   // spectrum, as its middle one may hold none of its light, e.g. between
@@ -292,6 +298,7 @@ export function CubeViewer({
         ) : (
           !withMoments && <h2>{data.title}</h2>
         )}
+        {shown !== 'channel' && <LinePick lines={lines} chosen={line} onChoose={setLine} />}
         <span className="viewer-head-gap" />
         {actions}
       </div>

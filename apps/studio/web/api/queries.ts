@@ -324,7 +324,8 @@ function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null
 // moments of a model measured alike): measured as moments, its flux,
 // velocity, dispersion, skewness and kurtosis; or of a Gauss-Hermite
 // series fitted to each spectrum, its h3 and h4; its spectral axis read
-// so (its channels must be velocities)
+// so (its channels must be velocities); of a cube of an observation, about
+// one of its lines, if given (see Observed)
 export function useMoments(
   path: string,
   hdu: number,
@@ -333,23 +334,24 @@ export function useMoments(
   method: 'moments' | 'gauss_hermite' = 'moments',
   reading: Reading | null = null,
   mask: string | null = null,
+  line: string | null = null,
 ) {
-  return useQuery(momentsQuery(path, hdu, snr, enabled, method, reading, mask));
+  return useQuery(momentsQuery(path, hdu, snr, enabled, method, reading, mask, line));
 }
 
 // The quick moment maps of several cubes (as useMoments: each its cube, of
 // array 0, as measured, and the cube of its mask; none: none), in their
-// order
-export function useMomentsOf(cubes: { path: string | undefined; snr: number; mask: string | null }[]) {
+// order; about a line of theirs, if given
+export function useMomentsOf(cubes: { path: string | undefined; snr: number; mask: string | null }[], line: string | null = null) {
   return useQueries({
-    queries: cubes.map(({ path, snr, mask }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, mask)),
+    queries: cubes.map(({ path, snr, mask }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, mask, line)),
   });
 }
 
-function momentsQuery(path: string, hdu: number, snr: number, enabled: boolean, method: 'moments' | 'gauss_hermite', reading: Reading | null, mask: string | null) {
-  const query = { hdu, snr, method, ...readingQuery(reading), ...(mask ? { mask } : {}) };
+function momentsQuery(path: string, hdu: number, snr: number, enabled: boolean, method: 'moments' | 'gauss_hermite', reading: Reading | null, mask: string | null, line: string | null) {
+  const query = { hdu, snr, method, ...readingQuery(reading), ...(mask ? { mask } : {}), ...(line ? { line } : {}) };
   return {
-    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), mask ?? ''),
+    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), mask ?? '', line ?? ''),
     enabled,
     placeholderData: keepPreviousData,
     queryFn: async () =>

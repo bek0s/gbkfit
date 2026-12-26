@@ -1316,8 +1316,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-chip[data-kind="warn"] { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
 .ob-chip[data-kind="warn"] b { color: var(--warn); }
 /* (the galaxy of the picture, a choice in the bar) */
-.ob-pick { display: inline-flex; align-items: center; gap: 8px; }
-.sh-num.ob-pick-box { width: 140px; height: 28px; }
+.ob-pick, .line-pick { display: inline-flex; align-items: center; gap: 8px; font: var(--text-label); }
+.sh-num.ob-pick-box, .line-pick .sh-num { width: 140px; height: 28px; }
+.viewer-head .line-pick .sh-num { width: 92px; }
 @container (max-width: 150px) { .ob-key, .lp-compass { display: none; } }
 
 /* a galaxy seen by an observation (see screens/galaxy/Seen.tsx): the
