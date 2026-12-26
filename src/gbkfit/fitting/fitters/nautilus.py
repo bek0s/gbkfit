@@ -68,7 +68,8 @@ class FitterNautilus(Fitter):
     seed : int, optional
         The seed of the random numbers.
     uncertainty : UncertaintyOptions, optional
-        How to work out the uncertainty of the best solution.
+        How to work out the uncertainty of the best solution (by
+        default, none: the samples give it).
 
     Raises
     ------

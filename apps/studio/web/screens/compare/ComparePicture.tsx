@@ -7,8 +7,9 @@
 // free parameters, AIC, BIC, how far its BIC is behind the best, its
 // evidence, evaluations, time and whether it converged: those of a joint
 // fit are of more data, so they are not compared); the values (the
-// parameters of every result side by side, best ± error, boxed where a
-// result differs from the best by more than their errors); and the curves
+// parameters of every result side by side with their errors, see
+// estimateOf, boxed where a result differs from the best by more than
+// their errors); and the curves
 // (the rotation, dispersion and light of each result's first galaxy, with
 // their bands of its posterior, see the server's /views/run-curves).
 import { useState, type ReactNode } from 'react';
@@ -17,7 +18,7 @@ import { duration, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
-import { unitOf, withBands, type FitResult, type RunCurves } from '../fit/Results';
+import { errorsText, estimateOf, unitOf, withBands, type Estimate, type FitResult, type RunCurves } from '../fit/Results';
 import { grouped } from '../../components/format';
 import { unitText } from '../../components/units';
 
@@ -272,6 +273,13 @@ function ResultName({ result }: { result: CompareResult }) {
 // ---------------------------------------------------------------------------
 // The values
 
+// Whether two estimates differ by more than their errors, those towards
+// each other (without errors: not known, so no)
+function apart(a: Estimate, b: Estimate): boolean {
+  const [lower, upper] = a.value < b.value ? [a, b] : [b, a];
+  return lower.above !== null && upper.below !== null && upper.value - lower.value > Math.hypot(lower.above, upper.below);
+}
+
 function Values({ known }: { known: Known[] }) {
   // (the titles of the parameters, as the library describes the best fit
   // of each result)
@@ -287,25 +295,22 @@ function Values({ known }: { known: Known[] }) {
     if (!solution || !(name in solution.elements)) return <span className="fx-faint">—</span>;
     const unit = unitText(unitOf(k.fit!.units, name) ?? null);
     if (!(name in solution.free)) return <span className="fx-faint">{significant(solution.elements[name], 4)}</span>;
-    const value = solution.free[name];
-    const error = solution.covariance?.std?.[name];
+    const estimate = estimateOf(k.fit!, name);
     const text = (
       <>
-        {significant(value, 4)}
-        <small>{error !== undefined && Number.isFinite(error) ? ` ± ${significant(error, 2)}` : ''}</small>
+        {significant(estimate.value, 4)}
+        <small>{errorsText(estimate)}</small>
       </>
     );
-    // (boxed where it differs from the reference by more than their errors)
-    const theirs = reference?.fit?.solutions[0];
-    const other = theirs && k !== reference && name in theirs.free ? [theirs.free[name], theirs.covariance?.std?.[name]] : null;
-    const differs = other && error !== undefined && other[1] !== undefined && Number.isFinite(error) && Number.isFinite(other[1]!) && Math.abs(value - other[0]!) > Math.hypot(error, other[1]!);
+    const theirs = reference?.fit;
+    const differs = theirs && k !== reference && name in theirs.solutions[0].free && apart(estimate, estimateOf(theirs, name));
     return <span className={differs ? 'fx-cp-differs' : undefined} title={differs ? `differs from ${reference!.result.title} by more than their errors` : unit ? unit : undefined}>{text}</span>;
   };
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Values</h2>
-        <span className="fx-faint fx-small">the best fit ± its error; a box where a result differs from {reference ? reference.result.title : 'the best'} by more than their errors</span>
+        <span className="fx-faint fx-small">the best fit ± its error (of samplers, the median and the range of 68% of the samples); a box where a result differs from {reference ? reference.result.title : 'the best'} by more than their errors</span>
       </div>
       <div className="fx-cp-table">
         <table className="fx-cp-values">

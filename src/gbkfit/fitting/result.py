@@ -565,9 +565,9 @@ class FitResult:
 
     def summary(self) -> str:
         """
-        Return a summary for humans: the best fit and its errors, of the
-        free elements and the derived values (with those of the
-        bootstrap, if run).
+        Return a summary for humans: the best fit and its errors (of the
+        covariance, the samples and the bootstrap, those there are), of
+        the free elements and the derived values.
         """
         best = self.best()
         lines = [
@@ -589,9 +589,10 @@ class FitResult:
                 labels.append(label)
         std = (
             best.covariance.element_std | best.covariance.derived_std
-            if best.covariance else {})
+            if best.covariance else None)
         lines.append(
-            f"{'name':<16} {'best':>12} {'std':>12} "
+            f"{'name':<16} {'best':>12} "
+            + ('' if std is None else f"{'std':>12} ")
             + ' '.join(f"{label + ' 16/50/84':>38}" for label in labels)
             + "  unit")
         for name, value in (_free_elements(best) | best.derived).items():
@@ -600,7 +601,9 @@ class FitResult:
                 if (q := column.get(name)) is not None else ' ' * 38
                 for column in columns]
             lines.append((
-                f"{name:<16} {value:>12.6g} {std.get(name, math.nan):>12.6g} "
+                f"{name:<16} {value:>12.6g} "
+                + ('' if std is None
+                   else f"{std.get(name, math.nan):>12.6g} ")
                 + ' '.join(q_texts) + '  ' + self._unit(name)).rstrip())
         if best.covariance and best.covariance.unconstrained:
             lines.append(

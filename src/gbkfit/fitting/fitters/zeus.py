@@ -82,7 +82,8 @@ class FitterZeus(FitterWalkers):
         NumPy and of the module random, which it seeds for the run, and
         restores after it).
     uncertainty : UncertaintyOptions, optional
-        How to work out the uncertainty of the best solution.
+        How to work out the uncertainty of the best solution (by
+        default, none: the samples give it).
 
     Raises
     ------

@@ -24,7 +24,7 @@ from gbkfit.dataset import Data, DatasetPixelBrightness
 from gbkfit.driver import DriverHost
 from gbkfit.fitting import (
     EvaluationLog, FitParamBounded, FitParamPrior, FitProblem, SubFitLog,
-    read_chain, read_evaluations)
+    UncertaintyOptions, read_chain, read_evaluations)
 from gbkfit.instrument import ImageInstrument, PSFGauss
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import (
@@ -677,7 +677,7 @@ def test_residuals_that_are_not_numbers_count_as_chi_squares_do(
 def test_a_covariance_steps_to_the_side_the_parameters_take():
     # At xpos just above 0, the tie fails a step below: the difference
     # is one-sided there, not the end of the covariance
-    from gbkfit.fitting import UncertaintyOptions, covariance, fitter_parser
+    from gbkfit.fitting import covariance, fitter_parser
     objective = mock_objective(DriverHost())
     params = ParamSpace.from_properties(
         objective.pdescs(),
@@ -1092,6 +1092,25 @@ def test_a_stopped_emcee_thins_the_chain_it_kept(tmp_path):
     assert len(result.posterior.samples) == 16
 
 
+def test_the_errors_of_a_sampler_are_of_its_samples():
+    # No covariance or Laplace samples beside them, unless asked for
+    pytest.importorskip('emcee')
+    from gbkfit.fitting.fitters.emcee import FitterEmcee
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), prior_properties(10))
+    options = dict(nwalkers=16, nsteps=10)
+    result = FitterEmcee(**options).fit(objective, params)
+    assert result.best().covariance is None
+    assert result.best().laplace is None
+    header = result.summary().split('\n')[3].split()
+    assert header == ['name', 'best', 'posterior', '16/50/84', 'unit']
+    asked = FitterEmcee(**options, uncertainty=UncertaintyOptions()).fit(
+        objective, params)
+    assert asked.best().covariance is not None
+    assert ' std ' in asked.summary()
+
+
 def test_a_grid_maps_the_chi2_of_two_free_elements():
     # The others fixed at the truth, which is on the grid: its lowest
     # point, to the noise
@@ -1175,7 +1194,6 @@ def test_optimizers_of_the_aicp_minimise_it():
     from gbkfit.fitting.fitters.cmaes import FitterCMAES
     from gbkfit.fitting.fitters.grid import FitterGrid
     from gbkfit.fitting.fitters.multistart import FitterMultiStart
-    from gbkfit.fitting.uncertainty import UncertaintyOptions
     mocked = mock_objective(
         DriverHost(), name='obs', flux_scale='one')
     plan = mocked.group_plan()
@@ -2044,8 +2062,10 @@ def test_emcee_posterior_agrees_with_the_covariance():
     for name in properties:
         properties[name] |= dict(value=TRUE[name], width=1e-3)
     params = ParamSpace.from_properties(objective.pdescs(), properties)
-    result = FitterEmcee(nwalkers=24, nsteps=1000, burnin=300).fit(
-        objective, params)
+    result = FitterEmcee(
+        nwalkers=24, nsteps=1000, burnin=300,
+        uncertainty=UncertaintyOptions()
+    ).fit(objective, params)
     check_posterior(result)
 
 
@@ -2058,8 +2078,10 @@ def test_zeus_posterior_agrees_with_the_covariance():
     for name in properties:
         properties[name] |= dict(value=TRUE[name], width=1e-3)
     params = ParamSpace.from_properties(objective.pdescs(), properties)
-    result = FitterZeus(nwalkers=24, nsteps=400, burnin=100).fit(
-        objective, params)
+    result = FitterZeus(
+        nwalkers=24, nsteps=400, burnin=100,
+        uncertainty=UncertaintyOptions()
+    ).fit(objective, params)
     check_posterior(result)
 
 
@@ -2070,7 +2092,9 @@ def test_nautilus_posterior_agrees_with_the_covariance():
     objective = mock_objective(DriverHost())
     params = ParamSpace.from_properties(
         objective.pdescs(), prior_properties(10))
-    result = FitterNautilus(n_live=300, n_eff=2000).fit(objective, params)
+    result = FitterNautilus(
+        n_live=300, n_eff=2000, uncertainty=UncertaintyOptions()
+    ).fit(objective, params)
     check_posterior(result)
     assert math.isfinite(result.evidence.log_z)
 
@@ -2082,7 +2106,8 @@ def test_dnest4_posterior_agrees_with_the_covariance():
     params = ParamSpace.from_properties(
         objective.pdescs(), prior_properties(10))
     result = FitterDNest4(
-        new_level_interval=1000, save_interval=100, max_saves=2000
+        new_level_interval=1000, save_interval=100, max_saves=2000,
+        uncertainty=UncertaintyOptions()
     ).fit(objective, params)
     check_posterior(result)
     assert math.isfinite(result.evidence.log_z)
@@ -2095,7 +2120,9 @@ def test_dynesty_posterior_agrees_with_the_covariance():
     objective = mock_objective(DriverHost())
     params = ParamSpace.from_properties(
         objective.pdescs(), prior_properties(10))
-    result = FitterDynestyStatic(nlive=300).fit(objective, params)
+    result = FitterDynestyStatic(
+        nlive=300, uncertainty=UncertaintyOptions()
+    ).fit(objective, params)
     check_posterior(result)
     assert result.evidence.log_z_error > 0
 
@@ -2166,7 +2193,8 @@ def test_ultranest_posterior_agrees_with_the_covariance():
     objective = mock_objective(DriverHost())
     params = ParamSpace.from_properties(
         objective.pdescs(), prior_properties(10))
-    result = FitterUltraNest().fit(objective, params)
+    result = FitterUltraNest(
+        uncertainty=UncertaintyOptions()).fit(objective, params)
     check_posterior(result)
     assert result.evidence.log_z_error > 0
 

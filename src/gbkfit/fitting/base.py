@@ -171,7 +171,8 @@ class Fitter(TypedSerializable, abc.ABC):
     sigma of CMA-ES), for the elements without their own
     (see FreeElement). After its run, the fitter evaluates each
     solution, and computes its covariance and Laplace posterior
-    (see UncertaintyOptions).
+    (see UncertaintyOptions), unless it is a sampler, whose samples give
+    the errors.
 
     Optimizers of one number minimise its merit (see FitProblem.cost):
     the chi-square, or the AICp (see Objective.aicp), the merit of
@@ -186,7 +187,8 @@ class Fitter(TypedSerializable, abc.ABC):
         the Laplace samples).
     uncertainty : UncertaintyOptions or None
         How to work out the uncertainty of the solutions; None for the
-        default (none of merit 'aicp'; see _fit_uncertainty).
+        default (none of samplers and of merit 'aicp';
+        see _fit_uncertainty).
     merit : {'chi2', 'aicp'}, optional
         What the fitter minimises: the chi-square (samplers and least
         squares, which take the likelihood or the residuals), or the
@@ -497,6 +499,7 @@ class Fitter(TypedSerializable, abc.ABC):
         Return the options of the uncertainty of a fit of an objective
         that gives residuals or not: those given, or by default a
         covariance (and Laplace samples; see UncertaintyOptions) if the
+        fitter gives no posterior (whose samples give the errors), the
         merit is the chi-square and the objective gives residuals (of
         which a covariance is made), else none. Raise ValueError if
         those given ask for a covariance of an objective without
@@ -506,7 +509,8 @@ class Fitter(TypedSerializable, abc.ABC):
         if self._uncertainty is None:
             return (
                 UncertaintyOptions()
-                if self._merit == 'chi2' and gives_residuals
+                if 'posterior' not in self.info.gives
+                and self._merit == 'chi2' and gives_residuals
                 else _NO_UNCERTAINTY)
         if self._uncertainty.covariance() and not gives_residuals:
             raise ValueError(

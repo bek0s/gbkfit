@@ -44,7 +44,34 @@ export interface FitResult {
   success: boolean;
   message: string;
   evidence: { log_z: number; log_z_error: number | null } | null;
+  // (of samplers: the 16th, 50th and 84th percentiles of each element)
+  posterior: Record<string, [number | null, number | null, number | null]> | null;
   solutions: Solution[];
+}
+
+// The value of a free parameter of a result, and its errors below and
+// above it (null: none): of a sampler, the median of its samples and the
+// range that holds 68% of them; of the other fitters, the best fit and
+// the error of its covariance
+export interface Estimate {
+  value: number;
+  below: number | null;
+  above: number | null;
+}
+
+export function estimateOf(result: FitResult, name: string): Estimate {
+  const [low, median, high] = result.posterior?.[name] ?? [null, null, null];
+  if (low !== null && median !== null && high !== null) return { value: median, below: median - low, above: high - median };
+  const best = result.solutions[0];
+  const std = best.covariance?.std?.[name] ?? null;
+  return { value: best.free[name], below: std, above: std };
+}
+
+// The errors of an estimate as text: ± one error, or, of the samples of a
+// sampler, one below and one above
+export function errorsText({ below, above }: Estimate): string {
+  if (below === null || above === null) return '';
+  return below === above ? ` ± ${significant(below, 2)}` : ` −${significant(below, 2)} +${significant(above, 2)}`;
 }
 
 export function ResultView({ run, name, products, onStarts }: { run: string; name: string; products: Product[]; onStarts: (values: Record<string, number>) => void }) {
@@ -162,25 +189,25 @@ export function withBands(curves: Curve[], info: RunCurves): Curve[] {
   return curves.map((curve) => (info.low[curve.name] && info.high[curve.name] ? { ...curve, band: { low: info.low[curve.name], high: info.high[curve.name] } } : curve));
 }
 
-// The free parameters at the best fit, with their errors, where each sits
+// The free parameters with their errors (see estimateOf), where each sits
 // in its range (one at a bound flagged), and the range; the fixed ones
 // under them
 function BestParams({ result, best }: { result: FitResult; best: Solution }) {
   const properties = result.params.properties ?? {};
-  const std = best.covariance?.std ?? {};
+  const sampled = result.posterior !== null;
   const names = Object.keys(best.free);
   const fixedNames = Object.keys(best.elements).filter((name) => !(name in best.free));
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Its values</h2>
-        <span className="fx-faint fx-small">the free ones at the best fit, ± their errors</span>
+        <span className="fx-faint fx-small">{sampled ? 'the free ones: the median of the samples, and the range of 68% of them' : 'the free ones at the best fit, ± their errors'}</span>
       </div>
       <table className="fx-best">
         <thead>
           <tr>
             <th>Parameter</th>
-            <th className="fx-num">Best fit</th>
+            <th className="fx-num">{sampled ? 'Median' : 'Best fit'}</th>
             <th>In its range</th>
             <th className="fx-num">Range</th>
           </tr>
@@ -189,7 +216,8 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
           {names.map((name) => {
             const property = propertyOf(properties, name);
             const [min, max] = isObject(property) ? [property.min, property.max] : [undefined, undefined];
-            const value = best.free[name];
+            const estimate = estimateOf(result, name);
+            const value = estimate.value;
             const ranged = typeof min === 'number' && typeof max === 'number' && max > min;
             const span = ranged ? (value - min) / (max - min) : null;
             const bound = span !== null && (span < 1e-3 ? 'min' : span > 1 - 1e-3 ? 'max' : null);
@@ -197,10 +225,10 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
             return (
               <tr key={name} data-bound={bound || undefined}>
                 <td className="fx-name">{name}</td>
-                <td className="fx-num">
+                <td className="fx-num" title={sampled ? `${significant(best.free[name], 4)} at the best fit` : undefined}>
                   {significant(value, 4)}
                   <span className="fx-faint">
-                    {std[name] !== undefined && Number.isFinite(std[name]) ? ` ± ${significant(std[name], 2)}` : ''} {unit}
+                    {errorsText(estimate)} {unit}
                   </span>
                 </td>
                 <td>
