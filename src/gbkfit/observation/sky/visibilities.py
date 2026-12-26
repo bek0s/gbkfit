@@ -149,9 +149,8 @@ class ObservationVisibilities(ObservationSky):
 
     spectral_view = True
 
-    # A field of view, and no instrument: its LSF is that of its
-    # correlator; see ObservationSky.config_start
-    config_start = dict(fov=[48, 48], instrument=None)
+    # A field of view: see ObservationSky.config_start
+    config_start = dict(fov=[48, 48])
     orbit_stars = None
 
     # The axes of the cube of the model: x, y and the spectral axis

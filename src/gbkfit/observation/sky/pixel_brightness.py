@@ -78,8 +78,6 @@ class ObservationPixelBrightness(ObservationSky):
 
     spectral_view = False
 
-    # Its instrument, of a PSF alone: see ObservationSky.config_start
-    config_start = dict(instrument=dict(psf=dict(type='gauss', sigma=1.5)))
     orbit_stars = 'light'
 
     spectral_axis = None

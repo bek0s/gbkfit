@@ -339,16 +339,14 @@ class ObservationSky(Observation, abc.ABC):
     required_without_data: ClassVar[tuple[str, ...]] = ('size',)
 
     # What a new observation of a kind starts with (see start_config):
-    # 48 pixels of an arcsec on each axis, 40 channels of 10 km/s, a
-    # Gaussian PSF and LSF; each kind takes those of its options, and
-    # changes some
+    # 48 pixels of an arcsec on each axis and 40 channels of 10 km/s;
+    # each kind takes those of its options, and changes some. No PSF and
+    # no LSF: one made up would stay, unseen, in the fit of real data
+    # and give a wrong dispersion
     config_start: ClassVar[dict[str, Any]] = dict(
         size=[48, 48],
         step=[1, 1],
-        spectral=dict(size=40, step=10, convention='radio'),
-        instrument=dict(
-            psf=dict(type='gauss', sigma=1.5),
-            lsf=dict(type='gauss', sigma='15 km/s')))
+        spectral=dict(size=40, step=10, convention='radio'))
     defaults_without_data: ClassVar[Mapping[str, Any]] = dict(
         step=(1, 1),
         rval=(0, 0),
