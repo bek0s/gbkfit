@@ -1,42 +1,20 @@
 // The rows of the sheets of the screens that edit a model (of a lens, of
 // a galaxy), on one grid for the whole sheet, so that every value starts
-// at one edge: what a row is (its title, and under it a note, or its name
-// as it opens), its value in a box, its unit, and how a fit takes it (a
-// pill). A row of a parameter (ParamRow): its value typed in its box, its
-// pill free or fixed (a click frees or fixes it), and, opened (a click on
-// it; again, it closes), a slider under them over a span: the fit range
-// of a free parameter (its ends set it, saved), else a span of the
-// screen's own (its ends editable, not saved), at first its natural one
-// (as the screen has it: e.g. its valid range, or about its value), set
-// as the row opens and kept (a span that followed the value would run
-// away from a drag). A value is settled as it is set (see settled).
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
-import { fitted, fmt } from '../format';
-import { isValid, settled, snap, type Bounds } from '../values';
+// at one edge: what a row is (its title, and a note under it), its value
+// in a box, and its unit; and what the rows hold: numbers, typed or
+// dragged, tracks and choices.
+import { useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { flushSync } from 'react-dom';
+import { fitted } from '../format';
+import { snap } from '../values';
 import { DropMenu, type MenuEntry } from './overlays';
 
-// The parameter of a row: its name (e.g. gas_vsys) and title, and what
-// settles its values
-export interface RowParam extends Bounds {
-  name: string;
-  title?: string | null;
-}
-
-// The value of a parameter as its row shows it: its number, whether a fit
-// frees it, and of a free one its range in a fit (none: its natural span)
-export interface RowValue {
-  number: number;
-  free: boolean;
-  min?: number | null;
-  max?: number | null;
-}
-
 // A row: what it is (its title, and a line under it), its box, its unit
-// and its pill, or what changes it (tools) in their place, or its box
-// across them (wide), or across its unit alone (wideBox, e.g. a choice of
-// long titles); what it holds across the row under them (e.g. a slider).
-// One that opens (onOpen) is opened by a click on it, but on what it
-// holds that takes a click (its box, its pill, its slider).
+// and its pill, or what changes it (tools, e.g. a slider) in their place,
+// or its box across them (wide), or across its unit alone (wideBox, e.g. a
+// choice of long titles); what it holds across the row under them. One
+// that opens (onOpen) is opened by a click on it, but on what it holds
+// that takes a click (its box, its pill, its slider).
 export function Row({
   title,
   titleProps,
@@ -120,115 +98,20 @@ export function Row({
   );
 }
 
-// How a fit takes a parameter, a pill: free (a dot of the accent) or
-// fixed; a click frees or fixes it
-export function StatePill({ free, onToggle }: { free: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" className="sh-state" data-free={free || undefined} title={free ? 'Free in a fit: click to fix it' : 'Fixed: click to free it in a fit'} onClick={onToggle}>
-      {free ? 'free' : 'fixed'}
-    </button>
-  );
-}
-
-// A parameter as a row (see the module): its title (else its own), its
-// name under it as it opens (or a note given, always); its box, unless
-// another is given (e.g. a field of its tie, as it is typed)
-export function ParamRow({
-  param,
-  value,
-  natural,
-  unit,
-  open,
-  onOpen,
-  onValue,
-  onFree,
-  onRange,
-  title,
-  titleProps,
-  note,
-  current,
-  box,
-  onDone,
-  children,
-}: {
-  param: RowParam;
-  value: RowValue;
-  // The span of its slider of no fit range (see the module)
-  natural: [number, number];
-  // Its unit, as written (e.g. km/s)
-  unit: string;
-  open: boolean;
-  onOpen: () => void;
-  onValue: (value: number) => void;
-  // (freed: its fit range the span of its slider)
-  onFree: (free: boolean, span: [number, number]) => void;
-  onRange: (end: 'min' | 'max', value: number) => void;
-  title?: ReactNode;
-  titleProps?: HTMLAttributes<HTMLElement>;
-  note?: ReactNode;
-  current?: boolean;
-  box?: ReactNode;
-  // (as the value typed is left)
-  onDone?: () => void;
-  // (under its slider, as it opens)
-  children?: ReactNode;
-}) {
-  const { number, free } = value;
-  // (the span of a fixed parameter: its natural one as the row opens, or
-  // as its ends were set on the screen; kept, not of the value as it moves)
-  const [own, setOwn] = useState<[number, number] | null>(null);
-  useEffect(() => {
-    if (open && own === null) setOwn(natural);
-  }, [open, own, natural]);
-  const span: [number, number] = free ? [value.min ?? natural[0], value.max ?? natural[1]] : (own ?? natural);
-  const set = (v: number) => {
-    const s = settled(v, param);
-    if (s !== null) onValue(s);
-  };
-  const setEnd = (end: 0 | 1, v: number | undefined) => {
-    if (v === undefined) return;
-    if (free) onRange(end === 0 ? 'min' : 'max', v);
-    else setOwn(end === 0 ? [v, span[1]] : [span[0], v]);
-  };
-  const at = Math.max(0, Math.min(1, (number - span[0]) / (span[1] - span[0] || 1)));
-  return (
-    <Row
-      title={title ?? param.title ?? param.name}
-      titleProps={titleProps}
-      sub={note ?? (open && param.name)}
-      open={open}
-      onOpen={onOpen}
-      current={current}
-      box={box ?? <NumberInput value={number} label={param.title ?? param.name} valid={(v) => isValid(v, param)} onChange={set} onDone={onDone} />}
-      unit={unit}
-      pill={<StatePill free={free} onToggle={() => onFree(!free, span)} />}
-    >
-      {open && (
-        <div className="sh-slide" data-free={free || undefined}>
-          <End value={span[0]} title={free ? 'Least value in a fit' : 'Where the slider starts'} onChange={(v) => setEnd(0, v)} />
-          <Track at={at} onAt={(t) => set(snap(span[0] + t * (span[1] - span[0]), span))} />
-          <End value={span[1]} title={free ? 'Greatest value in a fit' : 'Where the slider ends'} onChange={(v) => setEnd(1, v)} />
-        </div>
-      )}
-      {open && children}
-    </Row>
-  );
-}
-
 // The characters a number box shows of its value, at most (see fitted)
 const BOX_CHARS = 9;
 
-// A number, typed: a click (or Tab) selects it, to type another over it;
-// set as it is typed once it is a valid one (not before: e.g. not 0 on
-// the way to 0.5), cleared once typed away, if it can be; Enter keeps
+// A number, typed: a click (or Tab) selects it, whole, to type another
+// over it; set as it is typed once it is a valid one (not before: e.g. not
+// 0 on the way to 0.5), cleared once typed away, if it can be; Enter keeps
 // it, Escape puts back the value it had as it took the focus (both leave
 // it); or, settled, set only as it is left (of a value whose every change
 // costs, e.g. the number of rings, which resamples the values of each:
-// not 3 on the way to 30), Escape dropping what is typed; shown to 6
-// digits, small and large ones with an exponent (see significant), fewer
-// if they do not fit the box (see fitted; its value is kept whole), not
-// rounded as in a summary (see useScrub for the drag); what is done as it
-// is left, if given
+// not 3 on the way to 30), Escape dropping what is typed. What is left
+// and is no valid value stays as typed, marked, and the value is the one
+// before it. Shown to 6 digits, small and large ones with an exponent (see
+// significant), fewer if they do not fit the box (see fitted; its value is
+// kept whole, and says so in its tooltip)
 export function NumberInput({
   value,
   label,
@@ -237,58 +120,92 @@ export function NumberInput({
   onDone,
   placeholder,
   valid = Number.isFinite,
+  allowed = 'a number',
   settled = false,
+  chars = BOX_CHARS,
+  bad = false,
+  title,
+  disabled,
+  className,
 }: {
   value: number | undefined;
   label: string;
   onChange: (value: number) => void;
   onClear?: () => void;
+  // (as it is left)
   onDone?: () => void;
   placeholder?: string;
   valid?: (value: number) => boolean;
+  // (the valid values in words, e.g. '0 to 90')
+  allowed?: string;
   settled?: boolean;
+  chars?: number;
+  // Whether its value has a problem (e.g. the library refuses it)
+  bad?: boolean;
+  title?: string;
+  disabled?: boolean;
+  className?: string;
 }) {
+  // (what is typed, null while it has no focus; also as a ref, for what
+  // happens before the next render)
   const [typing, setTyping] = useState<string | null>(null);
-  // (the value as it took the focus, which Escape puts back)
-  const before = useRef<number | undefined>(undefined);
-  // (settled: what is typed, to set as it is left)
-  const pending = useRef<string | null>(null);
-  const take = (text: string) => {
-    const parsed = Number(text);
-    if (text === '') onClear?.();
-    else if (valid(parsed) && !(settled && parsed === value)) onChange(parsed);
+  const typed = useRef<string | null>(null);
+  const type = (text: string | null) => {
+    typed.current = text;
+    setTyping(text);
   };
+  // (the value as it took the focus)
+  const before = useRef<number | undefined>(undefined);
+  // (what was left and is not valid, with the value then: shown until the
+  // value changes, e.g. by its slider)
+  const [refused, setRefused] = useState<{ text: string; value: number | undefined } | null>(null);
+  const wrong = refused !== null && refused.value === value ? refused.text : null;
+  const isRefused = (text: string) => text !== '' && !valid(Number(text));
+  const set = (next: number | undefined) => {
+    if (next === undefined) onClear?.();
+    else if (next !== value) onChange(next);
+  };
+  const take = (text: string) => {
+    if (text === '' && onClear) onClear();
+    else if (text === '' || isRefused(text)) set(before.current);
+    else set(Number(text));
+  };
+  const whole = value === undefined ? '' : String(value);
+  const short = value === undefined ? '' : fitted(value, chars);
   return (
     <input
-      className="sh-num"
+      className={['sh-num', className].filter(Boolean).join(' ')}
       aria-label={label}
       inputMode="decimal"
-      value={typing ?? (value === undefined ? '' : fitted(value, BOX_CHARS))}
+      value={typing ?? wrong ?? short}
       placeholder={placeholder}
+      disabled={disabled}
+      data-bad={bad || (typing === null && wrong !== null) || undefined}
+      data-long={(typing !== null && typing.length > chars) || undefined}
+      title={wrong !== null ? (Number.isFinite(Number(wrong)) ? `It can be ${allowed}` : 'Not a number') : (title ?? (Number(short) === value ? undefined : whole))}
       onFocus={(event) => {
         before.current = value;
+        flushSync(() => type(wrong ?? whole));
         event.currentTarget.select();
       }}
       onChange={(event) => {
-        setTyping(event.target.value);
-        if (settled) pending.current = event.target.value.trim();
-        else take(event.target.value.trim());
+        type(event.target.value);
+        if (!settled) take(event.target.value.trim());
       }}
       onBlur={() => {
-        if (pending.current !== null) take(pending.current);
-        pending.current = null;
-        setTyping(null);
+        const text = typed.current?.trim();
+        type(null);
+        if (text !== undefined) {
+          if (settled) take(text);
+          setRefused(isRefused(text) ? { text, value: before.current } : null);
+        }
         onDone?.();
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && typing !== null) {
-          setTyping(null);
-          pending.current = null;
-          // (the value it had put back; settled, none was set)
-          if (!settled) {
-            if (before.current === undefined) onClear?.();
-            else if (before.current !== value) onChange(before.current);
-          }
+        if (event.key === 'Escape') {
+          type(null);
+          setRefused(null);
+          if (!settled) set(before.current);
         }
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
       }}
@@ -328,68 +245,62 @@ export function useScrub(value: number | undefined, span: [number, number], onCh
   };
 }
 
-// An end of a span: its number, typed in place, set as it is left (or
-// entered); Escape leaves it as it was
-function End({ value, title, onChange }: { value: number; title: string; onChange: (value: number | undefined) => void }) {
-  const [typing, setTyping] = useState<string | null>(null);
-  // (left by Escape: what is typed is not set)
-  const discard = useRef(false);
-  return (
-    <input
-      className="sh-end"
-      title={title}
-      aria-label={title}
-      value={typing ?? fmt(value)}
-      onChange={(event) => setTyping(event.target.value)}
-      onBlur={() => {
-        if (!discard.current && typing !== null && typing.trim() !== '' && Number.isFinite(Number(typing))) onChange(Number(typing));
-        discard.current = false;
-        setTyping(null);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') discard.current = true;
-        if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
-      }}
-    />
-  );
+// (the width of the knob of a track, whose centre goes from half of it to
+// half of it before the end; see styles.css)
+const KNOB = 12;
+
+// The place of a fraction of a track along it (of the centre of its knob)
+export function trackPlace(at: number): string {
+  return `calc(${KNOB / 2}px + ${at} * (100% - ${KNOB}px))`;
 }
 
-// A track, its knob at a fraction of it; a drag or a click moves it
-export function Track({ at, onAt }: { at: number; onAt: (at: number) => void }) {
-  const move = (event: React.PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    onAt(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)));
+// What makes an element of a track (or the track) drag along it: the
+// fraction of the track under the pointer, as it moves; and what is done
+// as it is let go
+export function dragsAlong(onAt: (at: number) => void, onEnd?: () => void) {
+  const move = (event: React.PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.closest('.sh-track')!.getBoundingClientRect();
+    onAt(Math.max(0, Math.min(1, (event.clientX - box.left - KNOB / 2) / (box.width - KNOB))));
   };
+  return {
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      // (no text selected by the drag: a drag that starts on a selection
+      // drags the text instead, and the browser cancels the slider's)
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      // (a click on the track moves its knob there)
+      if (event.currentTarget.matches('.sh-track')) move(event);
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event);
+    },
+    onPointerUp: onEnd,
+  };
+}
+
+// A track, its knob at a fraction of it; a drag or a click moves it (then
+// let go: onEnd); what else is on it, under its knob
+export function Track({ at, label, onAt, onEnd, children }: { at: number; label?: string; onAt: (at: number) => void; onEnd?: () => void; children?: ReactNode }) {
   return (
-    <div
-      className="sh-track"
-      role="slider"
-      aria-valuenow={at}
-      onPointerDown={(event) => {
-        // (no text selected by the drag: a drag that starts on a selection
-        // drags the text instead, and the browser cancels the slider's)
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        move(event);
-      }}
-      onPointerMove={(event) => event.buttons & 1 && move(event)}
-    >
-      <div className="sh-fill" style={{ width: `${at * 100}%` }} />
-      <div className="sh-knob" style={{ left: `${at * 100}%` }} />
+    <div className="sh-track" role="slider" aria-label={label} aria-valuenow={at} {...dragsAlong(onAt, onEnd)}>
+      <div className="sh-fill" style={{ width: trackPlace(at) }} />
+      {children}
+      <div className="sh-knob" style={{ left: trackPlace(at) }} />
     </div>
   );
 }
 
-// A choice, in the box of a row: what is chosen, and a menu of the
-// choices
-export function ChoiceBox({ label, text, title, entries, width = 240 }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number }) {
+// A choice, in the box of a row: what is chosen (faint, e.g. of none),
+// and a menu of the choices
+export function ChoiceBox({ label, text, title, entries, width = 240, faint, bad, disabled }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; faint?: boolean; bad?: boolean; disabled?: boolean }) {
   return (
     <DropMenu
       label={label}
       width={width}
       entries={entries}
       target={
-        <button type="button" className="sh-num gm-choice" title={title ?? (typeof text === 'string' ? text : undefined)}>
+        <button type="button" className="sh-num gm-choice" data-faint={faint || undefined} data-bad={bad || undefined} disabled={disabled} title={title ?? (typeof text === 'string' ? text : undefined)}>
           <span>{text}</span>
         </button>
       }

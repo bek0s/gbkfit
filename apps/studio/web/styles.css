@@ -786,8 +786,6 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .gx-reset:hover { color: var(--fg); }
 .gx-tied { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--bg); }
 .gx-tied code { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--text-data); color: var(--fg2); }
-.gx-fit-range { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 2px 0 0; font: var(--text-caption); color: var(--faint); }
-.gx-fit-ends { font: var(--text-data-small); color: var(--accent-text); }
 .gx-profile { display: grid; gap: 6px; }
 .gx-profile-plot { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .gx-profile-plot svg { display: block; cursor: crosshair; touch-action: none; }
@@ -950,6 +948,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .gm-gravity[data-idle] { color: var(--faint); }
 /* (a choice in the box of a row: what is chosen, from its left, and a
    caret) */
+.sh-num.gm-choice[data-faint] { color: var(--faint); }
 .sh-num.gm-choice { display: flex; align-items: center; gap: 2px; padding-right: 5px; font: var(--text-label); text-align: left; }
 .gm-choice > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-choice::after { content: "\25BE"; color: var(--faint); font-size: 10px; }
@@ -957,14 +956,11 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 button.sh-num { cursor: pointer; }
 button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--muted); }
 /* (the box of a parameter set in what opens from it: the first and the
-   last of its values, smaller; the value of its tie, greyed in a dashed
-   box; a dash) and the pill of one tied, or set otherwise */
-.sh-num.gm-box { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sh-num.gm-box[data-kind="many"] { color: var(--fg2); font: var(--text-data-small); }
-.sh-num.gm-box[data-kind="tied"] { border-style: dashed; background: none; color: var(--faint); }
-.sh-num.gm-box[data-kind="other"] { background: none; color: var(--faint); }
-.sh-state[data-kind] { display: grid; place-items: center; cursor: inherit; }
-.sh-state[data-kind="tied"] { border-style: dashed; }
+   last of its values; its tie, dashed, with its value at its end) */
+.sh-num.gm-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.gm-box > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-box > em { flex: none; font-style: normal; color: var(--faint); }
+.sh-num.gm-box:is([data-kind="tied"], [data-kind="other"]) { border-style: dashed; background: none; color: var(--fg2); }
 /* (an unfolded component: its sections, each under a quiet caption, of
    items that fold and rows; an item, its line and its rows under its
    title, what adds to it at their foot) */
@@ -993,7 +989,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    changes them shown as they are pointed at) */
 .gm-trait, .gm-rings { display: grid; gap: 2px; }
 .gm-trait + .gm-trait { padding-top: 2px; border-top: 1px dashed var(--line); }
-:is(.gm-trait, .gm-rings) .sh-tools > :not([data-on]), .gm-trait .gm-x { opacity: 0; transition: opacity .1s; }
+:is(.gm-trait, .gm-rings) .sh-tools > :not([data-on], .sh-track), .gm-trait .gm-x { opacity: 0; transition: opacity .1s; }
 :is(.gm-trait, .gm-rings):is(:hover, :focus-within) :is(.sh-tools > *, .gm-x) { opacity: 1; }
 .gm-opt { height: 20px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--faint); font: var(--text-caption); white-space: nowrap; }
 .gm-opt:hover, .gm-opt[data-on] { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg); }
@@ -1051,7 +1047,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gp-filters button[aria-pressed="true"] { border-color: var(--accent); background: var(--sel); color: var(--accent-text); }
 .gp-filters em { margin-left: 4px; font: var(--text-data-small); font-style: normal; color: var(--faint); }
 .gp-list { display: grid; outline: none; border-radius: 6px; }
-.gp-list:focus-visible { box-shadow: 0 0 0 2px var(--sel); }
+.gp-list:focus-visible:not(:has(.sh-row[data-current])) { box-shadow: 0 0 0 2px var(--sel); }
 .gp-group { display: grid; }
 .gp-ghead { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding-left: 4px; font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--muted); }
 .gp-ghead i { width: 8px; height: 8px; border-radius: 50%; }
@@ -1297,7 +1293,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-knob { display: grid; grid-template-columns: 96px minmax(0, 1fr) 64px; align-items: center; gap: 10px; height: 22px; color: var(--fg); font: var(--text-label); }
 .ob-knob > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ob-knob .lp-src-v { text-align: right; }
-.ob-knob .sh-knob { box-shadow: 0 0 0 3px var(--bg); }
 .ob-knobs-note { position: absolute; inset: 4px 0 auto; }
 /* (a narrow view, e.g. at a large zoom of the browser: each knob its name
    and value over its track) */
@@ -1374,7 +1369,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-piece-name b { font: var(--text-body); font-weight: 600; color: var(--fg); }
 .sh-piece-type { font: var(--text-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-sum { font: var(--text-data-small); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sh-sum em { font-style: normal; color: var(--accent-text); }
 /* (the badge gives way first: it shrinks a thousand times faster than the type) */
 .sh-badge { flex: 0 1000 auto; min-width: 0; margin-left: auto; font: var(--text-data-small); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-piece-head .sh-icon { margin-top: -2px; }
@@ -1383,7 +1377,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-name { width: 140px; height: 22px; padding: 0 7px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data); outline: none; }
 .sh-name:focus { border-color: var(--accent); }
 .sh-piece-body { margin: 0 0 10px 6px; padding-left: 10px; border-left: 2px solid var(--piece); display: grid; gap: 2px; }
-.sh-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px var(--unit) 56px; align-items: center; column-gap: 8px; row-gap: 2px; padding: 6px 6px 6px 4px; border-radius: 6px; }
+.sh-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px var(--unit) 46px; align-items: center; column-gap: 8px; row-gap: 2px; padding: 6px 6px 6px 4px; border-radius: 6px; }
 .sh-opens { cursor: pointer; }
 .sh-opens:hover, .sh-opens[data-open] { background: var(--panel2); }
 .sh-opens[data-open] { padding-bottom: 8px; }
@@ -1391,18 +1385,26 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-row[data-current] { background: var(--sel); }
 .sh-title { display: grid; min-width: 0; }
 .sh-title b { font: var(--text-label); font-weight: 400; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (the unit of a parameter, after its title) */
+.sh-title b i { margin-left: 5px; font: var(--text-data-small); font-size: 10px; font-style: normal; color: var(--faint); }
 .sh-title small { font: var(--text-data-small); font-size: 10px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-title .sh-scrub { justify-self: start; }
 .sh-scrub { cursor: ew-resize; user-select: none; touch-action: none; }
 .sh-num { width: 100%; height: 26px; padding: 0 7px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data); text-align: right; outline: none; }
 .sh-num:focus-visible { border-color: var(--accent); }
 .sh-num::placeholder { color: var(--faint); font-style: italic; }
+/* (a value that is not one it can take, or with a problem) */
+.sh-num[data-bad] { border-color: var(--err); color: var(--err); }
+.problem-field .sh-row .sh-num[data-bad]::placeholder { color: var(--err); }
+/* (a number longer than its box, whole as it is typed) */
+.sh-row > .sh-num[data-long]:focus { position: relative; z-index: 2; justify-self: end; width: 130px; }
 /* (a unit as wide as its column and most of the gap after it; longer,
    cut) */
 .sh-unit { margin-right: -6px; overflow: hidden; font: var(--text-data-small); color: var(--faint); white-space: nowrap; text-overflow: ellipsis; }
 /* (what changes a row, in the columns of its unit and its pill; or its
    box across them) */
 .sh-tools { grid-column: 3 / 5; display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
+.sh-tools > .sh-track { flex: 1; }
 .sh-wide { grid-column: 2 / 5; min-width: 0; }
 .sh-wide-box { grid-column: 2 / 4; min-width: 0; }
 /* (a pair of the sky: x, the link that ties them or room, y) */
@@ -1417,24 +1419,17 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-link[aria-pressed="true"] { color: var(--accent); }
 .sh-link svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .sh-state { height: 20px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--muted); font: var(--text-caption); cursor: pointer; }
-.sh-state[data-free] { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: transparent; color: var(--fg); }
-.sh-state[data-free]::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
-.sh-slide { grid-column: 1 / -1; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; }
-.sh-end { width: 100%; height: 18px; padding: 0 2px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--faint); font: var(--text-data-small); text-align: center; outline: none; }
-.sh-end:hover { background: var(--field); color: var(--fg); }
-.sh-end:focus { border-color: var(--accent); background: var(--field); color: var(--fg); }
-.sh-slide[data-free] .sh-end { color: var(--accent-text); }
+/* (a track, its knob 12 px wide, whose centre goes from 6 px to 6 px
+   before the end; see trackPlace) */
 .sh-track { position: relative; height: 18px; cursor: pointer; touch-action: none; user-select: none; }
 .sh-track::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--line2); }
 .sh-fill { position: absolute; left: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--muted); }
-.sh-slide[data-free] .sh-track::before { top: 7px; height: 4px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
-.sh-slide[data-free] .sh-fill { background: var(--accent); }
-.sh-knob { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 3px var(--panel); }
+.sh-knob { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fg); }
 
 /* the lens screen (see screens/lens): its sheet (the path of the light,
    the pieces that fold, their slider rows; see .sh-*) and its picture
    (the views of the image plane, handles, the source plane) */
-.lp-sheet { --unit: 14px; display: grid; align-content: start; min-height: 0; overflow: auto; }
+.lp-sheet { --unit: 24px; display: grid; align-content: start; min-height: 0; overflow: auto; }
 .lp-path { width: 100%; height: 60px; overflow: visible; }
 .lp-path-axis { stroke: var(--line2); stroke-width: 1.2; }
 .lp-path-ray { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 3 2; opacity: .8; }
@@ -1515,7 +1510,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .lp-readout-corner { left: auto; top: auto; right: 8px; bottom: 8px; }
 .lp-src { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--fg); font: var(--text-label); }
 .lp-src > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lp-src .sh-knob { box-shadow: 0 0 0 3px var(--bg); }
 .lp-src-v { font: var(--text-data-small); color: var(--fg2); }
 /* (a plane too small for its key, its readout, its compass and the name
    of its test source, e.g. at a large zoom of the browser, shows them
@@ -1702,10 +1696,48 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-params-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .fx-params-tools .gp-find { flex: 1; min-width: 160px; }
 .fx-edits-to { display: inline-flex; align-items: center; gap: 8px; }
-.fx-ghead-sub { font: var(--text-caption); letter-spacing: normal; text-transform: none; color: var(--faint); }
-.fx-from-note [data-own] { color: var(--accent-text); }
+.fx-ghead-sub { overflow: hidden; text-overflow: ellipsis; font: var(--text-caption); letter-spacing: normal; text-transform: none; color: var(--faint); }
 .sh-num.fx-ro { text-align: left; }
-.fx-step { font: var(--text-caption); color: var(--muted); }
+/* the parameters of a fit (see screens/fit/FitRow): the title of a group,
+   in sight as its rows scroll, with the names of the columns; the rows,
+   of a fixed first line; and what opens under it, on the same columns */
+.fp-row { grid-template: 26px / minmax(0, 1fr) 72px 61px 61px 18px; column-gap: 4px; row-gap: 0; }
+.fp-row .sh-title { display: flex; align-items: center; gap: 3px; }
+.fp-row .fp-value { padding: 0 6px; }
+.fp-row .fp-value.ob-ro { padding: 0 3px; font: var(--text-data-small); line-height: 24px; text-align: center; }
+.fp-row .fp-limit { padding: 0 6px; font: var(--text-data-small); }
+.fp-row .sh-num::placeholder { font-style: normal; }
+.fp-row .fp-tie { grid-column: 2 / -1; }
+.fp-head { position: sticky; top: 0; z-index: 4; display: grid; grid-template-rows: auto; align-items: end; margin: 0 -14px 2px; padding: 10px 20px 5px 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.fp-head > :not(.gp-ghead) { padding-right: 7px; font: var(--text-caption); color: var(--faint); text-align: right; }
+.fp-head > :last-child { margin: 0 -4px; padding: 0; text-align: center; }
+.fp-head > .gp-ghead { min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; }
+.fp-free { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--muted); border-radius: 4px; background: none; cursor: pointer; }
+.fp-free:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fp-free svg { width: 12px; height: 12px; fill: none; stroke: var(--bg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.fp-free[aria-checked="true"] { border-color: var(--accent); background: var(--accent); }
+.fp-free[aria-checked="true"] svg { visibility: visible; }
+.fp-prior { flex: none; width: 11px; height: 9px; fill: none; stroke: var(--accent-text); stroke-width: 1.4; stroke-linecap: round; }
+.fp-prior[data-bad] { stroke: var(--err); }
+.fp-more, .fp-options { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: 4px; }
+.fp-more { grid-auto-rows: minmax(20px, auto); }
+.fp-name { overflow: hidden; font: var(--text-data-small); font-size: 10px; color: var(--faint); text-overflow: ellipsis; white-space: nowrap; cursor: text; user-select: all; }
+.fp-slide { grid-column: 2 / 5; }
+.fp-slide[data-free] .sh-fill { display: none; }
+.fp-slide[data-bad] .sh-knob { background: var(--err); }
+.fp-zone { position: absolute; top: 5px; height: 8px; background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.fp-wall { position: absolute; top: 0; width: 16px; height: 18px; margin-left: -8px; cursor: ew-resize; touch-action: none; }
+.fp-wall::before { content: ""; position: absolute; top: 1px; left: 7px; width: 3px; height: 16px; border-radius: 1px; background: var(--accent); }
+.fp-options[data-off] { opacity: .4; }
+.fp-label { grid-column: 1; font: var(--text-caption); color: var(--muted); }
+.fp-options .sh-num { height: 22px; padding: 0 6px; font: var(--text-data-small); }
+.fp-options .gm-choice { font: var(--text-caption); }
+.fp-wide { grid-column: 2 / 5; min-width: 0; }
+.fp-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.fp-numbers label { display: flex; align-items: center; gap: 5px; font: var(--text-caption); color: var(--muted); }
+.fp-numbers .sh-num { flex: 1; width: 0; }
+.fp-from { font: var(--text-caption); color: var(--faint); }
+.fp-from[data-own] { color: var(--accent-text); }
 /* the picture of a fit as a whole (see screens/fit/SetupMap): its pieces
    in columns, the lines between them drawn over them */
 .fx-map-area { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 72px; padding: 4px 14px 14px; }

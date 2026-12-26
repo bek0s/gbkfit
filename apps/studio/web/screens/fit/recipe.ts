@@ -69,6 +69,12 @@ export function ownProperties(setup: Options): Options {
   return isObject(own?.properties) ? own.properties : {};
 }
 
+// The properties of the fit's own layer that hold whatever the layers
+// before it give: all of them, where it is the last layer
+export function lastProperties(setup: Options): Options {
+  return isOwn(layersOf(setup).at(-1)) ? ownProperties(setup) : {};
+}
+
 // The setup with a property of the fit's own layer (none: taken out, the
 // value of the layers before it showing again)
 export function withOwnProperty(setup: Options, key: string, property: unknown): Options {

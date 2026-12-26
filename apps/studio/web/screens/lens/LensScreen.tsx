@@ -4,19 +4,22 @@
 // (you, the lens, the source its quoted strengths are of) with both
 // redshifts, and its pieces, a line each that unfolds into its options
 // that are not parameters (e.g. the galaxy whose mass it is), a row each,
-// its parameters (slider rows, see SliderRow), whose values are those of
-// the params block of the same name (by the names of the lens: e.g.
-// sie_theta_e), saved with it, and its own source redshift, if it has
-// one. A piece's eye hides it in the picture only. Its picture shows what
-// the lens makes of a source behind it (see LensPicture), with handles of
-// the piece selected, over a field fitted to the lens as the screen opens
-// (or fitted again, or zoomed), kept as it is edited.
+// its parameters (see ParamRow), whose values are those of the params
+// block of the same name (by the names of the lens: e.g. sie_theta_e),
+// saved with it, and its own source redshift, if it has one. A piece's eye
+// hides it in the picture only. Its picture shows what the lens makes of a
+// source behind it (see LensPicture), with handles of the piece selected,
+// over a field fitted to the lens as the screen opens (or fitted again, or
+// zoomed), kept as it is edited.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { LensParamInfo } from '../../api/client';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
-import { asList, formsOf, isObject, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
+import { asList, formsOf, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { fmt, significant } from '../../components/format';
+import { ParamRow } from '../../components/ParamRow';
+import { naturalSpan, settingOf, withValues } from '../../components/params';
 import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
@@ -31,19 +34,15 @@ import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
 import { bareView, LensPicture, type PictureNote, type Source } from './Picture';
 import { zoomed } from '../../components/SkyMarks';
-import { naturalSpan } from '../../components/params';
-import { numberOf, SliderRow, type LensParam, type ParamValue } from './SliderRow';
 
 // What the screen shows of the pieces, by their names (not saved; kept as
 // pieces are added, removed or renamed, and through undo): those unfolded
 // (null: the first, as the screen opens), those hidden in the picture,
-// the one selected (its handles in the picture), and the parameter whose
-// row shows its slider
+// and the one selected (its handles in the picture)
 interface PiecesView {
   open: Set<string> | null;
   hidden: Set<string>;
   selected: string | null;
-  row: string | null;
 }
 
 export function LensScreen({ name }: { name: string }) {
@@ -76,7 +75,7 @@ export function LensScreen({ name }: { name: string }) {
   const sound = useLast(current && !hasError(current.problems) ? current : undefined);
   const byPiece = useMemo(() => paramsByPiece(pieces, sound), [pieces, sound]);
   const params = useMemo(() => [...byPiece.values()].flat(), [byPiece]);
-  const [ui, setUi] = useState<PiecesView>({ open: null, hidden: new Set(), selected: null, row: null });
+  const [ui, setUi] = useState<PiecesView>({ open: null, hidden: new Set(), selected: null });
   // (of the picture's Esc, which listens once)
   const clearPick = useCallback(() => setUi((u) => ({ ...u, selected: null })), []);
   const [source, setSource] = useState<Source>({ x: 0.1, y: 0.05, size: 0.1 });
@@ -129,19 +128,16 @@ export function LensScreen({ name }: { name: string }) {
   // (how far the picture reaches from the origin, the span of the slider
   // of a position)
   const field = frame ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1])) : 3;
-  const values = Object.fromEntries(params.map((p) => [p.name, numberOf(p, properties[p.name] as ParamValue)]));
+  const values = Object.fromEntries(params.map((p) => [p.name, numberOf(p, properties)]));
   const setProperty = (key: string, value: unknown) => draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, value) }));
   // (a value set by a handle, as by its row: rounded as a drag of its
-  // slider is, settled; of a free parameter, its value in its range)
+  // slider is, settled)
   const setValue = (key: string, value: number) => {
     const param = params.find((p) => p.name === key);
     if (!param) return;
-    const v = settled(snap(value, naturalSpan(param, [value], field)), param);
+    const v = settled(snap(value, naturalSpan(param, value, field)), param);
     if (v === null) return;
-    draft.edit((s) => {
-      const now = s.properties[key];
-      return { ...s, properties: withKey(s.properties, key, isObject(now) ? { ...now, value: v } : v) };
-    });
+    draft.edit((s) => ({ ...s, properties: withKey(s.properties, key, withValues(s.properties[key], param, [v])) }));
   };
   const selected = ui.selected !== null && !ui.hidden.has(ui.selected) ? ui.selected : null;
   return (
@@ -254,7 +250,7 @@ function PiecesBlock({
   draft: LensDraft;
   options: Options;
   pieces: Options[];
-  byPiece: Map<string, LensParam[]>;
+  byPiece: Map<string, LensParamInfo[]>;
   properties: Options;
   field: number;
   ui: PiecesView;
@@ -399,7 +395,7 @@ function PiecesBlock({
                   {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} onChange={(next) => setPiece(name, next)} />}
                   {piece.type === 'mass' && <p className="sh-note">Its parameters are those of its galaxy, which its setups lay out. Not drawn here.</p>}
                   {own.map((p) => (
-                    <SliderRow key={p.name} param={p} value={properties[p.name] as ParamValue} field={field} open={ui.row === p.name} onOpen={() => onUi((u) => ({ ...u, row: u.row === p.name ? null : p.name }))} onChange={(value) => onProperty(p.name, value)} />
+                    <ParamRow key={p.name} param={p} title={p.title ?? p.key} value={numberOf(p, properties)} field={field} onValue={(v) => onProperty(p.name, withValues(properties[p.name], p, [v]))} />
                   ))}
                   {canBeQuoted(defs, String(piece.type)) && (
                     <SourceOption
@@ -461,25 +457,21 @@ function SourceOption({ own, lens, onChange }: { own: number | null; lens: numbe
   );
 }
 
-// The values of a piece in a few words, the free ones first and marked
-function summary(params: LensParam[], properties: Options) {
-  const free = (p: LensParam) => isObject(properties[p.name]);
-  const sorted = [...params.filter(free), ...params.filter((p) => !free(p))];
-  return sorted.map((p, k) => {
-    const text = `${p.key} ${fmt(numberOf(p, properties[p.name] as ParamValue))}${unitText(p.unit)}`;
-    return (
-      <span key={p.name}>
-        {k > 0 && ' · '}
-        {free(p) ? <em>{text}</em> : text}
-      </span>
-    );
-  });
+// The values of a piece in a few words
+function summary(params: LensParamInfo[], properties: Options): string {
+  return params.map((p) => `${p.key} ${fmt(numberOf(p, properties))}${unitText(p.unit)}`).join(' · ');
+}
+
+// The value of a parameter of the lens (its default if it has none)
+function numberOf(param: LensParamInfo, properties: Options): number {
+  const setting = settingOf(properties, param);
+  return ('values' in setting ? setting.values[0] : undefined) ?? param.default ?? 0;
 }
 
 // The handles of a piece in the picture: of a shape (its centre, and of an
 // Einstein radius, its ellipse with its position angle and axis ratio) or
 // of a shear (its strength and angle), by the keys of its parameters
-function handlesOf(params: LensParam[] | undefined, values: Record<string, number>) {
+function handlesOf(params: LensParamInfo[] | undefined, values: Record<string, number>) {
   if (!params) return null;
   const named = (key: string) => params.find((p) => p.key === key)?.name;
   const keys = { xpos: named('xpos'), ypos: named('ypos'), posa: named('posa'), q: named('q'), theta_e: named('theta_e'), gamma: named('gamma') };
@@ -492,7 +484,7 @@ export type Handles = ReturnType<typeof handlesOf>;
 
 // The centres of the pieces not selected nor hidden that have one, a dot
 // each in the picture (a click selects its piece)
-function centresOf(pieces: Options[], byPiece: Map<string, LensParam[]>, values: Record<string, number>, hidden: Set<string>, selected: string | null) {
+function centresOf(pieces: Options[], byPiece: Map<string, LensParamInfo[]>, values: Record<string, number>, hidden: Set<string>, selected: string | null) {
   return pieces.flatMap((piece, i) => {
     const name = nameOf(piece);
     if (name === selected || hidden.has(name)) return [];
@@ -510,7 +502,7 @@ export type Dots = ReturnType<typeof centresOf>;
 // description of the next comes): matched to the pieces by name, or by
 // place for a piece renamed since; each named for its piece as it is
 // (see paramName)
-function paramsByPiece(pieces: Options[], described: { parameters: LensParam[]; of: Options } | undefined): Map<string, LensParam[]> {
+function paramsByPiece(pieces: Options[], described: { parameters: LensParamInfo[]; of: Options } | undefined): Map<string, LensParamInfo[]> {
   const before = asList(described?.of.pieces).map(nameOf);
   const now = pieces.map(nameOf);
   const all = described?.parameters ?? [];

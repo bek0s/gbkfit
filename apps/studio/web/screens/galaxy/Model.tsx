@@ -7,12 +7,12 @@
 // sections in the order of its configuration (its geometry, its traits,
 // its light, its physics), each under a quiet caption, of items (its
 // parts: e.g. its frame, its velocity) that fold, each a line (its title,
-// and folded, what it has in a few words and how many of its numbers a
-// fit frees; which are open is remembered), and rows of single settings.
-// Every row is on the grid of the sheet: what it is, its value (one
-// column for the whole sheet), its unit, how a fit takes it. A problem
-// marks where it is, the piece, item or row of its option (see Problems),
-// and the counter in the head of the screen lists them.
+// and folded, what it has in a few words; which are open is remembered),
+// and rows of single settings. Every row is on the grid of the sheet:
+// what it is, its value (one column for the whole sheet), its slider or
+// its unit. A problem marks where it is, the piece, item or row of its
+// option (see Problems), and the counter in the head of the screen lists
+// them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
 import { asList, asOneOrList, choicesOf, freshName, getAt, isObject, memberOf, optionTitle, propertiesOf, requiredOf, restOf, retyped, setAt, startOf, startsWith, titled, typesOf, withinBounds, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
@@ -30,7 +30,7 @@ import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
 import type { EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
-import { freeCount, ParamLine, paramText, type NumbersContext } from './Numbers';
+import { ParamLine, paramText, type NumbersContext } from './Numbers';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;
@@ -43,8 +43,9 @@ interface Ctx extends NumbersContext {
   // What keeps a line where it is in its pane as what is around it opens
   // or closes (see useKeptInPlace)
   keep: (line: HTMLElement) => void;
-  // The row open (of a parameter, by its name: its slider, or what sets
-  // it), one at a time; what opens a row, or closes it if it is open
+  // The row open (of a parameter, by its name: what sets one of several
+  // values, or a tie), one at a time; what opens a row, or closes it if it
+  // is open
   row: string | null;
   onRow: (name: string) => void;
   // The context of the rows of options (see OptionRows): the names of
@@ -766,10 +767,9 @@ function about(description: unknown, key: string): string {
 }
 
 // An item of a piece: its line (its chevron and title; folded, what it
-// has in a few words, unfolded, its keys; how many of its numbers a fit
-// frees), which folds or unfolds it; unfolded, its rows under it, and at
-// their foot what adds to it. Its line is the home of the problems of its
-// option (its path), if it has one.
+// has in a few words, unfolded, its keys), which folds or unfolds it;
+// unfolded, its rows under it, and at their foot what adds to it. Its line
+// is the home of the problems of its option (its path), if it has one.
 function Group({
   title,
   keys,
@@ -778,7 +778,6 @@ function Group({
   path,
   fold,
   summary,
-  free = 0,
   children,
 }: {
   title: string;
@@ -788,7 +787,6 @@ function Group({
   path?: Path;
   fold: Fold;
   summary: ReactNode;
-  free?: number;
   children: ReactNode;
 }) {
   const head = (
@@ -798,7 +796,6 @@ function Group({
       </svg>
       <b title={description}>{title}</b>
       <span className="gm-item-sum">{fold.open ? keys : summary}</span>
-      <span className="gm-free">{free > 0 && `${free} free`}</span>
     </button>
   );
   return (
@@ -882,7 +879,6 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         description="Its centre, orientation and systemic velocity, and its other parameters of its own"
         fold={foldOf('frame')}
         summary={frame.map((p) => paramText(ctx, p)).join(' · ')}
-        free={freeCount(ctx, frame)}
       >
         <FrameLines ctx={ctx} component={component} base={base} params={frame} rings={rings} switches={switches} />
       </Group>,
@@ -908,7 +904,6 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
           ...[...partParams, ...motion].map((p) => paramText(ctx, p)),
           ...motionOptions.filter((key) => component[key] !== undefined).map((key) => optionText(component, key)),
         ].join(' · ')}
-        free={freeCount(ctx, [...partParams, ...motion])}
       >
         {motionParts.map((part) => (
           <SingleLine key={part.option} ctx={ctx} part={part} path={[...base, part.option]} rings={rings} />
@@ -976,7 +971,6 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
           add={has(part) ? undefined : <AddPart ctx={ctx} part={part} base={base} onAdded={shown} />}
           fold={foldOf(part.option)}
           summary={itemText(component[part.option])}
-          free={freeCount(ctx, ownedBy(params, path))}
         >
           {part.family !== null && has(part) && <OneItem ctx={ctx} part={part} path={path} rings={rings} onRemove={removable ? () => ctx.set(path, undefined) : undefined} />}
           {part.family === null && has(part) && <ObjectItem ctx={ctx} part={part} path={path} onRemove={removable ? () => ctx.set(path, undefined) : undefined} />}
@@ -1313,7 +1307,7 @@ function namesOf(options: Options): Names {
 // and at their foot what adds one; folded, their types, directions and
 // heights
 function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo; base: Path; rings: number[] | null; fold: Fold }) {
-  const { defs, draft, options, params } = ctx;
+  const { defs, draft, options } = ctx;
   const family = part.family!;
   const listPath = [...base, part.option];
   const items = asList(getAt(options, listPath));
@@ -1404,7 +1398,6 @@ function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo
       path={listPath}
       fold={fold}
       summary={summary}
-      free={freeCount(ctx, [...ownedBy(params, listPath), ...(hpath ? ownedBy(params, hpath) : [])])}
       add={
         <>
           {types.length === 1 ? (
@@ -1718,7 +1711,7 @@ function MassPiece({
             <SingleLine key={option} ctx={ctx} part={partOf(option)} path={[...path, option]} rings={null} />
           ))}
           {owned.length > 0 && (
-            <Group title="Parameters" fold={foldOf('parameters')} summary={owned.map((p) => paramText(ctx, p)).join(' · ')} free={freeCount(ctx, owned)}>
+            <Group title="Parameters" fold={foldOf('parameters')} summary={owned.map((p) => paramText(ctx, p)).join(' · ')}>
               <ParamRows ctx={ctx} owned={owned} rings={null} />
             </Group>
           )}
@@ -1929,7 +1922,6 @@ function SelfAbsorptionGroup({
       path={path}
       fold={foldOf(part.option)}
       summary={names.length > 0 ? `of ${names.join(', ')}` : 'of its line'}
-      free={freeCount(ctx, ownedBy(ctx.params, path))}
       add={
         <button type="button" className="gm-plus" onClick={() => ctx.set(path, undefined)}>
           remove

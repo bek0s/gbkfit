@@ -1,27 +1,25 @@
 // The parameters of a galaxy as one list, which the keyboard moves
 // through: each a row (see ParamLine: its title and name, its value, its
-// unit, how a fit takes it; opened, its slider or what sets it), grouped
-// by what owns it (a part of a component, the mass, the galaxy). A search
-// finds them by title or name, and filters keep those free, changed since
-// the save, tied, or with a value per ring.
+// slider or what sets it), grouped by what owns it (a part of a component,
+// the mass, the galaxy). A search finds them by title or name, and filters
+// keep those changed since the save, tied, or with a value per ring.
 //
 // Keys, the list focused: Up and Down move; a digit (or a minus) starts
-// typing the value, Enter sets it; F frees or fixes it; T ties it to an
-// expression; Enter opens it (and closes it); Escape closes it, or leaves
-// what is being typed; / finds.
+// typing the value, Enter sets it; T ties it to an expression; Enter opens
+// what sets one of several values, or a tie (and closes it); Escape closes
+// it, or leaves what is being typed; / finds.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { getAt, type Defs, type Options } from '../../components/schema';
 import { componentName, componentsOf, ringRadii } from './options';
-import { naturalSpan, settingOf, withFreedom, type Param } from '../../components/params';
+import { settingOf, type Param } from '../../components/params';
 import type { GalaxyDraft } from './draft';
 import { ParamLine, type NumbersContext } from './Numbers';
 import { partsOfType, type ComponentTypes } from './types';
 
-type Filter = 'all' | 'free' | 'changed' | 'tied' | 'ring';
+type Filter = 'all' | 'changed' | 'tied' | 'ring';
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'free', label: 'Free' },
   { value: 'changed', label: 'Changed' },
   { value: 'tied', label: 'Tied' },
   { value: 'ring', label: 'Per ring' },
@@ -75,7 +73,6 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
   const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, p)])), [params, properties]);
   const matches = (p: Param, f: Filter) => {
     const setting = settings.get(p.name)!;
-    if (f === 'free') return setting.kind === 'free';
     if (f === 'tied') return setting.kind === 'tied';
     if (f === 'ring') return p.size > 1;
     if (f === 'changed') return JSON.stringify(properties[p.name]) !== JSON.stringify(saved[p.name]);
@@ -117,7 +114,6 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
       const { [name]: _, ...rest } = s.properties;
       return { ...s, properties: next === undefined ? rest : { ...rest, [name]: next } };
     });
-  const param = (name: string) => params.find((p) => p.name === name)!;
   const commitTie = () => {
     if (!tie) return;
     const expression = tie.text.trim();
@@ -140,7 +136,6 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
       return;
     }
     const at = order.indexOf(current);
-    const p = param(current);
     const setting = settings.get(current)!;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -148,9 +143,6 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       setOpened(opened === current ? null : current);
-    } else if (event.key === 'f' || event.key === 'F') {
-      event.preventDefault();
-      if (setting.kind === 'fixed' || setting.kind === 'free') setProperty(p.name, withFreedom(properties[p.name], p, setting, setting.kind !== 'free', naturalSpan(p, setting.values, field)));
     } else if (event.key === 't' || event.key === 'T') {
       event.preventDefault();
       setTie({ name: current, text: setting.kind === 'tied' ? setting.expression : '' });
@@ -209,7 +201,6 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
                       setSelected(p.name);
                       setOpened((o) => (o === p.name ? null : p.name));
                     }}
-                    named
                     current={current === p.name}
                     box={
                       tie?.name === p.name ? (
@@ -247,13 +238,10 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
           <span className="gp-kbd">0–9</span>type the value
         </span>
         <span>
-          <span className="gp-kbd">F</span>free / fixed
-        </span>
-        <span>
           <span className="gp-kbd">T</span>tie
         </span>
         <span>
-          <span className="gp-kbd">Enter</span>open
+          <span className="gp-kbd">Enter</span>open one per ring
         </span>
       </div>
     </div>

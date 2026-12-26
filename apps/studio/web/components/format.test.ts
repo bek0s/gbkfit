@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelCoordinate, significant } from './format';
+import { channelCoordinate, fitted, significant } from './format';
 
 describe('numbers to a few significant digits', () => {
   it('are written plainly, or with an exponent when very small or large', () => {
@@ -9,6 +9,16 @@ describe('numbers to a few significant digits', () => {
     expect(significant(-0.0005, 3)).toBe('-5e-4');
     expect(significant(2.5e7, 3)).toBe('2.5e7');
     expect(significant(0, 3)).toBe('0');
+  });
+});
+
+describe('a number in a few characters', () => {
+  it('has as many digits as fit', () => {
+    expect(fitted(12.3456, 7)).toBe('12.3456');
+    expect(fitted(12.3456, 5)).toBe('12.35');
+    expect(fitted(0.123456, 4)).toBe('0.12');
+    expect(fitted(-123456789, 6)).toBe('-1.2e8');
+    expect(fitted(-1.6e-5, 5)).toBe('-2e-5');
   });
 });
 

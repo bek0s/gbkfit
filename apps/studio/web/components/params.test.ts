@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Path } from './schema';
-import { forRender, keyName, resample, settingOf, shortName, sliderReach, transition, validRange, withFreedom, withValues, type Param } from './params';
+import { forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, resample, settingOf, SEVERAL, shortName, sliderReach, transition, validRange, withFreedom, withFreeOption, withValues, type Param } from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
@@ -26,10 +26,12 @@ test('a property is a setting of the values of its parameter', () => {
   expect(settingOf({}, p)).toEqual({ kind: 'fixed', values: [1] });
   expect(settingOf({ a: 2 }, p)).toEqual({ kind: 'fixed', values: [2] });
   expect(settingOf({ a: [1, 2, 3] }, p)).toEqual({ kind: 'fixed', values: [1, 2, 3] });
-  expect(settingOf({ a: { value: 2, min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [2], min: 0, max: 5 });
-  expect(settingOf({ a: { '*value': [1, 2, 3], min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [1, 2, 3], min: 0, max: 5 });
+  expect(settingOf({ a: { value: 2, min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [2] });
+  expect(settingOf({ a: { min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [] });
+  expect(settingOf({ a: { '*value': [1, 2, 3], min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [1, 2, 3] });
   expect(settingOf({ a: 'b * 2' }, p)).toEqual({ kind: 'tied', expression: 'b * 2' });
   expect(settingOf({ 'a[0]': 2 }, p)).toEqual({ kind: 'other' });
+  expect(settingOf({ a: { solve: 'b' } }, p)).toEqual({ kind: 'other' });
 });
 
 test('values are written in the form of their property', () => {
@@ -38,12 +40,29 @@ test('values are written in the form of their property', () => {
   expect(withValues(undefined, p, [1, 2, 3])).toEqual([1, 2, 3]);
   expect(withValues({ value: 1, min: 0, max: 5 }, p, [1, 2, 3])).toEqual({ '*value': [1, 2, 3], min: 0, max: 5 });
   expect(withValues({ '*value': [1, 2, 3], min: 0 }, p, [4, 4, 4])).toEqual({ value: 4, min: 0 });
-  // (the range of a free one grown to hold them, unless it is kept)
-  expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1])).toEqual({ value: 1, min: 1, max: 160 });
-  expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1], false)).toEqual({ value: 1, min: 100, max: 160 });
-  const free = withFreedom(2, param('b', []), { kind: 'fixed', values: [2] }, true, [0, 5]);
-  expect(free).toEqual({ value: 2, min: 0, max: 5 });
-  expect(withFreedom(free, param('b', []), { kind: 'free', values: [2], min: 0, max: 5 }, false, [0, 5])).toBe(2);
+  // (the limits of a free one kept, whatever its value)
+  expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1])).toEqual({ value: 1, min: 100, max: 160 });
+});
+
+test('a parameter is freed at its values, without limits of its own', () => {
+  expect(withFreedom(param('b', []), [2], true)).toEqual({ value: 2 });
+  expect(withFreedom(param('b', []), [2], false)).toBe(2);
+  expect(withFreedom(param('b', []), [], false)).toBe(1);
+  expect(withFreedom(param('a', [], 3), [1, 2, 3], true)).toEqual({ '*value': [1, 2, 3] });
+  expect(withFreedom(param('a', [], 3), [1, 2, 3], false)).toEqual([1, 2, 3]);
+});
+
+test('an option of free elements is one for all of them, or several', () => {
+  const each = [{ value: 1, min: 0 }, { value: 2, min: 1 }];
+  expect(freeOption({ value: 1, min: 0 }, 'min')).toBe(0);
+  expect(freeOption({ value: 1 }, 'min')).toBeUndefined();
+  expect(freeOption(2, 'min')).toBeUndefined();
+  expect(freeOption({ value: 1, '*min': [0, 1] }, 'min')).toBe(SEVERAL);
+  expect(freeOption({ value: 1, '*min': [1, 1] }, 'min')).toBe(1);
+  expect(freeOption(each, 'min')).toBe(SEVERAL);
+  expect(withFreeOption({ value: 1, '*min': [0, 1] }, 'min', 3)).toEqual({ value: 1, min: 3 });
+  expect(withFreeOption({ value: 1, min: 0 }, 'min', undefined)).toEqual({ value: 1 });
+  expect(withFreeOption(each, 'min', 0)).toEqual([{ value: 1, min: 0 }, { value: 2, min: 0 }]);
 });
 
 test('the ranges of sliders stay within the valid ranges', () => {
@@ -61,6 +80,23 @@ test('the ranges of sliders stay within the valid ranges', () => {
   const positive = { ...whole, min: 0, min_exclusive: true };
   const s = sliderReach(param('s', [], 1, { range: positive, default: 5 }), 20);
   expect([s.min, s.max, s.step]).toEqual([0.1, 20, 0.1]);
+});
+
+test('the span of a slider holds its value', () => {
+  const v = param('v', [], 1, { unit: 'km / s', range: { ...whole, min: 0 } });
+  expect(naturalSpan(v, 100, 20)).toEqual([0, 400]);
+  expect(naturalSpan(v, 500, 20)).toEqual([0, 1000]);
+});
+
+test('the limits of a fit are those given, else those of the description', () => {
+  const incl = param('incl', [], 1, { unit: 'deg', range: { ...whole, min: 0, max: 90 } });
+  expect(limitsOf(incl, [null, null])).toEqual([0, 90]);
+  expect(limitsOf(incl, [30, null])).toEqual([30, 90]);
+  expect(limitsOf(param('a', []), [null, 5])).toEqual([null, 5]);
+  // (the span of its slider, a bit wider, within the valid range)
+  expect(limitedSpan(incl, 40, [30, 50], 20)).toEqual([26, 54]);
+  expect(limitedSpan(incl, 40, [0, 90], 20)).toEqual([0, 90]);
+  expect(limitedSpan(incl, 70, [30, 50], 20)).toEqual([26, 70]);
 });
 
 test('short names drop the prefixes of their owners', () => {
@@ -106,4 +142,7 @@ test('the properties follow the parameters of the galaxy', () => {
 test('a render has the properties of the parameters alone', () => {
   const params = [param('a', [], 3), param('b', [])];
   expect(forRender({ a: [1, 2], b: 2, c: 3, 'a[0]': 1, 'b[0]': 1 }, params)).toEqual({ a: [1, 1.5, 2], b: 2, 'a[0]': 1 });
+  // (the free ones at their values, whatever their limits)
+  expect(forRender({ a: { '*value': [1, 2, 3], min: 5 }, b: { value: 2, min: 3 } }, params)).toEqual({ a: [1, 2, 3], b: 2 });
+  expect(forRender({ b: { min: 3 } }, params)).toEqual({});
 });

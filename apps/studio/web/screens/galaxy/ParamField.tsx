@@ -1,14 +1,12 @@
-// A parameter of a galaxy, to set: its value (a slider, and a field to type
-// it), and whether a fit frees it (in a range) or keeps it fixed. One of
-// several values (e.g. one per ring) has its profile, whose points are
-// dragged (or drawn across, as with a pen), and a slider that sets all
-// its values at once. One tied to an expression shows it; one set
-// otherwise in its params block (e.g. by element) is left as it is.
-import { RangeSlider } from '@mantine/core';
+// A parameter of a galaxy, to set, in what opens from its row (see
+// Numbers): one of several values (e.g. one per ring) has its profile,
+// whose points are dragged (or drawn across, as with a pen), and a slider
+// that sets all its values at once. One tied to an expression shows it;
+// one set otherwise in its params block (e.g. by element) is left as it
+// is.
 import { useElementSize } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import { significant } from '../../components/format';
-import { Segments } from '../../components/ui/inputs';
 import { unitText } from '../../components/units';
 import { rangeText, settled } from '../../components/values';
 import { StepSlider } from '../../components/ui/sliders';
@@ -25,8 +23,6 @@ export interface ParamFieldProps {
   // per ring
   rings: number[] | null;
   onValues: (values: number[], gesture: string) => void;
-  onFree: (free: boolean) => void;
-  onRange: (min: number, max: number) => void;
   onUntie: () => void;
 }
 
@@ -34,11 +30,11 @@ export interface ParamFieldProps {
 const MOST_POINTS = 64;
 
 export function ParamField(props: ParamFieldProps) {
-  const { param, label, setting, field, onFree, onUntie } = props;
+  const { param, label, setting, onUntie } = props;
   const unit = unitText(param.unit);
   const head = (
     <div className="gx-param-head">
-      <span className="gx-param-name" title={[param.desc, `${param.name} · valid ${rangeText(param.range)}`].filter(Boolean).join('\n')}>
+      <span className="gx-param-name" title={[param.desc, `${param.name} · ${rangeText(param.range)}`].filter(Boolean).join('\n')}>
         {param.title ? (
           <>
             <span className="gx-param-title">{param.title}</span>
@@ -49,18 +45,6 @@ export function ParamField(props: ParamFieldProps) {
         )}
         {param.size > 1 && <small>{props.rings?.length === param.size ? 'per ring' : `${param.size} values`}</small>}
       </span>
-      {(setting.kind === 'fixed' || setting.kind === 'free') && (
-        <Segments
-          small
-          label="In a fit"
-          value={setting.kind}
-          onChange={(kind) => kind !== setting.kind && onFree(kind === 'free')}
-          items={[
-            { value: 'fixed', label: 'Fixed', title: 'Kept at its value in a fit' },
-            { value: 'free', label: 'Free', title: 'Fitted, within its range' },
-          ]}
-        />
-      )}
     </div>
   );
   if (setting.kind === 'tied') {
@@ -87,8 +71,7 @@ export function ParamField(props: ParamFieldProps) {
   return (
     <div className="gx-param" data-kind={setting.kind}>
       {head}
-      {param.size > 1 && param.size <= MOST_POINTS ? <Profile {...props} setting={setting} unit={unit} /> : <Single {...props} setting={setting} unit={unit} />}
-      {setting.kind === 'free' && <FitRange {...props} setting={setting} field={field} />}
+      {param.size <= MOST_POINTS ? <Profile {...props} setting={setting} unit={unit} /> : <Single {...props} setting={setting} unit={unit} />}
     </div>
   );
 }
@@ -126,11 +109,11 @@ function ValueField({ value, onCommit, param, unit }: { value: number | undefine
   );
 }
 
-// One value (of a scalar, or of all the values of a vector at once)
+// All the values at once
 function Single({ param, setting, field, onValues, unit }: ParamFieldProps & { setting: Extract<Setting, { values: number[] }>; unit: string }) {
   const reach = sliderReach(param, field);
   const value = setting.values[0] ?? param.default ?? reach.min;
-  const set = (v: number) => onValues(Array(Math.max(1, param.size > 1 ? param.size : 1)).fill(v), param.name);
+  const set = (v: number) => onValues(Array(param.size).fill(v), param.name);
   return (
     <div className="gx-single">
       <div className="gx-slider">
@@ -142,35 +125,6 @@ function Single({ param, setting, field, onValues, unit }: ParamFieldProps & { s
           ↺
         </button>
       )}
-    </div>
-  );
-}
-
-// The range of a free parameter in a fit: its ends on a slider
-function FitRange({ param, setting, field, onRange }: ParamFieldProps & { setting: Extract<Setting, { kind: 'free' }> }) {
-  const reach = sliderReach(param, field);
-  const low = Math.min(reach.min, setting.min ?? reach.min);
-  const high = Math.max(reach.max, setting.max ?? reach.max);
-  const [min, max] = [setting.min ?? low, setting.max ?? high];
-  return (
-    <div className="gx-fit-range">
-      <span>in a fit</span>
-      <RangeSlider
-        min={low}
-        max={high}
-        step={reach.step}
-        minRange={reach.step}
-        value={[min, max]}
-        onChange={([a, b]) => onRange(a, b)}
-        label={(v) => significant(v, 4)}
-        size="xs"
-        className="ui-slider gx-range"
-        thumbFromLabel={`${param.name}: the least in a fit`}
-        thumbToLabel={`${param.name}: the most in a fit`}
-      />
-      <span className="gx-fit-ends">
-        {significant(min, 4)} – {significant(max, 4)}
-      </span>
     </div>
   );
 }

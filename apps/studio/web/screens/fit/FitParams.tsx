@@ -1,10 +1,10 @@
 // The parameters of a fit, a tab of its sheet: one list, which the keyboard
 // moves through, as the parameters of a galaxy (see the galaxy's Params):
-// each a row (see ParamRow: its title, its start or value in its box, its
-// unit, free or fixed; opened, its slider over its fit range, or over a
-// span of the screen's own, and its step, if the fitter takes one) grouped
-// by what makes it (a component of a galaxy, its mass, a lens, an
-// observation), with how many are free, fixed and tied. A search finds them by title or name. An edit goes to the
+// each a row (see FitRow: its value, its limits, whether the fit frees it;
+// opened, its slider and its other options) grouped by what makes it (a
+// component of a galaxy, its mass, a lens, an observation), under a title
+// that stays in sight and names the columns; with how many are free, fixed
+// and tied. A search finds them by title or name. An edit goes to the
 // fit's own layer (in its names: a property replaced whole), and a value
 // of its own can go back to what the layers before give it; or, as
 // chosen, to the values of its galaxy (or lens), kept with its piece by
@@ -20,20 +20,19 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api, data } from '../../api/client';
 import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../../api/queries';
 import { ProblemField } from '../../components/Problems';
-import { isObject, titled, type Defs } from '../../components/schema';
+import { isObject, titled, type Defs, type Path } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
-import { NumberInput, ParamRow, Row } from '../../components/ui/rows';
-import { unitText } from '../../components/units';
 import { componentName, componentsOf } from '../galaxy/options';
-import { naturalSpan, settingOf, stepOf, withFreedom, withRange, withStep, withValues, type Param, type Setting } from '../../components/params';
-import { useStepOption, type StepOption } from './fitter';
+import { settingOf, withFreedom, withValues, type Param, type Setting } from '../../components/params';
+import { useFreeOptions } from './fitter';
+import { FitRow } from './FitRow';
 import type { SetupDraft } from './FitScreen';
 import type { SetupParam } from './Recipe';
-import { itemsOf, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
+import { itemsOf, lastProperties, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
 
-// The reach of the sliders of the lengths and positions of a fit that has
-// no fit range for them (arcsec): about the half-width of the field of an
-// observation of a nearby galaxy (the span of a row is editable)
+// The reach of the sliders of the lengths and positions of a fit that have
+// no limits (arcsec): about the half-width of the field of an observation
+// of a nearby galaxy
 const FIELD = 120;
 
 // A group of the list: what makes its parameters (e.g. a component of a
@@ -82,11 +81,15 @@ export function FitParams({
   const pieceOf = (item: string) => placed.find((it) => (it.name ?? '') === item)?.piece ?? null;
   const pieceNames = [...new Set(placed.map((it) => it.piece).filter((n): n is string => n !== null))];
   const own = ownProperties(setup);
-  const step = useStepOption(project, setup.fitter, defs);
+  const takes = useFreeOptions(project, setup.fitter, defs);
 
-  // (each parameter with its properties as the layers give them, as one
-  // of a galaxy is: for the settings of the galaxy's own rows)
-  const properties = useMemo(() => Object.assign({}, ...params.map((p) => p.properties)) as Record<string, unknown>, [params]);
+  // (a property on its way to the values of a galaxy, by its key, until
+  // the fit is described with it)
+  const [sent, setSent] = useState<Record<string, unknown>>({});
+  useEffect(() => setSent((all) => (Object.keys(all).length ? {} : all)), [params]);
+  // (each parameter with its properties as the layers give them; those
+  // just edited as they are, before the library has described the fit)
+  const properties = useMemo(() => Object.assign({}, ...params.map((p) => p.properties), lastProperties(setup), sent) as Record<string, unknown>, [params, setup, sent]);
   const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, asParam(p))])), [params, properties]);
   const counts = countsOf([...settings.values()]);
 
@@ -118,14 +121,17 @@ export function FitParams({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // (the piece whose values the edits of a parameter go to; null: the fit)
+  const pieceToEdit = (param: SetupParam | undefined) => (to === 'pieces' && param ? pieceOf(param.item) : null);
   // (a property of a parameter, where the edits go)
   const set = async (key: string, property: unknown) => {
     const param = params.find((p) => p.name === key);
-    const piece = param ? pieceOf(param.item) : null;
-    if (to === 'fit' || piece === null || property === undefined || !param) {
+    const piece = pieceToEdit(param);
+    if (piece === null || property === undefined || !param) {
       draft.edit((s) => withOwnProperty(s, key, property));
       return;
     }
+    setSent((all) => ({ ...all, [key]: property }));
     const ownKey = param.item ? key.slice(param.item.length + 1) : key;
     const file = blockPath(project, info, 'params', piece);
     const exists = valued.has(piece);
@@ -138,6 +144,7 @@ export function FitParams({
       else await create.mutateAsync({ folder: 'params', name: piece, content: { properties: next } });
     } catch (error) {
       setWriting(error instanceof Error ? error.message : String(error));
+      setSent({});
       return;
     }
     draft.edit((s) => {
@@ -145,6 +152,25 @@ export function FitParams({
       return exists ? next : withItems(next, 'galaxies', itemsOf(next, 'galaxies'), new Set([...valued, piece]));
     });
     void client.invalidateQueries({ queryKey: keys.view('setup') });
+  };
+  // (a property as a slider is dragged: written in the values of a galaxy
+  // once it is let go)
+  const move = (param: SetupParam, property: unknown) => {
+    if (pieceToEdit(param) === null) void set(param.name, property);
+    else setSent((all) => ({ ...all, [param.name]: property }));
+  };
+  const moved = (param: SetupParam) => {
+    if (pieceToEdit(param) !== null && param.name in sent) void set(param.name, sent[param.name]);
+  };
+  // (what a parameter was as it was fixed here, for its limits as it is
+  // freed again)
+  const fixed = useRef(new Map<string, unknown>());
+  const setFree = (param: SetupParam, free: boolean) => {
+    const [p, setting, property] = [asParam(param), settings.get(param.name)!, properties[param.name]];
+    if (setting.kind !== 'fixed' && setting.kind !== 'free') return;
+    if (!free) fixed.current.set(param.name, property);
+    const before = free ? fixed.current.get(param.name) : undefined;
+    void set(param.name, before === undefined ? withFreedom(p, setting.values, free) : withValues(before, p, setting.values));
   };
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -161,8 +187,6 @@ export function FitParams({
       return;
     }
     const at = order.indexOf(current);
-    const p = params.find((each) => each.name === current)!;
-    const setting = settings.get(current)!;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setSelected(order[Math.max(0, Math.min(order.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))]);
@@ -171,9 +195,9 @@ export function FitParams({
       setOpened(opened === current ? null : current);
     } else if (event.key === 'f' || event.key === 'F') {
       event.preventDefault();
-      if (setting.kind === 'fixed' || setting.kind === 'free') void set(p.name, withFreedom(properties[p.name], asParam(p), setting, setting.kind !== 'free', naturalSpan(asParam(p), setting.values, FIELD)));
+      setFree(params.find((p) => p.name === current)!, settings.get(current)!.kind !== 'free');
     } else if (/^[0-9.-]$/.test(event.key)) {
-      list.current?.querySelector<HTMLInputElement>(`[data-name="${current}"] input.sh-num`)?.focus();
+      list.current?.querySelector<HTMLInputElement>(`[data-name="${current}"] input.fp-value`)?.focus();
     } else if (event.key === 'Escape') setOpened(null);
   };
 
@@ -216,29 +240,41 @@ export function FitParams({
         {groups.length === 0 && <p className="sh-note">{params.length ? 'None matches.' : 'The parameters show once the fit has galaxies and observations the library can set up.'}</p>}
         {groups.map((g) => (
           <div key={g.key} className="gp-group">
-            <div className="gp-ghead">
-              {g.title}
-              {g.sub && <span className="fx-ghead-sub">{g.sub}</span>}
+            <div className="fp-row fp-head">
+              <span className="gp-ghead">
+                {g.title}
+                {g.sub && <span className="fx-ghead-sub">{g.sub}</span>}
+              </span>
+              <span>Value</span>
+              <span>Min</span>
+              <span>Max</span>
+              <span>Free</span>
             </div>
             {g.params.map((p) => (
-              <ProblemField key={p.name} path={['params', 'properties', p.name]} label={p.name}>
-              <div id={`fp-${p.name}`} data-name={p.name}>
-                <ParamLine
-                  param={p}
-                  setting={settings.get(p.name)!}
-                  property={properties[p.name]}
-                  from={sourceOf(p.source, setupFile)}
-                  own={p.name in own}
-                  step={step}
-                  open={opened === p.name}
-                  onOpen={() => {
-                    setSelected(p.name);
-                    setOpened((o) => (o === p.name ? null : p.name));
-                  }}
-                  current={current === p.name}
-                  onSet={(property) => void set(p.name, property)}
-                />
-              </div>
+              <ProblemField key={p.name} path={pathOf(p)} label={p.title ?? p.name}>
+                <div id={`fp-${p.name}`} data-name={p.name}>
+                  <FitRow
+                    param={asParam(p)}
+                    setting={settings.get(p.name)!}
+                    property={properties[p.name]}
+                    path={pathOf(p)}
+                    field={FIELD}
+                    takes={takes}
+                    defs={defs}
+                    from={p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)}
+                    onTakeOut={p.name in own ? () => void set(p.name, undefined) : null}
+                    open={opened === p.name}
+                    onOpen={() => {
+                      setSelected(p.name);
+                      setOpened((o) => (o === p.name ? null : p.name));
+                    }}
+                    current={current === p.name}
+                    onFree={(free) => setFree(p, free)}
+                    onSet={(property) => void set(p.name, property)}
+                    onMove={(property) => move(p, property)}
+                    onMoved={() => moved(p)}
+                  />
+                </div>
               </ProblemField>
             ))}
           </div>
@@ -265,120 +301,9 @@ export function FitParams({
   );
 }
 
-// A parameter of the fit as a row: as one of a galaxy (its start, or its
-// value, free or fixed; opened, its slider and fit range, its step, if
-// the fitter takes one, and where its properties come from), or, of a tie
-// or a value set element by element, what it is, read only (but the step
-// of free elements, one for all)
-function ParamLine({
-  param,
-  setting,
-  property,
-  from,
-  own,
-  step,
-  open,
-  onOpen,
-  current,
-  onSet,
-}: {
-  param: SetupParam;
-  setting: Setting;
-  property: unknown;
-  from: { label: string; own: boolean } | null;
-  own: boolean;
-  step: StepOption | null;
-  open: boolean;
-  onOpen: () => void;
-  current: boolean;
-  onSet: (property: unknown) => void;
-}) {
-  const p = asParam(param);
-  const unit = unitText(param.unit);
-  const note = (
-    <span className="fx-from-note">
-      {param.name}
-      {' · '}
-      {from ? (
-        <>
-          from <span data-own={from.own || undefined}>{from.label}</span>
-          {from.own && own && (
-            <button type="button" className="fx-from-x" aria-label={`Take the value of this fit of ${param.name} out`} title="Take it out: back to the value before" onClick={() => onSet(undefined)}>
-              ×
-            </button>
-          )}
-        </>
-      ) : (
-        'its default'
-      )}
-    </span>
-  );
-  const stepLine = step && setting.kind === 'free' && <StepLine step={step} value={stepOf(property)} name={param.name} onChange={(v) => onSet(withStep(property, v))} />;
-  if (param.size === 1 && (setting.kind === 'fixed' || setting.kind === 'free')) {
-    const number = setting.values[0] ?? param.default ?? 0;
-    const natural = naturalSpan(p, [number], FIELD);
-    return (
-      <ParamRow
-        param={p}
-        title={param.title ?? param.name}
-        titleProps={{ title: param.desc ?? undefined }}
-        value={setting.kind === 'free' ? { number, free: true, min: setting.min, max: setting.max } : { number, free: false }}
-        natural={natural}
-        unit={unit}
-        open={open}
-        onOpen={onOpen}
-        onValue={(v) => onSet(withValues(property, p, [v], false))}
-        onDone={() => setting.kind === 'free' && (number < (setting.min ?? number) || number > (setting.max ?? number)) && onSet(withValues(property, p, [number]))}
-        onFree={(free, span) => onSet(withFreedom(property, p, setting, free, span))}
-        onRange={(end, v) => {
-          if (setting.kind !== 'free') return;
-          const [min, max] = [setting.min ?? natural[0], setting.max ?? natural[1]];
-          onSet(withRange(property, end === 'min' ? v : min, end === 'max' ? v : max));
-        }}
-        note={open ? note : undefined}
-        current={current}
-      >
-        {stepLine}
-      </ParamRow>
-    );
-  }
-  // (a tie, a value per element, or properties by element: in the file)
-  const text = setting.kind === 'tied' ? `= ${setting.expression}` : `${param.size} values`;
-  return (
-    <Row
-      title={param.title ?? param.name}
-      titleProps={{ title: param.desc ?? undefined }}
-      sub={open && stepLine ? note : param.name}
-      open={open && Boolean(stepLine)}
-      onOpen={stepLine ? onOpen : undefined}
-      box={<span className="sh-num ob-ro fx-ro" title={setting.kind === 'tied' ? 'Tied: its value follows the expression' : 'A value per element (e.g. per ring), set in the file'}>{text}</span>}
-      wideBox
-      pill={setting.kind === 'tied' ? <span className="sh-state" data-kind="tied">tied</span> : undefined}
-      current={current}
-    >
-      {open && stepLine}
-    </Row>
-  );
-}
-
-// The step of a free parameter, in the columns of its row: typed, or
-// cleared, for that of the fitter
-function StepLine({ step, value, name, onChange }: { step: StepOption; value: number | 'several' | null; name: string; onChange: (value: number | null) => void }) {
-  return (
-    <>
-      <span className="fx-step" title={step.desc}>
-        {step.title}
-      </span>
-      <NumberInput
-        value={typeof value === 'number' ? value : undefined}
-        label={`${step.title}: ${name}`}
-        placeholder={value === 'several' ? 'several' : step.given === null ? 'auto' : String(step.given)}
-        valid={(v) => Number.isFinite(v) && v > 0}
-        onChange={onChange}
-        onClear={() => onChange(null)}
-      />
-    </>
-  );
+// The path of the property of a parameter in the setup
+function pathOf(param: SetupParam): Path {
+  return ['params', 'properties', param.name];
 }
 
 // How many parameters of the fit are free, fixed and tied, of their

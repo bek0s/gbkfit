@@ -38,14 +38,14 @@ export function rangeOf(range: RangeInfo | null | undefined): [number, number] {
   return [min, max];
 }
 
-// A valid range as the library writes it (e.g. '[0, inf)', '(0, 90]': a
-// round bracket leaves its end out)
+// The values of a valid range in words (e.g. '0 or more', 'above 0, to 90')
 export function rangeText(range: RangeInfo | null | undefined): string {
   const { min, max, minExclusive, maxExclusive } = validRange(range);
-  const end = (value: number) => (Number.isFinite(value) ? String(value) : value > 0 ? 'inf' : '-inf');
-  const open = minExclusive || !Number.isFinite(min) ? '(' : '[';
-  const close = maxExclusive || !Number.isFinite(max) ? ')' : ']';
-  return `${open}${end(min)}, ${end(max)}${close}`;
+  const [from, to] = [Number.isFinite(min), Number.isFinite(max)];
+  if (from && to) return minExclusive || maxExclusive ? `${minExclusive ? 'above' : 'from'} ${min}, ${maxExclusive ? 'below' : 'to'} ${max}` : `${min} to ${max}`;
+  if (from) return minExclusive ? `above ${min}` : `${min} or more`;
+  if (to) return maxExclusive ? `below ${max}` : `${max} or less`;
+  return 'any number';
 }
 
 // Whether a value is one a parameter can take (in its valid range, off

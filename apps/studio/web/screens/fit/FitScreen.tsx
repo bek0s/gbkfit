@@ -106,7 +106,7 @@ export function FitScreen({ name }: { name: string }) {
         const setting = settingOf(p.properties, asParam(p));
         if (setting.kind !== 'free' || best.every((v) => v === undefined)) return next;
         const starts = best.map((v, i) => v ?? valueAt(setting.values, i) ?? 0);
-        return withOwnProperty(next, p.name, withValues(property, asParam(p), starts, false));
+        return withOwnProperty(next, p.name, withValues(property, asParam(p), starts));
       }, s),
     );
   if (project === null) return null;

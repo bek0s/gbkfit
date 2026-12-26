@@ -3,7 +3,7 @@
 // library, by family (each with what it is), and the options of a fitter
 // of a type, a row each, by the schema of its type (see OptionRows).
 import { blockPath, useFitterKinds, usePiece, useProject } from '../../api/queries';
-import { isObject, memberOf, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
+import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 
@@ -21,29 +21,35 @@ export function useFitterOptions(project: string, fitter: unknown): Options | nu
   return piece === undefined ? undefined : isObject(piece) ? piece : null;
 }
 
-// The step of the finite differences that free parameters take in a fit,
-// by the option of its fitter: its title, what it is, and the one the
-// fitter gives those without their own (null: it picks it)
-export interface StepOption {
-  title: string;
-  desc: string | undefined;
-  given: number | null;
+// What a fitter takes of a free parameter besides its value, its limits
+// and its prior (see the library's FreeElement): numbers of its own (e.g.
+// the step of the differences of least squares), each with its title,
+// what it is, and the one that the fitter gives those without (null: it
+// finds one); and whether one without a prior has one all the same, the
+// uniform one between its limits (of a sampler)
+export interface FreeOptions {
+  numbers: { key: string; title: string; about: string; given: number | null }[];
+  samples: boolean;
 }
 
-// The step free parameters take with the fitter of a fit (of one that
-// runs another, e.g. a multistart, that other); null: they take none
-export function useStepOption(project: string, fitter: unknown, defs: Defs | undefined): StepOption | null {
+// (the options of a free parameter that every fitter takes)
+const COMMON = ['value', 'min', 'max', 'prior'];
+
+// What the fitter of a fit takes of a free parameter (of one that runs
+// another, e.g. a multistart, what that other takes)
+export function useFreeOptions(project: string, fitter: unknown, defs: Defs | undefined): FreeOptions {
   const kinds = useFitterKinds().data ?? [];
   const kindOf = (options: Options | null | undefined) => kinds.find((kind) => kind.type === options?.type);
   const outer = useFitterOptions(project, fitter);
   const inner = useFitterOptions(project, outer?.local);
   const options = kindOf(outer)?.properties === null ? inner : outer;
-  if (!options || !kindOf(options)?.properties?.includes('step')) return null;
-  const node = propertiesOf(memberOf(defs, 'fitter', options.type)).step;
+  const kind = kindOf(options);
+  const own = propertiesOf(memberOf(defs, 'fitter', options?.type));
+  const all = propertiesOf(defs?.FreeElement);
+  const number = (value: unknown) => (typeof value === 'number' ? value : null);
   return {
-    title: typeof node?.title === 'string' ? node.title : 'Step',
-    desc: typeof node?.description === 'string' ? node.description : undefined,
-    given: typeof options.step === 'number' ? options.step : null,
+    numbers: (kind?.properties ?? []).filter((key) => !COMMON.includes(key)).map((key) => ({ key, title: optionTitle(all[key], key), about: optionAbout(all[key], key), given: number(options?.[key]) ?? number(own[key]?.default) })),
+    samples: kind?.gives.includes('posterior') ?? false,
   };
 }
 

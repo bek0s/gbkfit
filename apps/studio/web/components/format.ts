@@ -23,13 +23,13 @@ export function channelCoordinate(axis: readonly number[], channel: number): num
 }
 
 // A value in at most a number of characters (e.g. what a number box shows
-// of it): of 6 significant digits, or of as many fewer (down to 3) as fit
+// of it): of 6 significant digits, or of as many fewer as fit
 export function fitted(value: number, chars: number): string {
-  for (let digits = 6; digits > 3; digits--) {
+  for (let digits = 6; digits > 1; digits--) {
     const text = significant(value, digits);
     if (text.length <= chars) return text;
   }
-  return significant(value, 3);
+  return significant(value, 1);
 }
 
 // A value short, for a readout or the end of a slider: whole from 100,
