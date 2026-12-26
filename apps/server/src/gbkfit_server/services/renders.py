@@ -656,10 +656,11 @@ class Renders:
         options; the data win, as in a setup: their sampling replaces
         that of the observation): its model on the grid of the
         observation, through its instrument and line of sight, the data,
-        if any, and where the galaxy is for it (see Placement); the
-        galaxy moved on the sky by the given shift, if any (x, y;
-        arcsec; see _shifted); telling progress the stage it reaches, if
-        given.
+        if any, and where the galaxy is for it (see Placement); without
+        the offsets of the observation, if any, which place it among the
+        others of a fit; the galaxy moved on the sky by the given shift,
+        if any (x, y; arcsec; see _shifted); telling progress the stage
+        it reaches, if given.
 
         Raises
         ------
@@ -689,8 +690,11 @@ class Renders:
             with paths_relative_to(root):
                 data = None if dataset is None else dataset_parser.load(
                     resolved.config['datasets'][0])
-                seen = observation_parser.load(
-                    resolved.config['observations'], dataset=[data])
+                # Alone, its own frame places the galaxy: the library
+                # refuses offsets then
+                alone = dict(resolved.config['observations'][0])
+                alone.pop('offsets', None)
+                seen = observation_parser.load([alone], dataset=[data])
             with _noted(notes):
                 with paths_relative_to(root):
                     galaxy = galaxy_parser.load(dict(options))

@@ -2515,6 +2515,25 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
         np.testing.assert_allclose(away, origin, rtol=2e-3, atol=2e-2)
 
 
+def test_an_observation_with_offsets_is_drawn_without_them(client):
+    # They place it among the others of a fit: alone, its frame places
+    # the galaxy
+    cube = dict(
+        type='pixel_spectra', size=[20, 10], step=2,
+        spectral=dict(size=30, step=20, convention='radio'))
+    spectra = []
+    for more in ({}, dict(offsets=dict(position=True, velocity=True))):
+        response = client.post('/api/v1/views/observed', json=dict(
+            project='study', galaxy=RENDERED, observation=cube | more,
+            properties=dict(gas_vpt_vt=200)))
+        assert response.status_code == 200, response.text
+        spectra.append(client.get(
+            f"/api/v1/views/spectrum/{response.json()['arrays'][0]['path']}",
+            params=dict(hdu=0)).json()['values'])
+    assert max(spectra[0]) > 0
+    assert spectra[0] == spectra[1]
+
+
 def test_a_galaxy_is_rendered_over_a_field_given(client):
     # A field 40 arcsec wide about (100, 0): the disk at the origin is
     # out of it, and one at (100, 0) is in the middle
