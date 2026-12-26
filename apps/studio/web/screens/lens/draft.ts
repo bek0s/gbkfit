@@ -4,10 +4,12 @@
 // and saved together, as a galaxy and its parameters are (see the galaxy
 // screen's draft).
 import { useMemo } from 'react';
-import { useBlockPath, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
+import { useBlockPath, useLensDescription, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { useEdits } from '../../components/history';
 import { isObject, type Defs, type Options } from '../../components/schema';
-import { useSaveBlocks, useUnsaved } from '../editing';
+import { withDefaults } from '../../components/params';
+import { hasError } from '../../components/Problems';
+import { same, useSaveBlocks, useUnsaved } from '../editing';
 
 export interface LensState {
   options: Options;
@@ -30,9 +32,14 @@ export function useLensDraft(project: string, name: string) {
   const edits = useEdits(saved);
   const draft = edits.value;
   const state = draft ?? saved;
-  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
-  useUnsaved(dirty);
-  const paramsDirty = draft !== null && JSON.stringify(draft.properties) !== JSON.stringify(saved?.properties);
+  // (a value for each parameter is saved, as its box shows it: a lens
+  // whose file lacks some is not as saved, though not edited)
+  const description = useLensDescription(project, state?.options);
+  const described = description.data && !description.isPlaceholderData && !hasError(description.data.problems) ? description.data.parameters : null;
+  const properties = useMemo(() => (state && described ? withDefaults(state.properties, described) : state?.properties), [state, described]);
+  const paramsDirty = !same(properties, saved?.properties);
+  const dirty = state !== undefined && saved !== undefined && (paramsDirty || !same(state.options, saved.options));
+  useUnsaved(dirty && draft !== null);
   const saving = useSaveBlocks(
     project,
     [
@@ -42,11 +49,11 @@ export function useLensDraft(project: string, name: string) {
     draft !== null,
   );
   const save = async () => {
-    if (!dirty || draft === null) return;
+    if (!dirty) return;
     // (the other options of the params block, e.g. its priors, as they
     // were)
-    await saving.mutateAsync([draft.options, paramsDirty ? { ...paramsBlock, properties: draft.properties } : paramsBlock]);
-    edits.settle(draft);
+    await saving.mutateAsync([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock]);
+    edits.settle(state);
   };
   return {
     state,

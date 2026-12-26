@@ -98,7 +98,7 @@ export function useSaveBlocks(project: string, blocks: { folder: string; name: s
 }
 
 // Whether two contents are the same, whatever the order of their options
-const same = (a: Options | undefined, b: Options | undefined) => hashKey([a]) === hashKey([b]);
+export const same = (a: Options | undefined, b: Options | undefined) => hashKey([a]) === hashKey([b]);
 
 // Whether a screen has edits not saved: leaving it (another screen, or
 // the page) asks first

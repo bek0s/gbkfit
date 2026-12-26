@@ -55,7 +55,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   const observations = useProject(project).data?.pieces.observations ?? [];
   const draft = useGalaxyDraft(project ?? '.', name);
   const head = useBlockHead(project ?? '', 'galaxies', name);
-  useUnsaved(draft.dirty);
+  useUnsaved(draft.edited);
   // (the pieces of the sheet unfolded, by their keys (see Model), in the
   // order they were, remembered for the galaxy (none yet: its first
   // component); the one selected)

@@ -16,9 +16,9 @@ import { useBlockPath, useGalaxyParameters, useOptionalPiece, usePiece, useProje
 import { hasError } from '../../components/Problems';
 import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
 import { ringRadii, withOpacitiesInStep } from './options';
-import { transition, type OwnerMap, type Param, type Properties } from '../../components/params';
+import { transition, withDefaults, type OwnerMap, type Param, type Properties } from '../../components/params';
 import { useLast } from '../../components/useLast';
-import { useSaveBlocks } from '../editing';
+import { same, useSaveBlocks } from '../editing';
 
 export interface State {
   options: Options;
@@ -167,8 +167,11 @@ export function useGalaxyDraft(project: string, name: string) {
   );
   const drawn = useLast(current);
 
-  const dirty = state !== undefined && saved !== undefined && JSON.stringify(state) !== JSON.stringify(saved);
-  const paramsDirty = state !== undefined && saved !== undefined && JSON.stringify(state.properties) !== JSON.stringify(saved.properties);
+  // (a value for each parameter is saved, as its box shows it: a galaxy
+  // whose file lacks some is not as saved, though not edited)
+  const properties = useMemo(() => (current ? withDefaults(current.properties, current.params) : state?.properties), [current, state]);
+  const paramsDirty = !same(properties, saved?.properties);
+  const dirty = state !== undefined && saved !== undefined && (paramsDirty || !same(state.options, saved.options));
 
   const saving = useSaveBlocks(
     project,
@@ -180,7 +183,7 @@ export function useGalaxyDraft(project: string, name: string) {
   );
   const save = async () => {
     if (!dirty) return;
-    await saving.mutateAsync([state.options, paramsDirty ? { ...paramsBlock, properties: state.properties } : paramsBlock]);
+    await saving.mutateAsync([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock]);
     // (as saved now, unless edited since; the history stays, to undo
     // past the save)
     setHistory((h) => (h.present === state ? { ...h, present: null } : h));
@@ -204,6 +207,8 @@ export function useGalaxyDraft(project: string, name: string) {
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     dirty,
+    // Whether it has edits not saved
+    edited: dirty && history.present !== null,
     save,
     revert,
     saving: saving.isPending,

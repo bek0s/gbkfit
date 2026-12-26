@@ -63,6 +63,14 @@ export function settingOf(properties: Properties, param: Param): Setting {
   return { kind: 'other' };
 }
 
+// Properties with those of the parameters that they set nothing of: their
+// defaults, which the boxes show
+export function withDefaults(properties: Properties, params: Pick<Param, 'name' | 'default'>[]): Properties {
+  const given = new Set(Object.keys(properties).map(keyName));
+  const others = params.filter((p) => p.default !== null && !given.has(p.name));
+  return { ...properties, ...Object.fromEntries(others.map((p) => [p.name, p.default])) };
+}
+
 // The value of element i of a setting's values (one for all, or one each)
 export function valueAt(values: number[], i: number): number | undefined {
   return values.length === 1 ? values[0] : values[i];
