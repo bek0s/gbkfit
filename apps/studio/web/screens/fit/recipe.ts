@@ -47,11 +47,15 @@ function itemValue(item: Item): unknown {
   return item.name === null ? item.piece : { name: item.name, use: item.piece };
 }
 
-// The layer of the values of a galaxy or a lens of a piece that has them
-// (see the head); none for one without
-function itemLayer(item: Item, valued: Set<string>): unknown {
-  if (item.piece === null || !valued.has(item.piece)) return undefined;
+// The layer of the values of a galaxy or a lens that is a piece (see the
+// head)
+function itemLayer(item: Item): unknown {
   return item.name === null ? item.piece : { of: item.name, use: item.piece };
+}
+
+// The galaxies and lenses of a setup that are pieces
+function pieceItems(setup: Options): Item[] {
+  return (['galaxies', 'lenses'] as const).flatMap((section) => itemsOf(setup, section)).filter((item) => item.piece !== null);
 }
 
 function layersOf(setup: Options): unknown[] {
@@ -95,16 +99,18 @@ export function withOwnProperty(setup: Options, key: string, property: unknown):
 
 // The setup with the items of a section, and the layers of the values of
 // its galaxies and lenses laid out anew from them (those of the items
-// before go, those of the items now come first; the others stay)
+// before go, those of the items now come first; the others stay). A piece
+// without saved values (see valued) has its layer too, for the fit to have
+// them once they are saved; but not one that the setup had without it: a
+// fit written by hand can give all the values itself.
 export function withItems(setup: Options, section: Section, items: Item[], valued: Set<string>): Options {
   const next = { ...setup, [section]: items.map(itemValue) };
-  const before = valuedLayers(setup, valued).map((layer) => JSON.stringify(layer));
-  const kept = layersOf(setup).filter((layer) => !before.includes(JSON.stringify(layer)));
-  return { ...next, params: [...valuedLayers(next, valued), ...kept] };
-}
-
-function valuedLayers(setup: Options, valued: Set<string>): unknown[] {
-  return (['galaxies', 'lenses'] as const).flatMap((section) => itemsOf(setup, section).map((item) => itemLayer(item, valued))).filter((layer) => layer !== undefined);
+  const layers = layersOf(setup).map((layer) => JSON.stringify(layer));
+  const before = pieceItems(setup).map((item) => ({ piece: item.piece!, layer: JSON.stringify(itemLayer(item)) }));
+  const without = before.filter(({ piece, layer }) => !valued.has(piece) && !layers.includes(layer)).map(({ piece }) => piece);
+  const laid = pieceItems(next).filter((item) => !without.includes(item.piece!)).map(itemLayer);
+  const kept = layersOf(setup).filter((_, i) => !before.some(({ layer }) => layer === layers[i]));
+  return { ...next, params: [...laid, ...kept] };
 }
 
 // The setup with an item of a section renamed (or named, from none), and

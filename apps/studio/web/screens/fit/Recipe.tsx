@@ -295,7 +295,8 @@ function ItemsBlock({
   const valuesOf = (item: Item) => {
     if (item.piece === null) return 'written in the fit';
     const ownCount = Object.keys(own).filter((key) => parametersOf(item.name).includes(key.split('[', 1)[0].trim())).length;
-    const values = valued.has(item.piece) ? `its values: params/${item.piece}` : 'its defaults';
+    if (!valued.has(item.piece)) return ownCount ? "this fit's own values" : `no values yet: open and save the ${kind}`;
+    const values = `its values: params/${item.piece}`;
     return ownCount ? `${values}, with this fit's own` : values;
   };
   return (
