@@ -55,21 +55,32 @@ export function typeOf(node: Schema): string | undefined {
   return typeof type?.const === 'string' ? type.const : undefined;
 }
 
+// The members of a family by its name: of its definition, or, of one that
+// no option takes whole (e.g. the tracers, of which each kind of
+// observation takes some), of the definition of each member
+// (<family>.<type>)
+function familyMembers(defs: Defs, family: string): Schema[] {
+  if (defs[family]) return membersOf(defs[family], defs);
+  return Object.keys(defs)
+    .filter((name) => name.startsWith(`${family}.`))
+    .flatMap((name) => membersOf(defs[name], defs));
+}
+
 // The member of a family of a type (its schema)
 export function memberOf(defs: Defs | undefined, family: string, type: unknown): Schema | undefined {
-  if (!defs?.[family] || typeof type !== 'string') return undefined;
-  return membersOf(defs[family], defs).find((m) => typeOf(m) === type);
+  if (!defs || typeof type !== 'string') return undefined;
+  return familyMembers(defs, family).find((m) => typeOf(m) === type);
 }
 
 // The types of a family, with the title of each and what it is (the
 // first sentence of its description); of those given alone, if given
 // (e.g. those a cone takes)
 export function typesOf(defs: Defs | undefined, family: string, only?: string[] | null): TypeChoice[] {
-  if (!defs?.[family]) return [];
+  if (!defs) return [];
   // (each type once: a family can have two members of one type, e.g. of
   // options or of a file)
   const types = new Map<string, TypeChoice>();
-  for (const m of membersOf(defs[family], defs)) {
+  for (const m of familyMembers(defs, family)) {
     const type = typeOf(m)!;
     if ((only && !only.includes(type)) || types.has(type)) continue;
     types.set(type, {
@@ -173,7 +184,7 @@ export function formLabel(form: Schema, forms: Schema[]): string {
 // error too but requires nothing), else the first of their type; and the
 // forms of their type
 export function formsOf(defs: Defs, family: string, options: Options): { form: Schema | undefined; forms: Schema[] } {
-  const forms = membersOf(defs[family] ?? {}, defs).filter((m) => typeOf(m) === options.type);
+  const forms = familyMembers(defs, family).filter((m) => typeOf(m) === options.type);
   const required = (m: Schema) => requiredOf(m).filter((key) => key !== 'type');
   const given = forms.filter((m) => required(m).every((key) => key in options));
   const form = given.reduce<Schema | undefined>((most, m) => (most === undefined || required(m).length > required(most).length ? m : most), undefined) ?? forms[0];
