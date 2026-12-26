@@ -23,7 +23,7 @@ import { useEditedBlock } from '../editing';
 import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
 import { FitSheet } from './Recipe';
-import { itemsOf, withOwnProperty, type Options } from './recipe';
+import { currentProperties, itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
 import { StartView } from './Start';
 
@@ -60,18 +60,19 @@ export function FitScreen({ name }: { name: string }) {
   // (e.g. 'vrot[3]') each its own, the others as they were; elements set
   // apart (e.g. 'vrot[0:3]') are left as they are)
   const startFrom = (values: Record<string, number>) =>
-    draft.edit((s) =>
-      params.reduce((next, p) => {
-        const property = p.properties[p.name];
+    draft.edit((s) => {
+      const properties = currentProperties(s, params);
+      return params.reduce((next, p) => {
+        const property = properties[p.name];
         const value = values[p.name];
         if (value !== undefined) return withOwnProperty(next, p.name, isObject(property) ? { ...property, value } : { value });
         const best = Array.from({ length: p.size }, (_, i) => values[`${p.name}[${i}]`]);
-        const setting = settingOf(p.properties, asParam(p));
+        const setting = settingOf(properties, asParam(p));
         if (setting.kind !== 'free' || best.every((v) => v === undefined)) return next;
         const starts = best.map((v, i) => v ?? valueAt(setting.values, i) ?? 0);
         return withOwnProperty(next, p.name, withValues(property, asParam(p), starts));
-      }, s),
-    );
+      }, s);
+    });
   if (project === null) return null;
   const setup = draft.options;
   const observations = setup ? itemsOf(setup, 'observations').length : 0;
@@ -105,7 +106,7 @@ export function FitScreen({ name }: { name: string }) {
         <SheetLayout
           className="fx-body"
           width={420}
-          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData} />}
+          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData && settled === draft.options} />}
           picture={
             <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>
               <StartView path={path} setup={settled} params={params} problems={problems} pending={description.isPending} failed={description.error?.message ?? null} />

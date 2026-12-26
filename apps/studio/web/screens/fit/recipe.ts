@@ -16,6 +16,7 @@
 // section seen says what each observation sees, by position too: names of
 // galaxies and of components ('galaxy.component', or the component alone
 // of one galaxy), or null (everything); no section, everything for all.
+import { keyName } from '../../components/params';
 import { isObject, type Options } from '../../components/schema';
 
 export type { Options };
@@ -77,6 +78,19 @@ export function ownProperties(setup: Options): Options {
 // before it give: all of them, where it is the last layer
 export function lastProperties(setup: Options): Options {
   return isOwn(layersOf(setup).at(-1)) ? ownProperties(setup) : {};
+}
+
+// The properties of parameters described of a setup (a description may be
+// of the setup a moment ago), with those of the setup itself as they are
+export function currentProperties(setup: Options, params: { properties: Options }[]): Options {
+  return Object.assign({}, ...params.map((p) => p.properties), lastProperties(setup)) as Options;
+}
+
+// The keys of the fit's own layer that are of none of the parameters
+// (e.g. of a component since taken out of a galaxy)
+export function leftoverKeys(setup: Options, params: { name: string }[]): string[] {
+  const names = new Set(params.map((p) => p.name));
+  return Object.keys(ownProperties(setup)).filter((key) => !names.has(keyName(key)));
 }
 
 // The setup with a property of the fit's own layer (none: taken out, the

@@ -107,7 +107,7 @@ export function FitSheet({
             </div>
           ) : (
             <div className="fx-params-tab">
-              <FitParams project={project} path={path} setup={setup} draft={draft} params={params} valued={valued} galaxies={galaxies} defs={defs} />
+              <FitParams project={project} path={path} setup={setup} draft={draft} params={params} described={described} valued={valued} galaxies={galaxies} defs={defs} />
             </div>
           )}
         </div>

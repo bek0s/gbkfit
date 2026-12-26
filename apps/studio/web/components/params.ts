@@ -41,7 +41,7 @@ export type Setting =
 // The setting of a parameter by its properties (that of its name; keys
 // with subscripts are not edited here: 'other'), its values one per
 // element (or one for all; none of a free one that has none)
-export function settingOf(properties: Properties, param: Param): Setting {
+export function settingOf(properties: Properties, param: Pick<Param, 'name' | 'default'>): Setting {
   const subscripted = Object.keys(properties).some((key) => key !== param.name && keyName(key) === param.name);
   const property = properties[param.name];
   if (subscripted) return { kind: 'other' };

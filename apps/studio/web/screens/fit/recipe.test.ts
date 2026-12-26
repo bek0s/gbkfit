@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { itemsOf, withItemName, withItems, withObservation, withoutItem } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, withItemName, withItems, withObservation, withoutItem } from './recipe';
 
 const galaxy = (piece: string, name: string | null = null) => ({ name, piece, options: null });
 
@@ -19,4 +19,15 @@ test('a fit that gives the values of a galaxy itself stays so until they are sav
   expect(withItems(fit, 'observations', [], new Set()).params).toEqual([own]);
   expect(withItems(fit, 'galaxies', [...itemsOf(fit, 'galaxies'), galaxy('ugc', 'ugc')], new Set()).params).toEqual([{ of: 'ugc', use: 'ugc' }, own]);
   expect(withItems(fit, 'observations', [], new Set(['ngc'])).params).toEqual(['ngc', own]);
+});
+
+test('the properties of a fit are its own as they are, over those described', () => {
+  const setup = { params: ['ngc', { properties: { disk_incl: { value: 40 } } }] };
+  const params = [{ properties: { disk_incl: 30 } }, { properties: { disk_posa: 10 } }];
+  expect(currentProperties(setup, params)).toEqual({ disk_incl: { value: 40 }, disk_posa: 10 });
+});
+
+test('the values of what a galaxy no longer has are left over', () => {
+  const setup = { params: ['ngc', { properties: { disk_incl: 40, 'disk_vt[0]': 3, 'halo_vt[1]': 5, halo_log_m: { value: 11 } } }] };
+  expect(leftoverKeys(setup, [{ name: 'disk_incl' }, { name: 'disk_vt' }])).toEqual(['halo_vt[1]', 'halo_log_m']);
 });

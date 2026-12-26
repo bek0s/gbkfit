@@ -10,7 +10,9 @@
 // chosen, to the values of its galaxy (or lens), kept with its piece by
 // the Studio's convention (params/<piece>, in its own names; made if it
 // is not there, its layer then laid out in the fit), for every fit that
-// uses it: the fit's own value of it goes, as it would hide it.
+// uses it: the fit's own value of it goes, as it would hide it. Values of
+// the fit that no parameter takes any more (e.g. of a component since
+// taken out of its galaxy) stand before the others, to be removed.
 //
 // Keys, the list focused: Up and Down move; a digit (or a minus) starts
 // typing the value, Enter sets it; F frees or fixes it; Enter opens it
@@ -19,14 +21,15 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useCreateBlock, useReadBlocks, useUpdateBlock } from '../../api/queries';
 import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
+import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { componentName, componentsOf } from '../galaxy/options';
 import { settingOf, withFreedom, withValues, type Param, type Setting } from '../../components/params';
 import { useFreeOptions } from './fitter';
-import { FitRow } from './FitRow';
+import { FitRow, settingText } from './FitRow';
 import type { EditedBlock } from '../editing';
 import type { SetupParam } from './Recipe';
-import { itemsOf, lastProperties, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
 
 // The reach of the sliders of the lengths and positions of a fit that have
 // no limits (arcsec): about the half-width of the field of an observation
@@ -48,6 +51,7 @@ export function FitParams({
   setup,
   draft,
   params,
+  described,
   valued,
   galaxies,
   defs,
@@ -57,6 +61,8 @@ export function FitParams({
   setup: Options;
   draft: EditedBlock;
   params: SetupParam[];
+  // Whether they are those of the setup as it is (else as it was before)
+  described: boolean;
   // (the pieces that have values, params/<piece>)
   valued: Set<string>;
   // The options of each galaxy of the fit, in its order (null: not read)
@@ -81,13 +87,21 @@ export function FitParams({
   const takes = useFreeOptions(project, setup.fitter, defs);
 
   // (a property on its way to the values of a galaxy, by its key, until
-  // the fit is described with it)
+  // the fit is described with it: written, and none after it on its way)
   const [sent, setSent] = useState<Record<string, unknown>>({});
-  useEffect(() => setSent((all) => (Object.keys(all).length ? {} : all)), [params]);
+  const underWay = useRef(0);
+  useEffect(() => {
+    if (underWay.current === 0) setSent((all) => (Object.keys(all).length ? {} : all));
+  }, [params]);
   // (each parameter with its properties as the layers give them; those
   // just edited as they are, before the library has described the fit)
-  const properties = useMemo(() => Object.assign({}, ...params.map((p) => p.properties), lastProperties(setup), sent) as Record<string, unknown>, [params, setup, sent]);
+  const properties = useMemo(() => ({ ...currentProperties(setup, params), ...sent }), [params, setup, sent]);
   const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, asParam(p))])), [params, properties]);
+
+  // (as the last description of the setup as it is has them)
+  const leftover = useRef<string[]>([]);
+  if (described) leftover.current = leftoverKeys(setup, params);
+  const leftovers = leftover.current.filter((key) => key in own);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)));
@@ -120,7 +134,7 @@ export function FitParams({
   // (the piece whose values the edits of a parameter go to; null: the fit)
   const pieceToEdit = (param: SetupParam | undefined) => (to === 'pieces' && param ? pieceOf(param.item) : null);
   // (a property of a parameter, where the edits go)
-  const set = async (key: string, property: unknown) => {
+  const set = (key: string, property: unknown) => {
     const param = params.find((p) => p.name === key);
     const piece = pieceToEdit(param);
     if (piece === null || property === undefined || !param) {
@@ -128,21 +142,27 @@ export function FitParams({
       return;
     }
     setSent((all) => ({ ...all, [key]: property }));
-    const ownKey = param.item ? key.slice(param.item.length + 1) : key;
     setWriting(null);
-    let exists: boolean;
-    try {
-      // (in the values as they are now, which may have changed elsewhere)
-      const [{ path: file, content }] = await read([{ folder: 'params', name: piece }]);
-      exists = content !== undefined;
-      const next = { ...(isObject(content?.properties) ? content.properties : {}), [ownKey]: property };
-      if (exists) await update.mutateAsync({ path: file, content: { ...content, properties: next } });
-      else await create.mutateAsync({ folder: 'params', name: piece, content: { properties: next } });
-    } catch (error) {
-      setWriting(error instanceof Error ? error.message : String(error));
-      setSent({});
-      return;
-    }
+    underWay.current += 1;
+    const ownKey = param.item ? key.slice(param.item.length + 1) : key;
+    writes.current = writes.current
+      .then(() => write(piece, key, ownKey, property))
+      .catch((error: unknown) => {
+        setWriting(error instanceof Error ? error.message : String(error));
+        setSent({});
+      })
+      .finally(() => (underWay.current -= 1));
+  };
+  // (the edits of the values of galaxies, one after the other: each is of
+  // the file as the one before left it)
+  const writes = useRef(Promise.resolve());
+  const write = async (piece: string, key: string, ownKey: string, property: unknown) => {
+    // (in the values as they are now, which may have changed elsewhere)
+    const [{ path: file, content }] = await read([{ folder: 'params', name: piece }]);
+    const exists = content !== undefined;
+    const next = { ...(isObject(content?.properties) ? content.properties : {}), [ownKey]: property };
+    if (exists) await update.mutateAsync({ path: file, content: { ...content, properties: next } });
+    else await create.mutateAsync({ folder: 'params', name: piece, content: { properties: next } });
     draft.edit((s) => {
       const next = withOwnProperty(s, key, undefined);
       return exists ? next : withItems(next, 'galaxies', itemsOf(next, 'galaxies'), new Set([...valued, piece]));
@@ -151,11 +171,11 @@ export function FitParams({
   // (a property as a slider is dragged: written in the values of a galaxy
   // once it is let go)
   const move = (param: SetupParam, property: unknown) => {
-    if (pieceToEdit(param) === null) void set(param.name, property);
+    if (pieceToEdit(param) === null) set(param.name, property);
     else setSent((all) => ({ ...all, [param.name]: property }));
   };
   const moved = (param: SetupParam) => {
-    if (pieceToEdit(param) !== null && param.name in sent) void set(param.name, sent[param.name]);
+    if (pieceToEdit(param) !== null && param.name in sent) set(param.name, sent[param.name]);
   };
   // (what a parameter was as it was fixed here, for its limits as it is
   // freed again)
@@ -165,7 +185,7 @@ export function FitParams({
     if (setting.kind !== 'fixed' && setting.kind !== 'free') return;
     if (!free) fixed.current.set(param.name, property);
     const before = free ? fixed.current.get(param.name) : undefined;
-    void set(param.name, before === undefined ? withFreedom(p, setting.values, free) : withValues(before, p, setting.values));
+    set(param.name, before === undefined ? withFreedom(p, setting.values, free) : withValues(before, p, setting.values));
   };
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -232,6 +252,7 @@ export function FitParams({
         aria-label="The parameters"
         aria-activedescendant={current ? `fp-${current}` : undefined}
       >
+        {leftovers.length > 0 && <Leftovers keys={leftovers} properties={own} onRemove={(keys) => draft.edit((s) => keys.reduce((next, key) => withOwnProperty(next, key, undefined), s))} />}
         {groups.length === 0 && <p className="sh-note">{params.length ? 'None matches.' : 'The parameters show once the fit has galaxies and observations the library can set up.'}</p>}
         {groups.map((g) => (
           <div key={g.key} className="gp-group">
@@ -257,7 +278,7 @@ export function FitParams({
                     takes={takes}
                     defs={defs}
                     from={p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)}
-                    onTakeOut={p.name in own ? () => void set(p.name, undefined) : null}
+                    onTakeOut={p.name in own ? () => set(p.name, undefined) : null}
                     open={opened === p.name}
                     onOpen={() => {
                       setSelected(p.name);
@@ -265,7 +286,7 @@ export function FitParams({
                     }}
                     current={current === p.name}
                     onFree={(free) => setFree(p, free)}
-                    onSet={(property) => void set(p.name, property)}
+                    onSet={(property) => set(p.name, property)}
                     onMove={(property) => move(p, property)}
                     onMoved={() => moved(p)}
                   />
@@ -292,6 +313,28 @@ export function FitParams({
           <span className="gp-kbd">Enter</span>open
         </span>
       </div>
+    </div>
+  );
+}
+
+// The values of the fit that no parameter takes, a row each: its name, its
+// value, and its removal
+function Leftovers({ keys, properties, onRemove }: { keys: string[]; properties: Options; onRemove: (keys: string[]) => void }) {
+  return (
+    <div className="gp-group fp-left">
+      <div className="fp-left-head">
+        <span className="gp-ghead">No longer in the model</span>
+        {keys.length > 1 && <Button kind="small" onClick={() => onRemove(keys)}>Remove all</Button>}
+      </div>
+      {keys.map((key) => (
+        <div key={key} className="fp-left-row">
+          <span className="fp-left-name">{key}</span>
+          <span className="fp-left-value">{settingText(settingOf(properties, { name: key, default: null }))}</span>
+          <Button kind="small" onClick={() => onRemove([key])} title={`Take the value of ${key} out of this fit`}>
+            Remove
+          </Button>
+        </div>
+      ))}
     </div>
   );
 }

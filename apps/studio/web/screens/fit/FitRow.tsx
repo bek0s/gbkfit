@@ -71,13 +71,13 @@ export function FitRow(props: FitRowProps) {
       </div>
       {setting.kind === 'tied' || setting.kind === 'other' ? (
         <span className="sh-num ob-ro fx-ro fp-tie" title={setting.kind === 'tied' ? 'Tied: its value follows the expression' : 'Set in the file'}>
-          {setting.kind === 'tied' ? `= ${setting.expression}` : 'set in the file'}
+          {settingText(setting)}
         </span>
       ) : (
         <>
           {several ? (
             <span className="sh-num ob-ro fp-value" title={`${param.size} values (e.g. one per ring), which its galaxy sets`}>
-              {endsText(setting.values)}
+              {settingText(setting)}
             </span>
           ) : (
             <NumberInput
@@ -118,6 +118,11 @@ function endsText(values: number[]): string {
   if (values.length === 0) return 'none';
   const [first, last] = [values[0], values[values.length - 1]];
   return values.every((v) => v === first) ? significant(first, 4) : `${significant(first, 3)}…${significant(last, 3)}`;
+}
+
+// What a setting gives a parameter, as text
+export function settingText(setting: Setting): string {
+  return setting.kind === 'tied' ? `= ${setting.expression}` : setting.kind === 'other' ? 'set in the file' : endsText(setting.values);
 }
 
 function numberOf(value: unknown): number | null {
