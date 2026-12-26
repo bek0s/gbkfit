@@ -12,10 +12,13 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import ConfigError, InputError, config_path, shape_text
+from gbkfit.config import (
+    ConfigError, ConfigProblem, InputError, config_path, shape_text,
+    split_data_file)
 from gbkfit.grid import Coords, Grid, make_grid, pixels_on
+from gbkfit.io import data_unit, read_header
 from gbkfit.moments import HERMITE_ORDERS, MOMENT_ITEMS, MOMENT_ORDERS
-from ._grids import check_axes
+from ._grids import check_axes, problems_of
 from .data import Data, DataFiles
 
 
@@ -54,10 +57,9 @@ def moment_items(
     Return the data items of the central moments of the given orders
     (moment0 to moment7) and of the given coefficients of a
     Gauss-Hermite series (h3 and h4; see MOMENT_ITEMS), as the models
-    give them: those of the orders of 1 and above in km/s (see _in_kms),
-    and the coefficients dimensionless. Raise ValueError for other
-    orders, and InputError for other units (at the option of the unit of
-    the item).
+    give them, each in its unit (see _in_own_unit). Raise ValueError for
+    other orders, and InputError for other units (at the option of the
+    unit of the item).
     """
     hermite = hermite or {}
     if invalid := sorted(set(moments) - set(MOMENT_ORDERS), key=str):
@@ -68,12 +70,9 @@ def moment_items(
             f"the coefficients of a Gauss-Hermite series are h3 and h4; "
             f"they include the orders {invalid}")
     items = {
-        f'moment{order}':
-            moments[order] if order == 0 else _in_kms(moments[order], order)
-        for order in sorted(moments)}
-    return items | {
-        f'h{order}': _dimensionless(hermite[order], order)
-        for order in sorted(hermite)}
+        f'moment{order}': moments[order] for order in sorted(moments)} | {
+        f'h{order}': hermite[order] for order in sorted(hermite)}
+    return {name: _in_own_unit(name, data) for name, data in items.items()}
 
 
 def read_moments(
@@ -144,55 +143,70 @@ def check_on_first(
             f"coordinates)", [name, 'data'])
 
 
-def _in_kms(data: Data, order: int) -> Data:
+def unit_problems(name: str, files: DataFiles) -> list[ConfigProblem]:
     """
-    Return the data of a moment of an order of 1 and above in km/s: the
-    mean velocity (1) and the dispersion (2) in km/s, the central
-    moments of an order k above 2 in (km/s)^k; converted from their unit
-    (e.g. m/s), if they have one, or taken to be in km/s (their file
-    states none, see read_moments). Raise InputError, at the option of
-    their unit, if it is not one of velocity (to the power k; a
-    dimensionless one is of h_k of a Gauss-Hermite series, an item of
-    its own).
+    Return the problems of the unit of the files of a moment, from the
+    header of its data alone (see item_file_problems and _own_unit).
+    Data whose unit is not one have none: it is a problem of their file
+    (see describe_fits).
+    """
+    try:
+        unit = data_unit(
+            split_data_file(files.data)[0], read_header(files.data),
+            files.unit)
+    except (OSError, ValueError):
+        return []
+    return [] if unit is None else problems_of(_own_unit, name, unit)
+
+
+def _in_own_unit(name: str, data: Data) -> Data:
+    """
+    Return the data of a moment in the unit the models give it in
+    (see _own_unit): converted from theirs (e.g. m/s), if they have one,
+    or taken to be in it (their file states none, see read_moments).
     """
     unit = data.unit()
     if unit is None:
         return data
-    power = 1 if order <= 2 else order
-    kms = (astropy.units.km / astropy.units.s) ** power
-    if not unit.is_equivalent(kms):
-        velocity = 'velocity' if power == 1 else f'velocity^{power}'
-        hermite = (
-            f" (h{order} of a Gauss-Hermite series is the item h{order})"
-            if order in HERMITE_ORDERS and unit.is_equivalent(
-                astropy.units.dimensionless_unscaled)
-            else "")
-        raise InputError(
-            f"'{gbkfit.units.format_unit(unit)}' · moment {order} is in a "
-            f"unit of {velocity} (e.g. '{gbkfit.units.format_unit(kms)}')"
-            f"{hermite}", [f'moment{order}', 'unit'])
-    return data if unit.to(kms) == 1 else data.to_unit(kms)
+    own = _own_unit(name, unit)
+    return data if unit.to(own) == 1 else data.to_unit(own)
 
 
-def _dimensionless(data: Data, order: int) -> Data:
+def _own_unit(
+        name: str, unit: gbkfit.units.AnyUnit
+) -> gbkfit.units.AnyUnit:
     """
-    Return the data of the coefficient h_k of a Gauss-Hermite series,
-    dimensionless (converted from a dimensionless unit, e.g. percent),
-    or taken to be. Raise InputError, at the option of its unit, if it
-    is not dimensionless.
+    Return the unit the models give a moment in (see MOMENT_ITEMS): the
+    mean velocity (moment 1) and the dispersion (2) in km/s, the central
+    moments of an order k above 2 in (km/s)^k, the coefficients of a
+    Gauss-Hermite series dimensionless, and moment 0 in that of its
+    data. Raise InputError, at the option of its unit, if the unit of
+    its data is not one of the same.
     """
-    unit = data.unit()
-    if unit is None:
-        return data
-    if not unit.is_equivalent(astropy.units.dimensionless_unscaled):
-        raise InputError(
-            f"'{gbkfit.units.format_unit(unit)}' · h{order} is "
-            f"dimensionless (a central moment is the item moment{order})",
-            [f'h{order}', 'unit'])
+    if name == 'moment0':
+        return unit
+    order = int(name[-1])
     dimensionless = astropy.units.dimensionless_unscaled
-    return (
-        data if unit.to(dimensionless) == 1
-        else data.to_unit(dimensionless))
+    if name.startswith('h'):
+        own, wanted = dimensionless, (
+            f"h{order} is dimensionless (a central moment is the item "
+            f"moment{order})")
+    else:
+        power = 1 if order <= 2 else order
+        own = (astropy.units.km / astropy.units.s) ** power
+        velocity = 'velocity' if power == 1 else f'velocity^{power}'
+        wanted = (
+            f"moment {order} is in a unit of {velocity} (e.g. "
+            f"'{gbkfit.units.format_unit(own)}')")
+        if order in HERMITE_ORDERS and unit.is_equivalent(dimensionless):
+            wanted += (
+                f" (h{order} of a Gauss-Hermite series is the item "
+                f"h{order})")
+    if not unit.is_equivalent(own):
+        raise InputError(
+            f"'{gbkfit.units.format_unit(unit)}' · {wanted}",
+            [name, 'unit'])
+    return own
 
 
 def _on_the_same_pixels(

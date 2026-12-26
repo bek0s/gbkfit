@@ -53,7 +53,7 @@ def test_errors_in_the_unit_of_another_kind_are_an_error(tmp_path):
     write(tmp_path / 'data.fits', np.ones(SHAPE), CUBE)
     write(tmp_path / 'error.fits', np.full(SHAPE, 4.0),
           dict(BUNIT='Jy2 / beam2'))
-    with pytest.raises(ValueError, match="error_kind: variance"):
+    with pytest.raises(ValueError, match="the unit of 'variance', not of"):
         read_arrays(
             str(tmp_path / 'data.fits'), str(tmp_path / 'error.fits'))
 

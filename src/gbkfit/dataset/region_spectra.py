@@ -162,10 +162,9 @@ class DatasetRegionSpectra(Dataset):
         # and of the regions on them
         reading = _grids.file_references(
             cls, None, None, options.get('spectral')).reading
-        files = DataFiles(
-            options['data'], options.get('mask'), options.get('error'))
         problems, model = _grids.item_file_problems(
-            files, cls.ndim, reading, cls.spectral_axis)
+            _grids.item_files(options), cls.ndim, reading,
+            cls.spectral_axis)
         if model is not None and len(header_shape(model)) == cls.ndim:
             problems += _grids.problems_of(
                 _check_regions, options['regions'], header_shape(model))

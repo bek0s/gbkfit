@@ -183,6 +183,7 @@ class DatasetRegionMoments(Dataset):
             problems += [
                 problem._replace(path=[name, *problem.path])
                 for problem in found]
+            problems += _moments.unit_problems(name, files)
             if model is not None and len(header_shape(model)) == cls.ndim:
                 problems += _grids.problems_of(
                     _check_regions, options['regions'], header_shape(model))

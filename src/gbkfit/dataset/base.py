@@ -570,8 +570,7 @@ class DatasetGrid(Dataset):
         reading = _grids.file_references(
             cls, options.get('rpix'), options.get('rval'),
             options.get('spectral')).reading
-        files = DataFiles(
-            options['data'], options.get('mask'), options.get('error'))
+        files = _grids.item_files(options)
         problems, _ = _grids.item_file_problems(
             files, cls.ndim, reading, cls.spectral_axis)
         return problems + _grids.footprint_problems(

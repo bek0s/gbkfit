@@ -89,6 +89,42 @@ def test_the_footprint_of_a_cube_can_be_of_its_sky(tmp_path):
     assert check_files(config) == ()
 
 
+@pytest.mark.parametrize('unit, kind, path, message', [
+    ('(km/s)^{-2}', 'inverse_variance', ['moment1', 'unit'],
+     "errors in '(km/s)^{-2}', not a unit · give that of the data"),
+    ('km/s', 'variance', ['moment1', 'error_kind'],
+     "errors in 'km s-1' · the unit of 'sigma', not of 'variance'"),
+    ('Jy', 'sigma', ['moment1', 'error'],
+     "errors in 'Jy' · the data are in 'km s-1'")])
+def test_the_errors_are_in_the_unit_of_their_kind(
+        tmp_path, unit, kind, path, message):
+    # As the files are read; and errors in no unit are in that of the
+    # data once it is given
+    config = dict(type='pixel_moments', moment1=dict(
+        data=write(tmp_path, 'm1', (4, 5), dict(BUNIT='km/s')),
+        error=write(tmp_path, 'e1', (4, 5), dict(BUNIT=unit)),
+        error_kind=kind))
+    assert check_files(config) == (ConfigProblem('error', path, message),)
+    with pytest.raises(ValueError, match="errors in '") as error:
+        dataset_parser.load(config)
+    assert error.value.config_path == path
+    if path[-1] == 'unit':
+        config['moment1']['unit'] = 'km/s'
+        assert check_files(config) == ()
+        dataset_parser.load(config)
+
+
+def test_the_unit_of_a_moment_is_checked(tmp_path):
+    # Of the header, or given
+    data = write(tmp_path, 'm1', (4, 5), dict(BUNIT='Jy'))
+    config = dict(type='pixel_moments', moment1=dict(data=data))
+    assert check_files(config) == (ConfigProblem(
+        'error', ['moment1', 'unit'],
+        "'Jy' · moment 1 is in a unit of velocity (e.g. 'km s-1')"),)
+    config['moment1']['unit'] = 'm/s'
+    assert check_files(config) == ()
+
+
 def test_files_that_cannot_be_read_are_not_problems_of_the_check(tmp_path):
     # They are of the files themselves: see describe_fits
     config = dict(

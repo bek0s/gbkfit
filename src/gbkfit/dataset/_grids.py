@@ -7,7 +7,7 @@ footprints, and their dumps.
 """
 
 import numbers
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import astropy.io.fits
@@ -20,8 +20,9 @@ from gbkfit.grid import (
     Coords, Grid, SpectralAxis, SpectralCoords, grid_options,
     make_cube_grid, per_axis, rest_of_convention)
 from gbkfit.io import (
-    SpectralReading, check_companion, check_footprint, header_shape,
-    model_header, model_shape, open_footprint, read_header, write_data)
+    SpectralReading, check_companion, check_error_unit, check_footprint,
+    header_shape, model_header, model_shape, open_footprint, read_header,
+    write_data)
 from .deferred import Deferred
 from .data import Data, DataFiles, dump_items
 
@@ -237,9 +238,11 @@ def item_file_problems(
     Return the problems of the files of a data item, from their headers
     alone (see Dataset.file_problems), at the paths of its options: that
     its data have the axes of the type of its dataset (see check_axes),
-    and that its errors and mask are on their pixels
-    (see check_companion; spectral: how they are read, see read_arrays);
-    and the header of its data in the orientation of the model.
+    that its errors and mask are on their pixels
+    (see check_companion; spectral: how they are read, see read_arrays),
+    and that its errors are in the unit of their kind
+    (see check_error_unit); and the header of its data in the
+    orientation of the model.
 
     Data whose file cannot be read, or whose world coordinates are
     invalid, have none, and no header, and a file of errors or of a mask
@@ -270,6 +273,10 @@ def item_file_problems(
             problems += problems_of(
                 check_companion, file, data, name=name, path=[role],
                 spectral=spectral, spectral_axis=spectral_axis)
+            if role == 'error':
+                problems += problems_of(
+                    check_error_unit, file, data, files.error_kind,
+                    files.unit)
     return problems, model
 
 
@@ -290,6 +297,16 @@ def footprint_problems(
     return problems_of(
         check_footprint, footprint, data, spectral=spectral,
         spectral_axis=spectral_axis)
+
+
+def item_files(options: Mapping[str, Any]) -> DataFiles:
+    """
+    Return the files of a dataset of one data item, and their options
+    (see DataFiles), among those of the dataset.
+    """
+    return DataFiles(**{
+        name: options[name] for name in DataFiles._fields
+        if name in options})
 
 
 def problems_of(

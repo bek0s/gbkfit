@@ -33,7 +33,7 @@ from .beams import Beam, oriented_beam
 from .coords import coords_from_header
 from .formats import read_header, read_image
 from .headers import (
-    with_shape, with_wcs, data_unit, has_wcs, header_shape,
+    with_shape, with_wcs, data_unit, has_wcs, header_shape, header_unit,
     ignoring_wcs_fixes, parse_wcs)
 from .orientation import (
     Orientation, oriented_header, squeezed_shape, model_header,
@@ -51,6 +51,7 @@ __all__ = [
     'OpenedArrays',
     'OpenedFootprint',
     'check_companion',
+    'check_error_unit',
     'check_footprint',
     'open_arrays',
     'open_data',
@@ -651,10 +652,7 @@ def open_arrays(
         errors = _open_companion(
             error, values.header, values.orientation, name='errors',
             path=['error'], spectral=spectral, spectral_axis=spectral_axis)
-        error_name = split_data_file(error)[0]
-        scale = _error_scale(
-            error_name, error_kind,
-            _parsed_unit(error_name, errors.header, given), unit)
+        scale = _error_scale(errors.header, error_kind, unit, given)
     masks = None
     if mask is not None:
         masks = _open_companion(
@@ -803,6 +801,44 @@ def check_companion(
             _companion_orientation(
                 filename, file_header, shape, *model, name=name,
                 spectral=spectral, spectral_axis=spectral_axis)
+
+
+def check_error_unit(
+        error: DataFile,
+        data: DataFile,
+        kind: ErrorKind = 'sigma',
+        unit: str | None = None
+) -> None:
+    """
+    Check, from their headers alone, that the errors of data are in the
+    unit of their kind, as they are read (see read_arrays).
+
+    Parameters
+    ----------
+    error : DataFile
+        The file of the errors.
+    data : DataFile
+        The file of the data.
+    kind : ErrorKind, optional
+        What the errors are.
+    unit : str, optional
+        The unit of the data; by default, that of their header.
+
+    Raises
+    ------
+    OSError
+        If a file cannot be read.
+    ValueError
+        If the unit of the errors is not one, or not that of their kind.
+        Data whose unit is not one are a problem of their own file
+        (see describe_fits): their errors are not checked.
+    """
+    try:
+        of_data = data_unit(
+            split_data_file(data)[0], read_header(data), unit)
+    except ValueError:
+        return
+    _error_scale(read_header(error), kind, of_data, given=unit is not None)
 
 
 def check_footprint(
@@ -1227,33 +1263,44 @@ def _check_same_pixels(
 
 
 def _error_scale(
-        source: str,
+        header: astropy.io.fits.Header,
         kind: ErrorKind,
-        unit: gbkfit.units.AnyUnit | None,
-        data_unit: gbkfit.units.AnyUnit | None
+        data_unit: gbkfit.units.AnyUnit | None,
+        given: bool
 ) -> float:
     """
-    Return the factor of errors of a kind (see read_arrays) in a unit to
-    the unit of the data raised to the power of their kind (1 if either
-    is not known); a unit of the errors that is not that of their kind
-    is an error, which names the kind it is of, if any.
+    Return the factor of the errors of a header, of a kind
+    (see read_arrays), to the unit of the data raised to the power of
+    their kind (1 if either unit is not known). Raise InputError if
+    their unit is not that of their kind, or if it is not a unit, unless
+    the unit of the data is given: the errors are then taken to be in
+    it, as those of a header without BUNIT.
     """
-    if unit is None or data_unit is None:
+    text = header_unit(header)
+    if text is None:
         return 1.0
-    power = _ERROR_POWERS[kind]
-    expected = data_unit ** power
-    if not unit.is_equivalent(expected):
-        kinds = [
-            name for name, p in _ERROR_POWERS.items()
-            if unit.is_equivalent(data_unit ** p)]
-        hint = (
-            f"; it is that of {kinds[0]} (error_kind: {kinds[0]})"
-            if kinds else "")
+    try:
+        unit = gbkfit.units.parse_unit(text)
+    except ValueError:
+        if given:
+            return 1.0
         raise InputError(
-            f"{source}: the unit of the errors "
-            f"({gbkfit.units.format_unit(unit)}) is not that of {kind} of "
-            f"the data ({gbkfit.units.format_unit(expected)}){hint}")
-    return float(unit.to(expected))
+            f"errors in {text!r}, not a unit · give that of the data",
+            ['unit']) from None
+    if data_unit is None:
+        return 1.0
+    expected = data_unit ** _ERROR_POWERS[kind]
+    if unit.is_equivalent(expected):
+        return float(unit.to(expected))
+    found = f"errors in '{gbkfit.units.format_unit(unit)}'"
+    for other, power in _ERROR_POWERS.items():
+        if unit.is_equivalent(data_unit ** power):
+            raise InputError(
+                f"{found} · the unit of {other!r}, not of {kind!r}",
+                ['error_kind'])
+    raise InputError(
+        f"{found} · the data are in "
+        f"'{gbkfit.units.format_unit(data_unit)}'", ['error'])
 
 
 def _standard_deviations(
@@ -1276,23 +1323,6 @@ def _standard_deviations(
         with np.errstate(divide='ignore'):
             return np.where(errors > 0, 1 / np.sqrt(errors), np.nan)
     return errors
-
-
-def _parsed_unit(
-        source: str, header: astropy.io.fits.Header, given: bool = False
-) -> gbkfit.units.AnyUnit | None:
-    """
-    Return the unit of the values of a header (BUNIT), if it has one
-    (see data_unit), or None if it is not a unit and the unit of the
-    data is given: the values are then taken to be in that unit, as for
-    a header without BUNIT.
-    """
-    try:
-        return data_unit(source, header)
-    except InputError:
-        if given:
-            return None
-        raise
 
 
 def _floats(values: np.ndarray) -> np.ndarray:

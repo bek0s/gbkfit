@@ -149,6 +149,7 @@ class DatasetPixelMoments(DatasetGrid):
             problems += [
                 problem._replace(path=[name, *problem.path])
                 for problem in found]
+            problems += _moments.unit_problems(name, files)
             if model is None or len(header_shape(model)) != cls.ndim:
                 continue
             try:
