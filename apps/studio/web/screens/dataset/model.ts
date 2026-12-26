@@ -10,7 +10,7 @@
 // and its mask, each an array of a FITS file.
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
-import { arrayRef, kept, sameShape } from '../../components/arrays';
+import { arrayRef, kept } from '../../components/arrays';
 import { memberOf, optionTitle, propertiesOf, requiredOf, resolve, type Defs, type Schema } from '../../components/schema';
 import type { Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
 
@@ -139,7 +139,7 @@ export function slotName(slot: Slot): string {
 // The draft
 
 // An array of a file of the workspace: by its name, or by its index if it
-// has none of its own; none for a file just chosen (the likeliest array)
+// has none of its own; none for a file just chosen (see chosenArray)
 export interface FileArray {
   file: string;
   array?: string | number;
@@ -273,7 +273,8 @@ export function presentSlots(info: KindInfo, draft: Draft): Slot[] {
 // The arrays of the files of an item, as the server describes them
 
 export interface Arrays {
-  // The array of each role (undefined until described)
+  // The array of each role (undefined until described, or chosen: see
+  // chosenArray)
   found: Partial<Record<Role, ArrayInfo>>;
   // All the arrays of the file of each role
   inFile: Partial<Record<Role, ArrayInfo[]>>;
@@ -304,15 +305,14 @@ export function arraysOf(item: Item, described: (path: string) => Described, ndi
     if (error) arrays.errors[role] = error;
     if (inFile === undefined) continue;
     arrays.inFile[role] = inFile;
-    arrays.found[role] = chosen.array === undefined ? likeliest(role, inFile, arrays.found.data, ndim) : findArray(inFile, chosen.array);
+    arrays.found[role] = role === 'data' && chosen.array === undefined ? likeliestData(inFile, ndim) : chosenArray(chosen, inFile);
   }
   return arrays;
 }
 
 // The footprint of a draft as the server describes its file: its array
-// (that chosen, or the first of the shape of the data or of their sky),
-// the arrays of its file, why it cannot be described, and whether that is
-// of the inputs given
+// (see chosenArray), the arrays of its file, why it cannot be described,
+// and whether that is of the inputs given
 export interface Footprint {
   found?: ArrayInfo;
   inFile: ArrayInfo[];
@@ -322,40 +322,29 @@ export interface Footprint {
 
 export const NO_FOOTPRINT: Footprint = { inFile: [], current: true };
 
-export function footprintOf(file: FileArray | undefined, described: (path: string) => Described, data: ArrayInfo | undefined): Footprint {
+export function footprintOf(file: FileArray | undefined, described: (path: string) => Described): Footprint {
   if (file === undefined) return NO_FOOTPRINT;
   const { arrays: inFile = [], error, current } = described(file.file);
-  const found = file.array === undefined ? (inFile.find((array) => data !== undefined && fitsFootprint(array, data)) ?? inFile[0]) : findArray(inFile, file.array);
-  return { found, inFile, error, current };
+  return { found: chosenArray(file, inFile), inFile, error, current };
 }
 
-// Whether an array can be the footprint of data: of their shape, or, of a
-// cube, of its sky
-export function fitsFootprint(array: ArrayInfo, data: ArrayInfo): boolean {
-  const shape = kept(array).join();
-  return shape === kept(data).join() || (kept(data).length === 3 && shape === kept(data).slice(0, 2).join());
+// The likeliest array of a file for the data: the first with their number
+// of axes
+function likeliestData(arrays: ArrayInfo[], ndim: number): ArrayInfo | undefined {
+  return arrays.find((a) => kept(a).length === ndim) ?? arrays[0];
 }
 
-// The likeliest array of a file for a role: for the data, the first with
-// their number of axes; for their errors and mask, the first of their
-// shape
-function likeliest(role: Role, arrays: ArrayInfo[], data: ArrayInfo | undefined, ndim: number): ArrayInfo | undefined {
-  const fits = role === 'data' ? (a: ArrayInfo) => kept(a).length === ndim : (a: ArrayInfo) => data !== undefined && sameShape(a, data);
-  return arrays.find(fits) ?? arrays[0];
+// The array chosen of a file; of one just chosen, its only one. Of
+// several, none until the user says which (never a guess: errors that are
+// the data themselves would give a wrong fit without a word)
+function chosenArray({ array }: FileArray, inFile: ArrayInfo[]): ArrayInfo | undefined {
+  if (array === undefined) return inFile.length === 1 ? inFile[0] : undefined;
+  return inFile.find((a) => (typeof array === 'number' ? a.index : a.name) === array);
 }
 
-function findArray(arrays: ArrayInfo[], array: string | number): ArrayInfo | undefined {
-  return typeof array === 'number' ? arrays.find((a) => a.index === array) : arrays.find((a) => a.name === array);
-}
-
-// The other arrays of the file of the data, in the order of the file:
-// those its errors, its mask or the footprint can be (any of them: the
-// library says if one cannot be read there; nothing is read from their
-// names)
-export function siblings(arrays: Arrays): ArrayInfo[] {
-  const data = arrays.found.data;
-  if (data === undefined) return [];
-  return (arrays.inFile.data ?? []).filter((a) => a.index !== data.index);
+// Whether the array of a file described is still to be chosen of several
+function toChoose(file: FileArray | undefined, inFile: ArrayInfo[] | undefined): boolean {
+  return file !== undefined && file.array === undefined && inFile !== undefined && inFile.length > 1;
 }
 
 // What the file of errors holds: as chosen, or else as its header states
@@ -551,7 +540,7 @@ export function pagePath(kind: Kind, path: Problem['path']): Problem['path'] {
 
 // Whether a draft waits for the header of a file it names
 export function isReading({ slots, draft, arrays, footprint }: Resolved): boolean {
-  const footprintPending = draft.footprint !== undefined && !footprint.error && (footprint.found === undefined || !footprint.current);
+  const footprintPending = draft.footprint !== undefined && !footprint.error && (!footprint.current || (footprint.found === undefined && !toChoose(draft.footprint, footprint.inFile)));
   return (
     footprintPending ||
     slots.some((slot) => {
@@ -563,8 +552,9 @@ export function isReading({ slots, draft, arrays, footprint }: Resolved): boolea
 
 // The problems of the footprint of a draft: of its file
 function footprintProblems({ draft, footprint }: Resolved): Problem[] {
-  if (draft.footprint === undefined || !footprint.error) return [];
-  return [error(['footprint'], `'${draft.footprint.file.split('/').pop()}' unreadable`)];
+  if (draft.footprint === undefined) return [];
+  if (footprint.error) return [error(['footprint'], `'${draft.footprint.file.split('/').pop()}' unreadable`)];
+  return toChoose(draft.footprint, footprint.inFile) ? [error(['footprint'], 'footprint array not chosen')] : [];
 }
 
 // The problems the library finds of the data of each item (by its key),
@@ -602,6 +592,7 @@ function inputProblems(resolved: Resolved): Problem[] {
         const array = of.found[role];
         const name = role === 'error' ? 'errors' : 'mask';
         if (of.errors[role]) problems.push(error([slot.key, role], `${name} unreadable · ${of.errors[role]}`));
+        else if (toChoose(item.files[role], of.inFile[role])) problems.push(error([slot.key, role], `${name} array not chosen`));
         else if (role === 'error' && array !== undefined && item.errorValue === null && errorKindOf(item, of) === null)
           problems.push(error([slot.key, 'error_kind'], 'error kind missing · σ, σ² or 1/σ²'));
       }

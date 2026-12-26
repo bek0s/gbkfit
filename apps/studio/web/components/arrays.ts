@@ -15,10 +15,6 @@ export function keptAxisUnits(array: ArrayInfo): string[] {
   return array.axis_units.filter((_, i) => array.shape[i] > 1);
 }
 
-export function sameShape(a: ArrayInfo, b: ArrayInfo): boolean {
-  return kept(a).join() === kept(b).join();
-}
-
 // How a configuration names an array: by its name if no other array of
 // its file has it, or else by its index
 export function arrayRef(arrays: ArrayInfo[], array: ArrayInfo): string | number {

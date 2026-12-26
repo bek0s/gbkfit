@@ -78,7 +78,7 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const reading = useMemo<Reading>(() => ({ ...base, dataUnit: first ? (unitOf.get(first) ?? null) : null }), [base, first, unitOf]);
   const describe = useDescriptions(paths, readingOf);
   const arrays = Object.fromEntries(Object.entries(draft.items).map(([key, item]) => [key, arraysOf(item, describe, KINDS[kind].ndim)]));
-  const footprint = footprintOf(draft.footprint, describe, Object.values(arrays)[0]?.found.data);
+  const footprint = footprintOf(draft.footprint, describe);
   return { kind, slots: info ? presentSlots(info, draft) : [], draft, arrays, footprint, reading };
 }
 
