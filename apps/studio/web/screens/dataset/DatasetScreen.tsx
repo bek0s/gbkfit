@@ -12,7 +12,7 @@
 // adding keeps the preview, if it is of the edits as they are.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useBlockPath, useCreateBlock, useDeleteData, useDescriptions, useKeepJob, usePiece, usePreparation, useProject, useUpdateBlock } from '../../api/queries';
+import { useBlockPath, useCreateBlock, useDeleteData, useDescriptions, useKeepJob, usePiece, usePreparation, useProject } from '../../api/queries';
 import { kept } from '../../components/arrays';
 import { Button } from '../../components/ui/basics';
 import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
@@ -22,7 +22,7 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
 import { useStudio } from '../../studio';
 import { ScreenHead } from '../../shell/ScreenHead';
-import { useUnsaved } from '../editing';
+import { useSaveBlocks, useUnsaved } from '../editing';
 import { Files } from './Files';
 import { DataProperties } from './Properties';
 import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, useKindInfo, usePrepJob, useResolved, type DraftState } from './hooks';
@@ -238,15 +238,15 @@ function EditDataset({
 }) {
   const { project } = useStudio();
   const root = project ?? '.';
-  const path = useBlockPath(root, 'datasets', name);
   const editor = useEditor(root, info.kind, initial);
   const title = useDatasetTitle(info.type);
-  const update = useUpdateBlock();
+  // (edited since it opened: from the dataset as it was then)
+  const saving = useSaveBlocks(root, [{ folder: 'datasets', name, saved }], true);
   const remove = useDeleteData();
   const client = useQueryClient();
   const commit = useCommit(root, editor, async (options, prepared) => {
     const content = savedAgain(info, saved, options, prepared);
-    await update.mutateAsync({ path, content });
+    await saving.mutateAsync([content]);
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
     if (record) {

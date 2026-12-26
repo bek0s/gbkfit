@@ -15,10 +15,8 @@
 // Keys, the list focused: Up and Down move; a digit (or a minus) starts
 // typing the value, Enter sets it; F frees or fixes it; Enter opens it
 // (and closes it); Escape closes it; / finds.
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { api, data } from '../../api/client';
-import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../../api/queries';
+import { useCreateBlock, useReadBlocks, useUpdateBlock } from '../../api/queries';
 import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
@@ -26,7 +24,7 @@ import { componentName, componentsOf } from '../galaxy/options';
 import { settingOf, withFreedom, withValues, type Param, type Setting } from '../../components/params';
 import { useFreeOptions } from './fitter';
 import { FitRow } from './FitRow';
-import type { SetupDraft } from './FitScreen';
+import type { EditedBlock } from '../editing';
 import type { SetupParam } from './Recipe';
 import { itemsOf, lastProperties, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
 
@@ -57,7 +55,7 @@ export function FitParams({
   project: string;
   path: string;
   setup: Options;
-  draft: SetupDraft;
+  draft: EditedBlock;
   params: SetupParam[];
   // (the pieces that have values, params/<piece>)
   valued: Set<string>;
@@ -66,10 +64,9 @@ export function FitParams({
   defs: Defs | undefined;
 }) {
   const [to, setTo] = useState<'fit' | 'pieces'>('fit');
-  const client = useQueryClient();
+  const read = useReadBlocks(project);
   const update = useUpdateBlock();
   const create = useCreateBlock(project);
-  const info = useProject(project).data;
   const [writing, setWriting] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -132,14 +129,14 @@ export function FitParams({
     }
     setSent((all) => ({ ...all, [key]: property }));
     const ownKey = param.item ? key.slice(param.item.length + 1) : key;
-    const file = blockPath(project, info, 'params', piece);
-    const exists = valued.has(piece);
     setWriting(null);
+    let exists: boolean;
     try {
-      const content = exists ? await client.fetchQuery({ queryKey: keys.piece(file), queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: file } } })) }) : {};
-      const options = isObject(content) ? content : {};
-      const next = { ...(isObject(options.properties) ? options.properties : {}), [ownKey]: property };
-      if (exists) await update.mutateAsync({ path: file, content: { ...options, properties: next } });
+      // (in the values as they are now, which may have changed elsewhere)
+      const [{ path: file, content }] = await read([{ folder: 'params', name: piece }]);
+      exists = content !== undefined;
+      const next = { ...(isObject(content?.properties) ? content.properties : {}), [ownKey]: property };
+      if (exists) await update.mutateAsync({ path: file, content: { ...content, properties: next } });
       else await create.mutateAsync({ folder: 'params', name: piece, content: { properties: next } });
     } catch (error) {
       setWriting(error instanceof Error ? error.message : String(error));

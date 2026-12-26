@@ -11,11 +11,10 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { blockPath, useDescription, useLsfView, useObservationSampling, usePartDescription, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type Medium, type Reading, type SpectralKindOption, type Velocity } from '../../api/queries';
+import { blockPath, useDescription, useLsfView, useObservationSampling, usePartDescription, usePiece, useProject, usePsfView, useReferences, type LsfAt, type Medium, type Reading, type SpectralKindOption, type Velocity } from '../../api/queries';
 import { kept } from '../../components/arrays';
 import { ColourBar } from '../../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../../components/colours';
-import { useEdits } from '../../components/history';
 import { significant } from '../../components/format';
 import { CutPlot } from '../../components/CutPlot';
 import { contourPath, widthAt, type Width } from '../../components/contour';
@@ -23,7 +22,7 @@ import { LinkIcon, UnlinkIcon } from '../../components/icons';
 import { MapView } from '../../components/MapView';
 import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { SchemaForm } from '../../components/SchemaForm';
-import { titleOf, unitKinds, type Defs, type Options } from '../../components/schema';
+import { titleOf, unitKinds, type Options } from '../../components/schema';
 import { SpectrumPlot } from '../../components/SpectrumPlot';
 import { Choice, NumberField, QuantityInput, Segments, splitQuantity } from '../../components/ui/inputs';
 import { Dock, DockSection } from '../../components/ui/dock';
@@ -31,7 +30,7 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
-import { useUnsaved } from '../editing';
+import { useEditedBlock } from '../editing';
 import { draftOfDataset, kindOfType } from '../dataset/model';
 import { useKindInfo } from '../dataset/hooks';
 import { objectAt, textAt } from './model';
@@ -107,37 +106,14 @@ type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean;
 export function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const { project } = useStudio();
   const folder = `${family}s`;
-  const info = useProject(project).data;
-  const path = project === null ? null : blockPath(project, info, folder, name);
-  const piece = usePiece(path);
-  const schema = useSchema();
-  const update = useUpdateBlock();
+  const edited = useEditedBlock(project ?? '.', folder, name);
+  const { path, options } = edited;
   const [drawn, setDrawn] = useState<Drawn>({ source: 'own' });
-  const saved = piece.data as Options | undefined;
-  // The options as edited (null: as saved), with a history
-  const edits = useEdits(saved);
-  const draft = edits.value;
-  const setDraft = edits.set;
-  const options = draft ?? saved;
   // (drawn as they settle while they change)
   const [settled] = useDebouncedValue(options, 120);
   // (the options drawn: as they settle, or as they are until they first do)
   const shown = settled ?? options;
-  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
-  useUnsaved(dirty);
-  const save = () => draft && path && update.mutate({ path, content: draft }, { onSuccess: () => edits.settle(draft) });
-  const saving = {
-    dirty,
-    saving: update.isPending,
-    saveError: update.error,
-    save,
-    revert: () => setDraft(null),
-    undo: edits.undo,
-    redo: edits.redo,
-    canUndo: edits.canUndo,
-    canRedo: edits.canRedo,
-  };
-  const defs = (schema.data?.$defs ?? {}) as Defs;
+  const defs = edited.defs ?? {};
   // (what it is drawn on, of an observation or a dataset)
   const of = drawn.source === 'dataset' || drawn.source === 'observation' ? drawn : null;
   const onData = useGridOf(project ?? '', family, of);
@@ -158,7 +134,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   // unit of wavelength or frequency); or else, of its own, in the unit of
   // its widths, which needs no rest. Its widths as the library gives them
   // (none while they are not known)
-  const kinds = useMemo(() => unitKinds(defs), [schema.data]);
+  const kinds = useMemo(() => unitKinds(edited.defs ?? {}), [edited.defs]);
   const known = !described.isPlaceholderData;
   const widths = family === 'lsf' ? (described.data?.widths ?? null) : null;
   const byRest = (widths ?? []).filter((width) => BY_REST.includes(width.kind ?? ''));
@@ -202,17 +178,16 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   // drawn)
   const used: Step = family === 'psf' ? (psfView.data?.step ?? null) : lsf.drawable && lsfView.data ? [lsfView.data.step] : step;
   const head = useBlockHead(project ?? '', folder, name);
-  if (project === null || path === null) return null;
+  if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
     <section className="screen response-screen">
       <ScreenHead up="observations" tags={options && typeof options.type === 'string' ? [titleOf(defs, family, options.type)] : []} title={head.title}>
         <ProblemCounter />
-        <SaveControls saving={saving} />
+        <SaveControls saving={edited} />
         {head.menu}
       </ScreenHead>
-      {piece.error && <p className="error screen-error">{piece.error.message}</p>}
-      {schema.error && <p className="error screen-error">{schema.error.message}</p>}
+      {edited.error && <p className="error screen-error">{edited.error.message}</p>}
       {options !== undefined && shown !== undefined && (
         <SheetLayout
           className="rs-body"
@@ -233,9 +208,9 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
           sheet={
             <Dock label={`The ${family.toUpperCase()}`}>
               <DockSection id={`${family}-options`} title="Options">
-                {schema.data ? (
+                {edited.defs ? (
                   <ProblemField path={[]} label="Options">
-                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={setDraft} firstTypes={FIRST_TYPES} sliders />
+                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={edited.set} firstTypes={FIRST_TYPES} sliders />
                   </ProblemField>
                 ) : (
                   <p className="note">Reading the options of the library…</p>
@@ -244,7 +219,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
               {family === 'psf' ? (
                 <PsfProperties project={project} options={shown} step={step} />
               ) : (
-                schema.data && <LsfProperties project={project} path={path} options={shown} units={units} />
+                edited.defs && <LsfProperties project={project} path={path} options={shown} units={units} />
               )}
               <UsedBy path={path} />
             </Dock>

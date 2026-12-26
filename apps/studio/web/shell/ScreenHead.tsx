@@ -67,7 +67,8 @@ export interface Saving {
   dirty: boolean;
   saving: boolean;
   saveError: Error | null;
-  save: () => unknown;
+  // (fails as saveError says)
+  save: () => Promise<void>;
   revert: () => void;
   // (of an editor with a history)
   undo?: () => void;
@@ -82,7 +83,8 @@ export interface Saving {
 // redoes, but in a field of text, whose own undo it is. Of an editor that
 // saves each change as it is made (auto), only whether it is saved.
 export function SaveControls({ saving: s, primary = true, auto = false }: { saving: Saving; primary?: boolean; auto?: boolean }) {
-  useSaveKeys(s, auto);
+  const save = () => void s.save().catch(() => undefined);
+  useSaveKeys({ ...s, save }, auto);
   const status = s.saving ? 'Saving…' : s.dirty ? 'Not saved' : 'Saved';
   return (
     <>
@@ -111,7 +113,7 @@ export function SaveControls({ saving: s, primary = true, auto = false }: { savi
           <Button disabled={!s.dirty} onClick={s.revert}>
             Revert
           </Button>
-          <Button kind={primary ? 'primary' : undefined} disabled={!s.dirty || s.saving} onClick={() => void s.save()} title="Save (Ctrl+S)">
+          <Button kind={primary ? 'primary' : undefined} disabled={!s.dirty || s.saving} onClick={save} title="Save (Ctrl+S)">
             Save
           </Button>
         </>
@@ -121,7 +123,7 @@ export function SaveControls({ saving: s, primary = true, auto = false }: { savi
 }
 
 // The keys of saving: Ctrl+S, and undo and redo (in no field of text)
-function useSaveKeys(s: Saving, auto: boolean) {
+function useSaveKeys(s: Omit<Saving, 'save'> & { save: () => void }, auto: boolean) {
   const latest = useRef(s);
   latest.current = s;
   useEffect(() => {
@@ -133,7 +135,7 @@ function useSaveKeys(s: Saving, auto: boolean) {
       if (key === 's') {
         event.preventDefault();
         // (as the button: once, while a save runs)
-        if (dirty && !saving) void save();
+        if (dirty && !saving) save();
         return;
       }
       const typing =

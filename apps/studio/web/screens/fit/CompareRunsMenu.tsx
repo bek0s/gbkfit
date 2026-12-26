@@ -4,7 +4,7 @@
 // a new comparison of it with the run; either opens.
 import { useQueries } from '@tanstack/react-query';
 import { api, data } from '../../api/client';
-import { blockPath, keys, useCreateBlock, useProject, useRun, useUpdateBlock } from '../../api/queries';
+import { blockPath, keys, useCreateBlock, useProject, useReadBlocks, useRun, useUpdateBlock } from '../../api/queries';
 import { Button } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { useStudio } from '../../studio';
@@ -14,6 +14,7 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
   const { go } = useStudio();
   const create = useCreateBlock(project);
   const update = useUpdateBlock();
+  const read = useReadBlocks(project);
   // (the datasets it fitted, by name)
   const datasets = [...new Set((useRun(run).data?.datasets ?? []).filter((name) => name !== null))];
   const info = useProject(project).data;
@@ -33,7 +34,10 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
         label: name,
         description: comparison.runs.includes(relative) ? 'it is in it' : `${comparison.runs.length} results: add it`,
         onClick: async () => {
-          if (!comparison.runs.includes(relative)) await update.mutateAsync({ path: blockPath(project, info, 'comparisons', name), content: { ...(pieces[names.indexOf(name)]?.data as Record<string, unknown>), runs: [...comparison.runs, relative] } });
+          // (to its runs as they are now, which may have changed elsewhere)
+          const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
+          const { runs } = comparisonOf(content);
+          if (!runs.includes(relative)) await update.mutateAsync({ path, content: { ...content, runs: [...runs, relative] } });
           go({ kind: 'block', folder: 'comparisons', name });
         },
       })),

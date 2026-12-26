@@ -34,11 +34,16 @@ export function useOptionalPiece(path: string, exists: boolean | undefined) {
 
 // A project: its blocks by folder (their names), and its runs
 export function useProject(path: string | null) {
-  return useQuery({
+  return useQuery(projectQuery(path));
+}
+
+// The query of a project (none: of no path)
+function projectQuery(path: string | null) {
+  return {
     queryKey: keys.project(path ?? ''),
     enabled: path !== null,
     queryFn: () => data(api.GET('/api/v1/projects/{path}', { params: { path: { path: path ?? '' } } })),
-  });
+  };
 }
 
 // The file of a block of a project by its folder and name: the one the
@@ -71,6 +76,22 @@ function pieceQuery(path: string | null) {
     queryKey: keys.piece(path ?? ''),
     enabled: path !== null,
     queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
+  };
+}
+
+// Read blocks of a project again, as their files are now: the path and the
+// content of each, in their order (no content: the project has none)
+export function useReadBlocks(project: string) {
+  const client = useQueryClient();
+  return async (blocks: { folder: string; name: string }[]) => {
+    const info = await client.fetchQuery({ ...projectQuery(project), staleTime: 0 });
+    return Promise.all(
+      blocks.map(async ({ folder, name }) => {
+        const path = blockPath(project, info, folder, name);
+        const there = info.pieces[folder]?.includes(name);
+        return { path, content: there ? await client.fetchQuery({ ...pieceQuery(path), staleTime: 0 }) : undefined };
+      }),
+    );
   };
 }
 

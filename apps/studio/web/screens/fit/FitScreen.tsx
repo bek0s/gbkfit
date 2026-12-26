@@ -9,18 +9,17 @@
 // as a whole (with undo and redo, see SaveControls); Run saves it, and
 // queues a run of it on the server.
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useBlockPath, usePiece, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { significant } from '../../components/format';
-import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
-import { useUnsaved } from '../editing';
+import { useEditedBlock } from '../editing';
 import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
 import { FitSheet } from './Recipe';
@@ -28,51 +27,14 @@ import { itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
 import { StartView } from './Start';
 
-// The draft of a setup: as saved, or as edited
-function useSetupDraft(path: string) {
-  const piece = usePiece(path);
-  const update = useUpdateBlock();
-  const saved = useMemo(() => (isObject(piece.data) ? piece.data : undefined), [piece.data]);
-  const edits = useEdits(saved);
-  const edited = edits.value;
-  const state = edited ?? saved;
-  const dirty = edited !== null && JSON.stringify(edited) !== JSON.stringify(saved);
-  const { set } = edits;
-  const edit = useCallback((change: (setup: Options) => Options) => set((current) => change(current ?? saved ?? {})), [saved, set]);
-  const save = useCallback(async () => {
-    if (!dirty || edited === null) return;
-    await update.mutateAsync({ path, content: edited });
-    edits.settle(edited);
-  }, [dirty, edited, path, update, edits]);
-  return {
-    state,
-    saved,
-    loaded: saved !== undefined,
-    error: piece.error,
-    dirty,
-    edit,
-    save,
-    revert: () => set(null),
-    undo: edits.undo,
-    redo: edits.redo,
-    canUndo: edits.canUndo,
-    canRedo: edits.canRedo,
-    saving: update.isPending,
-    saveError: update.error,
-  };
-}
-
-export type SetupDraft = ReturnType<typeof useSetupDraft>;
-
 export function FitScreen({ name }: { name: string }) {
   const { project } = useStudio();
   const root = project ?? '.';
-  const path = useBlockPath(root, 'setups', name);
-  const draft = useSetupDraft(path);
+  const draft = useEditedBlock(root, 'setups', name);
+  const { path } = draft;
   const head = useBlockHead(root, 'setups', name);
-  useUnsaved(draft.dirty);
   // (described by the library as it settles)
-  const [settled] = useDebouncedValue(draft.state, 300);
+  const [settled] = useDebouncedValue(draft.options, 300);
   const description = useSetupDescription(path, settled);
   const params = description.data?.parameters ?? [];
   const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
@@ -87,8 +49,9 @@ export function FitScreen({ name }: { name: string }) {
   const errors = hasError(problems);
   // (why the library cannot fit it, e.g. no data; null if it can)
   const refusal = description.data?.fit_refusal ?? null;
+  // (fails as the errors of the draft and of the job say)
   const run = async () => {
-    if (draft.dirty) await draft.save();
+    await draft.save();
     const job = await submit.mutateAsync({ task: 'fit', options: { config: path }, preview: false });
     setShown(job.id);
   };
@@ -110,7 +73,7 @@ export function FitScreen({ name }: { name: string }) {
       }, s),
     );
   if (project === null) return null;
-  const setup = draft.state;
+  const setup = draft.options;
   const observations = setup ? itemsOf(setup, 'observations').length : 0;
   const fitter = setup?.fitter;
   const fitterText = typeof fitter === 'string' ? fitter : isObject(fitter) && typeof fitter.type === 'string' ? titleOf(defs, 'fitter', fitter.type) : 'no fitter';
@@ -129,14 +92,14 @@ export function FitScreen({ name }: { name: string }) {
           kind="primary"
           disabled={!setup || errors || refusal !== null || description.isPending || submit.isPending}
           title={errors ? 'The recipe has an error (see Before it runs)' : refusal !== null ? upperFirst(refusal) : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
-          onClick={() => void run()}
+          onClick={() => void run().catch(() => undefined)}
         >
           Run
         </Button>
         {head.menu}
       </ScreenHead>
       {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-      {!draft.loaded || !setup ? (
+      {!setup ? (
         <p className="note screen-error">Reading the fit…</p>
       ) : (
         <SheetLayout

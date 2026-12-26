@@ -32,7 +32,7 @@ import { componentsOf } from '../galaxy/options';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { countsText, FitParams } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
-import type { SetupDraft } from './FitScreen';
+import type { EditedBlock } from '../editing';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
 import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutItem, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 
@@ -63,7 +63,7 @@ export function FitSheet({
   project: string;
   path: string;
   setup: Options;
-  draft: SetupDraft;
+  draft: EditedBlock;
   params: SetupParam[];
   // (of each observation, in its order)
   samplings: Sampling[];
@@ -138,7 +138,7 @@ export function useItemOptions(project: string, setup: Options, section: Section
 // another observation takes (they swap); what adds one, to the first
 // observation without one, puts another in its place, opens it, or takes
 // it out (its observation then a model alone)
-function DatasetsBlock({ project, setup, draft, all, samplings, defs }: { project: string; setup: Options; draft: SetupDraft; all: string[]; samplings: Sampling[]; defs: Defs | undefined }) {
+function DatasetsBlock({ project, setup, draft, all, samplings, defs }: { project: string; setup: Options; draft: EditedBlock; all: string[]; samplings: Sampling[]; defs: Defs | undefined }) {
   const { go } = useStudio();
   const observations = itemsOf(setup, 'observations');
   const kinds = useItemOptions(project, setup, 'observations');
@@ -254,7 +254,7 @@ function ItemsBlock({
   section: 'galaxies' | 'lenses';
   project: string;
   setup: Options;
-  draft: SetupDraft;
+  draft: EditedBlock;
   all: string[];
   params: SetupParam[];
   valued: Set<string>;
@@ -385,7 +385,7 @@ function ObservationsBlock({
 }: {
   project: string;
   setup: Options;
-  draft: SetupDraft;
+  draft: EditedBlock;
   all: string[];
   datasets: string[];
   valued: Set<string>;
@@ -510,7 +510,7 @@ function ObservationsBlock({
 // is given (its type a choice, a new type keeping the options it shares
 // with the old; its options rows under it), or likelihoods by
 // observation, as the file gives them; the home of their problems
-function LikelihoodRows({ project, setup, draft, defs }: { project: string; setup: Options; draft: SetupDraft; defs: Defs | undefined }) {
+function LikelihoodRows({ project, setup, draft, defs }: { project: string; setup: Options; draft: EditedBlock; defs: Defs | undefined }) {
   const { go } = useStudio();
   const blocks = useProject(project).data?.pieces ?? {};
   const likelihoods = setup.likelihoods;
@@ -597,7 +597,7 @@ function seeableOf(setup: Options, galaxies: (Options | null)[]): string[] {
 // of the library, by family. One written in the fit: its options, a row
 // each; one of the project: its options in a few words, what opens it,
 // and what makes a copy of it the fit's own.
-function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project: string; setup: Options; draft: SetupDraft; shared: string[]; blocks: Record<string, string[]>; defs: Defs }) {
+function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project: string; setup: Options; draft: EditedBlock; shared: string[]; blocks: Record<string, string[]>; defs: Defs }) {
   const { go } = useStudio();
   const kinds = useFitterKinds().data ?? [];
   const types = typesOf(defs, 'fitter');

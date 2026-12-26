@@ -12,11 +12,12 @@
 // removed). The step of history of the edit is updated in place.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
+import { useBlockPath, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { hasError } from '../../components/Problems';
 import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
 import { ringRadii, withOpacitiesInStep } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from '../../components/params';
+import { useSaveBlocks } from '../editing';
 
 export interface State {
   options: Options;
@@ -45,8 +46,6 @@ export function useGalaxyDraft(project: string, name: string) {
   const paramsBlocks = useProject(project).data?.pieces.params;
   const paramsPiece = useOptionalPiece(paramsPath, paramsBlocks && paramsBlocks.includes(name));
   const schema = useSchema();
-  const updateBlock = useUpdateBlock();
-  const createBlock = useCreateBlock(project);
 
   const savedOptions = isObject(galaxyPiece.data) ? galaxyPiece.data : undefined;
   // (a params block that is not there yet: none, made as it is saved)
@@ -158,33 +157,23 @@ export function useGalaxyDraft(project: string, name: string) {
   const consistent = consistentRef.current;
 
   const dirty = state !== undefined && saved !== undefined && JSON.stringify(state) !== JSON.stringify(saved);
-  const galaxyDirty = state !== undefined && saved !== undefined && JSON.stringify(state.options) !== JSON.stringify(saved.options);
   const paramsDirty = state !== undefined && saved !== undefined && JSON.stringify(state.properties) !== JSON.stringify(saved.properties);
 
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<Error | null>(null);
-  const save = useCallback(async () => {
-    if (!state || saving) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      if (galaxyDirty) {
-        await updateBlock.mutateAsync({ path: galaxyPath, content: state.options });
-      }
-      if (paramsDirty) {
-        const content = { ...(paramsBlock ?? {}), properties: state.properties };
-        if (paramsBlock) await updateBlock.mutateAsync({ path: paramsPath, content });
-        else await createBlock.mutateAsync({ folder: 'params', name, content });
-      }
-      // (as saved now, unless edited since; the history stays, to undo
-      // past the save)
-      setHistory((h) => (h.present === state ? { ...h, present: null } : h));
-    } catch (e) {
-      setSaveError(e instanceof Error ? e : new Error(String(e)));
-    } finally {
-      setSaving(false);
-    }
-  }, [state, saving, galaxyDirty, paramsDirty, updateBlock, galaxyPath, paramsPath, paramsBlock, createBlock, name]);
+  const saving = useSaveBlocks(
+    project,
+    [
+      { folder: 'galaxies', name, saved: savedOptions },
+      { folder: 'params', name, saved: paramsBlock },
+    ],
+    history.present !== null,
+  );
+  const save = async () => {
+    if (!dirty) return;
+    await saving.mutateAsync([state.options, paramsDirty ? { ...paramsBlock, properties: state.properties } : paramsBlock]);
+    // (as saved now, unless edited since; the history stays, to undo
+    // past the save)
+    setHistory((h) => (h.present === state ? { ...h, present: null } : h));
+  };
 
   const revert = useCallback(() => {
     gesture.current = null;
@@ -206,8 +195,8 @@ export function useGalaxyDraft(project: string, name: string) {
     dirty,
     save,
     revert,
-    saving,
-    saveError,
+    saving: saving.isPending,
+    saveError: saving.error,
     defs: schema.data?.$defs as Defs | undefined,
     consistent,
     // The description: the parameters (of the last valid one, or of the

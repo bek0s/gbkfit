@@ -2,7 +2,7 @@
 // recent ones, the screen on the stage, the blocks opened last, where each
 // section was left, and the folder where a new block is being made (see
 // shell/Making). Leaving a screen whose edits are not saved asks first, in
-// a dialog.
+// a dialog; so does saving over what changed elsewhere.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useProjects } from './api/queries';
 import { Button } from './components/ui/basics';
@@ -39,7 +39,14 @@ export interface Studio {
   // Whether the screen has edits not saved, which leaving it asks about
   // (see useUnsaved)
   setUnsaved: (unsaved: boolean) => void;
+  // Ask what to do with edits whose block changed elsewhere since they
+  // started (null: nothing, the dialog was closed)
+  askChanged: () => Promise<ChangedAnswer | null>;
+  // Open the screen again, without its edits
+  reopen: () => void;
 }
+
+export type ChangedAnswer = 'reload' | 'overwrite';
 
 const StudioContext = createContext<Studio | null>(null);
 
@@ -75,6 +82,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (!unsaved.current) then();
     else setAsking({ then });
   }, []);
+
+  const reopen = useCallback(() => {
+    unsaved.current = false;
+    setScreenKey((key) => key + 1);
+  }, []);
+
+  const [changed, setChanged] = useState<{ answer: (answer: ChangedAnswer | null) => void } | null>(null);
+  const askChanged = useCallback(() => new Promise<ChangedAnswer | null>((answer) => setChanged({ answer })), []);
+  const answerChanged = (answer: ChangedAnswer | null) => {
+    setChanged(null);
+    changed?.answer(answer);
+  };
 
   // (back and forward ask first too: until the user leaves, the address
   // goes back to the screen, an entry after the one asked for; leaving
@@ -200,8 +219,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       movedProject,
       movedBlock,
       setUnsaved,
+      askChanged,
+      reopen,
     }),
-    [project, openProject, recent, screen, screenKey, go, visited, places, adding, startAdding, movedProject, movedBlock, setUnsaved],
+    [project, openProject, recent, screen, screenKey, go, visited, places, adding, startAdding, movedProject, movedBlock, setUnsaved, askChanged, reopen],
   );
   return (
     <StudioContext.Provider value={studio}>
@@ -220,6 +241,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
                 }}
               >
                 Leave
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {changed && (
+        <Dialog title="Changed elsewhere" onClose={() => answerChanged(null)}>
+          <div className="dialog-form">
+            <p>It was changed in another tab or program after you opened it. Reload drops your edits; Overwrite drops the other changes.</p>
+            <div className="dialog-actions">
+              <Button onClick={() => answerChanged('reload')}>Reload</Button>
+              <Button kind="danger" onClick={() => answerChanged('overwrite')}>
+                Overwrite
               </Button>
             </div>
           </div>
