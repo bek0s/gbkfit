@@ -13,6 +13,7 @@ from typing import Any, ClassVar, Self, TypeAlias, cast
 
 import numpy as np
 
+from gbkfit.config import InputError
 from gbkfit.params import FreeElement, Prior
 
 
@@ -53,8 +54,9 @@ class FitParam(abc.ABC):
 
         Raises
         ------
-        ValueError
-            If the element lacks what the fitters need (e.g. a value).
+        InputError
+            If the element lacks what the fitters need (e.g. a value),
+            or has what they cannot take, at the option it is about.
         """
 
     @abc.abstractmethod
@@ -106,7 +108,7 @@ class FitParamBounded(FitParam):
 
     Raises
     ------
-    ValueError
+    InputError
         If the bounds (with the support of the prior) are empty, or the
         value is not finite or not in them.
     """
@@ -134,7 +136,7 @@ class FitParamBounded(FitParam):
             minimum = max(minimum, low)
             maximum = min(maximum, high)
         if not minimum < maximum:
-            raise ValueError(
+            raise InputError(
                 f"the bounds, with the support of the prior, must not be "
                 f"empty; they are [{minimum}, {maximum}]")
         _check_value(value, minimum, maximum)
@@ -159,7 +161,7 @@ class FitParamBounded(FitParam):
 
         Raises
         ------
-        ValueError
+        InputError
             If the value is not finite or not within the bounds.
         """
         _check_value(value, self._minimum, self._maximum)
@@ -194,7 +196,7 @@ class FitParamLeastSquares(FitParamBounded):
 
     Raises
     ------
-    ValueError
+    InputError
         As FitParamBounded, or if the prior has no residual, or the step
         is not finite and positive.
     """
@@ -220,14 +222,15 @@ class FitParamLeastSquares(FitParamBounded):
             step: float | None = None
     ):
         if prior is not None and not prior.has_residual():
-            raise ValueError(
+            raise InputError(
                 f"least squares cannot take a prior of type "
                 f"'{prior.type()}' (it has no residual); use a Gaussian or "
-                f"a uniform prior, or another optimizer")
+                f"a uniform prior, or another optimizer", ['prior'])
         super().__init__(value, minimum, maximum, prior)
         if step is not None and not (math.isfinite(step) and step > 0):
-            raise ValueError(
-                f"option 'step' must be finite and positive; it is {step}")
+            raise InputError(
+                f"option 'step' must be finite and positive; it is {step}",
+                ['step'])
         self._step = step
 
     def step(self) -> float | None:
@@ -252,7 +255,7 @@ class FitParamPrior(FitParam):
 
     Raises
     ------
-    ValueError
+    InputError
         If the value is not finite or not in the support of the prior.
     """
 
@@ -315,7 +318,7 @@ class FitParamWalkers(FitParamPrior):
 
     Raises
     ------
-    ValueError
+    InputError
         If the value is not in the support of the prior, or a width is
         given without a value, or is not positive.
     """
@@ -341,10 +344,11 @@ class FitParamWalkers(FitParamPrior):
     ):
         super().__init__(prior, value)
         if width is not None and value is None:
-            raise ValueError("option 'width' needs option 'value'")
+            raise InputError("option 'width' needs option 'value'", ['value'])
         if width is not None and not (math.isfinite(width) and width > 0):
-            raise ValueError(
-                f"option 'width' must be finite and positive; it is {width}")
+            raise InputError(
+                f"option 'width' must be finite and positive; it is {width}",
+                ['width'])
         self._width = width
 
     def width(self) -> float | None:
@@ -364,21 +368,22 @@ class FitParamWalkers(FitParamPrior):
 def _check_value(value: float, minimum: float, maximum: float) -> None:
     """Check that a value is finite and in a range."""
     if not math.isfinite(value):
-        raise ValueError(f"option 'value' must be finite; it is {value}")
+        raise InputError(
+            f"option 'value' must be finite; it is {value}", ['value'])
     if not minimum <= value <= maximum:
-        raise ValueError(
+        raise InputError(
             f"option 'value' ({value}) must be in the range [{minimum}, "
-            f"{maximum}]")
+            f"{maximum}]", ['value'])
 
 
 def _value(element: FreeElement) -> float:
     """
     Return the starting value of a free element for an optimizer; raise
-    ValueError if it has none.
+    InputError if it has none.
     """
     if (value := element.value()) is None:
-        raise ValueError(
-            "an optimizer needs option 'value' (where it starts)")
+        raise InputError(
+            "an optimizer needs option 'value' (where it starts)", ['value'])
     return value
 
 

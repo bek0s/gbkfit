@@ -347,3 +347,17 @@ def test_an_expression_is_told_from_a_short_text():
         m for m in defs['jeans_anisotropy']['oneOf']
         if m['properties']['type'] == {'const': 'formula'})
     assert formula['properties']['expr']['format'] == 'expression'
+
+
+@pytest.mark.parametrize('property_, valid', [
+    (1.5, True), ('vmax * 0.9', True), (None, True), ([1, 'a', None], True),
+    (dict(value=1, min=0, prior=dict(type='gauss', mean=1, std=2)), True),
+    ({'*value': [1, 2], 'min': 0, 'step': 0.1}, True),
+    (dict(solve=dict(type='gauss', mean=1, std=0.5)), True),
+    (dict(value=1, minimum=0), False),
+    (dict(value=1, prior=dict(type='gaus', mean=1, std=2)), False)])
+def test_the_schema_describes_the_properties_of_parameters(property_, valid):
+    schema = gbkfit.schema()
+    validator = jsonschema.Draft202012Validator(
+        schema['properties']['params'] | {'$defs': schema['$defs']})
+    assert validator.is_valid(dict(properties=dict(a=property_))) == valid

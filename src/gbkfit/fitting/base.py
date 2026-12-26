@@ -17,7 +17,8 @@ import numpy as np
 
 import gbkfit.units
 from gbkfit.config import (
-    Choices, TypedParser, TypedSerializable, check_options, config_path)
+    Choices, InputError, TypedParser, TypedSerializable, check_options,
+    config_path, raise_all)
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import EvaluationLog
 from gbkfit.fitting.fitparams import FitParam, FitParamClass
@@ -29,8 +30,7 @@ from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, covariance, laplace_posterior, sample_values)
 from gbkfit.objective import Objective
 from gbkfit.params import (
-    EvaluationError, ParamEvaluationError, ParamSpace, ValidRange,
-    joint_prior_residuals)
+    EvaluationError, ParamEvaluationError, ParamSpace, joint_prior_residuals)
 
 if TYPE_CHECKING:
     from gbkfit.objective import Likelihoods
@@ -296,17 +296,28 @@ class Fitter(TypedSerializable, abc.ABC):
 
         Raises
         ------
+        InputError
+            If the properties of elements are invalid for the fitter: of
+            each, at its key (see raise_all).
         ValueError
-            If the properties of an element are invalid for the fitter,
-            or the elements are fewer than it fits
+            If the elements are fewer than it fits
             (see FitterInfo.min_free).
         """
         cls = self.fit_param_class()
         defaults = self._tuning()
+        keys = params.free_keys()
         fit_params = {}
+        # One for each key: the elements of a vector share theirs
+        problems: dict[str, InputError] = {}
         for name, element in params.free_elements().items():
-            with config_path(name):
-                fit_params[name] = cls.of(element, defaults)
+            try:
+                with config_path(keys[name]):
+                    fit_params[name] = cls.of(element, defaults)
+            except InputError as e:
+                problems.setdefault(keys[name], e)
+        raise_all(
+            list(problems.values()),
+            "free elements that the fitter cannot take")
         if fit_params and len(fit_params) < self.info.min_free:
             raise ValueError(
                 f"the fitter {self.type()!r} needs at least "
@@ -460,7 +471,7 @@ class Fitter(TypedSerializable, abc.ABC):
                     f"(e.g. for least squares); give the residuals instead "
                     f"(form 'residuals'), or use another fitter")
         with config_path('params', 'properties'):
-            _check_valid_ranges(fit_params, params.free_valid_ranges())
+            _check_valid_ranges(params, fit_params)
         with config_path('fitter'):
             self._check_merit(params)
             self._fit_uncertainty(not without)
@@ -708,28 +719,31 @@ def _stopped_run(problem: FitProblem) -> FitRun:
 
 
 def _check_valid_ranges(
-        fit_params: dict[str, FitParam],
-        ranges: dict[str, ValidRange]
+        params: ParamSpace, fit_params: dict[str, FitParam]
 ) -> None:
     """
-    Raise ValueError if the fitter may try values of free elements (in
-    their bounds, or the support of their priors) outside the valid
-    ranges of their parameters (by element name), where the models are
-    not defined.
+    Raise InputError if the fitter may try values of free elements
+    beyond the valid ranges of their parameters, where the models are
+    not defined: of each such bound, at its option. An end that its
+    range leaves out (e.g. 0 of a scale length) can be a bound: the fit
+    evaluates no model there (see FitProblem).
     """
-    outside = [
-        f"'{name}' [{fit_param.minimum():g}, {fit_param.maximum():g}] "
-        f"(valid: {ranges[name]})"
-        for name, fit_param in fit_params.items()
-        if name in ranges and not (
-            ranges[name].contains(fit_param.minimum())
-            and ranges[name].contains(fit_param.maximum()))]
-    if outside:
-        raise ValueError(
-            f"the fit may try values of free elements outside the valid "
-            f"ranges of their parameters, where the models are not defined: "
-            f"{', '.join(outside)}; give them bounds (or priors) within "
-            f"those ranges")
+    ranges = params.free_valid_ranges()
+    keys = params.free_keys()
+    # One for each bound of a key: the elements of a vector share theirs
+    problems: dict[tuple[str, str], InputError] = {}
+    for name, fit_param in fit_params.items():
+        if (valid := ranges.get(name)) is None:
+            continue
+        low, high = fit_param.minimum(), fit_param.maximum()
+        for option, bound, beyond in (
+                ('min', low, low < valid.min),
+                ('max', high, high > valid.max)):
+            if beyond:
+                problems[keys[name], option] = InputError(
+                    f"option '{option}' ({bound:g}) is outside the valid "
+                    f"range {valid}", [keys[name], option])
+    raise_all(list(problems.values()), "bounds outside the valid ranges")
 
 
 class Bounds(NamedTuple):

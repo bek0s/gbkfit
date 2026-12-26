@@ -425,7 +425,7 @@ def test_a_scale_or_an_axis_ratio_of_zero_gives_no_model(
     spheroid = dict(
         type='continuum_spheroid', profile=profile, rmax=8) | shape
     force_evaluation('depth')
-    with pytest.raises(ConfigError, match="invalid parameter properties"):
+    with pytest.raises(ConfigError, match="outside its valid range"):
         evaluate_cases([image(driver, spheroid)], GEOMETRY | properties)
     with pytest.raises(ModelEvaluationError, match="above 0"):
         _checked_terms(np.array([[1.0, 2.0, 0.5], [1.0, 0.0, 0.5]]))

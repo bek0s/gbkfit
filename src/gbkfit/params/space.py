@@ -13,12 +13,14 @@ import numpy.typing as npt
 import gbkfit.units
 from gbkfit.config import (
     BasicParser, ConfigError, FilePath, Serializable, config_path,
-    load_option, parse_options, parse_options_for_callable, resolve_path)
+    load_option, parse_options, parse_options_for_callable, raise_all,
+    resolve_path)
 from gbkfit.utils import funcutils
 from ._plan import Plan, order_steps
-from ._settings import read_settings, start_elements
+from ._settings import OutsideValue, read_settings, start_elements
 from .derived import DerivedValue, ParamFunctions, compile_derived
-from .elements import Element, Elements, FreeElement, ParamKind, Transforms
+from .elements import (
+    Element, Elements, FreeElement, ParamKind, PropertyConfig, Transforms)
 from .expressions import Expression, InvalidExpressionError, name_problems
 from .joint_priors import JointPrior, joint_prior_parser
 from .keys import element_name, element_names, parse_key
@@ -78,7 +80,7 @@ class ParamSpaceConfig(NamedTuple):
         unit}.
     """
 
-    properties: Mapping[str, Property]
+    properties: Mapping[str, PropertyConfig]
     modes: Mapping[str, ParamMode] | None = None
     transforms: _FunctionFile | None = None
     priors: Sequence[JointPrior] | None = None
@@ -292,10 +294,15 @@ class ParamSpace(Serializable):
             with config_path('priors', i):
                 joint.append(joint_prior_parser.load(info))
         space = cls.__new__(cls)
-        if problems := space._build(
-                pdescs, elements, transforms, constants, modes, joint,
-                parse_derived(derived or {}), function_names):
-            raise ConfigError(problems_text(problems))
+        problems, outside = space._build(
+            pdescs, elements, transforms, constants, modes, joint,
+            parse_derived(derived or {}), function_names)
+        errors = [ConfigError(problems_text(problems))] if problems else []
+        raise_all(
+            errors + [
+                ConfigError(message, ['properties', *path])
+                for path, message in outside],
+            "invalid parameter properties")
         return space
 
     def dump(self) -> dict[str, Any]:
@@ -327,9 +334,10 @@ class ParamSpace(Serializable):
             derived: Mapping[str, str | DerivedValue] | None = None,
             function_names: Collection[str] = ()
     ):
-        if problems := self._build(
-                pdescs, elements, transforms, constants, modes, priors,
-                derived, function_names):
+        problems, outside = self._build(
+            pdescs, elements, transforms, constants, modes, priors, derived,
+            function_names)
+        if problems := problems + [message for _, message in outside]:
             raise ValueError(problems_text(problems))
 
     def _build(
@@ -342,12 +350,12 @@ class ParamSpace(Serializable):
             priors: Sequence[JointPrior] | None,
             derived: Mapping[str, str | DerivedValue] | None,
             function_names: Collection[str]
-    ) -> list[str]:
+    ) -> tuple[list[str], list[OutsideValue]]:
         """
         Set up the parameters (see the class), and return their
-        problems: the constructor raises ValueError for them, and
-        from_properties, whose arguments are of a configuration,
-        ConfigError.
+        problems, and the values outside their valid ranges: the
+        constructor raises ValueError for them, and from_properties,
+        whose arguments are of a configuration, ConfigError.
 
         Raises
         ------
@@ -390,24 +398,25 @@ class ParamSpace(Serializable):
         self._derived, derived_problems = compile_derived(
             self._derived_given, self._pdescs, self._constants, self._function_names)
         settings = self._settings
+        self._free, outside = settings.bounded_free(self._pdescs, self._modes)
+        outside = settings.fixed_problems(self._pdescs, self._modes) + outside
         problems = (
             name_problems(self._pdescs, self._constants, self._function_names)
             + read_problems
             + settings.transforms_problems(self._transforms)
             + settings.mode_problems(self._pdescs, self._modes)
-            + settings.fixed_problems(self._pdescs, self._modes)
             + derived_problems
             + settings.solve_problems(
                 self._pdescs, self._modes, self._derived.expressions))
-        if problems:
-            return problems
+        if problems or outside:
+            return problems, outside
         steps, problems = order_steps(settings.ties, self._modes)
         if problems:
-            return problems
+            return problems, []
         self._plan = Plan(
             self._pdescs, settings, steps, self._constants, self._modes,
             self._transforms)
-        return self._check_priors()
+        return self._check_priors(), []
 
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return the descriptions of the parameters, by name."""
@@ -539,10 +548,17 @@ class ParamSpace(Serializable):
         """
         Return the free elements (their properties for the fitters), by
         element name, in the order in which evaluate takes their values.
+        The bounds that they were not given are the ends of the valid
+        ranges of their parameters (see FreeElement.within).
         """
-        return {
-            element_name(*e): free
-            for e, free in self._settings.free.items()}
+        return {element_name(*e): free for e, free in self._free.items()}
+
+    def free_keys(self) -> dict[str, str]:
+        """
+        Return the key that sets each free element (e.g. 'v' of 'v[3]';
+        see elements), by element name.
+        """
+        return {element_name(*e): self._settings.keys[e] for e in self._free}
 
     def solves(self) -> dict[str, Solve]:
         """

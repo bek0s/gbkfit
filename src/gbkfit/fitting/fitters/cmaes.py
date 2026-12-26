@@ -11,7 +11,8 @@ import numpy as np
 from annotated_types import Ge, Gt
 from pydantic import PositiveInt
 
-from gbkfit.config import FinitePositive, Seed, check_options
+from gbkfit.config import (
+    FinitePositive, InputError, Seed, check_options)
 from gbkfit.fitting.base import (
     FitRun, Fitter, FitterInfo, MeritChoice, NoSolutionError)
 from gbkfit.fitting.fitparams import FitParam, FitParamBounded
@@ -81,11 +82,13 @@ class FitParamCMAES(FitParamBounded):
         super().__init__(value, minimum, maximum, prior)
         width = self.maximum() - self.minimum()
         if sigma is None and not math.isfinite(width):
-            raise ValueError(
-                "option 'sigma' is required without both 'min' and 'max'")
+            raise InputError(
+                "option 'sigma' is required without both 'min' and 'max'",
+                ['sigma'])
         if sigma is not None and not (math.isfinite(sigma) and sigma > 0):
-            raise ValueError(
-                f"option 'sigma' must be finite and positive; it is {sigma}")
+            raise InputError(
+                f"option 'sigma' must be finite and positive; it is {sigma}",
+                ['sigma'])
         self._sigma = sigma if sigma is not None else width / 4
 
     def sigma(self) -> float:

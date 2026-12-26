@@ -8,8 +8,10 @@ new start values (see start_elements).
 import collections
 import dataclasses
 import logging
+import math
 import numbers
 from collections.abc import Mapping, Sequence
+from typing import NamedTuple
 
 import numpy as np
 
@@ -41,14 +43,26 @@ class Tie:
     expression: Expression
 
 
+class OutsideValue(NamedTuple):
+    """
+    A value, or a bound, outside the valid range of its parameter: the
+    path of what gives it, from the key of its element (e.g. ('v[0]',
+    'value')), and the message.
+    """
+    path: tuple[str, ...]
+    message: str
+
+
 @dataclasses.dataclass(frozen=True)
 class Settings:
     """
     What sets each element of the parameters of a space
     (see read_settings), by element, in the order of the parameters: its
-    kind, and the values of the fixed elements, the free elements and
-    the solves of the solved ones; and the ties, by key, as given.
+    key, its kind, and the values of the fixed elements, the free
+    elements and the solves of the solved ones; and the ties, by key, as
+    given.
     """
+    keys: dict[ElementId, str]
     kinds: dict[ElementId, ParamKind]
     fixed: dict[ElementId, float]
     free: dict[ElementId, FreeElement]
@@ -115,18 +129,58 @@ class Settings:
             self,
             pdescs: Mapping[str, ParamDesc],
             modes: Mapping[str, ParamMode]
-    ) -> list[str]:
+    ) -> list[OutsideValue]:
         """
         Return the fixed values outside the valid ranges of their
         parameters. Those of parameters with a mode are coded, so they
         are checked when evaluated.
         """
-        return [
-            f"'{element_name(*e)}' is {value}, outside its valid range "
-            f"{pdescs[e[0]].valid_range()}"
+        return _one_for_each_path([
+            OutsideValue(
+                (self.keys[e],),
+                f"'{element_name(*e)}' is {value}, outside its valid range "
+                f"{pdescs[e[0]].valid_range()}")
             for e, value in self.fixed.items()
             if e[0] not in modes
-            and not pdescs[e[0]].valid_range().contains(value)]
+            and not pdescs[e[0]].valid_range().contains(value)])
+
+    def bounded_free(
+            self,
+            pdescs: Mapping[str, ParamDesc],
+            modes: Mapping[str, ParamMode]
+    ) -> tuple[dict[ElementId, FreeElement], list[OutsideValue]]:
+        """
+        Return the free elements with the ends of the valid ranges of
+        their parameters as the bounds that they were not given
+        (see FreeElement.within), and the starts and the bounds outside
+        those ranges. Those of parameters with a mode are coded, so they
+        stay as given.
+        """
+        free, outside = {}, []
+        for element, given in self.free.items():
+            free[element] = given
+            valid = pdescs[element[0]].valid_range()
+            if element[0] in modes or not valid.bounded():
+                continue
+            key, value = self.keys[element], given.value()
+            if value is not None and not valid.contains(value):
+                outside.append(OutsideValue(
+                    (key, 'value'),
+                    f"'{element_name(*element)}' starts at {value}, outside "
+                    f"its valid range {valid}"))
+                continue
+            try:
+                free[element] = given.within(valid)
+            except ValueError as e:
+                # Of what it was given: its prior, or its only bound
+                option = (
+                    'prior' if given.prior() is not None
+                    else 'max' if math.isinf(given.minimum()) else 'min')
+                outside.append(OutsideValue(
+                    (key, option),
+                    f"'{element_name(*element)}', of valid range {valid}: "
+                    f"{e}"))
+        return free, _one_for_each_path(outside)
 
     def solve_problems(
             self,
@@ -178,6 +232,7 @@ class _Reader:
         self._pdescs = pdescs
         self._constants = constants
         self._unavailable = unavailable
+        self._keys: dict[ElementId, str] = {}
         self._kinds: dict[ElementId, ParamKind] = {}
         self._fixed: dict[ElementId, float] = {}
         self._free: dict[ElementId, FreeElement] = {}
@@ -219,6 +274,7 @@ class _Reader:
             raise ValueError(
                 f"invalid element: {item!r} (a number, Tied, FreeElement, "
                 f"Solved or Transformed)")
+        self._keys.update(dict.fromkeys(elements, key))
         self._kinds.update(dict.fromkeys(elements, kind))
 
     def settings(self, order: Sequence[ElementId]) -> Settings:
@@ -226,9 +282,9 @@ class _Reader:
         Return what sets each element, by element in the given order.
         """
         return Settings(
-            _in_order(self._kinds, order), _in_order(self._fixed, order),
-            _in_order(self._free, order), _in_order(self._solves, order),
-            list(self._ties))
+            _in_order(self._keys, order), _in_order(self._kinds, order),
+            _in_order(self._fixed, order), _in_order(self._free, order),
+            _in_order(self._solves, order), list(self._ties))
 
 
 def read_settings(
@@ -302,6 +358,21 @@ def start_elements(
     return {
         key: _start_element(key, parse_key(key, pdescs), value, starts)
         for key, value in given.items()}
+
+
+def _one_for_each_path(outside: Sequence[OutsideValue]) -> list[OutsideValue]:
+    """
+    Return the first of the values outside of each path (the elements of
+    a vector can share theirs), which says how many more there are.
+    """
+    by_path = collections.defaultdict(list)
+    for path, message in outside:
+        by_path[path].append(message)
+    return [
+        OutsideValue(
+            path, messages[0] if len(messages) == 1
+            else f"{messages[0]} (and {len(messages) - 1} more elements)")
+        for path, messages in by_path.items()]
 
 
 def _items(

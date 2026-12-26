@@ -734,7 +734,7 @@ def test_the_section_seen_is_checked_at_its_path(seen, path, message):
      ['fitter'], "need a fit that minimises the aicp"),
     # Of the parameters
     (dict(rpt_s=dict(min=1, max=4)),
-     ['params', 'properties', 'rpt_s'], "needs option 'value'"),
+     ['params', 'properties', 'rpt_s', 'value'], "needs option 'value'"),
 ])
 def test_the_rules_of_a_fit_are_at_the_options_they_are_about(
         properties, path, message):

@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from gbkfit.config import ConfigError, strict_mode
+from gbkfit.config.errors import ConfigErrors
 from gbkfit.params import (
     FreeElement, ParamEvaluationError, ParamFunctions, ParamKind,
     ParamModeIncrements, ParamModeOffsets, ParamScalarDesc, ParamSpace,
@@ -184,6 +185,57 @@ def test_the_schema_of_configurations_has_the_options_that_load_reads():
         type='offsets')), priors=[], derived=dict(d='a + 1'))
     assert set(param_space_parser.load(info, pdescs=pdescs).dump()) <= set(
         ParamSpaceConfig._fields)
+
+
+def test_free_elements_without_bounds_have_those_of_their_parameters():
+    pdescs = dict(
+        a=ParamScalarDesc(), s=ParamScalarDesc(min=0, min_exclusive=True),
+        i=ParamScalarDesc(min=0, max=90), g=ParamScalarDesc(min=0),
+        v=ParamVectorDesc(2, min=0))
+    params = ParamSpace.from_properties(
+        pdescs, dict(
+            a=dict(value=1), s=dict(value=1), i=dict(value=45, max=60),
+            g=dict(value=1, prior=dict(type='gauss', mean=0, std=1)),
+            v=dict(value=-1)),
+        modes=dict(v=ParamModeOffsets()))
+    bounds = {
+        name: (free.minimum(), free.maximum())
+        for name, free in params.free_elements().items()}
+    assert bounds == {
+        'a': (-np.inf, np.inf), 's': (0, np.inf), 'i': (0, 60),
+        'g': (0, np.inf),
+        # Of a mode: its values are coded
+        'v[0]': (-np.inf, np.inf), 'v[1]': (-np.inf, np.inf)}
+    # What is given stays as given
+    assert params.free_properties()['i'] == dict(value=45, max=60)
+    assert params.dump()['properties']['s'] == dict(value=1)
+
+
+@pytest.mark.parametrize('given, path, pattern', [
+    (-1, [], r"'s' is -1.0, outside its valid range \(0, 10\]"),
+    (dict(value=0), ['value'],
+     r"'s' starts at 0.0, outside its valid range \(0, 10\]"),
+    (dict(min=12), ['min'], r"'s', of valid range \(0, 10\]"),
+    (dict(max=0), ['max'], r"'s', of valid range \(0, 10\]"),
+    (dict(prior=dict(type='uniform', min=20, max=30)), ['prior'],
+     r"'s', of valid range \(0, 10\]")])
+def test_elements_outside_the_valid_range_are_refused(given, path, pattern):
+    pdescs = dict(s=ParamScalarDesc(min=0, max=10, min_exclusive=True))
+    with pytest.raises(ConfigError, match=pattern) as info:
+        ParamSpace.from_properties(pdescs, dict(s=given))
+    assert info.value.config_path == ['properties', 's', *path]
+
+
+def test_each_element_outside_the_valid_range_is_a_problem():
+    pdescs = dict(a=ParamScalarDesc(min=0), v=ParamVectorDesc(2, max=1))
+    with pytest.raises(ConfigErrors) as info:
+        ParamSpace.from_properties(
+            pdescs, {'a': -1, 'v[0]': 0, 'v[1]': dict(value=2)})
+    assert [e.config_path for e in info.value.exceptions] == [
+        ['properties', 'a'], ['properties', 'v[1]', 'value']]
+    # Those of one key together
+    with pytest.raises(ConfigError, match=r"'v\[0\]' is 2.*1 more element"):
+        ParamSpace.from_properties(pdescs, dict(a=1, v=2))
 
 
 def test_element_values():

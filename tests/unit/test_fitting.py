@@ -18,7 +18,7 @@ import pytest
 import scipy.integrate
 import scipy.stats
 
-from gbkfit.config import ConfigError
+from gbkfit.config import ConfigError, InputErrors
 from gbkfit.control import StopControl, Stopped
 from gbkfit.dataset import Data, DatasetPixelBrightness
 from gbkfit.driver import DriverHost
@@ -34,9 +34,9 @@ from gbkfit.parallel import WorkersProcesses, WorkersThreads
 from gbkfit.observation import ObservationGroup, ObservationPixelBrightness
 from gbkfit.params import (
     FreeElement, ParamEvaluationError, ParamScalarDesc, ParamSpace,
-    PriorGauss, PriorGaussTrunc,
-    PriorHalfCauchy, PriorHalfGauss, PriorLogUniform, PriorScipy, PriorSine,
-    PriorTruncated, PriorUniform)
+    ParamVectorDesc, PriorGauss, PriorGaussTrunc, PriorHalfCauchy,
+    PriorHalfGauss, PriorLogUniform, PriorScipy, PriorSine, PriorTruncated,
+    PriorUniform)
 
 
 # A disk of rings out to beyond the image
@@ -217,7 +217,7 @@ def test_free_elements_mean_the_same_for_every_fitter():
     for param in (FitParamBounded.of(cut, {}), FitParamPrior.of(cut, {})):
         assert isinstance(param.prior(), PriorTruncated)
         assert (param.minimum(), param.maximum()) == (-2, 5)
-    with pytest.raises(ValueError, match="needs a prior, or both"):
+    with pytest.raises(ValueError, match="needs option 'max', or a prior"):
         FitParamPrior.of(FreeElement.load(dict(min=0, value=1)), {})
     with pytest.raises(ValueError, match="needs option 'value'"):
         FitParamBounded.of(FreeElement.load(dict(min=0, max=1)), {})
@@ -1827,13 +1827,45 @@ def test_a_fit_beyond_the_valid_range_of_a_parameter_fails():
     # before it starts, instead of trying values where the model is not
     # defined
     from gbkfit.fitting import fitter_parser
-    from gbkfit.params import ParamScalarDesc
     objective = mock_objective(DriverHost())
     pdescs = objective.pdescs() | dict(rpt_s=ParamScalarDesc(min=2))
     params = ParamSpace.from_properties(pdescs, bounded_properties())
     fitter = fitter_parser.load(dict(type='scipy.least_squares'))
-    with pytest.raises(ValueError, match=r"'rpt_s' \[1, 10\] \(valid: "):
+    with pytest.raises(ValueError, match=r"'min' \(1\) is outside the valid"):
         fitter.fit(objective, params)
+
+
+@pytest.mark.parametrize('fitter', [
+    dict(type='scipy.least_squares'),
+    dict(type='lmfit.least_squares'),
+    dict(type='cmaes', sigma=0.5, seed=1)], ids=lambda x: x['type'])
+def test_a_fit_without_bounds_stays_in_the_valid_ranges(fitter):
+    # The scale length has no bounds but its valid range, (0, inf),
+    # whose end is out of it
+    from gbkfit.fitting import fitter_parser
+    objective = mock_objective(DriverHost())
+    assert objective.pdescs()['rpt_s'].valid_range().min_exclusive
+    params = ParamSpace.from_properties(
+        objective.pdescs(),
+        bounded_properties() | dict(rpt_s=dict(value=START['rpt_s'][0])))
+    result = fitter_parser.load(fitter).fit(objective, params)
+    assert result.best().free['rpt_s'] == pytest.approx(TRUE['rpt_s'], rel=0.05)
+
+
+def test_each_free_element_that_a_fitter_cannot_take_is_a_problem():
+    # At its key and the option it lacks; the elements of a vector once
+    from gbkfit.config import error_message
+    from gbkfit.fitting import fitter_parser
+    pdescs = dict(
+        a=ParamScalarDesc(), b=ParamScalarDesc(min=0), c=ParamVectorDesc(3))
+    params = ParamSpace.from_properties(pdescs, dict(
+        a=dict(value=1, min=0, max=2), b=dict(value=1), c=dict(value=1)))
+    with pytest.raises(InputErrors) as error:
+        fitter_parser.load(dict(type='grid', n=3)).load_fit_params(params)
+    message = "a grid needs option '{}'"
+    assert error_message(error.value) == '; '.join([
+        f"b.max: {message.format('max')}", f"c.min: {message.format('min')}",
+        f"c.max: {message.format('max')}"])
 
 
 @pytest.mark.parametrize('kind', ['threads', 'processes'])

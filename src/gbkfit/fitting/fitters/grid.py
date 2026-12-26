@@ -11,7 +11,7 @@ import numpy as np
 from annotated_types import Ge
 from pydantic import PositiveInt
 
-from gbkfit.config import Seed, check_options
+from gbkfit.config import InputError, Seed, check_options
 from gbkfit.control import Stopped
 from gbkfit.fitting.base import (
     FitRun, Fitter, FitterInfo, MeritChoice, NoSolutionError)
@@ -60,9 +60,10 @@ class FitParamGrid(FitParam):
     ) -> Self:
         n = element.n() if element.n() is not None else defaults.get('n')
         if n is None:
-            raise ValueError(
+            raise InputError(
                 "a grid needs option 'n' (the number of values), of the "
-                "element or of the fitter")
+                "element or of the fitter", ['n'])
+        element.check_bounded("a grid needs option '{}'")
         return cls(element.minimum(), element.maximum(), n, element.prior())
 
     def __init__(
@@ -78,9 +79,9 @@ class FitParamGrid(FitParam):
                 f"the range of a grid must be finite and not empty; it is "
                 f"[{minimum}, {maximum}]")
         if isinstance(n, bool) or not isinstance(n, int) or n < 2:
-            raise ValueError(
+            raise InputError(
                 f"option 'n' must be an integer of at least 2 (a fixed "
-                f"value is not free); it is {n!r}")
+                f"value is not free); it is {n!r}", ['n'])
         self._minimum = float(minimum)
         self._maximum = float(maximum)
         self._n = n
