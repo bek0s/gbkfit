@@ -315,6 +315,22 @@ function resampleAny(list: unknown[], size: number, from?: number[], to?: number
 // as the first was removed) by a map of the paths of options (null: gone)
 export type OwnerMap = (owner: Path) => Path | null;
 
+// The parameters of a galaxy of which the library makes only some parts,
+// for an error in the others: those of the parts made, and those of the
+// others as they were before (of the options they moved to since, if they
+// are still there), in the order they were
+export function withPartsBefore(before: Param[], made: Param[], moved: OwnerMap | null, options: Options): Param[] {
+  // (a part: a component, a mass, or an option of the galaxy)
+  const part = (owner: Path) => owner.slice(0, typeof owner[1] === 'number' ? 2 : 1);
+  const partKey = (p: Param) => ownerKey(part(p.owner));
+  const known = new Set(made.map(partKey));
+  const kept = before
+    .map((p) => ({ ...p, owner: moved ? moved(p.owner) : p.owner }))
+    .filter((p): p is Param => p.owner !== null && (known.has(ownerKey(part(p.owner))) || getAt(options, part(p.owner)) !== undefined));
+  const keys = [...new Set([...kept, ...made].map(partKey))];
+  return keys.flatMap((key) => (known.has(key) ? made : kept).filter((p) => partKey(p) === key));
+}
+
 // The properties of a galaxy in step with a change of its parameters (of
 // one valid description to the next): the properties of parameters moved
 // (by the map of their owners; matched in the order of the library among

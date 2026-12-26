@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Path } from './schema';
-import { forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, resample, settingOf, SEVERAL, shortName, sliderReach, transition, validRange, withDefaults, withFreedom, withFreeOption, withValues, type Param } from './params';
+import { forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, resample, settingOf, SEVERAL, shortName, sliderReach, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValues, type Param } from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
@@ -150,4 +150,15 @@ test('a render has the properties of the parameters alone', () => {
   // (the free ones at their values, whatever their limits)
   expect(forRender({ a: { '*value': [1, 2, 3], min: 5 }, b: { value: 2, min: 3 } }, params)).toEqual({ a: [1, 2, 3], b: 2 });
   expect(forRender({ b: { min: 3 } }, params)).toEqual({});
+});
+
+test('the parameters of a part with an error stay, as they were', () => {
+  const options = { components: [{ name: 'd' }, { name: 'b' }], mass: [{ name: 'h' }] };
+  const before = [param('d_xpos', ['components', 0]), param('d_vpt_vt', ['components', 0, 'vptraits']), param('b_xpos', ['components', 1]), param('h_m', ['mass', 0])];
+  // (the second is made, with another parameter)
+  const made = [param('b_xpos', ['components', 1]), param('b_s', ['components', 1])];
+  expect(withPartsBefore(before, made, null, options).map((p) => p.name)).toEqual(['d_xpos', 'd_vpt_vt', 'b_xpos', 'b_s', 'h_m']);
+  // (the first was taken out since, and the other is in its place)
+  const moved = (owner: Path) => (owner[0] !== 'components' ? owner : owner[1] === 0 ? null : ['components', 0, ...owner.slice(2)]);
+  expect(withPartsBefore(before, [], moved, { components: [{ name: 'b' }] }).map((p) => p.name)).toEqual(['b_xpos']);
 });

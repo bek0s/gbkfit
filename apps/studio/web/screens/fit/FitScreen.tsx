@@ -2,17 +2,18 @@
 // fitter. Its sheet is what the next run fits (see Recipe), in two tabs:
 // its recipe (the galaxies, lenses and observations it puts together, each
 // observation with its data, and its fitter) and its parameters (each with
-// the layer it comes from; the edits go to the fit's own). Its picture is its runs (see Runs): a strip of them, oldest
-// first, and the next run at its end (see Start: the checks of the
-// recipe, and the model at its starts against the data). The recipe is
-// edited as a draft, described by the library as it settles, and saved
-// as a whole (with undo and redo, see SaveControls); Run saves it, and
-// queues a run of it on the server.
+// the layer it comes from; the edits go to the fit's own). Its picture is
+// its runs (see Runs): a strip of them, oldest first, and the next run at
+// its end (see Start: the checks of the recipe, and the model at its
+// starts against the data). The recipe is edited as a draft, described by
+// the library as it settles, and saved as a whole (with undo and redo,
+// see SaveControls); Run saves it, and queues a run of it on the server.
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { significant } from '../../components/format';
+import { useLast } from '../../components/useLast';
 import { Button } from '../../components/ui/basics';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -22,10 +23,12 @@ import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
-import { FitSheet } from './Recipe';
+import { FitSheet, type SetupParam } from './Recipe';
 import { currentProperties, itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
 import { StartView } from './Start';
+
+const NO_PARAMS: SetupParam[] = [];
 
 export function FitScreen({ name }: { name: string }) {
   const { project } = useStudio();
@@ -36,8 +39,10 @@ export function FitScreen({ name }: { name: string }) {
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.options, 300);
   const description = useSetupDescription(path, settled);
-  const params = description.data?.parameters ?? [];
   const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
+  // (of a recipe that the library cannot set up, as they were before)
+  const parameters = description.data?.parameters;
+  const params = useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
   // (each at the field that fixes it, see components/Problems)
   const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);
   const samplings = description.data?.observations ?? [];

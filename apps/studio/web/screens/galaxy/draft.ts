@@ -16,7 +16,7 @@ import { useBlockPath, useGalaxyParameters, useOptionalPiece, usePiece, useProje
 import { hasError } from '../../components/Problems';
 import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
 import { ringRadii, withOpacitiesInStep } from './options';
-import { transition, withDefaults, type OwnerMap, type Param, type Properties } from '../../components/params';
+import { transition, withDefaults, withPartsBefore, type OwnerMap, type Param, type Properties } from '../../components/params';
 import { useLast } from '../../components/useLast';
 import { same, useSaveBlocks } from '../editing';
 
@@ -45,6 +45,11 @@ const HISTORY = 200;
 
 // (the same gesture within this long is one step)
 const GESTURE_MS = 1200;
+
+// The map of what several edits moved, in turn
+function movedBy(moves: OwnerMap[]): OwnerMap | null {
+  return moves.length ? (owner) => moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner) : null;
+}
 
 export function useGalaxyDraft(project: string, name: string) {
   const galaxyPath = useBlockPath(project, 'galaxies', name);
@@ -130,12 +135,6 @@ export function useGalaxyDraft(project: string, name: string) {
   const whole = description.data?.whole ?? true;
   const made = whole && (params.length > 0 || !hasError(problems));
   const valid = fresh && made;
-  // (of a galaxy not made as a whole, the parameters of its parts made on
-  // their own, shown while it is as it is; the properties are not carried
-  // over to them, so that those of a part with a problem stay as they
-  // are, for when it has none)
-  const partial = fresh && !whole && settled !== undefined && state !== undefined && JSON.stringify(settled) === JSON.stringify(state.options) ? params : null;
-
   // The last valid description that has been taken in: the options it is
   // of (their text, and them), and what it says of them. As each new one
   // comes, the properties are carried over to it (see the head).
@@ -151,7 +150,7 @@ export function useGalaxyDraft(project: string, name: string) {
     if (back) restored.current = null;
     setDescribed({ key, options: settled, params, kpcPerArcsec: description.data?.kpc_per_arcsec ?? null });
     if (described === null || back) return;
-    const moved: OwnerMap | null = moves.length ? (owner) => moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner) : null;
+    const moved = movedBy(moves);
     const radii = (options: Options) => (component: number) => ringRadii(getAt(options, ['components', component, 'rnodes']));
     const properties = transition(state.properties, described.params, params, moved, { before: radii(described.options), after: radii(settled) });
     if (JSON.stringify(properties) !== JSON.stringify(state.properties)) setHistory((h) => ({ ...h, present: { options: state.options, properties } }));
@@ -166,6 +165,14 @@ export function useGalaxyDraft(project: string, name: string) {
     [state, described],
   );
   const drawn = useLast(current);
+  // (of a galaxy not made as a whole, shown while it is as it is: the
+  // parameters of its parts made on their own, and of the others as they
+  // were; the properties are not carried over to them, so that those of a
+  // part with a problem stay as they are, for when it has none)
+  const partial = useMemo(() => {
+    if (!fresh || whole || settled === undefined || JSON.stringify(settled) !== JSON.stringify(state?.options)) return null;
+    return withPartsBefore(described?.params ?? [], params, movedBy(pending.current), settled);
+  }, [description.data, fresh, settled, state, described]);
 
   // (a value for each parameter is saved, as its box shows it: a galaxy
   // whose file lacks some is not as saved, though not edited)
@@ -218,8 +225,8 @@ export function useGalaxyDraft(project: string, name: string) {
     // Whether the library cannot make the galaxy as it is (and as it was
     // until now, while its description comes)
     failing: current === undefined && (!made || description.isError),
-    // The description: the parameters (of the last valid one, or of the
-    // parts made on their own of the options shown), the problems (of the
+    // The description: the parameters (of the last valid one, with those
+    // of the parts made on their own of the options shown), the problems (of the
     // options shown), and whether it is of them
     params: partial ?? described?.params ?? [],
     problems: fresh ? problems : [],
