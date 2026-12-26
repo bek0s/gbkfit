@@ -16,7 +16,9 @@ import numpy as np
 
 import gbkfit.project
 from gbkfit.config import ConfigError, error_message, paths_relative_to
-from gbkfit.dataset import Dataset, dataset_parser
+from gbkfit.dataset import (
+    Dataset, DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra,
+    dataset_parser)
 
 from .errors import Invalid
 from .workspace import Workspace
@@ -29,19 +31,26 @@ __all__ = [
 ]
 
 
+# The datasets whose maps are of the sky
+_ON_THE_SKY = (
+    DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra)
+
+
 @dataclasses.dataclass
 class DatasetPicture:
     """
     A dataset drawn small: the name of its map drawn, what the map is
     ('light': of a cube, its light summed over its channels, or a map of
     light; 'velocity': a map of the first moment, centred on its
-    median), its width and height (pixels), and its values, row by row
-    from the first (numpy order; None where it has none).
+    median), its width and height (pixels), the height of its pixels
+    over their width (on the sky, of a map of it), and its values, row
+    by row from the first (numpy order; None where it has none).
     """
     key: str
     kind: Literal['light', 'velocity']
     width: int
     height: int
+    pixel_ratio: float
     values: list[float | None]
 
 
@@ -90,8 +99,12 @@ class Datasets:
                 kind = 'velocity'
                 values = values - np.nanmedian(values)
             small = _shrunk(values, size)
+        ratio = 1.0
+        if isinstance(data, _ON_THE_SKY):
+            step = data.grid().coords.step
+            ratio = float(step[1] / step[0])
         return DatasetPicture(
-            key, kind, small.shape[1], small.shape[0],
+            key, kind, small.shape[1], small.shape[0], ratio,
             [None if not math.isfinite(v) else float(v)
              for v in small.ravel()])
 

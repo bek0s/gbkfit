@@ -19,7 +19,7 @@ export function DatasetKind({ project, dataset, defs }: { project: string; datas
 // its light; of maps, its velocities, if it has them
 export function DatasetPicture({ project, dataset, label }: { project: string; dataset: unknown; label: string }) {
   const picture = useDatasetPicture(project, typeof dataset === 'string' || isObject(dataset) ? (dataset as string | Record<string, unknown>) : null).data;
-  return <Thumbnail values={picture?.values ?? null} width={picture?.width ?? 0} height={picture?.height ?? 0} diverging={picture?.kind === 'velocity'} label={`The dataset ${label}`} />;
+  return <Thumbnail values={picture?.values ?? null} width={picture?.width ?? 0} height={picture?.height ?? 0} diverging={picture?.kind === 'velocity'} ratio={picture?.pixel_ratio} label={`The dataset ${label}`} />;
 }
 
 // A galaxy of the fit drawn small: its light, at the values of its piece

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldOf, frameAbout, frameOf, overlap } from './sky';
+import { directionOf, fieldOf, frameAbout, frameOf, overlap, pixelRatio, skyAlong } from './sky';
 
 describe('the pixels of an array on the sky', () => {
   it('are known from its step and reference pixel', () => {
@@ -10,6 +10,30 @@ describe('the pixels of an array on the sky', () => {
     expect(frameOf(null, [3, 4])).toBeNull();
     expect(frameOf([2, 2], undefined)).toBeNull();
     expect(frameOf([0, 2], [3, 4])).toBeNull();
+  });
+});
+
+describe('pixels that are not square', () => {
+  const frame = { step: [6, 3] as [number, number], rpix: [0, 0] as [number, number] };
+
+  it('have a ratio on the sky', () => {
+    expect(pixelRatio(frame)).toBe(0.5);
+    expect(pixelRatio(null)).toBe(1);
+  });
+
+  it('turn a position angle', () => {
+    // (at 45 degrees on the sky, twice as many pixels up as across)
+    const [dx, dy] = directionOf(45, frame);
+    expect(dy / dx).toBeCloseTo(-2);
+    expect(Math.hypot(dx, dy)).toBeCloseTo(1);
+    const [ex, ey] = directionOf(45, null);
+    expect(ey / ex).toBeCloseTo(-1);
+  });
+
+  it('span more sky along their longer side', () => {
+    expect(skyAlong(directionOf(0, frame), frame)).toBeCloseTo(3);
+    expect(skyAlong(directionOf(90, frame), frame)).toBeCloseTo(6);
+    expect(skyAlong([1, 0], null)).toBe(1);
   });
 });
 

@@ -21,7 +21,7 @@ import { significant } from './format';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { MapView, rescale, useZoom, type Region } from './MapView';
 import { regionStats, statsText } from './regions';
-import type { SkyFrame } from './sky';
+import { pixelRatio, type SkyFrame } from './sky';
 import { IconButton } from './ui/basics';
 
 // The width of the side of a map (its colour bar), with its gap, and the
@@ -105,7 +105,7 @@ export function MapPanel({
   over,
 }: MapPanelProps) {
   const [ny, nx] = shape;
-  const { zoomed, whole, zoomAt, zoomTo, panBy, shown } = useZoom(nx, ny);
+  const { zoomed, whole, zoomAt, zoomTo, panBy, shown } = useZoom(nx, ny, pixelRatio(frame));
   // (a square, the same for every map, whatever its shape, and as it
   // zooms: see useZoom)
   const fitted = useFitted(1, 1, SIDE, UNDER);

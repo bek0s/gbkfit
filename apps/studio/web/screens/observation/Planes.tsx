@@ -17,7 +17,7 @@ import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
 import { short, type Ellipse } from './model';
 
 // A map of the sky: its values (ny rows of nx, the first row at the bottom),
-// the size of its pixels (arcsec), the pixel at the centre of what is
+// the size of its pixels (x, y; arcsec), the pixel at the centre of what is
 // shown (x, y; fractional, 0-based), whether its colours diverge (e.g. a
 // velocity), whether they start at 0 (e.g. of light, which is not
 // negative), and its unit
@@ -25,7 +25,7 @@ export interface SkyMap {
   values: Float32Array;
   nx: number;
   ny: number;
-  step: number;
+  step: [number, number];
   centre: [number, number];
   diverging: boolean;
   zero?: boolean;
@@ -124,35 +124,34 @@ export function SkyPlane({
     if (element.width !== size) element.width = element.height = size;
     context.clearRect(0, 0, size, size);
     if (!image || !window || size === 0) return;
-    const { x0, y0, cells } = window;
-    const scale = size / cells;
+    const { x0, y0, across, up } = window;
     context.imageSmoothingEnabled = !pixels;
     // (its rows from the top: y0 is at the bottom of the window)
-    context.drawImage(image, x0, map!.ny - (y0 + cells), cells, cells, 0, 0, size, size);
-    if (pixels && scale >= 6) {
+    context.drawImage(image, x0, map!.ny - (y0 + up), across, up, 0, 0, size, size);
+    if (pixels && size / Math.max(across, up) >= 6) {
       context.strokeStyle = 'rgba(255, 255, 255, 0.07)';
       context.lineWidth = 1;
       context.beginPath();
-      for (let k = Math.ceil(x0); k <= x0 + cells; k++) {
-        const at = Math.round((k - x0) * scale) + 0.5;
+      for (let k = Math.ceil(x0); k <= x0 + across; k++) {
+        const at = Math.round(((k - x0) / across) * size) + 0.5;
         context.moveTo(at, 0);
         context.lineTo(at, size);
       }
-      for (let k = Math.ceil(y0); k <= y0 + cells; k++) {
-        const at = Math.round(size - (k - y0) * scale) + 0.5;
+      for (let k = Math.ceil(y0); k <= y0 + up; k++) {
+        const at = Math.round((1 - (k - y0) / up) * size) + 0.5;
         context.moveTo(0, at);
         context.lineTo(size, at);
       }
       context.stroke();
     }
-  }, [image, window?.x0, window?.y0, window?.cells, side, pixels, map]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [image, window?.x0, window?.y0, window?.across, window?.up, side, pixels, map]); // eslint-disable-line react-hooks/exhaustive-deps
   const pixelAt = (event: React.PointerEvent<HTMLElement> | React.MouseEvent<HTMLElement>): [number, number] | null => {
     if (!map || !window) return null;
     const rect = event.currentTarget.getBoundingClientRect();
     const fx = (event.clientX - rect.left) / rect.width;
     const fy = 1 - (event.clientY - rect.top) / rect.height;
-    const x = Math.floor(window.x0 + fx * window.cells);
-    const y = Math.floor(window.y0 + fy * window.cells);
+    const x = Math.floor(window.x0 + fx * window.across);
+    const y = Math.floor(window.y0 + fy * window.up);
     return x >= 0 && y >= 0 && x < map.nx && y < map.ny ? [x, y] : null;
   };
   const value = pointer && map ? map.values[pointer[1] * map.nx + pointer[0]] : NaN;
@@ -194,10 +193,10 @@ export function SkyPlane({
         {picked && map && window && (
           <rect
             className="ob-picked"
-            x={((picked[0] - window.x0) / window.cells) * 100}
-            y={100 - ((picked[1] + 1 - window.y0) / window.cells) * 100}
-            width={100 / window.cells}
-            height={100 / window.cells}
+            x={((picked[0] - window.x0) / window.across) * 100}
+            y={100 - ((picked[1] + 1 - window.y0) / window.up) * 100}
+            width={100 / window.across}
+            height={100 / window.up}
           />
         )}
         {centre && <ellipse className="lp-h-knob" cx={((centre[0] - origin[0]) / width + 0.5) * 100} cy={(0.5 - (centre[1] - origin[1]) / width) * 100} rx={1.6} ry={1.6} />}
@@ -217,10 +216,11 @@ export function SkyPlane({
 }
 
 // The window of the pixels of a map shown: a square of the field's width
-// (in pixels) about its centre, from its lower left corner (fractional)
-function windowOf(map: SkyMap, width: number): { x0: number; y0: number; cells: number } {
-  const cells = Math.max(1, width / map.step);
-  return { x0: map.centre[0] + 0.5 - cells / 2, y0: map.centre[1] + 0.5 - cells / 2, cells };
+// on the sky about its centre, from its lower left corner (fractional),
+// and the pixels it has across and up
+function windowOf(map: SkyMap, width: number): { x0: number; y0: number; across: number; up: number } {
+  const [across, up] = map.step.map((step) => Math.max(1, width / step));
+  return { x0: map.centre[0] + 0.5 - across / 2, y0: map.centre[1] + 0.5 - up / 2, across, up };
 }
 
 // The PSF to scale, at the lower left corner of a plane of a width

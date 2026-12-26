@@ -14,6 +14,30 @@ export function frameOf(step: number[] | null | undefined, rpix: number[] | null
   return { step: [step[0], step[1]], rpix: [rpix[0], rpix[1]] };
 }
 
+// The height of the pixels of a frame over their width, on the sky (1 if
+// not known)
+export function pixelRatio(frame: SkyFrame | null): number {
+  return frame ? Math.abs(frame.step[1] / frame.step[0]) : 1;
+}
+
+// The direction on the pixels of a frame of a position angle on the sky
+// (degrees, from +y towards -x), of a length of 1 pixel: that of the angle
+// itself, if they are square, or not known
+export function directionOf(pa: number, frame: SkyFrame | null): [number, number] {
+  const angle = (pa * Math.PI) / 180;
+  const [sx, sy] = frame?.step ?? [1, 1];
+  const [dx, dy] = [-Math.sin(angle) / sx, Math.cos(angle) / sy];
+  const length = Math.hypot(dx, dy);
+  return [dx / length, dy / length];
+}
+
+// How much sky a step of 1 pixel along a direction on the pixels of a
+// frame spans (arcsec; 1 pixel, if not known)
+export function skyAlong([dx, dy]: [number, number], frame: SkyFrame | null): number {
+  const [sx, sy] = frame?.step ?? [1, 1];
+  return Math.hypot(dx * sx, dy * sy);
+}
+
 // A field on the sky: its centre and its size (x, y; arcsec)
 export interface SkyField {
   centre: [number, number];

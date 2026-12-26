@@ -3,12 +3,13 @@
 // the user's map (sequential), or diverging about zero (e.g. velocities
 // centred on their median), over their robust range (see robustRange),
 // its first row at the bottom, as the sky is shown; where it has no value,
-// the colour of the page. Its pixels stay square and sharp.
+// the colour of the page. In a square, it keeps its shape on the sky (its
+// pixels of a ratio of their height to their width), its pixels sharp.
 import { useEffect, useRef } from 'react';
 import { rampColour, rampStops, useColourMap } from './colours';
 import { robustRange } from './MapPanel';
 
-export function Thumbnail({ values, width, height, diverging = false, size = 44, label }: { values: Float32Array | null; width: number; height: number; diverging?: boolean; size?: number; label: string }) {
+export function Thumbnail({ values, width, height, diverging = false, ratio = 1, size = 44, label }: { values: Float32Array | null; width: number; height: number; diverging?: boolean; ratio?: number; size?: number; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // (drawn again as the user's map changes)
   const map = useColourMap();
@@ -34,5 +35,10 @@ export function Thumbnail({ values, width, height, diverging = false, size = 44,
     }
     context.putImageData(image, 0, 0);
   }, [values, width, height, diverging, map]);
-  return <canvas ref={canvas} className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }} />;
+  const scale = size / Math.max(width, height * ratio, 1);
+  return (
+    <span className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }}>
+      <canvas ref={canvas} style={{ width: width * scale, height: height * ratio * scale }} />
+    </span>
+  );
 }

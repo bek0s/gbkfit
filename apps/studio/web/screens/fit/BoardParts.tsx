@@ -9,6 +9,7 @@ import { rampGradient, useScheme } from '../../components/colours';
 import { significant } from '../../components/format';
 import { robustRange } from '../../components/MapPanel';
 import { MapView } from '../../components/MapView';
+import { pixelRatio, type SkyFrame } from '../../components/sky';
 
 // The residuals over the noise: the colours span this many σ about 0
 export const RESIDUAL_SIGMAS = 5;
@@ -18,6 +19,14 @@ export const RESIDUAL_SIGMAS = 5;
 export type Size = 's' | 'm' | 'l';
 
 export const CELL: Record<Size, number> = { s: 92, m: 120, l: 160 };
+
+// The width and the height (px) of a map of nx by ny pixels of a frame,
+// in its shape on the sky: as large as a square of a side, but no wider
+export function mapSize(side: number, [nx, ny]: number[], frame: SkyFrame | null): [number, number] {
+  const shape = (ny * pixelRatio(frame)) / nx;
+  const width = side / Math.sqrt(Math.max(1, shape));
+  return [Math.round(width), Math.round(width * shape)];
+}
 
 // An array of an observation observed (see the server's ObservedArrayInfo)
 export type ObservedArray = SetupObserved['arrays'][number];

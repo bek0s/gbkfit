@@ -552,6 +552,13 @@ def test_a_dataset_is_drawn_small(client, root):
     small = client.post('/api/v1/datasets/picture', json=dict(
         project='study', dataset='map', size=4)).json()
     assert (small['width'], small['height']) == (3, 3)
+    assert small['pixel_ratio'] == pytest.approx(1)
+    # Of pixels of 2 x 1 arcsec, which it says to keep their shape
+    wide = client.post('/api/v1/datasets/picture', json=dict(
+        project='study', dataset=dict(
+            type='pixel_brightness', data='data/map.fits', step=[2, 1])
+    )).json()
+    assert wide['pixel_ratio'] == pytest.approx(0.5)
     assert client.post('/api/v1/datasets/picture', json=dict(
         project='study', dataset='nothing')).status_code == 400
 

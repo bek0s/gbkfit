@@ -1834,8 +1834,9 @@ export interface components {
          * DatasetPictureInfo
          * @description A dataset drawn small (see DatasetPicture): the name of its map
          *     drawn, what it is ('light' or 'velocity', centred on its median),
-         *     its width and height (pixels), and its values row by row (numpy
-         *     order; null where it has none).
+         *     its width and height (pixels), the height of its pixels over their
+         *     width on the sky, and its values row by row (numpy order; null where
+         *     it has none).
          */
         DatasetPictureInfo: {
             /** Key */
@@ -1849,6 +1850,8 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+            /** Pixel Ratio */
+            pixel_ratio: number;
             /** Values */
             values: (number | null)[];
         };

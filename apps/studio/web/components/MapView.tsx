@@ -34,7 +34,8 @@ export function rescale(box: Region, [fx, fy]: [number, number], [tx, ty]: [numb
   return [...along(x0, x1, fx, tx), ...along(y0, y1, fy, ty)];
 }
 
-// The view of a map of nx by ny pixels: a square window of its pixels (as
+// The view of a map of nx by ny pixels, of a ratio of their height to
+// their width on the sky: a window of its pixels, square on the sky (as
 // wide as its larger side, about its middle, when it is shown whole), so
 // that every map, whatever its shape, is shown in the same square, which
 // keeps its size as it zooms; a map narrower than it is in its middle,
@@ -43,35 +44,38 @@ export function rescale(box: Region, [fx, fy]: [number, number], [tx, ty]: [numb
 // middle), and how a drag pans it (its middle kept on the map). It is kept
 // as fractions of the map, so that it stays as the map is made again at
 // another size (e.g. a render).
-export function useZoom(nx: number, ny: number, least = 8) {
+export function useZoom(nx: number, ny: number, ratio = 1, least = 8) {
   // (its middle, as fractions of the width and the height of the map, and
   // its side, of the larger side of the map; null: the map whole)
   const [view, setView] = useState<{ cx: number; cy: number; side: number } | null>(null);
-  const big = Math.max(nx, ny);
+  // (the width and the height of a pixel, in units of the shorter: lengths
+  // on the sky are in it)
+  const [w, h] = ratio > 1 ? [1, ratio] : [1 / ratio, 1];
+  const big = Math.max(nx * w, ny * h);
   const windowOf = ({ cx, cy, side }: { cx: number; cy: number; side: number }): Region => {
-    const n = Math.max(1, Math.round(side * big));
-    const x0 = Math.round(cx * nx - n / 2);
-    const y0 = Math.round(cy * ny - n / 2);
-    return [x0, x0 + n - 1, y0, y0 + n - 1];
+    const [across, up] = [w, h].map((size) => Math.max(1, Math.round((side * big) / size)));
+    const x0 = Math.round(cx * nx - across / 2);
+    const y0 = Math.round(cy * ny - up / 2);
+    return [x0, x0 + across - 1, y0, y0 + up - 1];
   };
   const shown = windowOf(view ?? { cx: 0.5, cy: 0.5, side: 1 });
-  const [x0, , y0] = shown;
-  const across = shown[1] - shown[0] + 1;
-  // (a view n pixels across about a point of the map, in pixels; none if
-  // it is as wide as the map, or wider)
-  const viewOf = (n: number, mx: number, my: number) => {
-    const side = Math.max(n, Math.min(least, big));
+  // (a view as wide as a length about a point of the map, in pixels; none
+  // if it is as wide as the map, or wider)
+  const viewOf = (length: number, mx: number, my: number) => {
+    const side = Math.max(length, Math.min(least, big));
     if (side >= big) return null;
     return { cx: Math.min(1, Math.max(0, mx / nx)), cy: Math.min(1, Math.max(0, my / ny)), side: side / big };
   };
   const zoomAt = (x: number, y: number, factor: number) => {
     // (the pixel under the pointer kept where it is on the screen)
-    const n = Math.round(across / factor);
-    const scale = n / across;
+    const length = (view?.side ?? 1) * big;
+    const next = Math.round(length / factor);
+    const scale = next / length;
     const [px, py] = [x + 0.5, y + 0.5];
-    setView(viewOf(n, px + (x0 + across / 2 - px) * scale, py + (y0 + across / 2 - py) * scale));
+    const [mx, my] = [(shown[0] + shown[1] + 1) / 2, (shown[2] + shown[3] + 1) / 2];
+    setView(viewOf(next, px + (mx - px) * scale, py + (my - py) * scale));
   };
-  const zoomTo = ([bx0, bx1, by0, by1]: Region) => setView(viewOf(Math.max(bx1 - bx0 + 1, by1 - by0 + 1), (bx0 + bx1 + 1) / 2, (by0 + by1 + 1) / 2));
+  const zoomTo = ([bx0, bx1, by0, by1]: Region) => setView(viewOf(Math.max((bx1 - bx0 + 1) * w, (by1 - by0 + 1) * h), (bx0 + bx1 + 1) / 2, (by0 + by1 + 1) / 2));
   const panBy = (dx: number, dy: number) => {
     if (view === null) return;
     setView({ ...view, cx: Math.min(1, Math.max(0, view.cx + dx / nx)), cy: Math.min(1, Math.max(0, view.cy + dy / ny)) });

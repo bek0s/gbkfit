@@ -14,7 +14,7 @@ import { contourPath } from '../../components/contour';
 import { mapUnit, SNR } from '../../components/CubeViewer';
 import { significant, ticks } from '../../components/format';
 import { robustRange } from '../../components/MapPanel';
-import { frameOf, type SkyFrame } from '../../components/sky';
+import { directionOf, frameOf, skyAlong, type SkyFrame } from '../../components/sky';
 import { IconButton } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { StepSlider } from '../../components/ui/sliders';
@@ -22,6 +22,7 @@ import {
   CELL,
   Cell,
   CutEnds,
+  mapSize,
   modelColour,
   ReadValue,
   Readout,
@@ -51,8 +52,8 @@ const PEAK_LEVELS = [1 / 16, 1 / 8, 1 / 4, 1 / 2];
 const SIDE_CHANNELS = 6;
 const CONTOUR_CHANNELS = 12;
 
-// The width of the labels of the rows (px), and of the maps beside the
-// plots (where the cuts go, where the spectra are pinned)
+// The width of the labels of the rows (px), and the size of the maps
+// beside the plots (where the cuts go, where the spectra are pinned)
 const LABELS = 136;
 const LOCATOR = 200;
 
@@ -93,26 +94,28 @@ function centrePixel(frame: SkyFrame | null, centre: number[] | null | undefined
   return [frame.rpix[0] + centre[0] / frame.step[0], frame.rpix[1] + centre[1] / frame.step[1]];
 }
 
-// The direction of a position angle on the pixels: from +y towards -x
-function direction(pa: number): [number, number] {
-  return [-Math.sin((pa * Math.PI) / 180), Math.cos((pa * Math.PI) / 180)];
-}
-
 // An angle, as a readout says it (degrees, to a tenth)
 function angleText(angle: number): string {
   return `${Math.round(angle * 10) / 10 + 0}°`;
 }
 
-// The position angle of the direction from a pixel to another (degrees)
+// The columns of a grid of maps of a width (px): each as wide as its maps,
+// or its head
+function columnsOf(count: number, width: number): string {
+  return `repeat(${count}, minmax(${width}px, max-content))`;
+}
+
+// The angle on the pixels of the direction from a pixel to another
+// (degrees, from +y towards -x)
 function angleOf([[x0, y0], [x1, y1]]: Line): number {
   return (Math.atan2(-(x1 - x0), y1 - y0) * 180) / Math.PI;
 }
 
-// The cut across a map of a shape (nx, ny) through a pixel at a position
-// angle (through the middle of the map, if the pixel is off it), its ends
-// a fraction of the map from it (each on the map), or without an angle,
-// across the middle of the map
-function cutThrough([nx, ny]: number[], pixel: [number, number] | null, pa: number | null, fraction: number): Line {
+// The cut across a map of a shape (nx, ny) and a frame through a pixel at
+// a position angle (through the middle of the map, if the pixel is off
+// it), its ends a fraction of the map from it (each on the map), or
+// without an angle, across the middle of the map
+function cutThrough([nx, ny]: number[], frame: SkyFrame | null, pixel: [number, number] | null, pa: number | null, fraction: number): Line {
   const middle: [number, number] = [(nx - 1) / 2, (ny - 1) / 2];
   const centre = pixel && pixel[0] >= 0 && pixel[1] >= 0 && pixel[0] <= nx - 1 && pixel[1] <= ny - 1 ? pixel : middle;
   if (pa === null) {
@@ -122,8 +125,8 @@ function cutThrough([nx, ny]: number[], pixel: [number, number] | null, pa: numb
       [Math.round(nx * (0.5 + fraction) - 1), y],
     ];
   }
-  const [dx, dy] = direction(pa);
-  const half = Math.min(nx, ny) * fraction;
+  const [dx, dy] = directionOf(pa, frame);
+  const half = (Math.min(nx * skyAlong([1, 0], frame), ny * skyAlong([0, 1], frame)) * fraction) / skyAlong([dx, dy], frame);
   const clamp = (value: number, n: number) => Math.min(n - 1, Math.max(0, Math.round(value)));
   return [
     [clamp(centre[0] - half * dx, nx), clamp(centre[1] - half * dy, ny)],
@@ -300,7 +303,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   const range = (first.data ? data : model[0]).find((plane) => plane)?.range ?? ([0, 1] as [number, number]);
   const unit = first.model.unit;
   const velocityOf = (c: number) => (velocities ? `${short(velocities[c])} km/s` : `channel ${c}`);
-  const width = layout === 'side' ? CELL[size] : Math.round(CELL[size] * 1.3);
+  const [width, height] = mapSize(CELL[size] * (layout === 'side' ? 1 : 1.3), [nx, ny], frame);
   const rows = rowsOf(models, residuals, (m) => residualOf(cubes[m], mode) !== undefined);
   const shape: [number, number] = [ny, nx];
   const planeOf = (row: Row, k: number) => (row.kind === 'data' ? data[k] : row.kind === 'model' ? model[row.model][k] : residual[row.model][k])?.plane.values;
@@ -368,7 +371,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
         <div className="fx-bd-body">
           <ContourKey models={models} errors={first.error !== undefined} />
           <div className="fx-bd-scroll">
-            <div className="fx-bd-flow" style={{ gridTemplateColumns: `repeat(${SIDE_CHANNELS}, ${width}px)` }}>
+            <div className="fx-bd-flow" style={{ gridTemplateColumns: columnsOf(SIDE_CHANNELS, width) }}>
               {channels.map((c, i) => (
                 <div key={i}>
                   <span className="fx-bd-head-cell">{velocityOf(c)}</span>
@@ -381,7 +384,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
                     own={ownColours(own, 'data')}
                     grey
                     width={width}
-                    height={width}
+                    height={height}
                     lines={models.map((m, n) =>
                       modelContours(model[n][i]?.plane.values, error[i]?.plane.values, shape, peaks[n]).map((d, l) => <path key={`${n}-${l}`} className="fx-bd-contour" style={modelColour(m.colour)} d={d} />),
                     )}
@@ -411,7 +414,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
       <Readout hint={mapHint(models)}>{readout}</Readout>
       <div className="fx-bd-body">
         <div className="fx-bd-scroll">
-          <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px repeat(${channels.length}, ${width}px)` }}>
+          <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px ${columnsOf(channels.length, width)}` }}>
             <span />
             {channels.map((c, i) => (
               <span key={i} className="fx-bd-head-cell">
@@ -432,7 +435,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
                     own={ownColours(own, row.kind)}
                     diverging={row.kind === 'residual'}
                     width={width}
-                    height={width}
+                    height={height}
                     cursor={cursor}
                     linked={linked}
                     onCursor={setCursor}
@@ -475,14 +478,16 @@ function nearest(velocities: number[] | null, velocity: number | null): number |
 // ---------------------------------------------------------------------------
 // PV
 
-// A cut through a cube: its key and title, the slit (through a pixel at a
-// position angle), how far along it it reaches either way (pixels; none:
-// to the edges of the cube), and whether the rotation of the models goes
-// over it (along the major axis)
+// A cut through a cube: its key and title, the slit (through a pixel, at
+// an angle on the pixels, see angleOf), the size of a step of a pixel
+// along it on the sky (arcsec; none: not known), how far along it it
+// reaches either way (pixels; none: to the edges of the cube), and
+// whether the rotation of the models goes over it (along the major axis)
 interface Cut {
   key: string;
   title: string;
   pa: number;
+  step: number | null;
   centre: [number, number];
   half: number | null;
   rotation: boolean;
@@ -562,19 +567,21 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
   const axes = centre !== null && pa !== null && !offField;
   const drawnOnly = !axes;
   const how = drawnOnly ? 'drawn' : marks.cut;
-  const drawn = marks.drawn ?? cutThrough(first.model.shape, centre, pa, 1 / 3);
+  const drawn = marks.drawn ?? cutThrough(first.model.shape, frame, centre, pa, 1 / 3);
+  const alongLine = (line: Line) => ({ pa: angleOf(line), step: frame && skyAlong(directionOf(angleOf(line), null), frame) });
+  const alongAxis = (angle: number) => alongLine([[0, 0], directionOf(angle, frame)]);
   const [layout, setLayout] = useState<'side' | 'contours'>('side');
   const cuts: Cut[] =
     how === 'axes'
       ? [
-          { key: 'major', title: 'Major axis', pa: pa!, centre: centre!, half: null, rotation: true },
-          { key: 'minor', title: 'Minor axis', pa: pa! + 90, centre: centre!, half: null, rotation: false },
+          { key: 'major', title: 'Major axis', ...alongAxis(pa!), centre: centre!, half: null, rotation: true },
+          { key: 'minor', title: 'Minor axis', ...alongAxis(pa! + 90), centre: centre!, half: null, rotation: false },
         ]
       : [
           {
             key: 'drawn',
             title: 'Drawn cut',
-            pa: angleOf(drawn),
+            ...alongLine(drawn),
             centre: [(drawn[0][0] + drawn[1][0]) / 2, (drawn[0][1] + drawn[1][1]) / 2],
             half: Math.hypot(drawn[1][0] - drawn[0][0], drawn[1][1] - drawn[0][1]) / 2,
             rotation: false,
@@ -618,8 +625,7 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
   const width = Math.round(CELL[size] * 1.8);
   const height = Math.round(width * 0.78);
   const rows = rowsOf(models, residuals, (m) => residualOf(cubes[m], mode) !== undefined);
-  const step = frame?.step[0] ?? null;
-  const placeOf = (pv: PVDiagram, x: number, y: number) =>
+  const placeOf = ({ step }: Cut, pv: PVDiagram, x: number, y: number) =>
     `${step ? `${short(pv.positions[x] * step)}″` : `${short(pv.positions[x])} px`} along · ${pv.unit ? `${short(pv.spectral[y])} ${pv.unit}` : `channel ${y}`}`;
   const diagramOf = (row: Row, cut: CutArrays) => (row.kind === 'data' ? cut.data : row.kind === 'model' ? cut.models[row.model]?.model : cut.models[row.model]?.residual);
   const hovered = cursor ? cuts.findIndex((cut) => cursor.group === cut.key) : -1;
@@ -628,7 +634,7 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
     cursor && shown && (shown.data ?? shown.models[0]?.model) ? (
       <>
         <span>
-          {cuts[hovered].title}: {placeOf((shown.data ?? shown.models[0].model)!, cursor.x, cursor.y)}
+          {cuts[hovered].title}: {placeOf(cuts[hovered], (shown.data ?? shown.models[0].model)!, cursor.x, cursor.y)}
         </span>
         {readValues({
           data: first.data ? pvAt(shown.data, cursor) : undefined,
@@ -642,8 +648,8 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
   // (the rotation of each model, projected, as dots over a cut along the
   // major axis, in its colour)
   const rotationOver = (cut: Cut, pv: PVDiagram | undefined) =>
-    cut.rotation && pv && step
-      ? models.map((m) => (m.observed.rotation ? <RotationDots key={m.key} pv={pv} rotation={m.observed.rotation} step={step} colour={m.colour} /> : null))
+    cut.rotation && pv && cut.step
+      ? models.map((m) => (m.observed.rotation ? <RotationDots key={m.key} pv={pv} rotation={m.observed.rotation} step={cut.step!} colour={m.colour} /> : null))
       : null;
   const locator = (
     <Locator
@@ -651,8 +657,8 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
       lines={
         how === 'axes' ? (
           <>
-            <AxisLine shape={first.model.shape} centre={centre!} pa={pa!} dashed={false} />
-            <AxisLine shape={first.model.shape} centre={centre!} pa={pa! + 90} dashed />
+            <AxisLine shape={first.model.shape} frame={frame} centre={centre!} pa={pa!} dashed={false} />
+            <AxisLine shape={first.model.shape} frame={frame} centre={centre!} pa={pa! + 90} dashed />
           </>
         ) : undefined
       }
@@ -821,9 +827,9 @@ function RotationDots({ pv, rotation, step, colour }: { pv: PVDiagram; rotation:
 }
 
 // An axis through a pixel of a map at a position angle, across the map
-function AxisLine({ shape: [nx, ny], centre, pa, dashed }: { shape: number[]; centre: [number, number]; pa: number; dashed: boolean }) {
+function AxisLine({ shape: [nx, ny], frame, centre, pa, dashed }: { shape: number[]; frame: SkyFrame | null; centre: [number, number]; pa: number; dashed: boolean }) {
   const reach = Math.hypot(nx, ny);
-  const [dx, dy] = direction(pa);
+  const [dx, dy] = directionOf(pa, frame);
   const [x0, y0, x1, y1] = [centre[0] - reach * dx, centre[1] - reach * dy, centre[0] + reach * dx, centre[1] + reach * dy];
   return <line className="fx-bd-axis" data-dashed={dashed || undefined} x1={x0 + 0.5} y1={ny - y0 - 0.5} x2={x1 + 0.5} y2={ny - y1 - 0.5} />;
 }
@@ -853,25 +859,24 @@ function Locator({
   const flux = moments.data?.find((array) => array.info.name === 'flux');
   const [nx, ny] = source.shape;
   const range = flux ? robustRange(flux.values, 'sequential') : ([0, 1] as [number, number]);
-  const height = Math.round((LOCATOR * ny) / nx);
+  const [width, height] = mapSize(LOCATOR, [nx, ny], frameOf(source.step, source.rpix));
   // (a click near a pin takes it off; else it pins the pixel, the first
   // pin giving way past the most)
   const pick = (x: number, y: number) => {
     if (!pins) return;
-    const reach = (PIN_REACH * nx) / LOCATOR;
-    const near = pins.pixels.findIndex(([px, py]) => Math.hypot(px - x, py - y) <= reach);
+    const near = pins.pixels.findIndex(([px, py]) => Math.hypot(((px - x) * width) / nx, ((py - y) * height) / ny) <= PIN_REACH);
     if (near >= 0) pins.onChange(pins.pixels.filter((_, i) => i !== near));
     else pins.onChange([...pins.pixels, [x, y] as Pixel].slice(-MOST_PINS));
   };
   return (
-    <div className="fx-bd-locator" style={{ width: LOCATOR }}>
+    <div className="fx-bd-locator" style={{ width }}>
       <Cell
         id="locator"
         group="locator"
         values={flux?.values}
         shape={[ny, nx]}
         range={range}
-        width={LOCATOR}
+        width={width}
         height={height}
         lines={
           <>
@@ -1281,7 +1286,7 @@ export function MapsView(props: ViewProps) {
   const frame = frameOf(maps[0]?.model.step, maps[0]?.model.rpix);
   // (the cut across the maps: as dragged, or at first along the major axis
   // of the first model, through its centre)
-  const across = marks.across ?? cutThrough(shape, centrePixel(frame, first.observed.placement?.centre), first.observed.placement?.posa ?? null, 0.45);
+  const across = marks.across ?? cutThrough(shape, frame, centrePixel(frame, first.observed.placement?.centre), first.observed.placement?.posa ?? null, 0.45);
   const setAcross = (line: Line) => onMarks((m) => ({ ...m, across: line }));
   return (
     <MapGrid
@@ -1316,7 +1321,8 @@ function CutCard({ columns, models, shape: [nx, ny], frame, line, residuals }: {
   const [hover, setHover] = useState<number | null>(null);
   const column = columns.find((c) => c.key === chosen) ?? columns.find((c) => c.median) ?? columns[0];
   const points = alongCut([nx, ny], line);
-  const offsets = points.map(({ t }) => t * (frame?.step[0] ?? 1));
+  const step = skyAlong(directionOf(angleOf(line), null), frame);
+  const offsets = points.map(({ t }) => t * step);
   const along = (values: Float32Array | undefined) => points.map(({ x, y }) => (values && Number.isFinite(values[y * nx + x]) ? values[y * nx + x] : null));
   const data = along(column.data);
   const error = column.error ? along(column.error) : null;
@@ -1395,7 +1401,7 @@ function MapGrid({
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [nx, ny] = cube.model.shape;
   const frame = frameOf(cube.model.step, cube.model.rpix);
-  const width = Math.round(CELL[size] * 1.45);
+  const [width, height] = mapSize(CELL[size] * 1.45, [nx, ny], frame);
   // (the residuals as shown: over the noise, if the maps have them)
   const shown: ResidualMode = mode === 'sigma' && columns.some((column) => column.models.some((maps) => maps.residual)) ? 'sigma' : 'difference';
   const residualMap = (maps: ModelMaps | undefined) => (shown === 'sigma' ? maps?.residual : maps?.difference);
@@ -1439,7 +1445,7 @@ function MapGrid({
         ) : (
           <>
             <div className="fx-bd-scroll">
-              <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px repeat(${columns.length}, ${width}px)` }}>
+              <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px ${columnsOf(columns.length, width)}` }}>
                 <span />
                 {columns.map((column) => (
                   <span key={column.key} className="fx-bd-head-cell">
@@ -1472,7 +1478,7 @@ function MapGrid({
                         own={ownColours(own, row.kind, column.median)}
                         diverging={row.kind === 'residual' || column.median}
                         width={width}
-                        height={width}
+                        height={height}
                         cursor={cursor}
                         linked={linked}
                         onCursor={setCursor}

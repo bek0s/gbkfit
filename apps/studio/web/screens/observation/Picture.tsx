@@ -435,7 +435,7 @@ function useObservedMaps(observed: Observed | undefined, quantity: Quantity): { 
     }
     if (!values) return { map: undefined, cube, pending };
     const unit = quantity === 'intensity' ? (cube ? `${cube.unit} km/s`.trim() : (item?.unit ?? '')) : 'km/s';
-    return { map: { values: quantity === 'intensity' ? values : faintOut(values, intensity), nx, ny, step: source.step[0], centre: [(nx - 1) / 2, (ny - 1) / 2], diverging: quantity === 'velocity', zero: quantity === 'intensity', unit }, cube, pending };
+    return { map: { values: quantity === 'intensity' ? values : faintOut(values, intensity), nx, ny, step: [source.step[0], source.step[1]], centre: [(nx - 1) / 2, (ny - 1) / 2], diverging: quantity === 'velocity', zero: quantity === 'intensity', unit }, cube, pending };
   }, [cube, item, light, moments.data, itemValues, lightValues, quantity, pending]);
 }
 
@@ -457,7 +457,7 @@ function galaxyMapOf(render: ReturnType<typeof useGalaxyRender>['data'], quantit
   if (!values) return undefined;
   const n = render.size;
   const shown = quantity === 'intensity' ? values : faintOut(values, render.maps.light);
-  return { values: shown, nx: n, ny: n, step: render.step, centre: [(n - 1) / 2, (n - 1) / 2], diverging: quantity === 'velocity', zero: quantity === 'intensity', unit: quantity === 'intensity' ? '' : 'km/s' };
+  return { values: shown, nx: n, ny: n, step: [render.step, render.step], centre: [(n - 1) / 2, (n - 1) / 2], diverging: quantity === 'velocity', zero: quantity === 'intensity', unit: quantity === 'intensity' ? '' : 'km/s' };
 }
 
 // Whether the galaxy is in the field and the channels, a check

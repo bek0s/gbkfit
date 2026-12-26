@@ -2049,7 +2049,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-bd-bars-break { flex-basis: 100%; height: 0; }
 
 /* a map drawn small (see components/Thumbnail) */
-.thumbnail { display: block; flex: none; border-radius: 5px; background: var(--bg); image-rendering: pixelated; object-fit: contain; }
+.thumbnail { display: grid; place-items: center; flex: none; overflow: hidden; border-radius: 5px; background: var(--bg); }
+.thumbnail canvas { image-rendering: pixelated; }
 
 /* the screen of a comparison (see screens/compare/CompareScreen): its
    sheet, the dataset and the results (each in its colour, as its rows on
