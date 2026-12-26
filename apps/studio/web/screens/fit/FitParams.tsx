@@ -151,7 +151,6 @@ export function FitParams({
       const next = withOwnProperty(s, key, undefined);
       return exists ? next : withItems(next, 'galaxies', itemsOf(next, 'galaxies'), new Set([...valued, piece]));
     });
-    void client.invalidateQueries({ queryKey: keys.view('setup') });
   };
   // (a property as a slider is dragged: written in the values of a galaxy
   // once it is let go)

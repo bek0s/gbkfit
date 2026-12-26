@@ -1,6 +1,6 @@
 // What the page reads from the server and changes on it, with the keys of
 // its cache (which the events of the server refresh, see events.ts).
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import { api, checked, data } from './client';
 import { decodeFrame } from './frames';
@@ -502,6 +502,19 @@ export function useImportData(project: string) {
   });
 }
 
+// The setups described and evaluated anew, as a piece that they may name
+// is written, made or deleted (by its path): their keys have their options
+// alone, not those of their pieces. Those on the screen are asked again,
+// the others forgotten, so that none shows the old values first. (A setup
+// that is written itself has another key.)
+function renewSetups(client: QueryClient, path: string) {
+  for (const view of ['setup', 'setup-observed']) {
+    const others = { queryKey: keys.view(view), predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[2] !== path };
+    client.removeQueries({ ...others, type: 'inactive' });
+    void client.invalidateQueries(others);
+  }
+}
+
 // Make a block of a project: with its content (its options), or from the
 // template of its folder
 export function useCreateBlock(project: string) {
@@ -512,6 +525,7 @@ export function useCreateBlock(project: string) {
     onSuccess: (path, { content }) => {
       // (as made, until read: e.g. as its screen shows it)
       if (content) client.setQueryData(keys.piece(path), content);
+      renewSetups(client, path);
       return client.invalidateQueries({ queryKey: keys.project(project) });
     },
   });
@@ -625,6 +639,7 @@ export function useDeleteBlock(project: string) {
     onSuccess: (_, path) => {
       client.invalidateQueries({ queryKey: keys.project(project) });
       client.removeQueries({ queryKey: keys.piece(path) });
+      renewSetups(client, path);
       // (but of the piece, which names nothing now)
       client.invalidateQueries({ queryKey: ['references'], predicate: (query) => query.queryKey[1] !== path });
     },
@@ -763,6 +778,7 @@ export function useUpdateBlock() {
       // in between)
       client.setQueryData(keys.piece(path), content);
       client.invalidateQueries({ queryKey: keys.piece(path) });
+      renewSetups(client, path);
       // (its type and time, as its project says them)
       client.invalidateQueries({ queryKey: ['project'] });
     },
