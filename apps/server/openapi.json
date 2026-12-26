@@ -2349,7 +2349,7 @@
     "/api/v1/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
-        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a\nframe of its maps (ny, nx; named 'light', 'velocity', 'vx', 'vy',\n'dispersion' and '{component}/{map}'; NaN where there is no light),\nwhose header has the size of the pixels (step, arcsec), the pixels\nacross (size), its curves (by name, with 'radius'; null where not\ndefined) and the problems of those that could not be drawn. The\nrender is cancelled if the client goes away (see RenderPool).",
+        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its curves (by name, with\n'radius'; null where not defined) and the problems of those that\ncould not be drawn. The render is cancelled if the client goes away\n(see RenderPool).",
         "operationId": "view_galaxy_api_v1_views_galaxy_post",
         "requestBody": {
           "content": {
@@ -2419,7 +2419,7 @@
     "/api/v1/views/galaxy-extra": {
       "post": {
         "summary": "View Galaxy Extra",
-        "description": "Render an extra output of the evaluation of a galaxy\n(see Renders.extra): a frame of one array, its values, whose header\nhas its name, ids, title, description and unit, and the size of its\npixels across (step) and along its depth (depth_step; null without\none). The render is cancelled if the client goes away\n(see RenderPool).",
+        "description": "Render an extra output of the evaluation of a galaxy (see\nRenders.extra): a frame of one array, its values, whose header has\nits name, ids, title, description and unit, the size of its pixels\nacross (step) and along its depth (depth_step; null without one),\nand the centre of its maps (x, y; arcsec). The render is cancelled\nif the client goes away (see RenderPool).",
         "operationId": "view_galaxy_extra_api_v1_views_galaxy_extra_post",
         "requestBody": {
           "content": {
@@ -5001,7 +5001,7 @@
           "galaxy"
         ],
         "title": "GalaxyRenderRequest",
-        "description": "A galaxy to render (see Renders.galaxy): the project of its piece,\nits options (its files relative to the project), the values of its\nparameters (numbers, or lists of them for vectors; the defaults for\nthose not given), how it is seen ('sky', 'face-on' or 'edge-on'),\nthe pixels across, and the width and the centre of its field\n(arcsec; x and y as the model measures them), if given (by default,\nabout the origin, as wide as the galaxy); and what it is, for the\npages that show the renders that run long (e.g. the name of its\npiece)."
+        "description": "A galaxy to render (see Renders.galaxy): the project of its piece,\nits options (its files relative to the project), the values of its\nparameters (numbers, or lists of them for vectors; the defaults for\nthose not given), how it is seen ('sky', 'face-on' or 'edge-on'),\nthe pixels across, and the width and the centre of its field\n(arcsec; x and y as the model measures them), if given (by default,\nabout the galaxy, and as wide as it); and what it is, for the\npages that show the renders that run long (e.g. the name of its\npiece)."
       },
       "GalaxyRequest": {
         "properties": {

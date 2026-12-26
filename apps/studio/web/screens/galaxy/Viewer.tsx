@@ -2,8 +2,7 @@
 // light, velocity or dispersion, of all its components or of one, as
 // seen, face-on (its motions in its plane as arrows) or edge-on. The map
 // is in a map panel (see MapPanel: as every map of the Studio), rendered at
-// about its size on the screen; its place on the sky is in arcsec from its
-// centre. Light can be shown on a linear, square-root or logarithmic
+// about its size on the screen, about the galaxy. Light can be shown on a linear, square-root or logarithmic
 // scale.
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo, useRef, useState } from 'react';
@@ -11,6 +10,7 @@ import { useGalaxyRender, type GalaxyRender } from '../../api/queries';
 import { MapPanel } from '../../components/MapPanel';
 import type { Region } from '../../components/MapView';
 import type { Options } from '../../components/schema';
+import { frameAbout } from '../../components/sky';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type Quantity = 'light' | 'velocity' | 'dispersion';
@@ -94,9 +94,7 @@ export function RenderMap({ project, galaxy, properties, orientation, quantity, 
   const what: Shown = arrows ? 'speed' : quantity;
   const map = useMemo(() => (shown ? mapOf(shown, what, isolated, scale) : null), [shown, what, isolated, scale]);
   const unit = quantity === 'light' ? '' : 'km/s';
-  // (its pixels on the sky: arcsec from its centre, where the model
-  // measures positions from)
-  const frame = useMemo(() => (shown ? { step: [shown.step, shown.step] as [number, number], rpix: [(n - 1) / 2, (n - 1) / 2] as [number, number] } : null), [shown, n]);
+  const frame = useMemo(() => (shown ? frameAbout(shown.centre, shown.step, [n, n]) : null), [shown, n]);
   return (
     <div className="gx-render" ref={box}>
       <MapPanel

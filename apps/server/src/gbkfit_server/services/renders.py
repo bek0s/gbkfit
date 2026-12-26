@@ -134,14 +134,15 @@ class _NoLight(Invalid):
 class GalaxyRender:
     """
     A galaxy rendered: the size of its pixels (arcsec) and their number
-    across, its maps by name (ny, nx; 'light', 'velocity', 'vx', 'vy'
-    and 'dispersion' of all its components, and '{component}/{map}' of
-    each that has the map, by its name, or its position if it has none,
-    e.g. 'component0/light'; NaN where there is no light; none, of a
-    galaxy that emits no light), and its curves by name ('radius',
-    arcsec, and the functions of radii of the galaxy at them, e.g.
-    'rotation_gas' and 'vcirc_halo'; see GalaxyFunctions; and of each
-    disk its speeds along each direction it has traits along,
+    across, the centre of its maps on the sky (x, y; arcsec, as the
+    model measures positions), its maps by name (ny, nx; 'light',
+    'velocity', 'vx', 'vy' and 'dispersion' of all its components, and
+    '{component}/{map}' of each that has the map, by its name, or its
+    position if it has none, e.g. 'component0/light'; NaN where there is
+    no light; none, of a galaxy that emits no light), and its curves by
+    name ('radius', arcsec, and the functions of radii of the galaxy at
+    them, e.g. 'rotation_gas' and 'vcirc_halo'; see GalaxyFunctions; and
+    of each disk its speeds along each direction it has traits along,
     'speed_gas:rad', and its dispersion along each direction if it is
     not isotropic, 'dispersion_gas:tan'), with the problems of the
     curves that could not be drawn; and the extra outputs of the
@@ -150,6 +151,7 @@ class GalaxyRender:
     """
     step: float
     size: int
+    centre: tuple[float, float]
     maps: dict[str, np.ndarray]
     curves: dict[str, list[float]]
     problems: list[str]
@@ -177,9 +179,9 @@ class GalaxyExtra:
     An extra output of the evaluation of a galaxy (see Renders.extra):
     its name, ids, title, description and unit (as the library gives
     them; '' if none), its values (an array: e.g. a map, ny by nx, or a
-    cube with a depth axis, nz by ny by nx), and the size of its pixels
+    cube with a depth axis, nz by ny by nx), the size of its pixels
     across (step; arcsec) and along its depth (depth_step; None without
-    a depth axis).
+    a depth axis), and the centre of its maps on the sky (x, y; arcsec).
     """
     name: str
     ids: dict[str, str]
@@ -189,6 +191,23 @@ class GalaxyExtra:
     values: np.ndarray
     step: float
     depth_step: float | None
+    centre: tuple[float, float]
+
+
+@dataclasses.dataclass
+class _Evaluated:
+    """
+    A galaxy evaluated through its ideal observations
+    (see Renders._evaluate): the galaxy, the values of its parameters,
+    the extra outputs of the evaluation, its largest radius, the size of
+    its pixels and the centre of its field on the sky (x, y; arcsec).
+    """
+    galaxy: Galaxy
+    values: dict[str, Any]
+    extras: Extras
+    radius: float
+    step: float
+    centre: tuple[float, float]
 
 
 @dataclasses.dataclass
@@ -347,7 +366,7 @@ class Renders:
         progress the stage it reaches, if given (e.g. 'evaluating');
         over a field of the given width and centre (arcsec, x and y as
         the model measures them), if given (by default, about the
-        origin, as wide as the galaxy). A galaxy that emits no light
+        galaxy, and as wide as it). A galaxy that emits no light
         (e.g. of mass alone) has its curves but no maps (see _unlit).
 
         Raises
@@ -358,20 +377,21 @@ class Renders:
         """
         tell = progress or _quiet
         try:
-            galaxy, values, extras, radius, step = self._evaluate(
+            seen = self._evaluate(
                 project, options, properties, view, size, tell, field,
                 centre)
         except _NoLight:
             return self._unlit(project, options, properties, view, size, tell)
-        maps = _maps(galaxy, extras)
+        maps = _maps(seen.galaxy, seen.extras)
         tell('drawing the curves')
-        curves, problems = _curves(galaxy, values, radius)
+        curves, problems = _curves(seen.galaxy, seen.values, seen.radius)
         listed = [
             dict(name=x.name, ids=x.ids, title=x.title,
                  description=x.description, unit=_extra_unit(x.value),
                  ndim=int(np.ndim(_extra_values(x.value))))
-            for x in extras if _extra_values(x.value) is not None]
-        return GalaxyRender(step, size, maps, curves, problems, listed)
+            for x in seen.extras if _extra_values(x.value) is not None]
+        return GalaxyRender(
+            seen.step, size, seen.centre, maps, curves, problems, listed)
 
     def _unlit(
             self,
@@ -401,7 +421,8 @@ class Renders:
         tell('drawing the curves')
         curves, problems = _curves(
             galaxy, values, radius if galaxy.components() else None)
-        return GalaxyRender(step, size, {}, curves, problems, [])
+        return GalaxyRender(
+            step, size, _centre(galaxy, values), {}, curves, problems, [])
 
     def volume(
             self,
@@ -427,15 +448,15 @@ class Renders:
             rendered.
         """
         tell = progress or _quiet
-        galaxy, values, extras, _, step = self._evaluate(
+        seen = self._evaluate(
             project, options, properties, 'sky', size, tell)
         tell('gathering the volume')
         cubes = [
-            extra.value for extra in extras
+            extra.value for extra in seen.extras
             if extra.name == 'bdata' and 'component' in extra.ids
             and np.ndim(extra.value.data) == 3]
         planes = [
-            extra.value for extra in extras
+            extra.value for extra in seen.extras
             if extra.name == 'bdata' and 'component' in extra.ids
             and np.ndim(extra.value.data) == 2]
         if cubes:
@@ -443,22 +464,23 @@ class Renders:
             depth_step, zero = float(coords.step[2]), float(coords.rpix[2])
             light = _turned(
                 sum(np.asarray(cube.data, dtype=float) for cube in cubes),
-                coords, _turn(galaxy, values, 'face-on'),
-                _centre(galaxy, values))
+                coords, _turn(seen.galaxy, seen.values, 'face-on'),
+                np.array([*seen.centre, 0.0]))
         else:
-            depth_step, zero = step, 0.0
+            depth_step, zero = seen.step, 0.0
             light = np.zeros((1, size, size))
         if planes:
             # Without a depth axis, e.g. thin disks seen only in bands:
             # their light face-on, in the plane
-            _, _, flat, _, _ = self._evaluate(
+            flat = self._evaluate(
                 project, options, properties, 'face-on', size, tell)
             plane = int(round(min(max(zero, 0), len(light) - 1)))
-            for extra in flat:
+            for extra in flat.extras:
                 if extra.name == 'bdata' and 'component' in extra.ids \
                         and np.ndim(extra.value.data) == 2:
                     light[plane] += np.asarray(extra.value.data)
-        return GalaxyVolume(step, depth_step, zero, light.astype(np.float32))
+        return GalaxyVolume(
+            seen.step, depth_step, zero, light.astype(np.float32))
 
     def extra(
             self,
@@ -484,10 +506,10 @@ class Renders:
             rendered, or its evaluation has no such output.
         """
         tell = progress or _quiet
-        _, _, extras, _, step = self._evaluate(
+        seen = self._evaluate(
             project, options, properties, view, size, tell)
         found = [
-            x for x in extras if x.name == name and x.ids == dict(ids)
+            x for x in seen.extras if x.name == name and x.ids == dict(ids)
             and _extra_values(x.value) is not None]
         if not found:
             raise Invalid(f"the galaxy has no extra output {name} of {ids}")
@@ -499,7 +521,7 @@ class Renders:
             extra.name, extra.ids, extra.title, extra.description,
             _extra_unit(extra.value),
             np.asarray(_extra_values(extra.value), dtype=np.float32),
-            step, depth)
+            seen.step, depth, seen.centre)
 
     def _evaluate(
             self,
@@ -511,14 +533,11 @@ class Renders:
             tell: Callable[[str], None],
             field: float | None = None,
             centre: tuple[float, float] | None = None
-    ) -> tuple[Galaxy, dict[str, Any], Extras, float, float]:
+    ) -> _Evaluated:
         """
         Evaluate a galaxy of the options of a piece of a project through
         its ideal observations (see _stand_ins), seen as given, over a
-        field of a width and centre, if given (see galaxy): return the
-        galaxy, the values of its parameters, the extra outputs of the
-        evaluation, its largest radius and the size of its pixels
-        (arcsec).
+        field of a width and centre, if given (see galaxy).
 
         Raises
         ------
@@ -532,13 +551,12 @@ class Renders:
             if not field > 0:
                 raise Invalid(f"the field must be wider than 0; it is {field}")
             step = field / size
-        rpix = None if centre is None else [
-            (size - 1) / 2 - c / step for c in centre]
         try:
-            group = _stand_ins(galaxy, size, step, rpix=rpix)
+            values = param_values(galaxy, properties)
+            centre = centre or _centre(galaxy, values)
+            group = _stand_ins(galaxy, size, step, _rpix(size, step, centre))
             if group is None:
                 raise _NoLight("the galaxy has no component that emits light")
-            values = param_values(group, properties)
             plan = group.plan(_driver())
             extras = Extras()
             tell('evaluating')
@@ -547,7 +565,7 @@ class Renders:
         # them
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
-        return galaxy, values, extras, radius, step
+        return _Evaluated(galaxy, values, extras, radius, step, centre)
 
     def cube(
             self,
@@ -561,13 +579,13 @@ class Renders:
         """
         Render the cube of a galaxy (as galaxy renders its maps): of its
         components that emit lines, through an ideal cube of the pixels
-        of its maps, whose channels of velocities (km/s; of the rest of
-        the first line named, if any) hold their light: the velocities
-        of its maps, each within _SIGMAS times its dispersion, of each
-        line, at its redshift (see _cube_axis; at most _NCHANNELS
-        channels, of a round width); with where the galaxy is for it and
-        its rotation along its major axis (see GalaxyCube); telling
-        progress the stage it reaches, if given.
+        of its maps, about it, whose channels of velocities (km/s; of
+        the rest of the first line named, if any) hold their light: the
+        velocities of its maps, each within _SIGMAS times its
+        dispersion, of each line, at its redshift (see _cube_axis; at
+        most _NCHANNELS channels, of a round width); with where the
+        galaxy is for it and its rotation along its major axis (see
+        GalaxyCube); telling progress the stage it reaches, if given.
 
         Raises
         ------
@@ -584,11 +602,12 @@ class Renders:
                 raise Invalid(
                     "the galaxy has no component that emits lines and "
                     "moves: a cube sees lines at their velocities")
+            values = _oriented(galaxy, param_values(galaxy, properties), view)
+            rpix = _rpix(size, step, _centre(galaxy, values))
             group = ObservationGroup(
                 [galaxy], observation_parser.load(
-                    [_lines_cube(seen, size, step)]),
+                    [_lines_cube(seen, size, step, rpix)]),
                 seen=[_names(galaxy, seen)])
-            values = _oriented(galaxy, param_values(group, properties), view)
             extras = Extras()
             tell('evaluating the maps')
             group.plan(_driver()).model_h(values, extras)
@@ -603,7 +622,7 @@ class Renders:
             spectral = dict(size=nchannels, step=width, rpix=0, rval=low)
             group = ObservationGroup(
                 [galaxy], observation_parser.load(
-                    [_lines_cube(seen, size, step, spectral)]),
+                    [_lines_cube(seen, size, step, rpix, spectral)]),
                 seen=[_names(galaxy, seen)])
             tell('evaluating the cube')
             data = group.plan(_driver()).model_h(values)[0]
@@ -929,23 +948,31 @@ def _seen(galaxy: Galaxy, view: gbkfit.model.View) -> list[Component]:
         and view.sees(c.light(), c.moves())]
 
 
+def _rpix(
+        size: int, step: float, centre: tuple[float, float]
+) -> list[float]:
+    """
+    Return the reference pixel (x, y; where the model measures positions
+    from) of size pixels of a step across a field about a centre.
+    """
+    return [(size - 1) / 2 - c / step for c in centre]
+
+
 def _stand_ins(
-        galaxy: Galaxy, size: int, step: float,
-        rpix: list[float] | None = None
+        galaxy: Galaxy, size: int, step: float, rpix: list[float]
 ) -> ObservationGroup | None:
     """
     Return the group of the ideal observations of a galaxy, which its
-    maps come from (see _maps), of size pixels of the given step (their
-    reference pixel, where the model measures positions from, that
-    given, else the centre); None if it has no component that emits
-    light. Each component is seen by the one that shows all of it: those
-    that emit lines and move by a cube (see _lines_cube), those of still
-    lines by an image of lines, the stars that move by a cube of their
-    velocities (LOSVD), and the rest that emit in bands by an image
-    (still, or stars on orbits whose weights are solved, whose
-    velocities a cube does not see; see ObservationSky.orbit_stars).
-    Each is evaluated along the line of sight as what it sees needs
-    (see Scene.evaluation of gbkfit.model).
+    maps come from (see _maps), of size pixels of the given step and
+    reference pixel; None if it has no component that emits light. Each
+    component is seen by the one that shows all of it: those that emit
+    lines and move by a cube (see _lines_cube), those of still lines by
+    an image of lines, the stars that move by a cube of their velocities
+    (LOSVD), and the rest that emit in bands by an image (still, or
+    stars on orbits whose weights are solved, whose velocities a cube
+    does not see; see ObservationSky.orbit_stars). Each is evaluated
+    along the line of sight as what it sees needs (see Scene.evaluation
+    of gbkfit.model).
     """
     moving = _moving_lines(galaxy)
     lines = [c for c in galaxy.components() if _emits_lines(c)]
@@ -956,7 +983,7 @@ def _stand_ins(
     still = [c for c in bands if not _moving_stars(c)]
     infos, seen = [], []
     if moving:
-        infos.append(_lines_cube(moving, size, step, rpix=rpix))
+        infos.append(_lines_cube(moving, size, step, rpix))
         seen.append(_names(galaxy, moving))
     if still_lines:
         infos.append(_grid_of(
@@ -980,8 +1007,7 @@ def _stand_ins(
 
 def _lines_cube(
         lines: list[Component], size: int, step: float,
-        spectral: dict[str, Any] | None = None,
-        rpix: list[float] | None = None
+        rpix: list[float], spectral: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """
     Return the options of an ideal cube of the components that emit
@@ -1000,18 +1026,13 @@ def _lines_cube(
 
 
 def _grid_of(
-        info: dict[str, Any], size: int, step: float,
-        rpix: list[float] | None
+        info: dict[str, Any], size: int, step: float, rpix: list[float]
 ) -> dict[str, Any]:
     """
     Return the options of an ideal observation with its grid: size
-    pixels of the given step, of the reference pixel given (else the
-    centre).
+    pixels of the given step, of the reference pixel given.
     """
-    grid = dict(size=[size, size], step=[step, step])
-    if rpix is not None:
-        grid['rpix'] = list(rpix)
-    return info | grid
+    return info | dict(size=[size, size], step=[step, step], rpix=rpix)
 
 
 def _emits_lines(component: Component) -> bool:
@@ -1217,11 +1238,7 @@ def _placement(
     Return where a galaxy is for an observation, at the values of its
     parameters (see Placement).
     """
-    frames = [
-        galaxy.component_frame_params(index)
-        for index in range(len(galaxy.components()))]
-    oriented = [frame for frame in frames if frame.posa is not None]
-    frame = (oriented or frames or [None])[0]
+    frame = _placing_frame(galaxy)
 
     def first(name: str | None) -> float | None:
         # The value of a parameter, the first of a vector
@@ -1413,21 +1430,35 @@ def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return posa, incl
 
 
-def _centre(galaxy: Galaxy, values: Mapping[str, Any]) -> np.ndarray:
+def _placing_frame(galaxy: Galaxy) -> Any:
     """
-    Return the centre of a galaxy on the sky (x, y, and 0 along the line
-    of sight; arcsec), about which it turns (see _turn): that of its
-    first component with an orientation (its components share one), or
-    of its first component.
+    Return the parameters of the frame that places a galaxy on the sky
+    (see gbkfit.model.Galaxy.component_frame_params): those of its first
+    component with an orientation (its components share one), or of its
+    first component; None without components.
     """
     frames = [
         galaxy.component_frame_params(index)
         for index in range(len(galaxy.components()))]
     oriented = [frame for frame in frames if frame.posa is not None]
-    frame = (oriented or frames)[0]
-    return np.array([
+    return (oriented or frames or [None])[0]
+
+
+def _centre(
+        galaxy: Galaxy, values: Mapping[str, Any]
+) -> tuple[float, float]:
+    """
+    Return the centre of a galaxy on the sky (x, y; arcsec), about which
+    it turns (see _turn and _placing_frame): the origin, of one without
+    a centre.
+    """
+    frame = _placing_frame(galaxy)
+    if frame is None or frame.x is None or frame.y is None:
+        return 0.0, 0.0
+    x, y = (
         float(np.ravel(np.asarray(values[name], dtype=float))[0])
-        for name in (frame.x, frame.y)] + [0.0])
+        for name in (frame.x, frame.y))
+    return x, y
 
 
 def _turned(

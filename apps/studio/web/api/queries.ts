@@ -1030,6 +1030,8 @@ export interface GalaxyRender {
   maps: Record<string, Float32Array>;
   size: number;
   step: number;
+  // (the centre of its maps on the sky, x and y, arcsec)
+  centre: [number, number];
   curves: Record<string, (number | null)[]>;
   problems: string[];
   // The extra outputs of its evaluation (see the library's Extras)
@@ -1086,6 +1088,7 @@ export interface GalaxyExtra {
   unit: string;
   step: number;
   depthStep: number | null;
+  centre: [number, number];
 }
 
 export function useGalaxyExtra(
@@ -1106,9 +1109,9 @@ export function useGalaxyExtra(
       const frame = decodeFrame(
         await data(api.POST('/api/v1/views/galaxy-extra', { signal, body: { project, galaxy: galaxy ?? {}, properties, name: extra?.name ?? '', ids: extra?.ids ?? {}, view, size, label }, parseAs: 'arrayBuffer' })),
       );
-      const header = frame.header as { title: string; description: string; unit: string; step: number; depth_step: number | null };
+      const header = frame.header as { title: string; description: string; unit: string; step: number; depth_step: number | null; centre: [number, number] };
       const [array] = frame.arrays;
-      return { values: array.values, shape: array.shape as number[], title: header.title, description: header.description, unit: header.unit, step: header.step, depthStep: header.depth_step };
+      return { values: array.values, shape: array.shape as number[], title: header.title, description: header.description, unit: header.unit, step: header.step, depthStep: header.depth_step, centre: header.centre };
     },
   });
 }
@@ -1173,7 +1176,8 @@ export function useGalaxyCube(
   });
 }
 
-// (over a field of a width and centre, if given: see GalaxyField)
+// (over a field of a width and centre, if given, see GalaxyField; else
+// about the galaxy)
 export function useGalaxyRender(
   project: string,
   galaxy: Record<string, unknown> | undefined,
@@ -1198,9 +1202,9 @@ export function useGalaxyRender(
           }),
         ),
       );
-      const header = frame.header as { size: number; step: number; curves: GalaxyRender['curves']; problems: string[]; extras?: GalaxyExtraInfo[] };
+      const header = frame.header as { size: number; step: number; centre: [number, number]; curves: GalaxyRender['curves']; problems: string[]; extras?: GalaxyExtraInfo[] };
       const maps = Object.fromEntries(frame.arrays.map((a) => [String(a.info.name), a.values]));
-      return { maps, size: header.size, step: header.step, curves: header.curves, problems: header.problems, extras: header.extras ?? [] };
+      return { maps, size: header.size, step: header.step, centre: header.centre, curves: header.curves, problems: header.problems, extras: header.extras ?? [] };
     },
   });
 }

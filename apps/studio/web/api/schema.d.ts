@@ -797,13 +797,14 @@ export interface paths {
          * View Galaxy
          * @description Render a galaxy of the options of a piece of a project at values of
          *     its parameters, through an ideal observation (see Renders.galaxy;
-         *     over a field of a width and centre, if given): a
-         *     frame of its maps (ny, nx; named 'light', 'velocity', 'vx', 'vy',
-         *     'dispersion' and '{component}/{map}'; NaN where there is no light),
-         *     whose header has the size of the pixels (step, arcsec), the pixels
-         *     across (size), its curves (by name, with 'radius'; null where not
-         *     defined) and the problems of those that could not be drawn. The
-         *     render is cancelled if the client goes away (see RenderPool).
+         *     over a field of a width and centre, if given): a frame of its maps
+         *     (ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and
+         *     '{component}/{map}'; NaN where there is no light), whose header has
+         *     the size of the pixels (step, arcsec), the pixels across (size), the
+         *     centre of its maps (x, y; arcsec), its curves (by name, with
+         *     'radius'; null where not defined) and the problems of those that
+         *     could not be drawn. The render is cancelled if the client goes away
+         *     (see RenderPool).
          */
         post: operations["view_galaxy_api_v1_views_galaxy_post"];
         delete?: never;
@@ -847,12 +848,12 @@ export interface paths {
         put?: never;
         /**
          * View Galaxy Extra
-         * @description Render an extra output of the evaluation of a galaxy
-         *     (see Renders.extra): a frame of one array, its values, whose header
-         *     has its name, ids, title, description and unit, and the size of its
-         *     pixels across (step) and along its depth (depth_step; null without
-         *     one). The render is cancelled if the client goes away
-         *     (see RenderPool).
+         * @description Render an extra output of the evaluation of a galaxy (see
+         *     Renders.extra): a frame of one array, its values, whose header has
+         *     its name, ids, title, description and unit, the size of its pixels
+         *     across (step) and along its depth (depth_step; null without one),
+         *     and the centre of its maps (x, y; arcsec). The render is cancelled
+         *     if the client goes away (see RenderPool).
          */
         post: operations["view_galaxy_extra_api_v1_views_galaxy_extra_post"];
         delete?: never;
@@ -2098,7 +2099,7 @@ export interface components {
          *     those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
          *     the pixels across, and the width and the centre of its field
          *     (arcsec; x and y as the model measures them), if given (by default,
-         *     about the origin, as wide as the galaxy); and what it is, for the
+         *     about the galaxy, and as wide as it); and what it is, for the
          *     pages that show the renders that run long (e.g. the name of its
          *     piece).
          */

@@ -585,7 +585,7 @@ class GalaxyRenderRequest(BaseModel):
     those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
     the pixels across, and the width and the centre of its field
     (arcsec; x and y as the model measures them), if given (by default,
-    about the origin, as wide as the galaxy); and what it is, for the
+    about the galaxy, and as wide as it); and what it is, for the
     pages that show the renders that run long (e.g. the name of its
     piece).
     """

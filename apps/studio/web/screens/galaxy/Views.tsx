@@ -20,6 +20,7 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { CurvePlot, massCurves } from '../../components/CurvePlot';
 import { componentsOf } from './options';
 import type { Options } from '../../components/schema';
+import { frameAbout } from '../../components/sky';
 import { preference, setPreference } from '../../api/preferences';
 import { PVPlot } from './PV';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
@@ -366,7 +367,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
   switch (kind.kind) {
     case 'seen':
       return data.seenBy ? (
-        <SeenView project={data.project} galaxy={galaxy} properties={data.properties} observation={data.seenBy} />
+        <SeenView project={data.project} galaxy={galaxy} properties={data.properties} observation={data.seenBy} render={data.render} />
       ) : (
         <p className="note gv-note">Nothing sees the galaxy: an observation can, chosen in the bar above.</p>
       );
@@ -399,13 +400,9 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
 // board draws it
 function PVView({ data, galaxy, axis }: { data: ViewsData; galaxy: Options; axis: 'major' | 'minor' }) {
   const cube = useGalaxyCube(data.project, galaxy, data.properties, 'sky', 128);
-  const placement = cube.data?.placement;
-  const step = cube.data?.step;
-  const [nx, ny] = cube.data?.shape ?? [0, 0];
-  const at = placement?.centre;
-  const centre: [number, number] | null = at && step ? [(nx - 1) / 2 + at[0] / step, (ny - 1) / 2 + at[1] / step] : null;
-  const pa = (placement?.posa ?? 0) + (axis === 'minor' ? 90 : 0);
-  const pv = usePV(cube.data?.path, 0, pa, centre);
+  const pa = (cube.data?.placement.posa ?? 0) + (axis === 'minor' ? 90 : 0);
+  // (through the middle of the cube, which is about the galaxy)
+  const pv = usePV(cube.data?.path, 0, pa, null);
   const error = cube.error ?? pv.error;
   if (error) return <p className="gx-error gv-note">{error.message}</p>;
   if (!pv.data) return <div className="gx-map-wait" />;
@@ -443,7 +440,7 @@ function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; 
     let low = Infinity;
     let high = -Infinity;
     for (const v of values) if (Number.isFinite(v)) [low, high] = [Math.min(low, v), Math.max(high, v)];
-    return { kind: 'map' as const, values, nx, ny, range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number], unit: e.unit, step: e.step };
+    return { kind: 'map' as const, values, nx, ny, range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number], unit: e.unit, frame: frameAbout(e.centre, e.step, [nx, ny]) };
   }, [rendered.data]);
   if (rendered.error) return <p className="gx-error gv-note">{rendered.error.message}</p>;
   if (!shown) return <div className="gx-map-wait" />;
@@ -459,7 +456,7 @@ function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; 
         diverging={shown.unit.replaceAll(' ', '') === 'km/s' && extra.name.startsWith('v')}
         unit={shown.unit}
         stretchKey={`extra/${extra.name}`}
-        frame={{ step: [shown.step, shown.step], rpix: [(shown.nx - 1) / 2, (shown.ny - 1) / 2] }}
+        frame={shown.frame}
         pixels={false}
         smooth
         label={rendered.data?.title ?? extra.name}

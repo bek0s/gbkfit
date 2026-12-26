@@ -13,3 +13,28 @@ export function frameOf(step: number[] | null | undefined, rpix: number[] | null
   if (!step || !rpix || step.length < 2 || rpix.length < 2 || !step[0] || !step[1]) return null;
   return { step: [step[0], step[1]], rpix: [rpix[0], rpix[1]] };
 }
+
+// A field on the sky: its centre and its size (x, y; arcsec)
+export interface SkyField {
+  centre: [number, number];
+  size: [number, number];
+}
+
+// The frame of a map of nx by ny pixels of a step about a centre (e.g. a
+// render of a galaxy, about it)
+export function frameAbout(centre: [number, number], step: number, [nx, ny]: [number, number]): SkyFrame {
+  return { step: [step, step], rpix: [(nx - 1) / 2 - centre[0] / step, (ny - 1) / 2 - centre[1] / step] };
+}
+
+// The field of a map of nx by ny pixels of a frame
+export function fieldOf({ step, rpix }: SkyFrame, [nx, ny]: [number, number]): SkyField {
+  return {
+    centre: [((nx - 1) / 2 - rpix[0]) * step[0], ((ny - 1) / 2 - rpix[1]) * step[1]],
+    size: [nx * Math.abs(step[0]), ny * Math.abs(step[1])],
+  };
+}
+
+// Whether two fields have some sky in common
+export function overlap(a: SkyField, b: SkyField): boolean {
+  return [0, 1].every((i) => Math.abs(a.centre[i] - b.centre[i]) < (a.size[i] + b.size[i]) / 2);
+}

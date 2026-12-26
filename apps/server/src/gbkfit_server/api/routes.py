@@ -678,13 +678,14 @@ async def view_galaxy(
     """
     Render a galaxy of the options of a piece of a project at values of
     its parameters, through an ideal observation (see Renders.galaxy;
-    over a field of a width and centre, if given): a
-    frame of its maps (ny, nx; named 'light', 'velocity', 'vx', 'vy',
-    'dispersion' and '{component}/{map}'; NaN where there is no light),
-    whose header has the size of the pixels (step, arcsec), the pixels
-    across (size), its curves (by name, with 'radius'; null where not
-    defined) and the problems of those that could not be drawn. The
-    render is cancelled if the client goes away (see RenderPool).
+    over a field of a width and centre, if given): a frame of its maps
+    (ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and
+    '{component}/{map}'; NaN where there is no light), whose header has
+    the size of the pixels (step, arcsec), the pixels across (size), the
+    centre of its maps (x, y; arcsec), its curves (by name, with
+    'radius'; null where not defined) and the problems of those that
+    could not be drawn. The render is cancelled if the client goes away
+    (see RenderPool).
     """
     render = await server.renders.render('galaxy', dict(
         project=request.project, options=request.galaxy,
@@ -693,8 +694,8 @@ async def view_galaxy(
         f"{_what(request.label)}, {request.view}",
         connection.is_disconnected)
     header = dict(
-        step=render.step, size=render.size, curves=render.curves,
-        problems=render.problems, extras=render.extras)
+        step=render.step, size=render.size, centre=render.centre,
+        curves=render.curves, problems=render.problems, extras=render.extras)
     arrays = [(dict(name=name), data) for name, data in render.maps.items()]
     return Response(
         frames.array_frame(header, arrays),
@@ -730,12 +731,12 @@ async def view_galaxy_extra(
         server: ServerDep, request: GalaxyExtraRequest,
         connection: Request) -> Response:
     """
-    Render an extra output of the evaluation of a galaxy
-    (see Renders.extra): a frame of one array, its values, whose header
-    has its name, ids, title, description and unit, and the size of its
-    pixels across (step) and along its depth (depth_step; null without
-    one). The render is cancelled if the client goes away
-    (see RenderPool).
+    Render an extra output of the evaluation of a galaxy (see
+    Renders.extra): a frame of one array, its values, whose header has
+    its name, ids, title, description and unit, the size of its pixels
+    across (step) and along its depth (depth_step; null without one),
+    and the centre of its maps (x, y; arcsec). The render is cancelled
+    if the client goes away (see RenderPool).
     """
     extra = await server.renders.render('extra', dict(
         project=request.project, options=request.galaxy,
@@ -746,7 +747,7 @@ async def view_galaxy_extra(
     header = dict(
         name=extra.name, ids=extra.ids, title=extra.title,
         description=extra.description, unit=extra.unit, step=extra.step,
-        depth_step=extra.depth_step)
+        depth_step=extra.depth_step, centre=extra.centre)
     return Response(
         frames.array_frame(header, [(dict(name=extra.name), extra.values)]),
         media_type='application/octet-stream')

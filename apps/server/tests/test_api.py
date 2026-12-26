@@ -2479,6 +2479,42 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
         assert response.status_code in (400, 404)
 
 
+def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
+    # Its maps, its light in 3d, its extra outputs and its cube are
+    # those of one at the origin
+    thick = dict(
+        RENDERED['components'][0], type='line_thick_disk',
+        rhtraits=dict(type='sech2', zmax=4))
+    seen = {}
+    for x, y in ((0, 0), (343, -294)):
+        request = dict(
+            project='study', galaxy=dict(components=[thick]), size=32,
+            properties=dict(gas_vpt_vt=200, gas_xpos=x, gas_ypos=y))
+        header, maps = render(client, request['galaxy'], **{
+            key: request[key] for key in ('size', 'properties')})
+        assert header['centre'] == [x, y]
+        views = [maps['light'], maps['velocity']]
+        velocity = next(x for x in header['extras'] if x['name'] == 'vdata')
+        for view, more in (
+                ('volume', {}),
+                ('extra', dict(name='vdata', ids=velocity['ids']))):
+            response = client.post(
+                f'/api/v1/views/galaxy-{view}', json=request | more)
+            assert response.status_code == 200, response.text
+            header, data = frames.decode(response.content)
+            views.extend(frames.arrays(header, data))
+        assert header['centre'] == [x, y]
+        cube = client.post('/api/v1/views/galaxy-cube', json=request).json()
+        assert cube['placement']['centre'] == [x, y]
+        views.append(np.array(client.get(
+            f"/api/v1/views/spectrum/{cube['path']}", params=dict(hdu=0)
+        ).json()['values']))
+        seen[x] = views
+    for origin, away in zip(seen[0], seen[343], strict=True):
+        assert np.nanmax(origin) > 0
+        np.testing.assert_allclose(away, origin, rtol=2e-3, atol=2e-2)
+
+
 def test_a_galaxy_is_rendered_over_a_field_given(client):
     # A field 40 arcsec wide about (100, 0): the disk at the origin is
     # out of it, and one at (100, 0) is in the middle
