@@ -109,7 +109,7 @@ export function FitScreen({ name }: { name: string }) {
           sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData && settled === draft.options} />}
           picture={
             <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>
-              <StartView path={path} setup={settled} params={params} problems={problems} pending={description.isPending} failed={description.error?.message ?? null} />
+              <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal} pending={description.isPending} failed={description.error?.message ?? null} />
             </FitPicture>
           }
         />

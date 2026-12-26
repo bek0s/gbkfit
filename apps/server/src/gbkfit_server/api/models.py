@@ -487,8 +487,8 @@ class SetupObservedRequest(BaseModel):
     """
     A setup to observe at the starts of its parameters
     (see Renders.setup_observed): as SetupRequest (without its options,
-    as its file has it: e.g. the best fit of a run, its fit/restart.yaml),
-    with the index of its observation that sees it.
+    as its file has it: e.g. the best fit of a run, its
+    fit/restart.yaml), with the index of its observation that sees it.
     """
     path: str
     setup: dict[str, Any] | None = None

@@ -7,6 +7,7 @@
 // reduced χ² there beside that of its last run, so that a mistake costs
 // seconds, not a run.
 import { significant } from '../../components/format';
+import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useFileText, useRuns, useSchema } from '../../api/queries';
 import type { Defs } from '../../components/schema';
@@ -18,7 +19,7 @@ import { useFitRuns } from './Runs';
 import { SetupMap } from './SetupMap';
 import { hasError, problemText, type Problem } from '../../components/Problems';
 
-export function StartView({ path, setup, params, problems, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
+export function StartView({ path, setup, params, problems, refusal, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
   const ready = setup !== undefined && !pending && failed === null && !hasError(problems) && params.length > 0;
   // (the project of the setup, and its name: setups/<name>.yaml or .json)
   const [project, file] = path.split('/setups/');
@@ -29,7 +30,7 @@ export function StartView({ path, setup, params, problems, pending, failed }: { 
     <div className="fx-scroll">
       <div className="fx-view-grid">
         {setup && <SetupMap project={project} setup={setup} defs={defs} />}
-        <Checks setup={setup} params={params} problems={problems} pending={pending} failed={failed} />
+        <Checks setup={setup} params={params} problems={problems} refusal={refusal} pending={pending} failed={failed} />
         {ready ? (
           <FitBoard
             title="At the starts"
@@ -66,7 +67,7 @@ function useLastResult(project: string, name: string, path: string): { title: st
   }, [title, text.data]);
 }
 
-function Checks({ setup, params, problems, pending, failed }: { setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
+function Checks({ setup, params, problems, refusal, pending, failed }: { setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
   const lines: { sign: 'ok' | 'warn' | 'error' | 'info'; text: string }[] = [];
   if (failed) lines.push({ sign: 'error', text: failed });
   for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${problemText(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
@@ -74,6 +75,8 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
     lines.unshift({ sign: 'ok', text: `The library sets the fit up. Parameters: ${countsText(params)}.` });
   }
   if (setup && setup.fitter == null) lines.push({ sign: 'warn', text: 'No fitter yet: choose one to run the fit.' });
+  // (why it cannot be fitted, if no problem says it, as that of no data does)
+  else if (refusal !== null && !problems.some((p) => p.message.includes(refusal))) lines.push({ sign: 'warn', text: `${upperFirst(refusal)}.` });
   if (setup && itemsOf(setup, 'galaxies').length === 0) lines.push({ sign: 'warn', text: 'No galaxy yet: add one in the recipe.' });
   if (setup && itemsOf(setup, 'observations').length === 0) lines.push({ sign: 'warn', text: 'No observation yet: add one in the recipe.' });
   const signs = { ok: '✓', warn: '!', error: '✕', info: '·' };

@@ -23,10 +23,10 @@ from gbkfit.objective import Likelihoods, Objective, ObjectiveEvaluation
 from gbkfit.observation import GroupPlan, ObservationGroup, draw_mocks
 from gbkfit.outputs import Output
 from gbkfit.parallel import WorkerPool, Workers
-from gbkfit.params import ParamSpace, ParamValues
+from gbkfit.params import EvaluationError, ParamSpace, ParamValues
 from gbkfit.utils import iterutils
 from ._dump import dump_setup
-from ._outputs import data_outputs, evaluation_outputs
+from ._outputs import data_outputs, evaluation_outputs, warn_no_light
 
 
 __all__ = [
@@ -38,10 +38,29 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
-# Why a configuration cannot be fitted (see Setup.fit and
-# Description.fit_refusal)
-_NO_FITTER = "a fit needs a fitter (section 'fitter')"
+# Why a configuration without data cannot be fitted (see fit_refusal)
 _NO_DATA = "a fit needs data, and no observation has any"
+
+# The families of the fitters that start from the values of the free
+# elements (see FitterInfo): the others draw their starts
+_START_FROM_VALUES = ('least_squares', 'optimizer')
+
+
+def fit_refusal(
+        fitter: Fitter | None, has_data: bool, params: ParamSpace
+) -> str | None:
+    """
+    Return why a setup of a fitter and parameters cannot be fitted: it
+    has no fitter, no observation has data, or no parameter is free;
+    None if it can be.
+    """
+    if fitter is None:
+        return "a fit needs a fitter (section 'fitter')"
+    if not has_data:
+        return _NO_DATA
+    if not params.free_properties():
+        return "a fit needs a free parameter, and none is"
+    return None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -530,6 +549,8 @@ class Setup:
         Fit the data of its objective with its fitter, on its workers if
         it has them (see Fitter.fit): those of the observations with
         data, whose models are evaluated alongside those of the others.
+        It warns if no light of a model falls on its observation where
+        the fit starts (see warn_no_light).
 
         Parameters
         ----------
@@ -550,16 +571,33 @@ class Setup:
         Raises
         ------
         ValueError
-            If it has no fitter, or no objective (no observation has
-            data), or the fit cannot start (see Fitter.fit).
+            If it has no fitter, no observation has data, no parameter
+            is free, or the fit cannot start (see Fitter.fit).
         """
-        if self._fitter is None:
-            raise ValueError(_NO_FITTER)
-        if self._objective is None:
-            raise ValueError(_NO_DATA)
+        refusal = fit_refusal(
+            self._fitter, self._objective is not None, self._params)
+        if refusal is not None:
+            raise ValueError(refusal)
+        if self._fitter.info.family in _START_FROM_VALUES:
+            self._fitter.check(self._params, self._objective.likelihoods())
+            self._check_start()
         return self._fitter.fit(
             self._objective, self._params, observers, control, log,
             self._pool)
+
+    def _check_start(self) -> None:
+        """
+        Warn if no light of a model falls on its observation at the
+        values that a fit starts from (see warn_no_light). It says
+        nothing of values that cannot be evaluated: the fitter does, if
+        it cannot start there.
+        """
+        try:
+            evaluation = self.evaluate(self._params.free_reference())
+            models = self._objective.model_h(evaluation.values)
+        except EvaluationError:
+            return
+        warn_no_light(self.group(), self._likelihoods.datasets(), models)
 
     def bootstrap(
             self,

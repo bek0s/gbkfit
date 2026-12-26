@@ -4,6 +4,7 @@ The outputs of evaluations of setups, as products of runs
 (evaluation_outputs), and their data (data_outputs).
 """
 
+import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -14,16 +15,26 @@ from gbkfit.dataset import Data, Dataset
 from gbkfit.driver import Driver
 from gbkfit.model import Extra, Extras
 from gbkfit.objective import Likelihood, Objective
-from gbkfit.observation import GroupPlan, HostModelData, Observation
+from gbkfit.observation import (
+    GroupPlan, HostModelData, Observation, ObservationGroup)
+from gbkfit.observation.sky import ObservationSky
 from gbkfit.outputs import Output, product_extension
 from gbkfit.params import ParamValues
 
 
 __all__ = [
     'data_outputs',
-    'evaluation_outputs'
+    'evaluation_outputs',
+    'warn_no_light'
 ]
 
+
+_log = logging.getLogger(__name__)
+
+# The light that a model must reach somewhere, over the largest of the
+# data, to fall on them (see warn_no_light): more than what the Fourier
+# transforms of a PSF or an LSF leave where there is none
+_MIN_LIGHT = 1e-6
 
 # The folders of the extra outputs by their ids, in this order
 # (see _extra_output)
@@ -126,6 +137,9 @@ def evaluation_outputs(
     their titles and descriptions, in the folders of what they are of
     (e.g. observations/<observation>/galaxies/<galaxy>/<name>).
 
+    It warns if no light of a model falls on its observation
+    (see warn_no_light).
+
     Parameters
     ----------
     group_plan : GroupPlan
@@ -166,6 +180,7 @@ def evaluation_outputs(
     # As the objective compares them, if any
     source = group_plan if objective is None else objective
     models = source.model_h(values, extras)
+    warn_no_light(group_plan.group(), datasets, models)
     outputs = []
     if model:
         outputs += _model_outputs(group_plan, datasets, values, models)
@@ -173,6 +188,80 @@ def evaluation_outputs(
         outputs += _residual_outputs(objective, values, models)
     outputs += [_extra_output(x) for x in extras or ()]
     return {output.path: output for output in outputs}
+
+
+def warn_no_light(
+        group: ObservationGroup,
+        datasets: Sequence[Dataset | None],
+        models: Sequence[HostModelData]
+) -> None:
+    """
+    Log a warning for each observation of a group on which no light of
+    its model falls (where it has data, if any): e.g. of a galaxy
+    outside its field or its channels, which a fit cannot move into
+    them.
+
+    Parameters
+    ----------
+    group : ObservationGroup
+        The group.
+    datasets : Sequence
+        The data of each observation, in their order, None for one
+        without (see Likelihoods.datasets).
+    models : Sequence
+        The model data of each observation (see GroupPlan.model_h).
+    """
+    for i, observation in enumerate(group.observations()):
+        if not isinstance(observation, ObservationSky) \
+                or _has_light(observation, datasets[i], models[i]):
+            continue
+        _log.warning(
+            f"no light of the model falls on "
+            f"'{group.observation_label(i)}' · check "
+            f"{_where_to_look(observation)}")
+
+
+def _has_light(
+        observation: ObservationSky,
+        dataset: Dataset | None,
+        model: HostModelData
+) -> bool:
+    """
+    Return whether light of the model of an observation falls on it:
+    whether its items of light reach _MIN_LIGHT of the data somewhere
+    (or have any, without data), or those of velocities have any (their
+    mask), of an observation without light.
+    """
+    light = observation.light_items()
+    for key in light or model:
+        item = model[key]
+        seen = np.isfinite(item.data)
+        if item.mask is not None:
+            seen &= item.mask != 0
+        least = 0
+        if dataset is not None:
+            data = np.abs(dataset[key].data())
+            seen &= np.isfinite(data)
+            least = _MIN_LIGHT * np.nanmax(data)
+        if np.any(np.abs(item.data[seen]) > least if light else seen):
+            return True
+    return False
+
+
+def _where_to_look(observation: ObservationSky) -> str:
+    """
+    Return the parameters that place light on an observation: of one
+    with a spectral axis, vsys too, and its channels.
+    """
+    spectral = observation.spectral()
+    if spectral is None:
+        return 'xpos and ypos'
+    if spectral.size() is None:
+        return 'xpos, ypos and vsys'
+    ends = spectral.rval() + spectral.step() * (
+        np.array([0, spectral.size() - 1]) - spectral.rpix())
+    return (f"xpos, ypos and vsys (channels: {min(ends):g} to "
+            f"{max(ends):g} km/s)")
 
 
 def _units(

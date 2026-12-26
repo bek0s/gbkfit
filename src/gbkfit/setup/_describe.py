@@ -22,7 +22,7 @@ from gbkfit.params import ParamSpace
 import gbkfit.project
 from ._config import (
     _config_file, _load_sections, _Sections, _without_driver, read_config)
-from ._setup import _NO_DATA, _NO_FITTER
+from ._setup import fit_refusal
 
 
 __all__ = [
@@ -79,16 +79,13 @@ class Description:
     def fit_refusal(self) -> str | None:
         """
         Return why the configuration cannot be fitted: it has no fitter,
-        or no observation has data (or mock data); None if it can be, or
-        if it has an error (see problems).
+        no observation has data (or mock data), or no parameter is free;
+        None if it can be, or if it has an error (see problems).
         """
         if any(problem.severity == 'error' for problem in self.problems):
             return None
-        if self.fitter is None:
-            return _NO_FITTER
-        if self.likelihoods is not None and not self.likelihoods.compared():
-            return _NO_DATA
-        return None
+        return fit_refusal(
+            self.fitter, bool(self.likelihoods.compared()), self.params)
 
 
 @dataclasses.dataclass(frozen=True)

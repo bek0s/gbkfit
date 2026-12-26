@@ -1165,8 +1165,8 @@ def _observed(
     Return what an observation sees of an evaluation
     (see Renders.observed): the model, data and errors of its items
     among the outputs (of the observation of the label, if given; else
-    all of them), the velocities of its channels, the notes (with one
-    more if the model has no light), and its pixels.
+    all of them), the velocities of its channels, the notes, and its
+    pixels.
     """
     light = observation.data_unit()
     arrays = []
@@ -1190,18 +1190,6 @@ def _observed(
     velocities = None if spectral is None or spectral.size() is None \
         else spectral.rval() + spectral.step() * (
             np.arange(spectral.size()) - spectral.rpix())
-    # A model with no light at all: say where it may have gone
-    models = [a.values for a in arrays if a.kind == 'model']
-    if models and not any(np.nanmax(np.abs(m), initial=0) > 0
-                          for m in models):
-        where = '' if velocities is None else (
-            f", or its velocities out of the channels of the "
-            f"observation ({velocities.min():g} to "
-            f"{velocities.max():g} km/s; see its systemic velocity)")
-        notes.append(
-            f"the model has no light in the observation: the galaxy "
-            f"may be out of its field, or too small for its pixels"
-            f"{where}")
     step, rpix = observation.step(), observation.rpix()
     return Observed(
         observation.type(), arrays, velocities, notes,

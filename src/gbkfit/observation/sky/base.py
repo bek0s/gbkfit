@@ -1170,7 +1170,23 @@ class ObservationSky(Observation, abc.ABC):
             check_scene(scene)
         if options.pixel_weights is not None:
             weights_geometry(options.pixel_weights, seen)
+        self._check_rest(scenes)
         self._check_scenes(scenes)
+
+    def _check_rest(self, scenes: SeenScenes) -> None:
+        """
+        Raise ValueError, at the option of the rest of its spectral axis
+        if it has none, unless it is enough to place the light it sees
+        of each component (see View.check_rest).
+        """
+        spectral = self.spectral()
+        rest = None if spectral is None else spectral.rest()
+        path = [] if rest is not None else ['spectral', 'rest']
+        for g, _, component in scenes.components():
+            with config_path(*path):
+                scenes.view().check_rest(
+                    component.light(), rest,
+                    scenes.seen.galaxies[g].redshift())
 
     def _check_scenes(self, scenes: SeenScenes) -> None:
         """

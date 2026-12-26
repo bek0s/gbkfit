@@ -161,6 +161,31 @@ class Tracer(TypedSerializable, abc.ABC):
             If it cannot see it.
         """
 
+    def check_rest(
+            self,
+            light: Light,
+            rest: astropy.units.Quantity | None,
+            redshift: float
+    ) -> None:
+        """
+        Check that it can see the light of a component on a spectral
+        axis of a rest: lines need it (see Lines.check_rest).
+
+        Parameters
+        ----------
+        light : Light
+            The light of the component, which it sees.
+        rest : Quantity or None
+            The rest of the axis, if it has one.
+        redshift : float
+            The redshift of the galaxy of the component.
+
+        Raises
+        ------
+        ValueError
+            If the light needs a rest that the axis does not have.
+        """
+
     @abc.abstractmethod
     def sees(self, light: Light, moves: bool) -> bool:
         """
@@ -291,6 +316,14 @@ class LinesTracer(Tracer):
             raise ValueError(
                 f"no component has the lines {unknown}; the lines of the "
                 f"components are {sorted(known)}")
+
+    def check_rest(
+            self,
+            light: Light,
+            rest: astropy.units.Quantity | None,
+            redshift: float
+    ) -> None:
+        light.lines().check_rest(rest, redshift, light.unit() is not None)
 
     def setup(
             self,
@@ -578,6 +611,16 @@ class View:
                 "its velocities: give it kinematics, or leave it out of what "
                 "the observation sees (the section seen of its setup)")
         return sees
+
+    def check_rest(
+            self,
+            light: Light,
+            rest: astropy.units.Quantity | None,
+            redshift: float
+    ) -> None:
+        """See Tracer.check_rest; an image has no axis to check."""
+        if self.spectral:
+            self.tracer.check_rest(light, rest, redshift)
 
     def setup(
             self,

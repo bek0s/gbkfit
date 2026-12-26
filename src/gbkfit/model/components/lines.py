@@ -16,7 +16,7 @@ import numpy as np
 
 import gbkfit.units
 from gbkfit.config import (
-    BasicParser, Serializable, check_name, check_options)
+    BasicParser, InputError, Serializable, check_name, check_options)
 from gbkfit.grid import (
     Grid, Medium, RestValue, SpectralCoords, VelocityConvention,
     air_refractive_index, doppler, make_rest, rest_frequency)
@@ -450,6 +450,56 @@ class Lines(Spectrum[Line]):
         """
         return None if index == 0 else ratio_param(self.names()[index])
 
+    def check_rest(
+            self,
+            rest: astropy.units.Quantity | None,
+            redshift: float,
+            has_unit: bool
+    ) -> None:
+        """
+        Check that the lines have a place on a spectral axis of a rest
+        (see factors), and, if their light has a unit, frequencies too
+        (see frequencies).
+
+        Parameters
+        ----------
+        rest : Quantity or None
+            The rest of the axis, if it has one.
+        redshift : float
+            The redshift of the galaxy.
+        has_unit : bool
+            Whether their light has a unit.
+
+        Raises
+        ------
+        ValueError
+            If they have names and the axis has no rest; or if a line
+            without a name has a unit, and the axis has no rest or the
+            galaxy a redshift.
+        """
+        if self._items is not None:
+            if rest is None:
+                raise InputError(
+                    f"the lines {list(self.names())} need the rest of the "
+                    f"spectral axis · give it (e.g. that of one of them)")
+            return
+        if not has_unit:
+            return
+        # With a redshift, the rest of the axis can be that of the line
+        # as emitted or as observed, and nothing tells which: the
+        # frequency would be off by 1 + z, and the light dimmed by up to
+        # (1 + z)^5; refused rather than guessed
+        if redshift != 0:
+            raise InputError(
+                "a line without a name cannot have a unit in a galaxy with "
+                "a redshift: the rest of the spectral axis may be that of "
+                "the line as emitted or as observed, which the unit needs; "
+                "name the line (e.g. lines: [hi21])")
+        if rest is None:
+            raise InputError(
+                "a line without a name, with a unit, needs the rest of the "
+                "spectral axis · give it")
+
     def factors(
             self, spectral: Grid, redshift: float
     ) -> np.ndarray:
@@ -489,16 +539,13 @@ class Lines(Spectrum[Line]):
         Raises
         ------
         ValueError
-            If the lines have names, and the spectral axis has no rest.
+            If the lines have names, and the spectral axis has no rest
+            (see check_rest).
         """
+        rest = _spectral_coords(spectral).rest
+        self.check_rest(rest, redshift, has_unit=False)
         if self._items is None:
             return np.ones(1)
-        rest = _spectral_coords(spectral).rest
-        if rest is None:
-            raise ValueError(
-                "the lines of a component need the rest wavelength or "
-                "frequency that the velocities of the spectral axis refer "
-                "to: give the spectral axis its rest")
         # Wavelengths in vacuum, but that of a rest wavelength in air
         emitted = np.array([
             line.rest().to_value(astropy.units.m, astropy.units.spectral())
@@ -543,27 +590,14 @@ class Lines(Spectrum[Line]):
         ------
         ValueError
             If the line has no name, and the spectral axis has no rest,
-            or the galaxy has a redshift.
+            or the galaxy has a redshift (see check_rest).
         """
+        rest = _spectral_coords(spectral).rest
+        self.check_rest(rest, redshift, has_unit=True)
         if self._items is not None:
             return np.array([
                 line.rest().to_value(astropy.units.Hz, astropy.units.spectral())
                 for line in self._items])
-        # With a redshift, the rest of the axis can be that of the line
-        # as emitted or as observed, and nothing tells which: the
-        # frequency would be off by 1 + z, and the light dimmed by up to
-        # (1 + z)^5; refused rather than guessed
-        if redshift != 0:
-            raise ValueError(
-                "a line without a name cannot have a unit in a galaxy with "
-                "a redshift: the rest of the spectral axis may be that of "
-                "the line as emitted or as observed, which the unit needs; "
-                "name the line (e.g. lines: [hi21])")
-        rest = _spectral_coords(spectral).rest
-        if rest is None:
-            raise ValueError(
-                "a line without a name is at the rest of the spectral axis, "
-                "which its frequency needs: give the spectral axis its rest")
         return np.array(
             [rest_frequency(rest, _spectral_coords(spectral).medium)])
 

@@ -1,5 +1,7 @@
 """Tests for the front door: configurations set up (gbkfit.setup)."""
 
+import contextlib
+
 import numpy as np
 import pytest
 from astropy.io import fits
@@ -689,6 +691,63 @@ def test_describe_checks_the_rules_of_a_fit():
     assert len(errors) == 1 and "needs option 'value'" in errors[0].message
 
 
+@pytest.mark.parametrize('observed', [
+    dict(type='pixel_moments', orders=[1],
+         spectral=dict(step=10, convention='optical')),
+    dict(type='pixel_spectra',
+         spectral=dict(size=31, step=10, convention='optical'))])
+def test_a_line_of_a_name_needs_the_rest_of_the_axis(observed):
+    # It passed the checks, and its fit failed when it started
+    disk = dict(
+        type='line_thin_disk', loose=False, tilted=False, lines=['halpha'],
+        rnodes=dict(max=4, sep=1), rptraits=dict(type='exponential'),
+        vptraits=dict(type='uniform', direction='tan'),
+        dptraits=dict(type='uniform'))
+
+    def problems(**spectral):
+        config = dict(
+            version=VERSION, galaxies=[dict(components=[disk])],
+            observations=[observation(**observed | dict(
+                spectral=observed['spectral'] | spectral))],
+            params=dict(properties=PARAMS['properties'] | dict(
+                vsys=0, vpt_vt=100, dpt_a=10)))
+        return [(p.path, p.message) for p in gbkfit.describe(config).problems
+                if p.severity == 'error']
+    [(path, message)] = problems()
+    assert path == ['observations', 0, 'spectral', 'rest']
+    assert "need the rest" in message
+    assert problems(rest='6562.8 Angstrom') == []
+
+
+@pytest.mark.parametrize('xpos, warns', [(0, False), (500, True)])
+def test_a_model_off_its_data_is_said_to_be(tmp_path, caplog, xpos, warns):
+    # A fit of a galaxy outside its image stopped with "the fit cannot
+    # move", or ended at a wrong answer, and nothing said why
+    params = dict(properties=PARAMS['properties'] | dict(xpos=xpos))
+    config = dict(
+        version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+        observations=[imaged()],
+        datasets=[noisy_image(tmp_path / 'image.fits')],
+        params=params, fitter=dict(type='scipy.least_squares'))
+
+    def warned():
+        messages = [
+            record.getMessage() for record in caplog.records
+            if 'no light of the model' in record.getMessage()]
+        caplog.clear()
+        return messages
+    with gbkfit.load(config) as loaded:
+        loaded.outputs(loaded.evaluate())
+        expected = [
+            "no light of the model falls on 'image' · check xpos and "
+            "ypos"] if warns else []
+        assert warned() == expected
+        with pytest.raises(RuntimeError, match='cannot move') if warns \
+                else contextlib.nullcontext():
+            loaded.fit()
+        assert warned() == expected
+
+
 def two_galaxies(**sections):
     """
     The configuration of two galaxies of GALAXY (a and b) and two
@@ -877,6 +936,8 @@ def test_a_description_says_why_it_cannot_be_fitted():
     assert "needs a fitter" in refusal()
     assert "needs data" in refusal(fitter=fitter)
     assert refusal(fitter=fitter, mock={}) is None
+    fixed = dict(properties=PARAMS['properties'] | dict(rpt_s=2))
+    assert "none is" in refusal(fitter=fitter, mock={}, params=fixed)
     # An error comes first
     assert refusal(fitter=fitter, galaxies=3) is None
 
