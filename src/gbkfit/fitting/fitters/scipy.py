@@ -13,7 +13,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
-    LeastSquaresFunctions, inside_bounds, relative_steps, run_to_best)
+    LeastSquaresFunctions, inside_bounds, relative_steps)
 from gbkfit.fitting.fitparams import FitParam, FitParamLeastSquares
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import (
@@ -46,9 +46,7 @@ class FitterScipyLeastSquares(Fitter):
     scipy.optimize.least_squares: trust region reflective ('trf', with
     bounds), dogbox, or Levenberg-Marquardt ('lm': MINPACK, whose bounds
     are applied by a map of the values, as lmfit does). The Jacobian is
-    by finite differences; with the linear loss, the method runs again
-    from a point of them that is better than where it stopped
-    (see run_to_best).
+    by finite differences.
 
     The free elements take a value (where to start), and optional min,
     max, a Gaussian or uniform prior, and step (see
@@ -71,8 +69,8 @@ class FitterScipyLeastSquares(Fitter):
     f_scale : float, optional
         The residual at which robust losses start to differ.
     max_nfev : int, optional
-        The most evaluations of the residuals by a run of the method,
-        not counting those of the Jacobians (by default, scipy's).
+        The most evaluations of the residuals by the method, not
+        counting those of the Jacobians (by default, scipy's).
     ftol, xtol, gtol : float, optional
         The tolerances of the relative change of the cost, of the
         values, and of the gradient.
@@ -187,47 +185,38 @@ class FitterScipyLeastSquares(Fitter):
             method=self._method, x_scale=self._x_scale, loss=self._loss,
             f_scale=self._f_scale, max_nfev=self._max_nfev, ftol=self._ftol,
             xtol=self._xtol, gtol=self._gtol)
-
-        def run(start: np.ndarray) -> FitRun:
-            # A start on a bound does not move: the map of bounded
-            # values of 'lm' is flat there, and TRF's first steps are
-            # tiny
-            start = inside_bounds(
-                start, lower, upper,
-                finite_difference_steps(start, scales, steps))
-            # The residuals are new arrays each call, which scipy needs
-            # (it keeps those of earlier calls; scipy issue #11493)
-            if self._method == 'lm':
-                # 'lm' takes no bounds: it works on unbounded internal
-                # values
-                transform = _BoundsTransform(lower, upper)
-                unbounded = np.full_like(start, np.inf)
-                functions = LeastSquaresFunctions(
-                    lambda ps: problem.residuals_batch(
-                        [transform.to_bounded(p) for p in ps]),
-                    -unbounded, unbounded, transform.internal_scales(scales),
-                    scheme, steps, problem.names(), takes_bad_points=False)
-                result = scipy.optimize.least_squares(
-                    functions.residuals, transform.to_internal(start),
-                    jac=functions.jacobian, **options)
-                x = transform.to_bounded(result.x)
-            else:
-                functions = LeastSquaresFunctions(
-                    problem.residuals_batch, lower, upper, scales, scheme,
-                    steps, problem.names())
-                result = scipy.optimize.least_squares(
-                    functions.residuals, start, jac=functions.jacobian,
-                    bounds=(lower, upper), **options)
-                x = result.x
-            return FitRun(
-                solutions=[x], success=bool(result.success),
-                message=str(result.message),
-                diagnostics=dict(status=int(result.status)), raw=result)
-
-        # The best point is that of the least sum of squares, which a
-        # robust loss does not minimise
-        return (run_to_best(problem, run, x0) if self._loss == 'linear'
-                else run(x0))
+        # A start on a bound does not move: the map of bounded values of
+        # 'lm' is flat there, and TRF's first steps are tiny
+        x0 = inside_bounds(
+            x0, lower, upper, finite_difference_steps(x0, scales, steps))
+        # The residuals are new arrays each call, which scipy needs (it
+        # keeps those of earlier calls; scipy issue #11493)
+        if self._method == 'lm':
+            # 'lm' takes no bounds: it works on unbounded internal
+            # values
+            transform = _BoundsTransform(lower, upper)
+            unbounded = np.full_like(x0, np.inf)
+            functions = LeastSquaresFunctions(
+                lambda ps: problem.residuals_batch(
+                    [transform.to_bounded(p) for p in ps]),
+                -unbounded, unbounded, transform.internal_scales(scales),
+                scheme, steps, problem.names(), takes_bad_points=False)
+            result = scipy.optimize.least_squares(
+                functions.residuals, transform.to_internal(x0),
+                jac=functions.jacobian, **options)
+            x = transform.to_bounded(result.x)
+        else:
+            functions = LeastSquaresFunctions(
+                problem.residuals_batch, lower, upper, scales, scheme, steps,
+                problem.names())
+            result = scipy.optimize.least_squares(
+                functions.residuals, x0, jac=functions.jacobian,
+                bounds=(lower, upper), **options)
+            x = result.x
+        return FitRun(
+            solutions=[x], success=bool(result.success),
+            message=str(result.message),
+            diagnostics=dict(status=int(result.status)), raw=result)
 
 
 class _BoundsTransform:

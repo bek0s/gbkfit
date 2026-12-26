@@ -12,7 +12,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
-    LeastSquaresFunctions, inside_bounds, relative_steps, run_to_best)
+    LeastSquaresFunctions, inside_bounds, relative_steps)
 from gbkfit.fitting.fitparams import FitParam, FitParamLeastSquares
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import (
@@ -38,8 +38,7 @@ class FitterLMFitLeastSquares(Fitter):
     'leastsq'; lmfit maps bounded values to unbounded ones) and scipy's
     trust region reflective (method 'least_squares'). GBKFIT computes
     the Jacobian by forward differences, with steps of the scale of
-    each value, and runs the method again from a point of them that is
-    better than where it stopped (see run_to_best).
+    each value.
 
     The free elements take a value (where to start), and optional min,
     max, a Gaussian or uniform prior, and step (see
@@ -50,8 +49,8 @@ class FitterLMFitLeastSquares(Fitter):
     method : {'leastsq', 'least_squares'}, optional
         The method.
     max_nfev : int, optional
-        The most evaluations of the residuals by a run of the method,
-        not counting those of the Jacobians (by default, lmfit's:
+        The most evaluations of the residuals by the method, not
+        counting those of the Jacobians (by default, lmfit's:
         2000 times (the number of free elements + 1)).
     ftol, xtol, gtol : float, optional
         The tolerances of the relative change of the chi-square, of the
@@ -150,48 +149,42 @@ class FitterLMFitLeastSquares(Fitter):
         # small for float32 models at small values, and scipy's at 0
         # (see LeastSquaresFunctions)
         minpack = self._method == 'leastsq'
+        functions = LeastSquaresFunctions(
+            problem.residuals_batch, lower, upper, scales, 'forward', steps,
+            problem.names(), takes_bad_points=not minpack)
+        # A start on a bound does not move: lmfit's map of bounded
+        # values (leastsq) is flat there, and TRF's first steps are tiny
+        x0 = inside_bounds(
+            x0, lower, upper, finite_difference_steps(x0, scales, steps))
+        # lmfit names its parameters; the names of elements
+        # (e.g. 'v[3]') are not valid ones
+        lmfit_params = lmfit.Parameters()
+        for i, value in enumerate(x0):
+            lmfit_params.add(
+                f'p{i}', value=value, min=lower[i], max=upper[i])
 
-        def run(start: np.ndarray) -> FitRun:
-            functions = LeastSquaresFunctions(
-                problem.residuals_batch, lower, upper, scales, 'forward',
-                steps, problem.names(), takes_bad_points=not minpack)
-            # A start on a bound does not move: lmfit's map of bounded
-            # values (leastsq) is flat there, and TRF's first steps are
-            # tiny
-            start = inside_bounds(
-                start, lower, upper,
-                finite_difference_steps(start, scales, steps))
-            # lmfit names its parameters; the names of elements
-            # (e.g. 'v[3]') are not valid ones
-            lmfit_params = lmfit.Parameters()
-            for i, value in enumerate(start):
-                lmfit_params.add(
-                    f'p{i}', value=value, min=lower[i], max=upper[i])
+        def values(lmfit_values: lmfit.Parameters) -> np.ndarray:
+            return np.array(list(lmfit_values.valuesdict().values()))
 
-            def values(lmfit_values: lmfit.Parameters) -> np.ndarray:
-                return np.array(list(lmfit_values.valuesdict().values()))
-
-            options: dict[str, Any] = dict(
-                ftol=self._ftol, xtol=self._xtol, gtol=self._gtol)
-            options = {k: v for k, v in options.items() if v is not None}
-            jac_option = 'Dfun' if self._method == 'leastsq' else 'jac'
-            options[jac_option] = lambda v: functions.jacobian(values(v))
-            minimizer = lmfit.Minimizer(
-                lambda v: functions.residuals(values(v)), lmfit_params,
-                nan_policy='raise' if minpack else 'propagate',
-                calc_covar=False, max_nfev=self._max_nfev)
-            result = minimizer.minimize(method=self._method, **options)
-            # A run stopped by max_nfev ends at its last evaluation
-            # (e.g. a rejected step): take its best one instead
-            best = functions.best()
-            x = (best if result.aborted and best is not None
-                 else values(result.params))
-            return FitRun(
-                solutions=[x], success=bool(result.success),
-                message=self._message(result, minimizer.max_nfev),
-                diagnostics=dict(lmfit_nfev=int(result.nfev)), raw=result)
-
-        return run_to_best(problem, run, x0)
+        options: dict[str, Any] = dict(
+            ftol=self._ftol, xtol=self._xtol, gtol=self._gtol)
+        options = {k: v for k, v in options.items() if v is not None}
+        jac_option = 'Dfun' if self._method == 'leastsq' else 'jac'
+        options[jac_option] = lambda v: functions.jacobian(values(v))
+        minimizer = lmfit.Minimizer(
+            lambda v: functions.residuals(values(v)), lmfit_params,
+            nan_policy='raise' if minpack else 'propagate', calc_covar=False,
+            max_nfev=self._max_nfev)
+        result = minimizer.minimize(method=self._method, **options)
+        # A run stopped by max_nfev ends at its last evaluation (e.g. a
+        # rejected step): take its best one instead
+        best = functions.best()
+        x = (best if result.aborted and best is not None
+             else values(result.params))
+        return FitRun(
+            solutions=[x], success=bool(result.success),
+            message=self._message(result, minimizer.max_nfev),
+            diagnostics=dict(lmfit_nfev=int(result.nfev)), raw=result)
 
     def _message(
             self,

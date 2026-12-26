@@ -54,7 +54,7 @@ START = dict(
 
 def mock_objective(
         driver, seed=1, error_scale=1.0, likelihood=None, name=None,
-        flux_scale=None, galaxy=GALAXY, true=TRUE):
+        flux_scale=None):
     """
     An objective of a mock image, seen through a PSF (without one, the
     cusp of the exponential disk makes the chi-square kink at the centre
@@ -67,11 +67,11 @@ def mock_objective(
             dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)),
             flux_scale=flux_scale, name=name)
         return ObservationGroup(
-            galaxy_parser.load(galaxy), observation).plan(driver)
+            galaxy_parser.load(GALAXY), observation).plan(driver)
     shape = (32, 32)
     image = group(DatasetPixelBrightness(Data(np.zeros(shape))))
     model = image.model_h(
-        ParamSpace.from_properties(image.group().pdescs(), true).evaluate())[0]
+        ParamSpace.from_properties(image.group().pdescs(), TRUE).evaluate())[0]
     model = model['brightness'].data
     sigma = 0.01 * model.max()
     noise = np.random.default_rng(seed).normal(0, sigma, shape)
@@ -1819,31 +1819,6 @@ def test_trf_moves_a_value_that_starts_on_its_bound(fitter):
     best = fitter_parser.load(fitter).fit(objective, params).best()
     assert best.free['rpt_s'] == pytest.approx(
         TRUE['rpt_s'], abs=5 * best.covariance.std['rpt_s'])
-
-
-@pytest.mark.parametrize('fitter, azimuth', [
-    (dict(type='scipy.least_squares', method='trf'), 30),
-    (dict(type='scipy.least_squares', method='lm'), 0),
-    (dict(type='lmfit.least_squares', method='leastsq'), 80)])
-def test_least_squares_end_at_the_best_point_they_tried(fitter, azimuth):
-    # The edges of a range of azimuth are hard, and mislead the
-    # Jacobian: from these starts the methods stopped next to a point of
-    # its finite differences of a chi-square lower by over 1000
-    pytest.importorskip('lmfit')
-    from gbkfit.fitting import fitter_parser
-    galaxy = dict(components=[
-        GALAXY['components'][0] | dict(sptraits=dict(type='azrange'))])
-    true = TRUE | dict(spt_p=45, spt_s=270)
-    objective = mock_objective(DriverHost(), galaxy=galaxy, true=true)
-    free = bounded_properties() | dict(
-        xpos=true['xpos'], ypos=true['ypos'], rpt_s=true['rpt_s'],
-        spt_p=dict(value=azimuth, min=-90, max=180),
-        spt_s=dict(value=240, min=90, max=360))
-    params = ParamSpace.from_properties(objective.pdescs(), free)
-    reports = []
-    best = fitter_parser.load(fitter).fit(
-        objective, params, [reports.append]).best()
-    assert best.chi2 - reports[-1].best_chi2 < 0.11 * best.reduced_chi2
 
 
 @pytest.mark.filterwarnings('ignore:invalid value:RuntimeWarning')
