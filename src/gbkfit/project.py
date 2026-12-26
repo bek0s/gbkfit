@@ -1166,13 +1166,14 @@ def resolve(
 
     An item of the sections galaxies, lenses and observations is the
     piece it names, or {name: <name>, use: <piece>}: the piece under a
-    name of the configuration (e.g. a galaxy that is the deflector of a
-    lens in one setup, and alone in another). An item of the section
-    datasets is the piece it names, one in place, or null (an
-    observation without data). A layer of params is the piece it names
-    or one in place, in the names of the configuration, or the
-    parameters of an item of it: {of: <item>, use: <piece or list of
-    pieces>}, or {of: <item>, ...} with the options of params in place.
+    name of the configuration, which replaces its own, if any (e.g. a
+    galaxy that is the deflector of a lens in one setup, and alone in
+    another). An item of the section datasets is the piece it names, one
+    in place, or null (an observation without data). A layer of params
+    is the piece it names or one in place, in the names of the
+    configuration, or the parameters of an item of it: {of: <item>, use:
+    <piece or list of pieces>}, or {of: <item>, ...} with the options of
+    params in place.
     Those are in the names of the item (e.g. gas_vsys), which its prefix
     makes those of the configuration (e.g. deflector_gas_vsys;
     see prefixed_params), so the parameters of a galaxy are the same in
@@ -1196,9 +1197,8 @@ def resolve(
     ------
     ConfigError
         If it names pieces outside a project, or pieces that do not
-        exist or have two files, a piece under another name than its
-        own, the parameters of an item that it has not (by name), or
-        invalid layers of 'params'.
+        exist or have two files, the parameters of an item that it has
+        not (by name), or invalid layers of 'params'.
     """
     base = os.path.dirname(filename) if project is None else project.path
     config = dict(config)
@@ -1331,12 +1331,6 @@ def _named_piece(
         piece = _content(project, item['use'], section)
         if not isinstance(piece, Mapping):
             return piece
-        own = piece.get('name')
-        if own is not None and own != item['name']:
-            raise ConfigError(
-                f"the piece {item['use']!r} is named {own!r}; it cannot be "
-                f"used as {item['name']!r} (take the name out of the piece, "
-                f"for the setups to name it)")
         return dict(piece) | dict(name=item['name'])
 
 

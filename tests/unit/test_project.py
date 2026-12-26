@@ -162,6 +162,16 @@ def test_a_missing_piece_used_under_a_name_is_at_its_item(study, setup, path):
     assert str(e.value).startswith(f"{path}: the project has no piece")
 
 
+def test_a_new_lens_is_used_under_any_name(study):
+    # It has the name of the template (a lens needs one)
+    study.create_piece('lenses', 'macro')
+    config, _ = project.resolve(
+        dict(lenses=[dict(name='macro', use='macro')]),
+        os.path.join(study.path, 'setups/fit.yaml'), study)
+    assert config['lenses'] == [
+        study.piece('lenses', 'macro') | dict(name='macro')]
+
+
 def test_pieces_need_a_project(tmp_path):
     with pytest.raises(ConfigError, match="not in one"):
         project.resolve(

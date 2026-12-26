@@ -89,10 +89,11 @@ def test_the_items_of_a_setup_use_pieces_under_its_names(study):
     assert [g['name'] for g in config.config['galaxies']] == [
         'source', 'deflector']
     assert config.sources.galaxies == ['galaxies/ngc1.yaml'] * 2
-    # A piece of a name of its own is used by it only
+    # The name of the setup replaces that of the piece, if it has one
     write(study, 'galaxies/named', GALAXY | dict(name='ngc'))
-    with pytest.raises(ConfigError, match="is named 'ngc'"):
-        resolved(study, dict(galaxies=[dict(name='source', use='named')]))
+    config = resolved(study, dict(galaxies=[
+        dict(name='source', use='named'), 'named']))
+    assert [g['name'] for g in config.config['galaxies']] == ['source', 'ngc']
     with pytest.raises(ConfigError, match='only the piece'):
         resolved(study, dict(galaxies=[dict(
             name='source', use='ngc1', redshift=0.1)]))
