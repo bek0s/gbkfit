@@ -13,7 +13,7 @@ import { useIsFetching } from '@tanstack/react-query';
 import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
-import { useGalaxyCube, useGalaxyExtra, useGalaxyRender, useGalaxyVolume, usePV, type GalaxyExtraInfo, type GalaxyRender } from '../../api/queries';
+import { useComponentTypes, useGalaxyCube, useGalaxyExtra, useGalaxyRender, useGalaxyVolume, usePV, type GalaxyExtraInfo, type GalaxyRender } from '../../api/queries';
 import { MapPanel } from '../../components/MapPanel';
 import { Choice } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -25,6 +25,7 @@ import { PVPlot } from './PV';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
 import { SeenView } from './Seen';
 import { hasHeight, RenderMap, type Orientation, type Quantity } from './Viewer';
+import type { ComponentTypes } from './types';
 import { Slices, VolumeView } from './Volume';
 
 // What a view shows
@@ -55,6 +56,8 @@ interface ViewsData {
   seenBy: string | null;
   kpcPerArcsec: number | null;
   rings: number[] | null;
+  // Whether a component dims the light of the others
+  dusty: boolean;
   // The render of the galaxy as seen, small: its curves, and the list of
   // the extra outputs of its evaluation
   render: GalaxyRender | undefined;
@@ -108,7 +111,7 @@ function applyPreset(api: DockviewApi, count: 1 | 2 | 4, seen: boolean) {
   add(kinds[3], { referencePanel: second, direction: 'below' });
 }
 
-export interface ViewsProps extends Omit<ViewsData, 'render'> {
+export interface ViewsProps extends Omit<ViewsData, 'dusty' | 'render'> {
   onSeenBy: (observation: string | null) => void;
 }
 
@@ -116,7 +119,9 @@ export function Views(props: ViewsProps) {
   const { project, galaxy, properties, seenBy, observations, onSeenBy } = props;
   const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
   const render = useGalaxyRender(project, galaxy, properties, 'sky', 64).data;
-  const data: ViewsData = { ...props, seenBy: seen, render };
+  const types = useComponentTypes().data as ComponentTypes | undefined;
+  const dusty = componentsOf(galaxy ?? {}).some((c) => types?.[String(c.type)]?.role === 'dust');
+  const data: ViewsData = { ...props, seenBy: seen, dusty, render };
   const api = useRef<DockviewApi | null>(null);
   const fetching = useIsFetching({ queryKey: ['view'] });
   const onReady = (event: DockviewReadyEvent) => {
@@ -209,10 +214,12 @@ function EmptyNote({ why }: { why: 'empty' | 'problems' }) {
   );
 }
 
-// The title of a view, and what it is under it: only what sees it, of a
-// view through an observation (the others show the galaxy itself, and
+// The title of a view, and what it is under it: what sees it, of a view
+// through an observation, and that its light in 3d is that before its
+// dust dims it, if it has any (the others show the galaxy itself, and
 // their switches say what of it)
-function titleOf(kind: ViewKind, seenBy: string | null = null): { title: string; small: string } {
+function titleOf(kind: ViewKind, seenBy: string | null = null, dusty = false): { title: string; small: string } {
+  const undimmed = dusty ? 'without its dust' : '';
   switch (kind.kind) {
     case 'seen':
       return { title: 'As observed', small: seenBy ? `by ${seenBy}` : 'by no observation' };
@@ -223,9 +230,9 @@ function titleOf(kind: ViewKind, seenBy: string | null = null): { title: string;
     case 'mass':
       return { title: 'Mass model', small: '' };
     case 'slices':
-      return { title: 'Slices of the light', small: '' };
+      return { title: 'Slices of the light', small: undimmed };
     case '3d':
-      return { title: 'In 3d', small: '' };
+      return { title: 'In 3d', small: undimmed };
     case 'pv':
       return { title: 'Position–velocity', small: '' };
     case 'extra':
@@ -282,7 +289,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
     // its layout: kept here)
     setPreference(LAYOUT_KEY, props.containerApi.toJSON());
   };
-  const { title, small } = titleOf(kind, data.seenBy);
+  const { title, small } = titleOf(kind, data.seenBy, data.dusty);
   // (the choices of its kind: their labels, which is on, what each makes)
   let choices: { label: string; on: boolean; kind: ViewKind }[] = [];
   if (kind.kind === 'map') {

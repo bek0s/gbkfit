@@ -113,14 +113,15 @@ _NSAMPLES = 100
 _BAND = (0.1587, 0.8413)
 
 # The maps of each component, by the names of the extra outputs of its
-# plan (see Extras): its light, its velocity on the line of sight and in
+# plan (see Extras; the first of them it has): its light, after the
+# opacity that dims it, if any, its velocity on the line of sight and in
 # the plane of the sky (x, y), and its dispersion
 _MAPS = dict(
-    light='bdata',
-    velocity='vdata',
-    vx='vxdata',
-    vy='vydata',
-    dispersion='ddata')
+    light=('obdata', 'bdata'),
+    velocity=('vdata',),
+    vx=('vxdata',),
+    vy=('vydata',),
+    dispersion=('ddata',))
 
 
 class _NoLight(Invalid):
@@ -1464,8 +1465,9 @@ def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
     """
     Return the maps of the components of a galaxy from the extra outputs
     of its ideal observations, and those of all of them: their total
-    light, and their velocities and dispersion weighted by the light of
-    those that have them; NaN where there is no light.
+    light, as its dust dims it, and their velocities and dispersion
+    weighted by the light of those that have them; NaN where there is no
+    light.
     """
     maps: dict[str, np.ndarray] = {}
     sums: dict[str, np.ndarray] = {}
@@ -1475,9 +1477,9 @@ def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
         # The label of the component in the extras
         name = component.label(i)
         own = {}
-        for key, extra in _MAPS.items():
-            found = [x for x in extras if x.name == extra
-                     and x.ids.get('component') == name]
+        for key, names in _MAPS.items():
+            found = [x for extra in names for x in extras
+                     if x.name == extra and x.ids.get('component') == name]
             if found:
                 own[key] = np.asarray(found[0].value.data, dtype=float)
         if 'light' not in own:

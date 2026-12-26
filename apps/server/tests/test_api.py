@@ -2309,6 +2309,26 @@ def test_a_galaxy_is_rendered_in_3d(client):
     assert header['depth_step'] > 0 and header['step'] > 0
 
 
+def test_a_dusty_galaxy_is_rendered_as_its_dust_dims_it(client):
+    # Edge-on, the dust hides the light behind it, most in the middle
+    disk = dict(rnodes=dict(max=10, sep=2),
+                rptraits=dict(type='exponential'),
+                rhtraits=dict(type='sech2', zmax=4))
+    stars = dict(disk, type='continuum_thick_disk', name='stars')
+    dust = dict(disk, type='dust_thick_disk', name='dust')
+    values = dict(stars_rpt_s=4, stars_rht_s=1)
+    _, bare = render(
+        client, dict(components=[stars]), view='edge-on', size=32,
+        properties=values)
+    _, dusty = render(
+        client, dict(components=[stars, dust]), view='edge-on', size=32,
+        properties=values | dict(dust_rpt_a=1, dust_rpt_s=4, dust_rht_s=0.5))
+    passed = dusty['light'][16] / bare['light'][16]
+    assert np.all(passed < 0.95) and passed[16] < 0.7
+    assert passed[16] < passed[1]
+    np.testing.assert_array_equal(dusty['light'], dusty['stars/light'])
+
+
 def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
     header, _ = render(
         client, RENDERED, properties=dict(gas_vpt_vt=200), size=32)
