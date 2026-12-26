@@ -130,9 +130,6 @@ function ItemRows({
   };
   const data = arrays.found.data;
   const ofData: OfData = { file: item.files.data?.file, arrays: arrays.inFile.data ?? [], array: data };
-  // (the unit of the values: a field once the library finds a problem of
-  // it, or one is given)
-  const unitProblem = data?.problems.some((problem) => problem.path[0] === 'unit') ?? false;
   const errorKind = errorKindOf(item, arrays);
   const knownKind = ERROR_KINDS.find((k) => k.kind === errorKind);
   const maskKind = MASK_KINDS.find((k) => k.kind === item.maskKind);
@@ -155,7 +152,6 @@ function ItemRows({
             found={data}
             unit={item.unit}
             headerUnit={data?.unit ?? undefined}
-            unitNeeded={unitProblem || item.unit !== ''}
             sources={sources}
             onArray={(array) => setFile('data', { file: item.files.data!.file, array: arrayRef(arrays.inFile.data!, array) })}
             onUnit={(unit) => onChange?.({ ...item, unit })}
@@ -305,8 +301,8 @@ function Row({
 
 // The data of an item: their file (from the workspace or this computer),
 // its array of several, and their unit while it is needed (the library
-// finds a problem of that of their header, or one is given); read only,
-// as text
+// finds a problem of it, or one is given), the one of their header as the
+// text of the empty field; read only, as text
 function DataLines({
   path,
   unitPath,
@@ -315,7 +311,6 @@ function DataLines({
   found,
   unit,
   headerUnit,
-  unitNeeded,
   sources,
   onArray,
   onUnit,
@@ -327,7 +322,6 @@ function DataLines({
   found: ArrayInfo | undefined;
   unit: string;
   headerUnit: string | undefined;
-  unitNeeded: boolean;
   sources: Sources | null;
   onArray: (array: ArrayInfo) => void;
   onUnit: (unit: string) => void;
@@ -352,10 +346,10 @@ function DataLines({
           <ArrayButton arrays={inFile} current={found} label="The array of the data" marked={ofFile} onChoose={onArray} />
         </FileLine>
       )}
-      {chosen && unitNeeded && (
+      {chosen && (unit !== '' || ofUnit !== null) && (
         <FileLine>
           <FilePair label="unit" wide marked={ofUnit}>
-            <input className="file-field" value={unit} placeholder="FITS unit" aria-label="The unit of the values" onChange={(event) => onUnit(event.target.value)} />
+            <input className="file-field" value={unit} placeholder={headerUnit ?? 'FITS unit'} aria-label="The unit of the values" onChange={(event) => onUnit(event.target.value)} />
           </FilePair>
         </FileLine>
       )}

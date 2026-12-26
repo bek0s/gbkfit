@@ -50,14 +50,13 @@ export function useKindInfo(kind: Kind | undefined): KindInfo | undefined {
 // velocities given, of a cube the kind, the unit and the medium of its axis
 // and its rest, and the unit of its values given (each as it is typed: once it has
 // stood a while, not at each key, which would read the files again at
-// each). The data of each item are described with the unit given of them.
+// each). The files of each item are described with the unit given of it.
 export function useResolved(kind: Kind, draft: Draft): Resolved {
   const info = useKindInfo(kind);
-  const items = Object.values(draft.items);
-  const paths = [...items.flatMap((item) => Object.values(item.files).map((file) => file.file)), ...(draft.footprint ? [draft.footprint.file] : [])];
+  const items = Object.entries(draft.items);
   const cube = kind === 'cube';
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
-  const [units] = useDebouncedValue(JSON.stringify(items.map((item) => [item.files.data?.file ?? null, item.unit.trim() || null])), TYPED_MS);
+  const [units] = useDebouncedValue(JSON.stringify(items.map(([key, item]) => [key, [item.files.data?.file ?? null, item.unit.trim() || null]])), TYPED_MS);
   const { convention, kind: spectralKind, axisUnit, medium } = draft.spectral;
   const base = useMemo<Reading>(
     () => ({
@@ -72,13 +71,26 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
     }),
     [rest, convention, cube, spectralKind, axisUnit, medium],
   );
-  const unitOf = useMemo(() => new Map(JSON.parse(units) as [string | null, string | null][]), [units]);
-  const readingOf = (path: string): Reading => ({ ...base, dataUnit: unitOf.get(path) ?? null });
-  const first = items[0]?.files.data?.file;
-  const reading = useMemo<Reading>(() => ({ ...base, dataUnit: first ? (unitOf.get(first) ?? null) : null }), [base, first, unitOf]);
-  const describe = useDescriptions(paths, readingOf);
-  const arrays = Object.fromEntries(Object.entries(draft.items).map(([key, item]) => [key, arraysOf(item, describe, KINDS[kind].ndim)]));
-  const footprint = footprintOf(draft.footprint, describe);
+  // (the reading of each item: a unit that has stood is of the file it was
+  // given of)
+  const readings = useMemo(() => {
+    const given = new Map(JSON.parse(units) as [string, [string | null, string | null]][]);
+    return new Map(
+      Object.entries(draft.items).map(([key, item]) => {
+        const [file, unit] = given.get(key) ?? [null, null];
+        return [key, { ...base, dataUnit: file === (item.files.data?.file ?? null) ? unit : null }];
+      }),
+    );
+  }, [units, base, draft.items]);
+  const readingOf = (key: string): Reading => readings.get(key) ?? base;
+  const describe = useDescriptions([
+    ...items.flatMap(([key, item]) => Object.values(item.files).map(({ file }) => ({ path: file, reading: readingOf(key) }))),
+    ...(draft.footprint ? [{ path: draft.footprint.file, reading: base }] : []),
+  ]);
+  const firstUnit = items.length > 0 ? readingOf(items[0][0]).dataUnit : null;
+  const reading = useMemo<Reading>(() => ({ ...base, dataUnit: firstUnit }), [base, firstUnit]);
+  const arrays = Object.fromEntries(items.map(([key, item]) => [key, arraysOf(item, (path) => describe(path, readingOf(key)), KINDS[kind].ndim)]));
+  const footprint = footprintOf(draft.footprint, (path) => describe(path, base));
   return { kind, slots: info ? presentSlots(info, draft) : [], draft, arrays, footprint, reading };
 }
 

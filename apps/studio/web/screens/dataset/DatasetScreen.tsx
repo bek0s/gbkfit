@@ -156,7 +156,7 @@ export function Dataset({ name }: { name: string }) {
   const preparation = usePreparation(firstData ?? null);
   const record = (preparation.data ?? null) as Preparation | null;
   const originals = record ? originalsOf(record) : [];
-  const describeOriginals = useDescriptions(originals);
+  const describeOriginals = useDescriptions(originals.map((path) => ({ path })));
   const [editing, setEditing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
   if (project === null) return null;

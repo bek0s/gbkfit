@@ -23,7 +23,7 @@ export function MadeFrom({
   record: Preparation | null;
 }) {
   const originals = record ? originalsOf(record) : [];
-  const describe = useDescriptions(originals);
+  const describe = useDescriptions(originals.map((path) => ({ path })));
   const remove = useDeleteData();
   const [confirming, setConfirming] = useState(false);
   const kinds = useAxisChoices('kind');

@@ -170,26 +170,29 @@ export function useHeader(path: string | null, hdu: number) {
   });
 }
 
-// The descriptions of several files (as useDescription), as a lookup by
-// path: its arrays once described, or why it cannot be, and whether they
-// are of the inputs given (current). While a file is read again (e.g.
+// The descriptions of several files, each read so (as useDescription), as
+// a lookup by both: its arrays once described, or why it cannot be, and
+// whether they are of that reading (current). While a file is read again (e.g.
 // with another rest), its last description stays, not current: what shows
 // it stays, and nothing judges it (e.g. its problems are of the inputs it
 // was read with).
-export function useDescriptions(paths: string[], reading: Reading | null | ((path: string) => Reading | null) = null) {
-  const unique = [...new Set(paths)];
-  const readingOf = (path: string) => (typeof reading === 'function' ? reading(path) : reading);
+export function useDescriptions(files: { path: string; reading?: Reading | null }[]) {
+  const keyOf = (path: string, reading: Reading | null) => JSON.stringify([path, readingKey(reading)]);
+  const unique = new Map(files.map(({ path, reading = null }) => [keyOf(path, reading), { path, reading }]));
   const results = useQueries({
-    queries: unique.map((path) => ({
-      queryKey: keys.description(path, readingKey(readingOf(path))),
-      queryFn: () => describe(path, readingOf(path)),
+    queries: [...unique.values()].map(({ path, reading }) => ({
+      queryKey: keys.description(path, readingKey(reading)),
+      queryFn: () => describe(path, reading),
     })),
   });
   const last = useRef(new Map<string, NonNullable<(typeof results)[number]['data']>>());
-  const byPath = new Map(unique.map((path, i) => [path, results[i]]));
-  for (const [path, result] of byPath) if (result.data) last.current.set(path, result.data);
-  return (path: string) => {
-    const result = byPath.get(path);
+  const byKey = new Map([...unique.keys()].map((key, i) => [key, results[i]]));
+  for (const [key, { path }] of unique) {
+    const found = byKey.get(key)?.data;
+    if (found) last.current.set(path, found);
+  }
+  return (path: string, reading: Reading | null = null) => {
+    const result = byKey.get(keyOf(path, reading));
     return { arrays: result?.data ?? last.current.get(path), error: result?.error?.message, current: result?.data !== undefined };
   };
 }
