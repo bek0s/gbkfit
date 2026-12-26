@@ -1,7 +1,8 @@
 """
 The text of configurations, as GBKFIT writes them: new text in one
 style (see config_text), and files rewritten in place with their
-comments and layout (see config_yaml).
+comments and layout (see config_yaml, and updated_yaml, which changes
+only what differs).
 """
 
 import io
@@ -91,12 +92,17 @@ def config_text(value: Any, format: TextFormat = 'yaml') -> str:
     value = plain_values(value)
     if format == 'json':
         return json.dumps(value, indent=2, ensure_ascii=False) + '\n'
+    return dump_styled(styled(value, top=True))
+
+
+def dump_styled(node: Any) -> str:
+    """Return the YAML text of a node of a round trip (see styled)."""
     stream = io.StringIO()
-    config_yaml().dump(_styled(value, top=True), stream)
+    config_yaml().dump(node, stream)
     return stream.getvalue()
 
 
-def _styled(value: Any, top: bool = False) -> Any:
+def styled(value: Any, top: bool = False) -> Any:
     """
     Return plain values as the collections of round trips, in the style
     of config_text: those below the top of plain values only in flow
@@ -104,10 +110,10 @@ def _styled(value: Any, top: bool = False) -> Any:
     """
     if isinstance(value, dict):
         items = list(value.values())
-        node = CommentedMap((k, _styled(v)) for k, v in value.items())
+        node = CommentedMap((k, styled(v)) for k, v in value.items())
     elif isinstance(value, list):
         items = value
-        node = CommentedSeq(_styled(v) for v in value)
+        node = CommentedSeq(styled(v) for v in value)
     else:
         return value
     if top or any(isinstance(v, (dict, list)) for v in items):

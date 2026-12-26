@@ -26,12 +26,14 @@ The modules, from the bottom up, then three that need none of them:
 
     plain         the plain values of configurations
     text          the text of configurations, YAML and JSON
+    yaml_edit     the edits of the YAML text of configurations
     version       the version of the format
 """
 
 from . import (
     annotations, errors, families, files, leaves, options, parsers, plain,
-    problems, schema, serializable, text, validation, values, version)
+    problems, schema, serializable, text, validation, values, version,
+    yaml_edit)
 from .annotations import *
 from .errors import *
 from .families import *
@@ -47,6 +49,7 @@ from .text import *
 from .validation import *
 from .values import *
 from .version import *
+from .yaml_edit import *
 
 
 __all__ = []
@@ -65,3 +68,4 @@ __all__ += text.__all__
 __all__ += validation.__all__
 __all__ += values.__all__
 __all__ += version.__all__
+__all__ += yaml_edit.__all__

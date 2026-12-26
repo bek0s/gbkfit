@@ -69,6 +69,13 @@ function isOwn(layer: unknown): layer is Options {
   return isObject(layer) && !('of' in layer) && !('use' in layer);
 }
 
+// The setup with other layers: a section params that is the fit's own
+// layer, not a list (e.g. of a fit written by hand), stays so while it is
+// the only one
+function withLayers(setup: Options, layers: unknown[]): Options {
+  return { ...setup, params: isObject(setup.params) && layers.length === 1 && isOwn(layers[0]) ? layers[0] : layers };
+}
+
 export function ownProperties(setup: Options): Options {
   const own = layersOf(setup).findLast(isOwn);
   return isObject(own?.properties) ? own.properties : {};
@@ -108,7 +115,7 @@ export function withOwnProperty(setup: Options, key: string, property: unknown):
   if (property === undefined) delete properties[key];
   else properties[key] = property;
   layers[at] = { ...own, properties };
-  return { ...setup, params: layers };
+  return withLayers(setup, layers);
 }
 
 // The setup with the items of a section, and the layers of the values of
@@ -124,7 +131,7 @@ export function withItems(setup: Options, section: Section, items: Item[], value
   const without = before.filter(({ piece, layer }) => !valued.has(piece) && !layers.includes(layer)).map(({ piece }) => piece);
   const laid = pieceItems(next).filter((item) => !without.includes(item.piece!)).map(itemLayer);
   const kept = layersOf(setup).filter((_, i) => !before.some(({ layer }) => layer === layers[i]));
-  return { ...next, params: [...laid, ...kept] };
+  return withLayers(next, [...laid, ...kept]);
 }
 
 // The setup with an item of a section renamed (or named, from none), and

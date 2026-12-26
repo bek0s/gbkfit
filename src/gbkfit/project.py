@@ -42,7 +42,7 @@ import ruamel.yaml
 
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, TextFormat, config_path, config_text,
-    config_yaml, plain_values)
+    config_yaml, updated_yaml)
 from gbkfit.params import merge_layers, prefixed_params
 from gbkfit.utils import pathutils
 from gbkfit.utils.iterutils import listify
@@ -782,9 +782,9 @@ class Project:
     ) -> str:
         """
         Write the content of a piece (or a setup) that exists, and
-        return its file. In a YAML file, the options that change are
-        written anew, and the rest of its text (e.g. its comments, and
-        the options that stay) as it is.
+        return its file. In a YAML file, only what changes is written
+        anew: the rest of its text (e.g. its comments) stays as it is
+        (see updated_yaml).
 
         Parameters
         ----------
@@ -807,20 +807,15 @@ class Project:
             If the piece does not exist.
         """
         filename = self._existing(folder, name)
-        content = plain_values(content)
-        try:
-            old = _load_editable(filename)
-        except (ruamel.yaml.YAMLError, json.JSONDecodeError):
-            old = None
-        if filename.endswith('.json') or not isinstance(old, Mapping):
-            _save(filename, content)
-            return filename
-        for key in [key for key in old if key not in content]:
-            del old[key]
-        for key, value in content.items():
-            if key not in old or plain_values(old[key]) != value:
-                old[key] = value
-        _save(filename, old)
+        if filename.endswith('.json'):
+            text = config_text(content, 'json')
+        else:
+            old = Path(filename).read_text(encoding='utf-8')
+            try:
+                text = updated_yaml(old, content)
+            except ruamel.yaml.YAMLError:
+                text = config_text(content)
+        _write(filename, text)
         return filename
 
     def rename_piece(self, folder: str, name: str, new: str) -> str:
@@ -1588,9 +1583,8 @@ def _load_editable(filename: str) -> Any:
 
 def _save(filename: str, content: Any) -> None:
     """
-    Write the content of the file of a piece (or a setup), atomically
-    (a failed write leaves the old file): JSON, or YAML with the
-    comments and layout of what _load_editable read.
+    Write the content of the file of a piece (or a setup): JSON, or YAML
+    with the comments and layout of what _load_editable read.
     """
     if filename.endswith('.json'):
         text = config_text(content, 'json')
@@ -1598,6 +1592,11 @@ def _save(filename: str, content: Any) -> None:
         stream = io.StringIO()
         config_yaml().dump(content, stream)
         text = stream.getvalue()
+    _write(filename, text)
+
+
+def _write(filename: str, text: str) -> None:
+    """Write a text file atomically: a failed write leaves the old."""
     pathutils.write_atomic(
         filename, lambda f: Path(f).write_text(text, encoding='utf-8'))
 
