@@ -627,7 +627,8 @@ def test_a_setup_of_a_cube_gives_its_rotation_and_its_model_as_fits(
 def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
     # Of a disk rotating at 100 km/s at its best fit, of a posterior of
     # 90 to 110 km/s: its rotation at the best fit far out, within its
-    # bands; a run without a posterior has none
+    # bands; as of a nested sampler, whose first samples, at 140 km/s,
+    # have next to no weight; a run without a posterior has none
     import gbkfit.outputs
     from astropy.table import Table
     config = dict(
@@ -643,24 +644,32 @@ def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
         params=dict(properties=dict(
             xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=3, vsys=0,
             vpt_rt=0.1, dpt_a=10, vpt_vt=dict(value=100, min=50, max=150))))
-    for number, posterior in ((1, True), (2, False)):
+    speeds = np.linspace(90, 110, 21)
+    posteriors = (
+        dict(vpt_vt=speeds),
+        dict(vpt_vt=np.append(np.full(40, 140), speeds),
+             weight=np.append(np.full(40, 1e-9), np.full(21, 1 / 21))),
+        None)
+    for number, posterior in enumerate(posteriors, 1):
         path = pathlib.Path(root, f'study/runs/disk/{number}')
         with gbkfit.outputs.create(str(path), 'fit') as writer:
             writer.write('fit/best.yaml', 'best_config', config)
-            if posterior:
-                writer.write('fit/posterior.ecsv', 'posterior', Table(dict(
-                    vpt_vt=np.linspace(90, 110, 21))))
-    curves = client.post('/api/v1/views/run-curves', json=dict(
-        run='study/runs/disk/1')).json()
-    assert curves['nsamples'] == 21 and curves['curves']['radius'][-1] == 7
+            if posterior is not None:
+                writer.write(
+                    'fit/posterior.ecsv', 'posterior', Table(posterior))
     far = 100 * 2 / np.pi * np.arctan(7 / 0.1)
-    assert curves['curves']['rotation'][-1] == pytest.approx(far)
-    assert curves['low']['rotation'][-1] == pytest.approx(
-        far * 0.9317, rel=1e-3)
-    assert curves['high']['rotation'][-1] == pytest.approx(
-        far * 1.0683, rel=1e-3)
+    for number in (1, 2):
+        curves = client.post('/api/v1/views/run-curves', json=dict(
+            run=f'study/runs/disk/{number}')).json()
+        assert curves['nsamples'] == 21
+        assert curves['curves']['radius'][-1] == 7
+        assert curves['curves']['rotation'][-1] == pytest.approx(far)
+        assert curves['low']['rotation'][-1] == pytest.approx(
+            far * 0.9317, rel=3e-3)
+        assert curves['high']['rotation'][-1] == pytest.approx(
+            far * 1.0683, rel=3e-3)
     alone = client.post('/api/v1/views/run-curves', json=dict(
-        run='study/runs/disk/2')).json()
+        run='study/runs/disk/3')).json()
     assert alone['nsamples'] == 0 and alone['low'] == {}
 
 

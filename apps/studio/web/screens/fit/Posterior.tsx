@@ -1,8 +1,8 @@
 // The posterior of a run of a sampler (its product fit/posterior.ecsv: a
-// table of samples of every parameter): a corner plot of its free
-// parameters, the histogram of each and the density of each pair, over
-// the middle 99.4% of their samples; the median and the 68% interval of
-// each under its histogram.
+// table of samples of every parameter, with the weight of each, if of a
+// nested sampler): a corner plot of its free parameters, the histogram of
+// each and the density of each pair, over the middle 99.4% of their
+// samples; the median and the 68% interval of each under its histogram.
 import { useElementSize } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useFileText } from '../../api/queries';
@@ -11,7 +11,7 @@ import { significant } from '../../components/format';
 
 export function PosteriorCard({ path, free }: { path: string; free: string[] }) {
   const text = useFileText(path);
-  const table = useMemo(() => (text.data ? parseTable(text.data) : null), [text.data]);
+  const table = useMemo(() => (text.data ? equalWeights(parseTable(text.data)) : null), [text.data]);
   const names = free.filter((name) => table?.columns[name] !== undefined);
   return (
     <div className="fx-card">
@@ -42,6 +42,22 @@ function parseTable(text: string) {
   const columns: Record<string, Float64Array> = {};
   (names ?? []).forEach((name, k) => (columns[name] = Float64Array.from(rows, (row) => row[k])));
   return { columns, units, rows: rows.length };
+}
+
+// A table of weighted samples as one of as many of equal weights: those at
+// even steps of the weight of the samples before them, so that one of much
+// weight comes many times, and one of little may not
+function equalWeights(table: ReturnType<typeof parseTable>) {
+  const { weight, ...columns } = table.columns;
+  if (weight === undefined) return table;
+  const total = weight.reduce((sum, w) => sum + w, 0);
+  const picked = new Uint32Array(table.rows);
+  let [row, before] = [0, weight[0]];
+  for (let k = 0; k < table.rows; k++) {
+    while (before < ((k + 0.5) / table.rows) * total && row < table.rows - 1) before += weight[++row];
+    picked[k] = row;
+  }
+  return { ...table, columns: Object.fromEntries(Object.entries(columns).map(([name, values]) => [name, Float64Array.from(picked, (r) => values[r])])) };
 }
 
 const BINS = 28;

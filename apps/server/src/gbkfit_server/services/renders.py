@@ -18,7 +18,6 @@ import logging
 import math
 import os
 import threading
-import warnings
 from collections.abc import Callable, Mapping
 from typing import Any, Literal
 
@@ -39,6 +38,7 @@ from gbkfit.config import (
     paths_relative_to)
 from gbkfit.dataset import dataset_parser
 from gbkfit.driver import Driver, DriverHost
+from gbkfit.fitting import weighted_quantiles
 from gbkfit.grid import (
     GridData, SpectraData, VelocityConvention, doppler, sky_to_pixel)
 from gbkfit.model import (
@@ -107,9 +107,9 @@ _OBSERVED_KINDS = ('model', 'data', 'error', 'residual', 'wresidual')
 _NROTATION = 16
 
 # The most samples of a posterior of the bands of curves, and the
-# percentiles of their bands (of 1 sigma of a Gaussian)
+# quantiles of their bands (of 1 sigma of a Gaussian)
 _NSAMPLES = 100
-_BAND = (15.87, 84.13)
+_BAND = (0.1587, 0.8413)
 
 # The maps of each component, by the names of the extra outputs of its
 # plan (see Extras): its light, its velocity on the line of sight and in
@@ -775,8 +775,8 @@ class Renders:
         an older version of the format in the current one;
         see _current_texts), and their bands of its posterior, if it has
         one, of at most the given number of its samples, evenly spread
-        (see RunCurves); telling progress the stage it reaches, if
-        given.
+        in their weight (see RunCurves); telling progress the stage it
+        reaches, if given.
 
         Raises
         ------
@@ -1581,38 +1581,43 @@ def _bands(
     Return the bands of curves of a galaxy (see RunCurves: by name,
     their 16th and 84th percentiles at each radius, and the number of
     samples) of samples of a posterior (an astropy Table of a column for
-    each element; none: no bands), at most the given number, evenly
-    spread: each the values of the free elements of the space, and of
-    its solved ones, at a row (those of the galaxy by its own names,
-    see own).
+    each element, and of the weights of the samples, if any; none: no
+    bands), at most the given number, at even steps of the weight of
+    those before them (evenly spread, if of equal weights): each the
+    values of the free elements of the space, and of its solved ones, at
+    a row (those of the galaxy by its own names, see own).
     """
     free = list(space.free_elements())
     if table is None or len(table) == 0 \
             or any(name not in table.colnames for name in free):
         return {}, {}, 0
     solved = [name for name in space.solves() if name in table.colnames]
-    rows = np.unique(np.linspace(
-        0, len(table) - 1, min(samples, len(table))).round().astype(int))
+    weights = (
+        np.asarray(table['weight'], float) if 'weight' in table.colnames
+        else np.ones(len(table)))
+    before = np.cumsum(weights)
+    count = min(samples, len(table))
+    # A sample of much weight is drawn more than once
+    rows, times = np.unique(
+        np.searchsorted(
+            before, (np.arange(count) + 0.5) / count * before[-1]),
+        return_counts=True)
     stacks: dict[str, list[list[float]]] = {name: [] for name in names}
-    for row in rows:
+    for row, ntimes in zip(rows, times):
         values = space.evaluate(
             {name: float(table[name][row]) for name in free},
             {name: float(table[name][row]) for name in solved})
         sample, _ = _curves(galaxy, own(values), radius, functions)
         for name in names:
             if name in sample:
-                stacks[name].append(
-                    [np.nan if v is None else v for v in sample[name]])
+                curve = [np.nan if v is None else v for v in sample[name]]
+                stacks[name].extend([curve] * ntimes)
     low, high = {}, {}
-    with warnings.catch_warnings():
-        # Of a radius without values in any sample: NaN, then none
-        warnings.simplefilter('ignore', RuntimeWarning)
-        for name, stack in stacks.items():
-            if stack:
-                percentiles = np.nanpercentile(
-                    np.asarray(stack, dtype=float), _BAND, axis=0)
-                low[name] = _listed(percentiles[0])
-                high[name] = _listed(percentiles[1])
+    for name, stack in stacks.items():
+        if stack:
+            quantiles = weighted_quantiles(np.asarray(stack), _BAND)
+            low[name] = _listed(quantiles[0])
+            high[name] = _listed(quantiles[1])
     return low, high, len(rows)
 
 
