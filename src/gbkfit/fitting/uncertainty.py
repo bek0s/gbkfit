@@ -431,6 +431,9 @@ def covariance(
         _along(np.diag(1 / norms), vt[~keep]), np.inf,
         np.sqrt(np.diag(matrix)))
     names = problem.names()
+    # At a bound: nearer to it than its error, but not merely as a step
+    # is long, or its error large, for the width of its bounds
+    near = np.minimum(np.minimum(steps, std), (upper - lower) / 1000)
     unconstrained = tuple(
         name for name, error in zip(names, std) if not np.isfinite(error))
     # The errors of all elements and of the derived values: J_e cov
@@ -467,8 +470,8 @@ def covariance(
         rank=int(keep.sum()),
         unconstrained=unconstrained,
         at_bounds=tuple(
-            name for name, xi, lo, hi, h in zip(names, x, lower, upper, steps)
-            if xi - lo < h or hi - xi < h),
+            name for name, xi, lo, hi, d in zip(names, x, lower, upper, near)
+            if xi - lo <= d or hi - xi <= d),
         scaled=bool(scaled)), nevals
 
 

@@ -168,7 +168,8 @@ class Covariance:
         direction, in the free values scaled by the Jacobian): their
         errors are infinite.
     at_bounds : tuple of str
-        The free elements at a bound (within a finite-difference step):
+        The free elements at a bound (within their error, a
+        finite-difference step and 1/1000 of the width of the bounds):
         their errors assume the bound is not there.
     scaled : bool
         Whether the matrix is scaled by the reduced chi-square.

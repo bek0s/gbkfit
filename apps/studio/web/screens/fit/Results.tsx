@@ -67,6 +67,14 @@ export function estimateOf(result: FitResult, name: string): Estimate {
   return { value: best.free[name], below: std, above: std };
 }
 
+// The limit that an estimate is at (null: neither): nearer to it than its
+// error (the larger, of the samples of a sampler, which lie on one side of
+// it), and than 1/1000 of its range
+function limitAt({ value, below, above }: Estimate, min: number, max: number): 'min' | 'max' | null {
+  const near = Math.min((max - min) / 1000, Math.max(below ?? Infinity, above ?? Infinity));
+  return value - min <= near ? 'min' : max - value <= near ? 'max' : null;
+}
+
 // The errors of an estimate as text: ± one error, or, of the samples of a
 // sampler, one below and one above
 export function errorsText({ below, above }: Estimate): string {
@@ -220,7 +228,7 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
             const value = estimate.value;
             const ranged = typeof min === 'number' && typeof max === 'number' && max > min;
             const span = ranged ? (value - min) / (max - min) : null;
-            const bound = span !== null && (span < 1e-3 ? 'min' : span > 1 - 1e-3 ? 'max' : null);
+            const bound = ranged ? limitAt(estimate, min, max) : null;
             const unit = unitText(unitOf(result.units, name) ?? null);
             return (
               <tr key={name} data-bound={bound || undefined}>

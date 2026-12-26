@@ -1246,6 +1246,20 @@ def test_errors_propagate_to_tied_and_fixed_elements():
     assert laplace['ypos'][1] == pytest.approx(laplace['xpos'][1] - 1.1)
 
 
+def test_an_element_is_at_a_bound_only_where_it_is_stuck():
+    # rpt_s ends at its bounds, which leave its value out; posa in the
+    # middle of bounds as narrow as a step of single precision is long
+    from gbkfit.fitting import fitter_parser
+    objective = mock_objective(DriverHost())
+    properties = bounded_properties() | dict(
+        rpt_s=dict(value=5, min=4.5, max=80),
+        posa=dict(value=40.05, min=39.9, max=40.2))
+    params = ParamSpace.from_properties(objective.pdescs(), properties)
+    best = fitter_parser.load(
+        dict(type='scipy.least_squares')).fit(objective, params).best()
+    assert best.covariance.at_bounds == ('rpt_s',)
+
+
 def test_unconstrained_elements_have_infinite_errors(tmp_path):
     # A parameter that changes nothing (of a likelihood that does not
     # use it): its error, and that of a value of it, is infinite (not
