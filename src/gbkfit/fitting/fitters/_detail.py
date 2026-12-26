@@ -306,6 +306,52 @@ def inside_bounds(
     return inside
 
 
+def run_to_best(
+        problem: FitProblem,
+        run: Callable[[np.ndarray], FitRun],
+        x0: np.ndarray
+) -> FitRun:
+    """
+    Run a least-squares method from a start, and again from the best
+    point evaluated for as long as it converges to a worse one.
+
+    A method moves to its own steps alone, never to a point of the
+    finite differences. Where the model has a hard edge (e.g. a range of
+    azimuth), or the step is large, the Jacobian misleads it, and it can
+    stop next to a better point of them.
+
+    Parameters
+    ----------
+    problem : FitProblem
+        The problem.
+    run : Callable
+        Runs the method from a start (one solution, of the least sum of
+        squares).
+    x0 : np.ndarray
+        The start.
+
+    Returns
+    -------
+    FitRun
+        The last run that improved the solution.
+    """
+    fit = run(x0)
+    residuals = problem.residuals(fit.solutions[0])
+    while fit.success:
+        cost = float(residuals @ residuals)
+        best = problem.best()
+        # A gain of less than a tenth of the reduced chi-square is
+        # within the noise
+        if best is None or cost - best[1] <= 0.1 * cost / residuals.size:
+            break
+        again = run(best[0])
+        residuals = problem.residuals(again.solutions[0])
+        if not residuals @ residuals < cost:
+            break
+        fit = again
+    return fit
+
+
 class LeastSquaresFunctions:
     """
     Residuals and their Jacobian by finite differences, for
