@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { useFileText, useRuns, useSchema } from '../../api/queries';
 import type { Defs } from '../../components/schema';
 import { FitBoard, observationType } from './Board';
-import { countsOf, settingOfParam } from './FitParams';
+import { countsText } from './FitParams';
 import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import { useFitRuns } from './Runs';
@@ -71,8 +71,7 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
   if (failed) lines.push({ sign: 'error', text: failed });
   for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${problemText(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
   if (setup && !pending && !failed && !hasError(problems) && params.length > 0) {
-    const { free, fixed, tied } = countsOf(params.map(settingOfParam));
-    lines.unshift({ sign: 'ok', text: `The library sets the fit up: ${free} free parameters, ${fixed} fixed${tied ? `, ${tied} tied` : ''}.` });
+    lines.unshift({ sign: 'ok', text: `The library sets the fit up. Parameters: ${countsText(params)}.` });
   }
   if (setup && setup.fitter == null) lines.push({ sign: 'warn', text: 'No fitter yet: choose one to run the fit.' });
   if (setup && itemsOf(setup, 'galaxies').length === 0) lines.push({ sign: 'warn', text: 'No galaxy yet: add one in the recipe.' });

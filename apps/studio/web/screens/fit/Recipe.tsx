@@ -30,7 +30,7 @@ import { useRemembered } from '../../components/remember';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
-import { countsOf, FitParams, settingOfParam } from './FitParams';
+import { countsText, FitParams } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { SetupDraft } from './FitScreen';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
@@ -681,12 +681,11 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
 // How many parameters the fit frees, fixes and ties, and what shows them
 // (the tab of the parameters)
 function ParamsLine({ params, described, onShow }: { params: SetupParam[]; described: boolean; onShow: () => void }) {
-  const { free, fixed, tied } = countsOf(params.map(settingOfParam));
   return (
     <ProblemField path={['params']} label="The parameters">
     <section className="sh-block" id="fx-params">
       <h3 className="sh-head">
-        Parameters <span className="sh-say">{params.length ? [`${free} free`, `${fixed} fixed`, tied && `${tied} tied`].filter(Boolean).join(' · ') : described ? 'none yet' : '…'}</span>
+        Parameters <span className="sh-say">{params.length ? countsText(params) : described ? 'none yet' : '…'}</span>
       </h3>
       <p className="sh-say">
         Their starts, ranges and what a fit frees:{' '}

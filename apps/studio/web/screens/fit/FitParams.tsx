@@ -91,7 +91,6 @@ export function FitParams({
   // just edited as they are, before the library has described the fit)
   const properties = useMemo(() => Object.assign({}, ...params.map((p) => p.properties), lastProperties(setup), sent) as Record<string, unknown>, [params, setup, sent]);
   const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, asParam(p))])), [params, properties]);
-  const counts = countsOf([...settings.values()]);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)));
@@ -202,7 +201,7 @@ export function FitParams({
 
   return (
     <div className="gp fx-params">
-      <p className="fx-params-count">{params.length ? [`${counts.free} free`, `${counts.fixed} fixed`, counts.tied && `${counts.tied} tied`].filter(Boolean).join(' · ') : 'None yet'}</p>
+      <p className="fx-params-count">{params.length ? countsText(params, [...settings.values()]) : 'None yet'}</p>
       <div className="fx-params-tools">
         <label className="gp-find">
           <input ref={find} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="Find a parameter" aria-label="Find a parameter" onKeyDown={(event) => event.key === 'Escape' && (setQuery(''), list.current?.focus())} />
@@ -306,14 +305,19 @@ function pathOf(param: SetupParam): Path {
 }
 
 // How many parameters of the fit are free, fixed and tied, of their
-// settings (those set otherwise, e.g. by elements apart, in none)
-export function countsOf(settings: Setting[]): { free: number; fixed: number; tied: number } {
-  const count = (kind: Setting['kind']) => settings.filter((setting) => setting.kind === kind).length;
-  return { free: count('free'), fixed: count('fixed'), tied: count('tied') };
+// settings (those set otherwise, e.g. by elements apart, in none); of the
+// free ones their values too, all of which are fitted, if some have
+// several (e.g. one per ring)
+export function countsText(params: SetupParam[], settings: Setting[] = params.map(settingOfParam)): string {
+  const of = (kind: Setting['kind']) => params.filter((_, i) => settings[i].kind === kind);
+  const [free, fixed, tied] = [of('free'), of('fixed').length, of('tied').length];
+  const values = free.reduce((sum, param) => sum + param.size, 0);
+  const freed = values === free.length ? `${values} free` : `${values} free values (${free.length} parameter${free.length === 1 ? '' : 's'})`;
+  return [freed, `${fixed} fixed`, tied && `${tied} tied`].filter(Boolean).join(' · ');
 }
 
 // The setting of a parameter of the fit, by its properties
-export function settingOfParam(param: SetupParam): Setting {
+function settingOfParam(param: SetupParam): Setting {
   return settingOf(param.properties, asParam(param));
 }
 
