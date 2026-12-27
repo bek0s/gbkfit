@@ -1,10 +1,11 @@
 // The comparisons of the project at a glance (the home of Compare), in the
 // pattern of the other homes: a comparison, the results of fits side by
 // side (see CompareScreen): the datasets they fitted, how many results it
-// compares, the best of them by the BIC and how far behind the next one is
-// (of those that fitted one dataset alone, if it is the same: others'
-// BICs do not compare), and when its file last changed. A click on the head
-// of a column sorts by it, as the page remembers; each opens from its row.
+// compares, the best of them by the BIC, with what is wrong with it, if
+// anything, and how far behind the next one is (of those that fitted one
+// dataset alone, if it is the same: others' BICs do not compare), and when
+// its file last changed. A click on the head of a column sorts by it, as
+// the page remembers; each opens from its row.
 import { useMemo } from 'react';
 import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
@@ -16,6 +17,7 @@ import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { useResultGlances } from '../fit/Runs';
+import { Warned } from './Warned';
 import { comparedRuns, datasetNames, onlyDataset, runTitle } from '../../components/comparison';
 
 const COLUMNS: Column[] = [
@@ -68,7 +70,7 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
   const alone = found.filter((run) => onlyDataset(run) !== null);
   const comparable = datasetNames(alone).length === 1 ? alone : [];
   const glances = useResultGlances(comparable.map((run) => run.run));
-  const ranked = comparable.map((run, i) => ({ title: runTitle(run.setup, run.number), bic: glances[i]?.bic ?? null })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
+  const ranked = comparable.map((run, i) => ({ title: runTitle(run.setup, run.number), bic: glances[i]?.bic ?? null, warnings: glances[i]?.warnings ?? [] })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
   const best = ranked[0] ?? null;
   const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
   const time = modified === null ? null : Date.parse(modified);
@@ -79,7 +81,17 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
     <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>
       <td>{datasets || <span className="ov-faint">none yet</span>}</td>
       <td className="ov-num">{runs.length}</td>
-      <td>{best ? best.title : runs.length === 1 ? <span className="ov-faint">one result</span> : dash}</td>
+      <td>
+        {best ? (
+          <>
+            {best.title} <Warned warnings={best.warnings} />
+          </>
+        ) : runs.length === 1 ? (
+          <span className="ov-faint">one result</span>
+        ) : (
+          dash
+        )}
+      </td>
       <td className="ov-num">{next === null ? dash : `+${grouped(next)}`}</td>
       <td className="ov-time">{modified === null ? dash : when(modified)}</td>
     </BlockRow>

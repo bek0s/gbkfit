@@ -3,8 +3,8 @@
 // fitted (a picture of each, what it is and how many are of it; it
 // opens), and the results, each the best fit of a run, in a colour of its
 // own (that of its rows on the board and of its curves): its fit and
-// number, the data it fitted (if not all fitted the same), its fitter and
-// when it ran, its χ² reduced and how far its BIC is behind the best of
+// number, what is wrong with it, if anything, the data it fitted (if not
+// all fitted the same), its fitter and when it ran, its χ² reduced and how far its BIC is behind the best of
 // those that fitted the same dataset alone (BICs of other data, e.g. of a
 // joint fit, do not compare), what hides it from the picture, and its menu
 // (its fit, or out of the comparison); what adds one, from the runs of the
@@ -26,6 +26,7 @@ import { useEditedBlock } from '../editing';
 import { DatasetKind, DatasetPicture } from '../fit/pictures';
 import { useResultGlances, type FitResultGlance } from '../fit/Runs';
 import { ComparePicture, type CompareResult } from './ComparePicture';
+import { Warned } from './Warned';
 import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resultColour, runFileName, runInProject, runTitle, type FittedRun } from '../../components/comparison';
 
 // A result of the comparison: its run, relative to the project, in its
@@ -236,7 +237,14 @@ function ResultLine({
       <i className="cp-dot" style={{ background: result.colour }} aria-hidden="true" />
       <div className="cp-what">
         <b>{title}</b>
-        <small title={about}>{about}</small>
+        <small title={about}>
+          {glance && glance.warnings.length > 0 && (
+            <>
+              <Warned warnings={glance.warnings} /> ·{' '}
+            </>
+          )}
+          {about}
+        </small>
       </div>
       <span className="cp-merit">
         {glance?.chi2 != null ? significant(glance.chi2, 4) : '—'}

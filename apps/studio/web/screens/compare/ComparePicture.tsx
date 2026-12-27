@@ -3,11 +3,11 @@
 // dataset, then of each result that fitted it its model and its residuals,
 // as the run's best fit, see fittedConfig, is evaluated as the fit
 // evaluates it; of results of several datasets, one at a time, a tab
-// each); the merits (by dataset, of the results that fitted it: the χ²
-// reduced on it, and of the fit as a whole its χ², free parameters, AIC,
-// BIC, how far its BIC is behind the best, its evidence, evaluations, time
-// and whether it converged: those of a joint fit are of more data, so they
-// are not compared); the values (the parameters of every result side by
+// each); the merits (by dataset, of the results that fitted it: whether it
+// converged, or what is wrong with it, the χ² reduced on it, and of the
+// fit as a whole its χ², free parameters, AIC, BIC, how far its BIC is
+// behind the best, its evidence, evaluations and time: those of a joint
+// fit are of more data, so they are not compared); the values (the parameters of every result side by
 // side with their errors, see comparedValues, boxed where a result differs
 // from the best, or from the first of results of several datasets, by more
 // than their errors, and marked where one ended at a limit of its range);
@@ -22,10 +22,11 @@ import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
-import { errorsText, evidenceText, warnedText, warningsOf, type FitResult } from '../fit/result';
+import { errorsText, evidenceText, warningsOf, type FitResult } from '../fit/result';
 import { comparedTable, curvesTable } from '../fit/resultTables';
 import { apart, comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
 import { unitText } from '../../components/units';
+import { Warned } from './Warned';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, its name in
@@ -224,6 +225,7 @@ function Merits({ known, datasets }: { known: Known[]; datasets: string[] }) {
           <thead>
             <tr>
               <th>Result</th>
+              <th>Ended</th>
               <th className="fx-num fx-cp-math">χ²ᵣ</th>
               <th className="fx-num fx-cp-math">χ²</th>
               <th className="fx-num">Free</th>
@@ -233,7 +235,6 @@ function Merits({ known, datasets }: { known: Known[]; datasets: string[] }) {
               <th className="fx-num fx-cp-math">ln Z</th>
               <th className="fx-num">Evaluations</th>
               <th className="fx-num">Time</th>
-              <th>Ended</th>
             </tr>
           </thead>
           {datasets.map((dataset) => (
@@ -271,6 +272,7 @@ function MeritRows({ known, dataset }: { known: Known[]; dataset: string }) {
           <ResultName result={k.result} />
           {k === best && known.length > 1 && <span className="fx-cp-best">BEST</span>}
         </td>
+        <td>{k.fit ? warnings.length === 0 ? 'converged' : <Warned warnings={warnings} /> : '—'}</td>
         <td className="fx-num">{chi2 !== null ? significant(chi2, 4) : k.observed.isPending && k.best ? '…' : '—'}</td>
         {others.length > 0 ? (
           <td className="fx-num fx-faint fx-cp-joint" colSpan={5}>
@@ -288,7 +290,6 @@ function MeritRows({ known, dataset }: { known: Known[]; dataset: string }) {
         <td className="fx-num">{evidence ? evidenceText(evidence) : <span className="fx-faint">—</span>}</td>
         <td className="fx-num">{k.fit ? grouped(k.fit.nevals) : '—'}</td>
         <td className="fx-num">{k.fit ? duration(k.fit.time) : '—'}</td>
-        <td title={warnings.map(({ message }) => message).join('\n') || undefined}>{k.fit ? warnings.length === 0 ? 'converged' : <span className="fx-cp-flag">▲ {warnedText(warnings)}</span> : '—'}</td>
       </tr>
     );
   });
