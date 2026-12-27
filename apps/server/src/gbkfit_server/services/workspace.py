@@ -8,6 +8,7 @@ stay in it.
 import dataclasses
 import datetime
 import filecmp
+import functools
 import itertools
 import json
 import os
@@ -72,6 +73,9 @@ _STUDIO_PIECES = ('comparisons',)
 # in the piece of params of their name (e.g. galaxies/disk.yaml in
 # params/disk.yaml): as one is renamed or deleted, that piece follows
 _VALUED = ('galaxies', 'lenses')
+
+# How many descriptions of files of data are kept: the latest used
+_DESCRIPTIONS = 64
 
 
 @dataclasses.dataclass
@@ -706,9 +710,9 @@ class Workspace:
                 f"'{relative}' is not a file of data that GBKFIT reads: "
                 f"FITS ({', '.join(_DATA_FILES)})")
         try:
-            hdus = gbkfit.io.describe_fits(
-                path, spectral=spectral, unit=unit, stated=stated,
-                plane=plane)
+            hdus = _description(
+                path, os.stat(path).st_mtime_ns, spectral, unit,
+                tuple(stated), plane)
         except OSError as e:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
@@ -1156,6 +1160,21 @@ def rest_text(rest: astropy.units.Quantity) -> str:
     else:
         unit = 'GHz' if rest.to_value('GHz') >= 1 else 'MHz'
     return f"{rest.to_value(unit):.7g} {unit}"
+
+
+@functools.lru_cache(_DESCRIPTIONS)
+def _description(
+        path: str, changed: int, spectral: gbkfit.io.SpectralReading,
+        unit: str | None, stated: tuple[str, ...], plane: int | None
+) -> list[gbkfit.io.HDUDescription]:
+    """
+    Return the description of a file of data (see
+    gbkfit.io.describe_fits), kept while the file does not change
+    (changed: when it last did, st_mtime_ns): that of one of tens of
+    arrays takes seconds, and each screen that shows it asks for it.
+    """
+    return gbkfit.io.describe_fits(
+        path, spectral=spectral, unit=unit, stated=stated, plane=plane)
 
 
 def _velocities(hdu: gbkfit.io.HDUDescription) -> dict[str, Any] | None:

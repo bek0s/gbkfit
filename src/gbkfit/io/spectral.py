@@ -234,6 +234,20 @@ def unstated_spectral_axis(
     """
     if not has_wcs(header):
         return None
+    # The axes of the sky are known by their types alone: a header whose
+    # others have none (e.g. of a map) needs no world coordinates, which
+    # are slow to read (a file may have tens of maps)
+    types = {
+        axis: header_ctype(header, axis + 1).upper()
+        for axis in range(header_naxis(header))
+        if shape is None or kept_axis(shape, axis)}
+    others = [
+        axis for axis, ctype in types.items()
+        if not ctype.startswith(CELESTIAL_PREFIXES)]
+    if not any(types[axis] for axis in others):
+        return (
+            (others[0], None) if len(others) == 1 and len(types) > 1
+            else None)
     try:
         with ignoring_wcs_fixes():
             wcs = astropy.wcs.WCS(header)

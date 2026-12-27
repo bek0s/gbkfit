@@ -13,6 +13,7 @@ import pytest
 import ruamel.yaml
 from astropy.io import fits
 
+import gbkfit.io
 import gbkfit.outputs
 from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices
@@ -49,6 +50,23 @@ async def ended(job, timeout=60):
             return job
         await asyncio.sleep(0.1)
     raise TimeoutError(f"job {job.id} is still {job.state}")
+
+
+def test_a_file_is_described_again_only_once_it_changes(root, monkeypatch):
+    server = Server(root, LocalExecutor())
+    path = pathlib.Path(root, 'study/data/map.fits')
+    read = []
+    describe_fits = gbkfit.io.describe_fits
+    monkeypatch.setattr(gbkfit.io, 'describe_fits', lambda *args, **options: (
+        read.append(args), describe_fits(*args, **options))[1])
+    fits.writeto(path, np.zeros((3, 2)))
+    for unit in (None, None, 'Jy', None):
+        (array,) = server.workspace.describe('study/data/map.fits', unit=unit)
+        assert (array['shape'], array['unit']) == ([2, 3], unit)
+    assert len(read) == 2
+    fits.writeto(path, np.zeros((5, 4)), overwrite=True)
+    (array,) = server.workspace.describe('study/data/map.fits')
+    assert array['shape'] == [4, 5]
 
 
 def test_the_workspace_has_projects_and_stays_in_its_folder(root):
