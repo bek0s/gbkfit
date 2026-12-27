@@ -317,24 +317,30 @@ def test_the_unit_that_maps_without_one_are_read_in(tmp_path):
             "BUNIT missing · read as km3 s-3"))
 
 
-def cube_of_lines(continuum=0.0, noise=0.1):
+def cube_of_lines(continuum=0.0, noise=0.1, width=3):
     # A disk of lines that turn from one end of the band to the other,
     # about a hundred pixels of a larger field, on a continuum
     z, y, x = np.mgrid[:60, :30, :30].astype(float)
     source = np.hypot(x - 15, y - 15) < 6
-    line = np.exp(-0.5 * ((z - 30 - 2.5 * (x - 15)) / 3) ** 2)
+    line = np.exp(-0.5 * ((z - 30 - 2.5 * (x - 15)) / width) ** 2)
     noise = np.random.default_rng(1).normal(0, noise, z.shape)
     return ((line + continuum) * source + noise).astype(np.float32)
 
 
-@pytest.mark.parametrize('continuum, noise, found', [
-    (0.0, 0.1, False), (0.5, 0.1, True), (0.0, 0.0, False),
-    (0.5, 0.0, True)])
+@pytest.mark.parametrize('continuum, noise, width, found', [
+    (0.0, 0.1, 3, False), (0.5, 0.1, 3, True), (0.0, 0.0, 3, False),
+    (0.5, 0.0, 3, True),
+    # Seen at the ends of the band in the sum of its spectra, not in
+    # each (at 2.6 times the noise)
+    (0.15, 0.1, 3, True),
+    # Lines as wide as a third of the band, at both ends in the middle
+    # of the disk alone
+    (0.0, 0.02, 10, False), (0.2, 0.02, 10, True)])
 def test_a_cube_with_a_continuum_is_warned_of(
-        tmp_path, continuum, noise, found):
+        tmp_path, continuum, noise, width, found):
     # Its values are read; the wings of its lines are not a continuum
     path = str(tmp_path / 'cube.fits')
-    fits.writeto(path, cube_of_lines(continuum, noise))
+    fits.writeto(path, cube_of_lines(continuum, noise, width))
     problems = check_values(dict(type='pixel_spectra', data=path))
     assert problems == ((ConfigProblem(
         'warning', ['data'],
