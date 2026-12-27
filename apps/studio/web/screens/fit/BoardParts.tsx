@@ -387,16 +387,31 @@ function axisTicks([from, to]: [number, number], count: number, unit: string): {
 
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
+// The ticks of the axis at the foot of a map of a width (px), as many as
+// their numbers leave room for: each at its place, and its number inside
+// the map
+function footTicks(range: [number, number], width: number, unit: string): { text: string; x: number; middle: number }[] {
+  const most = Math.max(2, Math.floor(width / 50));
+  for (let count = most; ; count--) {
+    const placed = axisTicks(range, count, unit).map(({ text, at }) => {
+      const half = 4 * text.length;
+      return { text, x: at * width, middle: within(at * width, half, width - half), half };
+    });
+    const apart = placed.every((tick, i) => i === 0 || Math.abs(tick.middle - placed[i - 1].middle) >= tick.half + placed[i - 1].half);
+    if (apart || count === 1) return placed;
+  }
+}
+
 // The axis at the foot of a map of a width (px), from its left to its
 // right edge: with its label, or its unit after each number
 export function FootAxis({ range, width, label, unit = '' }: { range: [number, number]; width: number; label: string; unit?: string }) {
   const { foot } = unit ? BARE_AXES : AXES;
   return (
     <svg className="fx-bd-axes fx-bd-foot" width={width} height={foot} viewBox={`0 0 ${width} ${foot}`} role="img" aria-label={label}>
-      {axisTicks(range, Math.max(2, Math.floor(width / 50)), unit).map(({ text, at }) => (
+      {footTicks(range, width, unit).map(({ text, x, middle }) => (
         <g key={text}>
-          <line x1={at * width} x2={at * width} y1={0} y2={4} />
-          <text x={within(at * width, 4 * text.length, width - 4 * text.length)} y={15} textAnchor="middle">
+          <line x1={x} x2={x} y1={0} y2={4} />
+          <text x={middle} y={15} textAnchor="middle">
             {text}
           </text>
         </g>
