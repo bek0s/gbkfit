@@ -17,6 +17,7 @@ import ruamel.yaml
 from astropy.io import fits
 from fastapi.testclient import TestClient
 
+import gbkfit.model
 import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit.cosmology import DEFAULT
@@ -462,6 +463,32 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     problems = client.post('/api/v1/setups/describe', json=dict(
         path=setup, setup=content)).json()['problems']
     assert any('nothing' in p['message'] for p in problems)
+
+
+def test_a_setup_warns_of_a_galaxy_that_starts_off_its_data(client):
+    # A cube from 155 to 445 km/s, 40 by 20 arcsec about the origin
+    galaxy = copy.deepcopy(RENDERED)
+    del galaxy['components'][1]
+    cube = dict(
+        type='pixel_spectra', name='hi', size=[20, 10], step=2,
+        spectral=dict(size=30, step=10, rval=300, convention='radio'))
+
+    def warnings(**values):
+        described = client.post('/api/v1/setups/describe', json=dict(
+            path='study/setups/off.yaml', setup=dict(
+                galaxies=[galaxy], observations=[cube],
+                params=dict(properties=values)))).json()
+        return {
+            p['path'][-1]: p['message'] for p in described['problems']
+            if p['severity'] == 'warning'}
+    pdescs = gbkfit.model.galaxy_parser.load(copy.deepcopy(galaxy)).pdescs()
+    values = {name: desc.default() for name, desc in pdescs.items()} \
+        | dict(gas_vpt_vt=100, gas_vsys=300)
+    assert warnings(**values) == {}
+    assert warnings(**values | dict(gas_vsys=500, gas_xpos=30)) == dict(
+        gas_xpos="the centre of the galaxy is outside the field of 'hi'",
+        gas_vsys="the galaxy is at 499.58 km/s, outside the channels of "
+                 "'hi' (155 to 445 km/s)")
 
 
 def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(

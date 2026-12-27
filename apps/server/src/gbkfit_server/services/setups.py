@@ -22,11 +22,13 @@ from gbkfit.fitting.fitparams import FitParamBounded
 from gbkfit.fitting.uncertainty import finite_difference_steps
 from gbkfit.objective import Likelihoods
 from gbkfit.observation import FluxScale, ObservationGroup
-from gbkfit.params import ParamSpace, SolveGauss, solve_parser
+from gbkfit.params import (
+    ParamEvaluationError, ParamSpace, SolveGauss, solve_parser)
 
 from .changes import Change, recipe_changes
 from .galaxies import param_info
 from .observations import Sampling, channels_of, field_of
+from .placement import off_observations
 from .workspace import Workspace
 
 
@@ -110,7 +112,9 @@ class Setups:
         """
         Describe a setup of the given options as the file of a path (of
         a project, relative to the workspace; e.g. as it is edited, not
-        saved yet): its parameters and its problems.
+        saved yet): its parameters and its problems, with a warning for
+        each galaxy that starts off an observation
+        (see off_observations).
         """
         filename = self._workspace.path(path)
         description = gbkfit.setup.describe(
@@ -119,6 +123,9 @@ class Setups:
             dict(severity=p.severity, path=list(p.path), message=p.message)
             for p in description.problems]
         space, group = description.params, description.group
+        if space is not None and group is not None \
+                and all(p['severity'] != 'error' for p in problems):
+            problems += _off_at_start(group, space)
         pdescs = space.pdescs() if space is not None \
             else group.pdescs() if group is not None else {}
         params = (description.config or {}).get('params')
@@ -184,6 +191,24 @@ class Setups:
             config = ruamel.yaml.YAML(typ='safe').load(f)
         gbkfit.migration.migrate(config)
         return config
+
+
+def _off_at_start(
+        group: ObservationGroup, space: ParamSpace
+) -> list[dict[str, Any]]:
+    """
+    Return a warning for each galaxy of a setup that starts off an
+    observation (see off_observations), at the parameter that takes it
+    there; none, if the parameters have no value to start at.
+    """
+    try:
+        values = space.reference()
+    except (ValueError, ParamEvaluationError):
+        return []
+    return [
+        dict(severity='warning', path=['params', 'properties', name],
+             message=message)
+        for name, message in off_observations(group, values)]
 
 
 def _solvable_scales(
