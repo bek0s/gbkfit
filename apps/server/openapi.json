@@ -2784,6 +2784,92 @@
         }
       }
     },
+    "/api/v1/recipes/{path}": {
+      "get": {
+        "summary": "Recipe",
+        "description": "Return what the recipe of a setup is exported with (its file, as\nsaved; see /recipe-zips): its name, and the files that it names.",
+        "operationId": "recipe_api_v1_recipes__path__get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipe-zips/{path}": {
+      "get": {
+        "summary": "Recipe Zip",
+        "description": "Return the recipe of a setup as a zip that runs on another computer\n(see Recipe.write_zip): its configuration, with the files that it\nnames, if so asked. It is made on the disk: the files can be large.",
+        "operationId": "recipe_zip_api_v1_recipe_zips__path__get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "files",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Files"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "summary": "Devices",
@@ -7414,6 +7500,47 @@
         ],
         "title": "RangeInfo",
         "description": "The valid range of a parameter (see gbkfit's ValidRange): its ends\n(none where it has none) and whether each is out of it (exclusive)."
+      },
+      "RecipeFileInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size"
+        ],
+        "title": "RecipeFileInfo",
+        "description": "A file that a recipe names: its name relative to the recipe\n(e.g. 'data/cube.fits') and its size (bytes)."
+      },
+      "RecipeInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeFileInfo"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "files"
+        ],
+        "title": "RecipeInfo",
+        "description": "The recipe of a fit to export (see Recipe): its name, and the files\nthat it names."
       },
       "RenderInfo": {
         "properties": {

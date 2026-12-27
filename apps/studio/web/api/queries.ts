@@ -1328,6 +1328,18 @@ export function useSetupDescriptions(setups: { path: string; setup: Record<strin
   return useQueries({ queries: setups.map(({ path, setup }) => setupDescriptionQuery(path, setup)) }).map((result) => result.data);
 }
 
+// What the recipe of a setup is exported with (its file, as saved): its
+// name, and the files that it names (see the server's /recipes); asked for
+// anew each time
+export function useRecipe(path: string) {
+  return useQuery({
+    queryKey: ['recipe', path],
+    gcTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => data(api.GET('/api/v1/recipes/{path}', { signal, params: { path: { path } } })),
+  });
+}
+
 function setupDescriptionQuery(path: string, setup: Record<string, unknown> | undefined) {
   return {
     queryKey: keys.view('setup', path, JSON.stringify(setup ?? null)),

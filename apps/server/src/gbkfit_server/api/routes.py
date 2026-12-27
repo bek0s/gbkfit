@@ -8,15 +8,18 @@ sessions in the event loop of their services.
 
 import asyncio
 import functools
-from collections.abc import AsyncIterator
-from typing import Annotated, Any, Literal
+import tempfile
+import urllib.parse
+from collections.abc import AsyncIterator, Iterator
+from typing import IO, Annotated, Any, Literal
 
 import astropy.units
 import numpy as np
 from fastapi import (
     APIRouter, Body, Depends, Query, Request, Response, WebSocket,
     WebSocketException, status)
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse, PlainTextResponse, StreamingResponse)
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from starlette.requests import HTTPConnection
 
@@ -50,9 +53,10 @@ from .models import (
     ObservedRequest, PSFRequest, PSFViewInfo, PartInfo, PartRequest,
     PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
     PlacementInfo, PreferencesInfo, PreparationInfo, Problem, ProfilesView,
-    ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RotationInfo,
-    RunCurvesInfo, RunCurvesRequest, RunInfo, SamplingInfo, SessionInfo,
-    SessionRequest, SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView)
+    ProjectInfo, ProjectRename, ProjectRequest, RecipeInfo, RenderInfo,
+    RotationInfo, RunCurvesInfo, RunCurvesRequest, RunInfo, SamplingInfo,
+    SessionInfo, SessionRequest, SetupInfo, SetupObservedRequest, SetupRequest,
+    SpectrumView)
 
 
 __all__ = [
@@ -868,6 +872,46 @@ async def setup_cost(
         f"the time of a model of {request.path.rsplit('/', 1)[-1]}",
         connection.is_disconnected)
     return FitCostInfo.model_validate(cost, from_attributes=True)
+
+
+@router.get('/recipes/{path:path}')
+def recipe(server: ServerDep, path: str) -> RecipeInfo:
+    """
+    Return what the recipe of a setup is exported with (its file, as
+    saved; see /recipe-zips): its name, and the files that it names.
+    """
+    return RecipeInfo.model_validate(
+        server.recipes.recipe(path), from_attributes=True)
+
+
+@router.get(
+    '/recipe-zips/{path:path}', response_class=StreamingResponse,
+    responses={200: {'content': {'application/zip': {}}}})
+def recipe_zip(
+        server: ServerDep, path: str, files: bool = True
+) -> StreamingResponse:
+    """
+    Return the recipe of a setup as a zip that runs on another computer
+    (see Recipe.write_zip): its configuration, with the files that it
+    names, if so asked. It is made on the disk: the files can be large.
+    """
+    exported = server.recipes.recipe(path)
+    stream = tempfile.TemporaryFile()
+    exported.write_zip(stream, files)
+    size = stream.tell()
+    stream.seek(0)
+    name = urllib.parse.quote(f'{exported.name}.zip')
+    return StreamingResponse(
+        _blocks(stream), media_type='application/zip', headers={
+            'Content-Length': str(size),
+            'Content-Disposition': f"attachment; filename*=UTF-8''{name}"})
+
+
+def _blocks(stream: IO[bytes]) -> Iterator[bytes]:
+    """Yield the bytes of a stream in blocks of 1 MiB, and close it."""
+    with stream:
+        while block := stream.read(1 << 20):
+            yield block
 
 
 @router.get('/devices')

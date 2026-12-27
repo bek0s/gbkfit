@@ -3,6 +3,7 @@
 // GBKFIT reads are shown (as the server marks them).
 import { useState } from 'react';
 import { useFolder } from '../api/queries';
+import { sizeText } from './format';
 import { NavItem } from './ui/basics';
 import { Dialog } from './ui/overlays';
 
@@ -46,7 +47,7 @@ export function FilePicker({
             key={file.name}
             mono
             label={file.name}
-            right={<small className="picker-size">{size(file.size)}</small>}
+            right={<small className="picker-size">{sizeText(file.size)}</small>}
             onClick={() => onChoose(joinPath(folder, file.name))}
           />
         ))}
@@ -57,11 +58,4 @@ export function FilePicker({
       </div>
     </Dialog>
   );
-}
-
-// A size in bytes, as people read it
-function size(bytes: number): string {
-  const units = ['B', 'kB', 'MB', 'GB', 'TB'];
-  const power = Math.min(units.length - 1, Math.floor(Math.log10(Math.max(bytes, 1)) / 3));
-  return `${(bytes / 1000 ** power).toFixed(power ? 1 : 0)} ${units[power]}`;
 }

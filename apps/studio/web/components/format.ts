@@ -114,3 +114,10 @@ export function niceBelow(x: number): number {
   const power = 10 ** Math.floor(Math.log10(x));
   return ([5, 2, 1].find((m) => m * power <= x * (1 + 1e-9)) ?? 1) * power;
 }
+
+// A size in bytes, as people read it
+export function sizeText(bytes: number): string {
+  const units = ['B', 'kB', 'MB', 'GB', 'TB'];
+  const power = Math.min(units.length - 1, Math.floor(Math.log10(Math.max(bytes, 1)) / 3));
+  return `${(bytes / 1000 ** power).toFixed(power ? 1 : 0)} ${units[power]}`;
+}

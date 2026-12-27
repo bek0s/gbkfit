@@ -36,7 +36,7 @@ export function FitScreen({ name }: { name: string }) {
   const root = project ?? '.';
   const draft = useEditedBlock(root, 'setups', name);
   const { path } = draft;
-  const head = useBlockHead(root, 'setups', name);
+  const head = useBlockHead(root, 'setups', name, draft.dirty);
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.options, 300);
   const description = useSetupDescription(path, settled);

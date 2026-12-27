@@ -1006,6 +1006,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipes/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recipe
+         * @description Return what the recipe of a setup is exported with (its file, as
+         *     saved; see /recipe-zips): its name, and the files that it names.
+         */
+        get: operations["recipe_api_v1_recipes__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipe-zips/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recipe Zip
+         * @description Return the recipe of a setup as a zip that runs on another computer
+         *     (see Recipe.write_zip): its configuration, with the files that it
+         *     names, if so asked. It is made on the disk: the files can be large.
+         */
+        get: operations["recipe_zip_api_v1_recipe_zips__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -3168,6 +3211,28 @@ export interface components {
             max_exclusive: boolean;
         };
         /**
+         * RecipeFileInfo
+         * @description A file that a recipe names: its name relative to the recipe
+         *     (e.g. 'data/cube.fits') and its size (bytes).
+         */
+        RecipeFileInfo: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /**
+         * RecipeInfo
+         * @description The recipe of a fit to export (see Recipe): its name, and the files
+         *     that it names.
+         */
+        RecipeInfo: {
+            /** Name */
+            name: string;
+            /** Files */
+            files: components["schemas"]["RecipeFileInfo"][];
+        };
+        /**
          * RenderInfo
          * @description A render that runs long (see RenderPool): its id, what it renders
          *     (e.g. "galaxy ngc2403"), its kind ('galaxy', 'cube' or 'observed'),
@@ -5087,6 +5152,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FitCostInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recipe_api_v1_recipes__path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recipe_zip_api_v1_recipe_zips__path__get: {
+        parameters: {
+            query?: {
+                files?: boolean;
+            };
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */

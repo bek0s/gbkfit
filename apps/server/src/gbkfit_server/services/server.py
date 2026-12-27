@@ -13,6 +13,7 @@ from .fitters import Fitters
 from .galaxies import Galaxies
 from .lenses import Lenses
 from .observations import Observations
+from .recipes import Recipes
 from .setups import Setups
 from .executors import Executor
 from .jobs import Jobs
@@ -59,6 +60,7 @@ class Server:
     lenses : Lenses
     observations : Observations
     setups : Setups
+    recipes : Recipes
     renders : RenderPool
     preferences : Preferences
     """
@@ -80,6 +82,7 @@ class Server:
         self.lenses = Lenses(self.workspace)
         self.observations = Observations(self.workspace)
         self.setups = Setups(self.workspace)
+        self.recipes = Recipes(self.workspace)
         self.preferences = preferences if preferences is not None \
             else Preferences()
         self.renders = RenderPool(

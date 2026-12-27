@@ -84,6 +84,8 @@ __all__ = [
     'ProjectRequest',
     'ProjectRun',
     'RangeInfo',
+    'RecipeFileInfo',
+    'RecipeInfo',
     'RenderInfo',
     'RotationInfo',
     'RunCurvesInfo',
@@ -558,6 +560,24 @@ class ChangeInfo(BaseModel):
     owners: list[str | None]
     before: Any
     after: Any
+
+
+class RecipeFileInfo(BaseModel):
+    """
+    A file that a recipe names: its name relative to the recipe
+    (e.g. 'data/cube.fits') and its size (bytes).
+    """
+    name: str
+    size: int
+
+
+class RecipeInfo(BaseModel):
+    """
+    The recipe of a fit to export (see Recipe): its name, and the files
+    that it names.
+    """
+    name: str
+    files: list[RecipeFileInfo]
 
 
 class SetupObservedRequest(BaseModel):
