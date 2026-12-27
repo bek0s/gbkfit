@@ -9,14 +9,15 @@ import abc
 import contextlib
 import contextvars
 from collections.abc import Generator, Mapping, Sequence
-from typing import ClassVar
+from typing import Annotated, ClassVar, TypeAlias
 
 import astropy.units
 import numpy as np
 
 import gbkfit.units
 from gbkfit.config import (
-    BasicParser, InputError, Serializable, check_name, check_options)
+    BasicParser, InputError, QuantityOrText, Serializable, UnitKinds,
+    check_name, check_options)
 from gbkfit.grid import (
     Grid, Medium, RestValue, SpectralCoords, VelocityConvention,
     air_refractive_index, doppler, make_rest, rest_frequency)
@@ -116,6 +117,11 @@ class Line(Serializable):
 line_parser = BasicParser(Line)
 
 
+# The effective wavelength of a band, e.g. '6166 Angstrom'
+Wavelength: TypeAlias = Annotated[
+    QuantityOrText, UnitKinds(wavelength=('Angstrom', 'nm', 'um', 'mm'))]
+
+
 class Band(Serializable):
     """
     A band of images: a filter, of an effective wavelength.
@@ -141,7 +147,7 @@ class Band(Serializable):
             name=self._name,
             wavelength=gbkfit.units.format_quantity(self._wavelength))
 
-    def __init__(self, name: str, wavelength: str | astropy.units.Quantity):
+    def __init__(self, name: str, wavelength: Wavelength):
         check_options(Band.__init__, locals())
         check_name(name)
         error = ValueError(
@@ -241,9 +247,10 @@ class LineCatalogue:
         """
         if name not in self._bands:
             raise ValueError(
-                f"there is no band {name!r}: declare it, with its effective "
-                f"wavelength, in the section bands (e.g. bands: {{{name}: "
-                f"6166 Angstrom}}); declared: {list(self._bands)}")
+                f"there is no band {name!r}: give it with its effective "
+                f"wavelength (e.g. {{name: {name}, wavelength: 6166 "
+                f"Angstrom}}), or declare it in the section bands (bands: "
+                f"{{{name}: 6166 Angstrom}}); declared: {list(self._bands)}")
         return self._bands[name]
 
     def line(self, name: str) -> Line:
