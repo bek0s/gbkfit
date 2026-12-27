@@ -13,7 +13,7 @@ import pytest
 from gbkfit.config import (
     ConfigError, InputError, config_path, error_location)
 from gbkfit.dataset import (
-    Data, DatasetPixelBrightness, DatasetPixelMoments)
+    Data, DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra)
 from gbkfit.grid import SpectralAxis
 from gbkfit.instrument import Instrument, LSFGauss
 from gbkfit.io import Beam
@@ -22,7 +22,7 @@ from gbkfit.objective import (
     FittedNoise, LikelihoodGauss, Likelihoods, UpperLimit)
 from gbkfit.observation import (
     ObservationGroup, ObservationPixelBrightness, ObservationPixelMoments,
-    observation_parser)
+    ObservationPixelSpectra, observation_parser)
 
 
 def test_options_from_data():
@@ -58,6 +58,41 @@ def test_options_given_with_data_serve_only_without_data(caplog):
     assert caplog.text.count("those given are used only without data") == 2
     with pytest.raises(ValueError, match="needed without data"):
         ObservationPixelMoments(spectral)
+
+
+@pytest.mark.parametrize('given, path, message', [
+    # A field of 10 arcsec, on that of the data, or 0.01 deg from it
+    (dict(size=(10, 10), rval=(34.3401, -5.15)), None, None),
+    (dict(size=(10, 10), rval=(34.35, -5.15)), 'rval',
+     "35.9 arcsec from the data, another field"),
+    (dict(rval=(34.48, -5.23)), 'rval',
+     "9.64 arcmin from the data, another field"),
+    (dict(rval=(0, 0)), None, None),
+    # The rest of another line; Halpha in air and in vacuum are one
+    (dict(spectral=SpectralAxis(rest='1.51446 um')), 'spectral.rest',
+     "1.51446 um, but the data are at 0.656461 um, another line"),
+    (dict(spectral=SpectralAxis(rest='6562.8 Angstrom')), None, None),
+    (dict(spectral=SpectralAxis()), None, None)])
+def test_an_observation_of_another_field_or_line_is_warned_of(
+        caplog, given, path, message):
+    # Its PSF and LSF were used for a galaxy 10 arcmin away, seen in
+    # another band, without a word
+    data = DatasetPixelSpectra(
+        Data(np.zeros((5, 10, 10))), rval=(34.34, -5.15),
+        spectral=SpectralAxis(rest='6564.61 Angstrom'))
+    options = dict(size=(10, 10)) | given
+    with caplog.at_level(logging.WARNING):
+        ObservationPixelSpectra.from_data(data, **options)
+    warnings = [
+        record.getMessage() for record in caplog.records
+        if 'the data' in record.getMessage()]
+    if path is None:
+        assert not warnings
+    else:
+        (warning,) = warnings
+        assert warning == (
+            f"{path}: {message} · check its PSF and LSF, or leave "
+            f"{'its place' if path == 'rval' else 'it'} out")
 
 
 @pytest.mark.parametrize('dataset_class, observation_class, shape', [

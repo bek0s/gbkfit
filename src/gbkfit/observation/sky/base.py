@@ -36,7 +36,8 @@ from ..observation import (
 from ..plan import FluxScale, Linearity, ObservationPlan
 from ._checks import (
     check_beams, check_convention, check_flux_scale, check_offsets,
-    check_psf_sampling, has_correlated_noise, light_unit)
+    check_psf_sampling, has_correlated_noise, light_unit, warn_other_field,
+    warn_other_line)
 from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits, LightUnit
 from ._flux_scale import FluxScaledPlan
@@ -984,6 +985,11 @@ class ObservationSky(Observation, abc.ABC):
         its tracer, on its spectral axis or in its image.
         """
         return View(self.spectral_view, self._tracer)
+
+    def _warn_other_data(self, given: Mapping[str, Any]) -> None:
+        # Those of another field, or of another line
+        warn_other_field(given, self._constructor_options())
+        warn_other_line(given.get('spectral'), self.spectral())
 
     def light_seen(
             self, seen: SeenGalaxies

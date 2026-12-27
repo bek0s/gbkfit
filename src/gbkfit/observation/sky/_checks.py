@@ -2,16 +2,17 @@
 The checks of the options of an observation on the sky
 (see ObservationSky): the convention of the velocities of its model, its
 offsets, its flux scale, the unit of its model without data, the
-sampling of its PSF by the pixels of its model, and the beams of its
-data against its PSF.
+sampling of its PSF by the pixels of its model, the beams of its data
+against its PSF, and its place and its line against those of its data.
 """
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import astropy.units
 import numpy as np
+from astropy.coordinates import SkyCoord
 
 import gbkfit.units
 from gbkfit.config import InputError, config_path, describe_typed_class, warn
@@ -335,3 +336,76 @@ def _psf_text(psf: PSF | None) -> str:
     if (own := psf.exact_beam()) is not None:
         return f"the beam {_beam_text(own)}"
     return f"of type {psf.type()!r}, not a Gaussian"
+
+
+def warn_other_field(
+        given: Mapping[str, Any], own: Mapping[str, Any]
+) -> None:
+    """
+    Warn, at its option, of the place on the sky given to an observation
+    that is made for data of another, of which its field has nothing
+    (e.g. that of another galaxy): the rest of its options, its PSF and
+    its LSF, are then likely not of these data either.
+
+    Parameters
+    ----------
+    given : Mapping
+        The options of the grid as given (see GRID_OPTIONS).
+    own : Mapping
+        Those of the observation, of its data.
+    """
+    places = [options.get('rval') for options in (given, own)]
+    # (0, 0: the place of data that do not say theirs)
+    if any(np.size(place) != 2 or not np.any(place) for place in places):
+        return
+    there, here = (SkyCoord(*place, unit='deg') for place in places)
+    away = there.separation(here).to_value('arcsec')
+    if away > _reach(given) + _reach(own):
+        with config_path('rval'):
+            warn(f"{_angle(away)} from the data, another field · check its "
+                 f"PSF and LSF, or leave its place out")
+
+
+def _reach(options: Mapping[str, Any]) -> float:
+    """
+    Return how far the field of a grid goes from its reference pixel
+    (arcsec), of its options; 0 without a size.
+    """
+    if options.get('size') is None:
+        return 0.0
+    size = np.broadcast_to(options['size'], 2)
+    step = np.broadcast_to(
+        1.0 if options.get('step') is None else options['step'], 2)
+    rpix = size / 2 - 0.5 if options.get('rpix') is None \
+        else np.broadcast_to(options['rpix'], 2)
+    return float(np.hypot(*(
+        np.maximum(np.abs(rpix), np.abs(size - 1 - rpix)) * np.abs(step))))
+
+
+def _angle(arcsec: float) -> str:
+    """Return an angle on the sky in words, of its size."""
+    for unit, size in (('deg', 3600), ('arcmin', 60)):
+        if arcsec >= size:
+            return f"{arcsec / size:.3g} {unit}"
+    return f"{arcsec:.3g} arcsec"
+
+
+def warn_other_line(
+        given: SpectralAxis | None, own: SpectralAxis | None
+) -> None:
+    """
+    Warn, at its option, of the rest of the spectral axis given to an
+    observation that is made for data of another line (see
+    warn_other_field).
+    """
+    rests = [None if axis is None else axis.rest() for axis in (given, own)]
+    if any(rest is None for rest in rests):
+        return
+    there, here = (
+        rest.to_value(astropy.units.um, astropy.units.spectral())
+        for rest in rests)
+    # (more than a line in air is from the same in vacuum)
+    if abs(there / here - 1) > 1e-3:
+        with config_path('spectral', 'rest'):
+            warn(f"{there:.6g} um, but the data are at {here:.6g} um, "
+                 f"another line · check its PSF and LSF, or leave it out")

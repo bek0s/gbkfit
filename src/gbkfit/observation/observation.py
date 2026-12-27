@@ -448,7 +448,8 @@ class Observation(TypedSerializable, abc.ABC):
         """
         cls.check_dataset_class(dataset)
         from_data = cls.options_from_data(dataset)
-        if given := [key for key in from_data if options.get(key) is not None]:
+        given = [key for key in from_data if options.get(key) is not None]
+        if given:
             _log.info(
                 "%s: its data give the options %s; those given are used "
                 "only without data", describe_typed_class(cls, 'observation'),
@@ -460,7 +461,14 @@ class Observation(TypedSerializable, abc.ABC):
         observation.check_dataset(dataset)
         observation._take_data_properties(
             observation._data_properties_of(dataset))
+        observation._warn_other_data({key: options[key] for key in given})
         return observation
+
+    def _warn_other_data(self, given: Mapping[str, Any]) -> None:
+        """
+        Warn of the options given that the data give too, if they are of
+        other data (e.g. of another galaxy); nothing here.
+        """
 
     def for_data(self, dataset: Dataset) -> Self:
         """
