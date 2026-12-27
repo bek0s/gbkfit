@@ -12,7 +12,8 @@ import numpy as np
 
 from gbkfit.config import (
     TypedSerializable, check_name, check_options, describe_typed_class)
-from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
+from gbkfit.params.pdescs import (
+    ParamDesc, ParamScalarDesc, ParamUnit, ParamVectorDesc)
 from .options import (
     Blobs, Direction, DispersionDirection, Nodewise, SAMPLING_DEFAULT, Sampling,
     TraitOption, VPT_DIRECTIONS, VPT_DIRECTION_PLANE, Zmax, splits_around)
@@ -103,15 +104,16 @@ class Amplitude:
     noun, e.g. 'density', in the descriptions of the other parameters),
     its title and description as a level (of a uniform shape, e.g.
     'Density' and "the surface density") and as the value at the centre
-    (e.g. 'Central density'), its unit (None for a density, whose
-    component knows it), its least value, if any, and its default.
+    (e.g. 'Central density'), its unit (None if not known: that of a
+    density is of its component), its least value, if any, and its
+    default.
     """
     quantity: str
     title: str
     desc: str
     central_title: str
     central_desc: str
-    unit: str | None
+    unit: str | ParamUnit | None
     min: float | None
     default: float
 
@@ -131,11 +133,13 @@ class Amplitude:
 
     def as_other(self, pdesc: ParamDesc, other: Amplitude) -> ParamDesc:
         """
-        Return the description of an amplitude that it made (see level,
-        central and rings) as other would make it, of its title and
-        description (e.g. of a density trait whose amplitude is the
-        coefficient of line opacity); one it did not make, as it is.
+        Return the description of a parameter in the unit of the
+        amplitude in that of other, and of one that it made (see level,
+        central and rings), of the title and description of other too
+        (e.g. of a density trait whose amplitude is the coefficient of
+        line opacity).
         """
+        pdesc = pdesc.with_unit(other.unit)
         if pdesc.title() == self.central_title:
             return pdesc.with_title(other.central_title, other.central_desc)
         if pdesc.title() != self.title:

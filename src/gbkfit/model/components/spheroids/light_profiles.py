@@ -61,8 +61,14 @@ class LightProfile(TypedSerializable, abc.ABC):
         return dict(type=self.type())
 
     @abc.abstractmethod
-    def pdescs(self) -> dict[str, ParamDesc]:
-        """Return its parameters, by name."""
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
+        """
+        Return its parameters, by name, with what its amplitudes are of
+        (a noun) in their titles and descriptions: e.g. the optical
+        depth of dust.
+        """
 
     @abc.abstractmethod
     def amplitudes(self) -> tuple[str, ...]:
@@ -269,12 +275,14 @@ class LightSersic(LightProfile):
     def type_title() -> str:
         return 'Sersic'
 
-    def pdescs(self) -> dict[str, ParamDesc]:
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
         return dict(
             ie=ParamScalarDesc(
-                title='Effective surface brightness',
-                desc="the surface brightness at the effective radius, "
-                     "face-on", default=1),
+                title=f'Effective {quantity}',
+                desc=f"the {quantity} at the effective radius, face-on",
+                default=1),
             re=ParamScalarDesc(
                 title='Effective radius', desc="the effective radius",
                 min=0, min_exclusive=True, unit='arcsec', default=1),
@@ -410,13 +418,15 @@ class LightMGE(LightProfile):
         """Return the number of its Gaussians."""
         return self._ngauss
 
-    def pdescs(self) -> dict[str, ParamDesc]:
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
         n = self._ngauss
         return dict(
             i0=ParamVectorDesc(
-                n, title='Peak surface brightness',
-                desc="the peak surface brightness of each Gaussian, "
-                     "face-on", default=1),
+                n, title=f'Peak {quantity}',
+                desc=f"the peak {quantity} of each Gaussian, face-on",
+                default=1),
             sigma=ParamVectorDesc(
                 n, title='Width', desc="the dispersion of each Gaussian",
                 min=0, min_exclusive=True, unit='arcsec', default=1),
@@ -533,11 +543,14 @@ class LightNodewise(LightProfile):
         profile._interp = interp
         return profile
 
-    def pdescs(self) -> dict[str, ParamDesc]:
+    def pdescs(
+            self, quantity: str = 'surface brightness'
+    ) -> dict[str, ParamDesc]:
         return dict(i=ParamVectorDesc(
-            len(self._placed_radii()) - 1, title='Surface brightness',
-            desc="the surface brightness at each node but the last, "
-                 "face-on", default=1))
+            len(self._placed_radii()) - 1,
+            title=f'{quantity[0].upper()}{quantity[1:]}',
+            desc=f"the {quantity} at each node but the last, face-on",
+            default=1))
 
     def amplitudes(self) -> tuple[str, ...]:
         return ('i',)

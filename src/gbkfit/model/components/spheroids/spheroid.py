@@ -35,11 +35,12 @@ from ...linearity import Additive, Orbits
 from ...mass.base import FollowedDensity, SpheroidDensity
 from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
 from .. import traits
-from .._line_opacity import LineOpacity, line_opacity_traits
+from .._line_opacity import (
+    LineOpacity, coefficient_amplitude, line_opacity_traits)
 from .._native import BufferedPlan, NativeComponentPlan, light_setup
 from .._nodal import (
     NodalTraits, TraitTable, evaluate_native_traits, native_traits)
-from .._units import density_unit, line_opacity_unit, mass_per_unit
+from .._units import density_unit, mass_per_unit
 from ..base import (
     Component, ComponentLinks, ComponentPart, FrameParams, dump_name)
 from ..component_traits import kinematic_traits
@@ -273,7 +274,9 @@ class Spheroid(Component, abc.ABC):
         # The amplitudes of the profile in the unit of its light, or of
         # the optical depth of its dust
         amplitudes = pdescs_with_units(
-            profile.pdescs(),
+            profile.pdescs(
+                'surface brightness' if light is not None
+                else 'optical depth (V)'),
             dict.fromkeys(profile.amplitudes(), density_unit(light)))
         others = self._geometry_pdescs | amplitudes \
             | (shape.pdescs() if shape is not None else {})
@@ -579,8 +582,8 @@ class TraitSpheroid(Spheroid, abc.ABC):
         self._opacity_lines = lines
         if opacity_traits:
             self._opacity_traits = motion.other_traits(
-                'opt', opacity_traits, prefixes, line_opacity_unit(light),
-                places)
+                'opt', opacity_traits, prefixes,
+                coefficient_amplitude(light), places)
             self._pdescs = self._pdescs | self._opacity_traits.pdescs()
 
     def opacity_traits(self) -> NodalTraits | None:

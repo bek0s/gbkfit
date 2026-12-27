@@ -6,7 +6,6 @@ import abc
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
-import astropy.units
 import numpy as np
 from annotated_types import Gt, Le
 
@@ -355,7 +354,7 @@ class CloudDisk(_nodal.NodalDisk):
             interp: type[Interpolator],
             traits_: dict[str, Sequence[traits.Trait]],
             prefixes: dict[str, str | Sequence[str]],
-            density_units: dict[str, astropy.units.UnitBase | None],
+            amplitudes: dict[str, traits.Amplitude],
             opacity_lines: Sequence[int] = (),
             equilibrium: traits.DispersionEquilibrium | None = None,
             height: traits.RHTraitEquilibrium | None = None,
@@ -366,7 +365,7 @@ class CloudDisk(_nodal.NodalDisk):
     ):
         super().__init__(
             loose, tilted, rnodes, rstep, interp, traits_, prefixes,
-            density_units, opacity_lines, equilibrium, height,
+            amplitudes, opacity_lines, equilibrium, height,
             pressure_support, fluid, systemic, places)
         self._clouds = clouds
 

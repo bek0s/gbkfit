@@ -326,6 +326,14 @@ def test_errors_have_paths():
         "components[0].vptraits[1].sampling: must be")
 
 
+@pytest.mark.parametrize('name, param, title', [
+    ('dust_smdisk', 'rpt_a', 'Central optical depth (V)'),
+    ('band_smdisk_thick', 'rpt_a', 'Central density')])
+def test_the_amplitude_of_dust_is_an_optical_depth(name, param, title):
+    galaxy = galaxy_parser.load(dict(components=[component_info(name)]))
+    assert galaxy.pdescs()[param].title() == title
+
+
 def test_at_most_max_traits_of_a_kind():
     # The native kernels take at most MAX_TRAITS traits of each kind
     from gbkfit.model.components._nodal import MAX_TRAITS

@@ -14,13 +14,12 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Any
 
-import astropy.units
 import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math import interpolation
 from gbkfit.math.interpolation import Interpolator
-from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
+from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.utils import iterutils
 from .nodes import Nodes
 from ._native import ParamBuffer
@@ -30,20 +29,6 @@ from .traits import (
     DPT_DIRECTION_DEFAULT, Amplitude, DPTrait, GalaxyInput, HTrait,
     HeightInput, ImageInput, RPTrait, RotationFactorsInput, RotationInput,
     SAMPLING_TAIL, Trait, VPTrait, WaveInput, trait_desc)
-
-# What the amplitudes of the density polar traits of a kind are where
-# they are not densities, their titles and descriptions
-# (see Amplitude.as_other): the coefficients 1/S of line opacity ('opt',
-# see LineOpacity)
-_AMPLITUDES = dict(opt=Amplitude(
-    quantity='coefficient', title='Coefficient',
-    desc="the coefficient 1/S of the line opacity of its line (S its "
-         "source function)",
-    central_title='Central coefficient',
-    central_desc="the coefficient 1/S of the line opacity of its line at "
-                 "the centre",
-    unit=None, min=None, default=1))
-
 
 # The most traits of one kind that the native kernels take
 # (TRAIT_NUM_MAX in constants.hpp)
@@ -213,8 +198,7 @@ def _trait_params(
         nrnodes: int,
         nsubrnodes: int,
         ntail: int,
-        density_unit: astropy.units.UnitBase | None,
-        amplitude: Amplitude | None = None
+        amplitude: Amplitude | None
 ) -> TraitParams:
     """
     Return the parameters of the traits of one kind, of the given prefix
@@ -222,23 +206,19 @@ def _trait_params(
     node-wise parameter has a value for each node, or for each subnode
     if its trait samples it at the subnodes, and also for each of the
     ntail radii of the tail if beyond (see SAMPLING_TAIL). The
-    amplitudes of density polar traits are in the given unit of their
-    density (None if not known), and have the title and description of
-    the given amplitude where they are not densities (see _AMPLITUDES).
+    amplitudes of density polar traits are the given one (None if they
+    have none).
     """
     params_list = []
     for trait in traits_:
         sampling = trait.sampling()
         nnodes = {'subrings': nsubrnodes, SAMPLING_TAIL: nsubrnodes + ntail}
         nnodes = nnodes.get(sampling, nrnodes)
-        units = dict.fromkeys(trait.amplitudes(), density_unit) \
-            if isinstance(trait, RPTrait) else {}
-        params_sm = pdescs_with_units(trait.params_sm(), units)
-        params_rnw = pdescs_with_units(trait.params_rnw(nnodes), units)
+        params_sm, params_rnw = trait.params_sm(), trait.params_rnw(nnodes)
         if amplitude is not None and isinstance(trait, RPTrait):
             params_sm, params_rnw = (
                 {name: trait.AMPLITUDE.as_other(pdesc, amplitude)
-                 if name in units else pdesc
+                 if name in trait.amplitudes() else pdesc
                  for name, pdesc in params.items()}
                 for params in (params_sm, params_rnw))
         params_list.append(
@@ -410,11 +390,10 @@ class NodalTraits:
     their trait samples them, each in its place in the configuration of
     its component: that of its kind in places, if given (e.g. of 'opt',
     see line_opacity_traits), else its option (see TRAIT_OPTIONS) and
-    its index. A kind without traits has no parameters. The amplitudes
-    of the density polar traits of a kind (see RPTrait.amplitudes) are
-    in the unit of their density in density_units (e.g. of 'rpt', that
-    of the light of a component that emits), or have none if it is not
-    known (or not given).
+    its index. A kind without traits has no parameters. amplitudes has
+    what the amplitudes of the density polar traits of each kind are
+    (see RPTrait.amplitudes; e.g. of 'rpt', a density in the unit of the
+    light of a component that emits).
     """
 
     def __init__(
@@ -422,7 +401,7 @@ class NodalTraits:
             kinds: Sequence[str],
             traits_: dict[str, Sequence[Trait]],
             prefixes: Mapping[str, Sequence[str]],
-            density_units: Mapping[str, astropy.units.UnitBase | None],
+            amplitudes: Mapping[str, Amplitude],
             rnodes: Sequence[float],
             subrnodes: Sequence[float],
             interp: type[Interpolator],
@@ -437,8 +416,7 @@ class NodalTraits:
         self._params = {
             kind: _trait_params(
                 traits_of_kind, prefixes.get(kind, kind), len(rnodes),
-                len(subrnodes), len(self._tail), density_units.get(kind),
-                _AMPLITUDES.get(kind))
+                len(subrnodes), len(self._tail), amplitudes.get(kind))
             for kind, traits_of_kind in self._traits.items()}
         # A height trait that several polar traits share (one of its
         # kind) has one set of parameters; the native kernels pair the
@@ -764,11 +742,11 @@ class Nodal(abc.ABC):
     has its traits of each kind, which can leave kinds out (no traits);
     prefixes has the prefix of the parameters of each trait of the kinds
     that are not named after their kind (e.g. 'op_halpha_' of 'opt');
-    density_units has the unit of the density of the density polar
-    traits of each kind, if known (see NodalTraits); and opacity_lines
-    the line of each trait of line opacity ('opt', see LineOpacity): its
-    index among the lines of the light; places the place of each trait
-    of the kinds that are not in that of their option (see NodalTraits).
+    amplitudes has what the amplitudes of the density polar traits of
+    each kind are (see NodalTraits); opacity_lines the line of each
+    trait of line opacity ('opt', see LineOpacity): its index among the
+    lines of the light; and places the place of each trait of the kinds
+    that are not in that of their option (see NodalTraits).
     """
 
     def __init__(
@@ -779,7 +757,7 @@ class Nodal(abc.ABC):
             interp: type[Interpolator],
             traits_: Mapping[str, Sequence[Trait]],
             prefixes: Mapping[str, str | Sequence[str]],
-            density_units: Mapping[str, astropy.units.UnitBase | None],
+            amplitudes: Mapping[str, Amplitude],
             opacity_lines: Sequence[int] = (),
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
@@ -789,7 +767,7 @@ class Nodal(abc.ABC):
         self._subrnodes = subring_radii(rnodes, rstep)
         self._interp = interp
         self._traits = NodalTraits(
-            kinds, dict(traits_), dict(prefixes), dict(density_units),
+            kinds, dict(traits_), dict(prefixes), dict(amplitudes),
             rnodes, self._subrnodes, interp, places)
 
     def rnodes(self) -> tuple[float, ...]:

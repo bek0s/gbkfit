@@ -6,6 +6,7 @@ as the component holds them (line_opacity_traits; of a disk or a cone,
 with the units of its densities, nodal_options).
 """
 
+import dataclasses
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -15,7 +16,7 @@ from . import traits
 from ._nodal import MAX_TRAITS, trait_prefixes
 from ._units import density_unit, line_opacity_unit
 from .roles import Light, Opacity
-from .traits import RPTrait, rpt_parser
+from .traits import Amplitude, RPTrait, rpt_parser
 
 
 class LineOpacity(Opacity, Serializable):
@@ -197,6 +198,44 @@ def line_opacity_traits(
     return tuple(tuple(values) for values in result)
 
 
+# What the amplitudes of density polar traits are where they are not
+# densities (see Amplitude): the optical depth of dust, and the
+# coefficients 1/S of line opacity (see LineOpacity)
+_OPTICAL_DEPTH = Amplitude(
+    quantity='optical depth', title='Optical depth (V)',
+    desc="the optical depth at V, seen face-on",
+    central_title='Central optical depth (V)',
+    central_desc="the optical depth at V at the centre, seen face-on",
+    unit=None, min=None, default=1)
+_COEFFICIENT = Amplitude(
+    quantity='coefficient', title='Coefficient',
+    desc="the coefficient 1/S of the line opacity of its line (S its "
+         "source function)",
+    central_title='Central coefficient',
+    central_desc="the coefficient 1/S of the line opacity of its line at "
+                 "the centre",
+    unit=None, min=None, default=1)
+
+
+def density_amplitude(light: Light | None) -> Amplitude:
+    """
+    Return what the amplitudes of the density polar traits of a
+    component of the given light are: densities of its light, or without
+    light, the optical depth of its dust (see density_unit).
+    """
+    amplitude = _OPTICAL_DEPTH if light is None else RPTrait.AMPLITUDE
+    return dataclasses.replace(amplitude, unit=density_unit(light))
+
+
+def coefficient_amplitude(light: Light | None) -> Amplitude:
+    """
+    Return what the amplitudes of the coefficient traits of the line
+    opacity of a component of the given light are
+    (see line_opacity_unit).
+    """
+    return dataclasses.replace(_COEFFICIENT, unit=line_opacity_unit(light))
+
+
 def nodal_options(
         traits_: Mapping[str, Sequence[traits.Trait]],
         light: Light | None,
@@ -206,8 +245,9 @@ def nodal_options(
     Return the options of a component of traits on radial nodes
     (see Nodal) that its traits by kind and its roles give: its
     traits with the coefficient traits of its line opacity, if any, and
-    their prefixes, lines and places (see line_opacity_traits), and the
-    units of its densities (see density_unit and line_opacity_unit).
+    their prefixes, lines and places (see line_opacity_traits), and what
+    their amplitudes are (see density_amplitude and
+    coefficient_amplitude).
 
     Raises
     ------
@@ -222,6 +262,6 @@ def nodal_options(
         traits_['opt'] = coefficients
     return dict(
         traits_=traits_, prefixes=dict(opt=prefixes),
-        density_units=dict(
-            rpt=density_unit(light), opt=line_opacity_unit(light)),
+        amplitudes=dict(
+            rpt=density_amplitude(light), opt=coefficient_amplitude(light)),
         opacity_lines=lines, places=dict(opt=places))

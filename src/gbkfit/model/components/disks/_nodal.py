@@ -10,7 +10,6 @@ import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-import astropy.units
 import numpy as np
 import numpy.typing as npt
 
@@ -25,7 +24,8 @@ from .._nodal import (
     native_traits)
 from ..plan import NativeGrid
 from ..stage import ComponentState
-from ..traits import DispersionEquilibrium, RHTraitEquilibrium, Trait
+from ..traits import (
+    Amplitude, DispersionEquilibrium, RHTraitEquilibrium, Trait)
 from .pressure import PressureSupport
 
 
@@ -91,7 +91,7 @@ class NodalDisk(Nodal):
             interp: type[Interpolator],
             traits_: dict[str, Sequence[Trait]],
             prefixes: dict[str, str | Sequence[str]],
-            density_units: dict[str, astropy.units.UnitBase | None],
+            amplitudes: dict[str, Amplitude],
             opacity_lines: Sequence[int] = (),
             equilibrium: DispersionEquilibrium | None = None,
             height: RHTraitEquilibrium | None = None,
@@ -101,8 +101,8 @@ class NodalDisk(Nodal):
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         """
-        traits_, prefixes, density_units and opacity_lines are as those
-        of Nodal. equilibrium is its vertical equilibrium, if any
+        traits_, prefixes, amplitudes and opacity_lines are as those of
+        Nodal. equilibrium is its vertical equilibrium, if any
         (see traits.DispersionEquilibrium; not in traits_, as the
         kernels do not evaluate it), height the vertical equilibrium of
         its thickness, if any (see traits.RHTraitEquilibrium: that of
@@ -116,7 +116,7 @@ class NodalDisk(Nodal):
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
-            density_units, opacity_lines, places)
+            amplitudes, opacity_lines, places)
         self._loose = loose
         self._tilted = tilted
         self._equilibrium = equilibrium

@@ -7,7 +7,6 @@ import abc
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-import astropy.units
 import numpy as np
 import numpy.typing as npt
 
@@ -19,7 +18,7 @@ from .._native import BufferedPlan
 from .._nodal import Nodal, evaluate_native_traits, native_traits
 from ..plan import NativeGrid
 from ..stage import ComponentState
-from ..traits import Trait
+from ..traits import Amplitude, Trait
 
 
 # The kinds of traits of a cone: density (r), velocity (v) and
@@ -61,7 +60,7 @@ class NodalCone(Nodal):
             interp: type[Interpolator],
             traits_: dict[str, Sequence[Trait]],
             prefixes: dict[str, str | Sequence[str]],
-            density_units: dict[str, astropy.units.UnitBase | None],
+            amplitudes: dict[str, Amplitude],
             opacity_lines: Sequence[int] = (),
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
@@ -70,7 +69,7 @@ class NodalCone(Nodal):
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
-            density_units, opacity_lines, places)
+            amplitudes, opacity_lines, places)
         self._sides = sides
         self._geometry_pdescs = {
             name: pdesc for name, pdesc in GEOMETRY_PDESCS.items()
