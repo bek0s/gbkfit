@@ -11,7 +11,7 @@ legible by night as by day. Each scheme is the tokens of web/palette.ts
 """
 
 import itertools
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import cmcrameri.cm  # noqa: F401 (the maps of Crameri, as cmc.*)
@@ -261,39 +261,59 @@ def maps() -> dict[str, dict[str, Any]]:
             for name, title in MAPS.items()}
 
 
-def _categories(kind: str, hue: float, panel: str, lift: float) -> list[str]:
-    # The colours of things told apart: six hues 60 degrees apart,
-    # within the band of lightness in which a mark reads on the panel,
-    # at two lightnesses by turns, the first of the hue of the theme,
-    # the others in the order that keeps neighbours, in the order and
-    # round it, the most apart: the least of their chroma, their
-    # contrast with the panel, and their differences from their
+def _surfaces(choices: dict[str, Any], kind: str) -> dict[str, str]:
+    # The surfaces of a scheme, of its tint
+    hue, chroma = choices['tint'][kind]
+    lift = _lift(choices, kind)
+    return {name.rstrip('_'): oklch(light + lift, chroma, hue)
+            for name, light in SURFACES[kind].items()}
+
+
+def _lift(choices: dict[str, Any], kind: str) -> float:
+    return choices.get('lift', 0) if kind == 'dark' else 0
+
+
+def _categories(
+        choices: dict[str, Any], kind: str, order: Sequence[int]
+) -> list[str]:
+    # The colours of things told apart, in an order: six hues 60 degrees
+    # apart from that of the theme, within the band of lightness in
+    # which a mark reads on the panel, at two lightnesses by turns
+    lift = min(_lift(choices, kind), 0.1)
+    high, low, chroma = (0.655, 0.535 + lift, 0.16) if kind == 'dark' \
+        else (0.62, 0.49, 0.16)
+    return [oklch(low if i % 2 else high, chroma, choices['hue'] + 60 * k)
+            for i, k in enumerate(order)]
+
+
+def _category_order(choices: dict[str, Any]) -> tuple[int, ...]:
+    # The order of the hues of the categories, the same in both schemes
+    # (a thing keeps its hue from day to night): that of the theme
+    # first, the others so that neighbours, in the order and round it,
+    # are the most apart in the worse scheme: the least of their chroma,
+    # their contrast with the panel, and their differences from their
     # neighbours, over the floors of the audit
-    high, low, chroma = (0.655, 0.555 + lift, 0.16) if kind == 'dark' \
-        else (0.62, 0.48, 0.16)
-    hues = [hue + 60 * k for k in range(6)]
+    panels = {kind: _surfaces(choices, kind)['panel']
+              for kind in ('dark', 'light')}
 
-    def colours(order):
-        return [oklch(low if i % 2 else high, chroma, h)
-                for i, h in enumerate(order)]
-
-    def score(cats):
-        return min(min(
-            lch(c)[1] / 0.1, contrast(c, panel) / 3,
-            difference(c, cats[(i + 1) % 6]) / 15,
-            blind_difference(c, cats[(i + 1) % 6]) / 8)
+    def score(order):
+        return min(
+            min(lch(c)[1] / 0.1, contrast(c, panel) / 3,
+                difference(c, cats[(i + 1) % 6]) / 15,
+                blind_difference(c, cats[(i + 1) % 6]) / 8)
+            for kind, panel in panels.items()
+            for cats in [_categories(choices, kind, order)]
             for i, c in enumerate(cats))
 
-    candidates = (colours([hues[0], *order])
-                  for order in itertools.permutations(hues[1:]))
-    return max(candidates, key=score)
+    return max(((0, *rest) for rest in itertools.permutations(range(1, 6))),
+               key=score)
 
 
-def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
+def _scheme(
+        choices: dict[str, Any], kind: str, order: Sequence[int]
+) -> dict[str, str]:
     hue, chroma = choices['tint'][kind]
-    lift = choices.get('lift', 0) if kind == 'dark' else 0
-    surface = {name.rstrip('_'): oklch(light + lift, chroma, hue)
-               for name, light in SURFACES[kind].items()}
+    surface = _surfaces(choices, kind)
     chrome, bg, field, panel, panel2, raise_ = (
         surface[name]
         for name in ('chrome', 'bg', 'field', 'panel', 'panel2', 'raise'))
@@ -356,7 +376,7 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
     seq = _sampled(chosen if isinstance(chosen, str) else chosen[kind],
                    kind == 'dark')
     div = _sampled(DIVERGING[kind])
-    cats = _categories(kind, choices['hue'], panel, min(lift, 0.1))
+    cats = _categories(choices, kind, order)
     dark_bg = oklch(SURFACES['dark']['bg'], choices['tint']['dark'][1],
                     choices['tint']['dark'][0])
     fg2 = text(_by_lightness(TARGETS['fg2']))
@@ -419,7 +439,9 @@ def build(choices: dict[str, Any]) -> dict[str, Any]:
     its light scheme as Mantine's ten, and the shades of its accent and
     error as Mantine's ten (see web/theme.ts).
     """
-    dark, light = _scheme(choices, 'dark'), _scheme(choices, 'light')
+    order = _category_order(choices)
+    dark, light = (
+        _scheme(choices, kind, order) for kind in ('dark', 'light'))
     hue, chroma = choices['tint']['light']
     steps = SURFACES['light']
     greys = [oklch(value, chroma, hue) for value in (
