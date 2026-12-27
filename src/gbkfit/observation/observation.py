@@ -650,6 +650,17 @@ class Observation(TypedSerializable, abc.ABC):
         """
         return None
 
+    def light_seen(
+            self, seen: SeenGalaxies
+    ) -> dict[tuple[int, int], tuple[str | None, ...]]:
+        """
+        Return the names of the lines or the bands that it sees of each
+        component of the galaxies it sees, by the indices of the galaxy
+        among them and of the component (None for light without a name);
+        none here: it is not of the light on the sky.
+        """
+        return {}
+
     def flux_scale(self) -> tuple[str, FluxScale] | None:
         """
         Return the parameter of the flux scale of its model and how it

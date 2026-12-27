@@ -139,8 +139,8 @@ def make_scenes(
     """
     galaxies = seen.galaxies
     tracer = view.tracer
-    kind = f"of the tracer {tracer.type()!r}"
-    emitters = _select_emitters(seen, view, kind)
+    kind = _kind(view)
+    emitters = emitters_seen(seen, view)
     if not any(emitters):
         # Why, if its tracer can say it: e.g. a line no component has
         tracer.check([
@@ -437,15 +437,20 @@ def _label(galaxy: Galaxy, index: int) -> str:
     return f"{label} of galaxy {galaxy.name()!r}"
 
 
-def _select_emitters(
-        seen: SeenGalaxies, view: View, kind: str
-) -> list[list[int]]:
+def _kind(view: View) -> str:
+    """Return what an observation of a view is, in messages."""
+    return f"of the tracer {view.tracer.type()!r}"
+
+
+def emitters_seen(seen: SeenGalaxies, view: View) -> list[list[int]]:
     """
     Return the indices of the components of each galaxy seen whose light
     is seen: those that the group chose (see SeenGalaxies), or all those
     whose light the tracer of the view traces (see Tracer.sees), in
-    their order. kind describes the observation in messages.
+    their order.
     """
+    kind = _kind(view)
+
     def sees(galaxy: Galaxy, i: int) -> bool:
         cmp = galaxy.components()[i]
         if cmp.light() is None:

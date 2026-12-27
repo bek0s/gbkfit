@@ -10,10 +10,14 @@ import astropy.units as u
 import numpy as np
 import pytest
 
-from gbkfit.config import ConfigError, config_path
-from gbkfit.dataset import Data, DatasetPixelMoments
+from gbkfit.config import (
+    ConfigError, InputError, config_path, error_location)
+from gbkfit.dataset import (
+    Data, DatasetPixelBrightness, DatasetPixelMoments)
 from gbkfit.grid import SpectralAxis
 from gbkfit.instrument import Instrument, LSFGauss
+from gbkfit.io import Beam
+from gbkfit.model import LinesTracer, galaxy_parser
 from gbkfit.objective import (
     FittedNoise, LikelihoodGauss, Likelihoods, UpperLimit)
 from gbkfit.observation import (
@@ -510,6 +514,57 @@ def test_the_moments_of_a_model_have_their_unit_without_data():
     series = ObservationPixelMoments(
         spectral, size=(4, 4), step=1, method='gauss_hermite')
     assert series.model_unit('h3')[0] == u.dimensionless_unscaled
+
+
+def joint(units, beams, component=None, scaled=()):
+    """
+    The group of a disk (with options) and an image in each of the units
+    and of each beam (None: none), those of the indices scaled with a
+    flux scale.
+    """
+    disk = dict(
+        type='line_thin_disk', name='gas', loose=False, tilted=False,
+        rnodes=[0, 1, 2], rptraits=dict(type='exponential')) | (
+            component or {})
+    observations = []
+    for i, (unit, beam) in enumerate(zip(units, beams)):
+        data = DatasetPixelBrightness(Data(
+            np.ones((4, 4)), unit=unit,
+            beam=None if beam is None else Beam(beam, beam)), step=i + 1)
+        observations.append(ObservationPixelBrightness.from_data(
+            data, name=f'o{i}', tracer=LinesTracer(),
+            flux_scale='one' if i in scaled else None))
+    return ObservationGroup(
+        galaxy_parser.load(dict(components=[disk])), observations)
+
+
+@pytest.mark.parametrize('units, beams, gap', [
+    # 1 Jy/beam is brighter of a small beam (6.3 times, in a trial)
+    (['Jy km/s beam-1'] * 2, [30, 12], '6.2 times as bright'),
+    (['Jy km/s beam-1', 'mJy km/s beam-1'], [12, 12],
+     '0.001 times as bright'),
+    # Of a pixel, of pixels of 1 and 2 arcsec
+    (['Jy km/s pix-1'] * 2, [None] * 2, '0.25 times as bright'),
+    (['Jy km/s beam-1', 'K km/s'], [12, 12], 'not the same light')])
+def test_light_without_a_unit_is_the_same_in_the_data_that_share_it(
+        units, beams, gap):
+    # Its density was that of each: the same number, another light
+    with pytest.raises(InputError, match=(
+            f"not given, and 1 is {gap} in 'o1' as in 'o0'")) as error:
+        joint(units, beams)
+    assert error_location(error.value)[0] == [
+        'galaxies', 0, 'components', 0, 'unit']
+    # With a unit, or a flux scale of either, it is one light
+    joint(units, beams, dict(unit='Jy km/s arcsec-2', lines=['hi21']))
+    joint(units, beams, scaled=[0])
+    joint(units, beams, scaled=[1])
+
+
+def test_light_without_a_unit_can_be_shared_by_data_that_are_alike():
+    joint(['Jy km/s beam-1'] * 2, [12, 12.2])
+    joint(['K km/s'] * 2, [30, 12])
+    # Of no unit, nothing is known
+    joint([None, 'K km/s'], [None, 12])
 
 
 def test_an_observation_without_its_grid_needs_data():

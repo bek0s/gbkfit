@@ -10,6 +10,8 @@ import logging
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, NamedTuple, Self
 
+import astropy.units
+
 from gbkfit.config import (
     ConfigProblem, InputError, config_path, item_prefixes, warn)
 from gbkfit.cosmology import DEFAULT, Cosmology
@@ -36,6 +38,41 @@ __all__ = [
 
 
 _log = logging.getLogger(__name__)
+
+
+# How far apart the brightness of 1 can be in the data of two
+# observations that share the light of a component (see
+# _brightness_gap): about the errors of the calibration of data
+_ALIKE = 0.05
+
+
+def _brightness_of_one(
+        observation: Observation
+) -> astropy.units.Quantity | None:
+    """
+    Return the light of 1 in the unit of the data of an observation
+    (see DataUnit.surface_brightness); None if it is not known, or if a
+    flux scale of the observation scales it.
+    """
+    data = observation.data_unit()
+    if data is None or observation.flux_scale() is not None:
+        return None
+    return data.surface_brightness()
+
+
+def _brightness_gap(
+        one: astropy.units.Quantity, other: astropy.units.Quantity
+) -> str | None:
+    """
+    Return how bright a light is against another, in words ('6.3 times
+    as bright'), or None if they are alike.
+    """
+    if not one.unit.is_equivalent(other.unit):
+        return 'not the same light'
+    ratio = (one / other).to_value(astropy.units.dimensionless_unscaled)
+    if abs(ratio - 1) <= _ALIKE:
+        return None
+    return f"{ratio:.2g} times as bright"
 
 
 class _Member(NamedTuple):
@@ -425,6 +462,45 @@ class ObservationGroup:
         for i, member in enumerate(self._members):
             with config_path('observations', i):
                 member.observation.check(member.galaxies)
+        self._check_light_without_unit()
+
+    def _check_light_without_unit(self) -> None:
+        """
+        Check that the light of a component without a unit, which is in
+        that of the data of each observation, is the same light in those
+        that see it: e.g. 1 Jy/beam is 6 times brighter of a beam of 12
+        arcsec than of one of 30. An observation of a flux scale of its
+        own is not compared: the scale takes the difference.
+
+        Raises
+        ------
+        InputError
+            If it is not, of the path of the unit of the component.
+        """
+        for g, galaxy in enumerate(self._galaxies):
+            for c, component in enumerate(galaxy.components()):
+                light = component.light()
+                if light is None or light.unit() is not None:
+                    continue
+                # Of each line or band of it that an observation sees,
+                # the first that does, and how bright 1 is there
+                first: dict[str | None, tuple[str, Any]] = {}
+                for member in self._members:
+                    one = _brightness_of_one(member.observation)
+                    if one is None or g not in member.seen:
+                        continue
+                    names = member.observation.light_seen(member.galaxies)
+                    for name in names.get((member.seen.index(g), c), ()):
+                        label, other = first.setdefault(
+                            name, (member.label, one))
+                        if (gap := _brightness_gap(one, other)) is None:
+                            continue
+                        with config_path(
+                                'galaxies', g, 'components', c, 'unit'):
+                            raise InputError(
+                                f"not given, and 1 is {gap} in "
+                                f"{member.label!r} as in {label!r} · give "
+                                f"it one, or one of them a flux scale")
 
     def _seen_by_each(
             self

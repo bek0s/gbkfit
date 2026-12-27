@@ -243,6 +243,28 @@ class DataUnit(NamedTuple):
             return None
         return self.unit / (u.km / u.s) if self.integrated else self.unit
 
+    def surface_brightness(self) -> u.Quantity | None:
+        """
+        Return the light of 1 in the unit of the model (see cube_unit),
+        per solid angle, for units per beam (of the mean beam, of a beam
+        for each channel) or per pixel; None if the data have no unit,
+        or none of the beam that theirs is per.
+        """
+        unit = self.cube_unit()
+        if unit is None:
+            return None
+        spatial = gbkfit.units.spatial_unit(unit)
+        light = 1 * (unit * spatial)
+        if spatial == u.beam:
+            if self.beam is None:
+                return None
+            return light / (float(np.mean(self.beam)) * u.arcsec ** 2)
+        if unit.is_equivalent(u.K):
+            return 1 * unit
+        if spatial == u.sr:
+            return light / u.sr
+        return light / (self.pixel * u.arcsec ** 2)
+
 
 class LineFrame(NamedTuple):
     """

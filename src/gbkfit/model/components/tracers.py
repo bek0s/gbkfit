@@ -644,6 +644,18 @@ class View:
         """See Tracer.rows."""
         return self.tracer.rows(light, self.spectral)
 
+    def names(self, light: Light) -> tuple[str | None, ...]:
+        """
+        Return the names of the lines, or of the band, that it sees of
+        the light of a component (None for light without names, which
+        can be of any).
+        """
+        band = self.band()
+        if band is None:
+            # (as rows on a spectral axis, in an image too)
+            return self.tracer.rows(light, True)
+        return (band.name() if light.spectrum().names() else None,)
+
 
 tracer_parser = TypedParser(Tracer, [
     LinesTracer,

@@ -44,7 +44,7 @@ from ._options import (
     GRID_OPTIONS, config_value, dump_grid, in_files,
     without_options_from_data)
 from ._resolution import grid_resolution
-from ._scene import SeenScenes, check_scene, make_scenes
+from ._scene import SeenScenes, check_scene, emitters_seen, make_scenes
 from .depth import Depth
 from .weights import Weights, weights_geometry
 
@@ -984,6 +984,16 @@ class ObservationSky(Observation, abc.ABC):
         its tracer, on its spectral axis or in its image.
         """
         return View(self.spectral_view, self._tracer)
+
+    def light_seen(
+            self, seen: SeenGalaxies
+    ) -> dict[tuple[int, int], tuple[str | None, ...]]:
+        view = self.view()
+        return {
+            (g, c): view.names(galaxy.components()[c].light())
+            for g, (galaxy, indices) in enumerate(
+                zip(seen.galaxies, emitters_seen(seen, view)))
+            for c in indices}
 
     def pixel_weights(self) -> Weights | None:
         """Return the weights of the pixels of its data, if any."""
