@@ -45,7 +45,8 @@ from gbkfit.grid import (
 from gbkfit.model import (
     Bounded, Component, Extras, Galaxy, GalaxyFunctions, LinePlacement,
     galaxy_parser, orbit_weights, plane_frame)
-from gbkfit.observation import ObservationGroup, observation_parser
+from gbkfit.observation import (
+    ObservationGroup, ObservationSky, observation_parser)
 from gbkfit.params import ParamSpace
 
 from .errors import Invalid
@@ -243,16 +244,18 @@ class Placement:
     """
     Where a galaxy is for an observation: its centre (x, y; arcsec, as
     the model measures positions), its position angle (degrees, as the
-    posa of the models) and its systemic velocity where its lines land
-    on the channels (km/s; see CubeAxis), those of its first
-    component with an orientation (its components share one), or of its
-    first component (None for what it has not, e.g. no lines); and
-    whether they are in the field and in the channels of the observation
-    (None for what it or the galaxy has not).
+    posa of the models) and its systemic velocity as the spectral axis
+    of the observation measures it (km/s; see _AxisLine), with the name
+    of its parameter, those of its first component with an orientation
+    (its components share one), or of its first component (None for what
+    it has not, e.g. no lines); and whether they are in the field and in
+    the channels of the observation (None for what it or the galaxy has
+    not).
     """
     centre: tuple[float, float] | None
     posa: float | None
     velocity: float | None
+    vsys: str | None
     in_field: bool | None
     in_channels: bool | None
 
@@ -282,8 +285,9 @@ class Rotation:
     sees it (see _major_rotation): at positions along the axis (arcsec
     from its centre, positive towards its position angle, its receding
     side), its systemic velocity and its rotation projected on the line
-    of sight, v_sys + v(R) sin i (minus on the other side), where its
-    lines land on the channels (km/s; see CubeAxis).
+    of sight, v_sys + v(R) sin i (minus on the other side), as the
+    spectral axis of the observation measures them (km/s;
+    see _AxisLine).
     """
     positions: list[float]
     velocities: list[float]
@@ -649,7 +653,7 @@ class Renders:
         return GalaxyCube(
             Cube.of(cube_values, velocities, 'km/s', step),
             _placement(galaxy, own, group.observations()[0]),
-            _major_rotation(galaxy, own))
+            _major_rotation(galaxy, own, group.observations()[0]))
 
     def observed(
             self,
@@ -798,12 +802,14 @@ class Renders:
             first = galaxies[0]
             values = _galaxy_values(
                 group, first, group.moved(observation, evaluation.values))
-            observed.placement = _placement(
-                group.galaxies()[first], values, seen)
+            placement = _placement(group.galaxies()[first], values, seen)
+            observed.placement = dataclasses.replace(
+                placement,
+                vsys=group.mappings()[first].get(placement.vsys))
             observed.lines = _cube_lines(
                 seen, group.galaxies()[first], values)
             observed.rotation = _major_rotation(
-                group.galaxies()[first], values)
+                group.galaxies()[first], values, seen)
         return observed
 
     def run_curves(
@@ -1265,9 +1271,9 @@ def _placement(
         _first(values, name) for name in (frame.x, frame.y, frame.posa))
     centre = None if x is None or y is None else (x, y)
     vsys = _vsys(galaxy, values)
-    lines = _moving_lines(galaxy)
-    velocity = None if vsys is None or not lines else float(
-        _cube_axis(galaxy.redshift(), lines).on_channels(vsys))
+    line = None if vsys is None or not _moving_lines(galaxy) \
+        else _axis_line(observation, galaxy, vsys)
+    velocity = None if line is None else line.on_axis(vsys)
     in_field = None
     if centre is not None and field_of(observation) is not None:
         grid = observation.grid()
@@ -1281,7 +1287,56 @@ def _placement(
         low, high = sorted((channels.first, channels.last))
         half = abs(channels.step) / 2
         in_channels = low - half <= velocity <= high + half
-    return Placement(centre, posa, velocity, in_field, in_channels)
+    return Placement(
+        centre, posa, velocity, None if frame is None else frame.vsys,
+        in_field, in_channels)
+
+
+@dataclasses.dataclass(frozen=True)
+class _AxisLine:
+    """
+    Where the light of a line of a galaxy lands on the spectral axis of
+    an observation, in the convention of the axis: that of a velocity v
+    of the galaxy (its systemic velocity and its motions, km/s) at
+    offset + scale * v (km/s; see gbkfit.model.LinePlacement).
+    """
+    offset: float
+    scale: float
+
+    def on_axis(self, velocities: Any) -> Any:
+        """
+        Return the velocities of the axis (km/s) where the light of
+        velocities of the galaxy (km/s) lands.
+        """
+        return self.offset + self.scale * velocities
+
+
+def _axis_line(
+        observation: Any, galaxy: Galaxy, vsys: float
+) -> _AxisLine | None:
+    """
+    Return where the line of a galaxy at the rest of the spectral axis
+    of an observation (one without a name is at it) lands on the axis,
+    with the galaxy at a systemic velocity; None without an axis.
+    """
+    if not isinstance(observation, ObservationSky) \
+            or observation.grid().spectral_axis is None:
+        return None
+    factors = np.array(
+        list(_line_factors(observation, galaxy).values()) or [1.0])
+    placement = LinePlacement(factors, observation.grid().spectral())
+    return _AxisLine(*placement(vsys)[_at_rest(factors, galaxy)].tolist())
+
+
+def _at_rest(factors: np.ndarray, galaxy: Galaxy) -> int:
+    """
+    Return which line of a galaxy is at the rest of a spectral axis, of
+    the 1 + z of each on it (see _line_factors): the rest is that of a
+    line as emitted, or as observed.
+    """
+    shifts = np.log(factors)
+    return int(np.argmin(np.minimum(
+        np.abs(shifts), np.abs(shifts - math.log(1 + galaxy.redshift())))))
 
 
 def _line_factors(observation: Any, galaxy: Galaxy) -> dict[str, float]:
@@ -1324,16 +1379,11 @@ def _cube_lines(
     factors = _line_factors(observation, galaxy)
     if not factors:
         return ()
-    names = list(factors)
-    placement = LinePlacement(
-        np.array(list(factors.values())), observation.grid().spectral())
+    names, factors = list(factors), np.array(list(factors.values()))
+    placement = LinePlacement(factors, observation.grid().spectral())
     offsets, scales = placement(vsys).T
     centres = placement.centres(vsys)
-    # The rest of the channels is that of a line as emitted, or as
-    # observed
-    shifts = np.log(list(factors.values()))
-    at_rest = int(np.argmin(np.minimum(
-        np.abs(shifts), np.abs(shifts - math.log(1 + galaxy.redshift())))))
+    at_rest = _at_rest(factors, galaxy)
     # The lines from the lowest velocity, those near each other as one,
     # and the velocities half-way between them
     groups: list[list[int]] = []
@@ -1364,16 +1414,17 @@ def _cube_lines(
 
 
 def _major_rotation(
-        galaxy: Galaxy, values: Mapping[str, Any]
+        galaxy: Galaxy, values: Mapping[str, Any], observation: Any
 ) -> Rotation | None:
     """
-    Return the rotation of a galaxy along its major axis (see Rotation),
-    of the component that places it (see _placement: its first with an
-    orientation), at the values of its parameters (by its own names), to
-    the largest radius of its rotation (within that of the galaxy,
-    see _radius), at the inclination of each radius (of a disk that
-    tilts, as it tilts there); None if that component does not rotate,
-    or the galaxy has no lines that move.
+    Return the rotation of a galaxy along its major axis for an
+    observation (see Rotation), of the component that places it
+    (see _placement: its first with an orientation), at the values of
+    its parameters (by its own names), to the largest radius of its
+    rotation (within that of the galaxy, see _radius), at the
+    inclination of each radius (of a disk that tilts, as it tilts
+    there); None if that component does not rotate, or the observation
+    sees none of its lines on a spectral axis.
     """
     frames = [
         galaxy.component_frame_params(index)
@@ -1381,8 +1432,8 @@ def _major_rotation(
     index = next(
         (i for i, frame in enumerate(frames) if frame.posa is not None),
         None)
-    lines = _moving_lines(galaxy)
-    if index is None or frames[index].vsys is None or not lines:
+    if index is None or frames[index].vsys is None \
+            or not _moving_lines(galaxy):
         return None
     rotation = galaxy.component_function(index, 'rotation')
     orientation = galaxy.component_function(index, 'orientation')
@@ -1401,13 +1452,16 @@ def _major_rotation(
     except (ValueError, TypeError, RuntimeError):
         return None
     vsys = float(np.ravel(values[frames[index].vsys])[0])
+    line = _axis_line(observation, galaxy, vsys)
+    if line is None:
+        return None
     projected = speed * np.sin(incl)
     positions = np.concatenate([-radii[::-1], radii])
     velocities = np.concatenate(
         [vsys - projected[::-1], vsys + projected])
     kept = np.isfinite(velocities)
-    on = _cube_axis(galaxy.redshift(), lines).on_channels(velocities[kept])
-    return Rotation(positions[kept].tolist(), on.tolist())
+    return Rotation(
+        positions[kept].tolist(), line.on_axis(velocities[kept]).tolist())
 
 
 def _merits(

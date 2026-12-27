@@ -6559,6 +6559,17 @@
             ],
             "title": "Velocity"
           },
+          "vsys": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vsys"
+          },
           "in_field": {
             "anyOf": [
               {
@@ -6587,11 +6598,12 @@
           "centre",
           "posa",
           "velocity",
+          "vsys",
           "in_field",
           "in_channels"
         ],
         "title": "PlacementInfo",
-        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), its systemic velocity on\nthe channels (km/s), and whether they are in the field and in the\nchannels of the observation (null for what it or the galaxy has\nnot)."
+        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), its systemic velocity as\nthe channels measure it (km/s) and the name of its parameter, and\nwhether they are in the field and in the channels of the observation\n(null for what it or the galaxy has not)."
       },
       "PreferencesInfo": {
         "properties": {

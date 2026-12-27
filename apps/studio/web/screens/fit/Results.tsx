@@ -8,7 +8,7 @@
 // bound is flagged); the curves of its galaxy, and its posterior.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useFileText, usePiece, useRunCurves } from '../../api/queries';
+import { useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
@@ -108,10 +108,14 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
   const bestConfig = fittedConfig(products);
   const recipe = usePiece(bestConfig ? `${run}/${bestConfig.path}` : null).data;
   const observations = useRunObservations(run, products, recipe);
+  // (the first observation at the best fit, as its board asks for it)
+  const seen = useSetupObserved(bestConfig ? `${run}/${bestConfig.path}` : '', bestConfig ? null : undefined, 0);
   if (!file) return <p className="ob-text">The run has no result: it did not end with one.</p>;
   if (text.error) return <p className="error">{text.error.message}</p>;
   if (!result) return <p className="ob-text">Reading the result…</p>;
   const best = result.solutions[0];
+  const placement = seen.data?.placement;
+  const measured = placement?.vsys && placement.velocity !== null ? { name: placement.vsys, shift: placement.velocity - best?.elements[placement.vsys], by: observations.length > 1 ? (observations[0].name ?? 'the first observation') : 'the data' } : null;
   const posterior = products.find((p) => p.kind === 'posterior');
   return (
     <div className="fx-view-grid">
@@ -125,7 +129,7 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
       {best && bestConfig && (
         <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
-      {best && <BestParams result={result} best={best} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
+      {best && <BestParams result={result} best={best} measured={measured} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
       {best && <CurvesCard run={run} config={bestConfig} />}
       {best && posterior && <PosteriorCard path={`${run}/${posterior.path}`} free={Object.keys(best.free)} />}
     </div>
@@ -253,8 +257,10 @@ function errorsNote(result: FitResult, stopped: boolean): string | null {
 // The free parameters with their errors (see estimateOf), where each sits
 // in its range (one at a bound flagged), and the range; under them, what
 // to know of the errors (stopped: whether its bootstrap was), and the
-// fixed ones
-function BestParams({ result, best, stopped }: { result: FitResult; best: Solution; stopped: boolean }) {
+// fixed ones. A systemic velocity has it as the data measure it too, on
+// their axis (measured: how much more than the parameter of this name),
+// where that is another number for its error (e.g. radio velocities)
+function BestParams({ result, best, measured, stopped }: { result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; stopped: boolean }) {
   const properties = result.params.properties ?? {};
   const sampled = result.posterior !== null && result.bootstrap === null;
   const note = errorsNote(result, stopped);
@@ -293,6 +299,11 @@ function BestParams({ result, best, stopped }: { result: FitResult; best: Soluti
                   <span className="fx-faint">
                     {errorsText(estimate)} {unit}
                   </span>
+                  {measured?.name === name && Math.abs(measured.shift) > (estimate.below ?? 1) / 10 && (
+                    <small className="fx-measured" title="The model's velocity is relativistic; the data count theirs as radio or optical velocities, or from another rest">
+                      {significant(value + measured.shift, 4)} on the axis of {measured.by}
+                    </small>
+                  )}
                 </td>
                 <td>
                   {span !== null ? (

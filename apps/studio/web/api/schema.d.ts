@@ -2801,10 +2801,10 @@ export interface components {
         /**
          * PlacementInfo
          * @description Where a galaxy is for an observation (see Placement): its centre (x,
-         *     y; arcsec), its position angle (degrees), its systemic velocity on
-         *     the channels (km/s), and whether they are in the field and in the
-         *     channels of the observation (null for what it or the galaxy has
-         *     not).
+         *     y; arcsec), its position angle (degrees), its systemic velocity as
+         *     the channels measure it (km/s) and the name of its parameter, and
+         *     whether they are in the field and in the channels of the observation
+         *     (null for what it or the galaxy has not).
          */
         PlacementInfo: {
             /** Centre */
@@ -2816,6 +2816,8 @@ export interface components {
             posa: number | null;
             /** Velocity */
             velocity: number | null;
+            /** Vsys */
+            vsys: string | null;
             /** In Field */
             in_field: boolean | null;
             /** In Channels */

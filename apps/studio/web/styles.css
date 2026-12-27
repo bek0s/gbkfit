@@ -1625,6 +1625,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-best th { padding: 4px 6px; text-align: left; font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--line); }
 .fx-best th.fx-num, .fx-best td.fx-num { text-align: right; }
 .fx-best td { padding: 4px 6px; font: var(--text-data-small); color: var(--fg2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.fx-best .fx-measured { display: block; font: var(--text-caption); color: var(--faint); }
 .fx-best tr[data-bound] td { background: color-mix(in srgb, var(--warn) 7%, transparent); }
 .fx-range { position: relative; display: inline-block; width: 140px; height: 10px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
 .fx-range i { position: absolute; bottom: -1px; width: 3px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
@@ -1976,7 +1977,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-bd-scroll { overflow-x: auto; padding-bottom: 6px; }
 .fx-bd-grid { width: max-content; display: grid; align-items: center; gap: 6px 8px; }
 .fx-bd-flow { width: max-content; display: grid; align-items: end; gap: 10px 8px; }
-.fx-bd-axes { display: block; }
+/* (a long number runs into the room of the labels of the rows) */
+.fx-bd-axes { display: block; overflow: visible; }
 .fx-bd-foot { margin-top: -4px; }
 .fx-bd-side { margin-left: 6px; margin-right: -6px; }
 .fx-bd-axes line { stroke: var(--faint); }

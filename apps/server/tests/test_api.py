@@ -1862,6 +1862,21 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
     header, data = frames.decode(client.get(
         views.format('moments'), params=reading | dict(snr=0)).content)
     np.testing.assert_allclose(frames.arrays(header, data)[1], width)
+    # Logarithmic wavelengths: with a rest, log velocities
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+        CDELT2=1 / 3600, CTYPE3='WAVE-LOG', CRVAL3=6564.61e-10, CRPIX3=3,
+        CDELT3=1.5e-10, CUNIT3='m'))
+    fits.writeto(pathlib.Path(root, 'study/data/log.fits'), values, header)
+    views = '/api/v1/views/{}/study/data/log.fits'
+    spectrum = client.get(
+        views.format('spectrum'), params=dict(hdu=0)).json()
+    assert spectrum['unit'] == 'micron'
+    spectrum = client.get(views.format('spectrum'), params=dict(
+        hdu=0, spectral_rest='6564.61 Angstrom')).json()
+    assert spectrum['unit'] == 'km/s'
+    assert spectrum['spectral'] == pytest.approx(
+        299792.458 * 1.5 / 6564.61 * np.arange(-2, 3))
     # Velocities in km/s in a header without a unit: in m/s (SI) as FITS
     # reads them, or in the unit given
     header = fits.Header(dict(
@@ -2447,6 +2462,17 @@ def test_a_galaxy_is_observed_through_options_and_placed(client):
         observation=cube, shift=[39, -51])).json()
     assert info['placement']['centre'] == pytest.approx([39, -51])
     assert info['placement']['in_field'] is True
+    # Its systemic velocity, relativistic, as the radio velocities of
+    # the channels measure it: c (1 - 1 / D), D its Doppler factor
+    cube['spectral']['rval'] = 4900
+    info = client.post('/api/v1/views/observed', json=dict(
+        project='study', galaxy=galaxy, properties=dict(gas_vsys=5000),
+        observation=cube)).json()
+    light, beta = 299792.458, 5000 / 299792.458
+    assert info['placement']['velocity'] == pytest.approx(
+        light * (1 - ((1 - beta) / (1 + beta)) ** 0.5))
+    assert info['placement']['vsys'] == 'gas_vsys'
+    assert info['placement']['in_channels'] is True
 
 
 def test_the_sampling_of_an_observation_that_cannot_be_made(client):
