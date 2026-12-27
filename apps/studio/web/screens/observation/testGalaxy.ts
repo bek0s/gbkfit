@@ -7,7 +7,7 @@
 // observation (as the library places positions, from the reference pixel
 // of its grid: see the server's /observations/sampling), and its systemic
 // velocity at the centre of its channels.
-import type { Options } from '../../components/schema';
+import { isObject, type Options } from '../../components/schema';
 
 export interface TestKnobs {
   inclination: number;
@@ -42,7 +42,7 @@ export function knobSpans(field: number | null): Record<keyof TestKnobs, [number
 
 // The galaxy of the knobs: its options and the properties of its
 // parameters, at a centre (x, y; arcsec) and a systemic velocity (km/s);
-// seen in lines (an observation of channels), or in a band (an image)
+// seen in lines, or in the light of a continuum (see seesLines)
 export function testGalaxy(knobs: TestKnobs, centre: [number, number], vsys: number, lines: boolean): { options: Options; properties: Options } {
   const options: Options = {
     components: [
@@ -72,6 +72,15 @@ export function testGalaxy(knobs: TestKnobs, centre: [number, number], vsys: num
     [p('dpt_a')]: DISPERSION,
   };
   return { options, properties };
+}
+
+// Whether an observation of options sees its light in lines: as its tracer
+// says, or, by default, of channels (the velocities of stars are seen in
+// their continuum, by channels too)
+export function seesLines(options: Options): boolean {
+  const { tracer } = options;
+  const type = isObject(tracer) ? tracer.type : tracer;
+  return typeof type === 'string' ? type === 'lines' : options.type !== 'pixel_brightness';
 }
 
 // A size rounded to 2 significant digits

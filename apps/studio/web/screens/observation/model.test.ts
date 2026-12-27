@@ -1,12 +1,19 @@
 import { expect, test } from 'vitest';
 import { kindLine, observationOf, retypedObservation, withPath, withSampling } from './model';
 import { pairText } from '../../components/OptionRows';
-import { testGalaxy } from './testGalaxy';
+import { seesLines, testGalaxy } from './testGalaxy';
 
 test('a kind is said in the first clause of its description', () => {
   expect(kindLine('Spectra on a grid of pixels: a spectral cube of the model. More.')).toBe('Spectra on a grid of pixels');
   expect(kindLine('Interferometric visibilities. Their transform.')).toBe('Interferometric visibilities');
   expect(kindLine(undefined)).toBe('');
+});
+
+test('the test galaxy has the light that the observation sees', () => {
+  expect(seesLines({ type: 'pixel_spectra' })).toBe(true);
+  expect(seesLines({ type: 'pixel_moments', tracer: { type: 'losvd' } })).toBe(false);
+  expect(seesLines({ type: 'pixel_brightness' })).toBe(false);
+  expect(seesLines({ type: 'pixel_brightness', tracer: { type: 'lines' } })).toBe(true);
 });
 
 test('the test galaxy is placed where it is asked to be', () => {

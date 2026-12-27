@@ -30,7 +30,7 @@ import { significant } from '../../components/format';
 import { zoomed } from '../../components/SkyMarks';
 import { short, type Ellipse } from './model';
 import { Chips, Knob, MapBar, mapRange, psfPixels, SkyPlane, SpectrumStrip, type Chip, type SkyMap } from './Planes';
-import { knobSpans, startKnobs, testGalaxy, type TestKnobs } from './testGalaxy';
+import { knobSpans, seesLines, startKnobs, testGalaxy, type TestKnobs } from './testGalaxy';
 
 type Quantity = 'intensity' | 'velocity' | 'dispersion';
 
@@ -127,6 +127,7 @@ export function ObservationPicture({
   // The galaxy: the test galaxy, at the centre of the field, its systemic
   // velocity at the centre of the channels; or a galaxy of the project,
   // and its parameters as its params block gives them
+  const lines = seesLines(options);
   const info = useProject(project);
   const paramsNames = info.data?.pieces.params;
   const piece = usePiece(picked ? blockPath(project, info.data, 'galaxies', picked) : null);
@@ -135,12 +136,12 @@ export function ObservationPicture({
     if (picked === null) {
       if (!field || !knobs) return null;
       const vsys = channels ? (channels.first + channels.last) / 2 : 0;
-      return { ...testGalaxy(knobs, [field.centre[0] + dx, field.centre[1] + dy], vsys, type !== 'pixel_brightness'), label: 'test' };
+      return { ...testGalaxy(knobs, [field.centre[0] + dx, field.centre[1] + dy], vsys, lines), label: 'test' };
     }
     if (!isObject(piece.data) || params.isPending) return null;
     const properties = isObject(params.data) && isObject(params.data.properties) ? params.data.properties : {};
     return { options: piece.data, properties, label: picked };
-  }, [picked, field, knobs, channels, type, piece.data, params.data, params.isPending, dx, dy]);
+  }, [picked, field, knobs, channels, lines, piece.data, params.data, params.isPending, dx, dy]);
 
   // What the views are of, as they settle: the galaxy, the observation,
   // and how far a galaxy of the project is dragged (the server moves it)
