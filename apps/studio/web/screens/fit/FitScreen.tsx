@@ -68,16 +68,18 @@ export function FitScreen({ name }: { name: string }) {
   // (the best values of a run as the starts of the free parameters: in the
   // fit's own layer, their ranges kept; of a vector, its elements fitted
   // (e.g. 'vrot[3]') each its own, the others as they were; elements set
-  // apart (e.g. 'vrot[0:3]') are left as they are)
+  // apart (e.g. 'vrot[0:3]') are left as they are, and a parameter tied
+  // since stays tied)
   const startFrom = (values: Record<string, number>) =>
     draft.edit((s) => {
       const properties = currentProperties(s, params);
       return params.reduce((next, p) => {
         const property = properties[p.name];
+        const setting = settingOf(properties, asParam(p));
+        if (setting.kind === 'tied') return next;
         const value = values[p.name];
         if (value !== undefined) return withOwnProperty(next, p.name, isObject(property) ? { ...property, value } : { value });
         const best = Array.from({ length: p.size }, (_, i) => values[`${p.name}[${i}]`]);
-        const setting = settingOf(properties, asParam(p));
         if (setting.kind !== 'free' || best.every((v) => v === undefined)) return next;
         const starts = best.map((v, i) => v ?? valueAt(setting.values, i) ?? 0);
         return withOwnProperty(next, p.name, withValues(property, asParam(p), starts));

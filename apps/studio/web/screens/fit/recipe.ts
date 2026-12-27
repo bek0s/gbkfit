@@ -16,7 +16,7 @@
 // section seen says what each observation sees, by position too: names of
 // galaxies and of components ('galaxy.component', or the component alone
 // of one galaxy), or null (everything); no section, everything for all.
-import { keyName } from '../../components/params';
+import { keyName, withNames } from '../../components/params';
 import { isObject, type Options } from '../../components/schema';
 
 export type { Options };
@@ -136,20 +136,18 @@ export function withItems(setup: Options, section: Section, items: Item[], value
 
 // The setup with an item of a section renamed (or named, from none), and
 // what names it: the layers of its values, the keys of the fit's own
-// layer of its parameters (their prefix, given the names of its
-// parameters before), and the depth order
+// layer of its parameters and the ties to them (their prefix, given the
+// names of its parameters before), and the depth order
 export function withItemName(setup: Options, section: Section, index: number, name: string | null, parameters: string[], valued: Set<string>): Options {
   const items = itemsOf(setup, section);
   const old = items[index].name;
   const prefix = (n: string | null) => (n === null ? '' : `${n}_`);
   items[index] = { ...items[index], name, options: items[index].options && { ...items[index].options, name: name ?? undefined } };
   let next = withItems(setup, section, items, valued);
-  const own = ownProperties(next);
-  for (const key of Object.keys(own)) {
-    const base = key.split('[', 1)[0].trim();
-    if (!parameters.includes(base)) continue;
-    const renamed = prefix(name) + key.slice(prefix(old).length);
-    next = withOwnProperty(withOwnProperty(next, key, undefined), renamed, own[key]);
+  const renamed = (text: string) => (parameters.includes(keyName(text)) ? prefix(name) + text.slice(prefix(old).length) : text);
+  for (const [key, property] of Object.entries(ownProperties(next))) {
+    const own = typeof property === 'string' ? withNames(property, renamed) : property;
+    next = withOwnProperty(renamed(key) === key ? next : withOwnProperty(next, key, undefined), renamed(key), own);
   }
   if (section === 'galaxies' && old !== null) next = withDepthRenamed(next, old, name);
   if (section === 'galaxies') next = withSeenRenamed(next, old, name);
@@ -323,6 +321,21 @@ export function withoutObservation(setup: Options, index: number, valued: Set<st
   const next = withItems(setup, 'observations', items.filter((_, i) => i !== index), valued);
   const kept = <T,>(list: T[]) => list.filter((_, i) => i !== index);
   return withSeens(withDatasets(next, kept(datasetsFor(setup, items.length))), kept(seensFor(setup, items.length)));
+}
+
+// A property of a parameter of an item (a galaxy or a lens, by its name in
+// the fit) in the names of its piece, which are without that of the item:
+// a tie of 'big_gas_incl' to 'big_disk_incl' is one to 'disk_incl'. Null
+// of a tie to a parameter of another item, which the piece does not have.
+export function pieceProperty(property: unknown, item: string, params: { name: string; item: string }[]): unknown {
+  if (typeof property !== 'string') return property;
+  let others = false;
+  const own = withNames(property, (name) => {
+    const param = params.find((p) => p.name === name);
+    if (param && param.item !== item) others = true;
+    return param && item ? name.slice(item.length + 1) : name;
+  });
+  return others ? null : own;
 }
 
 // What gives a parameter its properties, for people: the fit's own layer

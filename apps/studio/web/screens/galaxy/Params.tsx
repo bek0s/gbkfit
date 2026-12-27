@@ -13,6 +13,7 @@ import { getAt, type Defs, type Options } from '../../components/schema';
 import { componentName, componentsOf, ringRadii } from './options';
 import { settingOf, type Param } from '../../components/params';
 import type { GalaxyDraft } from './draft';
+import { TieBox } from '../../components/ParamRow';
 import { ParamLine, type NumbersContext } from './Numbers';
 import { partsOfType, type ComponentTypes } from './types';
 
@@ -63,9 +64,9 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<string | null>(null);
-  // (the row open, and the tie of a parameter as it is typed)
+  // (the row open, and the one whose tie is being typed)
   const [opened, setOpened] = useState<string | null>(null);
-  const [tie, setTie] = useState<{ name: string; text: string } | null>(null);
+  const [tying, setTying] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
 
@@ -114,20 +115,12 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
       const { [name]: _, ...rest } = s.properties;
       return { ...s, properties: next === undefined ? rest : { ...rest, [name]: next } };
     });
-  const commitTie = () => {
-    if (!tie) return;
-    const expression = tie.text.trim();
-    if (expression) setProperty(tie.name, expression);
-    setTie(null);
-    list.current?.focus();
-  };
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     // (a value typed in a row, set or left: the keys to the list again)
     if (event.target !== list.current) {
       if ((event.key === 'Enter' || event.key === 'Escape') && (event.target as HTMLElement).matches('.gp-list input.sh-num')) requestAnimationFrame(() => list.current?.focus());
       return;
     }
-    if (tie) return;
     if (current === null) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -136,7 +129,6 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
       return;
     }
     const at = order.indexOf(current);
-    const setting = settings.get(current)!;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setSelected(order[Math.max(0, Math.min(order.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))]);
@@ -145,7 +137,7 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
       setOpened(opened === current ? null : current);
     } else if (event.key === 't' || event.key === 'T') {
       event.preventDefault();
-      setTie({ name: current, text: setting.kind === 'tied' ? setting.expression : '' });
+      setTying(current);
     } else if (/^[0-9.-]$/.test(event.key)) {
       // (into the box of the row, the key typed over its value)
       list.current?.querySelector<HTMLInputElement>(`[data-name="${current}"] input.sh-num`)?.focus();
@@ -189,6 +181,7 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
               {g.label}
             </div>
             {g.params.map((p) => {
+              const setting = settings.get(p.name)!;
               const rings = p.owner[0] === 'components' && typeof p.owner[1] === 'number' ? ringRadii(getAt(options, ['components', p.owner[1], 'rnodes'])) : [];
               return (
                 <div key={p.name} id={`gp-${p.name}`} data-name={p.name}>
@@ -203,22 +196,14 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
                     }}
                     current={current === p.name}
                     box={
-                      tie?.name === p.name ? (
-                        <input
-                          className="sh-num gp-tie"
-                          autoFocus
-                          value={tie.text}
-                          placeholder="e.g. gas_incl"
-                          onChange={(event) => setTie({ ...tie, text: event.currentTarget.value })}
-                          onBlur={commitTie}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') commitTie();
-                            if (event.key === 'Escape') {
-                              setTie(null);
-                              list.current?.focus();
-                            }
+                      tying === p.name ? (
+                        <TieBox
+                          expression={setting.kind === 'tied' ? setting.expression : ''}
+                          onDone={(expression) => {
+                            if (expression !== null) setProperty(p.name, expression);
+                            setTying(null);
+                            list.current?.focus();
                           }}
-                          aria-label="Its tie"
                         />
                       ) : undefined
                     }

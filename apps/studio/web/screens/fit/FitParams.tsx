@@ -15,8 +15,8 @@
 // taken out of its galaxy) stand before the others, to be removed.
 //
 // Keys, the list focused: Up and Down move; a digit (or a minus) starts
-// typing the value, Enter sets it; F frees or fixes it; Enter opens it
-// (and closes it); Escape closes it; / finds.
+// typing the value, Enter sets it; F frees or fixes it; T ties it to an
+// expression; Enter opens it (and closes it); Escape closes it; / finds.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useCreateBlock, useReadBlocks, useUpdateBlock } from '../../api/queries';
 import { ProblemField } from '../../components/Problems';
@@ -24,12 +24,12 @@ import { isObject, titled, type Defs, type Path } from '../../components/schema'
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { componentName, componentsOf, ringRadii } from '../galaxy/options';
-import { settingOf, withFreedom, withValues, type Param, type Setting } from '../../components/params';
+import { settingOf, tieChoices, tiedValues, withFreedom, withValues, type Param, type Setting } from '../../components/params';
 import { useFreeOptions } from './fitter';
 import { FitRow, settingText } from './FitRow';
 import type { EditedBlock } from '../editing';
 import type { SetupParam } from './Recipe';
-import { currentProperties, itemsOf, leftoverKeys, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, ownProperties, pieceProperty, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
 
 // The reach of the sliders of the lengths and positions of a fit that have
 // no limits (arcsec): about the half-width of the field of an observation
@@ -79,7 +79,9 @@ export function FitParams({
   const [writing, setWriting] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  // (the row open, and the one whose tie is being typed)
   const [opened, setOpened] = useState<string | null>(null);
+  const [tying, setTying] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
   const setupFile = path.slice(project.length + 1);
@@ -108,15 +110,7 @@ export function FitParams({
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)));
-  // (in the order of their first parameters, each with all of its own)
-  const byKey = new Map<string, Group>();
-  for (const p of shown) {
-    const g = groupOf(p, setup, galaxies, defs);
-    const group = byKey.get(g.key);
-    if (group) group.params.push(p);
-    else byKey.set(g.key, { ...g, params: [p] });
-  }
-  const groups = [...byKey.values()];
+  const groups = groupsOf(shown, setup, galaxies, defs);
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
   const current = selected !== null && order.includes(selected) ? selected : null;
 
@@ -140,7 +134,9 @@ export function FitParams({
   const set = (key: string, property: unknown) => {
     const param = params.find((p) => p.name === key);
     const piece = pieceToEdit(param);
-    if (piece === null || property === undefined || !param) {
+    // (a tie to a parameter of another galaxy: of the fit alone)
+    const inPiece = param ? pieceProperty(property, param.item, params) : null;
+    if (piece === null || property === undefined || inPiece === null || !param) {
       draft.edit((s) => withOwnProperty(s, key, property));
       return;
     }
@@ -149,7 +145,7 @@ export function FitParams({
     underWay.current += 1;
     const ownKey = param.item ? key.slice(param.item.length + 1) : key;
     writes.current = writes.current
-      .then(() => write(piece, key, ownKey, property))
+      .then(() => write(piece, key, ownKey, inPiece))
       .catch((error: unknown) => {
         setWriting(error instanceof Error ? error.message : String(error));
         setSent({});
@@ -190,6 +186,26 @@ export function FitParams({
     const before = setting.kind === 'fixed' ? fixed.current.get(param.name) : undefined;
     set(param.name, before === undefined ? withFreedom(property, p, free) : withValues(before, p, setting.values));
   };
+  // (the property a parameter had as it was tied here, where the edits
+  // went: none, that of its galaxy)
+  const untied = useRef(new Map<string, unknown>());
+  // (a parameter tied; or not (null): with the property it had, else at
+  // the value of what it was tied to, if it has one here)
+  const setTie = (param: SetupParam, expression: string | null) => {
+    const setting = settings.get(param.name)!;
+    if (expression !== null) {
+      if (setting.kind !== 'tied') untied.current.set(param.name, pieceToEdit(param) === null ? own[param.name] : properties[param.name]);
+      set(param.name, expression);
+    } else if (setting.kind !== 'tied') return;
+    else if (untied.current.has(param.name)) {
+      set(param.name, untied.current.get(param.name));
+      untied.current.delete(param.name);
+    } else {
+      const values = tiedValues(setting.expression, properties, params.map(asParam));
+      if (values.length || !(param.name in own)) set(param.name, withValues(undefined, asParam(param), values.length ? values : [param.default ?? 0]));
+      else set(param.name, undefined);
+    }
+  };
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     // (a value typed in a row, set or left: the keys to the list again)
@@ -215,6 +231,9 @@ export function FitParams({
       event.preventDefault();
       const setting = settings.get(current)!;
       setFree(params.find((p) => p.name === current)!, setting.kind !== 'free' || setting.held > 0);
+    } else if (event.key === 't' || event.key === 'T') {
+      event.preventDefault();
+      setTying(current);
     } else if (/^[0-9.-]$/.test(event.key)) {
       list.current?.querySelector<HTMLInputElement>(`[data-name="${current}"] input.fp-value`)?.focus();
     } else if (event.key === 'Escape') setOpened(null);
@@ -294,6 +313,14 @@ export function FitParams({
                     onSet={(property) => set(p.name, property)}
                     onMove={(property) => move(p, property)}
                     onMoved={() => moved(p)}
+                    ties={opened === p.name ? groupsOf(tieChoices(p, params, properties), setup, galaxies, defs) : []}
+                    onTie={(expression) => setTie(p, expression)}
+                    tying={tying === p.name}
+                    onTied={(expression) => {
+                      if (expression !== null) setTie(p, expression);
+                      setTying(null);
+                      list.current?.focus();
+                    }}
                   />
                 </div>
               </ProblemField>
@@ -313,6 +340,9 @@ export function FitParams({
         </span>
         <span>
           <span className="gp-kbd">F</span>free / fixed
+        </span>
+        <span>
+          <span className="gp-kbd">T</span>tie
         </span>
         <span>
           <span className="gp-kbd">Enter</span>open
@@ -379,6 +409,19 @@ function radiiOf(param: SetupParam, galaxies: (Options | null)[]): number[] | nu
   const options = section === 'galaxies' && part === 'components' ? galaxies[Number(index)] : null;
   const radii = options ? ringRadii(componentsOf(options)[Number(at)]?.rnodes) : [];
   return param.size > 1 && radii.length === param.size ? radii : null;
+}
+
+// Parameters by their groups, in the order of the first of each, with all
+// of its own
+function groupsOf(params: SetupParam[], setup: Options, galaxies: (Options | null)[], defs: Defs | undefined): Group[] {
+  const groups = new Map<string, Group>();
+  for (const p of params) {
+    const g = groupOf(p, setup, galaxies, defs);
+    const group = groups.get(g.key);
+    if (group) group.params.push(p);
+    else groups.set(g.key, { ...g, params: [p] });
+  }
+  return [...groups.values()];
 }
 
 // The group of a parameter: the component of a galaxy that makes it (its

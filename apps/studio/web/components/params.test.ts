@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Path } from './schema';
-import { elementsOf, forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, propertyOf, resample, settingOf, SEVERAL, shortName, sliderReach, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValue, withValues, type Param } from './params';
+import { elementsOf, forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, propertyOf, resample, settingOf, SEVERAL, shortName, sliderReach, tieChoices, tiedValues, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValue, withValues, type Param } from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
@@ -188,4 +188,29 @@ test('the parameters of a part with an error stay, as they were', () => {
   // (the first was taken out since, and the other is in its place)
   const moved = (owner: Path) => (owner[0] !== 'components' ? owner : owner[1] === 0 ? null : ['components', 0, ...owner.slice(2)]);
   expect(withPartsBefore(before, [], moved, { components: [{ name: 'b' }] }).map((p) => p.name)).toEqual(['b_xpos']);
+});
+
+test('a parameter is tied to those of its unit and size, never in a circle', () => {
+  const names = (list: { name: string }[]) => list.map((p) => p.name);
+  const [a, b, c, angle, rings, others] = [param('a', []), param('b', []), param('c', []), param('angle', [], 1, { unit: 'deg' }), param('rings', [], 3), param('others', [], 4)];
+  const params = [a, b, c, angle, rings, others];
+  expect(names(tieChoices(a, params, {}))).toEqual(['b', 'c']);
+  expect(names(tieChoices(rings, params, {}))).toEqual(['a', 'b', 'c']);
+  // (c follows a through b, by an expression, or an element of a list)
+  expect(names(tieChoices(a, params, { b: 'a', c: '2 * b' }))).toEqual([]);
+  expect(names(tieChoices(a, params, { b: 'np.sin(a)' }))).toEqual(['c']);
+  expect(names(tieChoices(a, params, { rings: [1, 'a', 2], b: 'rings[0]' }))).toEqual(['c']);
+  expect(names(tieChoices(c, params, { b: 'a' }))).toEqual(['a', 'b']);
+});
+
+test('a tie has the values of the other', () => {
+  const params = [param('a', []), param('b', [], 3), param('c', []), param('d', [])];
+  const properties = { a: 5, b: [1, 2, 3], c: 'b[1]', d: 'c' };
+  expect(tiedValues('a', properties, params)).toEqual([5]);
+  expect(tiedValues('b', properties, params)).toEqual([1, 2, 3]);
+  expect(tiedValues(' b[2] ', properties, params)).toEqual([3]);
+  expect(tiedValues('b[3]', properties, params)).toEqual([]);
+  expect(tiedValues('d', properties, params)).toEqual([2]);
+  expect(tiedValues('2 * a', properties, params)).toEqual([]);
+  expect(tiedValues('c', { c: 'd', d: 'c' }, params)).toEqual([]);
 });

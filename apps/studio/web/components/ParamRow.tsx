@@ -4,7 +4,7 @@
 // it is set (see settled); one that it cannot take stays as typed, marked.
 // How a fit takes it (free or fixed, its limits) is set in the fit, not
 // here.
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { naturalSpan, type Param } from './params';
 import { NumberInput, Row, Track } from './ui/rows';
 import { unitText } from './units';
@@ -73,6 +73,28 @@ export function ParamRow({
       wide={box !== undefined}
       box={box ?? <NumberInput value={value} label={name} valid={(v) => isValid(v, param)} allowed={rangeText(param.range)} onChange={set} onDone={again} />}
       tools={<Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />}
+    />
+  );
+}
+
+// The tie of a parameter as it is typed, in place of its box: set by
+// Enter, or as it is left; by Escape, left as it was (null)
+export function TieBox({ expression, onDone }: { expression: string; onDone: (expression: string | null) => void }) {
+  const [text, setText] = useState(expression);
+  const escaped = useRef(false);
+  return (
+    <input
+      className="sh-num gp-tie"
+      autoFocus
+      value={text}
+      placeholder="e.g. gas_incl"
+      onChange={(event) => setText(event.currentTarget.value)}
+      onBlur={() => onDone(escaped.current ? null : text.trim() || null)}
+      onKeyDown={(event) => {
+        escaped.current = event.key === 'Escape';
+        if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+      }}
+      aria-label="Its tie"
     />
   );
 }

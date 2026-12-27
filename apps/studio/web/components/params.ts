@@ -180,6 +180,44 @@ export function withFreeOption(property: unknown, key: string, value: unknown): 
   return value === undefined ? rest : { ...rest, [key]: value };
 }
 
+// --- Ties ------------------------------------------------------------------
+
+// A name in an expression (e.g. of a parameter)
+const NAME = /[A-Za-z_]\w*/g;
+
+// An expression with its names replaced
+export function withNames(expression: string, replaced: (name: string) => string): string {
+  return expression.replace(NAME, replaced);
+}
+
+// The parameters that a parameter can be tied to by their name alone:
+// those of its unit, and of its size or of one value; not itself, nor
+// those tied to it, directly or through others (a tie to one of them
+// would go round in a circle)
+export function tieChoices<P extends Pick<Param, 'name' | 'size' | 'unit'>>(param: P, params: P[], properties: Properties): P[] {
+  const ties = Object.entries(properties).flatMap(([key, property]) => [property].flat().flatMap((item) => (typeof item === 'string' ? [{ name: keyName(key), reads: item.match(NAME) ?? [] }] : [])));
+  const followers = new Set([param.name]);
+  for (let before = 0; before < followers.size; ) {
+    before = followers.size;
+    for (const tie of ties) if (tie.reads.some((name) => followers.has(name))) followers.add(tie.name);
+  }
+  return params.filter((p) => !followers.has(p.name) && p.unit === param.unit && (p.size === 1 || p.size === param.size));
+}
+
+// The values of a parameter tied to another, or to an element of it (e.g.
+// 'gas_vsys', 'gas_posa[0]'): those of the other, which can be tied to a
+// third; none of an expression (they are the fit's)
+export function tiedValues(expression: string, properties: Properties, params: Param[]): number[] {
+  const match = /^\s*([A-Za-z_]\w*)\s*(?:\[\s*(\d+)\s*\])?\s*$/.exec(expression);
+  const other = match && params.find((p) => p.name === match[1]);
+  if (!match || !other) return [];
+  const setting = settingOf(properties, other);
+  // (without the other: ties that go round in a circle end)
+  const values = setting.kind === 'tied' ? tiedValues(setting.expression, properties, params.filter((p) => p !== other)) : setting.kind === 'other' ? [] : setting.values;
+  const value = match[2] === undefined ? undefined : valueAt(values, Number(match[2]));
+  return match[2] === undefined ? values : value === undefined ? [] : [value];
+}
+
 // --- Ranges ----------------------------------------------------------------
 
 // The ends of the valid range of a parameter

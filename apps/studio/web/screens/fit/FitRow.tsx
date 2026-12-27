@@ -4,16 +4,16 @@
 //
 // Opened, under them: its name in the files, a slider whose walls are its
 // limits (dragged too), its prior, the numbers of its own that the fitter
-// takes (see FreeOptions), and what gives it its properties. A limit it is
-// not given is that of its description, shown faint. What the library
-// finds wrong with an option marks the box of that option (see Problems),
-// which stays as typed.
+// takes (see FreeOptions), what it is tied to, and what gives it its
+// properties. A limit it is not given is that of its description, shown
+// faint. What the library finds wrong with an option marks the box of that
+// option (see Problems), which stays as typed.
 //
 // One of several values (e.g. one per ring) has the same row, whose boxes
 // set all of them at once; opened, a table sets each (see ValuesTable), in
 // place of the slider. A tie shows its expression.
 import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
-import { placeIn, TitleOf, useSpan, valueIn } from '../../components/ParamRow';
+import { placeIn, TieBox, TitleOf, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
 import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, titleOf, typesOf, type Defs, type Options, type Path } from '../../components/schema';
@@ -50,10 +50,17 @@ export interface FitRowProps {
   // (as a slider is dragged, and as it is let go)
   onMove: (property: unknown) => void;
   onMoved: () => void;
+  // What it can be tied to, by the groups of the list (once open); it tied
+  // to an expression (null: to none)
+  ties: { title: string; params: Param[] }[];
+  onTie: (expression: string | null) => void;
+  // Whether its tie is being typed, and as it has been (null: left)
+  tying: boolean;
+  onTied: (expression: string | null) => void;
 }
 
 export function FitRow(props: FitRowProps) {
-  const { param, setting, property, path, radii, open, onOpen, current, onFree, onSet } = props;
+  const { param, setting, property, path, radii, open, onOpen, current, onFree, onSet, tying, onTied } = props;
   const free = setting.kind === 'free';
   const badValue = useProblemsAt(free ? [...path, 'value'] : path, true) === 'error';
   const name = param.title ?? param.name;
@@ -74,7 +81,9 @@ export function FitRow(props: FitRowProps) {
         </b>
         {free && <PriorMark {...props} />}
       </div>
-      {setting.kind === 'tied' || setting.kind === 'other' ? (
+      {tying ? (
+        <TieBox expression={setting.kind === 'tied' ? setting.expression : ''} onDone={onTied} />
+      ) : setting.kind === 'tied' || setting.kind === 'other' ? (
         <span className="sh-num ob-ro fx-ro fp-tie" title={setting.kind === 'tied' ? 'Tied: its value follows the expression' : 'Set in the file'}>
           {settingText(setting)}
         </span>
@@ -104,6 +113,7 @@ export function FitRow(props: FitRowProps) {
           {!several && (setting.kind === 'fixed' || setting.kind === 'free') && setting.values.length > 0 && <LimitTrack {...props} value={setting.values[0]} free={free} />}
           {several && (setting.kind === 'fixed' || setting.kind === 'free') && <EachValue {...props} />}
           {(setting.kind === 'fixed' || setting.kind === 'free') && <FreeLines {...props} free={free} />}
+          {setting.kind !== 'other' && <TiedTo {...props} />}
           <From {...props} />
         </div>
       )}
@@ -376,6 +386,34 @@ function OwnNumber({ path, title, about, given, label, value, disabled, onChange
         onChange={onChange}
         onClear={() => value !== undefined && onChange(undefined)}
       />
+    </>
+  );
+}
+
+// What it is tied to: another parameter, chosen by the titles of the
+// list, or an expression (typed in its box)
+function TiedTo({ param, setting, ties, onTie }: FitRowProps) {
+  const tied = setting.kind === 'tied' ? setting.expression.trim() : null;
+  const none = 'none: its own value';
+  const titled = (p: Param) => p.title ?? p.name;
+  const group = ties.find(({ params }) => params.some((p) => p.name === tied));
+  const other = group?.params.find((p) => p.name === tied);
+  return (
+    <>
+      <span className="fp-label" title={'It takes the value of another parameter, also of another galaxy, as the fit changes it.\nOne of its unit is chosen here; T types an expression (e.g. 2 * gas_incl)'}>
+        Tied to
+      </span>
+      <div className="fp-wide">
+        <ChoiceBox
+          label={`What ${titled(param)} is tied to`}
+          text={group && other ? `${titled(other)} · ${group.title}` : tied !== null ? `= ${tied}` : none}
+          faint={tied === null}
+          entries={[
+            { label: none, current: tied === null, onClick: () => onTie(null) },
+            ...ties.flatMap(({ title, params }) => [{ section: title }, ...params.map((p) => ({ label: titled(p), description: p.name, current: p.name === tied, onClick: () => onTie(p.name) }))]),
+          ]}
+        />
+      </div>
     </>
   );
 }

@@ -14,7 +14,7 @@ import { ParamRow, TitleOf } from '../../components/ParamRow';
 import { Row } from '../../components/ui/rows';
 import type { GalaxyDraft } from './draft';
 import type { Options } from '../../components/schema';
-import { settingOf, shortName, valueAt, withValues, type Param, type Properties, type Setting } from '../../components/params';
+import { settingOf, shortName, tiedValues, withValues, type Param, type Setting } from '../../components/params';
 import { ParamField } from './ParamField';
 import { unitText } from '../../components/units';
 
@@ -41,19 +41,6 @@ export function valueText(setting: Setting): string {
   if (setting.kind === 'tied') return `= ${setting.expression}`;
   if (setting.kind === 'other') return 'set in its params';
   return valuesText(setting.values);
-}
-
-// The values of a parameter tied to another, or to an element of it (e.g.
-// 'gas_vsys', 'gas_posa[0]'): those of the other; none of an expression
-// (they are the fit's), or of a tie to a tie
-function tiedValues(expression: string, properties: Properties, params: Param[]): number[] {
-  const match = /^\s*([A-Za-z_]\w*)\s*(?:\[\s*(\d+)\s*\])?\s*$/.exec(expression);
-  const other = match && params.find((p) => p.name === match[1]);
-  const setting = other ? settingOf(properties, other) : null;
-  if (!match || !setting || (setting.kind !== 'fixed' && setting.kind !== 'free')) return [];
-  if (match[2] === undefined) return setting.values;
-  const value = valueAt(setting.values, Number(match[2]));
-  return value === undefined ? [] : [value];
 }
 
 // What sets the property of a parameter (undefined: none, its default);
