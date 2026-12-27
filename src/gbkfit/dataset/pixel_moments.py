@@ -141,11 +141,14 @@ class DatasetPixelMoments(DatasetGrid):
         # Of the files of each map, each on the pixels of the first
         # map, and the footprint on them
         problems = []
+        stated = _grids.stated_options(
+            *(options.get(name) for name in ('step', 'rpix', 'rval')))
         first = None
         for name in MOMENT_ITEMS:
             if (files := options.get(name)) is None:
                 continue
-            found, model = _grids.item_file_problems(files, cls.ndim)
+            found, model = _grids.item_file_problems(
+                cls, files, stated)
             problems += [
                 problem._replace(path=[name, *problem.path])
                 for problem in found]

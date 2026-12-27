@@ -8,6 +8,7 @@ import {
   footprintOf,
   catalogueLineOf,
   catalogueRests,
+  datasetOptions,
   draftOfPreparation,
   EMPTY_ITEM,
   headerProblems,
@@ -68,6 +69,18 @@ describe('the maps of a dataset of moments', () => {
       { key: 'h3', title: 'Gauss-Hermite h3', quantity: undefined, short: 'h3', colours: 'zero' },
     ]);
   });
+});
+
+it('a mask marks what its header states, unless the user says', () => {
+  // (as the flags of MaNGA do: not 0 where values are bad)
+  const files = { 'p/data/map.fits': [array(0, 'FLUX', [40, 30]), { ...array(1, 'MASK', [40, 30]), marks: 'invalid' as const }] };
+  const chosen = { data: { file: 'p/data/map.fits', array: 'FLUX' }, mask: { file: 'p/data/map.fits', array: 'MASK' } };
+  const options = (maskKind: 'valid' | null) => {
+    const items = { [KIND.image.first[0]]: { ...EMPTY_ITEM, files: chosen, maskKind } };
+    return datasetOptions(resolve('image', { items, spectral: NO_SPECTRAL, edits: NO_EDITS }, files), 'p');
+  };
+  expect(options(null)).toMatchObject({ mask_kind: 'invalid' });
+  expect(options('valid')).not.toHaveProperty('mask_kind');
 });
 
 describe('a draft prepared and edited again', () => {

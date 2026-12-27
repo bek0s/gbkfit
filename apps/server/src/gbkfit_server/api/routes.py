@@ -251,6 +251,21 @@ def check_dataset(server: ServerDep, request: DatasetRequest) -> list[Problem]:
             request.project, request.dataset)]
 
 
+@router.post('/datasets/check-values')
+def check_dataset_values(
+        server: ServerDep, request: DatasetRequest) -> list[Problem]:
+    """
+    Check the values of a dataset of the options of a piece of a
+    project, which are read, for one whose files have no errors
+    (see check_dataset; e.g. a cube with a continuum): its problems,
+    each at the path of its option (see gbkfit's check_values).
+    """
+    return [
+        Problem.model_validate(problem)
+        for problem in server.workspace.check_dataset_values(
+            request.project, request.dataset)]
+
+
 @router.get('/fitted/{project:path}')
 def fitted_runs(
         server: ServerDep, project: str, dataset: str) -> list[FittedRunInfo]:

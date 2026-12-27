@@ -675,6 +675,49 @@
         }
       }
     },
+    "/api/v1/datasets/check-values": {
+      "post": {
+        "summary": "Check Dataset Values",
+        "description": "Check the values of a dataset of the options of a piece of a\nproject, which are read, for one whose files have no errors\n(see check_dataset; e.g. a cube with a continuum): its problems,\neach at the path of its option (see gbkfit's check_values).",
+        "operationId": "check_dataset_values_api_v1_datasets_check_values_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Problem"
+                  },
+                  "type": "array",
+                  "title": "Response Check Dataset Values Api V1 Datasets Check Values Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fitted/{project}": {
       "get": {
         "summary": "Fitted Runs",
@@ -3678,6 +3721,21 @@
             ],
             "title": "Holds"
           },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "valid",
+                  "invalid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
+          },
           "rest": {
             "anyOf": [
               {
@@ -3736,7 +3794,7 @@
           "problems"
         ],
         "title": "ArrayInfo",
-        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the\nrest of its spectral axis (e.g. '6562.8 Angstrom': its header's,\nRESTWAV or RESTFRQ, or that given; none if none, or while the axis\ncannot be read), and what the values of its spectral axis are, as\nGBKFIT reads them, and the medium of its wavelengths (see gbkfit's\nspectral_quantity; none without one)."
+        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what\nthose other than 0 mark as a mask ('valid' or 'invalid' values;\nsee its mask_kind), and the rest of its spectral axis\n(e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that\ngiven; none if none, or while the axis cannot be read), and what the\nvalues of its spectral axis are, as GBKFIT reads them, and the\nmedium of its wavelengths (see gbkfit's spectral_quantity; none\nwithout one)."
       },
       "ArrayProblem": {
         "properties": {

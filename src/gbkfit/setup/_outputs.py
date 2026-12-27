@@ -25,7 +25,8 @@ from gbkfit.params import ParamValues
 __all__ = [
     'data_outputs',
     'evaluation_outputs',
-    'warn_no_light'
+    'warn_no_light',
+    'warn_value_problems'
 ]
 
 
@@ -219,6 +220,27 @@ def warn_no_light(
             f"no light of the model falls on "
             f"'{group.observation_label(i)}' · check "
             f"{_where_to_look(observation)}")
+
+
+def warn_value_problems(
+        group: ObservationGroup, datasets: Sequence[Dataset | None]
+) -> None:
+    """
+    Log a warning for each problem of the values of the data of a group
+    (see Dataset.value_problems).
+
+    Parameters
+    ----------
+    group : ObservationGroup
+        The group.
+    datasets : Sequence
+        The data of each observation, in their order, None for one
+        without (see Likelihoods.datasets).
+    """
+    for i, dataset in enumerate(datasets):
+        for problem in [] if dataset is None else dataset.value_problems():
+            _log.warning(
+                f"data of '{group.observation_label(i)}': {problem.message}")
 
 
 def _has_light(

@@ -26,7 +26,8 @@ from gbkfit.parallel import WorkerPool, Workers
 from gbkfit.params import EvaluationError, ParamSpace, ParamValues
 from gbkfit.utils import iterutils
 from ._dump import dump_setup
-from ._outputs import data_outputs, evaluation_outputs, warn_no_light
+from ._outputs import (
+    data_outputs, evaluation_outputs, warn_no_light, warn_value_problems)
 
 
 __all__ = [
@@ -549,8 +550,9 @@ class Setup:
         Fit the data of its objective with its fitter, on its workers if
         it has them (see Fitter.fit): those of the observations with
         data, whose models are evaluated alongside those of the others.
-        It warns if no light of a model falls on its observation where
-        the fit starts (see warn_no_light).
+        It warns of the problems of the values of the data
+        (see Dataset.value_problems), and if no light of a model falls
+        on its observation where the fit starts (see warn_no_light).
 
         Parameters
         ----------
@@ -578,6 +580,7 @@ class Setup:
             self._fitter, self._objective is not None, self._params)
         if refusal is not None:
             raise ValueError(refusal)
+        warn_value_problems(self.group(), self._likelihoods.datasets())
         if self._fitter.info.family in _START_FROM_VALUES:
             self._fitter.check(self._params, self._objective.likelihoods())
             self._check_start()

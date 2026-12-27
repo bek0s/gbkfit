@@ -28,6 +28,7 @@ __all__ = [
     'DatasetGrid',
     'Outliers',
     'check_files',
+    'check_values',
     'dataset_parser'
 ]
 
@@ -129,6 +130,20 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         ----------
         options : Mapping
             The options.
+
+        Returns
+        -------
+        list of ConfigProblem
+            The problems.
+        """
+        return []
+
+    def value_problems(self) -> list[ConfigProblem]:
+        """
+        Return the problems of its values (warnings), which its files
+        do not show before they are read (see check_values), each at
+        the path of its option: of a cube, a continuum; of the other
+        types, none, as here.
 
         Returns
         -------
@@ -567,12 +582,13 @@ class DatasetGrid(Dataset):
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
         # Of the kinds of one data item: of its files and its footprint,
         # read as its spectral axis says
-        reading = _grids.file_references(
-            cls, options.get('rpix'), options.get('rval'),
-            options.get('spectral')).reading
+        grid = [options.get(name) for name in ('rpix', 'rval', 'spectral')]
+        reading = _grids.file_references(cls, *grid).reading
         files = _grids.item_files(options)
         problems, _ = _grids.item_file_problems(
-            files, cls.ndim, reading, cls.spectral_axis)
+            cls, files, _grids.stated_options(options.get('step'), *grid),
+            reading)
+        problems += _grids.missing_unit(files)
         return problems + _grids.footprint_problems(
             options.get('footprint'), files.data, reading,
             cls.spectral_axis)
@@ -760,8 +776,10 @@ def check_files(config: Mapping[str, Any]) -> tuple[ConfigProblem, ...]:
     edited; see Dataset.file_problems): of a dataset on a grid of
     pixels, that the data of its items have the axes of its type and are
     on one grid, and that the errors, the mask and the footprint are on
-    the pixels of the data, as they are read. Its relative paths are of
-    the directory of the configuration (see paths_relative_to).
+    the pixels of the data, as they are read; and warnings of data
+    without a unit or world coordinates, of what they are then read as.
+    Its relative paths are of the directory of the configuration
+    (see paths_relative_to).
 
     A file that cannot be read, or data whose header cannot be read in
     the orientation of the model, are problems of the files themselves
@@ -784,6 +802,30 @@ def check_files(config: Mapping[str, Any]) -> tuple[ConfigProblem, ...]:
         func, _ = constructor_of(cls, info)
         problems += cls.file_problems(parse_options_for_callable(info, func))
     return tuple(problems)
+
+
+def check_values(config: Mapping[str, Any]) -> tuple[ConfigProblem, ...]:
+    """
+    Return the problems of the values of a dataset, which it reads
+    (see Dataset.value_problems), for one whose files have no errors
+    (see check_files).
+
+    Parameters
+    ----------
+    config : Mapping
+        The configuration of the dataset (see dataset_parser).
+
+    Returns
+    -------
+    tuple of ConfigProblem
+        Its problems, each at its path in it, or the errors of reading
+        it.
+    """
+    problems = ()
+    # The warnings of its loading are those of its files
+    with collect_problems() as loading:
+        problems = dataset_parser.load(config).value_problems()
+    return (*(p for p in loading if p.severity == 'error'), *problems)
 
 
 def _inside(footprint: np.ndarray) -> np.ndarray:

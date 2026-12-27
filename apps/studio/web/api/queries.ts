@@ -879,6 +879,17 @@ export function useDatasetCheck(project: string, dataset: Record<string, unknown
   });
 }
 
+// The problems of the values of a dataset of options, which are read
+// (e.g. a cube with a continuum; see the server's check_dataset_values)
+export function useDatasetValuesCheck(project: string, dataset: Record<string, unknown> | undefined) {
+  return useQuery({
+    queryKey: keys.view('dataset-values', project, JSON.stringify(dataset ?? null)),
+    enabled: dataset !== undefined,
+    retry: false,
+    queryFn: ({ signal }) => data(api.POST('/api/v1/datasets/check-values', { signal, body: { project, dataset: dataset ?? {} } })),
+  });
+}
+
 // The field of a view of a lens: its half-width and its centre (x, y;
 // arcsec)
 export type LensFrame = { half: number; centre: [number, number] };

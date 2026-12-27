@@ -14,7 +14,7 @@ import astropy.units
 import gbkfit.units
 from gbkfit.config import ConfigProblem
 from gbkfit.grid import Coords, Medium
-from .arrays import ErrorKind
+from .arrays import ErrorKind, MaskKind
 from .beams import Beam, header_beam
 from .coords import coords_from_header
 from .formats.fits import open_fits
@@ -46,6 +46,11 @@ _ERROR_CLASSES = dict(
     RMSE='sigma',
     MSE='variance',
     INVMSE='inverse_variance')
+
+# The classes of the HDUs of flags, whose bits are not 0 where values
+# are bad (e.g. of MaNGA): HDUCLAS2 = 'QUALITY', and HDUCLAS3 one of
+# these (see HDUDescription.mask_kind)
+_FLAG_CLASSES = ('FLAG16BIT', 'FLAG32BIT', 'FLAG64BIT')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,6 +121,11 @@ class HDUDescription:
         (HDUCLAS2 = 'ERROR', and HDUCLAS3 'RMSE', 'MSE' or 'INVMSE'):
         'sigma' (standard deviations), 'variance' or 'inverse_variance'
         (see read_arrays); None if it does not.
+    mask_kind : MaskKind or None
+        What its values other than 0 mark, as a mask, if its header
+        states it: 'invalid' values, of flags (HDUCLAS2 = 'QUALITY', and
+        HDUCLAS3 'FLAG16BIT', 'FLAG32BIT' or 'FLAG64BIT'); None if it
+        does not.
     """
     index: int
     name: str
@@ -132,6 +142,7 @@ class HDUDescription:
     ambiguous_velocity: bool
     problems: tuple[ConfigProblem, ...]
     error_kind: ErrorKind | None = None
+    mask_kind: MaskKind | None = None
 
 
 def describe_fits(
@@ -258,7 +269,8 @@ def _describe(
         beam=beam, coords=coords, spectral_quantity=quantity,
         spectral_medium=medium, sky_step=sky_step, rms=_stated_rms(header),
         ambiguous_velocity=velocity_is_ambiguous(header),
-        problems=tuple(problems), error_kind=_error_kind(header))
+        problems=tuple(problems), error_kind=_error_kind(header),
+        mask_kind=_mask_kind(header))
 
 
 def _axes(
@@ -345,9 +357,24 @@ def _error_kind(header: astropy.io.fits.Header) -> ErrorKind | None:
     Return what the values of an HDU are, as errors, if its header
     states it (see _ERROR_CLASSES).
     """
-    if str(header.get('HDUCLAS2', '')).strip().upper() != 'ERROR':
+    if _hdu_class(header, 2) != 'ERROR':
         return None
-    return _ERROR_CLASSES.get(str(header.get('HDUCLAS3', '')).strip().upper())
+    return _ERROR_CLASSES.get(_hdu_class(header, 3))
+
+
+def _mask_kind(header: astropy.io.fits.Header) -> MaskKind | None:
+    """
+    Return what the values of an HDU other than 0 mark, as a mask, if
+    its header states it (see _FLAG_CLASSES).
+    """
+    if _hdu_class(header, 2) != 'QUALITY':
+        return None
+    return 'invalid' if _hdu_class(header, 3) in _FLAG_CLASSES else None
+
+
+def _hdu_class(header: astropy.io.fits.Header, level: int) -> str:
+    """Return the class of an HDU of a level (HDUCLASn; '' if none)."""
+    return str(header.get(f'HDUCLAS{level}', '')).strip().upper()
 
 
 def _per_beam(

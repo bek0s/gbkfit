@@ -160,11 +160,12 @@ class DatasetRegionSpectra(Dataset):
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
         # Of the files of its one item, read as its spectral axis says,
         # and of the regions on them
-        reading = _grids.file_references(
-            cls, None, None, options.get('spectral')).reading
+        grid = None, None, options.get('spectral')
+        reading = _grids.file_references(cls, *grid).reading
+        files = _grids.item_files(options)
         problems, model = _grids.item_file_problems(
-            _grids.item_files(options), cls.ndim, reading,
-            cls.spectral_axis)
+            cls, files, _grids.stated_options(None, *grid), reading)
+        problems += _grids.missing_unit(files)
         if model is not None and len(header_shape(model)) == cls.ndim:
             problems += _grids.problems_of(
                 _check_regions, options['regions'], header_shape(model))

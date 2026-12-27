@@ -13,7 +13,8 @@ import json
 import os
 import shutil
 import uuid
-from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+from collections.abc import (
+    AsyncIterator, Callable, Iterator, Mapping, Sequence)
 from pathlib import Path
 from typing import Any
 
@@ -27,8 +28,8 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    DATA_FORMATS, ConfigError, config_leaves, config_text, paths_relative_to,
-    with_files)
+    DATA_FORMATS, ConfigError, ConfigProblem, config_leaves, config_text,
+    paths_relative_to, with_files)
 import gbkfit.model
 import gbkfit.project
 from gbkfit.tasks.prep import (
@@ -546,7 +547,8 @@ class Workspace:
         NotFound
             If the file does not exist.
         Invalid
-            If it is not a file of data that GBKFIT reads.
+            If it is not a file of data that GBKFIT reads, or has no
+            arrays (e.g. only tables).
         """
         path = self.file(relative)
         if not path.lower().endswith(_DATA_FILES):
@@ -559,6 +561,8 @@ class Workspace:
         except OSError as e:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
+        if not hdus:
+            raise Invalid("no image or cube in it")
         return [
             dict(index=hdu.index, name=hdu.name, shape=list(hdu.shape),
                  axes=list(hdu.axes), axis_units=list(hdu.axis_units),
@@ -583,7 +587,7 @@ class Workspace:
                      dict(severity=p.severity, path=p.path,
                           message=p.message.replace(path, relative))
                      for p in hdu.problems],
-                 holds=hdu.error_kind,
+                 holds=hdu.error_kind, marks=hdu.mask_kind,
                  rest=_rest_text(hdu.coords),
                  spectral_quantity=hdu.spectral_quantity,
                  spectral_medium=None if hdu.spectral_medium is None
@@ -604,12 +608,38 @@ class Workspace:
         Invalid
             If a file is out of the workspace.
         """
+        return self._check(project, options, gbkfit.dataset.check_files)
+
+    def check_dataset_values(
+            self, project: str, options: Mapping[str, Any]
+    ) -> list[dict[str, Any]]:
+        """
+        Check the values of a dataset, as check_dataset its files
+        (see gbkfit.dataset.check_values).
+
+        Raises
+        ------
+        Invalid
+            If a file is out of the workspace.
+        """
+        return self._check(project, options, gbkfit.dataset.check_values)
+
+    def _check(
+            self,
+            project: str,
+            options: Mapping[str, Any],
+            check: Callable[[Mapping[str, Any]], Sequence[ConfigProblem]]
+    ) -> list[dict[str, Any]]:
+        """
+        Return the problems that a check finds of a dataset of a project
+        (see check_dataset).
+        """
         folder = self.path(project)
         for leaf in config_leaves(options, gbkfit.dataset.Dataset):
             if leaf.kind == 'file':
                 self.path(os.path.join(project, leaf.value))
         with paths_relative_to(folder):
-            problems = gbkfit.dataset.check_files(options)
+            problems = check(options)
         return [problem._asdict() for problem in problems]
 
     def header(

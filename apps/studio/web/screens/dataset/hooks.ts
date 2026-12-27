@@ -3,9 +3,9 @@
 // user edits it, and a job of prep that the screen follows.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { useDatasetCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
+import { useDatasetCheck, useDatasetValuesCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
 import { titleOf, type Defs } from '../../components/schema';
-import { problemText, type Problem } from '../../components/Problems';
+import { hasError, problemText, type Problem } from '../../components/Problems';
 import {
   arraysOf,
   datasetOptions,
@@ -100,14 +100,18 @@ const TYPED_MS = 600;
 // The problems of a draft resolved (of the project, its files relative to
 // it): those of what is given (see problemsOf), and those the library
 // finds of how its files fit together (see useDatasetCheck), once every
-// file is described and each item has its data (none if not checked)
-export function useDatasetProblems(project: string, resolved: Resolved, checked = true): Problem[] {
+// file is described and each item has its data (none if not checked); and
+// of its values, which are then read, if asked (values)
+export function useDatasetProblems(project: string, resolved: Resolved, checked = true, values = false): Problem[] {
   const { kind, slots, draft } = resolved;
   const ready = checked && !isReading(resolved) && slots.every((slot) => draft.items[slot.key].files.data !== undefined);
-  const check = useDatasetCheck(project, ready ? datasetOptions(resolved, project) : undefined);
-  if (!checked) return [];
-  const found = ready ? (check.data ?? []) : [];
-  return [...problemsOf(resolved), ...found.map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message: problemText(message) }))];
+  const options = ready ? datasetOptions(resolved, project) : undefined;
+  const check = useDatasetCheck(project, options);
+  const own = checked ? problemsOf(resolved) : [];
+  const ofFiles = ready ? (check.data ?? []) : [];
+  const sound = check.data !== undefined && !check.isPlaceholderData && !hasError([...own, ...ofFiles]);
+  const ofValues = useDatasetValuesCheck(project, values && sound ? options : undefined).data ?? [];
+  return [...own, ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message: problemText(message) }))];
 }
 
 export interface DraftState {

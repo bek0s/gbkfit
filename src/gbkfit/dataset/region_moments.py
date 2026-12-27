@@ -179,7 +179,7 @@ class DatasetRegionMoments(Dataset):
         for name in MOMENT_ITEMS:
             if (files := options.get(name)) is None:
                 continue
-            found, model = _grids.item_file_problems(files, cls.ndim)
+            found, model = _grids.item_file_problems(cls, files)
             problems += [
                 problem._replace(path=[name, *problem.path])
                 for problem in found]

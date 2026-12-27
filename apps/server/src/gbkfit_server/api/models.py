@@ -919,12 +919,14 @@ class ArrayInfo(BaseModel):
     velocities are radio or optical, its problems, each at the option of
     a dataset of it that fixes it (see ArrayProblem), what its values
     are as errors, if its header states it ('sigma', 'variance' or
-    'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
-    rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
-    RESTWAV or RESTFRQ, or that given; none if none, or while the axis
-    cannot be read), and what the values of its spectral axis are, as
-    GBKFIT reads them, and the medium of its wavelengths (see gbkfit's
-    spectral_quantity; none without one).
+    'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what
+    those other than 0 mark as a mask ('valid' or 'invalid' values;
+    see its mask_kind), and the rest of its spectral axis
+    (e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that
+    given; none if none, or while the axis cannot be read), and what the
+    values of its spectral axis are, as GBKFIT reads them, and the
+    medium of its wavelengths (see gbkfit's spectral_quantity; none
+    without one).
     """
     index: int
     name: str
@@ -939,6 +941,7 @@ class ArrayInfo(BaseModel):
     ambiguous_velocity: bool
     problems: list[ArrayProblem]
     holds: Literal['sigma', 'variance', 'inverse_variance'] | None = None
+    marks: Literal['valid', 'invalid'] | None = None
     rest: str | None = None
     spectral_quantity: Literal['wavelength', 'frequency', 'velocity'] \
         | None = None

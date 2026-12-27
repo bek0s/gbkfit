@@ -151,14 +151,14 @@ export interface Item {
   errorValue: string | null;
   // What the file of errors holds (null: as its header states, if it does)
   errorKind: ErrorKind | null;
-  // What the mask marks where it is not 0
-  maskKind: MaskKind;
+  // What the mask marks where it is not 0 (null: as its header states)
+  maskKind: MaskKind | null;
   // The unit of the values of the data, instead of their BUNIT (as typed;
   // '': that of the header)
   unit: string;
 }
 
-export const EMPTY_ITEM: Item = { files: {}, errorValue: null, errorKind: null, maskKind: 'valid', unit: '' };
+export const EMPTY_ITEM: Item = { files: {}, errorValue: null, errorKind: null, maskKind: null, unit: '' };
 
 // The spectral axis of a cube, as the user gives it: what its values are
 // where its header gives it a type FITS does not define (e.g. CALIFA's
@@ -353,6 +353,13 @@ function toChoose(file: FileArray | undefined, inFile: ArrayInfo[] | undefined):
 // guessed (e.g. from the name of the array)
 export function errorKindOf(item: Item, arrays: Arrays): ErrorKind | null {
   return item.errorKind ?? arrays.found.error?.holds ?? null;
+}
+
+// What the mask marks with values other than 0: as chosen, or else as its
+// header states it (see ArrayInfo.marks: e.g. the flags of MaNGA, not 0
+// where values are bad), or else, as the library takes it, valid values
+export function maskKindOf(item: Item, arrays: Arrays): MaskKind {
+  return item.maskKind ?? arrays.found.mask?.marks ?? 'valid';
 }
 
 // ---------------------------------------------------------------------------
@@ -693,7 +700,8 @@ function itemOptions(item: Item, arrays: Arrays, project: string): Record<string
   }
   const errorKind = errorKindOf(item, arrays);
   if (item.errorValue === null && options.error !== undefined && errorKind !== null && errorKind !== 'sigma') options.error_kind = errorKind;
-  if (options.mask !== undefined && item.maskKind !== 'valid') options.mask_kind = item.maskKind;
+  const maskKind = maskKindOf(item, arrays);
+  if (options.mask !== undefined && maskKind !== 'valid') options.mask_kind = maskKind;
   if (item.unit.trim() !== '') options.unit = item.unit.trim();
   return options;
 }
@@ -786,7 +794,7 @@ export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved,
   const files = (key: string) => {
     const item = draft.items[key];
     const of = arrays[key] ?? NO_ARRAYS;
-    return { file_d: prepFile(item, of, 'data'), file_e: prepFile(item, of, 'error'), file_m: prepFile(item, of, 'mask'), kind: errorKindOf(item, of) ?? undefined, maskKind: item.maskKind, unit: item.unit.trim() || null };
+    return { file_d: prepFile(item, of, 'data'), file_e: prepFile(item, of, 'error'), file_m: prepFile(item, of, 'mask'), kind: errorKindOf(item, of) ?? undefined, maskKind: maskKindOf(item, of), unit: item.unit.trim() || null };
   };
   const values = (key: string) => {
     const [below, above] = keptValues(edits, key);

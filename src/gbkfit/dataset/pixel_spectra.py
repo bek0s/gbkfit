@@ -7,11 +7,12 @@ from typing import Any
 
 import numpy as np
 
-from gbkfit.config import DataFile, check_options
+from gbkfit.config import ConfigProblem, DataFile, check_options
 from gbkfit.grid import Rota, Rpix, Rval, SpectralAxis, Step
 from gbkfit.instrument import LSF, PSF
 from gbkfit.io import ErrorKind, MaskKind
 from . import _grids
+from ._continuum import has_continuum
 from .base import DatasetGrid, Outliers, cleaned
 from .deferred import Deferred
 from .data import Data, DataFiles, Error
@@ -155,6 +156,14 @@ class DatasetPixelSpectra(DatasetGrid):
         item, options = _grids.read_item(
             cls, files, step, rpix, rval, rota, spectral, footprint)
         return cleaned(cls(item, **options), outliers, mask_whole_spectra)
+
+    def value_problems(self) -> list[ConfigProblem]:
+        # The models of spectra have no continuum
+        if not has_continuum(self['spectra'].data()):
+            return []
+        return [ConfigProblem(
+            'warning', ['data'],
+            'light at both ends of the spectra · subtract their continuum')]
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,

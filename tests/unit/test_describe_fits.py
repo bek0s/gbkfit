@@ -101,6 +101,19 @@ def test_what_errors_hold_is_described_as_their_header_states_it(
         None, 'sigma', 'variance', 'inverse_variance', None, None]
 
 
+def test_what_flags_mark_is_described_as_their_header_states_it(tmp_path):
+    # Bits, as MaNGA has: not 0 where values are bad; of another class,
+    # nothing
+    classes = [('QUALITY', 'FLAG64BIT'), ('QUALITY', 'MASKZERO'),
+               ('ERROR', 'MSE')]
+    fits.HDUList([fits.PrimaryHDU()] + [
+        fits.ImageHDU(np.zeros((4, 5), np.int32), fits.Header(
+            dict(HDUCLAS2=of, HDUCLAS3=kind)))
+        for of, kind in classes]).writeto(tmp_path / 'f.fits')
+    assert [h.mask_kind for h in describe_fits(str(tmp_path / 'f.fits'))] == [
+        'invalid', None, None]
+
+
 def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
         tmp_path):
     # As CALIFA writes its cubes: CTYPE3 = 'WAVELENGTH', which says

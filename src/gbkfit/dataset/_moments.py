@@ -146,9 +146,11 @@ def check_on_first(
 def unit_problems(name: str, files: DataFiles) -> list[ConfigProblem]:
     """
     Return the problems of the unit of the files of a moment, from the
-    header of its data alone (see item_file_problems and _own_unit).
-    Data whose unit is not one have none: it is a problem of their file
-    (see describe_fits).
+    header of its data alone (see item_file_problems and _own_unit): a
+    warning, if they have none, of the unit they are then read in (see
+    _in_own_unit), but for the coefficients of a Gauss-Hermite series,
+    which have none. Data whose unit is not one have none: it is a
+    problem of their file (see describe_fits).
     """
     try:
         unit = data_unit(
@@ -156,7 +158,13 @@ def unit_problems(name: str, files: DataFiles) -> list[ConfigProblem]:
             files.unit)
     except (OSError, ValueError):
         return []
-    return [] if unit is None else problems_of(_own_unit, name, unit)
+    if unit is not None:
+        return problems_of(_own_unit, name, unit)
+    if name.startswith('h'):
+        return []
+    read = '' if name == 'moment0' else (
+        f" · read as {gbkfit.units.format_unit(_velocity_unit(name))}")
+    return [ConfigProblem('warning', [name, 'unit'], f"BUNIT missing{read}")]
 
 
 def _in_own_unit(name: str, data: Data) -> Data:
@@ -192,9 +200,8 @@ def _own_unit(
             f"h{order} is dimensionless (a central moment is the item "
             f"moment{order})")
     else:
-        power = 1 if order <= 2 else order
-        own = (astropy.units.km / astropy.units.s) ** power
-        velocity = 'velocity' if power == 1 else f'velocity^{power}'
+        own = _velocity_unit(name)
+        velocity = 'velocity' if order <= 2 else f'velocity^{order}'
         wanted = (
             f"moment {order} is in a unit of {velocity} (e.g. "
             f"'{gbkfit.units.format_unit(own)}')")
@@ -207,6 +214,16 @@ def _own_unit(
             f"'{gbkfit.units.format_unit(unit)}' · {wanted}",
             [name, 'unit'])
     return own
+
+
+def _velocity_unit(name: str) -> gbkfit.units.AnyUnit:
+    """
+    Return the unit the models give a central moment of the order of 1
+    or above in, by its name (see _own_unit).
+    """
+    order = int(name[-1])
+    return (astropy.units.km / astropy.units.s) ** (
+        1 if order <= 2 else order)
 
 
 def _on_the_same_pixels(

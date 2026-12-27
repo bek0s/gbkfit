@@ -24,6 +24,7 @@ import {
   ERROR_KINDS,
   errorKindOf,
   MASK_KINDS,
+  maskKindOf,
   NO_ARRAYS,
   slotName,
   slotTitle,
@@ -120,7 +121,7 @@ function ItemRows({
   // errors replaces their one value)
   const setFile = (role: Role, file: FileArray | undefined) => {
     const { [role]: _gone, ...others } = item.files;
-    const reset = role === 'data' ? { unit: '' } : role === 'error' ? { errorKind: null, errorValue: null } : { maskKind: 'valid' as const };
+    const reset = role === 'data' ? { unit: '' } : role === 'error' ? { errorKind: null, errorValue: null } : { maskKind: null };
     onChange?.({ ...item, files: file ? { ...others, [role]: file } : others, ...reset });
   };
   // (one value of errors replaces their file)
@@ -132,7 +133,7 @@ function ItemRows({
   const ofData: OfData = { file: item.files.data?.file, arrays: arrays.inFile.data ?? [], array: data };
   const errorKind = errorKindOf(item, arrays);
   const knownKind = ERROR_KINDS.find((k) => k.kind === errorKind);
-  const maskKind = MASK_KINDS.find((k) => k.kind === item.maskKind);
+  const maskKind = maskKindOf(item, arrays);
   return (
     <div className="ds-rows">
       <Row
@@ -213,13 +214,13 @@ function ItemRows({
             found={arrays.found.mask}
             sources={sources}
             onFile={(file) => setFile('mask', file)}
-            fact={maskKind?.fact}
+            fact={MASK_KINDS.find((k) => k.kind === maskKind)?.fact}
             readingLabel="≠ 0"
             reading={
               <Segments
                 small
                 items={MASK_KINDS.map(({ kind, text }) => ({ value: kind, label: text.split(' ')[0].toLowerCase(), title: text }))}
-                value={item.maskKind}
+                value={maskKind}
                 label="What the mask marks where it is not 0"
                 onChange={(kind) => onChange?.({ ...item, maskKind: kind })}
               />

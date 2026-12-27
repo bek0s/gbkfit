@@ -1102,7 +1102,7 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
         error='data/error.fits', error_kind='sigma')
     response = client.post(
         '/api/v1/datasets/check', json=dict(project='study', dataset=dataset))
-    assert response.json() == [dict(
+    assert [p for p in response.json() if p['severity'] == 'error'] == [dict(
         severity='error', path=['error'],
         message='errors 6×5 · must match the data, 5×4')]
     # None out of the workspace
@@ -1110,6 +1110,32 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
     response = client.post(
         '/api/v1/datasets/check', json=dict(project='study', dataset=dataset))
     assert response.status_code == 400
+
+
+def test_the_values_of_a_dataset_are_checked(client, root):
+    # A continuum, the same in every channel, on a part of the field
+    cube = np.random.default_rng(1).normal(0, 0.1, (40, 20, 20))
+    cube[:, 5:15, 5:15] += 1
+    fits.writeto(
+        pathlib.Path(root, 'study/data/cube.fits'), cube.astype(np.float32))
+    dataset = dict(type='pixel_spectra', data='data/cube.fits')
+    response = client.post(
+        '/api/v1/datasets/check-values',
+        json=dict(project='study', dataset=dataset))
+    assert response.json() == [dict(
+        severity='warning', path=['data'],
+        message='light at both ends of the spectra · subtract their '
+        'continuum')]
+
+
+def test_a_file_of_tables_alone_is_not_one_of_data(client, root):
+    table = fits.BinTableHDU.from_columns([
+        fits.Column(name='v', format='E', array=np.ones(3))])
+    fits.HDUList([fits.PrimaryHDU(), table]).writeto(
+        pathlib.Path(root, 'study/data/table.fits'))
+    response = client.get('/api/v1/describe/study/data/table.fits')
+    assert response.status_code == 400
+    assert response.json()['detail'] == 'no image or cube in it'
 
 
 def test_an_observation_is_described_alone_without_data(client):

@@ -151,7 +151,7 @@ export function Dataset({ name }: { name: string }) {
   const head = useBlockHead(root, 'datasets', name);
   const draft = useMemo(() => (info && options ? draftOfDataset(info, options, root) : NOTHING), [info, options, root]);
   const resolved = useResolved(kind ?? 'cube', draft);
-  const datasetProblems = useDatasetProblems(root, resolved, Boolean(info && options));
+  const datasetProblems = useDatasetProblems(root, resolved, Boolean(info && options), true);
   const firstData = info && options ? Object.values(dataFiles(info, options, root))[0] : undefined;
   const preparation = usePreparation(firstData ?? null);
   const record = (preparation.data ?? null) as Preparation | null;
@@ -303,7 +303,7 @@ interface Editor {
 function useEditor(project: string, kind: Kind, initial: Draft): Editor {
   const state = useDraftState(initial);
   const resolved = useResolved(kind, state.draft);
-  const own = useDatasetProblems(project, resolved);
+  const own = useDatasetProblems(project, resolved, true, true);
   const reading = isReading(resolved);
   const request = !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved, project) : null;
   const preview = usePrepJob(dataKey(state.draft.items));

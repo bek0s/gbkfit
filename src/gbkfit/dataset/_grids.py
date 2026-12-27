@@ -7,7 +7,7 @@ footprints, and their dumps.
 """
 
 import numbers
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import astropy.io.fits
@@ -21,8 +21,8 @@ from gbkfit.grid import (
     make_cube_grid, per_axis, rest_of_convention)
 from gbkfit.io import (
     SpectralReading, check_companion, check_error_unit, check_footprint,
-    header_shape, model_header, model_shape, open_footprint, read_header,
-    write_data)
+    data_unit, has_wcs, header_shape, model_header, model_shape,
+    open_footprint, read_header, write_data)
 from .deferred import Deferred
 from .data import Data, DataFiles, dump_items
 
@@ -229,16 +229,18 @@ def axis_sizes(
 
 
 def item_file_problems(
+        cls: type[Dataset],
         files: DataFiles,
-        ndim: int,
-        spectral: SpectralReading = SpectralReading(),
-        spectral_axis: int | None = None
+        stated: Collection[str] = (),
+        spectral: SpectralReading = SpectralReading()
 ) -> tuple[list[ConfigProblem], astropy.io.fits.Header | None]:
     """
-    Return the problems of the files of a data item, from their headers
-    alone (see Dataset.file_problems), at the paths of its options: that
-    its data have the axes of the type of its dataset (see check_axes),
-    that its errors and mask are on their pixels
+    Return the problems of the files of a data item of a dataset of a
+    type, from their headers alone (see Dataset.file_problems), at the
+    paths of its options: that its data have the axes of the type
+    (see check_axes) and world coordinates (see missing_coordinates;
+    stated: the options of the grid that the dataset states), that its
+    errors and mask are on their pixels
     (see check_companion; spectral: how they are read, see read_arrays),
     and that its errors are in the unit of their kind
     (see check_error_unit); and the header of its data in the
@@ -257,27 +259,69 @@ def item_file_problems(
     try:
         header = read_header(data)
         shape = model_shape(
-            filename, header, header_shape(header), spectral_axis)
+            filename, header, header_shape(header), cls.spectral_axis)
     except (OSError, ValueError):
         return [], None
     try:
         model, _ = model_header(
-            filename, header, header_shape(header), spectral, spectral_axis)
+            filename, header, header_shape(header), spectral,
+            cls.spectral_axis)
     except ValueError:
         model = None
-    problems = problems_of(check_axes, shape, ndim)
+    problems = problems_of(check_axes, shape, cls.ndim)
+    problems += missing_coordinates(cls, header, stated)
     for role, name in (('error', 'errors'), ('mask', 'mask')):
         file = getattr(files, role)
         # One error for all the values has no file
         if file is not None and not isinstance(file, (int, float)):
             problems += problems_of(
                 check_companion, file, data, name=name, path=[role],
-                spectral=spectral, spectral_axis=spectral_axis)
+                spectral=spectral, spectral_axis=cls.spectral_axis)
             if role == 'error':
                 problems += problems_of(
                     check_error_unit, file, data, files.error_kind,
                     files.unit)
     return problems, model
+
+
+def missing_coordinates(
+        cls: type[Dataset],
+        header: astropy.io.fits.Header,
+        stated: Collection[str]
+) -> list[ConfigProblem]:
+    """
+    Return the problem of a header of the data of a dataset of a type
+    without world coordinates, at the option of the data: a warning of
+    the steps they are read with, but those that the options of the
+    dataset state (see stated_options); none if it states them all.
+    """
+    if has_wcs(header):
+        return []
+    steps = []
+    if cls.sky_pixels and 'step' not in stated:
+        steps.append('pixels of 1 arcsec')
+    if cls.spectral_axis is not None and 'spectral.step' not in stated:
+        steps.append('channels of 1 km/s')
+    return [] if not steps else [ConfigProblem(
+        'warning', ['data'],
+        f"no world coordinates · read as {', '.join(steps)}")]
+
+
+def missing_unit(files: DataFiles) -> list[ConfigProblem]:
+    """
+    Return the problem of the unit of the data of an item, a warning, if
+    neither their header nor the options of the item (files) give one.
+    Data that cannot be read, or whose unit is not one, have none: those
+    are problems of the file itself (see describe_fits).
+    """
+    try:
+        unit = data_unit(
+            split_data_file(files.data)[0], read_header(files.data),
+            files.unit)
+    except (OSError, ValueError):
+        return []
+    return [] if unit is not None else [
+        ConfigProblem('warning', ['unit'], 'BUNIT missing')]
 
 
 def footprint_problems(

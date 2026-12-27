@@ -203,6 +203,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/check-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Dataset Values
+         * @description Check the values of a dataset of the options of a piece of a
+         *     project, which are read, for one whose files have no errors
+         *     (see check_dataset; e.g. a cube with a continuum): its problems,
+         *     each at the path of its option (see gbkfit's check_values).
+         */
+        post: operations["check_dataset_values_api_v1_datasets_check_values_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fitted/{project}": {
         parameters: {
             query?: never;
@@ -1468,12 +1491,14 @@ export interface components {
          *     velocities are radio or optical, its problems, each at the option of
          *     a dataset of it that fixes it (see ArrayProblem), what its values
          *     are as errors, if its header states it ('sigma', 'variance' or
-         *     'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
-         *     rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
-         *     RESTWAV or RESTFRQ, or that given; none if none, or while the axis
-         *     cannot be read), and what the values of its spectral axis are, as
-         *     GBKFIT reads them, and the medium of its wavelengths (see gbkfit's
-         *     spectral_quantity; none without one).
+         *     'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what
+         *     those other than 0 mark as a mask ('valid' or 'invalid' values;
+         *     see its mask_kind), and the rest of its spectral axis
+         *     (e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that
+         *     given; none if none, or while the axis cannot be read), and what the
+         *     values of its spectral axis are, as GBKFIT reads them, and the
+         *     medium of its wavelengths (see gbkfit's spectral_quantity; none
+         *     without one).
          */
         ArrayInfo: {
             /** Index */
@@ -1504,6 +1529,8 @@ export interface components {
             problems: components["schemas"]["ArrayProblem"][];
             /** Holds */
             holds?: ("sigma" | "variance" | "inverse_variance") | null;
+            /** Marks */
+            marks?: ("valid" | "invalid") | null;
             /** Rest */
             rest?: string | null;
             /** Spectral Quantity */
@@ -3582,6 +3609,39 @@ export interface operations {
         };
     };
     check_dataset_api_v1_datasets_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_dataset_values_api_v1_datasets_check_values_post: {
         parameters: {
             query?: never;
             header?: never;
