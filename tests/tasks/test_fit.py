@@ -254,11 +254,29 @@ def test_a_stopped_fit_is_not_bootstrapped(tmp_path, monkeypatch, caplog):
             nsamples=2, scheme=dict(type='blocks', size=[3, 3, 2])))
     fit_task.fit(config, str(tmp_path / 'fit'), 'fail')
     run = outputs.open(tmp_path / 'fit')
-    assert run.state == 'complete'
+    assert run.state == 'interrupted'
     assert read(tmp_path / 'fit', 'fit_result').get('bootstrap') is None
     assert not run.products('bootstrap_log')
     assert "model-fitting stopped" in caplog.text
     assert "not bootstrapped" in caplog.text
+
+
+def test_a_fit_whose_bootstrap_stopped_is_resumed(tmp_path, monkeypatch):
+    # Interrupted, with its result without a bootstrap; complete, with
+    # it, once resumed
+    from gbkfit.tasks import fit as fit_task
+    controls = iter([
+        StopControl(), StopAfter(0), StopControl(), StopControl()])
+    monkeypatch.setattr(fit_task, 'StopControl', lambda: next(controls))
+    config = golden_fit(tmp_path, bootstrap=dict(
+        nsamples=2, scheme=dict(type='blocks', size=[3, 3, 2])))
+    fit_task.fit(config, str(tmp_path / 'fit'), 'fail')
+    assert outputs.open(tmp_path / 'fit').state == 'interrupted'
+    assert read(tmp_path / 'fit', 'fit_result')['bootstrap'] is None
+    fit_task.resume(str(tmp_path / 'fit'))
+    assert outputs.open(tmp_path / 'fit').state == 'complete'
+    result = read(tmp_path / 'fit', 'fit_result')
+    assert result['bootstrap']['nsamples'] == 2
 
 
 def test_a_fit_stopped_before_any_point_is_interrupted(tmp_path, monkeypatch):

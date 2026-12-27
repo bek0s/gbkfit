@@ -78,12 +78,13 @@ def fit(
 
     Ctrl-C stops the fit, which ends with the best point so far (and the
     chain so far of an MCMC sampler; see Fitter.fit) and is not
-    bootstrapped, or the bootstrap, which ends without its result; a
-    second Ctrl-C quits at once. Unless
-    turned off, the evaluations are logged (logs/evaluations.bin,
-    'evaluations'; see EvaluationLog), and so are the refits of the
-    bootstrap (logs/bootstrap.jsonl, 'bootstrap_log'; see SubFitLog),
-    from which a stopped or killed fit resumes (see resume).
+    bootstrapped, or the bootstrap, which ends without its result; the
+    run is then 'interrupted' (see gbkfit.outputs.Run). A second Ctrl-C
+    quits at once. Unless turned off, the evaluations are logged
+    (logs/evaluations.bin, 'evaluations'; see EvaluationLog), and so are
+    the refits of the bootstrap (logs/bootstrap.jsonl, 'bootstrap_log';
+    see SubFitLog), from which a stopped or killed fit resumes
+    (see resume).
 
     Parameters
     ----------
@@ -374,6 +375,8 @@ def _fit(
     _write_config(
         run, 'fit/restart.yaml', 'restart_config', cfg, root, params,
         result.best().elements)
+    if stopped:
+        run.stopped_short()
     if setup.bootstrap_options() is not None and stopped:
         _log.warning(
             "the fit was stopped: it is not bootstrapped (resume it, or "
@@ -392,7 +395,9 @@ def _fit(
                 # Written at its first refit
                 if os.path.isfile(bootstrap_log.filename()):
                     run.record(_BOOTSTRAP_LOG, 'bootstrap_log', 'jsonl')
-        if boot is not None:
+        if boot is None:
+            run.stopped_short()
+        else:
             result = dataclasses.replace(result, bootstrap=boot)
             result.write(run)
     _log.info(f"result:\n{result.summary()}")

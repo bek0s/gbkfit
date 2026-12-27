@@ -26,8 +26,9 @@ class FittedRun:
     A run of a fit of a project that fitted a dataset: its folder
     (relative to the workspace), its setup and its number, the index of
     its observation paired with the dataset, how many datasets it fitted
-    (more than one: a joint fit), its status, and when it was made (ISO
-    8601).
+    (more than one: a joint fit), its status, whether it has a result
+    (one stopped can have one, of its best so far), and when it was made
+    (ISO 8601).
     """
     run: str
     setup: str
@@ -35,6 +36,7 @@ class FittedRun:
     observation: int
     ndatasets: int
     status: str
+    has_result: bool
     created: str
 
 
@@ -76,5 +78,5 @@ class Comparisons:
                     found.append(FittedRun(
                         os.path.relpath(ref.path, self._workspace.root),
                         ref.setup, ref.number, index, fitted, run.state,
-                        run.created))
+                        bool(run.products('fit_result')), run.created))
         return sorted(found, key=lambda r: r.created, reverse=True)

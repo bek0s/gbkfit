@@ -2045,7 +2045,7 @@ export interface components {
          * @description A run of a fit that fitted a dataset (see Comparisons.fitted): its
          *     folder (relative to the workspace), its setup and number, the index
          *     of its observation paired with the dataset, how many datasets it
-         *     fitted, its status, and when it was made.
+         *     fitted, its status, whether it has a result, and when it was made.
          */
         FittedRunInfo: {
             /** Run */
@@ -2060,6 +2060,8 @@ export interface components {
             ndatasets: number;
             /** Status */
             status: string;
+            /** Has Result */
+            has_result: boolean;
             /** Created */
             created: string;
         };

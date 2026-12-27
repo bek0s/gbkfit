@@ -71,7 +71,8 @@ FORMAT_VERSION = 1
 MANIFEST = 'gbkfit.json'
 
 # The status of a run: still running, finished, stopped by an error, or
-# stopped before its end without one (e.g. by Ctrl-C, or a kill)
+# stopped before its end without one (e.g. by Ctrl-C, or a kill), with
+# or without what it had until then
 Status: TypeAlias = Literal['running', 'complete', 'failed', 'interrupted']
 
 # What to do if the directory of a run exists (see make_directory)
@@ -386,7 +387,7 @@ class RunWriter:
     Use it as a context manager: on leaving, the status of the run is
     'complete'; 'failed' if an error left, and 'interrupted' if a
     request to stop did (e.g. KeyboardInterrupt, of Ctrl-C, or Stopped,
-    of a StopControl).
+    of a StopControl), or if it stopped short (see stopped_short).
     """
 
     def __init__(
@@ -402,6 +403,7 @@ class RunWriter:
         self._options = dict(options)
         self._created = created
         self._status: Status = 'running'
+        self._short = False
         self._products = {product.path: product for product in products}
         self._lock = threading.Lock()
         self._write_manifest()
@@ -421,12 +423,20 @@ class RunWriter:
     ) -> None:
         # A request to stop is not an error: Stopped, or an exception
         # that is not an Exception (KeyboardInterrupt, SystemExit)
-        stopped = exc_type is not None and (
+        stopped = self._short if exc_type is None else (
             issubclass(exc_type, Stopped)
             or not issubclass(exc_type, Exception))
         self.close(
-            'complete' if exc_type is None
-            else 'interrupted' if stopped else 'failed')
+            'interrupted' if stopped
+            else 'complete' if exc_type is None else 'failed')
+
+    def stopped_short(self) -> None:
+        """
+        Say that the run was asked to stop, and ends with what it has so
+        far (e.g. a fit, with its best point): it is 'interrupted', not
+        'complete', when it is left.
+        """
+        self._short = True
 
     def write(
             self,

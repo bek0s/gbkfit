@@ -4860,6 +4860,10 @@
             "type": "string",
             "title": "Status"
           },
+          "has_result": {
+            "type": "boolean",
+            "title": "Has Result"
+          },
           "created": {
             "type": "string",
             "title": "Created"
@@ -4873,10 +4877,11 @@
           "observation",
           "ndatasets",
           "status",
+          "has_result",
           "created"
         ],
         "title": "FittedRunInfo",
-        "description": "A run of a fit that fitted a dataset (see Comparisons.fitted): its\nfolder (relative to the workspace), its setup and number, the index\nof its observation paired with the dataset, how many datasets it\nfitted, its status, and when it was made."
+        "description": "A run of a fit that fitted a dataset (see Comparisons.fitted): its\nfolder (relative to the workspace), its setup and number, the index\nof its observation paired with the dataset, how many datasets it\nfitted, its status, whether it has a result, and when it was made."
       },
       "FitterKindInfo": {
         "properties": {
