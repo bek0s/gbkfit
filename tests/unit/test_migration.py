@@ -1643,8 +1643,8 @@ def test_the_likelihoods_leave_the_observations_for_their_setup():
 
 
 def test_observations_without_names_are_named_by_their_labels():
-    # Likelihoods by name need names, which are all or none: every
-    # observation is named, by its label, the id of its outputs
+    # Likelihoods by name need names: every observation is named, by its
+    # label, the id of its outputs
     config = dict(observations=[
         with_data(likelihood=MOMENTS), with_data(), without_data()])
     changes = migration.migrate(config, 9)

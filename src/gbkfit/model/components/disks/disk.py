@@ -11,7 +11,7 @@ import astropy.units
 import numpy as np
 
 from gbkfit.config import (
-    ConfigProblem, check_name, check_options, report_unknown)
+    ConfigProblem, InputError, check_name, check_options, report_unknown)
 from gbkfit.driver import Driver
 from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
@@ -151,48 +151,51 @@ def _check_balance(
     dispersion = kinematics.equilibrium() if kinematics is not None \
         else None
     if dispersion is not None and height is not None:
-        raise ValueError(
+        raise InputError(
             "a disk derives one side of its vertical balance: its thickness "
-            "(the equilibrium of its rhtraits) or its dispersion (its "
-            "option equilibrium), not both")
+            "(the equilibrium of its rhtraits) or its dispersion (this "
+            "one), not both", ['equilibrium'])
     if dispersion is not None and any(
             isinstance(trait, traits.RHTraitUniform) for trait in rhtraits):
-        raise ValueError(
+        raise InputError(
             "the equilibrium of the dispersion of a disk cannot take the "
             "density height trait 'uniform', whose sharp cut it does not "
-            "resolve: give it another")
+            "resolve: give it another", ['rhtraits'])
     if height is not None and kinematics is None:
-        raise ValueError(
+        raise InputError(
             "the vertical equilibrium of the thickness of a disk takes its "
-            "dispersion: give it vptraits and dptraits")
+            "dispersion: give it vptraits and dptraits", ['dptraits'])
     if height is not None and any(
             trait is not None and not isinstance(trait, traits.DHTraitOne)
             for trait in kinematics.dhtraits() or ()):
-        raise ValueError(
+        raise InputError(
             "the vertical equilibrium of the thickness of a disk takes its "
-            "dispersion, isothermal in z: its dhtraits must be 'one'")
+            "dispersion, isothermal in z: these must be 'one'",
+            ['dhtraits'])
     if height is not None and not thick and support is None:
-        raise ValueError(
+        raise InputError(
             "a thin disk does not draw its vertical equilibrium, which "
             "gives its pressure support the density at its midplane: give "
-            "it pressure_support")
+            "it this support", ['pressure_support'])
     equilibrium = dispersion if dispersion is not None else height
     vptraits = kinematics.vptraits() if kinematics is not None else ()
     if equilibrium is not None and equilibrium.gravity() == 'rotation' \
             and not any(trait.direction() == 'tan' for trait in vptraits):
-        raise ValueError(
+        raise InputError(
             "the vertical equilibrium 'rotation' takes the rotation of the "
-            "tangential velocity traits of the disk: it has none")
+            "tangential velocity traits of the disk: it has none",
+            ['vptraits'])
     if support is not None \
             and not any(trait.direction() == 'tan' for trait in vptraits):
-        raise ValueError(
+        raise InputError(
             "the pressure support corrects the rotation of the tangential "
-            "velocity traits of the disk: it has none")
+            "velocity traits of the disk: it has none", ['vptraits'])
     sheet = equilibrium is not None and equilibrium.gravity() == 'sheet'
     if fluid and support is None and not sheet:
-        raise ValueError(
+        raise InputError(
             "the fluid of a disk is the gas whose density its pressure "
-            "support and its equilibrium 'sheet' take: it has neither")
+            "support and its equilibrium 'sheet' take: it has neither",
+            ['fluid'])
 
 
 class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
@@ -904,7 +907,7 @@ class DustThickDisk(DustRole, ThickDisk):
             clouds=clouds, name=name)
         if self.kinematics() is not None \
                 and self.height_equilibrium() is None:
-            raise ValueError(
+            raise InputError(
                 "dust moves only for the vertical equilibrium of its "
                 "thickness: give it rhtraits of the type equilibrium, or "
-                "no vptraits and dptraits")
+                "no vptraits and dptraits", ['vptraits'])

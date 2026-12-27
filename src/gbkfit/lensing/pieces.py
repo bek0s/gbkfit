@@ -321,8 +321,8 @@ class _MultipoleShape(LensPiece):
         super().__init__(name, source_redshift)
         multipoles = tuple(multipoles)
         if len(set(multipoles)) != len(multipoles):
-            raise ValueError(
-                f"the orders of multipoles repeat: {multipoles}")
+            raise InputError(
+                f"the orders repeat: {multipoles}", ['multipoles'])
         self._multipoles = multipoles
 
     def multipoles(self) -> tuple[int, ...]:

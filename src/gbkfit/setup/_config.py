@@ -21,9 +21,9 @@ import ruamel.yaml
 
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigLeaf, Family, SchemaWriter,
-    config_leaves, config_path, from_config,
-    name_problem, paths_relative_to, plain_values, raise_all,
-    registered_families, report_unknown, type_problem, value_text, warn)
+    config_leaves, config_path, from_config, name_problem, paths_relative_to,
+    plain_values, raise_all, raise_missing_options, registered_families,
+    report_unknown, type_problem, value_text, warn)
 from gbkfit.cosmology import Cosmology, cosmology_parser
 from gbkfit.dataset import Dataset, dataset_parser
 import gbkfit.lensing
@@ -654,8 +654,7 @@ def _prepare_config(
         s: {} if value is None else value for s, value in config.items()
         if s in known and (value is not None or s in _DICTIONARIES)}
     if missing := [s for s in required if s not in config]:
-        raise ConfigError(
-            f"the configuration needs the sections {missing}")
+        raise_missing_options(missing)
     for s, value in config.items():
         if s in _DICTIONARIES and not iterutils.is_mapping(value):
             raise ConfigError(

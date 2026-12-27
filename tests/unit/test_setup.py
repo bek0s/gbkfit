@@ -509,7 +509,7 @@ def test_configs_resolve_relative_paths_against_their_root(tmp_path):
     config.write_text(f"version: {VERSION}\ngalaxies: {{}}\n")
     assert setup.read_config(str(config), ('galaxies',)).root == \
         str(config.parent)
-    with pytest.raises(ConfigError, match="needs the sections"):
+    with pytest.raises(ConfigError, match="fitter: required; give it"):
         setup.read_config(str(config), ('galaxies', 'fitter'))
     gbkfit.project.create(str(tmp_path))
     assert setup.read_config(str(config), ('galaxies',)).root == \
@@ -1023,7 +1023,7 @@ def test_null_sections_load_as_absent_or_empty(tmp_path):
         datasets=None, mock=None, likelihoods=None, seen=None,
         depth_order=None, lenses=None) == []
     [(_, path, message)] = describe_problems(galaxies=None)
-    assert path == [] and "needs the sections ['galaxies']" in message
+    assert (path, message) == (['galaxies'], "required; give it")
 
 
 def test_a_configuration_of_mock_data_can_be_fitted():

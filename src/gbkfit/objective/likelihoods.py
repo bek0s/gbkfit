@@ -19,8 +19,8 @@ from annotated_types import Ge, Lt
 from pydantic import FiniteFloat
 
 from gbkfit.config import (
-    Choices, FilePath, FinitePositive, TypedParser, TypedSerializable,
-    check_names, check_options, config_path)
+    Choices, FilePath, FinitePositive, InputError, TypedParser,
+    TypedSerializable, check_names, check_options, config_path, error_location)
 from gbkfit.dataset import Dataset
 from gbkfit.params import (
     ParamDesc, ParamScalarDesc, ParamValues, pdescs_with_units)
@@ -1004,7 +1004,8 @@ class Likelihoods:
             with config_path(*((observation.name(),) if named else ())):
                 self._likelihoods[i] = _bound(
                     given.get(i, LikelihoodGauss()), observation,
-                    self._datasets[i], None if named else i)
+                    self._datasets[i],
+                    None if named or len(observations) == 1 else i)
         if repeated := sorted(self.pdescs().keys() & group.pdescs().keys()):
             raise ValueError(
                 f"the parameters of the likelihoods have the names of "
@@ -1211,10 +1212,11 @@ def _check_errors_differ(key: str, data: Dataset) -> None:
     error = data[key].error()
     used = None if error is None else error[data[key].mask() != 0]
     if used is None or used.size == 0 or np.all(used == used[0]):
-        raise ValueError(
+        raise InputError(
             f"the scale and the jitter of the noise of '{key}' cannot both "
             f"be fitted: its errors are all equal, or it has none, so only "
-            f"(scale error)^2 + jitter^2 counts; fit one of them")
+            f"(scale error)^2 + jitter^2 counts; fit one of them",
+            ['fitted_noise'])
 
 
 def _check_noise(key: str, noise: FittedNoise) -> None:
@@ -1224,12 +1226,14 @@ def _check_noise(key: str, noise: FittedNoise) -> None:
     only with it.
     """
     if not (noise.scale or noise.jitter):
-        raise ValueError(
-            f"fitted_noise of '{key}': fit its scale, its jitter, or both")
+        raise InputError(
+            f"of the noise of '{key}', fit the scale, the jitter, or both",
+            ['fitted_noise'])
     if noise.scale != (noise.scale_min is not None):
-        raise ValueError(
-            f"fitted_noise of '{key}': 'scale_min' (the smallest scale of "
-            f"its errors, e.g. 0.01) goes with 'scale', and only with it")
+        raise InputError(
+            f"of the noise of '{key}', 'scale_min' (the smallest scale of "
+            f"its errors, e.g. 0.01) goes with 'scale', and only with it",
+            ['fitted_noise'])
 
 
 def _record_config(record: NamedTuple) -> dict[str, Any]:
@@ -1250,7 +1254,7 @@ def _bound(
     data, if any (see Likelihoods), with the names of its parameters, of
     the name of the observation (see Likelihood.with_prefix). The errors
     name the observation, of the given index, if given (e.g. of one
-    likelihood for every observation; those given by name are at its
+    likelihood for several observations; those given by name are at its
     name in the configuration).
     """
     name = observation.name()
@@ -1263,16 +1267,18 @@ def _bound(
                 "'{name}_noise_scale_moment1')")
         if (observation.model_can_have_missing_values()
                 and not likelihood.takes_missing_values()):
-            raise ValueError(
-                "the model of the observation can have missing values where "
-                "the data have some (e.g. the velocity of a spectrum below "
-                "the flux_floor): its likelihood needs the residual of such "
-                "a value, the option missing_residual (e.g. 3; see "
-                "LikelihoodGauss)")
+            raise InputError(
+                "the model of the observation can have no value where the "
+                "data have one (e.g. the velocity of a spectrum below the "
+                "flux_floor): give the residual of such a value, in errors "
+                "(e.g. 3)", ['missing_residual'])
     except ValueError as e:
         if index is None:
             raise
-        raise ValueError(f"{_observation_named(name, index)}: {e}") from e
+        message = e.message if isinstance(e, InputError) else str(e)
+        raise InputError(
+            f"{_observation_named(name, index)}: {message}",
+            error_location(e)[0]) from e
     return likelihood.with_prefix('' if name is None else f'{name}_')
 
 

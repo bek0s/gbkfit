@@ -22,6 +22,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit import relations
+from ._problems import ParamProblem
 from .keys import (
     InvalidKeyError, parse_subscript, subscript_value)
 from .pdescs import ParamDesc
@@ -120,7 +121,7 @@ class Expression:
         try:
             tree = ast.parse(source.strip(), mode='eval')
         except SyntaxError as e:
-            raise InvalidExpressionError(f"invalid syntax: {e.msg}") from None
+            raise InvalidExpressionError(_syntax_text(e)) from None
         self.source = source
         self.reads: dict[str, set[int] | None] = {}
         self.uses: set[str] = set()
@@ -270,11 +271,17 @@ def param_name_problem(name: str) -> str | None:
     return None
 
 
+def _syntax_text(error: SyntaxError) -> str:
+    """Return the message of a text that is not an expression."""
+    detail = '' if error.msg == 'invalid syntax' else f": {error.msg}"
+    return f"it is not a valid expression{detail}"
+
+
 def name_problems(
         pdescs: Mapping[str, ParamDesc],
         constants: Mapping[str, Any],
         function_names: Collection[str]
-) -> list[str]:
+) -> list[ParamProblem]:
     """
     Return the problems of the names of parameters and constants:
     invalid names (see param_name_problem), and names shared with each
@@ -294,7 +301,7 @@ def name_problems(
         problems.append(
             f"the functions of the models have the names of parameters or "
             f"constants: {conflicts}")
-    return problems
+    return [ParamProblem((), message) for message in problems]
 
 
 def expression_names(source: str) -> list[str]:
@@ -311,7 +318,7 @@ def expression_names(source: str) -> list[str]:
     try:
         tree = ast.parse(source.strip(), mode='eval')
     except SyntaxError as e:
-        raise InvalidExpressionError(f"invalid syntax: {e.msg}") from None
+        raise InvalidExpressionError(_syntax_text(e)) from None
     called = {
         node.func.id for node in ast.walk(tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}

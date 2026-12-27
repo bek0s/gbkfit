@@ -18,7 +18,7 @@ import scipy.interpolate
 import scipy.optimize
 
 from .._capabilities import Capability, Need
-from gbkfit.config import TypedParser, check_name, check_options
+from gbkfit.config import InputError, TypedParser, check_name, check_options
 from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
@@ -400,25 +400,26 @@ class Halo(_ShapedMass):
         for baryon in baryons:
             check_name(baryon)
         if repeated := sorted({b for b in baryons if baryons.count(b) > 1}):
-            raise ValueError(f"the baryons repeat: {repeated}")
+            raise InputError(f"these repeat: {repeated}", ['baryons'])
         dark_fraction = profile.parameterisation() in DARK_FRACTIONS
         if (contraction is not None or sidm) and not self._shape.spherical():
-            raise ValueError(
+            raise InputError(
                 "a halo that contracts or is of SIDM responds as spherical "
-                "shells: it needs a spherical shape")
+                "shells: it needs a spherical shape", ['shape'])
         if contraction is not None and not baryons:
-            raise ValueError(
-                "a contraction needs the baryons that the halo contracts in "
-                "(baryons)")
+            raise InputError(
+                "a contraction needs the baryons that the halo contracts "
+                "in", ['baryons'])
         if dark_fraction and not baryons:
-            raise ValueError(
-                "a dark fraction needs the baryons whose share sets the halo "
-                "(baryons)")
+            raise InputError(
+                "a dark fraction needs the baryons whose share sets the "
+                "halo", ['baryons'])
         if baryons and contraction is None and not sidm and not dark_fraction:
-            raise ValueError(
+            raise InputError(
                 "the baryons of a halo are those that it responds to "
                 "(contraction, sidm) or whose share sets its scale (a dark "
-                "fraction); it has none of these: leave them out")
+                "fraction); it has none of these: leave them out",
+                ['baryons'])
         parts = [profile.pdescs(), self._shape.pdescs(),
                  {} if contraction is None else contraction.pdescs(),
                  SIDM_PDESCS if sidm else {}]

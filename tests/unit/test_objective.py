@@ -374,7 +374,7 @@ def test_a_fitted_noise_is_exact_to_a_constant(driver):
     (dict(brightness=FittedNoise(scale=True)), 'obs', None, "scale_min"),
     (dict(brightness=FittedNoise(jitter=True, scale_min=0.1)), 'obs', None,
      "scale_min"),
-    (dict(brightness=FittedNoise(scale=False)), 'obs', None, "fit its scale"),
+    (dict(brightness=FittedNoise(scale=False)), 'obs', None, "fit the scale"),
 ])
 def test_fitted_noise_options_are_checked(noise, name, error, message):
     errors = None if error is None else np.full((24, 32), error)

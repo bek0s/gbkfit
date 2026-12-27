@@ -10,7 +10,7 @@ import abc
 from collections.abc import Sequence
 from typing import Any
 
-from gbkfit.config import TypedParser
+from gbkfit.config import InputError, TypedParser
 from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from . import traits
@@ -35,11 +35,11 @@ def _polar_traits(
     """
     value = iterutils.tuplify(value)
     if not value:
-        raise ValueError(f"at least one of {option} is required")
+        raise InputError("give at least one trait", [option])
     if len(value) > MAX_TRAITS:
-        raise ValueError(
-            f"at most {MAX_TRAITS} {option} are supported; {len(value)} "
-            f"were given")
+        raise InputError(
+            f"at most {MAX_TRAITS} traits are supported; {len(value)} were "
+            f"given", [option])
     return value
 
 
@@ -60,10 +60,10 @@ def _height_traits(
         return None
     value = iterutils.tuplify(value)
     if len(value) not in (1, npolar):
-        raise ValueError(
-            f"{option} takes one trait, which every one of the {polar_option} "
-            f"shares, or one for each of them ({npolar}); {len(value)} "
-            f"were given")
+        raise InputError(
+            f"give one trait, which every one of the {polar_option} shares, "
+            f"or one for each of them ({npolar}); {len(value)} were given",
+            [option])
     return value
 
 
@@ -74,10 +74,10 @@ def _check_rotation_at_heights(vptrait: traits.VPTrait) -> None:
     (see traits.VHTraitMass).
     """
     if not isinstance(vptrait, traits.VPTraitMass):
-        raise ValueError(
+        raise InputError(
             f"the velocity height trait 'mass' is the rotation in the "
             f"gravity at each height: it pairs with the velocity trait "
-            f"'mass' only, not {vptrait.type()!r}")
+            f"'mass' only, not {vptrait.type()!r}", ['vhtraits'])
 
 
 def _check_dispersion_directions(
@@ -94,9 +94,10 @@ def _check_dispersion_directions(
     for direction in traits.DPT_DIRECTIONS:
         if direction != traits.DPT_DIRECTION_DEFAULT \
                 and direction not in given:
-            raise ValueError(
+            raise InputError(
                 f"no dispersion trait for the direction {direction!r}; give "
-                f"one, or an {traits.DPT_DIRECTION_DEFAULT!r} trait")
+                f"one, or an {traits.DPT_DIRECTION_DEFAULT!r} trait",
+                ['dptraits'])
 
 
 def dump_traits(
@@ -284,16 +285,17 @@ class KinematicTraits:
             equilibrium: traits.DispersionEquilibrium | None = None
     ):
         if vptraits is None or (dptraits is None and equilibrium is None):
-            raise ValueError(
-                "a component that moves takes both its velocity traits "
-                "(vptraits) and its dispersion traits (dptraits; of a thick "
-                "disk, or its equilibrium)")
+            raise InputError(
+                "a component that moves takes both its velocity traits and "
+                "its dispersion traits (of a thick disk, or its "
+                "equilibrium): give these too",
+                ['vptraits' if vptraits is None else 'dptraits'])
         self._vptraits = _polar_traits('vptraits', vptraits)
         if sum(isinstance(trait, traits.VPTraitMass)
                for trait in self._vptraits) > 1:
-            raise ValueError(
+            raise InputError(
                 "a disk takes at most one velocity trait 'mass': each "
-                "adds the whole rotation in the gravity")
+                "adds the whole rotation in the gravity", ['vptraits'])
         self._dptraits = () if dptraits is None \
             else _polar_traits('dptraits', dptraits)
         self._equilibrium = equilibrium
@@ -309,9 +311,10 @@ class KinematicTraits:
             if isinstance(vhtrait, traits.VHTraitMass):
                 _check_rotation_at_heights(vptrait)
         if dhtraits is not None and not self._dptraits:
-            raise ValueError(
-                "dhtraits are the heights of the dispersion traits, and the "
-                "equilibrium, isothermal in z, takes none: give none")
+            raise InputError(
+                "these are the heights of the dispersion traits, and the "
+                "equilibrium, isothermal in z, takes none: give none",
+                ['dhtraits'])
         self._dhtraits = _height_traits(
             'dhtraits', dhtraits, len(self._dptraits), 'dptraits')
 

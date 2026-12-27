@@ -10,7 +10,8 @@ from typing import Annotated, Any, TypeAlias
 import numpy as np
 from annotated_types import Ge, Len
 
-from gbkfit.config import Serializable, Unit, check_options
+from gbkfit.config import (
+    InputError, Serializable, Unit, check_options, config_path)
 from gbkfit.grid import Length
 from gbkfit.utils import iterutils
 
@@ -46,7 +47,7 @@ class Nodes(Serializable):
 
     Raises
     ------
-    ValueError
+    InputError
         If the radii, or the options of a form, are not valid.
     """
 
@@ -104,12 +105,12 @@ class Nodes(Serializable):
         # inner edge; a component of little density there has 0 at its
         # inner nodes
         if radii[0] != 0:
-            raise ValueError(
-                f"rnodes must start at 0; they start at {radii[0]}")
+            raise InputError(
+                f"the radii must start at 0; they start at {radii[0]}")
         if not iterutils.is_ascending(radii):
-            raise ValueError("rnodes must be ascending")
+            raise InputError("the radii must be ascending")
         if not iterutils.all_unique(radii):
-            raise ValueError("rnodes must be unique")
+            raise InputError("the radii must be unique")
         self._radii = radii
         # The options of the form it was made in, if evenly spaced
         self._form: dict[str, Any] | None = None
@@ -135,10 +136,12 @@ class Nodes(Serializable):
 def as_nodes(rnodes: Nodes | Sequence[float] | None) -> Nodes:
     """
     Return the Nodes of the option rnodes of a component: Nodes, or a
-    list of radii. Raise ValueError if it is not given, or not valid.
+    list of radii. Raise InputError, at rnodes, if it is not given, or
+    not valid.
     """
     if rnodes is None:
-        raise ValueError(
-            "rnodes must be given: a list of radii from 0, or radii evenly "
-            "spaced, {max, sep} or {max, len}")
-    return rnodes if isinstance(rnodes, Nodes) else Nodes(rnodes)
+        raise InputError(
+            "give the nodes: a list of radii from 0, or radii evenly "
+            "spaced, {max, sep} or {max, len}", ['rnodes'])
+    with config_path('rnodes'):
+        return rnodes if isinstance(rnodes, Nodes) else Nodes(rnodes)

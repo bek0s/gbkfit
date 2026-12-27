@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Any, TypeAlias
 from annotated_types import Ge, Len
 from pydantic import PositiveInt
 
-from gbkfit.config import warn
+from gbkfit.config import InputError, warn
 from gbkfit.dataset import (
     Regions, RegionsBins, UVCoverage, regions_parser)
 from gbkfit.grid import Grid, SpectralAxis, grid_options
@@ -98,14 +98,14 @@ def without_options_from_data(
 
 def check_median_size(median_size: int | None) -> None:
     """
-    Raise ValueError unless the size of a median filter
+    Raise InputError unless the size of a median filter
     (see ModelCube.median_size) is an odd number of pixels (a window
     centred on each pixel), or None.
     """
     if median_size is not None and median_size % 2 != 1:
-        raise ValueError(
-            f"median_size must be an odd number of pixels; it is "
-            f"{median_size}")
+        raise InputError(
+            f"must be an odd number of pixels; it is {median_size}",
+            ['median_size'])
 
 
 def warn_unsmoothed_weights(

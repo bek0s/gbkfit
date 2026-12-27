@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from ._problems import ParamProblem
 from ._settings import Settings, Tie
 from .elements import ParamKind, Transforms
 from .errors import ParamEvaluationError
@@ -233,7 +234,7 @@ class Plan:
 
 def order_steps(
         ties: Sequence[Tie], modes: Mapping[str, ParamMode]
-) -> tuple[list[Tie | str], list[str]]:
+) -> tuple[list[Tie | str], list[ParamProblem]]:
     """
     Order the ties and the decoding of the parameters with a mode (their
     names), so that each comes after those that set the elements it
@@ -264,11 +265,15 @@ def order_steps(
     try:
         order = list(graph.static_order())
     except graphlib.CycleError as e:
+        steps = e.args[1]
         cycle = ' -> '.join(
             f"the mode of '{step}'" if isinstance(step, str)
             else f"'{ties[step].key}'"
-            for step in e.args[1])
-        return [], [
-            f"the expressions depend on each other in a cycle: {cycle}"]
+            for step in steps)
+        # At one of its expressions: a cycle has one at least
+        key = next(ties[step].key for step in steps if isinstance(step, int))
+        return [], [ParamProblem(
+            ('properties', key),
+            f"the expressions depend on each other in a cycle: {cycle}")]
     steps = [step if isinstance(step, str) else ties[step] for step in order]
     return steps, []

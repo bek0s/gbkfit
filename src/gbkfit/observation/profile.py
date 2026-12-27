@@ -12,7 +12,7 @@ from annotated_types import Gt, Le
 from astropy.table import Table
 
 import gbkfit.units
-from gbkfit.config import Unit, check_options
+from gbkfit.config import InputError, Unit, check_options
 from gbkfit.cosmology import DistanceMpc
 from gbkfit.dataset import Data, Dataset, DatasetProfile, check_profile_radii
 from gbkfit.driver import Driver
@@ -223,31 +223,31 @@ class ObservationProfile(Observation):
         keys = tuple(functions)
         for key in keys:
             if GalaxyFunctions.family(key) is None:
-                raise ValueError(
+                raise InputError(
                     f"{key!r} is not a function of radii of galaxies (e.g. "
                     f"vcirc, vcirc_halo, mass, slope, rotation_gas, "
-                    f"dispersion_gas; see GalaxyFunctions)")
+                    f"dispersion_gas; see GalaxyFunctions)", ['functions'])
             if (second := GalaxyFunctions.second_argument(key)) is not None:
-                raise ValueError(
+                raise InputError(
                     f"{key!r} takes its {second} besides the radii: a "
                     f"profile is of functions of the radii only (e.g. "
-                    f"rotation, dispersion)")
+                    f"rotation, dispersion)", ['functions'])
         radii, assumed_distance = check_profile_radii(
             radii, assumed_distance)
         if any(radii == 0) and any(
                 GalaxyFunctions.family(key) == 'slope' for key in keys):
-            raise ValueError("slopes need radii above 0")
+            raise InputError("slopes need radii above 0", ['radii'])
         if inclination is not None:
             if name is None:
-                raise ValueError(
+                raise InputError(
                     "a profile with an inclination needs a name, which "
-                    "names its parameter ('{name}_incl')")
+                    "names its parameter ('{name}_incl')", ['name'])
             if not any(
                     GalaxyFunctions.family(key) in _ROTATIONS
                     for key in keys):
-                raise ValueError(
+                raise InputError(
                     "an inclination scales rotation velocities (e.g. vcirc, "
-                    "rotation_gas); the profile has none")
+                    "rotation_gas); the profile has none", ['inclination'])
         self._radii = radii
         self._assumed_distance = assumed_distance
         self._inclination = (

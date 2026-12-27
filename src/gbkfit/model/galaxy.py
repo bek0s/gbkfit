@@ -8,8 +8,8 @@ from typing import Annotated, Any
 from annotated_types import Gt
 
 from gbkfit.config import (
-    BasicParser, ConfigProblem, Serializable, check_name, check_options,
-    config_path)
+    BasicParser, ConfigProblem, InputError, Serializable, check_name,
+    check_options, config_path)
 from gbkfit.cosmology import Cosmology
 from gbkfit.driver import Driver, DriverHost
 from gbkfit.params import ParamDesc, ParamValues
@@ -137,9 +137,9 @@ class Galaxy(Serializable):
         # negative
         if distance is not None and distance.needs_redshift() \
                 and not (redshift or 0) > 0:
-            raise ValueError(
+            raise InputError(
                 f"a cosmological distance needs the galaxy to have a "
-                f"redshift above 0; it has {redshift}")
+                f"redshift above 0; it has {redshift}", ['redshift'])
         self._name = name
 
     def dump(self) -> dict[str, Any]:

@@ -243,7 +243,7 @@ def test_the_tuning_of_an_element_or_else_of_its_fitter():
     assert FitParamLeastSquares.of(stepped, dict(step=0.1)).step() == 0.01
     assert FitParamLeastSquares.of(element, dict(step=0.1)).step() == 0.1
     assert FitParamLeastSquares.of(element, {}).step() is None
-    with pytest.raises(ValueError, match="'step' must be finite and pos"):
+    with pytest.raises(ValueError, match="step: must be finite and pos"):
         FreeElement.load(dict(value=1, step=0))
     # (typed in the unit of the value)
     with pytest.raises(ValueError, match="'step' is a fraction of the val"):

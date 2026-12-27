@@ -23,7 +23,8 @@ import astropy.units
 import numpy as np
 import numpy.typing as npt
 
-from gbkfit.config import Choices, FinitePositive, Seed, check_options
+from gbkfit.config import (
+    Choices, FinitePositive, InputError, Seed, check_options)
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
@@ -234,23 +235,23 @@ class Spheroid(Component, abc.ABC):
         (see TraitSpheroid).
         """
         if not profile.takes_shape() and shape is not None:
-            raise ValueError(
+            raise InputError(
                 f"the light profile '{profile.type()}' has the axis ratios "
-                f"of its terms: it takes no shape")
+                f"of its terms: it takes no shape", ['shape'])
         takes_nodes = profile.takes_nodes() \
             or (motion is not None and motion.takes_nodes())
         if not takes_nodes and (rnodes is not None or interp != 'linear'):
-            raise ValueError(
-                "rnodes and interp are the nodes of the parts of a spheroid "
-                "given at nodes (a nodewise profile, or its traits): it has "
-                "none")
+            raise InputError(
+                "this is of the nodes of the parts of a spheroid given at "
+                "nodes (a nodewise profile, or its traits): it has none",
+                ['interp' if rnodes is None else 'rnodes'])
         radii = np.asarray(
             (Nodes((0.0, float(rmax))) if rnodes is None else rnodes)
             .radii(), dtype=float)
         if radii[-1] < rmax:
-            raise ValueError(
+            raise InputError(
                 f"the nodes of a spheroid go to its rmax ({rmax}) at least, "
-                f"where its light is; they go to {radii[-1]:g}")
+                f"where its light is; they go to {radii[-1]:g}", ['rnodes'])
         super().__init__(name=name, light=light, opacity=opacity)
         if shape is None and profile.takes_shape():
             shape = ShapeSphere()
@@ -560,9 +561,9 @@ class TraitSpheroid(Spheroid, abc.ABC):
             motion = TraitsMotion(
                 kinematics, float(rmax), nodes, rstep, interp)
         elif rstep is not None:
-            raise ValueError(
-                "rstep is the step of the traits of a spheroid: give it "
-                "vptraits and dptraits")
+            raise InputError(
+                "this is the step of the traits of a spheroid: give it "
+                "vptraits and dptraits", ['rstep'])
         super().__init__(
             profile=profile, rmax=rmax, light=light, shape=shape,
             motion=motion, name=name, opacity=opacity, rnodes=nodes,
@@ -687,9 +688,10 @@ class JeansSpheroid(Spheroid, abc.ABC):
         if alignment == 'spherical':
             motion = SphericalJeans(float(rmax), anisotropy)
         elif anisotropy is not None:
-            raise ValueError(
-                "anisotropy is that of a velocity ellipsoid aligned with "
-                "spheres; on cylinders, it is the parameter beta_z")
+            raise InputError(
+                "this is the anisotropy of a velocity ellipsoid aligned "
+                "with spheres; on cylinders, it is the parameter beta_z",
+                ['anisotropy'])
         else:
             motion = CylindricalJeans(float(rmax))
         super().__init__(

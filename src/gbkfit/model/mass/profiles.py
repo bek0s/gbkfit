@@ -12,7 +12,7 @@ import numpy as np
 import numpy.typing as npt
 import scipy.special
 
-from gbkfit.config import TypedSerializable, check_options
+from gbkfit.config import InputError, TypedSerializable, check_options
 from gbkfit.constants import G
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
@@ -315,9 +315,9 @@ class ProfileNodewise(SpheroidProfile):
         check_options(ProfileNodewise.__init__, locals())
         nodes = np.asarray(nodes, dtype=float)
         if nodes[0] != 0 or np.any(np.diff(nodes) <= 0):
-            raise ValueError(
-                f"the nodes of a nodewise profile must be from 0, "
-                f"increasing; they are {nodes.tolist()}")
+            raise InputError(
+                f"the radii must be from 0, increasing; they are "
+                f"{nodes.tolist()}", ['nodes'])
         self._nodes = nodes
         self._interp = interp
 

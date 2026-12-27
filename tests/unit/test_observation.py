@@ -106,14 +106,14 @@ def test_a_model_that_can_have_missing_values_needs_their_residual():
     # the mask cutoff, and the residual there is the user's choice; the
     # default likelihood has none
     group, datasets = moments_group()
-    with pytest.raises(ValueError, match="option missing_residual"):
+    with pytest.raises(ValueError, match="missing_residual: "):
         Likelihoods(group, datasets)
     Likelihoods(group, datasets, LikelihoodGauss(missing_residual=3))
     # Without data, only a likelihood given is checked: e.g. that of
     # the fit that a setup of mock data prepares
     group, _ = moments_group(data=False)
     assert Likelihoods(group).observations() == ()
-    with pytest.raises(ValueError, match="option missing_residual"):
+    with pytest.raises(ValueError, match="missing_residual: "):
         Likelihoods(group, likelihoods=LikelihoodGauss())
 
 
@@ -312,10 +312,14 @@ def test_likelihoods_are_one_for_all_or_by_observation_name():
      r"unknown observations \['observation0'\]; those with names are"),
     ((None,), (True,), LikelihoodGauss(fitted_noise=dict(
         brightness=FittedNoise(jitter=True))),
-     "observation 0: a likelihood with parameters"),
+     "^a likelihood with parameters"),
+    # (which observation it is of, among several)
     (('a',), (True,), LikelihoodGauss(upper_limits=dict(
         bright=UpperLimit(limit=0.1, error=0.1))),
-     r"observation 'a': the options of the likelihood name data items"),
+     "^the options of the likelihood name data items"),
+    (('a', 'b'), (True, False), LikelihoodGauss(upper_limits=dict(
+        bright=UpperLimit(limit=0.1, error=0.1))),
+     "observation 'a': the options of the likelihood name data items"),
 ])
 def test_likelihoods_are_checked_against_their_observations(
         names, data, given, message):
@@ -323,6 +327,13 @@ def test_likelihoods_are_checked_against_their_observations(
     # one without, its position, would change with the order
     with pytest.raises(ValueError, match=message):
         Likelihoods(*image_group(*names, data=data), given)
+
+
+def test_the_names_of_observations_are_unique_and_optional():
+    group, _ = image_group('a', None, data=(False, False))
+    assert [o.name() for o in group.observations()] == ['a', None]
+    with pytest.raises(ValueError, match=r"unique; repeated: \['a'\]"):
+        image_group('a', 'a', data=(False, False))
 
 
 def test_the_errors_of_likelihoods_by_name_are_at_their_names():

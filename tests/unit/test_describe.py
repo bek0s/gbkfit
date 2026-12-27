@@ -29,7 +29,7 @@ def test_the_problems_of_a_configuration_have_their_paths(tmp_path):
     (unknown, error) = describe(str(filename)).problems
     assert (unknown.severity, unknown.path) == ('error', path)
     assert "'rnode' (did you mean 'rnodes'?)" in unknown.message
-    assert (error.severity, error.path) == ('error', path)
+    assert (error.severity, error.path) == ('error', path + ['rnodes'])
     # A text in place of the file: fixed, and then without problems
     component['rnodes'] = component.pop('rnode')
     text = filename.read_text()
@@ -84,8 +84,9 @@ def test_a_configuration_that_cannot_be_read_has_an_error(tmp_path):
         == (ConfigProblem('error', [], message),)
     text = f'version: {version}\nfitter: {{}}\n'
     assert describe(str(filename), {str(filename): text}).problems \
-        == (ConfigProblem('error', [], "the configuration needs the sections "
-                                 "['galaxies', 'observations', 'params']"),)
+        == tuple(
+            ConfigProblem('error', [section], "required; give it")
+            for section in ('galaxies', 'observations', 'params'))
 
 
 def test_the_templates_of_a_project_make_a_setup_without_problems(tmp_path):

@@ -171,7 +171,7 @@ def test_an_lsf_that_varies_is_drawn_as_it_is_at_each_channel():
 def test_tables_in_wavelength_need_the_rest():
     psf = psf_parser.load(
         dict(type='gauss', sigma=alpha_table(None, 'inline')))
-    with pytest.raises(ValueError, match="convention of the velocities"):
+    with pytest.raises(ValueError, match="convention"):
         psf.at([0] * KMS)
 
 

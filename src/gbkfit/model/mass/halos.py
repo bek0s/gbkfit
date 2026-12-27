@@ -17,7 +17,8 @@ import numpy.typing as npt
 import scipy.special
 
 from gbkfit.config import (
-    FinitePositive, TypedParser, TypedSerializable, Unit, check_options)
+    FinitePositive, InputError, TypedParser, TypedSerializable, Unit,
+    check_options)
 from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
@@ -745,9 +746,9 @@ class ProfileNodewiseHalo(HaloProfile):
         check_options(ProfileNodewiseHalo.__init__, locals())
         nodes = np.asarray(nodes, dtype=float)
         if np.any(np.diff(nodes) <= 0):
-            raise ValueError(
-                f"the nodes of a nodewise halo must be increasing; they are "
-                f"{nodes.tolist()}")
+            raise InputError(
+                f"the radii must be increasing; they are {nodes.tolist()}",
+                ['nodes'])
         self._nodes = nodes
 
     def nodes(self) -> np.ndarray:

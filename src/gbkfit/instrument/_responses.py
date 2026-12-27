@@ -18,9 +18,9 @@ from annotated_types import Gt
 
 import gbkfit.units
 from gbkfit.config import (
-    TypedSerializable, Varying, config_path, constructor_of, dump_quantity,
-    dumped_file, is_quantity, option_types, parse_options_for_callable,
-    unit_of, varying_options)
+    InputError, TypedSerializable, Varying, config_path, constructor_of,
+    dump_quantity, dumped_file, is_quantity, option_types,
+    parse_options_for_callable, unit_of, varying_options)
 from gbkfit.grid import VelocityConvention
 from gbkfit.io import write_image
 from gbkfit.utils import numutils
@@ -431,9 +431,9 @@ class SpreadFunctionSum(SpreadFunctionTerms):
         super().__init__(terms, desc)
         weights = np.asarray(weights, dtype=float)
         if len(weights) != len(self._terms):
-            raise ValueError(
+            raise InputError(
                 f"{desc} needs a weight for each of its {len(self._terms)} "
-                f"terms; its weights are {weights.tolist()}")
+                f"terms; its weights are {weights.tolist()}", ['weights'])
         self._weights = weights / weights.sum()
 
 

@@ -217,7 +217,7 @@ def test_expressions(source, value):
     ("b + 1", "unknown name 'b'"),
     ("a[0]", "'a' is a scalar"),
     ("v[12]", "out of range"),
-    ("a +", "syntax")])
+    ("a +", "not a valid expression")])
 def test_invalid_expressions(source, reason):
     with pytest.raises(InvalidExpressionError, match=reason):
         Expression(source, PDESCS)

@@ -14,7 +14,7 @@ from typing import Literal, NamedTuple
 
 from .errors import (
     USER_ERRORS, ConfigError, UnknownNamesError, error_location, error_text,
-    flat_errors, locate)
+    flat_errors, format_location, locate)
 
 
 __all__ = [
@@ -161,6 +161,11 @@ class ConfigProblem(NamedTuple):
     severity: Literal['error', 'warning']
     path: list[str | int]
     message: str
+
+    def __str__(self) -> str:
+        """Return its message, after its path, if any."""
+        where = format_location(self.path)
+        return f"{where}: {self.message}" if where else self.message
 
 
 def user_problems(error: BaseException) -> list[ConfigProblem] | None:

@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit.config import ExpressionText
+from ._problems import ParamProblem
 from .errors import ParamEvaluationError
 from .expressions import (
     Expression, InvalidExpressionError, param_name_problem)
@@ -156,7 +157,7 @@ def compile_derived(
         pdescs: Mapping[str, ParamDesc],
         constants: Mapping[str, np.ndarray],
         function_names: tuple[str, ...]
-) -> tuple[DerivedValues, list[str]]:
+) -> tuple[DerivedValues, list[ParamProblem]]:
     """
     Compile the expressions of derived values, each of which can read
     the parameters, the constants, the functions of the models and the
@@ -164,21 +165,21 @@ def compile_derived(
     names, units or expressions.
     """
     sources, units, problems = _split(given)
+
+    def add(name: str, message: str) -> None:
+        problems.append(ParamProblem(('derived', name), message))
     taken = set(pdescs) | set(constants) | set(function_names)
     names = list(sources)
     expressions = {}
     for i, (name, source) in enumerate(sources.items()):
         if reason := param_name_problem(name):
-            problems.append(
-                f"the derived value '{name}' has an invalid name: {reason}")
+            add(name, f"an invalid name of a derived value: {reason}")
         elif name in taken:
-            problems.append(
-                f"the derived value '{name}' has the name of a parameter, "
-                f"a constant or a function of the models")
+            add(name, "a derived value cannot have the name of a parameter, "
+                      "a constant or a function of the models")
         elif not isinstance(source, str):
-            problems.append(
-                f"the derived value '{name}' must be an expression (a "
-                f"string); it is {source!r}")
+            add(name, f"a derived value must be an expression (a string); "
+                      f"it is {source!r}")
         else:
             later = {
                 other: "derived values can read only those before them"
@@ -188,7 +189,7 @@ def compile_derived(
                     source, pdescs, constants,
                     function_names + tuple(names[:i]), later)
             except InvalidExpressionError as e:
-                problems.append(f"the derived value '{name}': {e}")
+                add(name, str(e))
     derived = DerivedValues(
         sources, units, expressions, constants, function_names)
     return derived, problems
@@ -196,7 +197,7 @@ def compile_derived(
 
 def _split(
         given: Mapping[str, str | DerivedValue]
-) -> tuple[dict[str, str], dict[str, ParamUnit], list[str]]:
+) -> tuple[dict[str, str], dict[str, ParamUnit], list[ParamProblem]]:
     """
     Split derived values into their expressions and the units of those
     that have one, by name, and return them with the problems of the
@@ -211,7 +212,7 @@ def _split(
                 try:
                     units[name] = make_param_unit(value.unit)
                 except ValueError as e:
-                    problems.append(f"the derived value '{name}': {e}")
+                    problems.append(ParamProblem(('derived', name), str(e)))
             value = value.expr
         sources[name] = value
     return sources, units, problems

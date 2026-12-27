@@ -12,12 +12,13 @@ import numpy.typing as npt
 
 import gbkfit.units
 from gbkfit.config import (
-    BasicParser, ConfigError, FilePath, Serializable, config_path,
-    load_option, parse_options, parse_options_for_callable, raise_all,
+    BasicParser, ConfigError, FilePath, InputError, Serializable,
+    config_path, load_option, parse_options, parse_options_for_callable,
     resolve_path)
 from gbkfit.utils import funcutils
 from ._plan import Plan, order_steps
-from ._settings import OutsideValue, read_settings, start_elements
+from ._problems import ParamProblem, raise_problems
+from ._settings import read_settings, start_elements
 from .derived import DerivedValue, ParamFunctions, compile_derived
 from .elements import (
     Element, Elements, FreeElement, ParamKind, PropertyConfig, Transforms)
@@ -27,8 +28,7 @@ from .keys import element_name, element_names, parse_key
 from .modes import ParamMode, param_mode_parser
 from .pdescs import ParamDesc, ParamUnit, ValidRange
 from .properties import (
-    Property, dump_elements, is_list, parse_derived, parse_properties,
-    problems_text)
+    Property, dump_elements, is_list, parse_derived, parse_properties)
 from .solves import Solve
 from .values import ParamValues
 
@@ -175,7 +175,7 @@ class ParamSpace(Serializable):
     ------
     ValueError
         If the elements, constants, modes, transforms, priors or derived
-        values are invalid (one error lists all the problems).
+        values are invalid (each at its path; see InputErrors).
     """
 
     @classmethod
@@ -280,29 +280,25 @@ class ParamSpace(Serializable):
         ------
         ConfigError
             If the properties, priors or derived values are invalid, or
-            the parameters are (as those of the class; one error lists
-            all the problems).
+            the parameters are (as those of the class), each at its
+            path (see ConfigErrors).
         """
         elements, problems = parse_properties(properties, pdescs)
         # With those of the names, which make keys invalid (e.g. that of
         # a parameter named after a keyword)
         if problems := name_problems(
                 pdescs, constants or {}, function_names) + problems:
-            raise ConfigError(problems_text(problems))
+            raise_problems(problems, ConfigError)
         joint = []
         for i, info in enumerate(priors or []):
             with config_path('priors', i):
                 joint.append(joint_prior_parser.load(info))
         space = cls.__new__(cls)
-        problems, outside = space._build(
-            pdescs, elements, transforms, constants, modes, joint,
-            parse_derived(derived or {}), function_names)
-        errors = [ConfigError(problems_text(problems))] if problems else []
-        raise_all(
-            errors + [
-                ConfigError(message, ['properties', *path])
-                for path, message in outside],
-            "invalid parameter properties")
+        raise_problems(
+            space._build(
+                pdescs, elements, transforms, constants, modes, joint,
+                parse_derived(derived or {}), function_names),
+            ConfigError)
         return space
 
     def dump(self) -> dict[str, Any]:
@@ -334,11 +330,11 @@ class ParamSpace(Serializable):
             derived: Mapping[str, str | DerivedValue] | None = None,
             function_names: Collection[str] = ()
     ):
-        problems, outside = self._build(
-            pdescs, elements, transforms, constants, modes, priors, derived,
-            function_names)
-        if problems := problems + [message for _, message in outside]:
-            raise ValueError(problems_text(problems))
+        raise_problems(
+            self._build(
+                pdescs, elements, transforms, constants, modes, priors,
+                derived, function_names),
+            InputError)
 
     def _build(
             self,
@@ -350,12 +346,12 @@ class ParamSpace(Serializable):
             priors: Sequence[JointPrior] | None,
             derived: Mapping[str, str | DerivedValue] | None,
             function_names: Collection[str]
-    ) -> tuple[list[str], list[OutsideValue]]:
+    ) -> list[ParamProblem]:
         """
         Set up the parameters (see the class), and return their
-        problems, and the values outside their valid ranges: the
-        constructor raises ValueError for them, and from_properties,
-        whose arguments are of a configuration, ConfigError.
+        problems: the constructor raises InputErrors for them, and
+        from_properties, whose arguments are of a configuration,
+        ConfigErrors.
 
         Raises
         ------
@@ -408,15 +404,15 @@ class ParamSpace(Serializable):
             + derived_problems
             + settings.solve_problems(
                 self._pdescs, self._modes, self._derived.expressions))
-        if problems or outside:
-            return problems, outside
+        if problems := problems + outside:
+            return problems
         steps, problems = order_steps(settings.ties, self._modes)
         if problems:
-            return problems, []
+            return problems
         self._plan = Plan(
             self._pdescs, settings, steps, self._constants, self._modes,
             self._transforms)
-        return self._check_priors(), []
+        return self._check_priors()
 
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return the descriptions of the parameters, by name."""
@@ -797,18 +793,18 @@ class ParamSpace(Serializable):
                 values[name] if index is None else values[name][index])
             for name, index in self._settings.kinds}
 
-    def _check_priors(self) -> list[str]:
+    def _check_priors(self) -> list[ParamProblem]:
         """
         Return the problems of the priors on several parameters: invalid
         expressions (see JointPrior.residuals).
         """
-        errors = []
+        problems = []
         for i, prior in enumerate(self._priors):
             try:
                 prior.residuals(self)
             except ValueError as e:
-                errors.append(f"the prior priors[{i}]: {e}")
-        return errors
+                problems.append(ParamProblem(('priors', i), str(e)))
+        return problems
 
 
 def _differ_in_value_only(elements: Sequence[Element]) -> bool:

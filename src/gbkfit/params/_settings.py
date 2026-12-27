@@ -10,12 +10,12 @@ import dataclasses
 import logging
 import math
 import numbers
-from collections.abc import Mapping, Sequence
-from typing import NamedTuple
+from collections.abc import Collection, Mapping, Sequence
 
 import numpy as np
 
 from gbkfit.config import describe_unknown
+from ._problems import ParamProblem, one_for_each_path
 from .elements import (
     Element, FreeElement, ParamKind, Solved, Tied, Transformed, Transforms)
 from .expressions import Expression
@@ -43,16 +43,6 @@ class Tie:
     expression: Expression
 
 
-class OutsideValue(NamedTuple):
-    """
-    A value, or a bound, outside the valid range of its parameter: the
-    path of what gives it, from the key of its element (e.g. ('v[0]',
-    'value')), and the message.
-    """
-    path: tuple[str, ...]
-    message: str
-
-
 @dataclasses.dataclass(frozen=True)
 class Settings:
     """
@@ -73,21 +63,27 @@ class Settings:
         """Return the names of the parameters with solved elements."""
         return {name for name, _ in self.solves}
 
-    def transforms_problems(self, transforms: Transforms | None) -> list[str]:
+    def transforms_problems(
+            self, transforms: Transforms | None
+    ) -> list[ParamProblem]:
         """
         Return the problems of the transforms function: ties too, or
         elements set to None without one.
         """
-        nones = [element_name(*e) for e, k in self.kinds.items()
+        nones = [self.keys[e] for e, k in self.kinds.items()
                  if k is ParamKind.TRANSFORMED]
         if transforms and self.ties:
-            return [
+            return [ParamProblem(
+                ('transforms',),
                 "expressions and a transforms function are mutually "
-                "exclusive"]
+                "exclusive")]
         if nones and not transforms:
             return [
-                f"these parameters are set to None, so they must be set by "
-                f"a transforms function, but there is none: {nones}"]
+                ParamProblem(
+                    ('properties', key),
+                    "set to None, so a transforms function must set it, but "
+                    "there is none")
+                for key in dict.fromkeys(nones)]
         if transforms and not nones:
             _log.warning(
                 "a transforms function was given, but no parameters are "
@@ -98,46 +94,48 @@ class Settings:
             self,
             pdescs: Mapping[str, ParamDesc],
             modes: Mapping[str, ParamMode]
-    ) -> list[str]:
+    ) -> list[ParamProblem]:
         """
         Return the problems of the modes: of unknown or scalar
         parameters, of parameters they do not suit, or of elements that
         the transforms function sets.
         """
-        problems = []
+        messages = []
         for name, mode in modes.items():
             pdesc = pdescs.get(name)
             if pdesc is None:
-                problems.append(f"the mode of an unknown parameter: '{name}'")
+                messages.append((name, "no parameter has this name"))
             elif pdesc.is_scalar():
-                problems.append(
-                    f"only vector parameters can have a mode; '{name}' is "
-                    f"a scalar")
+                messages.append((
+                    name, "only vector parameters can have a mode; this one "
+                          "is a scalar"))
             else:
                 try:
                     mode.check(pdesc.size())
                 except ValueError as e:
-                    problems.append(f"the mode of '{name}': {e}")
+                    messages.append((name, str(e)))
                 if any(self.kinds.get((name, i)) is ParamKind.TRANSFORMED
                        for i in range(pdesc.size())):
-                    problems.append(
-                        f"the transforms function cannot set elements of "
-                        f"'{name}', which has a mode")
-        return problems
+                    messages.append((
+                        name, "the transforms function cannot set elements "
+                              "of a parameter with a mode"))
+        return [
+            ParamProblem(('modes', name), message)
+            for name, message in messages]
 
     def fixed_problems(
             self,
             pdescs: Mapping[str, ParamDesc],
             modes: Mapping[str, ParamMode]
-    ) -> list[OutsideValue]:
+    ) -> list[ParamProblem]:
         """
         Return the fixed values outside the valid ranges of their
         parameters. Those of parameters with a mode are coded, so they
         are checked when evaluated.
         """
-        return _one_for_each_path([
-            OutsideValue(
-                (self.keys[e],),
+        return one_for_each_path([
+            ParamProblem(
+                ('properties', self.keys[e]),
                 f"'{element_name(*e)}' is {value}, outside its valid range "
                 f"{pdescs[e[0]].valid_range()}")
             for e, value in self.fixed.items()
@@ -148,7 +146,7 @@ class Settings:
             self,
             pdescs: Mapping[str, ParamDesc],
             modes: Mapping[str, ParamMode]
-    ) -> tuple[dict[ElementId, FreeElement], list[OutsideValue]]:
+    ) -> tuple[dict[ElementId, FreeElement], list[ParamProblem]]:
         """
         Return the free elements with the ends of the valid ranges of
         their parameters as the bounds that they were not given
@@ -164,8 +162,8 @@ class Settings:
                 continue
             key, value = self.keys[element], given.value()
             if value is not None and not valid.contains(value):
-                outside.append(OutsideValue(
-                    (key, 'value'),
+                outside.append(ParamProblem(
+                    ('properties', key, 'value'),
                     f"'{element_name(*element)}' starts at {value}, outside "
                     f"its valid range {valid}"))
                 continue
@@ -176,48 +174,53 @@ class Settings:
                 option = (
                     'prior' if given.prior() is not None
                     else 'max' if math.isinf(given.minimum()) else 'min')
-                outside.append(OutsideValue(
-                    (key, option),
+                outside.append(ParamProblem(
+                    ('properties', key, option),
                     f"'{element_name(*element)}', of valid range {valid}: "
                     f"{e}"))
-        return free, _one_for_each_path(outside)
+        return free, one_for_each_path(outside)
 
     def solve_problems(
             self,
             pdescs: Mapping[str, ParamDesc],
             modes: Mapping[str, ParamMode],
             derived: Mapping[str, Expression]
-    ) -> list[str]:
+    ) -> list[ParamProblem]:
         """
         Return the problems of the solved elements: those of parameters
         with a mode, those whose solves give values outside the valid
         range of their parameter, and expressions (of ties or of the
         given derived values) that read their parameters.
         """
-        problems = []
         names = self.solved_names()
-        if moded := sorted(names & set(modes)):
-            problems.append(
-                f"parameters with a mode cannot have solved elements: "
-                f"{moded}")
+        problems = [
+            ParamProblem(
+                ('modes', name),
+                "a parameter with solved elements cannot have a mode")
+            for name in sorted(names & set(modes))]
+        outside = []
         for element, solve in self.solves.items():
             valid = pdescs[element[0]].valid_range()
             low, high = solve.bounds()
             if not (valid.contains(low) and valid.contains(high)):
-                problems.append(
+                outside.append(ParamProblem(
+                    ('properties', self.keys[element]),
                     f"the solve of '{element_name(*element)}' gives values "
                     f"in [{low}, {high}], outside its valid range {valid} "
-                    f"(e.g. give it a minimum)")
-        readers = [(f"'{tie.key}'", tie.expression) for tie in self.ties] + [
-            (f"the derived value '{name}'", expression)
+                    f"(e.g. give it a minimum)"))
+        readers = [
+            (('properties', tie.key), tie.expression) for tie in self.ties
+        ] + [
+            (('derived', name), expression)
             for name, expression in derived.items()]
-        for key, expression in readers:
-            if read := sorted(names & set(expression.reads)):
-                problems.append(
-                    f"{key} reads {read}, which have solved elements: no "
-                    f"expression can (their values are known only after "
-                    f"the objective solves them)")
-        return problems
+        return problems + one_for_each_path(outside) + [
+            ParamProblem(
+                path,
+                f"it reads {read}, which have solved elements: no "
+                f"expression can (their values are known only after the "
+                f"objective solves them)")
+            for path, expression in readers
+            if (read := sorted(names & set(expression.reads)))]
 
 
 class _Reader:
@@ -292,7 +295,7 @@ def read_settings(
         pdescs: Mapping[str, ParamDesc],
         constants: Mapping[str, np.ndarray],
         unavailable: Mapping[str, str]
-) -> tuple[Settings, list[str]]:
+) -> tuple[Settings, list[ParamProblem]]:
     """
     Read what sets each element from the elements given by key
     (see ParamSpace), whose expressions cannot read the unavailable
@@ -302,13 +305,16 @@ def read_settings(
     """
     reader = _Reader(pdescs, constants, unavailable)
     problems = []
+
+    def add(key: str, message: str) -> None:
+        problems.append(ParamProblem(('properties', key), message))
     keys_of = collections.defaultdict(list)
     unknown_keys = []
     for key, value in given.items():
         try:
             parsed = parse_key(key, pdescs)
         except InvalidKeyError as e:
-            problems.append(f"'{key}': {e}")
+            add(key, str(e))
             continue
         if parsed is None:
             unknown_keys.append(key)
@@ -321,19 +327,39 @@ def read_settings(
             for indices, item in _items(parsed, value):
                 reader.set(key, parsed.name, indices, item)
         except ValueError as e:
-            problems.append(f"'{key}': {e}")
+            add(key, str(e))
     for element, keys in keys_of.items():
         if len(keys) > 1:
-            problems.append(
-                f"'{element_name(*element)}' is set more than once, by: "
-                f"{keys}")
-    order = all_elements(pdescs)
-    if missing := [element_name(*e) for e in order if e not in keys_of]:
-        problems.append(f"these parameters have no value: {missing}")
+            add(keys[-1], f"'{element_name(*element)}' is set more than "
+                          f"once, by: {keys}")
+    for name, pdesc in pdescs.items():
+        if message := _missing_text(name, pdesc, keys_of):
+            add(name, message)
     if unknown_keys:
-        problems.append(
-            f"unknown parameters: {describe_unknown(unknown_keys, pdescs)}")
-    return reader.settings(order), problems
+        problems.append(ParamProblem(
+            ('properties',),
+            f"unknown parameters: {describe_unknown(unknown_keys, pdescs)}"))
+    return reader.settings(all_elements(pdescs)), problems
+
+
+def _missing_text(
+        name: str, pdesc: ParamDesc, given: Collection[ElementId]
+) -> str | None:
+    """
+    Return the message of a parameter that has elements without a value,
+    of the elements given one; None if all have one.
+    """
+    elements = all_elements({name: pdesc})
+    missing = [element for element in elements if element not in given]
+    if not missing:
+        return None
+    if len(missing) == len(elements):
+        return "no value; give it one"
+    message = f"'{element_name(*missing[0])}' has no value; give it one"
+    others = len(missing) - 1
+    if others:
+        message += f" (and {others} more element{'s' if others > 1 else ''})"
+    return message
 
 
 def start_elements(
@@ -358,21 +384,6 @@ def start_elements(
     return {
         key: _start_element(key, parse_key(key, pdescs), value, starts)
         for key, value in given.items()}
-
-
-def _one_for_each_path(outside: Sequence[OutsideValue]) -> list[OutsideValue]:
-    """
-    Return the first of the values outside of each path (the elements of
-    a vector can share theirs), which says how many more there are.
-    """
-    by_path = collections.defaultdict(list)
-    for path, message in outside:
-        by_path[path].append(message)
-    return [
-        OutsideValue(
-            path, messages[0] if len(messages) == 1
-            else f"{messages[0]} (and {len(messages) - 1} more elements)")
-        for path, messages in by_path.items()]
 
 
 def _items(

@@ -11,7 +11,7 @@ import numpy as np
 import numpy.typing as npt
 from annotated_types import Gt
 
-from gbkfit.config import check_name, check_options
+from gbkfit.config import InputError, check_name, check_options
 from gbkfit.params import ParamDesc, ParamValues
 from . import _quadrature
 from .base import (
@@ -458,10 +458,10 @@ class TracedDisk(MassDisk):
         check_options(TracedDisk.__init__, locals())
         check_name(component)
         if vertical is not None and vertical.followed_component() == component:
-            raise ValueError(
+            raise InputError(
                 f"a traced disk is in the layer of its component "
                 f"{component!r} unless another vertical structure is "
-                f"given: leave vertical out")
+                f"given: leave this out", ['vertical'])
         self._component = component
         self._rstep = rstep
         self._own_layer = vertical is None

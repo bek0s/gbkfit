@@ -132,28 +132,23 @@ class FreeElement(Serializable):
             if minimum > low or maximum < high:
                 prior = PriorTruncated(prior, minimum, maximum)
             minimum, maximum = prior.support()
-        with config_path('value'):
-            if value is not None and not math.isfinite(value):
-                raise ValueError(
-                    f"option 'value' must be finite; it is {value}")
-            if value is not None and not minimum <= value <= maximum:
-                raise ValueError(
-                    f"option 'value' ({value}) must be in the range "
-                    f"[{minimum}, {maximum}]")
+        if value is not None and not math.isfinite(value):
+            raise InputError(f"must be finite; it is {value}", ['value'])
+        if value is not None and not minimum <= value <= maximum:
+            raise InputError(
+                f"must be in the range [{minimum}, {maximum}]; it is {value}",
+                ['value'])
         for name, option in (
                 ('sigma', sigma), ('width', width), ('step', step)):
             if option is not None and not (
                     math.isfinite(option) and option > 0):
-                with config_path(name):
-                    raise ValueError(
-                        f"option '{name}' must be finite and positive; it "
-                        f"is {option}")
+                raise InputError(
+                    f"must be finite and positive; it is {option}", [name])
         if n is not None and (
                 isinstance(n, bool) or not isinstance(n, int) or n < 2):
-            with config_path('n'):
-                raise ValueError(
-                    f"option 'n' must be an integer of at least 2 (a fixed "
-                    f"value is not free); it is {n!r}")
+            raise InputError(
+                f"must be an integer of at least 2 (a fixed value is not "
+                f"free); it is {n!r}", ['n'])
         self._value = None if value is None else float(value)
         self._minimum = float(minimum)
         self._maximum = float(maximum)

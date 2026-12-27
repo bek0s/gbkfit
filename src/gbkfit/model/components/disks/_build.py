@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import scipy.optimize
 
-from gbkfit.config import warn
+from gbkfit.config import InputError, warn
 from gbkfit.driver import Driver
 from gbkfit.params import ParamValues
 from gbkfit.utils import iterutils
@@ -187,9 +187,10 @@ def _check_waves(traits_: dict[str, tuple[traits.Trait, ...]]) -> None:
         for kind in ('rpt', 'vpt') for trait in traits_.get(kind, ()))
     if waves and not any(
             trait.direction() == 'tan' for trait in traits_.get('vpt', ())):
-        raise ValueError(
+        raise InputError(
             "the traits 'spiral' are a density wave in the rotation of "
-            "their disk: give the disk tangential velocity traits")
+            "their disk: give the disk tangential velocity traits",
+            ['vptraits'])
 
 
 def _warn_discouraged(traits_: Sequence[traits.Trait]) -> None:

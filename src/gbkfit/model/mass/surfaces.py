@@ -20,7 +20,7 @@ from annotated_types import Gt
 from astropy.stats import gaussian_fwhm_to_sigma
 
 from gbkfit.config import (
-    TypedParser, TypedSerializable, check_options)
+    InputError, TypedParser, TypedSerializable, check_options)
 from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
@@ -598,9 +598,9 @@ class SurfaceNodewise(DiskSurface):
         check_options(SurfaceNodewise.__init__, locals())
         nodes = np.asarray(nodes, dtype=float)
         if np.any(np.diff(nodes) <= 0):
-            raise ValueError(
-                f"the nodes of a nodewise surface density must be "
-                f"increasing; they are {nodes.tolist()}")
+            raise InputError(
+                f"the radii must be increasing; they are {nodes.tolist()}",
+                ['nodes'])
         self._nodes = nodes
 
     def nodes(self) -> np.ndarray:

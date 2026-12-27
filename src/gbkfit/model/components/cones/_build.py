@@ -5,7 +5,7 @@ Helpers of the cone component (Cone).
 from collections.abc import Sequence
 from typing import Any
 
-
+from gbkfit.config import InputError
 from gbkfit.utils import iterutils
 from .. import traits
 from .._line_opacity import nodal_options
@@ -93,9 +93,9 @@ def make_cone(
     """
     sptraits = iterutils.tuplify(sptraits)
     if len(sptraits) > MAX_TRAITS:
-        raise ValueError(
-            f"at most {MAX_TRAITS} sptraits are supported; {len(sptraits)} "
-            f"were given")
+        raise InputError(
+            f"at most {MAX_TRAITS} traits are supported; {len(sptraits)} "
+            f"were given", ['sptraits'])
     traits_: dict[str, tuple[traits.Trait, ...]] = dict(
         rpt=rptraits, rht=rhtraits, spt=sptraits)
     if kinematics is not None:

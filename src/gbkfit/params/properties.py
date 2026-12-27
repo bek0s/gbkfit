@@ -13,6 +13,7 @@ from typing import Any, TypeAlias
 import numpy as np
 
 from gbkfit.config import ConfigError, config_path, report_unknown
+from ._problems import ParamProblem
 from .expressions import RESERVED, param_name_problem
 from .derived import DerivedValue
 from .keys import InvalidKeyError, Key, parse_key
@@ -29,7 +30,6 @@ __all__ = [
     'parse_derived',
     'parse_properties',
     'prefixed_params',
-    'problems_text',
     'renamed_expression',
     'renamed_params'
 ]
@@ -68,27 +68,10 @@ def is_list(value: Any) -> bool:
         isinstance(value, np.ndarray) and value.ndim == 1)
 
 
-def problems_text(problems: Sequence[str]) -> str:
-    """
-    Return the problems of the parameters as the message of an error.
-
-    Parameters
-    ----------
-    problems : Sequence of str
-        The problems.
-
-    Returns
-    -------
-    str
-        The message.
-    """
-    return "invalid parameter properties:\n- " + "\n- ".join(problems)
-
-
 def parse_properties(
         properties: Mapping[str, Property],
         pdescs: Mapping[str, ParamDesc]
-) -> tuple[dict[str, Element | list[Element]], list[str]]:
+) -> tuple[dict[str, Element | list[Element]], list[ParamProblem]]:
     """
     Parse the properties of the parameters of a configuration into what
     sets their elements, by key (see ParamSpace): a number fixes them,
@@ -112,7 +95,7 @@ def parse_properties(
         What sets the elements, by key: one element for all those of the
         key, or a list of one for each; without those of invalid keys or
         properties.
-    list of str
+    list of ParamProblem
         The problems: invalid keys or properties, and unknown parameters
         (unless in lenient mode), which the caller reports together with
         its own (see ParamSpace.from_properties).
@@ -130,7 +113,7 @@ def parse_properties(
         try:
             parsed = parse_key(key, pdescs)
         except InvalidKeyError as e:
-            problems.append(f"'{key}': {e}")
+            problems.append(ParamProblem(('properties', key), str(e)))
             continue
         if parsed is None:
             unknown.append(key)
@@ -141,13 +124,14 @@ def parse_properties(
             with config_path('properties', key):
                 elements[key] = _parse_property(parsed, value)
         except _Problem as e:
-            problems.append(f"'{key}': {e}")
+            problems.append(ParamProblem(('properties', key), str(e)))
     if unknown:
         # Unless in lenient mode, an error among the others
         try:
-            report_unknown("unknown parameters", unknown, pdescs)
+            with config_path('properties'):
+                report_unknown("unknown parameters", unknown, pdescs)
         except ConfigError as e:
-            problems.append(e.message)
+            problems.append(ParamProblem(('properties',), e.message))
     return elements, problems
 
 

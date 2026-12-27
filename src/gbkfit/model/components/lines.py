@@ -99,10 +99,10 @@ class Line(Serializable):
         try:
             self._rest = make_rest(rest)
         except ValueError:
-            raise ValueError(
+            raise InputError(
                 f"the rest of line {name!r} must be a positive wavelength or "
                 f"frequency with units (e.g. '6562.8 Angstrom'); it is "
-                f"{rest!r}") from None
+                f"{rest!r}", ['rest']) from None
 
     def name(self) -> str:
         """Return its name."""

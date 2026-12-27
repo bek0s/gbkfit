@@ -10,7 +10,8 @@ import logging
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, NamedTuple, Self
 
-from gbkfit.config import ConfigProblem, config_path, item_prefixes, warn
+from gbkfit.config import (
+    ConfigProblem, InputError, config_path, item_prefixes, warn)
 from gbkfit.cosmology import DEFAULT, Cosmology
 from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
@@ -183,8 +184,13 @@ class ObservationGroup:
         lens_names = [lens.name() for lens in self._lenses]
         self._prefixes = item_prefixes(
             galaxy_names, 'galaxies', 'galaxy', False)
-        item_prefixes(
-            observation_names, 'observations', 'observation', False)
+        observation_labels = _labels(observation_names, 'observation')
+        if repeated := sorted(
+                {n for n in observation_labels
+                 if observation_labels.count(n) > 1}):
+            raise InputError(
+                f"the names of the observations must be unique; repeated: "
+                f"{repeated}", ['observations'])
         _check_names(galaxy_names, observation_names, lens_names)
         self._cosmology = DEFAULT if cosmology is None else cosmology
         self._depth_order = (
@@ -217,8 +223,7 @@ class ObservationGroup:
             self._lensing = self._check_masses()
         self._names_seen = _names_seen(seen, len(observations))
         self._place(
-            observations, _labels(observation_names, 'observation'),
-            self._seen_by_each())
+            observations, observation_labels, self._seen_by_each())
         self._warn_unused_masses()
         self._warn_idle_lenses()
         self._check_observations()
@@ -582,11 +587,11 @@ class ObservationGroup:
         index of the observation: one value for all the observations, or
         values by observation name (a Mapping).
 
-        Values by name can be of any observation (they have names, or
-        none has; see the class). Each of the observations of the given
-        indices then needs a name (a position, the label of an
-        observation without one, would change with the order of the
-        observations), and a value unless they need not be complete.
+        Values by name can be of any observation that has one. Each of
+        the observations of the given indices then needs a name (a
+        position, the label of an observation without one, would change
+        with the order of the observations), and a value, unless they
+        need not be complete.
 
         Parameters
         ----------

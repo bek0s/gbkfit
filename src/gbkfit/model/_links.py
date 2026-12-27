@@ -8,7 +8,7 @@ component sees its own (ComponentLinks).
 import dataclasses
 from collections.abc import Sequence
 
-from gbkfit.config import ConfigError, config_path, item_prefixes
+from gbkfit.config import ConfigError, InputError, config_path, item_prefixes
 from gbkfit.params import ParamDesc, pdescs_with_units
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
@@ -293,7 +293,8 @@ def _component_prefixes(components: Sequence[Component]) -> list[str]:
     names = [cmp.name() for cmp in components]
     if len(names) > 1 and None in names:
         unnamed = [i for i, name in enumerate(names) if name is None]
-        raise ValueError(
+        raise InputError(
             f"the components of a galaxy need names when there are "
-            f"several; the components {unnamed} have none")
-    return item_prefixes(names, 'components', 'cmp', False)
+            f"several; the components {unnamed} have none", ['components'])
+    with config_path('components'):
+        return item_prefixes(names, 'components', 'cmp', False)

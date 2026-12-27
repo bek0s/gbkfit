@@ -14,8 +14,8 @@ from annotated_types import Ge, Gt
 
 import gbkfit.units
 from gbkfit.config import (
-    Choices, DataFile, TypedParser, TypedSerializable, check_options,
-    dumped_file, errors_at, split_data_file)
+    Choices, DataFile, InputError, TypedParser, TypedSerializable,
+    check_options, dumped_file, errors_at, split_data_file)
 from gbkfit.grid import (
     Grid, VelocityConvention, frame_to_pixels, sky_positions)
 from gbkfit.instrument import LSF, PSF, VelocityChannel, lsf_parser, psf_parser
@@ -187,13 +187,14 @@ class NoiseOfDispersion(Noise):
         if error is not None:
             error, unit = gbkfit.units.values_and_unit(error)
             if unit is not None:
-                raise ValueError(
+                raise InputError(
                     f"the error map is in the unit of the model: give its "
                     f"values without a unit; they are in "
-                    f"{gbkfit.units.format_unit(unit)!r}")
+                    f"{gbkfit.units.format_unit(unit)!r}", ['error'])
             error = error.astype(float)
             if np.any(error < 0):
-                raise ValueError("the error map has negative values")
+                raise InputError(
+                    "the error map has negative values", ['error'])
         self._rms = rms
         self._error = error
         # Of an error map read from a file; see _of_error_file

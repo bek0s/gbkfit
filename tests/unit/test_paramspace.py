@@ -250,25 +250,25 @@ def test_element_values():
 ERROR_CASES = dict(
     missing_parameter=(
         make_pdescs(a=S, b=S), {'a': 1},
-        r"'b'"),
+        r"properties\.b: no value; give it one"),
     bad_key=(
         make_pdescs(a=S), {'a': 1, '1a': 2},
-        r"'1a'"),
+        r"properties\.1a: "),
     scalar_with_subscript=(
         make_pdescs(a=S, b=S), {'a': 1, 'b[0]': 2},
-        r"'b\[0\]'"),
+        r"properties\.b\[0\]: "),
     index_out_of_range=(
         make_pdescs(v=3), {'v[:2]': 1, 'v[3]': 2},
-        r"'v\[3\]'"),
+        r"properties\.v\[3\]: "),
     repeated_element=(
         make_pdescs(v=3), {'v': 1, 'v[0]': 2},
         r"'v\[0\]'"),
     list_of_wrong_length=(
         make_pdescs(v=3), {'v': [1, 2]},
-        r"'v'"),
+        r"properties\.v: a list of 2 values for 3 elements"),
     expression_syntax=(
         make_pdescs(a=S, b=S), {'a': 1, 'b': 'a +'},
-        r"'b'"),
+        r"properties\.b: it is not a valid expression"),
     expression_with_subscript_of_scalar=(
         make_pdescs(a=S, b=S, c=S), {'a': 1, 'b': 'a + 1', 'c': 'b[0]'},
         r"b\[0\]"),
@@ -289,7 +289,7 @@ ERROR_CASES = dict(
         r"scalar"),
     boolean_value=(
         make_pdescs(a=S), {'a': True},
-        r"'a'"),
+        r"properties\.a: True is not a number"),
     none_without_transforms=(
         make_pdescs(a=S), {'a': None},
         r"None"),
@@ -454,7 +454,7 @@ def test_expressions_read_the_decoded_values():
 
 @pytest.mark.parametrize('properties, modes, pattern', [
     (dict(), dict(s=dict(type='offsets')), "only vector parameters"),
-    (dict(), dict(w=dict(type='offsets')), "unknown parameter: 'w'"),
+    (dict(), dict(w=dict(type='offsets')), "modes.w: no parameter has this name"),
     (dict(), dict(v=dict(type='offsets', origin=4)),
      "an index of the 4 elements"),
     (dict(), dict(v=dict(type='offsets', origin=1.5)),
@@ -506,8 +506,9 @@ def test_solved_elements_take_their_values_without_data_or_given():
     (dict(s=dict(solve=dict(type='gauss', mean=1, std=1))), {},
      "outside its valid range"),
     (dict(v=dict(solve=SOLVE)), dict(v=dict(type='offsets')),
-     "with a mode cannot have solved elements"),
-    (dict(t='s * 2'), {}, r"'t' reads \['s'\], which have solved elements")])
+     "a parameter with solved elements cannot have a mode"),
+    (dict(t='s * 2'), {},
+     r"properties\.t: it reads \['s'\], which have solved elements")])
 def test_solved_elements_refused(properties, modes, pattern):
     pdescs = dict(
         s=ParamScalarDesc(min=0), t=ParamScalarDesc(),
@@ -529,7 +530,7 @@ def test_expressions_cannot_read_solved_elements():
 def test_error_types():
     # Invalid properties are configuration errors; failed evaluations
     # are evaluation errors
-    with pytest.raises(ConfigError, match="have no value"):
+    with pytest.raises(ConfigError, match="no value"):
         ParamSpace.from_properties(make_pdescs(a=S), {})
     space = ParamSpace.from_properties(
         make_pdescs(a=S, b=S), {'a': 1, 'b': 'np.inf * a'})
@@ -657,8 +658,9 @@ def test_derived_values():
      "'vcirc' cannot be read here: it is a function of the models"),
     (dict(m='v * 2', v='vcirc(b)'), None,
      "'v' cannot be read here: derived values can read only those before"),
-    (dict(a='vcirc(b)'), None, "'a' has the name of a parameter"),
-    (dict(v=1), None, "'v' must be an expression"),
+    (dict(a='vcirc(b)'), None,
+     "derived.a: a derived value cannot have the name of a parameter"),
+    (dict(v=1), None, "derived.v: a derived value must be an expression"),
     (dict(v='unknown(b)'), None, "'unknown' cannot be called"),
 ])
 def test_derived_values_refused(derived, properties, message):
@@ -752,13 +754,31 @@ def test_invalid_elements_in_python_are_value_errors():
     # And the same problems in properties are mistakes of a
     # configuration
     pdescs = make_pdescs(a=S, b=S)
-    with pytest.raises(ValueError, match="invalid syntax") as error:
+    with pytest.raises(ValueError, match="not a valid expression") as error:
         ParamSpace(pdescs, {'a': Tied('nonsense +'), 'b': 1})
     assert not isinstance(error.value, ConfigError)
-    with pytest.raises(ValueError, match="have no value"):
+    with pytest.raises(ValueError, match="no value"):
         ParamSpace(pdescs, {'a': 1})
-    with pytest.raises(ConfigError, match="invalid syntax"):
+    with pytest.raises(ConfigError, match="not a valid expression"):
         ParamSpace.from_properties(pdescs, {'a': 'nonsense +', 'b': 1})
+
+
+def test_each_problem_is_at_its_parameter():
+    # And at its option, where it is of one; the elements of a parameter
+    # without a value are one problem of it
+    pdescs = make_pdescs(b=S, v=3, w=2) | dict(a=ParamScalarDesc(min=0))
+    with pytest.raises(ExceptionGroup) as errors:
+        ParamSpace.from_properties(pdescs, {
+            'a': dict(value=-1, min=-3, max=2), 'b': 'zzz + 1', 'v[0]': 1})
+    found = {
+        tuple(e.config_path): str(e).partition(': ')[2]
+        for e in errors.value.exceptions}
+    assert found.keys() == {
+        ('properties', 'a', 'value'), ('properties', 'b'),
+        ('properties', 'v'), ('properties', 'w')}
+    assert "unknown name 'zzz'" in found['properties', 'b']
+    assert found['properties', 'v'] == \
+        "'v[1]' has no value; give it one (and 1 more element)"
 
 
 def test_options_spread_over_elements_dump_as_given():

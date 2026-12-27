@@ -14,7 +14,7 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import config_path, describe_typed_class, warn
+from gbkfit.config import InputError, config_path, describe_typed_class, warn
 from gbkfit.dataset import Dataset
 from gbkfit.grid import SpectralAxis, VelocityConvention
 from gbkfit.instrument import PSF, Instrument
@@ -174,7 +174,7 @@ def channel_velocities(
 
 def check_convention(spectral: SpectralAxis) -> None:
     """
-    Raise ValueError unless the convention of the velocities of the
+    Raise InputError unless the convention of the velocities of the
     spectral axis of the model of an observation is known: given, or
     that of its rest. No convention is right for all data (radio for HI,
     optical for lines of ionised gas, log for the stars of pPXF; at
@@ -183,11 +183,11 @@ def check_convention(spectral: SpectralAxis) -> None:
     must say which.
     """
     if spectral.convention() is None and spectral.rest() is None:
-        raise ValueError(
-            "the velocities of a spectral axis need their convention: give "
-            "its convention ('radio' for HI, 'optical' for lines of ionised "
-            "gas, 'log' for the stars of pPXF, or 'relativistic'), or its "
-            "rest")
+        raise InputError(
+            "the velocities need their convention: 'radio' for HI, "
+            "'optical' for lines of ionised gas, 'log' for the stars of "
+            "pPXF, or 'relativistic' (or that of a rest)",
+            ['spectral', 'convention'])
 
 
 def check_offsets(
@@ -203,14 +203,14 @@ def check_offsets(
     if (not isinstance(offsets, Mapping)
             or not set(offsets) <= {'position', 'velocity'}
             or not all(isinstance(v, bool) for v in offsets.values())):
-        raise ValueError(
-            f"offsets are 'position' and 'velocity', true or false; they "
-            f"are {offsets!r}")
+        raise InputError(
+            f"these are 'position' and 'velocity', true or false; they are "
+            f"{offsets!r}", ['offsets'])
     fitted = {key: True for key, value in offsets.items() if value}
     if fitted and name is None:
-        raise ValueError(
+        raise InputError(
             "an observation with offsets needs a name, which names their "
-            "parameters (e.g. '{name}_dx')")
+            "parameters (e.g. '{name}_dx')", ['name'])
     return fitted
 
 
@@ -220,7 +220,7 @@ def check_flux_scale(
         name: str | None
 ) -> None:
     """
-    Raise ValueError unless a flux scale is one of an observation
+    Raise InputError unless a flux scale is one of an observation
     (see ObservationSky.flux_scale_kinds), and the observation has a
     name.
     """
@@ -229,16 +229,17 @@ def check_flux_scale(
     kinds = observation.flux_scale_kinds()
     desc = describe_typed_class(observation.__class__, 'observation')
     if not kinds:
-        raise ValueError(
+        raise InputError(
             f"{desc} has no data of light (e.g. velocities only): it takes "
-            f"no flux scale")
+            f"no flux scale", ['flux_scale'])
     if flux_scale not in kinds:
-        raise ValueError(
-            f"{desc} has the flux scales {list(kinds)}; not {flux_scale!r}")
+        raise InputError(
+            f"{desc} takes one of {list(kinds)}; not {flux_scale!r}",
+            ['flux_scale'])
     if name is None:
-        raise ValueError(
+        raise InputError(
             "an observation with a flux scale needs a name, which names its "
-            "parameter ('{name}_flux_scale')")
+            "parameter ('{name}_flux_scale')", ['name'])
 
 
 def has_correlated_noise(dataset: Dataset) -> bool:

@@ -11,7 +11,8 @@ import numpy as np
 from annotated_types import Gt
 
 from gbkfit.config import (
-    BasicParser, Serializable, TypedParser, check_name, check_options)
+    BasicParser, InputError, Serializable, TypedParser, check_name,
+    check_options)
 from gbkfit.cosmology import Cosmology
 from gbkfit.params import ParamScalarDesc
 from gbkfit.utils import iterutils
@@ -120,7 +121,8 @@ class Lens(Serializable):
         check_name(name)
         pieces = iterutils.tuplify(pieces)
         if not pieces:
-            raise ValueError(f"lens {name!r} needs at least one piece")
+            raise InputError(
+                f"lens {name!r} needs at least one piece", ['pieces'])
         if neither := [
                 piece.type() for piece in pieces
                 if not isinstance(piece, (Deflects, OfGalaxy))]:
@@ -130,9 +132,10 @@ class Lens(Serializable):
                 f"(OfGalaxy)")
         names = [piece.name() for piece in pieces]
         if len(set(names)) != len(names):
-            raise ValueError(
+            raise InputError(
                 f"the pieces of lens {name!r} repeat names: {names} (a "
-                f"piece is named after its type unless given a name)")
+                f"piece is named after its type unless given a name)",
+                ['pieces'])
         quoted = [
             piece for piece in pieces
             if piece.normalisation() is Normalisation.QUOTED]
@@ -142,26 +145,27 @@ class Lens(Serializable):
             piece.name() for piece in quoted
             if piece.source_redshift() is None]
         if taking and source_redshift is None:
-            raise ValueError(
+            raise InputError(
                 f"the pieces {taking} of lens {name!r} have strengths quoted "
-                f"for a source: give the redshift of that source "
-                f"(source_redshift, of the lens or of each piece)")
+                f"for a source: give the redshift of that source (of the "
+                f"lens or of each piece)", ['source_redshift'])
         if not taking and source_redshift is not None:
-            raise ValueError(
-                f"no piece of lens {name!r} takes its source_redshift (none "
-                f"is quoted for a source, or each has its own); it says "
-                f"nothing")
-        for what, value in [
-                (f"lens {name!r}", source_redshift),
-                *((f"piece {piece.name()!r} of lens {name!r}",
-                   piece.source_redshift()) for piece in quoted)]:
+            raise InputError(
+                f"no piece of lens {name!r} takes it (none is quoted for a "
+                f"source, or each has its own); it says nothing",
+                ['source_redshift'])
+        for what, path, value in [
+                (f"lens {name!r}", [], source_redshift),
+                *((f"piece {piece.name()!r} of lens {name!r}", ['pieces', i],
+                   piece.source_redshift())
+                  for i, piece in enumerate(pieces) if piece in quoted)]:
             if value is not None and velocity_separation(
                     redshift, value) <= PLANE_LINKING_VELOCITY:
-                raise ValueError(
-                    f"the source_redshift of the {what} ({value}) must be "
-                    f"behind its plane: more than "
-                    f"{PLANE_LINKING_VELOCITY:g} km/s behind its redshift "
-                    f"({redshift})")
+                raise InputError(
+                    f"the source of the {what} ({value}) must be behind its "
+                    f"plane: more than {PLANE_LINKING_VELOCITY:g} km/s "
+                    f"behind its redshift ({redshift})",
+                    [*path, 'source_redshift'])
         self._name = name
         self._redshift = redshift
         self._pieces = pieces
