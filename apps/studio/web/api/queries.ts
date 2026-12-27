@@ -596,9 +596,11 @@ export function useRenameBlock(project: string) {
     onSuccess: (renamed, { path, folder, from, to }) => {
       // (the block is known by its new name at once, as it was by its old,
       // while the project is read again: what shows it neither shows its
-      // old name again nor reads it again; so is the params block of a
-      // galaxy or a lens, which the server renames with it)
+      // old name again nor reads it again; so are the params block of a
+      // galaxy or a lens, and the runs of a fit, which the server renames
+      // with it)
       const info = client.getQueryData<ProjectInfo>(keys.project(project));
+      const oldRuns = folder === 'setups' ? (info?.runs ?? []).filter((run) => run.setup === from).map((run) => run.path) : [];
       const oldParams = info && VALUED.includes(folder) && info.pieces.params?.includes(from) ? blockPath(project, info, 'params', from) : null;
       const newParams = oldParams && renamedFile(oldParams, from, to);
       const moved = (oldPath: string, newPath: string) => {
@@ -612,6 +614,7 @@ export function useRenameBlock(project: string) {
         return named && newParams ? withRenamed(named, 'params', from, to, newParams) : named;
       });
       client.invalidateQueries({ queryKey: keys.project(project) });
+      forgetRuns(client, project, oldRuns);
       // (but of their old paths, which name nothing now)
       const gone = [path, oldParams];
       const named = (query: { queryKey: readonly unknown[] }) => !gone.includes(query.queryKey[1] as string);
@@ -636,16 +639,22 @@ function renamedFile(file: string, from: string, to: string): string {
 }
 
 // A project as it is once a block of a folder of it is renamed, as far as
-// its lists say (its blocks, their files, types and times; the rest is as
-// it is read again)
+// its lists say (its blocks, their files, types and times, and the runs of
+// a fit; the rest is as it is read again)
 function withRenamed(info: ProjectInfo, folder: string, from: string, to: string, file: string): ProjectInfo {
   // (what a list of the folder, by name, says of the block, by its new name)
   const renamed = (byFolder: Record<string, Record<string, string>>) => {
     const { [from]: value, ...others } = byFolder[folder] ?? {};
     return value === undefined ? byFolder : { ...byFolder, [folder]: { ...others, [to]: value } };
   };
+  const runs = info.runs.map((run) => {
+    if (folder !== 'setups' || run.setup !== from) return run;
+    const tail = `${from}/${run.number}`;
+    return { ...run, setup: to, path: `${run.path.slice(0, -tail.length)}${to}/${run.number}` };
+  });
   return {
     ...info,
+    runs,
     pieces: { ...info.pieces, [folder]: (info.pieces[folder] ?? []).map((name) => (name === from ? to : name)) },
     files: renamed({ ...info.files, [folder]: { ...info.files?.[folder], [from]: file } }),
     types: renamed(info.types),
@@ -653,21 +662,47 @@ function withRenamed(info: ProjectInfo, folder: string, from: string, to: string
   };
 }
 
-// Delete a block of a project (by its path)
+// Delete a block of a project (by its path); a fit with its runs, given,
+// or without them
 export function useDeleteBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (path: string) => {
-      checked(await api.DELETE('/api/v1/pieces/{path}', { params: { path: { path } } }));
+    mutationFn: async ({ path, runs }: { path: string; runs: string[] }) => {
+      checked(await api.DELETE('/api/v1/pieces/{path}', { params: { path: { path }, query: { runs: runs.length > 0 } } }));
     },
-    onSuccess: (_, path) => {
+    onSuccess: (_, { path, runs }) => {
       client.invalidateQueries({ queryKey: keys.project(project) });
       client.removeQueries({ queryKey: keys.piece(path) });
+      forgetRuns(client, project, runs);
       renewSetups(client, path);
       // (but of the piece, which names nothing now)
       client.invalidateQueries({ queryKey: ['references'], predicate: (query) => query.queryKey[1] !== path });
     },
   });
+}
+
+// Delete a run of a fit of a project (by its folder)
+export function useDeleteRun(project: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (run: string) => {
+      checked(await api.DELETE('/api/v1/runs/{path}', { params: { path: { path: run } } }));
+    },
+    onSuccess: (_, run) => forgetRuns(client, project, [run]),
+  });
+}
+
+// Runs of a project are gone from their folders (deleted, or moved as their
+// fit is renamed): what was read of them goes (the next run of a fit takes
+// the number of a last one deleted), and the comparisons are read again
+function forgetRuns(client: QueryClient, project: string, runs: string[]) {
+  if (runs.length === 0) return;
+  client.setQueryData<ProjectInfo>(keys.project(project), (info) => info && { ...info, runs: info.runs.filter((run) => !runs.includes(run.path)) });
+  const gone = (part: unknown) => typeof part === 'string' && runs.some((run) => part === run || part.startsWith(`${run}/`));
+  client.removeQueries({ predicate: (query) => query.queryKey.some(gone) });
+  client.invalidateQueries({ queryKey: keys.project(project) });
+  client.invalidateQueries({ queryKey: ['piece'], predicate: (query) => String(query.queryKey[1]).includes('comparisons/') });
+  client.invalidateQueries({ queryKey: ['fitted', project] });
 }
 
 // The JSON Schema of the configurations of GBKFIT (see the server's

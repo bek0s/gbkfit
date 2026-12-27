@@ -1585,12 +1585,13 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-runs-strip { display: flex; margin: 14px 18px 0; padding: 0; list-style: none; flex: none; overflow-x: auto; }
 .fx-runs-strip li { flex: 0 1 200px; min-width: 120px; position: relative; }
 .fx-runs-strip li.fx-strip-next { flex: 1 1 200px; }
-.fx-runs-strip button { width: 100%; height: 100%; display: grid; align-content: start; gap: 3px; padding: 8px 14px; border: 1px solid var(--line); border-left-width: 0; background: var(--panel); color: var(--fg); text-align: left; }
-.fx-runs-strip li:first-child button { border-left-width: 1px; border-radius: 9px 0 0 9px; }
-.fx-runs-strip li:last-child button { border-radius: 0 9px 9px 0; }
-.fx-runs-strip li:only-child button { border-radius: 9px; }
-.fx-runs-strip button:hover { background: var(--panel2); }
-.fx-runs-strip button[aria-current] { background: var(--sel); box-shadow: inset 0 -2px 0 var(--accent); }
+.fx-runs-strip li > button { width: 100%; height: 100%; display: grid; align-content: start; gap: 3px; padding: 8px 14px; border: 1px solid var(--line); border-left-width: 0; background: var(--panel); color: var(--fg); text-align: left; }
+.fx-runs-strip li:first-child > button { border-left-width: 1px; border-radius: 9px 0 0 9px; }
+.fx-runs-strip li:last-child > button { border-radius: 0 9px 9px 0; }
+.fx-runs-strip li:only-child > button { border-radius: 9px; }
+.fx-runs-strip li > button:hover { background: var(--panel2); }
+.fx-runs-strip li > button[aria-current] { background: var(--sel); box-shadow: inset 0 -2px 0 var(--accent); }
+.fx-strip-menu { position: absolute; top: 5px; right: 6px; }
 .fx-strip-top { display: flex; align-items: center; gap: 6px; }
 .fx-strip-title { font: var(--text-heading); white-space: nowrap; }
 .fx-strip-glance { font: var(--text-data-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1860,10 +1861,12 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ov-sign .problem-sign[data-severity="error"] { color: var(--err); }
 .ov-sign .problem-sign[data-severity="warning"] { color: var(--warn); }
 .ov-table td.ov-more { width: 1%; padding: 0 6px; text-align: right; line-height: 0; }
-.ov-more-box { position: relative; }
-.ov-more-button { width: 26px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); vertical-align: middle; opacity: 0; cursor: pointer; }
-.ov-row:hover .ov-more-button, .ov-row:focus-visible .ov-more-button, .ov-more-button:focus-visible, .ov-more-button[aria-expanded="true"] { opacity: 1; }
-.ov-more-button:hover { background: var(--panel); color: var(--fg); }
+/* (the menu of an item of a list, see components/ui/itemMenu: its button
+   shows as the pointer, or the focus, is on the item) */
+.ui-item-menu { position: relative; }
+.ui-item-menu-button { width: 26px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); vertical-align: middle; opacity: 0; cursor: pointer; }
+:is(.ov-row, .fx-run-card):is(:hover, :focus-visible) .ui-item-menu-button, .fx-run-card:focus-within .ui-item-menu-button, .ui-item-menu-button[aria-expanded="true"] { opacity: 1; }
+.ui-item-menu-button:hover { background: var(--panel); color: var(--fg); }
 .name-input-row { position: absolute; left: 14px; right: -4px; top: -3px; bottom: -3px; min-width: 0; padding: 0 3px; border: 1px solid var(--accent); border-radius: 3px; background: var(--field); color: var(--fg); font: var(--text-data); }
 .name-input-row[data-error] { border-color: var(--err); }
 .name-input-row:focus { outline: none; }

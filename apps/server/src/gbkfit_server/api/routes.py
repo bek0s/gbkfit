@@ -172,8 +172,10 @@ def _idle(server: Server, path: str) -> None:
 def rename_piece(server: ServerDep, path: str, request: PieceRename) -> str:
     """
     Rename a piece (or a setup) of a project, and the pieces and setups
-    that name it with it; return its new path.
+    that name it with it, and a setup with its runs; return its new
+    path. Not while jobs of a setup are queued or running.
     """
+    _idle(server, path)
     return server.workspace.rename_piece(path, request.name)
 
 
@@ -191,12 +193,15 @@ def update_piece(
 
 
 @router.delete('/pieces/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
-def delete_piece(server: ServerDep, path: str) -> None:
+def delete_piece(server: ServerDep, path: str, runs: bool = False) -> None:
     """
     Delete a piece (or a setup) of a project; the pieces and setups that
-    name it still do (see references), and its files of data stay.
+    name it still do (see references), and its files of data stay, as do
+    the runs of a setup, unless they are to go with it (runs). Not while
+    jobs of a setup are queued or running.
     """
-    server.workspace.delete_piece(path)
+    _idle(server, path)
+    server.workspace.delete_piece(path, runs)
 
 
 @router.get('/references/{path:path}')
@@ -1082,6 +1087,16 @@ async def check(server: ServerDep, request: CheckRequest) -> CheckResult:
 def run(server: ServerDep, path: str) -> RunInfo:
     """Return a run: its manifest."""
     return RunInfo.model_validate(server.workspace.run(path))
+
+
+@router.delete('/runs/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
+def delete_run(server: ServerDep, path: str) -> None:
+    """
+    Delete a run of a project, with all its files; the comparisons that
+    name it lose it. Not while it runs.
+    """
+    _idle(server, path)
+    server.workspace.delete_run(path)
 
 
 @router.get(

@@ -148,7 +148,7 @@
       },
       "patch": {
         "summary": "Rename Piece",
-        "description": "Rename a piece (or a setup) of a project, and the pieces and setups\nthat name it with it; return its new path.",
+        "description": "Rename a piece (or a setup) of a project, and the pieces and setups\nthat name it with it, and a setup with its runs; return its new\npath. Not while jobs of a setup are queued or running.",
         "operationId": "rename_piece_api_v1_pieces__path__patch",
         "parameters": [
           {
@@ -240,7 +240,7 @@
       },
       "delete": {
         "summary": "Delete Piece",
-        "description": "Delete a piece (or a setup) of a project; the pieces and setups that\nname it still do (see references), and its files of data stay.",
+        "description": "Delete a piece (or a setup) of a project; the pieces and setups that\nname it still do (see references), and its files of data stay, as do\nthe runs of a setup, unless they are to go with it (runs). Not while\njobs of a setup are queued or running.",
         "operationId": "delete_piece_api_v1_pieces__path__delete",
         "parameters": [
           {
@@ -250,6 +250,16 @@
             "schema": {
               "type": "string",
               "title": "Path"
+            }
+          },
+          {
+            "name": "runs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Runs"
             }
           }
         ],
@@ -3081,6 +3091,37 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Run",
+        "description": "Delete a run of a project, with all its files; the comparisons that\nname it lose it. Not while it runs.",
+        "operationId": "delete_run_api_v1_runs__path__delete",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",

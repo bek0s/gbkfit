@@ -71,7 +71,9 @@ export interface paths {
         /**
          * Delete Piece
          * @description Delete a piece (or a setup) of a project; the pieces and setups that
-         *     name it still do (see references), and its files of data stay.
+         *     name it still do (see references), and its files of data stay, as do
+         *     the runs of a setup, unless they are to go with it (runs). Not while
+         *     jobs of a setup are queued or running.
          */
         delete: operations["delete_piece_api_v1_pieces__path__delete"];
         options?: never;
@@ -79,7 +81,8 @@ export interface paths {
         /**
          * Rename Piece
          * @description Rename a piece (or a setup) of a project, and the pieces and setups
-         *     that name it with it; return its new path.
+         *     that name it with it, and a setup with its runs; return its new
+         *     path. Not while jobs of a setup are queued or running.
          */
         patch: operations["rename_piece_api_v1_pieces__path__patch"];
         trace?: never;
@@ -1221,7 +1224,12 @@ export interface paths {
         get: operations["run_api_v1_runs__path__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Run
+         * @description Delete a run of a project, with all its files; the comparisons that
+         *     name it lose it. Not while it runs.
+         */
+        delete: operations["delete_run_api_v1_runs__path__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3411,7 +3419,9 @@ export interface operations {
     };
     delete_piece_api_v1_pieces__path__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                runs?: boolean;
+            };
             header?: never;
             path: {
                 path: string;
@@ -5146,6 +5156,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunInfo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_run_api_v1_runs__path__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

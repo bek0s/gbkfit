@@ -2,12 +2,14 @@
 // head of its screen, its row in a table): rename it in place (Enter
 // keeps the name typed, as does a click away; Escape lets it go; the
 // blocks that name it follow), or delete it (those that name it are shown
-// first, as they will name nothing). The head of the screen of a block
+// first, as they will name nothing; of a fit, it asks whether its runs go
+// too). The head of the screen of a block
 // has its name, which a click renames, and its menu, of an icon at the
 // end of the actions of the screen.
 import { Tooltip } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
-import { useBlockPath, useDeleteBlock, useReferences, useRenameBlock, VALUED } from '../api/queries';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useBlockPath, useDeleteBlock, useProject, useReferences, useRenameBlock, VALUED } from '../api/queries';
+import { useComparing } from '../components/comparison';
 import { MoreIcon } from '../components/icons';
 import { Button } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
@@ -178,12 +180,42 @@ interface DialogProps {
   onClose: () => void;
 }
 
+// Blocks, by name and kind, under what a dialog says of them
+export function BlockList({ blocks, children }: { blocks: { folder: string; name: string }[]; children: ReactNode }) {
+  return (
+    <div className="callout-list">
+      <p>{children}</p>
+      <ul>
+        {blocks.map((block) => (
+          <li key={`${block.folder}/${block.name}`}>
+            <span className="mono">{block.name}</span> ({kindOf(block.folder).toLowerCase()})
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const { movedBlock } = useStudio();
   const remove = useDeleteBlock(project);
   const references = useReferences(path);
   const named = references.data ?? [];
   const what = kindOf(folder).toLowerCase();
+  // (of a fit: its runs, by their folders, which it asks about)
+  const allRuns = useProject(project).data?.runs ?? [];
+  const runs = folder === 'setups' ? allRuns.filter((run) => run.setup === name).map((run) => run.path) : [];
+  const comparing = useComparing(project, runs);
+  const deleteWith = (gone: string[]) =>
+    remove.mutate(
+      { path, runs: gone },
+      {
+        onSuccess: () => {
+          onClose();
+          movedBlock(folder, name, null);
+        },
+      },
+    );
   return (
     <Dialog title={`Delete the ${what}`} onClose={onClose}>
       <div className="dialog-form">
@@ -193,36 +225,27 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
           {folder === 'datasets' && ' Its files of data stay in the project.'}
         </p>
         {named.length > 0 && (
-          <div className="callout-list">
-            <p>
-              {named.length === 1 ? 'This block names it' : 'These blocks name it'}, and will name nothing once it is deleted, until
-              changed:
-            </p>
-            <ul>
-              {named.map((r) => (
-                <li key={`${r.folder}/${r.name}`}>
-                  <span className="mono">{r.name}</span> ({kindOf(r.folder).toLowerCase()})
-                </li>
-              ))}
-            </ul>
-          </div>
+          <BlockList blocks={named}>
+            {named.length === 1 ? 'This block names it' : 'These blocks name it'}, and will name nothing once it is deleted, until changed:
+          </BlockList>
         )}
+        {runs.length > 0 && (
+          <p>
+            It has {runs.length === 1 ? 'a run' : `${runs.length} runs`}. Kept, {runs.length === 1 ? 'it stays' : 'they stay'} in{' '}
+            <span className="mono">runs/{name}</span>, and a new fit of this name has {runs.length === 1 ? 'it' : 'them'} again.
+          </p>
+        )}
+        {comparing.length > 0 && <BlockList blocks={comparing}>Deleted, its runs also leave:</BlockList>}
         {remove.error && <p className="error">{remove.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
-          <Button
-            kind="danger"
-            disabled={references.isPending || remove.isPending}
-            onClick={() =>
-              remove.mutate(path, {
-                onSuccess: () => {
-                  onClose();
-                  movedBlock(folder, name, null);
-                },
-              })
-            }
-          >
-            {named.length > 0 ? 'Delete anyway' : 'Delete'}
+          {runs.length > 0 && (
+            <Button disabled={remove.isPending} onClick={() => deleteWith([])}>
+              Delete, keep its runs
+            </Button>
+          )}
+          <Button kind="danger" disabled={references.isPending || remove.isPending} onClick={() => deleteWith(runs)}>
+            {runs.length > 0 ? 'Delete with its runs' : named.length > 0 ? 'Delete anyway' : 'Delete'}
           </Button>
         </div>
       </div>

@@ -3,12 +3,16 @@
 // as a strip, oldest first, with the next run at its end. A run shows
 // what it is (its state, when it started and ran), what stops it while it
 // runs, its log (followed while it runs), and its recipe as it ran.
-import { useMemo, useState } from 'react';
-import { useFileText, useJobProgress, useJobs, useProject, useRun, useRunProductTexts, useSchema, useStopJob } from '../../api/queries';
+import { useMemo, useRef, useState } from 'react';
+import { useDeleteRun, useFileText, useJobProgress, useJobs, useProject, useRun, useRunProductTexts, useSchema, useStopJob } from '../../api/queries';
+import { useComparing } from '../../components/comparison';
 import { duration, significant, when } from '../../components/format';
 import { titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
+import { useItemMenu } from '../../components/ui/itemMenu';
+import { Dialog } from '../../components/ui/overlays';
+import { BlockList } from '../../shell/BlockMenu';
 import { CompareRunsMenu } from './CompareRunsMenu';
 import { LiveView } from './Live';
 import { ResultView } from './Results';
@@ -103,7 +107,9 @@ export function runState(entry: RunEntry, status: string | undefined): { word: s
   return { word, sign, state };
 }
 
-export function RunCard({ entry, current, onOpen }: { entry: RunEntry; current: boolean; onOpen: () => void }) {
+// The card of a run in the strip, with its menu: Stop while it runs, else
+// Delete
+export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry; current: boolean; onOpen: () => void; onDelete: () => void }) {
   const manifest = useRun(entry.run).data;
   const { word, sign, state } = runState(entry, manifest?.status);
   const result = useResultGlance(entry.run);
@@ -119,9 +125,23 @@ export function RunCard({ entry, current, onOpen }: { entry: RunEntry; current: 
         : state === 'stopped' && manifest
           ? `stopped after ${duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)}`
           : word.toLowerCase();
+  const stop = useStopJob();
+  const button = useRef<HTMLButtonElement>(null);
+  const { job } = entry;
+  const running = state === 'running' || state === 'queued';
+  const { menu, onContextMenu } = useItemMenu({
+    label: `The run ${entry.title}`,
+    title: running ? 'Stop the run' : 'Delete the run',
+    entries:
+      running && job
+        ? [{ label: 'Stop', onClick: () => stop.mutate(job.id) }]
+        : // (one that runs with no job was started elsewhere, e.g. in a terminal)
+          [{ label: 'Delete…', onClick: onDelete, disabled: running, description: running ? 'it runs, started elsewhere' : undefined }],
+    item: button,
+  });
   return (
-    <li>
-      <button aria-current={current || undefined} onClick={onOpen}>
+    <li className="fx-run-card" onContextMenu={onContextMenu}>
+      <button ref={button} aria-current={current || undefined} onClick={onOpen}>
         <span className="fx-strip-top">
           <span className="fx-state" data-state={state} title={word}>
             <span className="fx-state-sign">{sign}</span>
@@ -131,7 +151,33 @@ export function RunCard({ entry, current, onOpen }: { entry: RunEntry; current: 
         <span className="fx-strip-glance">{glance}</span>
         <span className="fx-strip-glance">{created ? when(created) : ' '}</span>
       </button>
+      <div className="fx-strip-menu">{menu}</div>
     </li>
+  );
+}
+
+// What deletes a run, once it is confirmed: the comparisons that compare
+// it lose it
+export function DeleteRunDialog({ project, entry, onClose, onDeleted }: { project: string; entry: RunEntry & { run: string }; onClose: () => void; onDeleted: () => void }) {
+  const remove = useDeleteRun(project);
+  const comparing = useComparing(project, [entry.run]);
+  return (
+    <Dialog title="Delete the run" onClose={onClose}>
+      <div className="dialog-form">
+        <p>
+          This deletes the run <b className="mono">{entry.title}</b> of the fit <b className="mono">{entry.setup}</b>, with its result and all its files (
+          <span className="mono">{entry.run}</span>).
+        </p>
+        {comparing.length > 0 && <BlockList blocks={comparing}>It also leaves:</BlockList>}
+        {remove.error && <p className="error">{remove.error.message}</p>}
+        <div className="dialog-actions">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button kind="danger" disabled={remove.isPending} onClick={() => remove.mutate(entry.run, { onSuccess: onDeleted })}>
+            Delete
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

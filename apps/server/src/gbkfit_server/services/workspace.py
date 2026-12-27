@@ -37,6 +37,7 @@ from gbkfit.tasks.prep import (
 import gbkfit.units
 
 from .errors import Invalid, NotFound
+from .runs import check_ended, delete_runs, move_runs
 
 
 __all__ = [
@@ -349,14 +350,17 @@ class Workspace:
         pieces and setups that name it with it
         (see gbkfit.project.Project.rename_piece), and the pieces of the
         Studio that do; a galaxy or a lens with its piece of params
-        (see _VALUED). Return its new path.
+        (see _VALUED), and a setup with its runs, which the comparisons
+        then name anew. Return its new path.
 
         Raises
         ------
         NotFound
             If the piece is not one of a project.
         Invalid
-            If the name is invalid, or a piece of it exists.
+            If the name is invalid, or a piece of it exists; or, of a
+            setup, if a run of it has not ended, or the name has runs
+            too (of a setup deleted).
         """
         target, folder, old = self._piece_of(relative)
         try:
@@ -374,12 +378,20 @@ class Workspace:
             if valued and name in target.names('params'):
                 raise FileExistsError(
                     f"the project has a piece '{name}' of params")
+            runs = target.runs(old) if folder == 'setups' else []
+            check_ended(runs)
+            if runs and target.runs(name):
+                raise FileExistsError(
+                    f"runs/{name} has the runs of another, deleted before")
             renamed = target.rename_piece(folder, old, name)
             if valued:
                 target.rename_piece('params', old, name)
         except (ValueError, FileExistsError) as e:
             raise Invalid(f"cannot rename the piece '{old}': {e}") from e
         _rename_in_studio(target.path, folder, old, name)
+        if runs:
+            moved = move_runs(target, runs, name)
+            _replace_runs(target, dict(zip(runs, moved, strict=True)))
         return self.relative(renamed)
 
     def update_piece(self, relative: str, content: dict[str, Any]) -> None:
@@ -400,18 +412,26 @@ class Workspace:
         _studio_file(target.path, folder, name).write_text(
             config_text(content), encoding='utf-8')
 
-    def delete_piece(self, relative: str) -> None:
+    def delete_piece(self, relative: str, runs: bool = False) -> None:
         """
         Delete a piece (or a setup) of a project by its path; its files
         of data stay. A galaxy or a lens goes with its piece of params
         (see _VALUED): a new one of its name starts from its defaults.
+        The runs of a setup stay, unless they are to go with it (runs).
 
         Raises
         ------
         NotFound
             If the piece is not one of a project.
+        Invalid
+            If a run that is to go cannot (see delete_run); nothing is
+            then deleted.
         """
         target, folder, name = self._piece_of(relative)
+        if folder == 'setups' and runs:
+            gone = target.runs(name)
+            delete_runs(gone)
+            _replace_runs(target, dict.fromkeys(gone))
         if folder not in _STUDIO_PIECES:
             target.delete_piece(folder, name)
             if folder in _VALUED and name in target.names('params'):
@@ -420,6 +440,31 @@ class Workspace:
         path = _studio_file(target.path, folder, name)
         path.unlink()
         _prune(Path(target.path, folder), path.parent)
+
+    def delete_run(self, relative: str) -> None:
+        """
+        Delete a run of a project by its folder, with all its files; the
+        comparisons that name it lose it.
+
+        Raises
+        ------
+        NotFound
+            If the folder is not that of a run of a project.
+        Invalid
+            If the run has not ended, or the folder has files but no
+            manifest of a run (see runs.delete_runs).
+        """
+        path = self.path(relative)
+        try:
+            project = gbkfit.project.find(path)
+        except ValueError as e:
+            raise NotFound(str(e)) from e
+        runs = [] if project is None \
+            else [run for run in project.runs() if run.path == path]
+        if not runs:
+            raise NotFound(f"no run '{relative}'")
+        delete_runs(runs)
+        _replace_runs(project, dict.fromkeys(runs))
 
     def _project_path(self, relative: str) -> str:
         """
@@ -1125,10 +1170,36 @@ def _rename_in_studio(project: str, folder: str, old: str, new: str) -> None:
             path.write_text(config_text(content), encoding='utf-8')
 
 
+def _replace_runs(
+        project: gbkfit.project.Project,
+        replaced: Mapping[
+            gbkfit.project.RunRef, gbkfit.project.RunRef | None]
+) -> None:
+    """
+    Replace runs of a project in the comparisons that name them (see
+    _STUDIO_PIECES): each with that it moved to, or with none if it is
+    deleted.
+    """
+    def named(run: gbkfit.project.RunRef) -> str:
+        return Path(os.path.relpath(run.path, project.path)).as_posix()
+
+    names = {
+        named(old): None if new is None else named(new)
+        for old, new in replaced.items()}
+    for _, path in _studio_pieces_of(project.path, 'comparisons'):
+        content = _read_yaml_quietly(path)
+        runs = _names(content.get('runs')) if isinstance(content, dict) else []
+        if names.keys().isdisjoint(runs):
+            continue
+        now = [names.get(run, run) for run in runs]
+        content['runs'] = [run for run in now if run is not None]
+        path.write_text(config_text(content), encoding='utf-8')
+
+
 def _names(value: Any) -> list[str]:
     """
-    Return the names of pieces of a list of them (none of another; its
-    other items, e.g. null, left out).
+    Return the names of a list of them, of pieces or runs (none of
+    another; its other items, e.g. null, left out).
     """
     if not isinstance(value, list):
         return []

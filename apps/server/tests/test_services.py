@@ -123,11 +123,15 @@ def test_the_jobs_of_a_folder_are_busy_until_they_end(root, setup):
         job = server.jobs.submit(
             'eval', dict(mode='model', config=setup, profile_iters=0))
         busy = server.jobs.busy('study'), server.jobs.busy('elsewhere')
+        # Its run too, once it has one
+        while job.run is None:
+            await asyncio.sleep(0.01)
+        of_run = server.jobs.busy(job.run)
         await ended(job)
-        return job, busy, server.jobs.busy('study')
+        return job, busy, of_run, server.jobs.busy('study')
 
-    job, (inside, outside), after = asyncio.run(run())
-    assert (inside, outside, after) == ([job], [], [])
+    job, (inside, outside), of_run, after = asyncio.run(run())
+    assert (inside, outside, of_run, after) == ([job], [], [job], [])
 
 
 def test_the_latest_values_replace_those_not_taken():

@@ -6,10 +6,9 @@
 // them only as each row tells it.
 import { Tooltip } from '@mantine/core';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { MoreIcon } from '../components/icons';
 import { ProblemSign, type Severity } from '../components/Problems';
 import { Cut } from '../components/ui/cut';
-import { DropMenu, PointMenu } from '../components/ui/overlays';
+import { useItemMenu } from '../components/ui/itemMenu';
 import { rowKeys, SortHead, type RowFocus, type Sort, type SortValue } from '../components/ui/table';
 import { useStudio } from '../studio';
 import { NameInput, useBlockActions } from './BlockMenu';
@@ -101,11 +100,14 @@ export function BlockRow({
 }) {
   const { go } = useStudio();
   const actions = useBlockActions(project, folder, name);
-  const label = `The ${kindOf(folder).toLowerCase()} ${name}`;
-  // (the menu of a right click, where it was in the box of the menu)
-  const [pointed, setPointed] = useState<[number, number] | null>(null);
-  const menuBox = useRef<HTMLDivElement>(null);
+  const what = kindOf(folder).toLowerCase();
   const rowRef = useRef<HTMLTableRowElement>(null);
+  const { menu, onContextMenu } = useItemMenu({
+    label: `The ${what} ${name}`,
+    title: `Rename or delete the ${what}`,
+    entries: actions.entries,
+    item: rowRef,
+  });
   const worst = problems.find((problem) => problem.severity === 'error')?.severity ?? problems[0]?.severity;
   const open = () => go({ kind: 'block', folder, name });
   return (
@@ -116,15 +118,7 @@ export function BlockRow({
       onClick={actions.renaming ? undefined : open}
       {...focus}
       {...rowKeys(open)}
-      onContextMenu={(event) => {
-        const box = menuBox.current?.getBoundingClientRect();
-        const button = menuBox.current?.querySelector('.ov-more-button')?.getBoundingClientRect();
-        if (!box || !button) return;
-        event.preventDefault();
-        // (of the right button, where it was pressed; of the keyboard, e.g.
-        // the menu key, under the button of the menu)
-        setPointed(event.button === 2 ? [event.clientX - box.left, event.clientY - box.top] : [button.left - box.left, button.bottom - box.top]);
-      }}
+      onContextMenu={onContextMenu}
     >
       <td className="ov-name">
         <span className="ov-name-box">
@@ -142,36 +136,9 @@ export function BlockRow({
         </span>
       </td>
       {children}
-      {/* (what is done here is not a click on the row) */}
+      {/* (what is done here, and in its dialog, is not a click on the row) */}
       <td className="ov-more" onClick={(event) => event.stopPropagation()} onContextMenu={(event) => event.stopPropagation()}>
-        {/* (the box the menu of a right click is placed in: the cell is
-            not, so that the focus ring of the row is drawn over it) */}
-        <div ref={menuBox} className="ov-more-box">
-          <DropMenu
-            label={label}
-            at="end"
-            returnFocus={false}
-            entries={actions.entries}
-            target={
-              // (not a stop of Tab: the menu key of the row opens it)
-              <button type="button" className="ov-more-button" tabIndex={-1} title={`Rename or delete the ${kindOf(folder).toLowerCase()}`} aria-label={label}>
-                <MoreIcon />
-              </button>
-            }
-          />
-          {pointed && (
-            <PointMenu
-              at={pointed}
-              entries={actions.entries}
-              label={label}
-              onClose={() => {
-                setPointed(null);
-                // (the focus back to the row, as it was before the menu)
-                rowRef.current?.focus({ preventScroll: true });
-              }}
-            />
-          )}
-        </div>
+        {menu}
         {actions.dialog}
       </td>
     </tr>

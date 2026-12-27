@@ -2,13 +2,11 @@
 // menu, for each dataset the run fitted (a joint fit, several), of the
 // comparisons of the project of that dataset, which take the run in, and
 // a new comparison of it with the run; either opens.
-import { useQueries } from '@tanstack/react-query';
-import { api, data } from '../../api/client';
-import { blockPath, keys, useCreateBlock, useProject, useReadBlocks, useRun, useUpdateBlock } from '../../api/queries';
+import { useCreateBlock, useReadBlocks, useRun, useUpdateBlock } from '../../api/queries';
 import { Button } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { useStudio } from '../../studio';
-import { comparisonOf } from '../../components/comparison';
+import { comparisonOf, runInProject, useComparisons } from '../../components/comparison';
 
 export function CompareRunsMenu({ project, run, setup }: { project: string; run: string; setup: string }) {
   const { go } = useStudio();
@@ -17,17 +15,10 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
   const read = useReadBlocks(project);
   // (the datasets it fitted, by name)
   const datasets = [...new Set((useRun(run).data?.datasets ?? []).filter((name) => name !== null))];
-  const info = useProject(project).data;
-  const names = info?.pieces.comparisons ?? [];
-  const pieces = useQueries({
-    queries: names.map((name) => {
-      const path = blockPath(project, info, 'comparisons', name);
-      return { queryKey: keys.piece(path), queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path } } })) };
-    }),
-  });
-  const relative = run.slice(project.length + 1);
+  const comparisons = useComparisons(project);
+  const relative = runInProject(project, run);
   const entries: MenuEntry[] = datasets.flatMap((dataset) => {
-    const of = names.map((name, i) => ({ name, comparison: comparisonOf(pieces[i]?.data) })).filter((c) => c.comparison.dataset === dataset);
+    const of = comparisons.filter(({ comparison }) => comparison.dataset === dataset);
     return [
       ...(datasets.length > 1 ? [{ section: dataset } as MenuEntry] : []),
       ...of.map(({ name, comparison }) => ({
@@ -45,7 +36,7 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
         label: `A new comparison of ${dataset}`,
         description: 'with this run',
         onClick: async () => {
-          const name = freeName(setup.replace(/\//g, '_'), names);
+          const name = freeName(setup.replace(/\//g, '_'), comparisons.map((c) => c.name));
           await create.mutateAsync({ folder: 'comparisons', name, content: { datasets: [dataset], runs: [relative] } });
           go({ kind: 'block', folder: 'comparisons', name });
         },

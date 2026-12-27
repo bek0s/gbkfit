@@ -25,7 +25,7 @@ import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';
 import { currentProperties, itemsOf, withOwnProperty, type Options } from './recipe';
-import { RunCard, RunPage, useFitRuns, type RunEntry } from './Runs';
+import { DeleteRunDialog, RunCard, RunPage, useFitRuns, type RunEntry } from './Runs';
 import { StartView } from './Start';
 
 const NO_PARAMS: SetupParam[] = [];
@@ -158,6 +158,7 @@ function FitPicture({
   // (as the board of the next run evaluated it)
   const startChi2 = useSetupStartChi2(path, setup);
   const current = entries.find((entry) => (run !== null ? entry.number === run : awaited !== null && entry.job?.id === awaited));
+  const [deleting, setDeleting] = useState<(RunEntry & { run: string }) | null>(null);
   // (null: the next one)
   const show = (entry: RunEntry | null) => {
     onAwait(entry?.number === null ? (entry.job?.id ?? null) : null);
@@ -174,7 +175,7 @@ function FitPicture({
     <div className="fx-picture">
       <ol className="fx-runs-strip" aria-label="The runs of the fit">
         {entries.map((entry) => (
-          <RunCard key={entry.key} entry={entry} current={entry === current} onOpen={() => show(entry)} />
+          <RunCard key={entry.key} entry={entry} current={entry === current} onOpen={() => show(entry)} onDelete={() => entry.run !== null && setDeleting({ ...entry, run: entry.run })} />
         ))}
         <li className="fx-strip-next">
           <button aria-current={current === undefined || undefined} onClick={() => show(null)}>
@@ -187,6 +188,18 @@ function FitPicture({
         </li>
       </ol>
       {current ? <RunPage key={current.key} project={project} entry={current} onStarts={onStarts} /> : children}
+      {deleting && (
+        <DeleteRunDialog
+          project={project}
+          entry={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            // (the address does not say a run that is gone)
+            if (deleting.number === run) showRun(null, true);
+          }}
+        />
+      )}
     </div>
   );
 }

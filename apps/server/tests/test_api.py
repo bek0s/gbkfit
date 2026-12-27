@@ -13,9 +13,11 @@ import time
 
 import numpy as np
 import pytest
+import ruamel.yaml
 from astropy.io import fits
 from fastapi.testclient import TestClient
 
+import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model.distance import KPC_PER_ARCSEC_MPC
@@ -28,6 +30,8 @@ from gbkfit_server.services.workspace import Workspace
 
 
 TOKEN = 'secret'
+
+yaml = ruamel.yaml.YAML(typ='safe')
 
 CONTRACT = pathlib.Path(__file__).parents[1] / 'openapi.json'
 
@@ -503,8 +507,6 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
     # As their sources say: a run of a fit of each of two setups, one
     # of them joint, the dataset at its second observation; an eval run
     # is not a fit
-    import gbkfit.outputs
-
     def run(path, task, datasets):
         with gbkfit.outputs.create(str(root / path), task) as writer:
             writer.write('setup.json', 'setup', dict(
@@ -529,6 +531,132 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
     assert [(r['setup'], r['number']) for r in runs] == [
         ('discs/joint', 2), ('disk', 1), ('disk', 2)]
     assert runs[0]['path'] == 'study/runs/discs/joint/2'
+
+
+def write_run(root, name):
+    """
+    Write a run of a fit of the project by its folder in runs/ (e.g.
+    'disk/1'), whose files say which folder it ran in, and return it.
+    """
+    path = pathlib.Path(root, 'study/runs', name)
+    up = os.path.relpath(pathlib.Path(root, 'study'), path)
+    with gbkfit.outputs.create(str(path), 'fit') as writer:
+        writer.write('config.yaml', 'config', dict(root=up, galaxies=[]))
+        writer.write('fit/best.yaml', 'best_config', dict(root=f'../{up}'))
+        writer.write('setup.json', 'setup', dict(
+            project=up, file='setups/disk.yaml', datasets=[]))
+    return path
+
+
+def compared_runs(client):
+    """Return the runs that the comparison 'both' names."""
+    return client.get('/api/v1/pieces/study/comparisons/both.yaml') \
+        .json()['runs']
+
+
+def test_a_run_is_deleted_and_leaves_its_comparisons(client, root):
+    first, second = write_run(root, 'disk/1'), write_run(root, 'disk/2')
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='comparisons', name='both', content=dict(
+            datasets=['map'], runs=['runs/disk/1', 'runs/disk/2'])))
+    assert client.delete('/api/v1/runs/study/runs/disk/2').status_code == 204
+    assert first.exists() and not second.exists()
+    assert compared_runs(client) == ['runs/disk/1']
+    # The last one goes with the folder of the runs of its setup
+    assert client.delete('/api/v1/runs/study/runs/disk/1').status_code == 204
+    assert not first.parent.exists() and compared_runs(client) == []
+
+
+def test_only_a_run_that_has_ended_is_deleted(client, root):
+    def delete(path):
+        return client.delete(f'/api/v1/runs/{path}')
+
+    run = write_run(root, 'disk/1')
+    study = pathlib.Path(root, 'study')
+    # A numbered folder of files of the user, one elsewhere, and what is
+    # above or in a run
+    notes = study / 'runs/disk/2/notes.txt'
+    elsewhere = study / 'data/3/notes.txt'
+    for path in (notes, elsewhere):
+        path.parent.mkdir(parents=True)
+        path.write_text('mine')
+    assert delete('study/runs/disk/2').status_code == 400
+    for path in ('study', 'study/runs', 'study/runs/disk', 'study/data/3',
+                 'study/runs/disk/1/fit', 'study/runs/disk/9', '../out'):
+        assert delete(path).status_code in (400, 404), path
+    assert run.exists() and notes.exists() and elsewhere.exists()
+    # One that failed before it wrote anything is an empty folder
+    (study / 'runs/disk/3').mkdir()
+    assert delete('study/runs/disk/3').status_code == 204
+    # Not one that runs
+    with gbkfit.outputs.create(str(study / 'runs/disk/4'), 'fit'):
+        response = delete('study/runs/disk/4')
+    assert response.status_code == 400
+    assert 'disk #4 is still running' in response.json()['detail']
+    assert delete('study/runs/disk/4').status_code == 204
+
+
+def test_a_setup_is_renamed_with_its_runs(client, root, setup):
+    write_run(root, 'disk/1')
+    write_run(root, 'disk/3')
+    # (of another setup, below it)
+    other = write_run(root, 'disk/thick/1')
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='comparisons', name='both', content=dict(
+            datasets=[], runs=['runs/disk/3', 'runs/disk/thick/1'])))
+    assert client.patch(f'/api/v1/pieces/{setup}', json=dict(
+        name='old/thin/disk')).status_code == 200
+    runs = client.get('/api/v1/projects/study').json()['runs']
+    assert [run['path'] for run in runs] == [
+        'study/runs/disk/thick/1', 'study/runs/old/thin/disk/1',
+        'study/runs/old/thin/disk/3']
+    assert compared_runs(client) == [
+        'runs/old/thin/disk/3', 'runs/disk/thick/1']
+    assert other.exists()
+    # Its files lead to the project from its new folder too
+    study = pathlib.Path(root, 'study')
+    run = study / 'runs/old/thin/disk/3'
+    for path in ('config.yaml', 'fit/best.yaml'):
+        file = run / path
+        assert (file.parent / yaml.load(file)['root']).resolve() == study
+    project = json.loads((run / 'setup.json').read_text())['project']
+    assert (run / project).resolve() == study
+
+
+def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
+        client, root, setup):
+    write_run(root, 'disk/1')
+    # (kept from a setup deleted before)
+    write_run(root, 'thick/1')
+    response = client.patch(f'/api/v1/pieces/{setup}', json=dict(name='thick'))
+    assert response.status_code == 400
+    assert 'runs/thick' in response.json()['detail']
+    path = pathlib.Path(root, 'study/runs/disk/2')
+    with gbkfit.outputs.create(str(path), 'fit'):
+        response = client.patch(
+            f'/api/v1/pieces/{setup}', json=dict(name='thin'))
+        assert response.status_code == 400
+        assert 'still running' in response.json()['detail']
+        assert client.delete(
+            f'/api/v1/pieces/{setup}', params=dict(runs=True)
+        ).status_code == 400
+    # As it was
+    info = client.get('/api/v1/projects/study').json()
+    assert info['pieces']['setups'] == ['disk'] and len(info['runs']) == 3
+
+
+def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root, setup):
+    write_run(root, 'disk/1')
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    assert client.delete(f'/api/v1/pieces/{setup}').status_code == 204
+    assert len(client.get('/api/v1/projects/study').json()['runs']) == 1
+    # A setup made anew of its name has them again
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='setups', name='disk', content=content))
+    assert client.delete(
+        f'/api/v1/pieces/{setup}', params=dict(runs=True)).status_code == 204
+    info = client.get('/api/v1/projects/study').json()
+    assert info['pieces']['setups'] == [] and info['runs'] == []
 
 
 def test_a_setup_is_observed_at_its_starts(client, setup):

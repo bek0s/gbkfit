@@ -171,8 +171,9 @@ class Jobs:
 
     def busy(self, relative: str) -> list[Job]:
         """
-        Return the jobs queued or running whose options name a path in a
-        folder of the workspace (e.g. a project), or the folder itself.
+        Return the jobs queued or running whose options, or whose run,
+        name a path in a folder of the workspace (e.g. a project), or
+        the folder itself.
         """
         folder = self._workspace.path(relative)
 
@@ -196,7 +197,7 @@ class Jobs:
         return [
             job for job in self._jobs.values()
             if job.state in ('queued', 'running')
-            and any(inside(value) for value in paths(job.options))]
+            and any(inside(value) for value in paths([job.options, job.run]))]
 
     def stop(self, id_: str) -> Job:
         """
