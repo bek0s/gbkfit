@@ -26,7 +26,7 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
         {recipe && (
           <>
             <p>A zip that runs on any computer with GBKFIT, on its processor (the device chosen here is left out). In its folder, run:</p>
-            <code>gbkfit-cli fit {recipe.name}.yaml</code>
+            <code>{recipe.command}</code>
           </>
         )}
         {files.length > 0 && (

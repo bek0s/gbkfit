@@ -3424,13 +3424,15 @@ export interface components {
         };
         /**
          * RecipeInfo
-         * @description The recipe of a fit to export (see Recipe): its name, and the files
-         *     that it names.
+         * @description The recipe of a fit to export (see Recipe): its name, what runs it
+         *     in its folder, and the files that it names.
          */
         RecipeInfo: {
             /** Name */
             name: string;
             /** Files */
+            /** Command */
+            command: string;
             files: components["schemas"]["RecipeFileInfo"][];
         };
         /**

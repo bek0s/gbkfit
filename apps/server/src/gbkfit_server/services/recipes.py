@@ -6,6 +6,7 @@ the files that it names beside it (see Recipe).
 
 import dataclasses
 import os
+import shlex
 import zipfile
 from pathlib import Path
 from typing import IO, Any
@@ -57,6 +58,8 @@ class Recipe:
     ----------
     name : str
         Its name (that of its setup).
+    command : str
+        What runs it in its folder, in a shell.
     text : str
         Its configuration (YAML), which names no piece of a project and
         no driver, and its files by their names here.
@@ -64,6 +67,7 @@ class Recipe:
         The files that it names, once each.
     """
     name: str
+    command: str
     text: str
     files: list[RecipeFile]
 
@@ -126,10 +130,11 @@ class Recipes:
                     leaf.value, full, {file.name for file in files.values()})
             _replace(read.config, leaf.path, files[full].name)
         sections = {k: v for k, v in read.config.items() if k != 'driver'}
+        command = f"gbkfit-cli fit {shlex.quote(f'{name}.yaml')}"
         text = (
-            f'# Runs in this folder with: gbkfit-cli fit {name}.yaml\n'
+            f'# Runs in this folder with: {command}\n'
             + config_text(dict(version=FORMAT_VERSION, root='.') | sections))
-        return Recipe(name, text, list(files.values()))
+        return Recipe(name, command, text, list(files.values()))
 
 
 def _recipe_file(given: str, path: str, taken: set[str]) -> RecipeFile:

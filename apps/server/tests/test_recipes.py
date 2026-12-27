@@ -4,6 +4,7 @@ Tests for the recipes of fits as files that run on another computer.
 
 import io
 import pathlib
+import shlex
 import zipfile
 
 import numpy as np
@@ -65,6 +66,18 @@ def chi2_of(filename):
     """The chi-square of a setup file at the starts of its fit."""
     setup = gbkfit.setup.load(str(filename))
     return setup.objective().chi2(setup.params().evaluate())
+
+
+def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
+    # Its name with a space is one word there
+    path = pathlib.Path(root, fitted)
+    named = path.rename(path.with_name('rings as barolo.yaml'))
+    recipe = Recipes(Workspace(root)).recipe(
+        str(named.relative_to(root)))
+    assert shlex.split(recipe.command) == [
+        'gbkfit-cli', 'fit', 'rings as barolo.yaml']
+    assert recipe.text.startswith(
+        f'# Runs in this folder with: {recipe.command}\n')
 
 
 def test_a_recipe_has_the_files_it_names(root, fitted):

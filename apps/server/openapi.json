@@ -8019,13 +8019,17 @@
           "files"
         ],
         "title": "RecipeInfo",
-        "description": "The recipe of a fit to export (see Recipe): its name, and the files\nthat it names."
+        "description": "The recipe of a fit to export (see Recipe): its name, what runs it\nin its folder, and the files that it names."
       },
       "RenderInfo": {
         "properties": {
           "id": {
             "type": "string",
             "title": "Id"
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
           },
           "what": {
             "type": "string",
@@ -8037,6 +8041,7 @@
           },
           "stage": {
             "type": "string",
+          "command",
             "title": "Stage"
           },
           "elapsed": {

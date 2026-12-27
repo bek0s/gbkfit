@@ -581,10 +581,11 @@ class RecipeFileInfo(BaseModel):
 
 class RecipeInfo(BaseModel):
     """
-    The recipe of a fit to export (see Recipe): its name, and the files
-    that it names.
+    The recipe of a fit to export (see Recipe): its name, what runs it
+    in its folder, and the files that it names.
     """
     name: str
+    command: str
     files: list[RecipeFileInfo]
 
 
