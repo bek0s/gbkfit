@@ -10,7 +10,9 @@ import contextvars
 import dataclasses
 import os
 from collections.abc import Generator, Mapping
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+
+import annotated_types
 
 from .annotations import DataFile
 from .errors import ConfigError
@@ -39,7 +41,9 @@ _base_dir: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 
 # The types of the options of a file of data given as a dict (null is
 # not given)
-_DATA_FILE_TYPES = dict(file=str, hdu=int | str | None, path=str | None)
+_DATA_FILE_TYPES = dict(
+    file=str, hdu=int | str | None, path=str | None,
+    plane=Annotated[int, annotated_types.Ge(0)] | None)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -136,10 +140,13 @@ def data_format(filename: str) -> DataFormat:
         DATA_FORMATS[0])
 
 
-def split_data_file(file: DataFile) -> tuple[str, int | str | None]:
+def split_data_file(
+        file: DataFile
+) -> tuple[str, int | str | None, int | None]:
     """
-    Return the filename of a file of data (see DataFile) and where the
-    data are in it, None if not given (the first of the format).
+    Return the filename of a file of data (see DataFile), where the data
+    are in it, None if not given (the first of the format), and which
+    image of an array of several, None if not given.
 
     Parameters
     ----------
@@ -153,18 +160,21 @@ def split_data_file(file: DataFile) -> tuple[str, int | str | None]:
     int or str or None
         Where the data are: the HDU of a FITS file or the path of an
         ASDF file; None if not given.
+    int or None
+        The image of an array of several; None if not given.
     """
-    return (file, None) if isinstance(file, str) else (file[0], file[1])
+    if isinstance(file, str):
+        return file, None, None
+    return file[0], file[1], file[2] if len(file) == 3 else None
 
 
-def parse_data_file(
-        value: str | Mapping[str, Any]
-) -> str | tuple[str, int | str]:
+def parse_data_file(value: str | Mapping[str, Any]) -> DataFile:
     """
     Parse the configuration of a file of data (see DataFile): a
-    filename, or a dict with the filename (file) and the HDU of a FITS
-    file (hdu) or the path of the array in the tree of an ASDF file
-    (path). Relative filenames are resolved (see resolve_path).
+    filename, or a dict with the filename (file), the HDU of a FITS file
+    (hdu) or the path of the array in the tree of an ASDF file (path),
+    and the image of an array of several (plane). Relative filenames are
+    resolved (see resolve_path).
 
     Parameters
     ----------
@@ -173,8 +183,8 @@ def parse_data_file(
 
     Returns
     -------
-    str or tuple of str and (int or str)
-        The file (see DataFile).
+    DataFile
+        The file.
 
     Raises
     ------
@@ -185,7 +195,7 @@ def parse_data_file(
     if isinstance(value, str):
         return resolve_path(value)
     options = parse_options(
-        dict(value), required={'file'}, optional={'hdu', 'path'})
+        dict(value), required={'file'}, optional={'hdu', 'path', 'plane'})
     for name, type_ in _DATA_FILE_TYPES.items():
         if name in options and (
                 problem := type_problem(options[name], type_)):
@@ -197,7 +207,9 @@ def parse_data_file(
             raise ConfigError(
                 f"{format_.name} files give the array by its {format_.option}, "
                 f"not by its {wrong}", [wrong])
-    at = options.get(format_.option)
+    at, plane = options.get(format_.option), options.get('plane')
+    if plane is not None:
+        return file, at, plane
     return file if at is None else (file, at)
 
 
@@ -206,7 +218,7 @@ def dump_data_file(file: DataFile) -> str | dict[str, Any]:
     Return the configuration of a file of data (see DataFile), as
     parse_data_file reads it: its filename, or a dict with the filename
     and the HDU of a FITS file or the path of the array in the tree of
-    an ASDF file.
+    an ASDF file, and the image of an array of several.
 
     Parameters
     ----------
@@ -218,10 +230,13 @@ def dump_data_file(file: DataFile) -> str | dict[str, Any]:
     str or dict
         Its configuration.
     """
-    filename, key = split_data_file(file)
-    if key is None:
-        return filename
-    return {'file': filename, data_format(filename).option: key}
+    filename, key, plane = split_data_file(file)
+    config = {'file': filename}
+    if key is not None:
+        config[data_format(filename).option] = key
+    if plane is not None:
+        config['plane'] = plane
+    return filename if len(config) == 1 else config
 
 
 def dumped_file(filename: str, dump_path: bool) -> str:

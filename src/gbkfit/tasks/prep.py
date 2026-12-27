@@ -713,25 +713,23 @@ def prep_region_moments(
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
-        bins_plane: int | None = None,
         unit: Sequence[str | None] | None = None
 ) -> PreparedFiles:
     """
     Prepare binned moment maps (e.g. of MaNGA DAP or GIST) for
     region_moments: a map of the bin of each pixel (file_bins; negative
     or NaN for no bin, on the pixels of the maps as their errors and
-    masks are, see FitsArrays.read_sky_map; of the plane bins_plane of a
-    file of them, if given: e.g. 1, of the stellar continuum, of the
-    BINID of the MAPS of MaNGA's DAP), and moment maps (file_d, with
-    optional errors file_e, of the kind error_kind, and masks file_m, of
-    the kind mask_kind, see read_arrays; of the unit of each, which
-    replaces its BUNIT, if given) whose pixels hold the value of their
-    bin. Write the bins, numbered from 0 in the order of their numbers
-    in the map (prep_<bins>.fits), and for each map a vector of the
-    value of each bin (prep_<map>.fits), whose masked or empty bins are
-    NaN, and of their errors, standard deviations
-    (prep_<map>_error.fits), in the unit of the map (BUNIT), if it has
-    one.
+    masks are, see FitsArrays.read_sky_map; e.g. the plane 1, of the
+    stellar continuum, of the BINID of the MAPS of MaNGA's DAP), and
+    moment maps (file_d, with optional errors file_e, of the kind
+    error_kind, and masks file_m, of the kind mask_kind,
+    see read_arrays; of the unit of each, which replaces its BUNIT, if
+    given) whose pixels hold the value of their bin. Write the bins,
+    numbered from 0 in the order of their numbers in the map
+    (prep_<bins>.fits), and for each map a vector of the value of each
+    bin (prep_<map>.fits), whose masked or empty bins are NaN, and of
+    their errors, standard deviations (prep_<map>_error.fits), in the
+    unit of the map (BUNIT), if it has one.
 
     Parameters
     ----------
@@ -746,8 +744,6 @@ def prep_region_moments(
         'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
-    bins_plane : int, optional
-        The plane of the map of the bins, of a file of several.
     unit : str, optional
         The unit of the data, which replaces BUNIT.
 
@@ -769,11 +765,11 @@ def prep_region_moments(
             file_d[i], file_e[i], file_m[i], error_kind=error_kind,
             mask_kind=mask_kind, unit=units[i])
         for i in range(nmaps)]
-    bins_header, index, nbins = _read_bins(file_bins, bins_plane, maps[0])
+    bins_header, index, nbins = _read_bins(file_bins, maps[0])
     _log.info(f"{nbins} bins")
     for file, arrays in zip(file_d[1:], maps[1:]):
         if not np.array_equal(
-                _read_bins(file_bins, bins_plane, arrays)[1], index):
+                _read_bins(file_bins, arrays)[1], index):
             raise InputError(
                 f"{file}: the bins on its pixels are not those on the "
                 f"pixels of {file_d[0]}")
@@ -815,24 +811,23 @@ def prep_region_spectra(
         if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
-        bins_plane: int | None = None,
         unit: str | None = None
 ) -> PreparedFiles:
     """
     Prepare the spectra of the bins of a cube for region_spectra: a map
     of the bin of each pixel (file_bins; negative or NaN for no bin, on
     the pixels of the cube as its errors and mask are,
-    see FitsArrays.read_sky_map; of the plane bins_plane of a file of
-    them, if given), and a cube (file_d, with optional errors file_e and
-    mask file_m), with its spectral axis read as spectral says where its
-    header does not (e.g. in velocities of a rest, written in the
-    prepared files), and optionally cropped to channels (roi_spec, of
-    the axis in velocities, increasing). error_kind is what the file of
-    the errors holds, mask_kind what the mask marks and unit the unit of
-    the cube, which replaces its BUNIT (see FitsArrays.read). Write the
-    bins, numbered from 0 in the order of their numbers in the map
-    (prep_<bins>.fits), the sum of the valid spectra of the pixels of
-    each bin (prep_<cube>.fits: the bins along x, the channels along y),
+    see FitsArrays.read_sky_map), and a cube (file_d, with optional
+    errors file_e and mask file_m), with its spectral axis read as
+    spectral says where its header does not (e.g. in velocities of a
+    rest, written in the prepared files), and optionally cropped to
+    channels (roi_spec, of the axis in velocities, increasing).
+    error_kind is what the file of the errors holds, mask_kind what the
+    mask marks and unit the unit of the cube, which replaces its BUNIT
+    (see FitsArrays.read). Write the bins, numbered from 0 in the order
+    of their numbers in the map (prep_<bins>.fits), the sum of the valid
+    spectra of the pixels of each bin (prep_<cube>.fits: the bins along
+    x, the channels along y),
     with its errors added in quadrature (prep_<cube>_error.fits), and
     which pixels are valid in each channel (prep_<cube>_valid.fits: 1 or
     0, on the pixels of the cube), with which the model sums the same
@@ -861,8 +856,6 @@ def prep_region_spectra(
         'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
-    bins_plane : int, optional
-        The plane of the map of the bins, of a file of several.
     unit : str, optional
         The unit of the data, which replaces BUNIT.
 
@@ -877,7 +870,7 @@ def prep_region_spectra(
     cube = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
         unit=unit, spectral=spectral)
-    bins_header, index, nbins = _read_bins(file_bins, bins_plane, cube)
+    bins_header, index, nbins = _read_bins(file_bins, cube)
     _log.info(f"{nbins} bins")
     fluxes = prep.pixel_fluxes(cube.header, cube.unit, cube.beam, file_d)
     if roi_spec is not None:
@@ -1327,13 +1320,14 @@ def _output_dir(output_dir: str, if_exists: gbkfit.outputs.IfExists) -> str:
 def _output(output_dir: str, file: DataFile, role: str = '') -> str:
     """
     Return the name of a prepared file of an input file (with its HDU,
-    or the path of its array in an ASDF file, if given):
+    or the path of its array in an ASDF file, and its plane, if given):
     prep_<name>.fits, or prep_<name>_<role>.fits for a role.
     """
-    filename, key = (file, None) if isinstance(file, str) else file
+    filename, key, plane = split_data_file(file)
     name = os.path.splitext(os.path.basename(filename))[0]
-    if key is not None:
-        name += '_' + str(key).replace('/', '_')
+    for part in (key, plane):
+        if part is not None:
+            name += '_' + str(part).replace('/', '_')
     if role:
         name += f'_{role}'
     return os.path.join(output_dir, f'prep_{name}.fits')
@@ -1496,16 +1490,15 @@ def _minify_box(mask: np.ndarray) -> tuple[slice, ...]:
 
 
 def _read_bins(
-        file: DataFile, plane: int | None, data: FitsArrays
+        file: DataFile, data: FitsArrays
 ) -> tuple[fits.Header, np.ndarray, int]:
     """
-    Return the header of a map of bins (of a plane of a file of them, if
-    given), read on the pixels of the sky of data as their errors and
-    mask are (see FitsArrays.read_sky_map), the bin of each pixel
-    numbered from 0 (-1 for none; see gbkfit.prep.bin_index), and the
-    number of bins.
+    Return the header of a map of bins, read on the pixels of the sky of
+    data as their errors and mask are (see FitsArrays.read_sky_map), the
+    bin of each pixel numbered from 0 (-1 for none;
+    see gbkfit.prep.bin_index), and the number of bins.
     """
-    bins, header = data.read_sky_map(file, plane)
+    bins, header = data.read_sky_map(file)
     try:
         index, nbins = prep.bin_index(bins)
     except ValueError as e:

@@ -20,7 +20,7 @@ from .coords import coords_from_header
 from .formats.fits import open_fits
 from .headers import (
     data_unit, header_ctype, header_shape, header_unit, ignoring_wcs_fixes,
-    parse_wcs)
+    parse_wcs, plane_header, plane_names)
 from .orientation import model_axis_order, model_header
 from .spectral import (
     SpectralReading, header_spectral_axis, missing_unit, spectral_quantity,
@@ -126,6 +126,11 @@ class HDUDescription:
         states it: 'invalid' values, of flags (HDUCLAS2 = 'QUALITY', and
         HDUCLAS3 'FLAG16BIT', 'FLAG32BIT' or 'FLAG64BIT'); None if it
         does not.
+    planes : tuple of str
+        The images of an array of several (e.g. of the MAPS of MaNGA,
+        one per line), by name ('' for one without; see plane_names), of
+        which a file of data names one (see DataFile); none if it is
+        one image, or a cube.
     """
     index: int
     name: str
@@ -143,6 +148,7 @@ class HDUDescription:
     problems: tuple[ConfigProblem, ...]
     error_kind: ErrorKind | None = None
     mask_kind: MaskKind | None = None
+    planes: tuple[str, ...] = ()
 
 
 def describe_fits(
@@ -150,7 +156,8 @@ def describe_fits(
         *,
         spectral: SpectralReading = SpectralReading(),
         unit: str | None = None,
-        stated: Collection[str] = ()
+        stated: Collection[str] = (),
+        plane: int | None = None
 ) -> list[HDUDescription]:
     """
     Describe the HDUs of a FITS file that hold an array (e.g. data,
@@ -172,6 +179,10 @@ def describe_fits(
         The names of the steps and references stated instead of those
         of the headers, which they need not have (see reference_errors;
         e.g. 'step', 'rpix' or 'spectral.rval').
+    plane : int, optional
+        The image to describe of each array of several that has it
+        (see HDUDescription.planes); by default, such an array is
+        described as it is.
 
     Returns
     -------
@@ -194,7 +205,7 @@ def describe_fits(
             if hdu.is_image and hdu.header.get('NAXIS', 0) > 0]
         beams = 'BEAMS' in hdus
     return [
-        _describe(filename, *header, spectral, unit, stated, beams)
+        _describe(filename, *header, spectral, unit, stated, beams, plane)
         for header in headers]
 
 
@@ -206,14 +217,16 @@ def _describe(
         spectral: SpectralReading,
         unit: str | None,
         stated: Collection[str],
-        beams: bool
+        beams: bool,
+        plane: int | None
 ) -> HDUDescription:
     """
     Return the description of an HDU of a FITS file with an array, from
     its header (and the table of the beams of the file, if it has one:
     beams): its world coordinates as read_data reads them, of what is
     stated of its spectral axis (spectral), and its unit and beam as
-    data_unit and header_beam do.
+    data_unit and header_beam do; of an array of several images, those
+    of one of them, if given (plane).
 
     Its problems are those of every check that does not wait for another
     (see statement_errors): each check waits only for what it needs. The
@@ -240,6 +253,9 @@ def _describe(
         if found not in problems:
             problems.append(found)
 
+    planes = plane_names(header)
+    if plane is not None and plane < len(planes):
+        header = plane_header(filename, header, plane)
     shape, axes, axis_units = _axes(filename, header)
     errors = statement_errors(
         filename, header, header_shape(header), spectral=spectral, unit=unit,
@@ -270,7 +286,7 @@ def _describe(
         spectral_medium=medium, sky_step=sky_step, rms=_stated_rms(header),
         ambiguous_velocity=velocity_is_ambiguous(header),
         problems=tuple(problems), error_kind=_error_kind(header),
-        mask_kind=_mask_kind(header))
+        mask_kind=_mask_kind(header), planes=planes)
 
 
 def _axes(

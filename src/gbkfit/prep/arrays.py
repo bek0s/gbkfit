@@ -114,21 +114,16 @@ class FitsArrays(Arrays):
                 f"{spectral.rest}")
         return cls(**vars(arrays), footprint=footprints)
 
-    def read_sky_map(
-            self, file: DataFile, plane: int | None = None
-    ) -> tuple[np.ndarray, fits.Header]:
+    def read_sky_map(self, file: DataFile) -> tuple[np.ndarray, fits.Header]:
         """
         Read an image of the sky of the data (e.g. the bin of each
-        pixel; of a plane of a file of them, if given) on their pixels,
-        as their errors and mask are read (see gbkfit.io.read_sky_map),
-        and its header.
+        pixel) on their pixels, as their errors and mask are read
+        (see gbkfit.io.read_sky_map), and its header.
 
         Parameters
         ----------
         file : DataFile
             The file of the image.
-        plane : int, optional
-            The plane of a file of several.
 
         Returns
         -------
@@ -140,7 +135,7 @@ class FitsArrays(Arrays):
         ValueError
             As read_sky_map (e.g. if the arrays were cropped or padded).
         """
-        return read_sky_map(file, self, plane)
+        return read_sky_map(file, self)
 
     def masked(self, mask: npt.ArrayLike) -> FitsArrays:
         """

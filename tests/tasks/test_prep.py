@@ -529,7 +529,7 @@ def test_data_and_errors_can_be_hdus_of_one_file():
     np.testing.assert_array_equal(fits.getdata(prepared['file_d']), 1)
     np.testing.assert_allclose(fits.getdata(prepared['file_e']), np.sqrt(2))
     assert fits.getheader(prepared['file_e'])['BUNIT'] == 'Jy beam-1'
-    with pytest.raises(ValueError, match="error_kind: variance"):
+    with pytest.raises(ValueError, match="unit of 'variance'"):
         prep.prep_pixel_spectra(*files, **UNCHANGED_SPECTRA)
 
 
@@ -774,11 +774,11 @@ def test_bins_of_a_plane_of_a_file_of_planes():
     fits.writeto(
         'vel.fits', np.where(halves == 0, 100.0, 200.0), fits.Header(sky))
     prep.prep_region_moments(
-        'binid.fits', ['vel.fits'], None, None, 'float64', bins_plane=1)
+        ('binid.fits', None, 1), ['vel.fits'], None, None, 'float64')
     np.testing.assert_array_equal(fits.getdata('prep_vel.fits'), [100, 200])
     with pytest.raises(ValueError, match="plane 2 is not one"):
         prep.prep_region_moments(
-            'binid.fits', ['vel.fits'], None, None, 'float64', bins_plane=2)
+            ('binid.fits', None, 2), ['vel.fits'], None, None, 'float64')
 
 
 @pytest.mark.parametrize('cdelt1', [-1 / 3600, 1 / 3600])

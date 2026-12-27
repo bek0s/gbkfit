@@ -311,7 +311,10 @@ def test_the_schema_chooses_constructors_as_loading_does():
     (dict(file='a.ASDF', path='roman/data'), True),
     (dict(file='a.fits', path='x'), False),
     (dict(file='a.asdf', hdu=1), False),
-    (dict(file='a.asdf', path=3), False)])
+    (dict(file='a.asdf', path=3), False),
+    (dict(file='a.fits', plane=2), True),
+    (dict(file='a.asdf', path='x', plane=None), True),
+    (dict(file='a.fits', plane=-1), False)])
 def test_the_schema_of_files_of_data_is_that_of_loading(value, valid):
     from gbkfit.config import ConfigError, DataFile, parse_data_file
     schema = SchemaWriter().option(DataFile)

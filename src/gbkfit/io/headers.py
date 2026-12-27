@@ -13,7 +13,7 @@ import astropy.wcs
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import InputError
+from gbkfit.config import InputError, shape_text
 
 
 __all__ = [
@@ -297,6 +297,53 @@ def with_shape(
     header['NAXIS'] = len(shape)
     for n, size in enumerate(shape[::-1], start=1):
         header[f'NAXIS{n}'] = size
+    return header
+
+
+def plane_names(header: astropy.io.fits.Header) -> tuple[str, ...]:
+    """
+    Return the names of the images of an array of several, of a header:
+    of an array of three axes whose last (FITS order) has no type
+    (CTYPE3), unlike the spectral axis of a cube. The name of each is
+    that of its keyword Cn, as MaNGA writes them (e.g. C24 = 'Ha-6564';
+    with as many digits for all), or '' without it.
+    """
+    shape = header_shape(header)
+    if len(shape) != 3 or header_ctype(header, 3) or \
+            not (header_ctype(header, 1) and header_ctype(header, 2)):
+        return ()
+    digits = len(str(shape[0]))
+    return tuple(
+        str(header.get(f'C{n:0{digits}}', '')).strip()
+        for n in range(1, shape[0] + 1))
+
+
+def plane_header(
+        source: str, header: astropy.io.fits.Header, plane: int
+) -> astropy.io.fits.Header:
+    """
+    Return the header of an image of an array of several, of a header
+    (see DataFile): without its last axis (FITS order), along which they
+    are.
+
+    Raises
+    ------
+    ValueError
+        If the array has no such image (source: its file, for the
+        message).
+    """
+    shape = header_shape(header)
+    if len(shape) != 3:
+        raise InputError(
+            f"{source}: an array {shape_text(shape)} has no planes",
+            ['plane'])
+    if plane >= shape[0]:
+        raise InputError(
+            f"{source}: plane {plane} is not one of its {shape[0]}, from 0",
+            ['plane'])
+    header = with_shape(header, shape[1:])
+    if has_wcs(header):
+        header = with_wcs(header, parse_wcs(source, header).sub(2))
     return header
 
 

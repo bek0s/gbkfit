@@ -159,6 +159,32 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
     assert hdu.problems == () and hdu.coords.spectral.medium == 'air'
 
 
+def test_an_array_of_several_images_is_read_by_one_of_them(tmp_path):
+    # As the MAPS of MaNGA: a map per line, along an axis of no type,
+    # with the names of the lines. One is chosen: they are no channels
+    header = fits.Header(REFERENCES | dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CUNIT1='deg',
+        CTYPE2='DEC--TAN', CDELT2=1 / 3600, CUNIT2='deg',
+        CRVAL3=1.0, CDELT3=1.0, CRPIX3=1, BUNIT='km/s',
+        C1='OIII-5008', C2='Ha-6564'))
+    values = np.stack([np.full((3, 4), n, float) for n in range(2)])
+    fits.writeto(tmp_path / 'maps.fits', values, header)
+    filename = str(tmp_path / 'maps.fits')
+    (hdu,) = describe_fits(filename)
+    assert hdu.planes == ('OIII-5008', 'Ha-6564')
+    assert [p.path for p in hdu.problems] == [['data', 'plane']]
+    with pytest.raises(ValueError, match='2 planes, not channels'):
+        read_data(filename)
+    (hdu,) = describe_fits(filename, plane=1)
+    assert hdu.problems == () and hdu.shape == (4, 3)
+    assert hdu.planes == ('OIII-5008', 'Ha-6564')
+    data, coords = read_data((filename, None, 1))
+    np.testing.assert_array_equal(data, 1)
+    assert coords.step == pytest.approx((1, 1))
+    with pytest.raises(ValueError, match='plane 2 is not one'):
+        read_data((filename, None, 2))
+
+
 def test_a_spectral_axis_of_no_type_is_read_as_given(tmp_path):
     # The third axis of a cube of RA and Dec, without CTYPE3 (nor
     # CUNIT3): refused, as nothing says what its values are (not taken

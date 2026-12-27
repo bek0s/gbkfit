@@ -588,6 +588,8 @@ def test_the_items_of_mappings_are_checked_at_their_keys():
     (dict(file=3), ['file'], "must be of type str"),
     (dict(file='a.fits', hdu=1.5), ['hdu'], "must be of type int"),
     (dict(file='a.asdf', path=3), ['path'], "must be of type str"),
+    (dict(file='a.fits', plane=1.5), ['plane'], "must be of type int"),
+    (dict(file='a.fits', plane=-1), ['plane'], "must be at least 0"),
     (dict(file='a.fits', path='x'), ['path'], "the array by its hdu"),
     (dict(file='a.asdf', hdu=1), ['hdu'], "the array by its path")])
 def test_files_of_data_given_as_dicts_are_checked(value, path, message):
@@ -596,6 +598,18 @@ def test_files_of_data_given_as_dicts_are_checked(value, path, message):
     with pytest.raises(ConfigError, match=message) as error:
         parse_data_file(value)
     assert error_location(error.value)[0] == path
+
+
+@pytest.mark.parametrize('config, file', [
+    ('/a.fits', '/a.fits'),
+    (dict(file='/a.fits', hdu='SCI'), ('/a.fits', 'SCI')),
+    (dict(file='/a.fits', plane=2), ('/a.fits', None, 2)),
+    (dict(file='/a.fits', hdu='VEL', plane=0), ('/a.fits', 'VEL', 0)),
+    (dict(file='/a.asdf', path='a/b', plane=1), ('/a.asdf', 'a/b', 1))])
+def test_a_file_of_data_is_dumped_as_it_is_parsed(config, file):
+    from gbkfit.config import dump_data_file, parse_data_file
+    assert parse_data_file(config) == file
+    assert dump_data_file(file) == config
 
 
 def test_a_null_hdu_or_path_is_not_given():

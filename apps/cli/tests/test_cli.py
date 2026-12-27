@@ -105,6 +105,20 @@ def test_prep_reads_the_hdu_in_brackets(tmp_path):
     assert np.all(error == 2)
 
 
+def test_prep_reads_the_plane_in_brackets(tmp_path):
+    # E.g. one of the lines of the MAPS of MaNGA
+    write_image(tmp_path / 'image.fits')
+    planes = np.stack([np.full((20, 24), n, np.float32) for n in range(3)])
+    fits.append(tmp_path / 'image.fits', planes, fits.Header(
+        dict(EXTNAME='VEL')))
+    result = run_cli(
+        tmp_path, 'prep', 'pixel_brightness', '--data-d', 'image.fits[VEL,2]',
+        '--output-dir', 'prepared')
+    assert result.returncode == 0, result.stderr
+    data = fits.getdata(tmp_path / 'prepared/prep_image_VEL_2.fits')
+    assert np.all(data == 2)
+
+
 def test_prep_takes_the_moments_of_a_table_of_kinematics(tmp_path):
     # A series without h3 and h4 is a Gaussian: its V and sigma
     from astropy.table import Table

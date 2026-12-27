@@ -30,7 +30,7 @@ from gbkfit.grid import (
     make_rest, rest_frequency, spectral_unit, vacuum_wavelength)
 from .headers import (
     CELESTIAL_PREFIXES, REST_KEYWORDS, TYPES_OF_A_REST, has_wcs,
-    header_ctype, header_naxis, ignoring_wcs_fixes, kept_axis)
+    header_ctype, header_naxis, ignoring_wcs_fixes, kept_axis, plane_names)
 
 
 __all__ = [
@@ -871,7 +871,8 @@ def _with_spectral_kind(
     ValueError
         If the kind given is not one of SpectralKind, or the header has
         an axis whose type does not say what its values are and no kind
-        is given.
+        is given (of an array of several images by name, which are not
+        channels: that one of them is to be chosen, see plane_names).
     """
     if spectral_kind is not None and spectral_kind not in SpectralKind:
         raise InputError(
@@ -883,6 +884,11 @@ def _with_spectral_kind(
         return header
     axis, ctype = found
     if spectral_kind is None:
+        planes = plane_names(header)
+        if any(planes):
+            raise InputError(
+                f"{source}: {len(planes)} planes, not channels · choose one",
+                ['data', 'plane'])
         n = axis + 1
         said = (
             f"CTYPE{n} missing" if ctype is None

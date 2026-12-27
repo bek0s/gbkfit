@@ -62,7 +62,9 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
         FITS, or holds no table; or if the unit of a column is not a
         unit.
     """
-    filename, hdu = split_data_file(file)
+    filename, hdu, plane = split_data_file(file)
+    if plane is not None:
+        raise InputError(f"{filename}: a table has no planes", ['plane'])
     # Whether the file is FITS, as astropy tells from its first bytes
     fits = False
     if format_ in (None, 'fits'):

@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple, get_args
 
+from gbkfit.config import DataFile
 from gbkfit.grid import Medium, SpectralKind
 from gbkfit.io import AIPS_CONVENTIONS
 from gbkfit.outputs import IfExists
@@ -45,18 +46,21 @@ def _check_moment_counts(
                 f"{len(args.orders)}, but got {len(values)}")
 
 
-def _data_file(text: str) -> str | tuple[str, int | str]:
+def _data_file(text: str) -> DataFile:
     """
     Parse a file of data: a filename, or a filename and, in brackets,
     the HDU of a FITS file (its index or its name) or the path of the
     array in an ASDF file, as astropy writes them
-    (e.g. 'muse.fits[STAT]', 'cube.fits[1]').
+    (e.g. 'muse.fits[STAT]', 'cube.fits[1]'), and the plane of an array
+    of several images (e.g. 'maps.fits[EMLINE_GVEL,23]').
     """
-    match = re.fullmatch(r'(.+)\[([^\[\]]+)\]', text)
+    match = re.fullmatch(r'(.+)\[([^\[\],]+)(?:,(\d+))?\]', text)
     if match is None:
         return text
-    filename, key = match.groups()
-    return filename, int(key) if key.isdigit() else key
+    filename, key, plane = match.groups()
+    where = int(key) if key.isdigit() else key
+    return (filename, where) if plane is None \
+        else (filename, where, int(plane))
 
 
 def _validate_range_1d(
@@ -272,7 +276,8 @@ def _add_prep(
     """Add the parser of the task prep: prepare data for fitting."""
     _DATA_D_HELP = (
         "input data (measurements); the HDU of a FITS file in brackets, "
-        "e.g. cube.fits[DATA]")
+        "e.g. cube.fits[DATA], and the plane of one of several images, "
+        "e.g. maps.fits[EMLINE_GVEL,23]")
     _DATA_E_HELP = (
         "input data (uncertainties); the HDU in brackets, e.g. "
         "cube.fits[STAT]")
@@ -519,11 +524,8 @@ def _add_prep(
              "the value of their bin, to one value per bin")
     parser_prep_region_moments.add_argument(
         '--bins', type=_data_file, required=True, metavar='BINS',
-        help="the map of the bin of each pixel (negative for none)")
-    parser_prep_region_moments.add_argument(
-        '--bins-plane', type=int, metavar='PLANE',
-        help="the plane of the map of bins, if the file has several along "
-             "its last axis (e.g. 1 of the BINID of MaNGA's DAP)")
+        help="the map of the bin of each pixel (negative for none; e.g. "
+             "maps.fits[BINID,1], of MaNGA's DAP)")
     parser_prep_region_spectra = parsers_prep.add_parser(
         'region_spectra', parents=[
             parser_prep_input_1, parser_prep_spectral, parser_prep_roi_spec_1d,
@@ -534,10 +536,6 @@ def _add_prep(
         '--bins', type=_data_file, required=True, metavar='BINS',
         help="the map of the bin of each pixel of the cube (negative for "
              "none)")
-    parser_prep_region_spectra.add_argument(
-        '--bins-plane', type=int, metavar='PLANE',
-        help="the plane of the map of bins, if the file has several along "
-             "its last axis")
     parser_prep_pixel_spectra = parsers_prep.add_parser(
         'pixel_spectra', parents=[
             parser_prep_input_1, parser_prep_footprint, parser_prep_spectral,
@@ -758,10 +756,10 @@ def _run_prep(args: argparse.Namespace) -> None:
             options['sclip_iters'] = args.sclip_iters
     elif task in ('region_moments', 'region_spectra'):
         options = dict(
-            file_bins=args.bins, bins_plane=args.bins_plane,
-            file_d=args.data_d, file_e=args.data_e, file_m=args.data_m,
-            dtype=args.dtype, error_kind=args.error_kind,
-            mask_kind=args.mask_kind, unit=args.unit)
+            file_bins=args.bins, file_d=args.data_d, file_e=args.data_e,
+            file_m=args.data_m, dtype=args.dtype,
+            error_kind=args.error_kind, mask_kind=args.mask_kind,
+            unit=args.unit)
     elif task == 'gauss_hermite_moments':
         options = dict(
             file=args.table, columns=args.columns, errors=args.errors,

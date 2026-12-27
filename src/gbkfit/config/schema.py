@@ -71,6 +71,8 @@ _BOUND_KEYWORDS = {
 _DATA_OPTIONS = dict(
     hdu={'type': ['integer', 'string', 'null'], 'title': 'HDU'},
     path={'type': ['string', 'null'], 'title': 'Path in it'})
+_DATA_PLANE = {
+    'type': ['integer', 'null'], 'minimum': 0, 'title': 'Plane'}
 
 # The types of units, which configurations give as strings (e.g. 'km/s')
 _UNITS = (astropy.units.UnitBase, astropy.units.FunctionUnitBase)
@@ -508,7 +510,8 @@ def _data_file() -> dict[str, Any]:
     Return the schema of a file of data (see DataFile and
     parse_data_file): a filename, or a dict of a file and its array, by
     the option of its format (see DATA_FORMATS): the HDU of a FITS
-    file, or the path of the array in the tree of an ASDF file.
+    file, or the path of the array in the tree of an ASDF file; and the
+    image of an array of several (plane).
     """
     file = {'type': 'string', 'format': 'path', 'title': 'File'}
     first, *others = DATA_FORMATS
@@ -519,8 +522,9 @@ def _data_file() -> dict[str, Any]:
         (format_, file | {'pattern': _endings_pattern(format_.endings)})
         for format_ in others]
     return {'anyOf': [{'type': 'string', 'format': 'path'}] + [
-        _object({'file': named, format_.option: _DATA_OPTIONS[format_.option]},
-                ['file'])
+        _object({
+            'file': named, format_.option: _DATA_OPTIONS[format_.option],
+            'plane': _DATA_PLANE}, ['file'])
         for format_, named in files]}
 
 

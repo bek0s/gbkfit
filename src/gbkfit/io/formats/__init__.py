@@ -20,6 +20,7 @@ import astropy.table
 import numpy as np
 
 from gbkfit.config import DataFile, data_format, split_data_file
+from ..headers import plane_header
 from . import fits
 from .fits import open_fits, write_image
 
@@ -43,7 +44,8 @@ def read_image(file: DataFile) -> tuple[np.ndarray, astropy.io.fits.Header]:
     """
     Read the array of a file as the file stores it, and the FITS header
     of what the file states of it (see DataFile: by default, of a FITS
-    file, its first HDU with an image).
+    file, its first HDU with an image; of an array of several images,
+    the one that the file names, if it does).
 
     Parameters
     ----------
@@ -63,10 +65,14 @@ def read_image(file: DataFile) -> tuple[np.ndarray, astropy.io.fits.Header]:
         If the file cannot be read (e.g. it is missing).
     ValueError
         If the file has no such array (e.g. no such HDU, or one that is
-        not an image).
+        not an image), or the array no such image.
     """
-    filename, key = split_data_file(file)
-    return _format(filename).read_image(filename, key)
+    filename, key, plane = split_data_file(file)
+    values, header = _format(filename).read_image(filename, key)
+    if plane is None:
+        return values, header
+    header = plane_header(filename, header, plane)
+    return values[plane], header
 
 
 def read_header(file: DataFile) -> astropy.io.fits.Header:
@@ -91,8 +97,9 @@ def read_header(file: DataFile) -> astropy.io.fits.Header:
     ValueError
         If the file has no such array (see read_image).
     """
-    filename, key = split_data_file(file)
-    return _format(filename).read_header(filename, key)
+    filename, key, plane = split_data_file(file)
+    header = _format(filename).read_header(filename, key)
+    return header if plane is None else plane_header(filename, header, plane)
 
 
 def read_channel_beams(

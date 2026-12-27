@@ -226,11 +226,15 @@ QuantityOrText: TypeAlias = Annotated[
 # A file of data, an array or a table: its filename (of a FITS file, its
 # first HDU with data), or its filename and where the data are in it:
 # the HDU of a FITS file (e.g. 'SCI'), or the path of an array in the
-# tree of an ASDF file (e.g. 'roman/data'). In a configuration, a
-# filename, or a dict with the filename (file) and the HDU (hdu) or the
-# path (path)
+# tree of an ASDF file (e.g. 'roman/data'); and, of an array of several
+# images (e.g. those of the MAPS of MaNGA, one per line), which of them,
+# counted from 0 along the last axis of a FITS file (None for where the
+# data are: the first HDU with data). In a configuration, a filename, or
+# a dict with the filename (file), the HDU (hdu) or the path (path), and
+# the image (plane)
 DataFile: TypeAlias = Annotated[
-    str | tuple[str, int | str], _ConfigForm('data_file')]
+    str | tuple[str, int | str] | tuple[str, int | str | None, int],
+    _ConfigForm('data_file')]
 
 
 # The seed of random numbers: of NumPy, whose legacy generator (which

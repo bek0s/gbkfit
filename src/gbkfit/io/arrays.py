@@ -167,14 +167,10 @@ class OpenedArray:
         file).
     orientation : Orientation
         How the array of the file is put in that orientation.
-    plane : int or None
-        The plane read of a file of images of the sky, if any
-        (see read_sky_map).
     """
     file: DataFile
     header: astropy.io.fits.Header
     orientation: Orientation
-    plane: int | None
     stamp: _Stamp = dataclasses.field(repr=False)
 
     def shape(self) -> tuple[int, ...]:
@@ -203,8 +199,6 @@ class OpenedArray:
         """
         self.stamp.check()
         values, _ = read_image(self.file)
-        if self.plane is not None:
-            values = values[self.plane]
         values = self.orientation.apply(values)
         return _floats(values) if floats else values
 
@@ -893,7 +887,7 @@ def check_footprint(
 
 
 def read_sky_map(
-        file: DataFile, data: Arrays, plane: int | None = None
+        file: DataFile, data: Arrays
 ) -> tuple[np.ndarray, astropy.io.fits.Header]:
     """
     Read an image of the sky of data read from a file (e.g. the bin of
@@ -910,9 +904,6 @@ def read_sky_map(
     data : Arrays
         The data, as read_arrays reads them (on the pixels of their
         file).
-    plane : int, optional
-        The plane to read of a file of images of the sky, along its last
-        axis (FITS order; e.g. the BINID of the MAPS of MaNGA's DAP).
 
     Returns
     -------
@@ -927,14 +918,14 @@ def read_sky_map(
         If a file cannot be read (e.g. it is missing).
     ValueError
         If the data are not on the pixels of their file (e.g. cropped),
-        have no sky of two axes, the image is not on the pixels of their
-        sky, or the file has no such plane.
+        have no sky of two axes, or the image is not on the pixels of
+        their sky.
     """
     if data.orientation is None:
         raise InputError(
             "an image of the sky is read on the pixels of the file of the "
             "data, before they are cropped or padded")
-    return _read_sky_image(file, data.header, data.orientation, plane)
+    return _read_sky_image(file, data.header, data.orientation)
 
 
 def _data_model(
@@ -1065,8 +1056,7 @@ def _mismatch(
 def _read_sky_image(
         file: DataFile,
         data_header: astropy.io.fits.Header,
-        data_orientation: Orientation,
-        plane: int | None = None
+        data_orientation: Orientation
 ) -> tuple[np.ndarray, astropy.io.fits.Header]:
     """
     Return an image of the sky of data (see read_sky_map) on the pixels
@@ -1077,7 +1067,7 @@ def _read_sky_image(
         split_data_file(file)[0], data_header, data_orientation)
     opened = _open_companion(
         file, header, orientation, name='image', path=(),
-        spectral=SpectralReading(), spectral_axis=None, plane=plane)
+        spectral=SpectralReading(), spectral_axis=None)
     return opened.read(), opened.header
 
 
@@ -1125,7 +1115,7 @@ def _open(
     filename = split_data_file(file)[0]
     with config_path(*path):
         stamp = _Stamp.of(filename)
-    header = read_header(file)
+        header = read_header(file)
     shape = header_shape(header)
     errors = coordinate_errors(
         filename, header, shape, spectral=spectral, stated=stated)
@@ -1137,7 +1127,7 @@ def _open(
         spectral_axis=spectral_axis)
     warn_of_missing_unit(
         filename, header, shape, spectral.kind, spectral.unit)
-    return OpenedArray(file, model, orientation, None, stamp), header
+    return OpenedArray(file, model, orientation, stamp), header
 
 
 def _open_companion(
@@ -1149,30 +1139,26 @@ def _open_companion(
         path: Sequence[str | int],
         spectral: SpectralReading,
         spectral_axis: int | None,
-        plane: int | None = None,
         opened: type[OpenedArray] = OpenedArray
 ) -> OpenedArray:
     """
-    Return the array of a file (of a plane of it, if given;
-    see read_sky_map) opened on the pixels of data (their errors or
-    mask, see read_arrays; their footprint, see read_footprint; or an
-    image of their sky, see read_sky_map) in the orientation of the
-    model, from the headers alone (see _companion_orientation; name:
-    what it is to the data, in the message of an error; path: of the
-    option of its file, of its errors, see config_path; opened: what it
-    is opened as).
+    Return the array of a file opened on the pixels of data (their
+    errors or mask, see read_arrays; their footprint, see
+    read_footprint; or an image of their sky, see read_sky_map) in the
+    orientation of the model, from the headers alone
+    (see _companion_orientation; name: what it is to the data, in the
+    message of an error; path: of the option of its file, of its errors,
+    see config_path; opened: what it is opened as).
     """
     filename = split_data_file(file)[0]
     with config_path(*path):
         stamp = _Stamp.of(filename)
         header = read_header(file)
-        if plane is not None:
-            header = _plane(filename, header, plane)
         header, orientation = _companion_orientation(
             filename, header, header_shape(header), data_header,
             data_orientation, name=name, spectral=spectral,
             spectral_axis=spectral_axis)
-    return opened(file, header, orientation, plane, stamp)
+    return opened(file, header, orientation, stamp)
 
 
 def _companion_orientation(
@@ -1210,26 +1196,6 @@ def _companion_orientation(
         _check_same_pixels(model, data_header, name=name)
         return model, orientation
     return header, data_orientation
-
-
-def _plane(
-        source: str, header: astropy.io.fits.Header, plane: int
-) -> astropy.io.fits.Header:
-    """
-    Return the header of a plane of an array of three axes of a header,
-    along its last (FITS order), without that axis; raise InputError if
-    it has no such plane.
-    """
-    shape = header_shape(header)
-    if len(shape) != 3 or not 0 <= plane < shape[0]:
-        raise InputError(
-            f"{source}: plane {plane} is not one of its array of shape "
-            f"{shape_text(shape)} (of planes along its first axis, numpy "
-            f"order)")
-    header = with_shape(header, shape[1:])
-    if has_wcs(header):
-        header = with_wcs(header, parse_wcs(source, header).sub(2))
-    return header
 
 
 def _check_same_pixels(
