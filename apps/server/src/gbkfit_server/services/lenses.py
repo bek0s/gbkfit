@@ -194,12 +194,14 @@ class Lenses:
             ax, ay = deflection(x, y)
             return x - ax, y - ay
 
-        curves = critical_curves(axis_x, axis_y, mapping, (x - ax, y - ay))
+        curves = critical_curves(
+            axis_x, axis_y, mapping, (x - ax, y - ay), centres)
         return LensView(
             float(half), (float(centre[0]), float(centre[1])), source, size,
             _rounded(ax), _rounded(ay),
             [_points(*curve.T) for curve in curves.critical],
-            [_points(*curve.T) for curve in curves.caustics],
+            [_points(*curve.T)
+             for curve in (*curves.caustics, *curves.cuts)],
             [piece.name() for piece in shown
              if not isinstance(piece, Deflects)])
 

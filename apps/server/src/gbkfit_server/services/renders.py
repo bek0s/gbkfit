@@ -745,10 +745,10 @@ class Renders:
         if any, and where the galaxy is for it (see Placement); without
         the offsets of the observation, if any, which place it among the
         others of a fit; the galaxy moved on the sky by the given shift,
-        if any (x, y; arcsec; see _shifted); with noise, also as it would
-        be measured once, with the noise of the observation, if it has
-        one (its arrays of the kind 'mock'; the same draw each time);
-        telling progress the stage it reaches, if given.
+        if any (x, y; arcsec; see _shifted); with noise, also as it
+        would be measured once, with the noise of the observation, if it
+        has one (its arrays of the kind 'mock'; the same draw each
+        time); telling progress the stage it reaches, if given.
 
         Raises
         ------
