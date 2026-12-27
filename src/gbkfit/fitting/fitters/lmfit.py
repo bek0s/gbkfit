@@ -3,6 +3,7 @@ The lmfit least-squares fitter.
 """
 
 import typing
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
@@ -12,9 +13,11 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
-    LeastSquaresFunctions, inside_bounds, relative_steps)
+    LeastSquaresFunctions, inside_bounds, least_squares_work,
+    relative_steps)
 from gbkfit.fitting.fitparams import FitParam, FitParamLeastSquares
 from gbkfit.fitting.problem import FitProblem
+from gbkfit.fitting.progress import FitWork
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps)
 
@@ -111,6 +114,9 @@ class FitterLMFitLeastSquares(Fitter):
 
     def libraries(self) -> tuple[str, ...]:
         return ('lmfit',)
+
+    def work(self, fit_params: Mapping[str, FitParam]) -> FitWork:
+        return least_squares_work(len(fit_params), 'forward')
 
     def dump(self) -> dict[str, Any]:
         return dict(

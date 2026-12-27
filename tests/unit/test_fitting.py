@@ -1153,6 +1153,36 @@ def test_fitters_of_a_fixed_length_say_how_far_they_are():
     assert (30, 30, 'steps') in [(r.done, r.total, r.unit) for r in reports]
 
 
+@pytest.mark.parametrize('config, work', [
+    # The model at new values, and one or two for each derivative
+    (dict(type='scipy.least_squares'), (7, 'step', None)),
+    (dict(type='scipy.least_squares', jac='3-point'), (13, 'step', None)),
+    (dict(type='lmfit.least_squares'), (7, 'step', None)),
+    (dict(type='emcee', nsteps=100), (32, 'step', 100)),
+    (dict(type='dnest4', save_interval=50, max_saves=20), (50, 'save', 20)),
+    (dict(type='dynesty.static'), None)])
+def test_fitters_say_how_many_models_they_evaluate(config, work):
+    from gbkfit.fitting import fitter_parser
+    fitter = fitter_parser.load(config)
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(objective.pdescs(), {
+        name: dict(value=start, min=low, max=high)
+        for name, (start, low, high) in START.items()})
+    assert fitter.work(fitter.load_fit_params(params)) == work
+
+
+def test_a_least_squares_fit_reports_the_models_of_its_steps():
+    from gbkfit.fitting import fitter_parser
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(objective.pdescs(), TRUE | dict(
+        posa=dict(value=41, min=30, max=50), incl=dict(value=54, min=40,
+                                                       max=60)))
+    reports = []
+    fitter_parser.load(dict(type='scipy.least_squares')).fit(
+        objective, params, [reports.append])
+    assert {r.step_models for r in reports} == {3}
+
+
 def test_a_grid_takes_the_priors_on_several_parameters():
     # A tight prior on posa at 36 moves the best point of the grid there
     from gbkfit.fitting.fitters.grid import FitterGrid

@@ -14,6 +14,7 @@ import numpy as np
 from gbkfit.config import config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, NoSolutionError
 from gbkfit.fitting.fitparams import FitParamLeastSquares, FitParamWalkers
+from gbkfit.fitting.progress import FitWork
 from gbkfit.fitting.result import Evidence
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps, jacobian)
@@ -241,6 +242,17 @@ def relative_step(
     differences, and its cube root for central ones.
     """
     return precision ** (1 / 3 if scheme == 'central' else 1 / 2)
+
+
+def least_squares_work(
+        nfree: int, scheme: Literal['forward', 'central']
+) -> FitWork:
+    """
+    Return the work of a least-squares fit of free elements: the models
+    of a step, at its new values and of the finite differences of its
+    Jacobian there (see gbkfit.fitting.uncertainty.jacobian).
+    """
+    return FitWork(1 + nfree * (2 if scheme == 'central' else 1), 'step')
 
 
 def relative_steps(

@@ -15,7 +15,8 @@ import numpy.typing as npt
 
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import EvaluationLog, SubFitLog, fingerprint
-from gbkfit.fitting.progress import FitProgress, ProgressObserver
+from gbkfit.fitting.progress import (
+    FitProgress, FitWork, ProgressObserver)
 from gbkfit.objective import Merits, Objective
 from gbkfit.params import (
     EvaluationError, ModelEvaluationError, ParamEvaluationError, ParamSpace,
@@ -155,7 +156,8 @@ class FitProblem:
             control: StopControl | None = None,
             log: EvaluationLog | None = None,
             pool: WorkerPool | None = None,
-            merit: Merit = 'chi2'
+            merit: Merit = 'chi2',
+            work: FitWork | None = None
     ):
         if missing := set(objective.pdescs()) - set(params.pdescs()):
             raise ValueError(
@@ -210,6 +212,9 @@ class FitProblem:
         # How far the fitter is, of one of a fixed length: done, total
         # and unit; see set_done
         self._done: tuple[int, int, str] | None = None
+        # The models of each of its steps; see FitProgress.step_models
+        self._step_models = (
+            work.models if work is not None and work.unit == 'step' else None)
         self._start = time.perf_counter()
         self._last_chi2 = math.inf
         self._last_report = self._start
@@ -925,7 +930,8 @@ class FitProblem:
         done, total, unit = self._done or (None, None, None)
         progress = FitProgress(
             self._stage, self._nevals, now - self._start, self._last_chi2,
-            self._best_chi2, best, final, self._recorded, done, total, unit)
+            self._best_chi2, best, final, self._recorded, done, total, unit,
+            self._step_models)
         failed = []
         for observer in self._observers:
             try:

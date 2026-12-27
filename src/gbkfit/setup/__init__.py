@@ -14,11 +14,12 @@ directory its relative paths are relative to), 'lenses', 'seen',
 (a bootstrap of a fit; see Setup.bootstrap). See schema for each.
 """
 
-from . import _config, _describe, _outputs, _setup
+from . import _config, _describe, _outputs, _setup, _timing
 from ._config import *
 from ._describe import *
 from ._outputs import *
 from ._setup import *
+from ._timing import *
 
 
 __all__ = []
@@ -26,3 +27,4 @@ __all__ += _config.__all__
 __all__ += _describe.__all__
 __all__ += _outputs.__all__
 __all__ += _setup.__all__
+__all__ += _timing.__all__

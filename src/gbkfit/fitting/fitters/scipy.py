@@ -3,6 +3,7 @@ The scipy least-squares fitter.
 """
 
 import typing
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
@@ -13,9 +14,11 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
-    LeastSquaresFunctions, inside_bounds, relative_steps)
+    LeastSquaresFunctions, inside_bounds, least_squares_work,
+    relative_steps)
 from gbkfit.fitting.fitparams import FitParam, FitParamLeastSquares
 from gbkfit.fitting.problem import FitProblem
+from gbkfit.fitting.progress import FitWork
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps)
 
@@ -130,6 +133,13 @@ class FitterScipyLeastSquares(Fitter):
     def libraries(self) -> tuple[str, ...]:
         return ()
 
+    def work(self, fit_params: Mapping[str, FitParam]) -> FitWork:
+        return least_squares_work(len(fit_params), self._scheme())
+
+    def _scheme(self) -> Literal['forward', 'central']:
+        """Return the finite differences of its Jacobian."""
+        return 'central' if self._jac == '3-point' else 'forward'
+
     def dump(self) -> dict[str, Any]:
         return dict(
             type=self.type(), method=self._method, jac=self._jac,
@@ -182,8 +192,7 @@ class FitterScipyLeastSquares(Fitter):
         params = typing.cast(list[FitParamLeastSquares], fit_params)
         x0 = np.array([p.value() for p in params])
         lower, upper, scales = Bounds.of(params)
-        scheme: Literal['forward', 'central'] = (
-            'central' if self._jac == '3-point' else 'forward')
+        scheme = self._scheme()
         steps = relative_steps(params, problem.precision(), scheme)
         options: dict[str, Any] = dict(
             method=self._method, x_scale=self._x_scale, loss=self._loss,

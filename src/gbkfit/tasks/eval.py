@@ -11,15 +11,13 @@ import os
 import shutil
 from typing import Any, Literal
 
-import numpy as np
-
 from gbkfit.config import ConfigError, config_path
 from gbkfit.dataset import dataset_parser
 import gbkfit.outputs
 import gbkfit.setup
 from gbkfit.objective import Objective
 from gbkfit.observation import observation_parser
-from gbkfit.params import ParamValues, ValidRange
+from gbkfit.params import ParamValues
 from gbkfit.setup import ConfigFile, SetupEvaluation
 from gbkfit.utils import numutils
 from . import _runs
@@ -203,24 +201,11 @@ def _profile(
     (timings.json, kind 'timings'; see Timers.stats) and log them.
 
     Each evaluation is at new values of the free parameters, as those of
-    a fit: one at the values of the last would give the models it keeps
-    (see GroupPlan.model_d), and time nothing. The free parameters
-    alternate between their 'value' (that of the outputs) and the next
-    floating-point number (toward the inside of its valid range), so
-    that every stage that reads one is evaluated again, to the same
-    models; those that read none are not, as in a fit.
+    a fit (see gbkfit.setup.nearby_points).
     """
     _log.info("running performance test...")
-    params = setup.params()
     group_plan = setup.group_plan()
-    start = {
-        name: info['value']
-        for name, info in params.free_properties().items()}
-    ranges = params.free_valid_ranges()
-    moved = {
-        name: _next_value(value, ranges.get(name))
-        for name, value in start.items()}
-    points = [params.evaluate(moved), params.evaluate(start)]
+    points = gbkfit.setup.nearby_points(setup.params())
     # Time the profiled evaluations only (the first evaluation, of the
     # outputs, also warmed up the drivers)
     group_plan.timers().clear()
@@ -235,18 +220,6 @@ def _profile(
         for name, stats in group_plan.timers().stats().items()})
     _log.info(_timings_table(time_stats))
     run.write('timings.json', 'timings', time_stats)
-
-
-def _next_value(value: float, valid: ValidRange | None) -> float:
-    """
-    Return the next floating-point number after a value, upward unless
-    that is outside its valid range (if any; e.g. an inclination of 90
-    degrees), then downward.
-    """
-    up = float(np.nextafter(value, np.inf))
-    if valid is None or valid.contains(up):
-        return up
-    return float(np.nextafter(value, -np.inf))
 
 
 def _timings_table(time_stats: dict[str, dict[str, Any]]) -> str:

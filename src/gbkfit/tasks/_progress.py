@@ -91,7 +91,7 @@ class JsonLinesProgress:
             chi2=_finite(progress.chi2),
             best_chi2=_finite(progress.best_chi2), best=progress.best,
             final=progress.final, done=progress.done, total=progress.total,
-            unit=progress.unit)
+            unit=progress.unit, step_models=progress.step_models)
         with open(self._filename, 'a', encoding='utf-8') as f:
             f.write(json.dumps(record) + '\n')
 
