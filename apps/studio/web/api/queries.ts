@@ -95,10 +95,12 @@ export function useReadBlocks(project: string) {
   };
 }
 
-// A folder of the workspace: its folders and files
+// A folder of the workspace: its folders and files, asked for again each
+// time it is opened (files come to it from outside the page)
 export function useFolder(path: string) {
   return useQuery({
     queryKey: keys.folder(path),
+    staleTime: 0,
     queryFn: () => data(api.GET('/api/v1/folders/{path}', { params: { path: { path } } })),
   });
 }
