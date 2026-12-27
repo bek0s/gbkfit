@@ -1,7 +1,7 @@
 // The round trip that editing a dataset rests on: the options of prep of
 // a draft, recorded by the server, give back the draft (its files and its
 // edits); and the problems of a draft.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import type { ArrayInfo } from '../../api/client';
 import {
   arraysOf,
@@ -25,6 +25,7 @@ import {
   presentSlots,
   prepRequest,
   problemsOf,
+  sameAxes,
   savedAgain,
   withPlane,
   type Draft,
@@ -273,6 +274,15 @@ describe('a dataset saved again', () => {
     const options = { type: 'pixel_moments', moment0: { data: 'b.fits' } };
     expect(savedAgain(KIND.moments, saved, options, false)).toEqual({ type: 'pixel_moments', moment0: { data: 'b.fits', beam: { bmaj: 3 } }, rota: 10 });
   });
+});
+
+test('two arrays have the same axes if their pixels and headers say so', () => {
+  const cube = { ...array(0, 'PRIMARY', [40, 30, 20]), spectral_values: [4.7e-7, 9.3e-7] };
+  expect(sameAxes(cube, { ...cube, name: 'LINE', unit: 'erg' })).toBe(true);
+  expect(sameAxes(cube, { ...cube, shape: [40, 30, 21] })).toBe(false);
+  expect(sameAxes(cube, { ...cube, axis_units: ['deg', 'deg', 'm'] })).toBe(false);
+  expect(sameAxes(cube, { ...cube, spectral_values: [4.8e-7, 9.3e-7] })).toBe(false);
+  expect(sameAxes(cube, { ...cube, spectral_values: null })).toBe(false);
 });
 
 describe('what the values of a spectral axis span', () => {

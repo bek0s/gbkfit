@@ -2,8 +2,9 @@
 // descriptions of its files, its problems, the state of a draft as the
 // user edits it, and a job of prep that the screen follows.
 import { useDebouncedValue } from '@mantine/hooks';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDatasetCheck, useDatasetValuesCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
+import type { ArrayInfo } from '../../api/client';
 import { titleOf, type Defs } from '../../components/schema';
 import { hasError, problemText, type Problem } from '../../components/Problems';
 import {
@@ -21,6 +22,7 @@ import {
   errorsMadeFrom,
   problemsOf,
   restOf,
+  sameAxes,
   type Draft,
   type Edits,
   type FileArray,
@@ -168,7 +170,8 @@ export function dataKey(items: Record<string, Item>): string {
 // are of the data of its items (what their headers leave to say, their
 // pixels and channels): if the data of an item are another file or array,
 // or go, they start again, so that nothing said of one file is taken for
-// another (an item added keeps them, and so does another plane of the
+// another, until the new file is known to have the same axes (see
+// useKeptOver; an item added keeps them, and so does another plane of the
 // array: its header and its pixels are the same).
 function withItems(now: Draft, items: Record<string, Item>): Draft {
   const changed = Object.entries(now.items).some(([key, item]) => {
@@ -177,6 +180,26 @@ function withItems(now: Draft, items: Record<string, Item>): Draft {
     return before !== undefined && (after?.file !== before.file || after?.array !== before.array);
   });
   return changed ? { items, spectral: NO_SPECTRAL, edits: NO_EDITS } : { ...now, items };
+}
+
+// Keeps the spectral axis and the edits of a draft as its data become
+// another file (or array) of the same axes, e.g. the same cube without its
+// continuum: withItems starts them again, and they come back once the new
+// file is described (see sameAxes)
+export function useKeptOver({ setSpectral, setEdits }: DraftState, { draft, arrays }: Resolved) {
+  const items = Object.entries(draft.items);
+  const found = items.length > 0 ? arrays[items[0][0]]?.found.data : undefined;
+  const key = JSON.stringify(items.map(([key, item]) => [key, item.files.data?.file ?? null, item.files.data?.array ?? null]));
+  const last = useRef<{ key: string; array: ArrayInfo; spectral: Spectral; edits: Edits } | null>(null);
+  const { spectral, edits } = draft;
+  useEffect(() => {
+    if (!found) return;
+    const before = last.current;
+    last.current = { key, array: found, spectral, edits };
+    if (before === null || before.key === key || spectral !== NO_SPECTRAL || edits !== NO_EDITS || !sameAxes(before.array, found)) return;
+    setSpectral(before.spectral);
+    setEdits(before.edits);
+  }, [key, found, spectral, edits]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // A job of prep that the screen starts and follows: the request it ran

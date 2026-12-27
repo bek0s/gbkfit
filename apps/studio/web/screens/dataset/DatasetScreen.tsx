@@ -26,7 +26,7 @@ import { ScreenHead } from '../../shell/ScreenHead';
 import { useSaveBlocks, useUnsaved } from '../editing';
 import { Files } from './Files';
 import { DataProperties } from './Properties';
-import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, useKindInfo, usePrepJob, useResolved, type DraftState } from './hooks';
+import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, useKeptOver, useKindInfo, usePrepJob, useResolved, type DraftState } from './hooks';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
 import {
   dataFiles,
@@ -315,6 +315,7 @@ interface Editor {
 function useEditor(project: string, kind: Kind, initial: Draft): Editor {
   const state = useDraftState(initial);
   const resolved = useResolved(kind, state.draft);
+  useKeptOver(state, resolved);
   const own = useDatasetProblems(project, resolved, true, true);
   const reading = isReading(resolved);
   const request = !hasErrors(own) && !reading && needsPrep(resolved) ? prepRequest(resolved, project) : null;

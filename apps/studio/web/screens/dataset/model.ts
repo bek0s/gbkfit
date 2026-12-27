@@ -431,6 +431,14 @@ export function axisRange(values: ArrayInfo['spectral_values'], unit: string): s
   return `${text(first)} … ${text(last)} ${isVelocity ? 'km/s' : unit}`;
 }
 
+// Whether two arrays have the same axes: their pixels, and what their
+// headers say of them
+export function sameAxes(a: ArrayInfo, b: ArrayInfo): boolean {
+  const near = (p: number[] | null | undefined, q: number[] | null | undefined) =>
+    (p ?? []).length === (q ?? []).length && (p ?? []).every((x, i) => Math.abs(x - q![i]) <= 1e-6 * Math.abs(x));
+  return JSON.stringify([a.shape, a.axes, a.axis_units]) === JSON.stringify([b.shape, b.axes, b.axis_units]) && near(a.spectral_values, b.spectral_values);
+}
+
 // The rest of the spectral axis as GBKFIT takes it (e.g. '6628.43
 // Angstrom'): the line at its redshift, if a line is typed
 export function restOf(spectral: Spectral): string | null {
