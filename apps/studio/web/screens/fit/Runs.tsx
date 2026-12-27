@@ -1,13 +1,14 @@
 // The runs of a fit: those of its setup (see the server's ProjectRun),
 // and its jobs that wait or run (a job that runs writes its run);
 // as a strip, oldest first, with the next run at its end. A run shows
-// what it is (its state, when it started and ran), what stops it while it
-// runs, and what resumes it from there, its log (followed while it runs),
-// and its recipe as it ran.
+// what it is (its state, when it started and ran, what changed in its
+// recipe since the run before), what stops it while it runs, and what
+// resumes it from there, its log (followed while it runs), and its recipe
+// as it ran.
 import { useMemo, useRef, useState } from 'react';
-import { useDeleteRun, useFileText, useFitterKinds, useJobProgress, useJobs, usePiece, useProject, useRun, useRunProductTexts, useSchema, useStopJob, useSubmitJob } from '../../api/queries';
+import { useDeleteRun, useFileText, useFitterKinds, useJobProgress, useJobs, usePiece, useProject, useRecipeChanges, useRun, useRunProductTexts, useSchema, useStopJob, useSubmitJob } from '../../api/queries';
 import { useComparing } from '../../components/comparison';
-import { duration, significant, when } from '../../components/format';
+import { duration, significant, when, whenBriefly } from '../../components/format';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
@@ -15,8 +16,10 @@ import { useItemMenu } from '../../components/ui/itemMenu';
 import { Dialog } from '../../components/ui/overlays';
 import { BlockList } from '../../shell/BlockMenu';
 import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
+import { changeTexts, type ChangeTexts } from './changes';
 import { CompareRunsMenu } from './CompareRunsMenu';
 import { LiveView, useReports } from './Live';
+import { warningOf, type FitResult } from './result';
 import { ResultView } from './Results';
 import { stoppedText } from './time';
 
@@ -34,14 +37,15 @@ export interface RunEntry {
   job: Job | null;
 }
 
-// The result of a fit, as its run keeps it (fit/result.json): of its best
-// solution, its χ² reduced and BIC; whether the fitter says it succeeded,
-// and why not; and its fitter
+// The result of a fit, as its run keeps it (fit/result.json), in a few
+// words: of its best solution, its χ² reduced, its BIC and the number of
+// data values that these count; what it warns of (see warningOf); and its
+// fitter
 export interface FitResultGlance {
   chi2: number | null;
   bic: number | null;
-  success: boolean;
-  message: string;
+  ndata: number | null;
+  warning: string | null;
   // (the type of its fitter)
   fitter: string | null;
 }
@@ -61,8 +65,9 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null)[] {
       texts.map((text) => {
         try {
           if (!text) return null;
-          const result = JSON.parse(text) as { solutions: { reduced_chi2: number | null; bic: number | null }[]; success: boolean; message: string; fitter?: { type?: string } };
-          return { chi2: result.solutions[0]?.reduced_chi2 ?? null, bic: result.solutions[0]?.bic ?? null, success: result.success, message: result.message, fitter: result.fitter?.type ?? null };
+          const result = JSON.parse(text) as FitResult & { fitter?: { type?: string } };
+          const best = result.solutions[0];
+          return { chi2: best?.reduced_chi2 ?? null, bic: best?.bic ?? null, ndata: best?.nresiduals ?? null, warning: warningOf(result), fitter: result.fitter?.type ?? null };
         } catch {
           return null;
         }
@@ -95,9 +100,18 @@ export function useFitRuns(project: string, name: string, path: string): RunEntr
   }, [runs, jobs, name, path]);
 }
 
+// The texts of what changed in the recipe of a run, or of a setup (their
+// paths), since a run (see useRecipeChanges); null until known
+export function useChangeTexts(path: string | null, since: string | null, version?: string): ChangeTexts | null {
+  const changes = useRecipeChanges(path, since, version).data;
+  const schema = useSchema().data;
+  return useMemo(() => (changes && schema ? changeTexts(changes, schema) : null), [changes, schema]);
+}
+
 // The state of a run, as a word and a sign (never colour alone): of its
-// job while it waits or runs, else of its manifest
-export function runState(entry: RunEntry, status: string | undefined): { word: string; sign: string; state: string } {
+// job while it waits or runs, else of its manifest; and what the result of
+// one that is done warns of, which its sign says too
+export function runState(entry: RunEntry, status: string | undefined, result: FitResultGlance | null): { word: string; sign: string; state: string; warning: string | null } {
   const state = entry.job && (entry.job.state === 'queued' || entry.job.state === 'running') ? entry.job.state : (status ?? entry.job?.state ?? 'unknown');
   const signs: Record<string, [string, string]> = {
     queued: ['Waiting', '◌'],
@@ -109,7 +123,17 @@ export function runState(entry: RunEntry, status: string | undefined): { word: s
     cancelled: ['Cancelled', '✕'],
   };
   const [word, sign] = signs[state] ?? [state, '·'];
-  return { word, sign, state };
+  const warning = state === 'complete' ? (result?.warning ?? null) : null;
+  return { word, sign: warning === null ? sign : '!', state: warning === null ? state : 'warned', warning };
+}
+
+// The sign of the state of a run, in its colour, with what it says on hover
+export function RunSign({ word, sign, state, warning }: ReturnType<typeof runState>) {
+  return (
+    <span className="fx-state-sign" data-state={state} title={warning ?? word}>
+      {sign}
+    </span>
+  );
 }
 
 // What resumes a run that stopped before its end, or failed (null: it
@@ -133,12 +157,15 @@ export function useResume(run: string | null, state: string, products: { kind?: 
   return () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false });
 }
 
-// The card of a run in the strip, with its menu: Stop while it runs, else
-// Resume, of one that can, and Delete
-export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry; current: boolean; onOpen: () => void; onDelete: () => void }) {
+// The card of a run in the strip (since: the folder of the run before it,
+// if there is one), with its menu: Stop while it runs, else Resume, of one
+// that can, and Delete
+export function RunCard({ entry, since, current, onOpen, onDelete }: { entry: RunEntry; since: string | null; current: boolean; onOpen: () => void; onDelete: () => void }) {
   const manifest = useRun(entry.run).data;
-  const { word, sign, state } = runState(entry, manifest?.status);
   const result = useResultGlance(entry.run);
+  const shown = runState(entry, manifest?.status, result);
+  const { word, state } = shown;
+  const changes = useChangeTexts(entry.run, since);
   const defs = useSchema().data?.$defs as Defs | undefined;
   const progress = useJobProgress(state === 'running' ? (entry.job?.id ?? null) : null).data;
   const created = manifest?.created ?? entry.job?.created ?? null;
@@ -174,17 +201,27 @@ export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry;
     <li className="fx-run-card" onContextMenu={onContextMenu}>
       <button ref={button} aria-current={current || undefined} onClick={onOpen}>
         <span className="fx-strip-top">
-          <span className="fx-state" data-state={state} title={word}>
-            <span className="fx-state-sign">{sign}</span>
-          </span>
+          <RunSign {...shown} />
           <span className="fx-strip-title">{entry.title}</span>
+          <span className="fx-strip-time" title={created ? when(created) : undefined}>
+            {created && whenBriefly(created)}
+          </span>
         </span>
         <span className="fx-strip-glance">{glance}</span>
-        <span className="fx-strip-glance">{created ? when(created) : ' '}</span>
+        <span className="fx-strip-glance" title={changes?.all.join('\n')}>
+          {since === null ? 'the first run' : changes && changesText(changes, 1)}
+        </span>
       </button>
       <div className="fx-strip-menu">{menu}</div>
     </li>
   );
+}
+
+// What changed, in one line: the first few changes, and how many more
+function changesText({ short }: ChangeTexts, most: number): string {
+  if (short.length === 0) return 'the same recipe';
+  const more = short.length - most;
+  return more > 0 ? `${short.slice(0, most).join(' · ')} · ${more} more` : short.join(' · ');
 }
 
 // What deletes a run, once it is confirmed: the comparisons that compare
@@ -212,12 +249,15 @@ export function DeleteRunDialog({ project, entry, onClose, onDeleted }: { projec
   );
 }
 
-// A run: its state and times, Stop while it runs, Resume of one that
-// stopped, and its result (see Results), its log, or its recipe as it ran
-export function RunPage({ project, entry, onStarts }: { project: string; entry: RunEntry; onStarts: (values: Record<string, number>) => void }) {
+// A run: its state and times, what changed in its recipe since the run
+// before it (null: it is the first), Stop while it runs, Resume of one
+// that stopped, and its result (see Results), its log, or its recipe as it
+// ran
+export function RunPage({ project, entry, before, onStarts }: { project: string; entry: RunEntry; before: RunEntry | null; onStarts: (values: Record<string, number>) => void }) {
   const manifest = useRun(entry.run).data;
   const stop = useStopJob();
-  const { word, state } = runState(entry, manifest?.status);
+  const { word, state } = runState(entry, manifest?.status, null);
+  const changes = useChangeTexts(entry.run, before?.run ?? null);
   const running = state === 'running' || state === 'queued';
   const products = manifest?.products ?? [];
   const resume = useResume(entry.run, state, products);
@@ -245,6 +285,11 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
             {manifest ? ` · started ${when(manifest.created)}` : ''}
             {manifest && !running ? ` · ended ${when(manifest.updated)}` : ''}
           </span>
+          {before && changes && (
+            <span className="fx-run-changes" title={changes.all.join('\n')}>
+              Since {before.title}: {changesText(changes, 3)}
+            </span>
+          )}
         </div>
         <Segments
           label="What of the run"

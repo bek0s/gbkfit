@@ -6,7 +6,7 @@ problems.
 """
 
 import dataclasses
-import json
+import os
 from collections.abc import Mapping
 from typing import Any
 
@@ -19,6 +19,7 @@ from gbkfit.config import ConfigError, config_text
 from gbkfit.objective import Likelihoods
 from gbkfit.observation import ObservationGroup
 
+from .changes import Change, recipe_changes
 from .galaxies import param_info
 from .observations import Sampling, channels_of, field_of
 from .workspace import Workspace
@@ -135,27 +136,35 @@ class Setups:
             parameters, problems, observations, description.fit_refusal(),
             errors)
 
-    def changed(self, path: str, run: str) -> bool | None:
+    def changes(self, path: str, since: str) -> list[Change] | None:
         """
-        Return whether the recipe of a setup (of a path of a project,
-        relative to the workspace; its file as saved, with the pieces it
-        names in place) differs from that of a run of it (relative to
-        the workspace; its configuration as it ran, in the current
-        version of the format); None if either cannot be read (e.g. the
-        setup has an error, or the run kept no configuration).
+        Return what changed in the recipe of a fit since a run
+        (see recipe_changes): the recipe of a setup (its file as saved,
+        with the pieces it names in place), or that of a run, as it ran
+        (their paths relative to the workspace); None if either cannot
+        be read (e.g. the setup has an error, or the run kept no
+        configuration).
         """
         try:
-            now = gbkfit.setup.read_config(self._workspace.path(path)).config
-            ran_run = gbkfit.outputs.open(self._workspace.path(run))
-            config = ran_run.filename(ran_run.product('config'))
-            with open(config, encoding='utf-8') as f:
-                ran = ruamel.yaml.YAML(typ='safe').load(f)
-            gbkfit.migration.migrate(ran)
+            before = self._ran(since)
+            full = self._workspace.path(path)
+            after = self._ran(path) if os.path.isdir(full) \
+                else gbkfit.setup.read_config(full).config
         except (ConfigError, OSError, LookupError, ValueError):
             return None
-        # Its version and root are of its file, not of the recipe
-        ran = {k: v for k, v in ran.items() if k not in ('version', 'root')}
-        return _plain(ran) != _plain(now)
+        return recipe_changes(before, after)
+
+    def _ran(self, run: str) -> dict[str, Any]:
+        """
+        Return the configuration of a run as it ran, in the current
+        version of the format.
+        """
+        kept = gbkfit.outputs.open(self._workspace.path(run))
+        with open(kept.filename(kept.product('config')),
+                  encoding='utf-8') as f:
+            config = ruamel.yaml.YAML(typ='safe').load(f)
+        gbkfit.migration.migrate(config)
+        return config
 
 
 def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
@@ -177,14 +186,6 @@ def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
                 item.has_error(), key in unit_noise)
             for key, item in data.items()])
     return errors
-
-
-def _plain(config: Any) -> Any:
-    """
-    Return a configuration as plain JSON values (e.g. the numbers of
-    YAML and of JSON alike), for comparing two.
-    """
-    return json.loads(json.dumps(config, sort_keys=True, default=str))
 
 
 def _owners(group: ObservationGroup) -> list[str]:

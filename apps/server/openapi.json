@@ -2623,16 +2623,16 @@
         }
       }
     },
-    "/api/v1/setups/changed": {
+    "/api/v1/setups/changes": {
       "post": {
-        "summary": "Setup Changed",
-        "description": "Say whether the recipe of a setup (its file as saved, with the\npieces it names in place) differs from that of a run of it (its\nconfiguration as it ran).",
-        "operationId": "setup_changed_api_v1_setups_changed_post",
+        "summary": "Setup Changes",
+        "description": "Return what changed in the recipe of a setup (its file as saved,\nwith the pieces it names in place), or of a run (as it ran), since\nanother run; null if either cannot be read.",
+        "operationId": "setup_changes_api_v1_setups_changes_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetupChangeRequest"
+                "$ref": "#/components/schemas/ChangesRequest"
               }
             }
           },
@@ -2644,7 +2644,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SetupChange"
+                  "anyOf": [
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/ChangeInfo"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Setup Changes Api V1 Setups Changes Post"
                 }
               }
             }
@@ -4125,6 +4136,72 @@
         ],
         "title": "CatalogueLine",
         "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);\nand if asked (see the route /lines), its rest in the unit of a\nspectral axis, its wavelength in the medium of the axis (none of a\nrest of the other kind, or in air below 2000 Angstrom), and its\nvelocity from a rest (km/s, of the convention of that rest: optical\nof a wavelength, radio of a frequency)."
+      },
+      "ChangeInfo": {
+        "properties": {
+          "path": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Path"
+          },
+          "owners": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Owners"
+          },
+          "before": {
+            "title": "Before"
+          },
+          "after": {
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "owners",
+          "before",
+          "after"
+        ],
+        "title": "ChangeInfo",
+        "description": "An option that differs between two recipes (see Change): its path in\nthem, the type of the piece that each key of it is an option of, and\nits values before and after (null: absent)."
+      },
+      "ChangesRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "since": {
+            "type": "string",
+            "title": "Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "since"
+        ],
+        "title": "ChangesRequest",
+        "description": "The recipe of a fit (the path of a setup, or the folder of a run,\nrelative to the workspace), and the run that it is compared with\n(see Setups.changes)."
       },
       "ChannelVelocities": {
         "properties": {
@@ -7505,46 +7582,6 @@
         ],
         "title": "SessionRequest",
         "description": "A live session to open: its configuration (its path)."
-      },
-      "SetupChange": {
-        "properties": {
-          "changed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Changed"
-          }
-        },
-        "type": "object",
-        "required": [
-          "changed"
-        ],
-        "title": "SetupChange",
-        "description": "Whether the recipe of a setup changed since a run of it\n(see Setups.changed): None if either cannot be read."
-      },
-      "SetupChangeRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "run": {
-            "type": "string",
-            "title": "Run"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path",
-          "run"
-        ],
-        "title": "SetupChangeRequest",
-        "description": "A setup of a project (its path, relative to the workspace) and a run\nof it (its folder, relative to the workspace), to compare their\nrecipes (see Setups.changed)."
       },
       "SetupInfo": {
         "properties": {

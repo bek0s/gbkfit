@@ -178,8 +178,8 @@ function FitPicture({
   return (
     <div className="fx-picture">
       <ol className="fx-runs-strip" aria-label="The runs of the fit">
-        {entries.map((entry) => (
-          <RunCard key={entry.key} entry={entry} current={entry === current} onOpen={() => show(entry)} onDelete={() => entry.run !== null && setDeleting({ ...entry, run: entry.run })} />
+        {entries.map((entry, i) => (
+          <RunCard key={entry.key} entry={entry} since={entries[i - 1]?.run ?? null} current={entry === current} onOpen={() => show(entry)} onDelete={() => entry.run !== null && setDeleting({ ...entry, run: entry.run })} />
         ))}
         <li className="fx-strip-next">
           <button aria-current={current === undefined || undefined} onClick={() => show(null)}>
@@ -191,7 +191,7 @@ function FitPicture({
           </button>
         </li>
       </ol>
-      {current ? <RunPage key={current.key} project={project} entry={current} onStarts={onStarts} /> : children}
+      {current ? <RunPage key={current.key} project={project} entry={current} before={entries[entries.indexOf(current) - 1] ?? null} onStarts={onStarts} /> : children}
       {deleting && (
         <DeleteRunDialog
           project={project}

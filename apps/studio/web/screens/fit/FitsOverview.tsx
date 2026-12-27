@@ -4,10 +4,11 @@
 // of its observations) and with what (its fitter), how many runs it has,
 // its latest run (its state, when it started and how long it took; while
 // it runs, how far it is: a bar filled to its fraction, of a fitter of a
-// fixed length, else a moving one; a sign when the fitter says it did not
-// succeed, why on hover; whether its recipe changed since), the χ² reduced
-// and the BIC of its latest result (while a run runs, of the one before,
-// marked as its); what runs one, or stops the run of one that runs. A
+// fixed length, else a moving one; a sign when it did not converge or
+// ended with a parameter at a limit, which on hover; whether its recipe
+// changed since, how on hover), the χ² reduced and the BIC of its latest
+// result (while a run runs, of the one before, marked as its), with those
+// of its best run, if it is another; what runs one, or stops the run of one that runs. A
 // fitter: its type and what kind of fitter that is, the options it gives,
 // how many fits use it and when its file last changed. A sign before a
 // name says the worst of its problems, as the library finds them, all of
@@ -16,9 +17,9 @@
 // opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
+import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
-import { hasError, ProblemSign, problemText, type Severity } from '../../components/Problems';
+import { hasError, problemText, type Severity } from '../../components/Problems';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Cut } from '../../components/ui/cut';
@@ -30,7 +31,7 @@ import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';
-import { runState, useFitRuns, useResultGlance } from './Runs';
+import { RunSign, runState, useChangeTexts, useFitRuns, useResultGlances, type FitResultGlance } from './Runs';
 
 // The folders of the section, a tab each
 type Folder = 'setups' | 'fitters';
@@ -115,14 +116,21 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
   const entries = useFitRuns(project, name, path);
   const latest = entries.at(-1) ?? null;
   const manifest = useRun(latest?.run ?? null).data;
-  const state = latest ? runState(latest, manifest?.status) : null;
+  const results = useResultGlances(entries.map((entry) => entry.run ?? ''));
+  const state = latest ? runState(latest, manifest?.status, results.at(-1) ?? null) : null;
   const running = state?.state === 'running' || state?.state === 'queued';
   // (the result of the latest run, or while it runs, of the one before)
-  const resultEntry = running ? (entries.at(-2) ?? null) : latest;
-  const result = useResultGlance(resultEntry?.run ?? null);
+  const shown = entries.length - (running ? 2 : 1);
+  const resultEntry = entries[shown] ?? null;
+  const result = results[shown] ?? null;
+  // (its best run, if it is better than that one: of those that fit the
+  // same data the same way)
+  const better = betterThan(results, result);
+  const changesSince = useRecipeChangesSince(resultEntry?.run ?? null, better.map((i) => entries[i].run ?? ''));
+  const best = better.find((_, i) => changesSince[i]?.every((change) => !DATA_SECTIONS.has(change.path[0]))) ?? null;
   const progress = useJobProgress(running ? (latest?.job?.id ?? null) : null).data;
   const ended = latest?.run && !running ? latest.run : null;
-  const changed = useSetupChanged(path, ended, version).data?.changed ?? null;
+  const changes = useChangeTexts(path, ended, version);
   const submit = useSubmitJob();
   const stop = useStopJob();
 
@@ -148,15 +156,22 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
   const refusal = described.data?.fit_refusal ?? null;
   // (the numbers of the run before, while one runs: marked as its)
   const of = running && resultEntry ? <span className="fx-of" title={`Of run ${resultEntry.title}; ${latest?.title ?? ''} runs`}>{resultEntry.title}</span> : null;
-  const number = (value: number | null | undefined, text: (v: number) => string) =>
-    value === null || value === undefined ? (
-      <span className="ov-faint">—</span>
-    ) : (
+  const number = (merit: 'chi2' | 'bic', text: (v: number) => string) => {
+    const value = result?.[merit] ?? null;
+    const least = best === null ? null : (results[best]?.[merit] ?? null);
+    if (value === null) return <span className="ov-faint">—</span>;
+    return (
       <>
         <span className={of ? 'ov-faint' : undefined}>{text(value)}</span>
         {of}
+        {best !== null && least !== null && (
+          <span className="fx-best-run" title="Of the best of its runs of the same data (the lowest BIC)">
+            best {entries[best].title} {text(least)}
+          </span>
+        )}
       </>
     );
+  };
   return (
     <BlockRow project={project} folder="setups" name={name} focus={focus} problems={problems.map((p) => ({ ...p, message: problemText(p.message) }))}>
       <td className="fx-small">{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : <span className="ov-faint">—</span>}</td>
@@ -175,16 +190,11 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
       <td className="ov-num">{entries.length}</td>
       <td>
         {latest && state ? (
-          <span className="fx-state" data-state={state.state}>
-            <span className="fx-state-sign">{state.sign}</span>
+          <span className="fx-state">
+            <RunSign {...state} />
             {state.word}
             {/* (a run waiting for its folder has no number yet) */}
             {latest.title.startsWith('#') ? ` ${latest.title}` : ''}
-            {state.state === 'complete' && result && !result.success && (
-              <span className="fx-warn" title={result.message}>
-                <ProblemSign severity="warning" />
-              </span>
-            )}
             {state.state === 'running' ? (
               <Progress report={progress ?? null} />
             ) : state.state === 'queued' ? null : (
@@ -193,8 +203,8 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
                 {manifest ? ` · ${duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)}` : ''}
               </span>
             )}
-            {changed && (
-              <span className="fx-changed" title={`Its recipe, or a piece of it, changed after ${latest.title} ran`}>
+            {changes !== null && changes.all.length > 0 && (
+              <span className="fx-changed" title={`Changed after ${latest.title} ran:\n${changes.all.join('\n')}`}>
                 · changed since
               </span>
             )}
@@ -203,8 +213,8 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
           <span className="ov-faint fx-small">not run yet</span>
         )}
       </td>
-      <td className="ov-num">{number(result?.chi2, (v) => significant(v, 4))}</td>
-      <td className="ov-num">{number(result?.bic, grouped)}</td>
+      <td className="ov-num">{number('chi2', (v) => significant(v, 4))}</td>
+      <td className="ov-num">{number('bic', grouped)}</td>
       <td className="fx-act" onClick={(event) => event.stopPropagation()}>
         {running && latest?.job ? (
           <Button kind="small" onClick={() => stop.mutate(latest.job!.id)}>
@@ -223,6 +233,20 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
       </td>
     </BlockRow>
   );
+}
+
+// The sections of a recipe that say what a model is compared with, and how
+const DATA_SECTIONS = new Set<string | number>(['datasets', 'likelihoods']);
+
+// The places of the results of the runs of a fit that are better than one
+// (of a lower BIC, over as many data values), the best first
+function betterThan(results: (FitResultGlance | null)[], shown: FitResultGlance | null): number[] {
+  const bicOf = (i: number) => results[i]?.bic ?? Infinity;
+  const least = shown?.bic ?? -Infinity;
+  return results
+    .map((_, i) => i)
+    .filter((i) => results[i]?.ndata === shown?.ndata && bicOf(i) < least)
+    .sort((a, b) => bicOf(a) - bicOf(b));
 }
 
 // How far a running fit is: a bar filled to its fraction, of a fitter of a

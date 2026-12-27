@@ -13,20 +13,31 @@ from gbkfit_server.services.jobs import TASKS
 __all__ = [
     'ArrayInfo',
     'ArrayProblem',
+    'CatalogueLine',
+    'ChangeInfo',
+    'ChangesRequest',
+    'ChannelVelocities',
     'ChannelsInfo',
     'CheckRequest',
     'CheckResult',
     'ComponentPartInfo',
     'ComponentType',
+    'CopyRequest',
+    'CubeRenderInfo',
     'DataErrorsInfo',
     'DatasetGivesInfo',
     'DatasetGivesRequest',
     'DatasetPictureInfo',
     'DatasetPictureRequest',
+    'DatasetRequest',
+    'DeviceInfo',
     'Diagnostic',
     'FieldInfo',
     'FileEntry',
+    'FitCostInfo',
     'FittedRunInfo',
+    'FitterKindInfo',
+    'FitterRequest',
     'FolderInfo',
     'GalaxyExtraRequest',
     'GalaxyInfo',
@@ -40,13 +51,23 @@ __all__ = [
     'JobRequest',
     'LSFRequest',
     'LSFViewInfo',
+    'LensInfo',
     'LensParamInfo',
+    'LensRequest',
+    'LensViewInfo',
+    'LensViewRequest',
+    'MeritsInfo',
+    'ObservationMeritsInfo',
+    'ObservationRequest',
     'ObservedArrayInfo',
     'ObservedInfo',
     'ObservedRequest',
     'PSFRequest',
     'PSFViewInfo',
     'ParamInfo',
+    'PartInfo',
+    'PartRequest',
+    'PieceContent',
     'PieceFolder',
     'PieceLink',
     'PieceReference',
@@ -54,24 +75,29 @@ __all__ = [
     'PieceRequest',
     'PlacementInfo',
     'PreferencesInfo',
+    'PreparationInfo',
+    'Problem',
+    'ProfilesView',
     'ProjectInfo',
     'ProjectRename',
     'ProjectRequest',
     'ProjectRun',
     'RangeInfo',
     'RenderInfo',
+    'RotationInfo',
+    'RunCurvesInfo',
+    'RunCurvesRequest',
     'RunInfo',
     'SamplingInfo',
     'ServerInfo',
     'SessionInfo',
     'SessionRequest',
-    'SetupChange',
-    'SetupChangeRequest',
     'SetupInfo',
     'SetupObservedRequest',
     'SetupParamInfo',
     'SetupRequest',
-    'SpectrumView'
+    'SpectrumView',
+    'WidthInfo'
 ]
 
 
@@ -482,22 +508,26 @@ class SetupInfo(BaseModel):
     errors: list[list[DataErrorsInfo] | None] = []
 
 
-class SetupChangeRequest(BaseModel):
+class ChangesRequest(BaseModel):
     """
-    A setup of a project (its path, relative to the workspace) and a run
-    of it (its folder, relative to the workspace), to compare their
-    recipes (see Setups.changed).
+    The recipe of a fit (the path of a setup, or the folder of a run,
+    relative to the workspace), and the run that it is compared with
+    (see Setups.changes).
     """
     path: str
-    run: str
+    since: str
 
 
-class SetupChange(BaseModel):
+class ChangeInfo(BaseModel):
     """
-    Whether the recipe of a setup changed since a run of it
-    (see Setups.changed): None if either cannot be read.
+    An option that differs between two recipes (see Change): its path in
+    them, the type of the piece that each key of it is an option of, and
+    its values before and after (null: absent).
     """
-    changed: bool | None
+    path: list[str | int]
+    owners: list[str | None]
+    before: Any
+    after: Any
 
 
 class SetupObservedRequest(BaseModel):

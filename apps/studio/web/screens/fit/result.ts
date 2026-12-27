@@ -1,0 +1,127 @@
+// The result of a fit (see the library's FitResult, fit/result.json of its
+// run) as numbers: the estimates of its free parameters, with their errors,
+// the limits that they ended at, and what is said of them in words.
+import { significant } from '../../components/format';
+import { keyName } from '../../components/params';
+import { isObject } from '../../components/schema';
+
+export interface Solution {
+  free: Record<string, number>;
+  elements: Record<string, number>;
+  chi2: number | null;
+  nresiduals: number | null;
+  nfitted: number | null;
+  reduced_chi2: number | null;
+  aic: number | null;
+  bic: number | null;
+  // (the errors of the free values, and those that the data do not
+  // constrain, which have none)
+  covariance?: { std?: Record<string, number | null>; unconstrained?: string[]; scaled?: boolean } | null;
+}
+
+export interface FitResult {
+  params: { properties?: Record<string, unknown> };
+  units: Record<string, string>;
+  nevals: number;
+  time: number;
+  success: boolean;
+  message: string;
+  evidence: { log_z: number; log_z_error: number | null } | null;
+  // (of samplers: the 16th, 50th and 84th percentiles of each element)
+  posterior: Record<string, [number | null, number | null, number | null]> | null;
+  // (its refits that found a best fit, those that failed, and the spread
+  // of each element over them)
+  bootstrap: { nsamples: number; nfailed: number; std: Record<string, number | null> } | null;
+  // (of each dataset, the pixels that a beam covers, if the fit counts
+  // them as independent; none of a run of an older version)
+  beam_pixels?: (number | null)[];
+  solutions: Solution[];
+}
+
+// The value of a free parameter of a result, and its errors below and
+// above it (null: none): of a sampler, the median of its samples and the
+// range that holds 68% of them; of the other fitters, the best fit and
+// the error of its covariance. Those of its bootstrap, if it has one,
+// come first: the best fit, and its spread over the refits
+export interface Estimate {
+  value: number;
+  below: number | null;
+  above: number | null;
+}
+
+export function estimateOf(result: FitResult, name: string): Estimate {
+  const spread = result.bootstrap?.std[name] ?? null;
+  if (spread !== null) return { value: result.solutions[0].free[name], below: spread, above: spread };
+  const [low, median, high] = result.posterior?.[name] ?? [null, null, null];
+  if (low !== null && median !== null && high !== null) return { value: median, below: median - low, above: high - median };
+  const best = result.solutions[0];
+  const std = best.covariance?.std?.[name] ?? null;
+  return { value: best.free[name], below: std, above: std };
+}
+
+// The limit of its range that a free parameter of a result ended at (null:
+// neither): nearer to it than its error (the larger, of the samples of a
+// sampler, which lie on one side of it), and than 1/1000 of its range
+export function limitOf(result: FitResult, name: string): 'min' | 'max' | null {
+  const range = rangeOf(result, name);
+  if (range === null) return null;
+  const [min, max] = range;
+  const { value, below, above } = estimateOf(result, name);
+  const near = Math.min((max - min) / 1000, Math.max(below ?? Infinity, above ?? Infinity));
+  return value - min <= near ? 'min' : max - value <= near ? 'max' : null;
+}
+
+// The range of a free parameter of a result (null: it has not both limits)
+export function rangeOf(result: FitResult, name: string): [number, number] | null {
+  const property = propertyOf(result.params.properties ?? {}, name);
+  const [min, max] = isObject(property) ? [property.min, property.max] : [undefined, undefined];
+  return typeof min === 'number' && typeof max === 'number' && max > min ? [min, max] : null;
+}
+
+// What a result warns of, though its fit ended (null: nothing): that the
+// fitter did not converge, or the free parameters that ended at a limit
+export function warningOf(result: FitResult): string | null {
+  if (!result.success) return `It did not converge: ${result.message}`;
+  const names = Object.keys(result.solutions[0]?.free ?? {});
+  const limits = names.flatMap((name) => {
+    const limit = limitOf(result, name);
+    return limit === null ? [] : [`${name} at its ${limit}`];
+  });
+  return limits.length === 0 ? null : `It ended with ${listed(limits)}`;
+}
+
+// The most limits that a warning names
+const LIMITS_CAP = 4;
+
+function listed(texts: string[]): string {
+  const rest = texts.length - LIMITS_CAP;
+  return rest > 0 ? `${texts.slice(0, LIMITS_CAP).join(', ')} and ${rest} more` : texts.join(', ');
+}
+
+// The errors of an estimate as text: ± one error, or, of the samples of a
+// sampler, one below and one above
+export function errorsText({ below, above }: Estimate): string {
+  if (below === null || above === null) return '';
+  return below === above ? ` ± ${significant(below, 2)}` : ` −${significant(below, 2)} +${significant(above, 2)}`;
+}
+
+// The properties of an element of a parameter of a result (e.g.
+// 'vt[3]'): its own, else those of its parameter (as the library keys
+// them), of a list of one each, its own
+export function propertyOf(properties: Record<string, unknown>, name: string): unknown {
+  if (name in properties) return properties[name];
+  const property = properties[keyName(name)];
+  const index = Number(name.slice(name.indexOf('[') + 1, -1));
+  return Array.isArray(property) && Number.isInteger(index) ? property[index] : property;
+}
+
+// The unit of an element of a parameter of a result (e.g. 'vt[3]'): that
+// of its parameter, by which the library keys them
+export function unitOf(units: Record<string, string>, name: string): string | undefined {
+  return units[name] ?? units[keyName(name)];
+}
+
+// The evidence of a result as text (e.g. '−11406.2 ± 0.37')
+export function evidenceText({ log_z, log_z_error }: NonNullable<FitResult['evidence']>): string {
+  return `${significant(log_z, 6)}${log_z_error === null ? '' : ` ± ${significant(log_z_error, 2)}`}`;
+}

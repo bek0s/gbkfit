@@ -1236,17 +1236,28 @@ export function useGalaxyRender(
 // parameters, each with the properties its layers give it and the file of
 // the layer that does, and its problems; the last stays while the next
 // comes
-// Whether the recipe of a setup (its file as saved, with the pieces it
-// names in place) differs from that of a run of it (see the server's
-// /setups/changed; null: either cannot be read), asked again as the
-// pieces of its project change (version: e.g. their times)
-export function useSetupChanged(path: string, run: string | null, version: string) {
-  return useQuery({
-    queryKey: keys.view('setup-changed', path, run ?? '', version),
-    enabled: run !== null,
+// What changed in the recipe of a setup (its file as saved, with the
+// pieces it names in place), or of a run (as it ran), since a run (see the
+// server's /setups/changes; null: either cannot be read); that of a setup
+// asked again as the pieces of its project change (version: e.g. their
+// times)
+export function useRecipeChanges(path: string | null, since: string | null, version = '') {
+  return useQuery(recipeChangesQuery(path, since, version));
+}
+
+// What changed in the recipe of a run since each of others, in their
+// order (see useRecipeChanges)
+export function useRecipeChangesSince(run: string | null, others: string[]) {
+  return useQueries({ queries: others.map((other) => recipeChangesQuery(run, other, '')) }).map((query) => query.data);
+}
+
+function recipeChangesQuery(path: string | null, since: string | null, version: string) {
+  return {
+    queryKey: keys.view('recipe-changes', path ?? '', since ?? '', version),
+    enabled: path !== null && since !== null,
     retry: false,
-    queryFn: ({ signal }) => data(api.POST('/api/v1/setups/changed', { signal, body: { path, run: run ?? '' } })),
-  });
+    queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/setups/changes', { signal, body: { path: path ?? '', since: since ?? '' } })),
+  };
 }
 
 // The progress of a fit, as its job reports it (see the library's

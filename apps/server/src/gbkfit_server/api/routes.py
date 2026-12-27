@@ -37,28 +37,22 @@ from gbkfit_server.services.sessions import Latest
 from gbkfit_server.services.views import Cube, Reading
 from gbkfit_server.services.workspace import rest_text
 from .models import (
-    ArrayInfo, CatalogueLine, CheckRequest, CheckResult, ComponentPartInfo,
-    ComponentType, CopyRequest, CubeRenderInfo, DatasetGivesInfo,
-    DatasetGivesRequest,
-    DatasetPictureInfo, DatasetPictureRequest, DatasetRequest, DeviceInfo,
-    FitCostInfo, FittedRunInfo, FitterKindInfo, FitterRequest, FolderInfo,
-    GalaxyExtraRequest,
-    GalaxyInfo, GalaxyRenderRequest, GalaxyRequest, GalaxyValuesRequest,
-    GalaxyVolumeRequest,
-    HeaderInfo, ImportRequest,
-    JobInfo, JobRequest, LensInfo, LensRequest, LensViewInfo,
-    LensViewRequest, LSFRequest, LSFViewInfo, MeritsInfo, ObservationRequest,
-    ObservationMeritsInfo, ObservedArrayInfo, ObservedInfo, ObservedRequest,
-    PartInfo, PartRequest,
-    PSFRequest, PSFViewInfo,
-    PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
-    PlacementInfo,
-    PreferencesInfo,
-    PreparationInfo, Problem, ProfilesView,
-    ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RotationInfo,
-    RunCurvesInfo, RunCurvesRequest, RunInfo,
-    SamplingInfo, SessionInfo, SessionRequest, SetupChange, SetupChangeRequest,
-    SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView)
+    ArrayInfo, CatalogueLine, ChangeInfo, ChangesRequest, CheckRequest,
+    CheckResult, ComponentPartInfo, ComponentType, CopyRequest, CubeRenderInfo,
+    DatasetGivesInfo, DatasetGivesRequest, DatasetPictureInfo,
+    DatasetPictureRequest, DatasetRequest, DeviceInfo, FitCostInfo,
+    FittedRunInfo, FitterKindInfo, FitterRequest, FolderInfo,
+    GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
+    GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
+    JobInfo, JobRequest, LSFRequest, LSFViewInfo, LensInfo, LensRequest,
+    LensViewInfo, LensViewRequest, MeritsInfo, ObservationMeritsInfo,
+    ObservationRequest, ObservedArrayInfo, ObservedInfo, ObservedRequest,
+    PSFRequest, PSFViewInfo, PartInfo, PartRequest, PieceContent, PieceFolder,
+    PieceReference, PieceRename, PieceRequest, PlacementInfo, PreferencesInfo,
+    PreparationInfo, Problem, ProfilesView, ProjectInfo, ProjectRename,
+    ProjectRequest, RenderInfo, RotationInfo, RunCurvesInfo, RunCurvesRequest,
+    RunInfo, SamplingInfo, SessionInfo, SessionRequest, SetupInfo,
+    SetupObservedRequest, SetupRequest, SpectrumView)
 
 
 __all__ = [
@@ -844,16 +838,19 @@ def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
         from_attributes=True)
 
 
-@router.post('/setups/changed')
-def setup_changed(
-        server: ServerDep, request: SetupChangeRequest) -> SetupChange:
+@router.post('/setups/changes')
+def setup_changes(
+        server: ServerDep, request: ChangesRequest
+) -> list[ChangeInfo] | None:
     """
-    Say whether the recipe of a setup (its file as saved, with the
-    pieces it names in place) differs from that of a run of it (its
-    configuration as it ran).
+    Return what changed in the recipe of a setup (its file as saved,
+    with the pieces it names in place), or of a run (as it ran), since
+    another run; null if either cannot be read.
     """
-    return SetupChange(
-        changed=server.setups.changed(request.path, request.run))
+    changes = server.setups.changes(request.path, request.since)
+    return None if changes is None else [
+        ChangeInfo.model_validate(change, from_attributes=True)
+        for change in changes]
 
 
 @router.post('/setups/cost')

@@ -226,7 +226,7 @@ function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | 
   if (folder === 'setups') {
     const status = info.latest?.[name];
     if (status === undefined) return null;
-    const said = { complete: '✓ done', running: '● running', failed: '✕ failed' }[status] ?? status;
+    const said = { complete: 'done', interrupted: '■ stopped', stopped: '■ stopped', running: '● running', failed: '✕ failed' }[status] ?? status;
     return detail(said, status);
   }
   return null;

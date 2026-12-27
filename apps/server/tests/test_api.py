@@ -478,28 +478,38 @@ def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
     assert refusal(content) is None
 
 
-def test_a_setup_says_whether_its_recipe_changed_since_a_run(client, setup):
-    # Not as it ran; then a piece it names changes: it has; a run that
-    # is not one cannot say
-    job = client.post('/api/v1/jobs', json=dict(task='eval', options=dict(
-        mode='model', config=setup, profile_iters=0))).json()
-    for _ in range(600):
-        job = client.get(f"/api/v1/jobs/{job['id']}").json()
-        if job['state'] not in ('queued', 'running'):
-            break
-        time.sleep(0.1)
-    assert job['state'] == 'complete', job['output']
+def test_a_recipe_says_what_changed_since_a_run(client, setup):
+    # Nothing as it ran; then a value of a piece that it names; the same
+    # of a later run; a run that is not one cannot say
+    def ran():
+        job = client.post('/api/v1/jobs', json=dict(
+            task='eval', options=dict(
+                mode='model', config=setup, profile_iters=0))).json()
+        for _ in range(600):
+            job = client.get(f"/api/v1/jobs/{job['id']}").json()
+            if job['state'] not in ('queued', 'running'):
+                break
+            time.sleep(0.1)
+        assert job['state'] == 'complete', job['output']
+        return job['run']
 
-    def changed(run=job['run']):
-        return client.post('/api/v1/setups/changed', json=dict(
-            path=setup, run=run)).json()['changed']
+    def changes(path, since):
+        return client.post('/api/v1/setups/changes', json=dict(
+            path=path, since=since)).json()
 
-    assert changed() is False
-    params = client.get('/api/v1/pieces/study/params/disk.yaml').json()
+    first = ran()
+    assert changes(setup, first) == []
+    url = '/api/v1/pieces/study/params/disk.yaml'
+    params = client.get(url).json()
     params['properties']['posa'] = 31
-    client.put('/api/v1/pieces/study/params/disk.yaml', json=params)
-    assert changed() is True
-    assert changed('study/nothing') is None
+    client.put(url, json=params)
+    posa = dict(
+        path=['params', 'properties', 'posa'], owners=[None] * 3, before=30,
+        after=31)
+    assert changes(setup, first) == [posa]
+    assert changes(ran(), first) == [posa]
+    assert changes('study/nothing', first) is None
+    assert changes(setup, 'study/nothing') is None
 
 
 def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(

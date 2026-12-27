@@ -52,6 +52,15 @@ export function when(iso: string): string {
   return date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// A time (ISO 8601) in a word, e.g. on a card: of today, its hour, else
+// its day (as given, if it is not a time)
+export function whenBriefly(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  if (date.toDateString() === new Date().toDateString()) return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
 // A time (ISO 8601) in full, e.g. in a sentence (as given, if it is not
 // a time)
 export function whenInFull(iso: string): string {

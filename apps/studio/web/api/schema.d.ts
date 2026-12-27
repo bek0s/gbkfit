@@ -962,7 +962,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/setups/changed": {
+    "/api/v1/setups/changes": {
         parameters: {
             query?: never;
             header?: never;
@@ -972,12 +972,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Setup Changed
-         * @description Say whether the recipe of a setup (its file as saved, with the
-         *     pieces it names in place) differs from that of a run of it (its
-         *     configuration as it ran).
+         * Setup Changes
+         * @description Return what changed in the recipe of a setup (its file as saved,
+         *     with the pieces it names in place), or of a run (as it ran), since
+         *     another run; null if either cannot be read.
          */
-        post: operations["setup_changed_api_v1_setups_changed_post"];
+        post: operations["setup_changes_api_v1_setups_changes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1701,6 +1701,34 @@ export interface components {
             value?: number | null;
             /** Velocity */
             velocity?: number | null;
+        };
+        /**
+         * ChangeInfo
+         * @description An option that differs between two recipes (see Change): its path in
+         *     them, the type of the piece that each key of it is an option of, and
+         *     its values before and after (null: absent).
+         */
+        ChangeInfo: {
+            /** Path */
+            path: (string | number)[];
+            /** Owners */
+            owners: (string | null)[];
+            /** Before */
+            before: unknown;
+            /** After */
+            after: unknown;
+        };
+        /**
+         * ChangesRequest
+         * @description The recipe of a fit (the path of a setup, or the folder of a run,
+         *     relative to the workspace), and the run that it is compared with
+         *     (see Setups.changes).
+         */
+        ChangesRequest: {
+            /** Path */
+            path: string;
+            /** Since */
+            since: string;
         };
         /**
          * ChannelVelocities
@@ -3259,27 +3287,6 @@ export interface components {
         SessionRequest: {
             /** Config */
             config: string;
-        };
-        /**
-         * SetupChange
-         * @description Whether the recipe of a setup changed since a run of it
-         *     (see Setups.changed): None if either cannot be read.
-         */
-        SetupChange: {
-            /** Changed */
-            changed: boolean | null;
-        };
-        /**
-         * SetupChangeRequest
-         * @description A setup of a project (its path, relative to the workspace) and a run
-         *     of it (its folder, relative to the workspace), to compare their
-         *     recipes (see Setups.changed).
-         */
-        SetupChangeRequest: {
-            /** Path */
-            path: string;
-            /** Run */
-            run: string;
         };
         /**
          * SetupInfo
@@ -4963,7 +4970,7 @@ export interface operations {
             };
         };
     };
-    setup_changed_api_v1_setups_changed_post: {
+    setup_changes_api_v1_setups_changes_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4972,7 +4979,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetupChangeRequest"];
+                "application/json": components["schemas"]["ChangesRequest"];
             };
         };
         responses: {
@@ -4982,7 +4989,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SetupChange"];
+                    "application/json": components["schemas"]["ChangeInfo"][] | null;
                 };
             };
             /** @description Validation Error */

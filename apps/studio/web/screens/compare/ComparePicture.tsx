@@ -18,7 +18,8 @@ import { duration, grouped, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
-import { errorsText, estimateOf, evidenceText, fittedConfig, unitOf, withBands, type Estimate, type FitResult, type RunCurves } from '../fit/Results';
+import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
+import { errorsText, estimateOf, evidenceText, unitOf, type Estimate, type FitResult } from '../fit/result';
 import { unitText } from '../../components/units';
 
 export interface CompareResult {

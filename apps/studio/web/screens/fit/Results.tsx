@@ -12,13 +12,13 @@ import { useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
-import { keyName } from '../../components/params';
 import { Button } from '../../components/ui/basics';
 import { isObject } from '../../components/schema';
 import { coloursOf, partsOf } from '../galaxy/colours';
 import { FitBoard, observationType } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
+import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, unitOf, type FitResult, type Solution } from './result';
 
 interface Product {
   kind: string;
@@ -32,73 +32,6 @@ interface Product {
 // its fitter only tried
 export function fittedConfig<P extends { kind?: unknown }>(products: P[]): P | undefined {
   return products.find((p) => p.kind === 'restart_config') ?? products.find((p) => p.kind === 'best_config');
-}
-
-export interface Solution {
-  free: Record<string, number>;
-  elements: Record<string, number>;
-  chi2: number | null;
-  nresiduals: number | null;
-  nfitted: number | null;
-  reduced_chi2: number | null;
-  aic: number | null;
-  bic: number | null;
-  covariance?: { std?: Record<string, number>; scaled?: boolean } | null;
-}
-
-export interface FitResult {
-  params: { properties?: Record<string, unknown> };
-  units: Record<string, string>;
-  nevals: number;
-  time: number;
-  success: boolean;
-  message: string;
-  evidence: { log_z: number; log_z_error: number | null } | null;
-  // (of samplers: the 16th, 50th and 84th percentiles of each element)
-  posterior: Record<string, [number | null, number | null, number | null]> | null;
-  // (its refits that found a best fit, those that failed, and the spread
-  // of each element over them)
-  bootstrap: { nsamples: number; nfailed: number; std: Record<string, number | null> } | null;
-  // (of each dataset, the pixels that a beam covers, if the fit counts
-  // them as independent; none of a run of an older version)
-  beam_pixels?: (number | null)[];
-  solutions: Solution[];
-}
-
-// The value of a free parameter of a result, and its errors below and
-// above it (null: none): of a sampler, the median of its samples and the
-// range that holds 68% of them; of the other fitters, the best fit and
-// the error of its covariance. Those of its bootstrap, if it has one,
-// come first: the best fit, and its spread over the refits
-export interface Estimate {
-  value: number;
-  below: number | null;
-  above: number | null;
-}
-
-export function estimateOf(result: FitResult, name: string): Estimate {
-  const spread = result.bootstrap?.std[name] ?? null;
-  if (spread !== null) return { value: result.solutions[0].free[name], below: spread, above: spread };
-  const [low, median, high] = result.posterior?.[name] ?? [null, null, null];
-  if (low !== null && median !== null && high !== null) return { value: median, below: median - low, above: high - median };
-  const best = result.solutions[0];
-  const std = best.covariance?.std?.[name] ?? null;
-  return { value: best.free[name], below: std, above: std };
-}
-
-// The limit that an estimate is at (null: neither): nearer to it than its
-// error (the larger, of the samples of a sampler, which lie on one side of
-// it), and than 1/1000 of its range
-function limitAt({ value, below, above }: Estimate, min: number, max: number): 'min' | 'max' | null {
-  const near = Math.min((max - min) / 1000, Math.max(below ?? Infinity, above ?? Infinity));
-  return value - min <= near ? 'min' : max - value <= near ? 'max' : null;
-}
-
-// The errors of an estimate as text: ± one error, or, of the samples of a
-// sampler, one below and one above
-export function errorsText({ below, above }: Estimate): string {
-  if (below === null || above === null) return '';
-  return below === above ? ` ± ${significant(below, 2)}` : ` −${significant(below, 2)} +${significant(above, 2)}`;
 }
 
 export function ResultView({ run, name, products, stopped, onStarts }: { run: string; name: string; products: Product[]; stopped: string | null; onStarts: (values: Record<string, number>) => void }) {
@@ -156,11 +89,6 @@ function useRunObservations(run: string, products: Product[], config: unknown): 
 
 // What the evidence of a result depends on
 export const EVIDENCE_NOTE = 'The evidence: it depends on the priors too, so it compares only fits with the same ranges and priors of the parameters they share';
-
-// The evidence of a result as text (e.g. '−11406.2 ± 0.37')
-export function evidenceText({ log_z, log_z_error }: NonNullable<FitResult['evidence']>): string {
-  return `${significant(log_z, 6)}${log_z_error === null ? '' : ` ± ${significant(log_z_error, 2)}`}`;
-}
 
 // A merit: its label, its value, whether its label is a symbol, which
 // keeps its case, and what it is, if it is not plain
@@ -256,8 +184,8 @@ function errorsNote(result: FitResult, stopped: boolean): string | null {
 
 // The free parameters with their errors (see estimateOf), where each sits
 // in its range (one at a bound flagged), and the range; under them, what
-// to know of the errors (stopped: whether its bootstrap was), and the
-// fixed ones. A systemic velocity has it as the data measure it too, on
+// to know of the errors (stopped: whether its bootstrap was), and those
+// tied to others and the fixed ones. A systemic velocity has it as the data measure it too, on
 // their axis (measured: how much more than the parameter of this name),
 // where that is another number for its error (e.g. radio velocities)
 function BestParams({ result, best, measured, stopped }: { result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; stopped: boolean }) {
@@ -265,7 +193,11 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
   const sampled = result.posterior !== null && result.bootstrap === null;
   const note = errorsNote(result, stopped);
   const names = Object.keys(best.free);
-  const fixedNames = Object.keys(best.elements).filter((name) => !(name in best.free));
+  const others = Object.keys(best.elements).filter((name) => !(name in best.free));
+  // (by an expression of others, each with its element, e.g. 'b_vsys = a_vsys')
+  const tied = others.filter((name) => typeof propertyOf(properties, name) === 'string');
+  const fixed = others.filter((name) => !tied.includes(name));
+  const valueOf = (name: string) => significant(best.elements[name], 4);
   return (
     <div className="fx-card">
       <div className="fx-card-head">
@@ -283,13 +215,12 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
         </thead>
         <tbody>
           {names.map((name) => {
-            const property = propertyOf(properties, name);
-            const [min, max] = isObject(property) ? [property.min, property.max] : [undefined, undefined];
             const estimate = estimateOf(result, name);
             const value = estimate.value;
-            const ranged = typeof min === 'number' && typeof max === 'number' && max > min;
-            const span = ranged ? (value - min) / (max - min) : null;
-            const bound = ranged ? limitAt(estimate, min, max) : null;
+            const range = rangeOf(result, name);
+            const span = range && (value - range[0]) / (range[1] - range[0]);
+            const bound = limitOf(result, name);
+            const unconstrained = estimate.below === null && best.covariance?.unconstrained?.includes(name);
             const unit = unitText(unitOf(result.units, name) ?? null);
             return (
               <tr key={name} data-bound={bound || undefined}>
@@ -299,6 +230,11 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
                   <span className="fx-faint">
                     {errorsText(estimate)} {unit}
                   </span>
+                  {unconstrained && (
+                    <small className="fx-measured" title="The data do not constrain it, alone or with others: many values of it fit as well as this one">
+                      no error: not constrained
+                    </small>
+                  )}
                   {measured?.name === name && Math.abs(measured.shift) > (estimate.below ?? 1) / 10 && (
                     <small className="fx-measured" title="The model's velocity is relativistic; the data count theirs as radio or optical velocities, or from another rest">
                       {significant(value + measured.shift, 4)} on the axis of {measured.by}
@@ -306,8 +242,8 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
                   )}
                 </td>
                 <td>
-                  {span !== null ? (
-                    <span className="fx-range" title={`${min} to ${max}`}>
+                  {range !== null && span !== null ? (
+                    <span className="fx-range" title={`${range[0]} to ${range[1]}`}>
                       <i style={{ left: `${Math.min(100, Math.max(0, span * 100))}%` }} />
                       {bound && <em>at its {bound}</em>}
                     </span>
@@ -315,7 +251,7 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
                     <span className="fx-faint fx-small">no range</span>
                   )}
                 </td>
-                <td className="fx-num fx-faint">{ranged ? `${significant(min, 4)} … ${significant(max, 4)}` : ''}</td>
+                <td className="fx-num fx-faint">{range && `${significant(range[0], 4)} … ${significant(range[1], 4)}`}</td>
               </tr>
             );
           })}
@@ -326,28 +262,8 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
           {note}
         </p>
       )}
-      {fixedNames.length > 0 && (
-        <p className="fx-fixed-list">
-          Fixed: {fixedNames.map((name) => `${name} = ${significant(best.elements[name], 4)}`).join(' · ')}
-        </p>
-      )}
+      {tied.length > 0 && <p className="fx-fixed-list">Tied: {tied.map((name) => `${name} = ${String(propertyOf(properties, name))} = ${valueOf(name)}`).join(' · ')}</p>}
+      {fixed.length > 0 && <p className="fx-fixed-list">Fixed: {fixed.map((name) => `${name} = ${valueOf(name)}`).join(' · ')}</p>}
     </div>
   );
-}
-
-
-// The properties of an element of a parameter of a result (e.g.
-// 'vt[3]'): its own, else those of its parameter (as the library keys
-// them), of a list of one each, its own
-function propertyOf(properties: Record<string, unknown>, name: string): unknown {
-  if (name in properties) return properties[name];
-  const property = properties[keyName(name)];
-  const index = Number(name.slice(name.indexOf('[') + 1, -1));
-  return Array.isArray(property) && Number.isInteger(index) ? property[index] : property;
-}
-
-// The unit of an element of a parameter of a result (e.g. 'vt[3]'): that
-// of its parameter, by which the library keys them
-export function unitOf(units: Record<string, string>, name: string): string | undefined {
-  return units[name] ?? units[keyName(name)];
 }
