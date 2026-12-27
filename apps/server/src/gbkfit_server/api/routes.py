@@ -424,16 +424,19 @@ def view_channel(
 def view_spectrum(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         x: int | None = None, y: int | None = None, x0: int | None = None,
-        x1: int | None = None, y0: int | None = None, y1: int | None = None
+        x1: int | None = None, y0: int | None = None, y1: int | None = None,
+        errors: Literal['sigma', 'variance', 'inverse_variance']
+        | None = None
 ) -> SpectrumView:
     """
     Return the spectrum of a pixel (x, y) of a cube, or its total
     spectrum (the sum of its pixels in each channel): of all of them, or
-    of a region (x0 to x1, y0 to y1, inclusive); its spectral axis read
-    so (see _reading).
+    of a region (x0 to x1, y0 to y1, inclusive); of a cube of errors of
+    a kind (errors), the error of that sum; its spectral axis read so
+    (see _reading).
     """
     region = None if None in (x0, x1, y0, y1) else (x0, x1, y0, y1)
-    values = server.views.spectrum(path, hdu, x, y, region, reading)
+    values = server.views.spectrum(path, hdu, x, y, region, reading, errors)
     cube = server.views.cube(path, hdu, reading)
     return SpectrumView(
         values=_listed(values),

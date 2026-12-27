@@ -13,11 +13,11 @@ import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
 import { arrayRef, imagesOf, kept, sameImages } from '../../components/arrays';
 import { memberOf, optionTitle, propertiesOf, requiredOf, resolve, type Defs, type Schema } from '../../components/schema';
-import type { MapSource, Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
+import type { ErrorKind, MapSource, Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
-export type ErrorKind = 'sigma' | 'variance' | 'inverse_variance';
+export type { ErrorKind };
 export type MaskKind = 'valid' | 'invalid';
 export type Colours = 'sequential' | 'median' | 'zero';
 

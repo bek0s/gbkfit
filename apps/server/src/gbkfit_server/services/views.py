@@ -299,14 +299,16 @@ class Views:
             self, path: str, hdu: int, x: int | None = None,
             y: int | None = None,
             region: tuple[int, int, int, int] | None = None,
-            reading: Reading = Reading()
+            reading: Reading = Reading(), errors: str | None = None
     ) -> np.ndarray:
         """
         Return the spectrum of a pixel (x, y) of a cube (its channels,
         as read so, see cube), or, without one, its total spectrum: the
         sum of the values of its pixels in each channel (NaN left out;
         NaN where all are), of all its pixels or of those of a region
-        (x0, x1, y0, y1, inclusive).
+        (x0, x1, y0, y1, inclusive); of a cube of errors of a kind
+        (errors: 'sigma', 'variance' or 'inverse_variance'), the error
+        of that sum, of the same kind (see _error_of_sum).
 
         Raises
         ------
@@ -326,6 +328,8 @@ class Views:
                 f"the cube has {nx} x {ny} pixels; not the region "
                 f"({x0}-{x1}, {y0}-{y1})")
         pixels = values[:, y0:y1 + 1, x0:x1 + 1]
+        if errors is not None:
+            return _error_of_sum(pixels, errors)
         missing = np.isnan(pixels).all(axis=(1, 2))
         return np.where(missing, np.nan, np.nansum(pixels, axis=(1, 2)))
 
@@ -527,6 +531,24 @@ class Views:
             return path, hdu, 0
         filename = self._workspace.file(path)
         return filename, hdu, os.stat(filename).st_mtime_ns, reading
+
+
+def _error_of_sum(errors: np.ndarray, kind: str) -> np.ndarray:
+    """
+    Return the error of the sum of the pixels of each channel of a cube,
+    of their errors of a kind (a power of their standard deviations), as
+    independent ones: the root of the sum of the squares of the standard
+    deviations. Those not known (NaN, or not above 0) are left out; NaN
+    where none is.
+    """
+    power = dict(sigma=1, variance=2, inverse_variance=-2)[kind]
+    known = np.isfinite(errors) & (errors > 0)
+    variances = np.sum(
+        np.power(errors, 2 / power, where=known, out=np.zeros(
+            errors.shape)), axis=(1, 2))
+    return np.power(
+        variances, power / 2, where=variances > 0,
+        out=np.full(variances.shape, np.nan))
 
 
 def signal_of(

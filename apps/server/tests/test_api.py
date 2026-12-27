@@ -2097,6 +2097,12 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
         f'/api/v1/views/spectrum/{path}',
         params=query | dict(x0=1, x1=9, y0=0, y1=1)
     ).status_code == 400
+    # Of errors, the error of the sum: of 12 of 1, 3.5, not 12
+    for kind, error in dict(
+            sigma=12 ** 0.5, variance=12, inverse_variance=1 / 12).items():
+        assert client.get(
+            f'/api/v1/views/spectrum/{path}', params=query | dict(errors=kind)
+        ).json()['values'] == [None, None, pytest.approx(error), None, None]
     header, data = frames.decode(client.get(
         f'/api/v1/views/moments/{path}', params=query | dict(snr=0)).content)
     assert [a['name'] for a in header['arrays']] == [

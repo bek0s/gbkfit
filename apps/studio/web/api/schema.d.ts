@@ -446,8 +446,9 @@ export interface paths {
          * View Spectrum
          * @description Return the spectrum of a pixel (x, y) of a cube, or its total
          *     spectrum (the sum of its pixels in each channel): of all of them, or
-         *     of a region (x0 to x1, y0 to y1, inclusive); its spectral axis read
-         *     so (see _reading).
+         *     of a region (x0 to x1, y0 to y1, inclusive); of a cube of errors of
+         *     a kind (errors), the error of that sum; its spectral axis read so
+         *     (see _reading).
          */
         get: operations["view_spectrum_api_v1_views_spectrum__path__get"];
         put?: never;
@@ -3430,9 +3431,9 @@ export interface components {
         RecipeInfo: {
             /** Name */
             name: string;
-            /** Files */
             /** Command */
             command: string;
+            /** Files */
             files: components["schemas"]["RecipeFileInfo"][];
         };
         /**
@@ -4593,6 +4594,7 @@ export interface operations {
                 x1?: number | null;
                 y0?: number | null;
                 y1?: number | null;
+                errors?: ("sigma" | "variance" | "inverse_variance") | null;
                 spectral_rest?: string | null;
                 spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;

@@ -21,7 +21,7 @@
 // data.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FrameArray } from '../api/frames';
-import { useChannel, useDatasetMoments, useMoments, useSpectrum, type DatasetOf, type MapSource, type Reading } from '../api/queries';
+import { useChannel, useDatasetMoments, useMoments, useSpectrum, type DatasetOf, type ErrorKind, type MapSource, type Reading } from '../api/queries';
 import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
@@ -36,11 +36,12 @@ import { StepSlider } from './ui/sliders';
 
 // A cube of a dataset: its data (the first), their errors or their mask;
 // its array in its file (of a map, which image of an array of several),
-// and the unit of its values
+// the unit of its values, and, of errors, what they are
 export interface Layer extends MapSource {
   key: 'data' | 'error' | 'mask';
   title: string;
   unit: string | null;
+  errors?: ErrorKind;
 }
 
 type Moment = 'flux' | 'velocity' | 'dispersion' | 'skewness' | 'kurtosis' | 'h3' | 'h4';
@@ -192,7 +193,7 @@ export function CubeViewer({
   const moments = dataset ? ofDataset : ofFile;
   const momentMaps = dataset ? ofDataset.data?.arrays : ofFile.data;
   const isSignalAlone = dataset !== null && ofDataset.data?.isSignalAlone === true;
-  const spectrum = useSpectrum(layer.path, layer.hdu, shownPixel, selection, reading);
+  const spectrum = useSpectrum(layer.path, layer.hdu, shownPixel, selection, reading, true, layer.errors ?? null);
   // (a model without noise starts at the brightest channel of its total
   // spectrum, as its middle one may hold none of its light, e.g. between
   // two lines; once, before a channel is picked)

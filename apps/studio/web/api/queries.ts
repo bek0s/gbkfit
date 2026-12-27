@@ -304,10 +304,14 @@ async function readChannel(path: string, hdu: number, channel: number, reading: 
   return { plane: frame.arrays[0], nchannels, spectral, unit, range };
 }
 
+// What the values of errors are
+export type ErrorKind = NonNullable<components['schemas']['ArrayInfo']['holds']>;
+
 // The spectrum of a pixel of a cube, or (none) its total spectrum: the sum
 // of its pixels in each channel, of all of them or of a region (x0, x1,
-// y0, y1, inclusive); and the coordinates of its channels along its
-// spectral axis, read so, with their unit
+// y0, y1, inclusive), or, of a cube of errors of a kind, the error of that
+// sum; and the coordinates of its channels along its spectral axis, read
+// so, with their unit
 export function useSpectrum(
   path: string,
   hdu: number,
@@ -315,8 +319,9 @@ export function useSpectrum(
   region: [number, number, number, number] | null,
   reading: Reading | null = null,
   enabled = true,
+  errors: ErrorKind | null = null,
 ) {
-  return useQuery(spectrumQuery(path, hdu, pixel, region, reading, enabled));
+  return useQuery(spectrumQuery(path, hdu, pixel, region, reading, enabled, errors));
 }
 
 // The spectra of pixels of cubes (as useSpectrum: each its cube, of array
@@ -327,11 +332,11 @@ export function useSpectra(spectra: { path: string | undefined; pixel: [number, 
   }).map((result) => result.data);
 }
 
-function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null, region: [number, number, number, number] | null, reading: Reading | null, enabled: boolean) {
+function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null, region: [number, number, number, number] | null, reading: Reading | null, enabled: boolean, errors: ErrorKind | null = null) {
   const where = pixel !== null ? { x: pixel[0], y: pixel[1] } : region !== null ? { x0: region[0], x1: region[1], y0: region[2], y1: region[3] } : {};
-  const query = { hdu, ...where, ...readingQuery(reading) };
+  const query = { hdu, ...where, ...readingQuery(reading), ...(errors ? { errors } : {}) };
   return {
-    queryKey: keys.view('spectrum', path, hdu, pixel?.join() ?? '', region?.join() ?? '', readingKey(reading)),
+    queryKey: keys.view('spectrum', path, hdu, pixel?.join() ?? '', region?.join() ?? '', readingKey(reading), errors ?? ''),
     enabled,
     placeholderData: keepPreviousData,
     queryFn: () => data(api.GET('/api/v1/views/spectrum/{path}', { params: { path: { path }, query } })),
@@ -917,7 +922,8 @@ export function useUpdateBlock() {
       client.setQueryData(keys.piece(path), content);
       client.invalidateQueries({ queryKey: keys.piece(path) });
       renewSetups(client, path);
-      // (its type and time, as its project says them)
+      // (its type and time, as its project says them; and what uses the
+      // blocks that it names, or named)
       client.invalidateQueries({ queryKey: ['project'] });
     },
   });

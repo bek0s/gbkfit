@@ -16,6 +16,7 @@ import { HeaderView, type HeaderSource } from './HeaderView';
 import {
   cropRegion,
   dataMap,
+  errorKindOf,
   hasEdits,
   keptValues,
   KINDS,
@@ -141,7 +142,7 @@ function layersOf(item: Item, arrays: Arrays): Layer[] {
     const chosen = item.files[role];
     const array = arrays.found[role];
     if (!chosen || !array || planeToChoose(chosen, array)) return [];
-    return [{ key: role, title, path: chosen.file, hdu: array.index, plane: chosen.plane, unit: array.unit }];
+    return [{ key: role, title, path: chosen.file, hdu: array.index, plane: chosen.plane, unit: array.unit, ...(role === 'error' ? { errors: errorKindOf(item, arrays) ?? 'sigma' } : {}) }];
   });
 }
 

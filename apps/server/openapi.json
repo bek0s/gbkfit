@@ -1245,7 +1245,7 @@
     "/api/v1/views/spectrum/{path}": {
       "get": {
         "summary": "View Spectrum",
-        "description": "Return the spectrum of a pixel (x, y) of a cube, or its total\nspectrum (the sum of its pixels in each channel): of all of them, or\nof a region (x0 to x1, y0 to y1, inclusive); its spectral axis read\nso (see _reading).",
+        "description": "Return the spectrum of a pixel (x, y) of a cube, or its total\nspectrum (the sum of its pixels in each channel): of all of them, or\nof a region (x0 to x1, y0 to y1, inclusive); of a cube of errors of\na kind (errors), the error of that sum; its spectral axis read so\n(see _reading).",
         "operationId": "view_spectrum_api_v1_views_spectrum__path__get",
         "parameters": [
           {
@@ -1360,6 +1360,27 @@
                 }
               ],
               "title": "Y1"
+            }
+          },
+          {
+            "name": "errors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sigma",
+                    "variance",
+                    "inverse_variance"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Errors"
             }
           },
           {
@@ -8005,6 +8026,10 @@
             "type": "string",
             "title": "Name"
           },
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/RecipeFileInfo"
@@ -8016,6 +8041,7 @@
         "type": "object",
         "required": [
           "name",
+          "command",
           "files"
         ],
         "title": "RecipeInfo",
@@ -8026,10 +8052,6 @@
           "id": {
             "type": "string",
             "title": "Id"
-          "command": {
-            "type": "string",
-            "title": "Command"
-          },
           },
           "what": {
             "type": "string",
@@ -8041,7 +8063,6 @@
           },
           "stage": {
             "type": "string",
-          "command",
             "title": "Stage"
           },
           "elapsed": {
