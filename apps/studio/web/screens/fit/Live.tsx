@@ -8,6 +8,7 @@ import { useFileText } from '../../api/queries';
 import { duration, significant } from '../../components/format';
 
 interface Report {
+  // ('fit', then 'uncertainty', of its covariance, and 'bootstrap')
   stage: string;
   nevals: number;
   elapsed: number;
@@ -15,7 +16,13 @@ interface Report {
   best_chi2: number;
   best: Record<string, number> | null;
   final: boolean;
+  // (how far it is, if its length is fixed: e.g. 6 of 50 refits)
+  done: number | null;
+  total: number | null;
+  unit: string | null;
 }
+
+const DOING: Record<string, string> = { fit: 'fitting', uncertainty: 'the covariance', bootstrap: 'the bootstrap' };
 
 export function LiveView({ path, version }: { path: string | null; version: string }) {
   const text = useFileText(path, 2000, version);
@@ -41,8 +48,16 @@ export function LiveView({ path, version }: { path: string | null; version: stri
       <div className="fx-card fx-merits">
         <div>
           <span className="fx-overline">Doing</span>
-          <b>{last.stage}</b>
+          <b>{DOING[last.stage] ?? last.stage}</b>
         </div>
+        {last.total !== null && last.done !== null && (
+          <div>
+            <span className="fx-overline">{last.unit}</span>
+            <b>
+              {last.done.toLocaleString()} of {last.total.toLocaleString()}
+            </b>
+          </div>
+        )}
         <div>
           <span className="fx-overline">Models</span>
           <b>{last.nevals.toLocaleString()}</b>
@@ -93,7 +108,8 @@ export function LiveView({ path, version }: { path: string | null; version: stri
 // labelled, and the report under the pointer
 function Trace({ reports, merit }: { reports: Report[]; merit: string }) {
   const [hover, setHover] = useState<Report | null>(null);
-  const points = reports.filter((r) => Number.isFinite(r.best_chi2));
+  // (its models: those of the refits of a bootstrap are of other data)
+  const points = reports.filter((r) => r.stage !== 'bootstrap' && Number.isFinite(r.best_chi2));
   if (points.length < 2) return <p className="ob-text fx-pad">The line shows from the second report.</p>;
   const [w, h, left, bottom] = [520, 200, 64, 24];
   const xs = points.map((r) => r.nevals);

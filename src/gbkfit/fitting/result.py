@@ -485,6 +485,12 @@ class FitResult:
     periods : dict
         The period of each periodic element (see ParamSpace.periods), by
         name.
+    beam_pixels : tuple of (float or None)
+        Of the data of each observation with data, how many pixels a
+        beam covers, if the fit counts them as independent
+        (see Dataset.beam_pixels): the errors of the covariance and of
+        the posterior are then about its square root too small. The
+        bootstrap in blocks has no such bias (see BootstrapBlocks).
     raw : object
         The result object of the fitter's library, for experts (not
         dumped).
@@ -503,6 +509,7 @@ class FitResult:
     bootstrap: Bootstrap | None = None
     units: dict[str, str] = dataclasses.field(default_factory=dict)
     periods: dict[str, float] = dataclasses.field(default_factory=dict)
+    beam_pixels: tuple[float | None, ...] = ()
     raw: object = dataclasses.field(default=None, repr=False)
 
     @classmethod
@@ -558,7 +565,9 @@ class FitResult:
             bootstrap=None if bootstrap is None
             else _read_bootstrap(bootstrap, info['bootstrap'], periods),
             units=info['units'],
-            periods=periods)
+            periods=periods,
+            # (not in the results of versions before it)
+            beam_pixels=tuple(info.get('beam_pixels', ())))
 
     def best(self) -> FitSolution:
         """Return the best solution."""
@@ -613,6 +622,11 @@ class FitResult:
         if best.covariance and best.covariance.at_bounds:
             lines.append(
                 f"at a bound: {list(best.covariance.at_bounds)}")
+        if pixels := max((n for n in self.beam_pixels if n), default=None):
+            lines.append(
+                f"the errors count each pixel as independent, but a beam "
+                f"covers {pixels:.3g}: about {math.sqrt(pixels):.2g} times "
+                f"too small, but those of a bootstrap")
         return '\n'.join(lines)
 
     def _unit(self, name: str) -> str:
@@ -630,7 +644,8 @@ class FitResult:
         """
         return dict(
             fitter=self.fitter, params=self.params, units=self.units,
-            periods=self.periods, versions=self.versions,
+            periods=self.periods, beam_pixels=list(self.beam_pixels),
+            versions=self.versions,
             nevals=self.nevals, time=self.time, success=self.success,
             message=self.message, diagnostics=self.diagnostics,
             evidence=None if self.evidence is None

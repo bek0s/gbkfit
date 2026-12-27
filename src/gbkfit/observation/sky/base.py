@@ -43,6 +43,7 @@ from ._flux_scale import FluxScaledPlan
 from ._options import (
     GRID_OPTIONS, config_value, dump_grid, in_files,
     without_options_from_data)
+from ._resolution import grid_resolution
 from ._scene import SeenScenes, check_scene, make_scenes
 from .depth import Depth
 from .weights import Weights, weights_geometry
@@ -1054,6 +1055,18 @@ class ObservationSky(Observation, abc.ABC):
     def instrument(self) -> Instrument:
         """Return the instrument."""
         return self._sky_options.instrument
+
+    def resolution(self) -> tuple[float, ...] | None:
+        """
+        Return the widths at half maximum of the PSF and the LSF of its
+        instrument along each axis of the grid of its data, in its
+        pixels and channels (0 without one), or None if its data are not
+        on a grid (see Observation.resolution).
+        """
+        if not issubclass(self.dataset_class, DatasetGrid):
+            return None
+        instrument = self.instrument()
+        return grid_resolution(self, instrument.psf(), instrument.lsf())
 
     def model_unit(
             self, key: str

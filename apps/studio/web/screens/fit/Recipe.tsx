@@ -10,7 +10,8 @@
 // model is seen (what each sees, the noise of its mock data, its grid),
 // and their likelihood; its fitter, a fitter of the project (see
 // FitterScreen) or one written in the fit, of a type and its options, a
-// row each; and how many of its parameters a fit frees. Its parameters, a
+// row each, and the bootstrap of its errors (see Bootstrap); and how many
+// of its parameters a fit frees. Its parameters, a
 // tab of their own (see FitParams): the list can be long. The words of the
 // setups (of:, use:) stay in the file (see recipe.ts).
 import { useQueries } from '@tanstack/react-query';
@@ -30,11 +31,12 @@ import { useRemembered } from '../../components/remember';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
+import { BootstrapBlock } from './Bootstrap';
 import { countsText, FitParams } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { EditedBlock } from '../editing';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
-import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutItem, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
+import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
 // owner, the option of the setup that makes it (e.g. ['galaxies', 0,
@@ -103,6 +105,7 @@ export function FitSheet({
                 <ObservationsBlock project={project} setup={setup} draft={draft} all={pieces?.observations ?? []} datasets={pieces?.datasets ?? []} valued={valued} galaxies={galaxies} samplings={samplings} errors={errors} defs={defs} />
               </div>
               {defs && <FitterBlock project={project} setup={setup} draft={draft} shared={pieces?.fitters ?? []} blocks={pieces ?? {}} defs={defs} />}
+              {defs && <BootstrapBlock project={project} setup={setup} draft={draft} blocks={pieces ?? {}} defs={defs} />}
               <ParamsLine params={params} described={described} onShow={() => setTab('params')} />
             </div>
           ) : (
@@ -697,9 +700,4 @@ function ParamsLine({ params, described, onShow }: { params: SetupParam[]; descr
     </section>
     </ProblemField>
   );
-}
-
-function withoutKey(options: Options, key: string): Options {
-  const { [key]: _, ...rest } = options;
-  return rest;
 }

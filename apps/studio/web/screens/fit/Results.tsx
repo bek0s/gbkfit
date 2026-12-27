@@ -6,6 +6,7 @@
 // the fit evaluates it, through each observation); its free parameters at the
 // best fit with their errors and where each sits in its range (one at a
 // bound is flagged); the curves of its galaxy, and its posterior.
+import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useFileText, usePiece, useRunCurves } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
@@ -41,7 +42,7 @@ export interface Solution {
   reduced_chi2: number | null;
   aic: number | null;
   bic: number | null;
-  covariance?: { std?: Record<string, number> } | null;
+  covariance?: { std?: Record<string, number>; scaled?: boolean } | null;
 }
 
 export interface FitResult {
@@ -54,13 +55,20 @@ export interface FitResult {
   evidence: { log_z: number; log_z_error: number | null } | null;
   // (of samplers: the 16th, 50th and 84th percentiles of each element)
   posterior: Record<string, [number | null, number | null, number | null]> | null;
+  // (its refits that found a best fit, those that failed, and the spread
+  // of each element over them)
+  bootstrap: { nsamples: number; nfailed: number; std: Record<string, number | null> } | null;
+  // (of each dataset, the pixels that a beam covers, if the fit counts
+  // them as independent; none of a run of an older version)
+  beam_pixels?: (number | null)[];
   solutions: Solution[];
 }
 
 // The value of a free parameter of a result, and its errors below and
 // above it (null: none): of a sampler, the median of its samples and the
 // range that holds 68% of them; of the other fitters, the best fit and
-// the error of its covariance
+// the error of its covariance. Those of its bootstrap, if it has one,
+// come first: the best fit, and its spread over the refits
 export interface Estimate {
   value: number;
   below: number | null;
@@ -68,6 +76,8 @@ export interface Estimate {
 }
 
 export function estimateOf(result: FitResult, name: string): Estimate {
+  const spread = result.bootstrap?.std[name] ?? null;
+  if (spread !== null) return { value: result.solutions[0].free[name], below: spread, above: spread };
   const [low, median, high] = result.posterior?.[name] ?? [null, null, null];
   if (low !== null && median !== null && high !== null) return { value: median, below: median - low, above: high - median };
   const best = result.solutions[0];
@@ -95,7 +105,8 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
   const text = useFileText(file ? `${run}/${file.path}` : null);
   const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : undefined), [text.data]);
   const bestConfig = fittedConfig(products);
-  const observations = useRunObservations(run, products, bestConfig);
+  const recipe = usePiece(bestConfig ? `${run}/${bestConfig.path}` : null).data;
+  const observations = useRunObservations(run, products, recipe);
   if (!file) return <p className="ob-text">The run has no result: it did not end with one.</p>;
   if (text.error) return <p className="error">{text.error.message}</p>;
   if (!result) return <p className="ob-text">Reading the result…</p>;
@@ -113,7 +124,7 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
       {best && bestConfig && (
         <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
-      {best && <BestParams result={result} best={best} />}
+      {best && <BestParams result={result} best={best} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
       {best && <CurvesCard run={run} />}
       {best && posterior && <PosteriorCard path={`${run}/${posterior.path}`} free={Object.keys(best.free)} />}
     </div>
@@ -124,10 +135,9 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
 // pieces (see setup.json of the run: their files, that of the setup itself
 // of those in place, which have none), and its type, as the recipe of the
 // best fit has it, in their order
-function useRunObservations(run: string, products: Product[], best: Product | undefined): { name: string | null; type: string | null }[] {
+function useRunObservations(run: string, products: Product[], config: unknown): { name: string | null; type: string | null }[] {
   const setup = products.find((p) => p.kind === 'setup');
   const text = useFileText(setup ? `${run}/${setup.path}` : null);
-  const config = usePiece(best ? `${run}/${best.path}` : null).data;
   return useMemo(() => {
     const sources = text.data ? (JSON.parse(text.data) as { file?: string; observations?: (string | null)[] }) : undefined;
     const items = isObject(config) ? itemsOf(config, 'observations') : [];
@@ -205,19 +215,41 @@ export function withBands(curves: Curve[], info: RunCurves): Curve[] {
   return curves.map((curve) => (info.low[curve.name] && info.high[curve.name] ? { ...curve, band: { low: info.low[curve.name], high: info.high[curve.name] } } : curve));
 }
 
+// What the values and the errors of a result are (see estimateOf)
+function errorsAre(result: FitResult): string {
+  if (result.bootstrap) return `the free ones at the best fit, ± their spread over ${result.bootstrap.nsamples} refits (bootstrap)`;
+  if (result.posterior) return 'the free ones: the median of the samples, and the range of 68% of them';
+  const covariance = result.solutions[0].covariance;
+  return covariance ? `the free ones at the best fit, ± the errors of its covariance${covariance.scaled ? ', scaled by χ²ᵣ' : ''}` : 'the free ones at the best fit';
+}
+
+// What to know of the errors of a result (null: nothing): that a beam
+// covers many of the pixels they count as independent, unless they are of
+// a bootstrap; and that its bootstrap was stopped
+function errorsNote(result: FitResult, stopped: boolean): string | null {
+  const pixels = Math.max(0, ...(result.beam_pixels ?? []).map((n) => n ?? 0));
+  const notes = [
+    ...(stopped ? ['its bootstrap was stopped'] : []),
+    ...(!result.bootstrap && pixels >= 2 ? [`the errors count each pixel as independent, but a beam covers ${Math.round(pixels)}: about ${significant(Math.sqrt(pixels), 2)} times too small${stopped ? '' : ' (a bootstrap, in the recipe, is not)'}`] : []),
+  ];
+  return notes.length ? upperFirst(`${notes.join('; ')}.`) : null;
+}
+
 // The free parameters with their errors (see estimateOf), where each sits
-// in its range (one at a bound flagged), and the range; the fixed ones
-// under them
-function BestParams({ result, best }: { result: FitResult; best: Solution }) {
+// in its range (one at a bound flagged), and the range; under them, what
+// to know of the errors (stopped: whether its bootstrap was), and the
+// fixed ones
+function BestParams({ result, best, stopped }: { result: FitResult; best: Solution; stopped: boolean }) {
   const properties = result.params.properties ?? {};
-  const sampled = result.posterior !== null;
+  const sampled = result.posterior !== null && result.bootstrap === null;
+  const note = errorsNote(result, stopped);
   const names = Object.keys(best.free);
   const fixedNames = Object.keys(best.elements).filter((name) => !(name in best.free));
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Its values</h2>
-        <span className="fx-faint fx-small">{sampled ? 'the free ones: the median of the samples, and the range of 68% of them' : 'the free ones at the best fit, ± their errors'}</span>
+        <span className="fx-faint fx-small">{errorsAre(result)}</span>
       </div>
       <table className="fx-best">
         <thead>
@@ -263,6 +295,11 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
           })}
         </tbody>
       </table>
+      {note && (
+        <p className="fx-fixed-list" role="note">
+          {note}
+        </p>
+      )}
       {fixedNames.length > 0 && (
         <p className="fx-fixed-list">
           Fixed: {fixedNames.map((name) => `${name} = ${significant(best.elements[name], 4)}`).join(' · ')}

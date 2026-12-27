@@ -1688,6 +1688,55 @@ def test_bootstrap_options_that_do_not_suit_the_fit_refused(
             dict(nsamples=5, scheme=scheme)))
 
 
+def test_a_bootstrap_takes_blocks_of_twice_the_resolution_by_default():
+    # Of the PSF, a Gaussian of a dispersion of 1.5 arcsec (3.5 at half
+    # maximum), on pixels of 1 arcsec; its progress counts the refits
+    from gbkfit.fitting import (
+        BootstrapBlocks, BootstrapOptions, fitter_parser, run_bootstrap)
+    objective = mock_objective(DriverHost())
+    options = BootstrapOptions.load(dict(nsamples=3))
+    assert BootstrapOptions.load({}).nsamples() == 50
+    assert options.dump() == dict(nsamples=3)
+    [scheme] = options.schemes(objective.likelihoods()).values()
+    assert scheme.size() == (8, 8)
+    params = ParamSpace.from_properties(
+        objective.pdescs(), bounded_properties())
+    fitter = fitter_parser.load(dict(type='scipy.least_squares'))
+    start = fitter.fit(objective, params).best().elements
+    reports = []
+    default = run_bootstrap(
+        objective, params, start, fitter, options, observers=[reports.append])
+    given = run_bootstrap(
+        objective, params, start, fitter,
+        BootstrapOptions(3, BootstrapBlocks([8, 8])))
+    np.testing.assert_array_equal(default.samples, given.samples)
+    assert [(x.stage, x.done, x.total, x.unit) for x in reports] == [
+        ('bootstrap', i, 3, 'refits') for i in (1, 2, 3)]
+
+
+def test_a_result_says_how_many_pixels_a_beam_of_its_data_covers():
+    # Whose noise the fit counts as independent
+    import dataclasses
+    from gbkfit.fitting import fitter_parser
+    from gbkfit.io import Beam
+    beam = Beam(4.0, 2.0)
+    image = Data(np.zeros((8, 8)), beam=beam)
+    dataset = DatasetPixelBrightness(image, step=0.5)
+    assert dataset.beam_pixels() == pytest.approx(beam.area() / 0.25)
+    assert DatasetPixelBrightness(Data(
+        np.zeros((8, 8)), beam=beam, spatial_correlation=PSFGauss(3.0))
+    ).beam_pixels() is None
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), bounded_properties())
+    result = fitter_parser.load(dict(type='scipy.least_squares')).fit(
+        objective, params)
+    assert result.beam_pixels == (None,)
+    assert 'a beam covers' not in result.summary()
+    result = dataclasses.replace(result, beam_pixels=(None, 28.3))
+    assert 'a beam covers 28.3: about 5.3 times too small' in result.summary()
+
+
 def test_bootstrap_blocks_have_sizes_above_0():
     from gbkfit.fitting import BootstrapOptions
     with pytest.raises(

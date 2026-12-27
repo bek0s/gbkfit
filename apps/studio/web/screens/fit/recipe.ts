@@ -333,3 +333,9 @@ export function sourceOf(source: string | null | undefined, setupFile: string): 
   const match = /^params\/(.+)\.(yaml|json)$/.exec(source);
   return { label: match ? match[1] : source, own: false };
 }
+
+// Options without one of them
+export function withoutKey(options: Options, key: string): Options {
+  const { [key]: _, ...rest } = options;
+  return rest;
+}

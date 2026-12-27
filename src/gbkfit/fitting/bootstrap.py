@@ -5,6 +5,8 @@ of a fit plus its residuals, redrawn (see run_bootstrap).
 
 import abc
 import logging
+import math
+import time
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Annotated, Any, NamedTuple
 
@@ -19,8 +21,10 @@ from gbkfit.fitting._subfits import Outcome, run_subfits
 from gbkfit.fitting.base import Fitter, NoSolutionError
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import SubFitLog, fingerprint
+from gbkfit.fitting.progress import FitProgress, ProgressObserver
 from gbkfit.fitting.result import Bootstrap
 from gbkfit.objective import Likelihoods, Objective
+from gbkfit.observation import Observation
 from gbkfit.params import (
     EvaluationError, ParamEvaluationError, ParamSpace, ParamValues)
 
@@ -40,6 +44,12 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
+# The size of the blocks that are not given a size, in widths (FWHM) of
+# the resolution of the data. Of noise correlated by a beam, blocks of
+# one width give 2/3 of the errors of a fit, of two some 80%; wider
+# ones give little more, and are fewer.
+_BLOCK_WIDTHS = 2
+
 
 class BootstrapScheme(TypedSerializable, abc.ABC):
     """
@@ -48,6 +58,18 @@ class BootstrapScheme(TypedSerializable, abc.ABC):
     (e.g. within the beam): each kind of data offers the schemes it can
     (e.g. see Dataset.resample_blocks).
     """
+
+    def of(self, observation: Observation) -> BootstrapScheme:
+        """
+        Return it for the data of an observation, with what it leaves to
+        them (e.g. see BootstrapBlocks); by default, itself. Raises
+        ValueError if they do not give it.
+        """
+        return self
+
+    def summary(self) -> str:
+        """Return what it does, in a few words, for a log."""
+        return self.type_title().lower()
 
     def check(self, dataset: Dataset, params: ParamSpace) -> None:
         """
@@ -102,15 +124,18 @@ class BootstrapBlocks(BootstrapScheme):
     at random. The blocks are drawn with replacement, from those with
     residuals in all of their values (see Dataset.resample_blocks). Each
     kind of data says what its blocks are (see Dataset.check_blocks;
-    e.g. pixels and channels of a cube). Blocks of at least a beam (and
-    of the width of the line spread in channels) keep the correlations
-    of the noise.
+    e.g. pixels and channels of a cube). Blocks wider than a beam (and
+    than the line spread, in channels) keep the correlations of the
+    noise: the errors of blocks of its width at half maximum are a third
+    too small, and of twice that a fifth.
 
     Parameters
     ----------
-    size : Sequence of float
+    size : Sequence of float, optional
         The size of the blocks (e.g. x, y and the channels of a cube, in
-        pixels and channels).
+        pixels and channels); by default, twice the widths at half
+        maximum of the PSF and the LSF of the observation, for data on a
+        grid (see Observation.resolution).
 
     Raises
     ------
@@ -124,6 +149,8 @@ class BootstrapBlocks(BootstrapScheme):
     Kunsch, H. R. 1989, Ann. Statist., 17, 1217
     """
 
+    config_titles = dict(size='Size of the blocks')
+
     @staticmethod
     def type() -> str:
         return 'blocks'
@@ -133,17 +160,36 @@ class BootstrapBlocks(BootstrapScheme):
         return 'Resampled blocks'
 
     def dump(self) -> dict[str, Any]:
-        return dict(type=self.type(), size=list(self._size))
+        info: dict[str, Any] = dict(type=self.type())
+        if self._size is not None:
+            info['size'] = list(self._size)
+        return info
 
     def __init__(
-            self, size: Annotated[Sequence[Annotated[float, Gt(0)]], Len(1)]
+            self,
+            size: Annotated[Sequence[Annotated[float, Gt(0)]], Len(1)]
+            | None = None
     ):
         check_options(BootstrapBlocks.__init__, locals())
-        self._size = tuple(size)
+        self._size = None if size is None else tuple(size)
 
-    def size(self) -> tuple[float, ...]:
-        """Return the size of the blocks."""
+    def size(self) -> tuple[float, ...] | None:
+        """Return the size of the blocks, if given (see of)."""
         return self._size
+
+    def of(self, observation: Observation) -> BootstrapBlocks:
+        if self._size is not None:
+            return self
+        widths = observation.resolution()
+        if widths is None:
+            raise ValueError(
+                f"the data of {observation.type()} are not on a grid: give "
+                f"the size of their blocks")
+        return BootstrapBlocks(
+            [max(1, math.ceil(_BLOCK_WIDTHS * width)) for width in widths])
+
+    def summary(self) -> str:
+        return f"blocks of {' x '.join(f'{n:g}' for n in self._size)}"
 
     def check(self, dataset: Dataset, params: ParamSpace) -> None:
         dataset.check_blocks(self._size)
@@ -223,12 +269,15 @@ class BootstrapOptions(Serializable):
 
     Parameters
     ----------
-    nsamples : int
-        The number of refits.
-    scheme : BootstrapScheme or Mapping of str to BootstrapScheme
+    nsamples : int, optional
+        The number of refits. Some 50 are enough for standard errors
+        (Efron & Tibshirani 1993, section 6.4).
+    scheme : BootstrapScheme or Mapping of them, optional
         How the residuals of the data of every observation with data are
         redrawn, or of each, by observation name
-        (see ObservationGroup.per_observation, and the examples).
+        (see ObservationGroup.per_observation, and the examples). By
+        default, in blocks for data on a grid (see BootstrapBlocks), and
+        from the errors of the others (see BootstrapGauss).
     fitter : Fitter, optional
         The fitter of the refits; by default, that of the fit. The
         refits work out no uncertainty.
@@ -243,6 +292,12 @@ class BootstrapOptions(Serializable):
 
     Examples
     --------
+    The defaults:
+
+    .. code-block:: yaml
+
+        bootstrap: {}
+
     One scheme for every observation:
 
     .. code-block:: yaml
@@ -266,13 +321,20 @@ class BootstrapOptions(Serializable):
               type: gauss
     """
 
+    config_titles = dict(
+        nsamples='Refits',
+        scheme='Residuals redrawn',
+        fitter='Fitter of the refits',
+        seed='Seed')
+
     def dump(self) -> dict[str, Any]:
-        scheme = (
-            {name: bootstrap_scheme_parser.dump(item)
-             for name, item in self._scheme.items()}
-            if isinstance(self._scheme, dict)
-            else bootstrap_scheme_parser.dump(self._scheme))
-        info: dict[str, Any] = dict(nsamples=self._nsamples, scheme=scheme)
+        info: dict[str, Any] = dict(nsamples=self._nsamples)
+        if self._scheme is not None:
+            info['scheme'] = (
+                {name: bootstrap_scheme_parser.dump(item)
+                 for name, item in self._scheme.items()}
+                if isinstance(self._scheme, dict)
+                else bootstrap_scheme_parser.dump(self._scheme))
         if self._fitter is not None:
             info['fitter'] = self._fitter.dump()
         if self._seed is not None:
@@ -281,8 +343,9 @@ class BootstrapOptions(Serializable):
 
     def __init__(
             self,
-            nsamples: Annotated[int, Ge(2)],
-            scheme: BootstrapScheme | Mapping[str, BootstrapScheme],
+            nsamples: Annotated[int, Ge(2)] = 50,
+            scheme: BootstrapScheme | Mapping[str, BootstrapScheme]
+            | None = None,
             fitter: Fitter | None = None,
             seed: Seed | None = None
     ):
@@ -309,19 +372,27 @@ class BootstrapOptions(Serializable):
         """
         Return the scheme of each observation with data of the group of
         some likelihoods (those a bootstrap refits;
-        see Likelihoods.observations), by index.
+        see Likelihoods.observations), by index, for its data
+        (see BootstrapScheme.of).
 
         Raises
         ------
         ValueError
             If the schemes are given by name, and do not name each
             observation with data
-            (see ObservationGroup.per_observation).
+            (see ObservationGroup.per_observation), or a scheme needs
+            what the data do not give.
         """
-        observed = likelihoods.observations()
-        schemes = likelihoods.group().per_observation(
-            self._scheme, 'scheme', observed)
-        return {i: schemes[i] for i in observed}
+        group, observed = likelihoods.group(), likelihoods.observations()
+        observations = group.observations()
+        schemes = group.per_observation(self._scheme, 'scheme', observed)
+
+        def default(observation: Observation) -> BootstrapScheme:
+            on_grid = observation.resolution() is not None
+            return BootstrapBlocks() if on_grid else BootstrapGauss()
+        return {
+            i: (schemes[i] or default(observations[i])).of(observations[i])
+            for i in observed}
 
     def check(self, likelihoods: Likelihoods, params: ParamSpace) -> None:
         """
@@ -355,7 +426,8 @@ def run_bootstrap(
         options: BootstrapOptions,
         pool: WorkerPool | None = None,
         control: StopControl | None = None,
-        log: SubFitLog | None = None
+        log: SubFitLog | None = None,
+        observers: Sequence[ProgressObserver] = ()
 ) -> Bootstrap:
     """
     Work out the errors of a fit by a bootstrap: refit data made of the
@@ -418,6 +490,9 @@ def run_bootstrap(
         resume, whose refits are taken as they are. It must be of the
         same fit, scheme, fitter and seed; the number of refits can
         differ.
+    observers : Sequence of ProgressObserver, optional
+        Who receives its progress, as each refit ends: the stage
+        'bootstrap', done of total refits (see FitProgress).
 
     Returns
     -------
@@ -460,6 +535,9 @@ def run_bootstrap(
     observed = objective.observations()
     by_index = options.schemes(objective.likelihoods())
     schemes = [by_index[i] for i in observed]
+    _log.info(
+        "bootstrap of %d refits: %s", options.nsamples(),
+        '; '.join(scheme.summary() for scheme in schemes))
     model_data = objective.model_h(values)
     models = [
         {key: item.data.copy() for key, item in model_data[i].items()}
@@ -483,7 +561,8 @@ def run_bootstrap(
     if log is not None:
         log.begin(
             dict(data=fingerprint(objective.datasets()), elements=names,
-                 scheme=options.dump()['scheme'], fitter=refitter.dump(),
+                 scheme=[bootstrap_scheme_parser.dump(x) for x in schemes],
+                 fitter=refitter.dump(),
                  seed=seed),
             evaluation.merits.chi2)
 
@@ -504,7 +583,22 @@ def run_bootstrap(
             tuple(datasets), start_params,
             refitter.with_seed(fitter_seeds[k]), derived)
 
+    begin = time.perf_counter()
+    chi2 = float(evaluation.merits.chi2)
+    best = {name: float(start[name]) for name in params.free_elements()}
+    ended: list[int] = []
+    nevals = 0
+
     def report(k: int, outcome: Outcome, logged: bool) -> None:
+        nonlocal nevals
+        ended.append(k)
+        nevals += outcome.get('nevals', 0)
+        progress = FitProgress(
+            'bootstrap', nevals, time.perf_counter() - begin,
+            outcome.get('chi2', math.nan), chi2, best, done=len(ended),
+            total=options.nsamples(), unit='refits')
+        for observer in observers:
+            observer(progress)
         refit = f"bootstrap refit {k + 1}/{options.nsamples()}" + (
             " (from the log)" if logged else "")
         if 'error' in outcome:
@@ -586,4 +680,4 @@ def _refit(
         row=[float(best.elements[name]) for name in refit.params.kinds()]
         + [float(best.derived.get(name, np.nan)) for name in refit.derived],
         chi2=float(best.chi2), success=bool(result.success),
-        message=str(result.message))
+        message=str(result.message), nevals=result.nevals)

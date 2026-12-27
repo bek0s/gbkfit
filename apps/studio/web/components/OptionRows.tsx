@@ -290,7 +290,7 @@ export function OptionRow({
     if (shape === 'pair') return row(<AxesInput value={value} fallback={fallback} count={2} label={heading} linkable={LINKED_PAIRS.includes(name)} valid={valid} onChange={onChange} />);
     if (shape === 'values') return row(<AxesInput value={value} fallback={fallback} count={lengthOf(all[0]) ?? 2} label={heading} linkable={false} valid={valid} onChange={onChange} />);
     // (a list of long numbers, across the unit too)
-    return row(<ListInput value={value} label={heading} valid={valid} onChange={onChange} />, { wideBox: pairText(value).length > 11 });
+    return row(<ListInput value={value} label={heading} none={ctx.none} valid={valid} onChange={onChange} />, { wideBox: pairText(value).length > 11 });
   }
   if (shape === 'names') {
     const names = Array.isArray(value) ? value.map(String) : [];
@@ -818,15 +818,15 @@ function RecordItem({ ctx, record, heading, label, path, value, onChange, onRemo
 
 // A list of numbers as typed (e.g. '2 × 2 × 1'): a click selects it, to
 // type another over it; set as it is typed once each of its numbers is
-// valid
-function ListInput({ value, label, valid, onChange }: { value: unknown; label: string; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
+// valid; none, what no numbers read as
+function ListInput({ value, label, none = 'none', valid, onChange }: { value: unknown; label: string; none?: string; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input
       className="sh-num"
       aria-label={label}
       value={typing ?? listText(value)}
-      placeholder="none"
+      placeholder={none}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => {
         setTyping(event.target.value);

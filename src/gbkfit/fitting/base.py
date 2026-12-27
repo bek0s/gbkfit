@@ -584,6 +584,9 @@ class Fitter(TypedSerializable, abc.ABC):
                 for name in [*params.pdescs(), *params.derived()]
                 if (unit := params.unit(name)) is not None},
             periods=params.periods(),
+            beam_pixels=tuple(
+                dataset.beam_pixels()
+                for dataset in problem.objective().datasets()),
             raw=run.raw)
 
     @abc.abstractmethod

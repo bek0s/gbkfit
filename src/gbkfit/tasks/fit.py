@@ -11,7 +11,7 @@ import os
 import signal
 import threading
 import time
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from typing import Any
 
 from gbkfit.config import FORMAT_VERSION, ConfigError
@@ -210,8 +210,9 @@ def bootstrap(output_dir: str, config: str) -> None:
             file._replace(config=file.config | bootstrap_cfg)) as setup:
         with gbkfit.outputs.reopen(output_dir) as run, _runs.run_log(run):
             control = StopControl()
-            with _stop_on_interrupt(control):
-                boot = _bootstrap(setup, best.elements, control)
+            with (_stop_on_interrupt(control),
+                  _progress.console_progress(_log) as console):
+                boot = _bootstrap(setup, best.elements, (console,), control)
             if boot is None:
                 return
             dataclasses.replace(result, bootstrap=boot).write(run)
@@ -270,20 +271,19 @@ def _read_config(config: str) -> ConfigFile:
 def _bootstrap(
         setup: Setup,
         start: dict[str, float],
+        observers: Sequence[gbkfit.fitting.ProgressObserver],
         control: StopControl,
         log: gbkfit.fitting.SubFitLog | None = None
 ) -> gbkfit.fitting.Bootstrap | None:
     """
     Bootstrap a fit of a setup from its best fit (the value of every
-    element), with the log, if given (see Setup.bootstrap): the
-    bootstrap, or None if it was stopped.
+    element), its progress reported to the observers, with the log, if
+    given (see Setup.bootstrap): the bootstrap, or None if it was
+    stopped.
     """
-    _log.info(
-        f"bootstrap started ({setup.bootstrap_options().nsamples()} "
-        f"refits)")
     begin = time.perf_counter()
     try:
-        boot = setup.bootstrap(start, control, log)
+        boot = setup.bootstrap(start, observers, control, log)
     except Stopped:
         _log.warning(
             "bootstrap stopped: the result has no bootstrap"
@@ -381,9 +381,11 @@ def _fit(
     elif setup.bootstrap_options() is not None:
         control = StopControl()
         try:
-            with _stop_on_interrupt(control):
+            with (_stop_on_interrupt(control),
+                  _progress.console_progress(_log) as console):
                 boot = _bootstrap(
-                    setup, result.best().elements, control, bootstrap_log)
+                    setup, result.best().elements, (console, progress),
+                    control, bootstrap_log)
         finally:
             if bootstrap_log is not None:
                 bootstrap_log.close()

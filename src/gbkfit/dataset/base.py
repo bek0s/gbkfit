@@ -329,6 +329,17 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         raise ValueError(
             f"the data of {self.type()} cannot be screened for outliers")
 
+    def beam_pixels(self) -> float | None:
+        """
+        Return how many of its pixels a beam of its data covers, if a
+        fit counts them as independent though the beam correlates their
+        noise: the errors of the fit are then the square root of it too
+        small. None if the data have no beam, or the correlation of
+        their noise (see noise_correlation); and here, of data without
+        pixels.
+        """
+        return None
+
     def check_blocks(self, size: Sequence[float]) -> None:
         """
         Check that its data can be redrawn in blocks of a size
@@ -615,6 +626,18 @@ class DatasetGrid(Dataset):
         if isinstance(footprint, Deferred):
             return Deferred(given, lambda: _inside(footprint.values()))
         return Deferred.of(_inside(np.asarray(footprint)))
+
+    def beam_pixels(self) -> float | None:
+        # The widest beam of its items, and of the channels of a cube
+        # with a beam for each
+        areas = [
+            float(np.max(item.beam().area())) for item in self.values()
+            if item.beam() is not None and item.spatial_correlation() is None]
+        nsky = len(self.shape()) - (self.spectral_axis is not None)
+        if not areas or nsky < 2:
+            return None
+        step = self._grid.coords.step
+        return max(areas) / abs(step[0] * step[1])
 
     def grid(self) -> Grid:
         """

@@ -605,6 +605,7 @@ class Setup:
     def bootstrap(
             self,
             start: Mapping[str, float],
+            observers: Sequence[ProgressObserver] = (),
             control: StopControl | None = None,
             log: SubFitLog | None = None
     ) -> Bootstrap:
@@ -618,6 +619,9 @@ class Setup:
         start : Mapping of str to float
             The best fit: the value of every element
             (see FitSolution.elements).
+        observers : Sequence of ProgressObserver, optional
+            Who receives its progress, as each refit ends
+            (see run_bootstrap).
         control : StopControl, optional
             The control of the bootstrap, to stop it.
         log : SubFitLog, optional
@@ -651,7 +655,7 @@ class Setup:
                 "option 'fitter')")
         return run_bootstrap(
             self._objective, self._params, start, self._fitter, options,
-            self._pool, control, log)
+            self._pool, control, log, observers)
 
     def mock(self, values: ParamValues) -> list[list[Dataset]]:
         """

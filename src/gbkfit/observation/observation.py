@@ -632,6 +632,16 @@ class Observation(TypedSerializable, abc.ABC):
         """
         return self._model_can_have_missing_values
 
+    def resolution(self) -> tuple[float, ...] | None:
+        """
+        Return the width at half maximum of the resolution of its data
+        along each axis of their grid, in its cells (e.g. of the PSF in
+        pixels along x and y, and of the LSF in channels): the values
+        within it are not independent (e.g. see BootstrapBlocks). Here,
+        None: its data are not on a grid.
+        """
+        return None
+
     def flux_scale(self) -> tuple[str, FluxScale] | None:
         """
         Return the parameter of the flux scale of its model and how it

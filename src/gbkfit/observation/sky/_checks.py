@@ -62,7 +62,7 @@ def light_unit(
     if not psf.varies():
         beam = psf.beam()
         return LightUnit(unit, beam.area()), beam
-    velocities, convention = _channel_velocities(observation)
+    velocities, convention = channel_velocities(observation)
     beams = [channel.beam() for channel in psf.at(velocities, convention)]
     beam = Beam(
         np.array([b.bmaj for b in beams]), np.array([b.bmin for b in beams]),
@@ -90,7 +90,7 @@ def check_psf_sampling(observation: ObservationSky, psf: PSF | None) -> None:
     if psf is None:
         return
     pixels, oversampling = observation.model_sky_sampling()
-    psfs = psf.at(*_channel_velocities(observation)) if psf.varies() else [psf]
+    psfs = psf.at(*channel_velocities(observation)) if psf.varies() else [psf]
 
     def spread(factor: int) -> float:
         step = tuple(s / (n * factor) for s, n in zip(pixels, oversampling))
@@ -147,7 +147,7 @@ def _least_factor(passes: Callable[[int], bool]) -> int:
     return high
 
 
-def _channel_velocities(
+def channel_velocities(
         observation: ObservationSky
 ) -> tuple[astropy.units.Quantity, VelocityConvention]:
     """
