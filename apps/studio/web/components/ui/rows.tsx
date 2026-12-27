@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { fitted } from '../format';
 import { snap } from '../values';
 import { DropMenu, type MenuEntry } from './overlays';
+import { useRefusal } from './refused';
 
 // A row: what it is (its title, and a line under it), its box, its unit
 // and its pill, or what changes it (tools, e.g. a slider) in their place,
@@ -109,7 +110,8 @@ const BOX_CHARS = 9;
 // costs, e.g. the number of rings, which resamples the values of each:
 // not 3 on the way to 30), Escape dropping what is typed. What is left
 // and is no valid value stays as typed, marked, and the value is the one
-// before it. Shown to 6 digits, small and large ones with an exponent (see
+// before it; it is an error of the screen (see refused).
+// Shown to 6 digits, small and large ones with an exponent (see
 // significant), fewer if they do not fit the box (see fitted; its value is
 // kept whole, and says so in its tooltip)
 export function NumberInput({
@@ -172,8 +174,12 @@ export function NumberInput({
   };
   const whole = value === undefined ? '' : String(value);
   const short = value === undefined ? '' : fitted(value, chars);
+  const input = useRef<HTMLInputElement>(null);
+  const why = wrong === null ? null : Number.isFinite(Number(wrong)) ? `It can be ${allowed}` : 'Not a number';
+  useRefusal(label, why === null ? null : `“${wrong}” · ${why}`, input);
   return (
     <input
+      ref={input}
       className={['sh-num', className].filter(Boolean).join(' ')}
       aria-label={label}
       inputMode="decimal"
@@ -182,7 +188,7 @@ export function NumberInput({
       disabled={disabled}
       data-bad={bad || (typing === null && wrong !== null) || undefined}
       data-long={(typing !== null && typing.length > chars) || undefined}
-      title={wrong !== null ? (Number.isFinite(Number(wrong)) ? `It can be ${allowed}` : 'Not a number') : (title ?? (Number(short) === value ? undefined : whole))}
+      title={why ?? (title ?? (Number(short) === value ? undefined : whole))}
       onFocus={(event) => {
         before.current = value;
         flushSync(() => type(wrong ?? whole));

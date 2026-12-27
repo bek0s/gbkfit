@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useProjects } from './api/queries';
 import { Button } from './components/ui/basics';
 import { Dialog } from './components/ui/overlays';
+import { forgetRefused, refusedNow } from './components/ui/refused';
 import { address, nameNow, parseAddress, sameScreen, type Screen } from './shell/navigation';
 import { latestFirst, useRemembered } from './components/remember';
 import { sectionOf, type SectionKey } from './shell/sections';
@@ -92,20 +93,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
   const [adding, setAdding] = useState<string | null>(null);
 
-  // (the screen has edits not saved: what leaves it is asked first, and
-  // done once the user leaves)
+  // (the screen has edits not saved, or numbers typed that no field can
+  // take: what leaves it is asked first, and done once the user leaves)
   const unsaved = useRef(false);
+  const loses = () => unsaved.current || refusedNow().length > 0;
+  const lose = () => {
+    unsaved.current = false;
+    forgetRefused();
+  };
   const setUnsaved = useCallback((value: boolean) => {
     unsaved.current = value;
   }, []);
   const [asking, setAsking] = useState<{ then: () => void } | null>(null);
   const leaving = useCallback((then: () => void) => {
-    if (!unsaved.current) then();
+    if (!loses()) then();
     else setAsking({ then });
   }, []);
 
   const reopen = useCallback(() => {
-    unsaved.current = false;
+    lose();
     setScreenKey((key) => key + 1);
   }, []);
 
@@ -131,7 +137,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setScreen(next.screen);
         return;
       }
-      if (!unsaved.current) {
+      if (!loses()) {
         setProject(next.project);
         showScreen(next.screen);
         return;
@@ -139,7 +145,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       window.history.pushState(null, '', address(shown.current.project, shown.current.screen));
       setAsking({
         then: () => {
-          unsaved.current = false;
+          lose();
           window.history.back();
         },
       });
@@ -172,7 +178,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (path: string | null, next: Screen) =>
       leaving(() => {
-        unsaved.current = false;
+        lose();
         setProject(path);
         setMissing(null);
         showScreen(next);

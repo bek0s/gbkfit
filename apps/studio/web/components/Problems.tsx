@@ -16,6 +16,7 @@ import { Popover, Tooltip } from '@mantine/core';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { isWithin, openFolds, useFold, type Fold } from './ui/fold';
+import { useRefused } from './ui/refused';
 
 export type Severity = 'error' | 'warning';
 
@@ -300,21 +301,30 @@ export function useProblemList(): { problem: Problem; label: string; place: stri
   });
 }
 
-// The count of the errors and of the warnings, of a fixed width; a click
-// lists them all, each leading to its field
+// The count of the errors (the numbers typed that no field can take among
+// them, see refused) and of the warnings, of a fixed width; a click lists
+// them all, each leading to its field
 export function ProblemCounter() {
   const { problems } = useRegistry();
-  const list = useProblemList();
+  const refused = useRefused().map(({ label, message, element }) => ({
+    problem: { severity: 'error' as const, message },
+    place: label,
+    lead: () => {
+      element.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      element.current?.focus({ preventScroll: true });
+    },
+  }));
+  const list = [...refused, ...useProblemList()];
   const [open, setOpen] = useState(false);
-  const errors = problems.filter((problem) => problem.severity === 'error').length;
-  const warnings = problems.length - errors;
+  const errors = refused.length + problems.filter((problem) => problem.severity === 'error').length;
+  const warnings = list.length - errors;
   return (
     <Popover opened={open} onChange={setOpen} position="bottom-end" offset={6} shadow="md" width={420}>
       <Popover.Target>
         <button
           type="button"
           className="problem-counter"
-          disabled={problems.length === 0}
+          disabled={list.length === 0}
           aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
           onClick={() => setOpen((was) => !was)}
         >
