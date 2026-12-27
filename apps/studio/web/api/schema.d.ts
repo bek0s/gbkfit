@@ -283,10 +283,9 @@ export interface paths {
         };
         /**
          * Fitted Runs
-         * @description Return the runs of fits of a project that fitted a dataset of it (by
-         *     name), newest first, each with the observation paired with it
-         *     (see Comparisons.fitted): what a comparison of the dataset can
-         *     compare.
+         * @description Return the runs of the fits of a project, newest first, each with
+         *     the datasets that it fitted (see Comparisons.fitted): what a
+         *     comparison can compare.
          */
         get: operations["fitted_runs_api_v1_fitted__project__get"];
         put?: never;
@@ -2080,11 +2079,21 @@ export interface components {
             refits: number | null;
         };
         /**
+         * FittedDatasetInfo
+         * @description A dataset that a run fitted: the index of its observation, and its
+         *     name (null: it is in place, in the setup).
+         */
+        FittedDatasetInfo: {
+            /** Observation */
+            observation: number;
+            /** Name */
+            name: string | null;
+        };
+        /**
          * FittedRunInfo
-         * @description A run of a fit that fitted a dataset (see Comparisons.fitted): its
-         *     folder (relative to the workspace), its setup and number, the index
-         *     of its observation paired with the dataset, how many datasets it
-         *     fitted, its status, whether it has a result, and when it was made.
+         * @description A run of a fit (see Comparisons.fitted): its folder (relative to the
+         *     workspace), its setup and number, the datasets that it fitted, its
+         *     status, whether it has a result, and when it was made.
          */
         FittedRunInfo: {
             /** Run */
@@ -2093,10 +2102,8 @@ export interface components {
             setup: string;
             /** Number */
             number: number;
-            /** Observation */
-            observation: number;
-            /** Ndatasets */
-            ndatasets: number;
+            /** Datasets */
+            datasets: components["schemas"]["FittedDatasetInfo"][];
             /** Status */
             status: string;
             /** Has Result */
@@ -4043,9 +4050,7 @@ export interface operations {
     };
     fitted_runs_api_v1_fitted__project__get: {
         parameters: {
-            query: {
-                dataset: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 project: string;

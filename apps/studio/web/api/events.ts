@@ -27,7 +27,7 @@ export function useServerEvents(): Connection | null {
           setConnection(message.type);
           break;
         // (a job changes state; a run appears in its project, and among
-        // the runs that fitted its datasets, which comparisons offer)
+        // the runs of its fits, which comparisons offer)
         case 'job':
         case 'run':
           if (message.type === 'job') refreshResumed(client, JSON.parse(message.data) as components['schemas']['JobInfo']);

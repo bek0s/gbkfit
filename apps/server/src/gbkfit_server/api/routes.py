@@ -295,17 +295,15 @@ def check_dataset_values(
 
 
 @router.get('/fitted/{project:path}')
-def fitted_runs(
-        server: ServerDep, project: str, dataset: str) -> list[FittedRunInfo]:
+def fitted_runs(server: ServerDep, project: str) -> list[FittedRunInfo]:
     """
-    Return the runs of fits of a project that fitted a dataset of it (by
-    name), newest first, each with the observation paired with it
-    (see Comparisons.fitted): what a comparison of the dataset can
-    compare.
+    Return the runs of the fits of a project, newest first, each with
+    the datasets that it fitted (see Comparisons.fitted): what a
+    comparison can compare.
     """
     return [
         FittedRunInfo.model_validate(run, from_attributes=True)
-        for run in server.comparisons.fitted(project, dataset)]
+        for run in server.comparisons.fitted(project)]
 
 
 @router.post('/datasets/picture')

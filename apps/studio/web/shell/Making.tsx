@@ -5,6 +5,7 @@
 // the section of the screen first, until that is let go.
 import { Fragment, useCallback, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useCreateBlock, useDevices, useProject } from '../api/queries';
+import { comparisonOf } from '../components/comparison';
 import { deviceOf, useLastFitDriver } from '../components/devices';
 import { inSentence } from '../components/format';
 import { Button, TextField } from '../components/ui/basics';
@@ -73,7 +74,7 @@ export function Adding() {
 // its sheet; a comparison (of the Studio: it has no template) compares
 // nothing yet; a fit, nothing yet, its pieces added in its sheet (it runs
 // where the last one was chosen to, see DeviceMenu)
-const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: { datasets: [], runs: [] }, setups: { galaxies: [], observations: [] } };
+const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: comparisonOf([]), setups: { galaxies: [], observations: [] } };
 
 export function NamingDialog({ project, folder, onDone }: AdderProps) {
   const { go } = useStudio();

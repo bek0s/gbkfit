@@ -1,10 +1,10 @@
 // The comparisons of the project at a glance (the home of Compare), in the
-// pattern of the other homes: a comparison, the results of fits of one
-// dataset side by side (see CompareScreen): its dataset, how many results
-// it compares, the best of them by the BIC (of those that fitted that
-// dataset alone, whose BICs compare) and how far behind the next one is,
-// and when its file last changed. A click on the head of a column sorts by
-// it, as the page remembers; each opens from its row.
+// pattern of the other homes: a comparison, the results of fits side by
+// side (see CompareScreen): the datasets they fitted, how many results it
+// compares, the best of them by the BIC and how far behind the next one is
+// (of those that fitted one dataset alone, if it is the same: others'
+// BICs do not compare), and when its file last changed. A click on the head
+// of a column sorts by it, as the page remembers; each opens from its row.
 import { useMemo } from 'react';
 import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
@@ -16,11 +16,11 @@ import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { useResultGlances } from '../fit/Runs';
-import { comparisonOf, runTitle } from '../../components/comparison';
+import { comparedRuns, datasetNames, onlyDataset, runTitle } from '../../components/comparison';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Comparison', by: 'name' },
-  { key: 'dataset', title: 'Dataset', by: 'its dataset' },
+  { key: 'datasets', title: 'Datasets', by: 'its datasets' },
   { key: 'results', title: 'Results', by: 'the number of results', numeric: true },
   { key: 'best', title: 'Best', by: 'its best result, by the BIC' },
   { key: 'next', title: 'Next, ΔBIC', by: 'how far behind the next result is', numeric: true },
@@ -42,7 +42,7 @@ export function CompareOverview() {
       <div className="ov-scroll">
         <TableHeading title="Comparisons" count={names.length} addLabel="Add a comparison" onAdd={() => startAdding('comparisons')} />
         {names.length === 0 ? (
-          <p className="ov-empty">The project has no comparison yet: the results of fits of one dataset side by side.</p>
+          <p className="ov-empty">The project has no comparison yet: the results of fits side by side.</p>
         ) : (
           <table className="ov-table">
             <ColumnHeads columns={COLUMNS} sort={sort} onSort={setSort} />
@@ -60,21 +60,24 @@ export function CompareOverview() {
 
 function ComparisonRow({ project, name, modified, focus, onValues }: { project: string; name: string; modified: string | null; focus: RowFocus; onValues: (name: string, row: RowValues | null) => void }) {
   const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
-  const { dataset, runs } = comparisonOf(piece);
-  const fitted = useFittedRuns(project, dataset).data ?? [];
-  // (the BIC of each result that fitted the dataset alone: those compare)
-  const alone = runs.map((run) => fitted.find((f) => f.run === joinPath(project, run))).filter((f) => f !== undefined && f.ndatasets === 1);
-  const glances = useResultGlances(alone.map((f) => f!.run));
-  const ranked = alone.map((f, i) => ({ title: runTitle(f!.setup, f!.number), bic: glances[i]?.bic ?? null })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
+  const runs = comparedRuns(piece);
+  const fitted = useFittedRuns(project).data ?? [];
+  const found = runs.flatMap((run) => fitted.find((f) => f.run === joinPath(project, run)) ?? []);
+  const datasets = datasetNames(found).join(', ');
+  // (the results that fitted a dataset alone, if all of them the same)
+  const alone = found.filter((run) => onlyDataset(run) !== null);
+  const comparable = datasetNames(alone).length === 1 ? alone : [];
+  const glances = useResultGlances(comparable.map((run) => run.run));
+  const ranked = comparable.map((run, i) => ({ title: runTitle(run.setup, run.number), bic: glances[i]?.bic ?? null })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
   const best = ranked[0] ?? null;
   const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
   const time = modified === null ? null : Date.parse(modified);
-  const row = useMemo<RowValues>(() => ({ name, dataset, results: runs.length, best: best?.title ?? null, next, modified: time }), [name, dataset, runs.length, best?.title, next, time]);
+  const row = useMemo<RowValues>(() => ({ name, datasets, results: runs.length, best: best?.title ?? null, next, modified: time }), [name, datasets, runs.length, best?.title, next, time]);
   useReportRow(name, row, onValues);
   const dash = <span className="ov-faint">—</span>;
   return (
     <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>
-      <td>{dataset ?? <span className="ov-faint">none yet</span>}</td>
+      <td>{datasets || <span className="ov-faint">none yet</span>}</td>
       <td className="ov-num">{runs.length}</td>
       <td>{best ? best.title : runs.length === 1 ? <span className="ov-faint">one result</span> : dash}</td>
       <td className="ov-num">{next === null ? dash : `+${grouped(next)}`}</td>

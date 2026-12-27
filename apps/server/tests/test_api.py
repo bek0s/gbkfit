@@ -402,13 +402,13 @@ def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
         ['hi']
 
 
-def test_comparisons_are_pieces_of_the_studio_that_follow_their_names(
-        client, root):
-    # The library does not know them: the workspace writes them; one
-    # names its dataset, and follows it as it is renamed, and the runs
-    # it compares
+def test_comparisons_are_pieces_of_the_studio(client, root):
+    # The library does not know them: the workspace writes them. One
+    # names the runs it compares, which link it with the datasets of the
+    # project that they fitted
     write_data(root)
-    content = dict(datasets=['map'], runs=['runs/disk/1'])
+    write_run(root, 'disk/1', ['datasets/map.yaml', 'datasets/gone.yaml'])
+    content = dict(runs=['runs/disk/1', 'runs/disk/9'])
     path = client.post('/api/v1/pieces', json=dict(
         project='study', folder='comparisons', name='all/first',
         content=content)).json()
@@ -416,12 +416,14 @@ def test_comparisons_are_pieces_of_the_studio_that_follow_their_names(
     assert client.get(f'/api/v1/pieces/{path}').json() == content
     assert client.get('/api/v1/projects/study').json()['pieces'][
         'comparisons'] == ['all/first']
+    links = client.get('/api/v1/projects/study').json()['links']
+    assert [link for link in links
+            if link['source']['folder'] == 'comparisons'] == [dict(
+                source=dict(folder='comparisons', name='all/first'),
+                target=dict(folder='datasets', name='map'), missing=False)]
     assert dict(folder='comparisons', name='all/first') in client.get(
         '/api/v1/references/study/datasets/map.yaml').json()
-    client.patch('/api/v1/pieces/study/datasets/map.yaml',
-                 json=dict(name='hi'))
-    assert client.get(f'/api/v1/pieces/{path}').json()['datasets'] == ['hi']
-    client.put(f'/api/v1/pieces/{path}', json=dict(content, runs=[]))
+    client.put(f'/api/v1/pieces/{path}', json=dict(runs=[]))
     assert client.get(f'/api/v1/pieces/{path}').json()['runs'] == []
     path = client.patch(f'/api/v1/pieces/{path}', json=dict(name='second')) \
         .json()
@@ -622,10 +624,10 @@ def test_a_dataset_is_drawn_small(client, root):
         project='study', dataset='nothing')).status_code == 400
 
 
-def test_the_runs_that_fitted_a_dataset_are_found(client, root):
-    # As their sources say: a run of a fit of each of two setups, one
-    # of them joint, the dataset at its second observation; an eval run
-    # is not a fit
+def test_the_runs_of_fits_say_the_datasets_they_fitted(client, root):
+    # As their sources say: a run of a fit of each of two setups, one of
+    # them joint, of an observation without data, a dataset of the
+    # project and one in place; an eval run is not a fit
     def run(path, task, datasets):
         with gbkfit.outputs.create(str(root / path), task) as writer:
             writer.write('setup.json', 'setup', dict(
@@ -634,17 +636,19 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
 
     root = pathlib.Path(root, 'study')
     run('runs/disk/1', 'fit', ['datasets/map.yaml'])
-    run('runs/discs/joint/2', 'fit', ['datasets/other.yaml', 'datasets/map.yaml'])
+    run('runs/discs/joint/2', 'fit', [
+        None, 'datasets/map.yaml', 'setups/disk.yaml'])
     run('runs/disk/2', 'eval', ['datasets/map.yaml'])
-    fitted = client.get(
-        '/api/v1/fitted/study', params=dict(dataset='map')).json()
-    found = {(r['setup'], r['number'], r['observation'], r['ndatasets'])
-             for r in fitted}
-    assert found == {('disk', 1, 0, 1), ('discs/joint', 2, 1, 2)}
+    fitted = client.get('/api/v1/fitted/study').json()
+    found = {(r['setup'], r['number']): [
+        (d['observation'], d['name']) for d in r['datasets']] for r in fitted}
+    assert found == {
+        ('disk', 1): [(0, 'map')],
+        ('discs/joint', 2): [(1, 'map'), (2, None)]}
     assert all(r['run'].startswith('study/runs/') for r in fitted)
     # A run says the datasets it fitted, by name
     joint = client.get('/api/v1/runs/study/runs/discs/joint/2').json()
-    assert joint['datasets'] == ['other', 'map']
+    assert joint['datasets'] == [None, 'map', None]
     # The project lists its runs by setup and number
     runs = client.get('/api/v1/projects/study').json()['runs']
     assert [(r['setup'], r['number']) for r in runs] == [
@@ -652,10 +656,11 @@ def test_the_runs_that_fitted_a_dataset_are_found(client, root):
     assert runs[0]['path'] == 'study/runs/discs/joint/2'
 
 
-def write_run(root, name):
+def write_run(root, name, datasets=()):
     """
     Write a run of a fit of the project by its folder in runs/ (e.g.
-    'disk/1'), whose files say which folder it ran in, and return it.
+    'disk/1'), of datasets (their files in the project), whose files say
+    which folder it ran in, and return it.
     """
     path = pathlib.Path(root, 'study/runs', name)
     up = os.path.relpath(pathlib.Path(root, 'study'), path)
@@ -663,7 +668,7 @@ def write_run(root, name):
         writer.write('config.yaml', 'config', dict(root=up, galaxies=[]))
         writer.write('fit/best.yaml', 'best_config', dict(root=f'../{up}'))
         writer.write('setup.json', 'setup', dict(
-            project=up, file='setups/disk.yaml', datasets=[]))
+            project=up, file='setups/disk.yaml', datasets=list(datasets)))
     return path
 
 
@@ -677,7 +682,7 @@ def test_a_run_is_deleted_and_leaves_its_comparisons(client, root):
     first, second = write_run(root, 'disk/1'), write_run(root, 'disk/2')
     client.post('/api/v1/pieces', json=dict(
         project='study', folder='comparisons', name='both', content=dict(
-            datasets=['map'], runs=['runs/disk/1', 'runs/disk/2'])))
+            runs=['runs/disk/1', 'runs/disk/2'])))
     assert client.delete('/api/v1/runs/study/runs/disk/2').status_code == 204
     assert first.exists() and not second.exists()
     assert compared_runs(client) == ['runs/disk/1']
@@ -722,7 +727,7 @@ def test_a_setup_is_renamed_with_its_runs(client, root, setup):
     other = write_run(root, 'disk/thick/1')
     client.post('/api/v1/pieces', json=dict(
         project='study', folder='comparisons', name='both', content=dict(
-            datasets=[], runs=['runs/disk/3', 'runs/disk/thick/1'])))
+            runs=['runs/disk/3', 'runs/disk/thick/1'])))
     assert client.patch(f'/api/v1/pieces/{setup}', json=dict(
         name='old/thin/disk')).status_code == 200
     runs = client.get('/api/v1/projects/study').json()['runs']

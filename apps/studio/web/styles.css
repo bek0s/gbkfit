@@ -2129,6 +2129,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-cp-pane { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 14px 18px 22px; }
 .fx-cp-board { --fx-model: var(--cat3); min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .fx-cp-board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+.fx-cp-datasets { align-self: stretch; display: flex; flex-wrap: wrap; gap: 2px; margin: -6px 0 -7px -12px; }
+.fx-cp-datasets .fx-bd-tab { align-items: center; }
 .fx-cp-table { overflow-x: auto; padding: 0 6px 4px; }
 .fx-cp table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .fx-cp th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }
@@ -2136,12 +2138,14 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-cp th.fx-num, .fx-cp td.fx-num { text-align: right; }
 .fx-cp td.fx-num { font: var(--text-data-small); }
 .fx-cp td small { color: var(--faint); }
+.fx-cp th small { display: block; font: var(--text-caption); letter-spacing: 0; text-transform: none; color: var(--faint); }
+.fx-cp th.fx-cp-dataset { padding-top: 14px; font: var(--text-label); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg); }
 .fx-cp tr[data-hidden] td, .fx-cp td[data-hidden], .fx-cp th[data-hidden] { opacity: .5; }
 .fx-cp td.fx-cp-joint { max-width: 460px; white-space: normal; text-align: left; font: var(--text-caption); }
 .fx-cp-name { display: inline-flex; align-items: center; gap: 6px; font: var(--text-data-small); color: var(--fg); }
 .fx-cp-name i { width: 9px; height: 9px; flex: none; border-radius: 50%; }
 .fx-cp-best { margin-left: 8px; font: var(--text-overline); letter-spacing: var(--caps); color: var(--ok); }
-.fx-cp-flag { color: var(--warn); }
+.fx-cp-flag, .fx-cp td small.fx-cp-flag { color: var(--warn); }
 .fx-cp-differs { padding: 1px 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 60%, transparent); }
 .fx-cp-note { margin: 2px 14px 12px; font: var(--text-caption); color: var(--faint); }
 .fx-cp-empty { margin: 0; font: var(--text-body); color: var(--muted); }

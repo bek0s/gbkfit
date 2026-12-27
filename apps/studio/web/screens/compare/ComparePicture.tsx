@@ -1,35 +1,38 @@
-// The picture of a comparison: fit results against one dataset, each the
-// best fit of a run that fitted it (at the observation it fitted it with),
-// in a colour of its own. Its tabs: the board (see Board: the dataset,
-// then of each result shown its model and its residuals, as the run's
-// best fit, see fittedConfig, is evaluated as the fit evaluates it); the
-// merits (its χ² reduced on this dataset, and of the fit as a whole its χ²,
-// free parameters, AIC, BIC, how far its BIC is behind the best, its
-// evidence, evaluations, time and whether it converged: those of a joint
-// fit are of more data, so they are not compared); the values (the
-// parameters of every result side by side with their errors, see
-// estimateOf, boxed where a result differs from the best by more than
-// their errors); and the curves
-// (the rotation, dispersion and light of each result's first galaxy, with
-// their bands of its posterior, see the server's /views/run-curves).
-import { useState, type ReactNode } from 'react';
-import { usePieces, useRunProductTexts, useRunCurves, useRuns, useSetupDescriptions, useSetupsObserved } from '../../api/queries';
+// The picture of a comparison: fit results side by side, each the best fit
+// of a run, in a colour of its own. Its tabs: the board (see Board: a
+// dataset, then of each result that fitted it its model and its residuals,
+// as the run's best fit, see fittedConfig, is evaluated as the fit
+// evaluates it; of results of several datasets, one at a time, a tab
+// each); the merits (by dataset, of the results that fitted it: the χ²
+// reduced on it, and of the fit as a whole its χ², free parameters, AIC,
+// BIC, how far its BIC is behind the best, its evidence, evaluations, time
+// and whether it converged: those of a joint fit are of more data, so they
+// are not compared); the values (the parameters of every result side by
+// side with their errors, see comparedValues, boxed where a result differs
+// from the best, or from the first of results of several datasets, by more
+// than their errors, and marked where one ended at a limit of its range);
+// and the curves (the rotation, dispersion and light of each result's
+// first galaxy, with their bands of its posterior, see the server's
+// /views/run-curves).
+import { useState } from 'react';
+import { useRunProductTexts, useRunCurves, useRuns, useSetupsObserved } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
-import { errorsText, estimateOf, evidenceText, unitOf, type Estimate, type FitResult } from '../fit/result';
+import { errorsText, evidenceText, type Estimate, type FitResult } from '../fit/result';
+import { comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
 import { unitText } from '../../components/units';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, its colour
-  // (of CSS), the index of its observation that fitted the dataset, and
+  // (of CSS), the datasets that it fitted, each at its observation, and
   // whether it is left off the board and the curves
   run: string;
   title: string;
   colour: string;
-  observation: number;
+  datasets: { observation: number; name: string }[];
   hidden: boolean;
 }
 
@@ -43,20 +46,30 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 // What is known of a result: its result (fit/result.json), its best fit
-// (see fittedConfig), its evaluation there through its observation of the
-// dataset (and why not), the reduced χ² of the dataset there, and the
-// other datasets it fitted (their names; none in place: null)
+// (see fittedConfig), and its evaluation there (and why not), through its
+// observation of the dataset on the board, or of its first
 interface Known {
   result: CompareResult;
   fit: FitResult | null;
   best: string | null;
   observed: ReturnType<typeof useSetupsObserved>[number];
-  chi2: number | null;
-  others: (string | null)[];
 }
 
-export function ComparePicture({ project, dataset, results }: { project: string; dataset: string; results: CompareResult[] }) {
+// The observation of a dataset by a result (undefined: it did not fit it)
+function observationOf(result: CompareResult, dataset: string): number | undefined {
+  return result.datasets.find(({ name }) => name === dataset)?.observation;
+}
+
+// The χ² reduced of a result on a dataset that it fitted (null: not known)
+function chi2On({ result, observed }: Known, dataset: string): number | null {
+  return observed.data?.merits?.observations[observationOf(result, dataset) ?? -1]?.reduced_chi2 ?? null;
+}
+
+export function ComparePicture({ project, datasets, results }: { project: string; datasets: string[]; results: CompareResult[] }) {
   const [tab, setTab] = useState<Tab>('board');
+  // (the dataset on the board: the first, until one is chosen)
+  const [chosen, setChosen] = useState<string | null>(null);
+  const dataset = chosen !== null && datasets.includes(chosen) ? chosen : datasets[0];
   const runs = results.map((result) => result.run);
   const manifests = useRuns(runs);
   const best = manifests.map((manifest, i) => {
@@ -64,19 +77,14 @@ export function ComparePicture({ project, dataset, results }: { project: string;
     return product ? `${runs[i]}/${String(product.path)}` : null;
   });
   const fitTexts = useRunProductTexts(runs, 'fit_result');
-  const setupTexts = useRunProductTexts(runs, 'setup');
-  const observed = useSetupsObserved(results.map((result, i) => ({ path: best[i] ?? '', setup: best[i] ? null : undefined, observation: result.observation })));
-  const known: Known[] = results.map((result, i) => {
-    const merits = observed[i].data?.merits;
-    return {
-      result,
-      fit: parsed<FitResult>(fitTexts[i]),
-      best: best[i],
-      observed: observed[i],
-      chi2: merits?.observations[result.observation]?.reduced_chi2 ?? null,
-      others: otherDatasets(parsed<{ file?: string; datasets?: (string | null)[] }>(setupTexts[i]), result.observation),
-    };
-  });
+  // (those of other datasets than that on the board, for the merits only)
+  const observed = useSetupsObserved(
+    results.map((result, i) => {
+      const observation = observationOf(result, dataset);
+      return { path: best[i] ?? '', setup: best[i] && (observation !== undefined || tab === 'merits') ? null : undefined, observation: observation ?? result.datasets[0]?.observation ?? 0 };
+    }),
+  );
+  const known: Known[] = results.map((result, i) => ({ result, fit: parsed<FitResult>(fitTexts[i]), best: best[i], observed: observed[i] }));
   return (
     <section className="fx-cp">
       <div className="fx-cp-tabs" role="tablist" aria-label="What of the results">
@@ -87,14 +95,12 @@ export function ComparePicture({ project, dataset, results }: { project: string;
         ))}
       </div>
       <div className="fx-cp-pane">
-        {results.length === 0 ? (
-          <p className="fx-cp-empty">No results yet: add the runs that fitted {dataset}.</p>
-        ) : tab === 'board' ? (
-          <CompareBoard known={known} name={`${projectName(project)}-${dataset}`} />
+        {tab === 'board' ? (
+          <CompareBoard known={known} datasets={datasets} dataset={dataset} onDataset={setChosen} name={`${projectName(project)}-${dataset}`} />
         ) : tab === 'merits' ? (
-          <Merits known={known} dataset={dataset} />
+          <Merits known={known} datasets={datasets} />
         ) : tab === 'values' ? (
-          <Values known={known} />
+          <Values known={known} several={datasets.length > 1} />
         ) : (
           <Curves known={known} />
         )}
@@ -113,41 +119,37 @@ function parsed<T>(text: string | undefined): T | null {
   }
 }
 
-// The other datasets of a run, as its setup named their pieces (see
-// setup.json: their files, that of the setup itself of those in place, of
-// none: null), but that of its observation of the dataset
-function otherDatasets(sources: { file?: string; datasets?: (string | null)[] } | null, observation: number): (string | null)[] {
-  return (sources?.datasets ?? [])
-    .map((file, i) => (i === observation || file === null ? undefined : file === sources?.file ? null : (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '')))
-    .filter((name): name is string | null => name !== undefined);
-}
-
 // (the name of a project, of its path)
 function projectName(project: string): string {
   return project.split('/').pop() ?? project;
 }
 
-// The best of the results that fitted the dataset alone (the least BIC),
-// whose merits are comparable; none if none has one
+// The best of the results that fitted one dataset, the same, alone (the
+// least BIC), whose merits are comparable; none if none has one
 function bestOf(known: Known[]): Known | null {
-  const comparable = known.filter((k) => k.others.length === 0 && k.fit?.solutions[0]?.bic != null);
+  const comparable = known.filter((k) => k.result.datasets.length === 1 && k.fit?.solutions[0]?.bic != null);
   return comparable.reduce<Known | null>((best, k) => (best === null || k.fit!.solutions[0].bic! < best.fit!.solutions[0].bic! ? k : best), null);
 }
 
 // ---------------------------------------------------------------------------
 // The board
 
-function CompareBoard({ known, name }: { known: Known[]; name: string }) {
+// The results that fitted a dataset, against it; of several datasets, a tab
+// each
+function CompareBoard({ known: every, datasets, dataset, onDataset, name }: { known: Known[]; datasets: string[]; dataset: string; onDataset: (dataset: string) => void; name: string }) {
   const display = useBoardDisplay();
-  const [view, setView] = useState<CubeView>('channels');
-  const [marks, setMarks] = useState<Marks>(NO_MARKS);
+  // (the view and the marks of each dataset, kept as it changes)
+  const [views, setViews] = useState<Record<string, CubeView>>({});
+  const [marks, setMarks] = useState<Record<string, Marks>>({});
+  const view = views[dataset] ?? 'channels';
+  const known = every.filter((k) => observationOf(k.result, dataset) !== undefined);
   const shown = known.filter((k) => !k.result.hidden);
-  const ready = shown.filter((k) => k.observed.data && k.observed.data.observation === k.result.observation);
+  const ready = shown.filter((k) => k.observed.data && k.observed.data.observation === observationOf(k.result, dataset));
   // (all on the grid of the first: the same dataset)
   const shape = ready[0]?.observed.data?.arrays.find((array) => array.kind === 'model')?.shape.join();
   const models: BoardModel[] = ready
     .filter((k) => k.observed.data!.arrays.find((array) => array.kind === 'model')?.shape.join() === shape)
-    .map((k) => ({ key: k.result.run, name: k.result.title, colour: k.result.colour, chi2: k.chi2, observed: k.observed.data!, items: itemArrays(k.observed.data!) }));
+    .map((k) => ({ key: k.result.run, name: k.result.title, colour: k.result.colour, chi2: chi2On(k, dataset), observed: k.observed.data!, items: itemArrays(k.observed.data!) }));
   // (why a result is not on the board: its evaluation failed, or its run,
   // its result read, has no best fit)
   const failed = shown
@@ -158,6 +160,15 @@ function CompareBoard({ known, name }: { known: Known[]; name: string }) {
   return (
     <div className="fx-cp-board">
       <div className="fx-cp-board-head">
+        {datasets.length > 1 && (
+          <div className="fx-cp-datasets" role="tablist" aria-label="The dataset on the board">
+            {datasets.map((each) => (
+              <button key={each} role="tab" className="fx-bd-tab" aria-selected={each === dataset} title="The results that fitted it, against it" onClick={() => onDataset(each)}>
+                {each}
+              </button>
+            ))}
+          </div>
+        )}
         <span className="fx-faint fx-small">
           {shown.length === 0 ? 'Every result is hidden.' : `${models.length} of ${known.length} results on the board${known.length > shown.length ? `, ${known.length - shown.length} hidden` : ''}`}
           {waiting.length > 0 && ` · evaluating ${waiting.map((k) => k.result.title).join(', ')}…`}
@@ -175,7 +186,15 @@ function CompareBoard({ known, name }: { known: Known[]; name: string }) {
         </p>
       ))}
       {models.length > 0 ? (
-        <BoardBody models={models} data="Dataset" display={display} view={view} onView={setView} marks={marks} onMarks={(change) => setMarks((current) => change(current))} />
+        <BoardBody
+          models={models}
+          data="Dataset"
+          display={display}
+          view={view}
+          onView={(next) => setViews({ ...views, [dataset]: next })}
+          marks={marks[dataset] ?? NO_MARKS}
+          onMarks={(change) => setMarks((each) => ({ ...each, [dataset]: change(each[dataset] ?? NO_MARKS) }))}
+        />
       ) : (
         shown.length > 0 && (
           <div className="fx-bd-wait">
@@ -190,14 +209,12 @@ function CompareBoard({ known, name }: { known: Known[]; name: string }) {
 // ---------------------------------------------------------------------------
 // The merits
 
-function Merits({ known, dataset }: { known: Known[]; dataset: string }) {
-  const best = bestOf(known);
-  const bestBic = best?.fit?.solutions[0]?.bic ?? null;
+function Merits({ known, datasets }: { known: Known[]; datasets: string[] }) {
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Merits</h2>
-        <span className="fx-faint fx-small">of the same dataset: comparable</span>
+        <span className="fx-faint fx-small">{datasets.length > 1 ? 'by dataset: BICs of different data do not compare' : 'of the same dataset: comparable'}</span>
       </div>
       <div className="fx-cp-table">
         <table className="fx-cp-merits">
@@ -216,43 +233,61 @@ function Merits({ known, dataset }: { known: Known[]; dataset: string }) {
               <th>Ended</th>
             </tr>
           </thead>
-          <tbody>
-            {known.map((k) => {
-              const solution = k.fit?.solutions[0];
-              const evidence = k.fit?.evidence;
-              return (
-                <tr key={k.result.run} data-hidden={k.result.hidden || undefined}>
-                  <td>
-                    <ResultName result={k.result} />
-                    {k === best && known.length > 1 && <span className="fx-cp-best">BEST</span>}
-                  </td>
-                  <td className="fx-num">{k.chi2 !== null ? significant(k.chi2, 4) : k.observed.isPending && k.best ? '…' : '—'}</td>
-                  {k.others.length > 0 ? (
-                    <td className="fx-num fx-faint fx-cp-joint" colSpan={5}>
-                      also fitted {k.others.map((other) => other ?? 'a dataset in place').join(', ')}: its χ², AIC and BIC are of all of them, so they are not compared here
-                    </td>
-                  ) : (
-                    <>
-                      <td className="fx-num">{number(solution?.chi2)}</td>
-                      <td className="fx-num">{solution ? Object.keys(solution.free).length : '—'}</td>
-                      <td className="fx-num">{number(solution?.aic)}</td>
-                      <td className="fx-num">{number(solution?.bic)}</td>
-                      <td className="fx-num">{solution?.bic != null && bestBic !== null ? (k === best ? '0' : `+${grouped(solution.bic - bestBic)}`) : '—'}</td>
-                    </>
-                  )}
-                  <td className="fx-num">{evidence ? evidenceText(evidence) : <span className="fx-faint">—</span>}</td>
-                  <td className="fx-num">{k.fit ? grouped(k.fit.nevals) : '—'}</td>
-                  <td className="fx-num">{k.fit ? duration(k.fit.time) : '—'}</td>
-                  <td title={k.fit && !k.fit.success ? k.fit.message : undefined}>{k.fit ? k.fit.success ? 'converged' : <span className="fx-cp-flag">▲ not converged</span> : '—'}</td>
+          {datasets.map((dataset) => (
+            <tbody key={dataset}>
+              {datasets.length > 1 && (
+                <tr>
+                  <th colSpan={11} scope="rowgroup" className="fx-cp-dataset">
+                    {dataset}
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
+              )}
+              <MeritRows known={known.filter((k) => observationOf(k.result, dataset) !== undefined)} dataset={dataset} />
+            </tbody>
+          ))}
         </table>
       </div>
-      <p className="fx-cp-note">ΔBIC is against the best of the results that fitted {dataset} alone; ln Z is of nested samplers, and depends on the ranges and priors of the parameters. χ²ᵣ is of {dataset} alone, for every result.</p>
+      <p className="fx-cp-note">ΔBIC is against the best of the results that fitted the same dataset alone; ln Z is of nested samplers, and depends on the ranges and priors of the parameters. χ²ᵣ is of one dataset alone, for every result.</p>
     </div>
   );
+}
+
+// The merits of the results that fitted a dataset, a line each
+function MeritRows({ known, dataset }: { known: Known[]; dataset: string }) {
+  const best = bestOf(known);
+  const bestBic = best?.fit?.solutions[0]?.bic ?? null;
+  return known.map((k) => {
+    const solution = k.fit?.solutions[0];
+    const evidence = k.fit?.evidence;
+    const chi2 = chi2On(k, dataset);
+    const others = k.result.datasets.filter(({ name }) => name !== dataset);
+    return (
+      <tr key={k.result.run} data-hidden={k.result.hidden || undefined}>
+        <td>
+          <ResultName result={k.result} />
+          {k === best && known.length > 1 && <span className="fx-cp-best">BEST</span>}
+        </td>
+        <td className="fx-num">{chi2 !== null ? significant(chi2, 4) : k.observed.isPending && k.best ? '…' : '—'}</td>
+        {others.length > 0 ? (
+          <td className="fx-num fx-faint fx-cp-joint" colSpan={5}>
+            also fitted {others.map(({ name }) => name).join(', ')}: its χ², AIC and BIC are of all of them, so they are not compared here
+          </td>
+        ) : (
+          <>
+            <td className="fx-num">{number(solution?.chi2)}</td>
+            <td className="fx-num">{solution ? Object.keys(solution.free).length : '—'}</td>
+            <td className="fx-num">{number(solution?.aic)}</td>
+            <td className="fx-num">{number(solution?.bic)}</td>
+            <td className="fx-num">{solution?.bic != null && bestBic !== null ? (k === best ? '0' : `+${grouped(solution.bic - bestBic)}`) : '—'}</td>
+          </>
+        )}
+        <td className="fx-num">{evidence ? evidenceText(evidence) : <span className="fx-faint">—</span>}</td>
+        <td className="fx-num">{k.fit ? grouped(k.fit.nevals) : '—'}</td>
+        <td className="fx-num">{k.fit ? duration(k.fit.time) : '—'}</td>
+        <td title={k.fit && !k.fit.success ? k.fit.message : undefined}>{k.fit ? k.fit.success ? 'converged' : <span className="fx-cp-flag">▲ not converged</span> : '—'}</td>
+      </tr>
+    );
+  });
 }
 
 // A number of the merits, whole, its thousands apart (none: —)
@@ -280,32 +315,12 @@ function apart(a: Estimate, b: Estimate): boolean {
   return lower.above !== null && upper.below !== null && upper.value - lower.value > Math.hypot(lower.above, upper.below);
 }
 
-function Values({ known }: { known: Known[] }) {
-  // (the titles of the parameters, as the library describes the best fit
-  // of each result)
-  const pieces = usePieces(known.map((k) => k.best));
-  const descriptions = useSetupDescriptions(known.map((k, i) => ({ path: k.best ?? '', setup: (pieces[i] as Record<string, unknown> | undefined) ?? undefined })));
-  const titles = new Map<string, string>();
-  for (const description of descriptions) for (const parameter of (description?.parameters ?? []) as { name: string; title?: string | null }[]) if (parameter.title && !titles.has(parameter.name)) titles.set(parameter.name, parameter.title);
-  const names: string[] = [];
-  for (const k of known) for (const name of Object.keys(k.fit?.solutions[0]?.elements ?? {})) if (!names.includes(name)) names.push(name);
-  const reference = bestOf(known) ?? known.find((k) => k.fit?.solutions[0]) ?? null;
-  const cell = (k: Known, name: string): ReactNode => {
-    const solution = k.fit?.solutions[0];
-    if (!solution || !(name in solution.elements)) return <span className="fx-faint">—</span>;
-    const unit = unitText(unitOf(k.fit!.units, name) ?? null);
-    if (!(name in solution.free)) return <span className="fx-faint">{significant(solution.elements[name], 4)}</span>;
-    const estimate = estimateOf(k.fit!, name);
-    const text = (
-      <>
-        {significant(estimate.value, 4)}
-        <small>{errorsText(estimate)}</small>
-      </>
-    );
-    const theirs = reference?.fit;
-    const differs = theirs && k !== reference && name in theirs.solutions[0].free && apart(estimate, estimateOf(theirs, name));
-    return <span className={differs ? 'fx-cp-differs' : undefined} title={differs ? `differs from ${reference!.result.title} by more than their errors` : unit ? unit : undefined}>{text}</span>;
-  };
+function Values({ known, several }: { known: Known[]; several: boolean }) {
+  const facts = useParamFacts(known.map((k) => k.best));
+  const rows = comparedValues(known.map((k, i) => (k.fit ? valuesOf(k.fit, facts[i]) : [])));
+  // (what the others are compared with: the best of one dataset, else the
+  // first that has values)
+  const reference = (several ? null : bestOf(known)) ?? known.find((k) => k.fit?.solutions[0]) ?? null;
   return (
     <div className="fx-card">
       <div className="fx-card-head">
@@ -320,32 +335,54 @@ function Values({ known }: { known: Known[] }) {
               {known.map((k) => (
                 <th key={k.result.run} className="fx-num" data-hidden={k.result.hidden || undefined}>
                   <ResultName result={k.result} />
+                  {several && <small>{k.result.datasets.map(({ name }) => name).join(' + ')}</small>}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {names.map((name) => {
-              const unit = known.map((k) => k.fit && unitOf(k.fit.units, name)).find(Boolean);
-              return (
-                <tr key={name}>
-                  <td>
-                    {titles.get(name.split('[', 1)[0]) ?? name} <small className="fx-faint">{titles.has(name.split('[', 1)[0]) ? name : ''}</small>
-                    {unit && <small className="fx-faint"> {unitText(unit)}</small>}
+            {rows.map((row) => (
+              <tr key={row.key}>
+                <td>
+                  {row.title ?? row.name}
+                  {row.radius !== null && ` at ${significant(row.radius, 4)}″`} <small className="fx-faint">{row.title === null ? '' : row.name}</small>
+                  {row.unit && <small className="fx-faint"> {unitText(row.unit)}</small>}
+                </td>
+                {known.map((k, i) => (
+                  <td key={k.result.run} className="fx-num" data-hidden={k.result.hidden || undefined}>
+                    <ValueCell row={row} index={i} known={known} reference={reference} />
                   </td>
-                  {known.map((k) => (
-                    <td key={k.result.run} className="fx-num" data-hidden={k.result.hidden || undefined}>
-                      {cell(k, name)}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      <p className="fx-cp-note">The parameters of every result; — where a model has no such parameter. Fixed values are greyed, without errors.</p>
+      <p className="fx-cp-note">
+        The parameters of every result; — where a model has no such parameter. Fixed values are greyed, without errors.
+        {several && ' The centre counts from the reference position of each dataset.'}
+      </p>
     </div>
+  );
+}
+
+// The value of a result in a row of the values, with its errors: marked if
+// it ended at a limit of its range, boxed if it differs from that of the
+// reference
+function ValueCell({ row, index, known, reference }: { row: ComparedValue; index: number; known: Known[]; reference: Known | null }) {
+  const value = row.values[index];
+  if (value === null) return <span className="fx-faint">—</span>;
+  if (value.state !== 'free') return <span className="fx-faint">{significant(value.value, 4)}</span>;
+  const theirs = reference === null ? null : row.values[known.indexOf(reference)];
+  const differs = theirs !== null && theirs !== value && theirs.state === 'free' && apart(value, theirs);
+  return (
+    <>
+      {value.limit && <small className="fx-cp-flag">at its {value.limit} </small>}
+      <span className={differs ? 'fx-cp-differs' : undefined} title={differs ? `differs from ${reference!.result.title} by more than their errors` : undefined}>
+        {significant(value.value, 4)}
+        <small>{errorsText(value)}</small>
+      </span>
+    </>
   );
 }
 

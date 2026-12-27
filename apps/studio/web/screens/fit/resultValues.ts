@@ -1,0 +1,114 @@
+// The values of the results of fits as rows (see result.ts): of one
+// result, each element of its parameters, with what the library says of it
+// (its title; the radius of the ring it is of), its errors, its range and
+// what set it; of several, side by side, each row the same quantity in
+// all of them.
+import { usePieces, useSetupDescriptions } from '../../api/queries';
+import { keyName } from '../../components/params';
+import { isObject } from '../../components/schema';
+import { componentsOf, ringRadii } from '../galaxy/options';
+import { itemsOf, type Options } from './recipe';
+import { estimateOf, limitOf, propertyOf, rangeOf, unitOf, type Estimate, type FitResult } from './result';
+
+export interface ResultValue extends Estimate {
+  // Its element (e.g. 'disk_vpt_vt[3]') and its parameter ('disk_vpt_vt')
+  element: string;
+  param: string;
+  title: string | null;
+  // The radius (arcsec) of the ring it is of (null: of none)
+  radius: number | null;
+  unit: string | null;
+  // The range it was fitted in, and the limit of it that it ended at
+  range: [number, number] | null;
+  limit: 'min' | 'max' | null;
+  // What set it: the fit, its start (fixed), others (an expression of
+  // them), or the data, solved
+  state: 'free' | 'fixed' | 'tied' | 'solved';
+}
+
+// What the library says of a parameter of a result, by its name
+export interface ParamFacts {
+  title: string | null;
+  radii: number[] | null;
+}
+
+// The values of the best fit of a result, in the order of the library
+export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): ResultValue[] {
+  const best = result.solutions[0];
+  if (!best) return [];
+  const properties = result.params.properties ?? {};
+  return Object.entries(best.elements).map(([element, value]) => {
+    const param = keyName(element);
+    const { title = null, radii = null } = facts.get(param) ?? {};
+    const free = element in best.free;
+    const property = propertyOf(properties, element);
+    return {
+      element,
+      param,
+      title,
+      radius: radii?.[indexOf(element)] ?? null,
+      unit: unitOf(result.units, element) ?? null,
+      ...(free ? estimateOf(result, element) : { value, below: null, above: null }),
+      range: free ? rangeOf(result, element) : null,
+      limit: free ? limitOf(result, element) : null,
+      state: free ? 'free' : typeof property === 'string' ? 'tied' : isObject(property) && 'solve' in property ? 'solved' : 'fixed',
+    };
+  });
+}
+
+// The index of an element of a parameter ('disk_vpt_vt[3]': 3; of one of
+// a single value: 0)
+function indexOf(element: string): number {
+  return Number(/\[(\d+)\]$/.exec(element)?.[1] ?? 0);
+}
+
+// A quantity of several results: a parameter, or one element of it, in one
+// unit; of rings, that at a radius, whichever ring of each result that is
+export interface ComparedValue {
+  key: string;
+  // Its name (of rings, that of the parameter)
+  name: string;
+  title: string | null;
+  radius: number | null;
+  unit: string | null;
+  // (null: a result has no such value)
+  values: (ResultValue | null)[];
+}
+
+// The values of several results side by side, those of the rings of a
+// parameter together, by their radii
+export function comparedValues(results: ResultValue[][]): ComparedValue[] {
+  const rows = new Map<string, ComparedValue>();
+  results.forEach((values, i) => {
+    for (const value of values) {
+      const { title, unit } = value;
+      const radius = value.radius === null ? null : Number(value.radius.toPrecision(6));
+      const name = radius === null ? value.element : value.param;
+      const key = JSON.stringify([name, radius, unit]);
+      const row = rows.get(key) ?? { key, name, title, radius, unit, values: results.map(() => null) };
+      row.values[i] = value;
+      rows.set(key, row);
+    }
+  });
+  const names = [...new Set([...rows.values()].map((row) => row.name))];
+  return [...rows.values()].sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name) || (a.radius ?? 0) - (b.radius ?? 0));
+}
+
+// What the library says of the parameters of the best fits of runs (the
+// recipes of these, their paths; null: none), by name, in their order
+export function useParamFacts(best: (string | null)[]): Map<string, ParamFacts>[] {
+  const recipes = usePieces(best) as (Options | undefined)[];
+  const descriptions = useSetupDescriptions(best.map((path, i) => ({ path: path ?? '', setup: recipes[i] })));
+  return descriptions.map((description, i) => {
+    const galaxies = recipes[i] ? itemsOf(recipes[i], 'galaxies').map((galaxy) => galaxy.options ?? {}) : [];
+    return new Map((description?.parameters ?? []).map((param) => [param.name, { title: param.title, radii: radiiOf(param, galaxies) }]));
+  });
+}
+
+// The radii of the rings that the values of a parameter are of: those of
+// its component, if it has one value for each (null: it has not)
+function radiiOf({ owner: [section, galaxy, part, component], size }: { owner: (string | number)[]; size: number }, galaxies: Options[]): number[] | null {
+  if (section !== 'galaxies' || part !== 'components') return null;
+  const radii = ringRadii(componentsOf(galaxies[Number(galaxy)] ?? {})[Number(component)]?.rnodes);
+  return size > 1 && radii.length === size ? radii : null;
+}

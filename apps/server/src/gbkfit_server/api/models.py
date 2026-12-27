@@ -35,6 +35,7 @@ __all__ = [
     'FieldInfo',
     'FileEntry',
     'FitCostInfo',
+    'FittedDatasetInfo',
     'FittedRunInfo',
     'FitterKindInfo',
     'FitterRequest',
@@ -844,18 +845,25 @@ class ObservedInfo(BaseModel):
     velocities: list[float] | None = None
 
 
+class FittedDatasetInfo(BaseModel):
+    """
+    A dataset that a run fitted: the index of its observation, and its
+    name (null: it is in place, in the setup).
+    """
+    observation: int
+    name: str | None
+
+
 class FittedRunInfo(BaseModel):
     """
-    A run of a fit that fitted a dataset (see Comparisons.fitted): its
-    folder (relative to the workspace), its setup and number, the index
-    of its observation paired with the dataset, how many datasets it
-    fitted, its status, whether it has a result, and when it was made.
+    A run of a fit (see Comparisons.fitted): its folder (relative to the
+    workspace), its setup and number, the datasets that it fitted, its
+    status, whether it has a result, and when it was made.
     """
     run: str
     setup: str
     number: int
-    observation: int
-    ndatasets: int
+    datasets: list[FittedDatasetInfo]
     status: str
     has_result: bool
     created: str

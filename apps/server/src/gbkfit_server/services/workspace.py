@@ -62,15 +62,11 @@ _DATA_FILES = next(
     format_.endings for format_ in DATA_FORMATS if format_.name == 'FITS')
 
 # The folders of the pieces of the Studio, which the library does not
-# know: comparisons, of the results of fits of one dataset side by side
-# (their options a dictionary: 'datasets', a list of the name of the
-# dataset they compare with, and 'runs', the runs whose best fits they
-# compare, by their folders relative to the project, e.g.
-# 'runs/disk/2'). The workspace writes them itself; by folder, the
-# options of their pieces that name pieces of the project: a list of
-# names of the folder of the same name. As a piece is renamed, the
-# pieces of the Studio that name it follow.
-_STUDIO_PIECES = {'comparisons': ('datasets',)}
+# know and the workspace writes itself: comparisons, of the results of
+# fits side by side (their options a dictionary: 'runs', the runs whose
+# best fits they compare, by their folders relative to the project,
+# e.g. 'runs/disk/2')
+_STUDIO_PIECES = ('comparisons',)
 
 # The folders of the pieces whose values of parameters the Studio keeps
 # in the piece of params of their name (e.g. galaxies/disk.yaml in
@@ -210,7 +206,7 @@ class Workspace:
                  target=dict(folder=folder, name=name),
                  missing=name not in pieces.get(folder, ()))
             for source, (folder, name)
-            in [*target.links(), *_studio_links(path)]]
+            in [*target.links(), *_comparison_links(target)]]
         return ProjectInfo(
             self.relative(path), pieces,
             [dict(setup=run.setup, number=run.number,
@@ -393,9 +389,9 @@ class Workspace:
     def references(self, relative: str) -> list[dict[str, str]]:
         """
         Return the pieces and setups of a project that name one of its
-        pieces (see gbkfit.project.Project.references), and the pieces
-        of the Studio that do, by its path: their folders and names
-        ({folder, name}).
+        pieces (see gbkfit.project.Project.references), and of a
+        dataset, the comparisons of its fits, by its path: their folders
+        and names ({folder, name}).
 
         Raises
         ------
@@ -403,22 +399,21 @@ class Workspace:
             If the piece is not one of a project.
         """
         target, folder, name = self._piece_of(relative)
-        studio = [
-            source for source, named in _studio_links(target.path)
-            if named == (folder, name)]
+        comparisons = [
+            source for source, linked in _comparison_links(target)
+            if linked == (folder, name)]
         return [
             dict(folder=other, name=other_name)
             for other, other_name
-            in [*target.references(folder, name), *studio]]
+            in [*target.references(folder, name), *comparisons]]
 
     def rename_piece(self, relative: str, name: str) -> str:
         """
         Rename a piece (or a setup) of a project by its path, and the
         pieces and setups that name it with it
-        (see gbkfit.project.Project.rename_piece), and the pieces of the
-        Studio that do; a galaxy or a lens with its piece of params
-        (see _VALUED), and a setup with its runs, which the comparisons
-        then name anew. Return its new path.
+        (see gbkfit.project.Project.rename_piece); a galaxy or a lens
+        with its piece of params (see _VALUED), and a setup with its
+        runs, which the comparisons then name anew. Return its new path.
 
         Raises
         ------
@@ -456,7 +451,6 @@ class Workspace:
                 target.rename_piece('params', old, name)
         except (ValueError, FileExistsError) as e:
             raise Invalid(f"cannot rename the piece '{old}': {e}") from e
-        _rename_in_studio(target.path, folder, old, name)
         if runs:
             moved = move_runs(target, runs, name)
             _replace_runs(target, dict(zip(runs, moved, strict=True)))
@@ -1209,16 +1203,6 @@ def _studio_file(project: str, folder: str, name: str) -> Path:
     return path
 
 
-def _studio_pieces(project: str) -> Iterator[tuple[str, str, Path]]:
-    """
-    Yield the pieces of the Studio of a project: their folders, names
-    and files, in the order of the folders and of the names.
-    """
-    for folder in _STUDIO_PIECES:
-        for name, path in _studio_pieces_of(project, folder):
-            yield folder, name, path
-
-
 def _studio_pieces_of(
         project: str, folder: str
 ) -> Iterator[tuple[str, Path]]:
@@ -1260,39 +1244,49 @@ def _piece_path(
         return None
 
 
-def _studio_links(
-        project: str
+def _comparison_links(
+        project: gbkfit.project.Project
 ) -> list[tuple[tuple[str, str], tuple[str, str]]]:
     """
-    Return the links of the pieces of the Studio of a project
-    (see gbkfit.project.Project.links): each that names a piece, with
-    the piece it names, once each. A file that cannot be read names
-    none.
+    Return the links of the comparisons of a project
+    (see gbkfit.project.Project.links): each with the datasets of the
+    project that its runs fitted, once each. A file that cannot be read
+    has none.
     """
+    datasets = set(project.names('datasets'))
     found: dict[tuple[tuple[str, str], tuple[str, str]], None] = {}
-    for folder, name, path in _studio_pieces(project):
-        content = _read_yaml_quietly(path)
-        if not isinstance(content, dict):
-            continue
-        for named in _STUDIO_PIECES[folder]:
-            for target in _names(content.get(named)):
-                found[(folder, name), (named, target)] = None
+    for name, path in _studio_pieces_of(project.path, 'comparisons'):
+        for run in _compared_runs(_read_yaml_quietly(path)):
+            for dataset in _fitted_datasets(project, run):
+                if dataset in datasets:
+                    found[('comparisons', name), ('datasets', dataset)] = None
     return list(found)
 
 
-def _rename_in_studio(project: str, folder: str, old: str, new: str) -> None:
+def _compared_runs(comparison: Any) -> list[str]:
     """
-    Rename a piece of a project, of a folder, in the pieces of the
-    Studio that name it (see _STUDIO_PIECES).
+    Return the runs that a comparison of the given options compares, by
+    their folders relative to the project (see _STUDIO_PIECES).
     """
-    for studio, _, path in _studio_pieces(project):
-        if folder not in _STUDIO_PIECES[studio]:
-            continue
-        content = _read_yaml_quietly(path)
-        if isinstance(content, dict) and old in _names(content.get(folder)):
-            content[folder] = [
-                new if name == old else name for name in content[folder]]
-            path.write_text(config_text(content), encoding='utf-8')
+    runs = comparison.get('runs') if isinstance(comparison, dict) else None
+    if not isinstance(runs, list):
+        return []
+    return [run for run in runs if isinstance(run, str)]
+
+
+def _fitted_datasets(
+        project: gbkfit.project.Project, relative: str
+) -> list[str | None]:
+    """
+    Return the datasets that a run of a project fitted, by its folder
+    relative to it (see run_datasets); none of one that cannot be read.
+    """
+    try:
+        run = gbkfit.outputs.open(os.path.join(project.path, relative))
+    except ValueError:
+        return []
+    sources = run_sources(run)
+    return [] if sources is None else run_datasets(project, sources)
 
 
 def _replace_runs(
@@ -1313,22 +1307,12 @@ def _replace_runs(
         for old, new in replaced.items()}
     for _, path in _studio_pieces_of(project.path, 'comparisons'):
         content = _read_yaml_quietly(path)
-        runs = _names(content.get('runs')) if isinstance(content, dict) else []
+        runs = _compared_runs(content)
         if names.keys().isdisjoint(runs):
             continue
         now = [names.get(run, run) for run in runs]
         content['runs'] = [run for run in now if run is not None]
         path.write_text(config_text(content), encoding='utf-8')
-
-
-def _names(value: Any) -> list[str]:
-    """
-    Return the names of a list of them, of pieces or runs (none of
-    another; its other items, e.g. null, left out).
-    """
-    if not isinstance(value, list):
-        return []
-    return [name for name in value if isinstance(name, str)]
 
 
 def _types(

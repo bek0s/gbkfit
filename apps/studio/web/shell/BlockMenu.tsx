@@ -220,7 +220,8 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const { movedBlock } = useStudio();
   const remove = useDeleteBlock(project);
   const references = useReferences(path);
-  const named = references.data ?? [];
+  // (not the comparisons of its fits, whose runs keep what they fitted)
+  const named = (references.data ?? []).filter((block) => block.folder !== 'comparisons');
   const what = kindOf(folder).toLowerCase();
   // (of a fit: its runs, by their folders, which it asks about)
   const allRuns = useProject(project).data?.runs ?? [];

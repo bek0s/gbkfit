@@ -827,7 +827,7 @@
     "/api/v1/fitted/{project}": {
       "get": {
         "summary": "Fitted Runs",
-        "description": "Return the runs of fits of a project that fitted a dataset of it (by\nname), newest first, each with the observation paired with it\n(see Comparisons.fitted): what a comparison of the dataset can\ncompare.",
+        "description": "Return the runs of the fits of a project, newest first, each with\nthe datasets that it fitted (see Comparisons.fitted): what a\ncomparison can compare.",
         "operationId": "fitted_runs_api_v1_fitted__project__get",
         "parameters": [
           {
@@ -837,15 +837,6 @@
             "schema": {
               "type": "string",
               "title": "Project"
-            }
-          },
-          {
-            "name": "dataset",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Dataset"
             }
           }
         ],
@@ -5011,6 +5002,32 @@
         "title": "FitCostInfo",
         "description": "What a fit of a setup costs: the time of a model on the device that\nthe setup names (seconds, measured), the models that its fitter\nevaluates, as far as they are known before it runs, in parts of so\nmany models each (of a unit, e.g. 'step'; and how many parts, if it\ndoes not stop at a tolerance), and the refits of its bootstrap, if\nit has one."
       },
+      "FittedDatasetInfo": {
+        "properties": {
+          "observation": {
+            "type": "integer",
+            "title": "Observation"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation",
+          "name"
+        ],
+        "title": "FittedDatasetInfo",
+        "description": "A dataset that a run fitted: the index of its observation, and its\nname (null: it is in place, in the setup)."
+      },
       "FittedRunInfo": {
         "properties": {
           "run": {
@@ -5025,13 +5042,12 @@
             "type": "integer",
             "title": "Number"
           },
-          "observation": {
-            "type": "integer",
-            "title": "Observation"
-          },
-          "ndatasets": {
-            "type": "integer",
-            "title": "Ndatasets"
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/FittedDatasetInfo"
+            },
+            "type": "array",
+            "title": "Datasets"
           },
           "status": {
             "type": "string",
@@ -5051,14 +5067,13 @@
           "run",
           "setup",
           "number",
-          "observation",
-          "ndatasets",
+          "datasets",
           "status",
           "has_result",
           "created"
         ],
         "title": "FittedRunInfo",
-        "description": "A run of a fit that fitted a dataset (see Comparisons.fitted): its\nfolder (relative to the workspace), its setup and number, the index\nof its observation paired with the dataset, how many datasets it\nfitted, its status, whether it has a result, and when it was made."
+        "description": "A run of a fit (see Comparisons.fitted): its folder (relative to the\nworkspace), its setup and number, the datasets that it fitted, its\nstatus, whether it has a result, and when it was made."
       },
       "FitterKindInfo": {
         "properties": {

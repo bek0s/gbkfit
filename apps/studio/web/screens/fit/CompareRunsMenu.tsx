@@ -1,49 +1,48 @@
 // What compares a run of a fit with others (on its page, see RunPage): a
-// menu, for each dataset the run fitted (a joint fit, several), of the
-// comparisons of the project of that dataset, which take the run in, and
-// a new comparison of it with the run; either opens.
-import { useCreateBlock, useReadBlocks, useRun, useUpdateBlock } from '../../api/queries';
+// menu of the comparisons of the project, which take the run in, and a new
+// comparison of it; either opens.
+import { useCreateBlock, useFittedRuns, useReadBlocks, useUpdateBlock } from '../../api/queries';
+import { joinPath } from '../../components/FilePicker';
 import { Button } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { useStudio } from '../../studio';
-import { comparisonOf, runInProject, useComparisons } from '../../components/comparison';
+import { comparedRuns, comparisonOf, datasetNames, runInProject, useComparisons } from '../../components/comparison';
 
 export function CompareRunsMenu({ project, run, setup }: { project: string; run: string; setup: string }) {
   const { go } = useStudio();
   const create = useCreateBlock(project);
   const update = useUpdateBlock();
   const read = useReadBlocks(project);
-  // (the datasets it fitted, by name)
-  const datasets = [...new Set((useRun(run).data?.datasets ?? []).filter((name) => name !== null))];
   const comparisons = useComparisons(project);
+  const fitted = useFittedRuns(project).data ?? [];
   const relative = runInProject(project, run);
-  const entries: MenuEntry[] = datasets.flatMap((dataset) => {
-    const of = comparisons.filter(({ comparison }) => comparison.dataset === dataset);
-    return [
-      ...(datasets.length > 1 ? [{ section: dataset } as MenuEntry] : []),
-      ...of.map(({ name, comparison }) => ({
-        label: name,
-        description: comparison.runs.includes(relative) ? 'it is in it' : `${comparison.runs.length} results: add it`,
-        onClick: async () => {
-          // (to its runs as they are now, which may have changed elsewhere)
-          const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
-          const { runs } = comparisonOf(content);
-          if (!runs.includes(relative)) await update.mutateAsync({ path, content: { ...content, runs: [...runs, relative] } });
-          go({ kind: 'block', folder: 'comparisons', name });
-        },
-      })),
-      {
-        label: `A new comparison of ${dataset}`,
-        description: 'with this run',
-        onClick: async () => {
-          const name = freeName(setup.replace(/\//g, '_'), comparisons.map((c) => c.name));
-          await create.mutateAsync({ folder: 'comparisons', name, content: { datasets: [dataset], runs: [relative] } });
-          go({ kind: 'block', folder: 'comparisons', name });
-        },
+  // (how many results a comparison has, and of which datasets)
+  const about = (runs: string[]) => {
+    const datasets = datasetNames(fitted.filter((f) => runs.some((each) => f.run === joinPath(project, each))));
+    return `${runs.length} ${runs.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
+  };
+  const entries: MenuEntry[] = [
+    ...comparisons.map(({ name, runs }) => ({
+      label: name,
+      description: runs.includes(relative) ? 'it is in it' : `${about(runs)}: add it`,
+      onClick: async () => {
+        // (to its runs as they are now, which may have changed elsewhere)
+        const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
+        const now = comparedRuns(content);
+        if (!now.includes(relative)) await update.mutateAsync({ path, content: comparisonOf([...now, relative]) });
+        go({ kind: 'block', folder: 'comparisons', name });
       },
-    ];
-  });
-  if (!datasets.length) return null;
+    })),
+    {
+      label: 'A new comparison',
+      description: 'with this run',
+      onClick: async () => {
+        const name = freeName(setup.replace(/\//g, '_'), comparisons.map((c) => c.name));
+        await create.mutateAsync({ folder: 'comparisons', name, content: comparisonOf([relative]) });
+        go({ kind: 'block', folder: 'comparisons', name });
+      },
+    },
+  ];
   return <DropMenu label="Compare this run" at="end" entries={entries} target={<Button kind="small">Compare runs</Button>} />;
 }
 

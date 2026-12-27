@@ -1478,14 +1478,12 @@ export function useObservationSampling(project: string, observation: Record<stri
 // The sampling of an observation (see useObservationSampling)
 export type ObservationSampling = NonNullable<ReturnType<typeof useObservationSampling>['data']>;
 
-// The runs of fits of a project that fitted a dataset of it (by name; see
-// the server's /fitted), newest first, each with the observation paired
-// with it: what a comparison of the dataset can compare (none: nothing)
-export function useFittedRuns(project: string, dataset: string | null) {
+// The runs of the fits of a project, newest first, each with the datasets
+// that it fitted (see the server's /fitted): what a comparison can compare
+export function useFittedRuns(project: string) {
   return useQuery({
-    queryKey: ['fitted', project, dataset ?? ''],
-    enabled: dataset !== null,
-    queryFn: ({ signal }) => data(api.GET('/api/v1/fitted/{project}', { signal, params: { path: { project }, query: { dataset: dataset ?? '' } } })),
+    queryKey: ['fitted', project],
+    queryFn: ({ signal }) => data(api.GET('/api/v1/fitted/{project}', { signal, params: { path: { project } } })),
   });
 }
 
