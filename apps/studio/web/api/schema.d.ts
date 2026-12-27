@@ -2400,9 +2400,10 @@ export interface components {
          * @description A galaxy as the library describes it (see Galaxies.describe): its
          *     parameters, in its order, its problems ({severity, path, message};
          *     paths in the galaxy), whether it was made as a whole (else its
-         *     parameters are those of its parts made on their own), and the
-         *     length (kpc) of an arcsec at it, if its distance has no parameters
-         *     (e.g. from its redshift; in the default cosmology).
+         *     parameters are those of its parts made on their own), the length
+         *     (kpc) of an arcsec at it, if its distance has no parameters (e.g.
+         *     from its redshift; in the default cosmology), and the indices of its
+         *     components that its mass moves (null if not made as a whole).
          */
         GalaxyInfo: {
             /** Parameters */
@@ -2413,6 +2414,8 @@ export interface components {
             whole: boolean;
             /** Kpc Per Arcsec */
             kpc_per_arcsec: number | null;
+            /** Moved By Mass */
+            moved_by_mass: number[] | null;
         };
         /**
          * GalaxyRenderRequest

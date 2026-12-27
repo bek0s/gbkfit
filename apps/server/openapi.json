@@ -5684,6 +5684,20 @@
               }
             ],
             "title": "Kpc Per Arcsec"
+          },
+          "moved_by_mass": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved By Mass"
           }
         },
         "type": "object",
@@ -5691,10 +5705,11 @@
           "parameters",
           "problems",
           "whole",
-          "kpc_per_arcsec"
+          "kpc_per_arcsec",
+          "moved_by_mass"
         ],
         "title": "GalaxyInfo",
-        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters, in its order, its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), and the\nlength (kpc) of an arcsec at it, if its distance has no parameters\n(e.g. from its redshift; in the default cosmology)."
+        "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters, in its order, its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), the length\n(kpc) of an arcsec at it, if its distance has no parameters (e.g.\nfrom its redshift; in the default cosmology), and the indices of its\ncomponents that its mass moves (null if not made as a whole)."
       },
       "GalaxyRenderRequest": {
         "properties": {

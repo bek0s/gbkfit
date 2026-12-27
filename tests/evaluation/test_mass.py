@@ -2210,9 +2210,11 @@ def test_mass_trait_mass_and_distance():
             "the 'mass' velocity traits of the component need the mass of "
             "their galaxy")):
         disk_galaxy('smooth', dict(type='mass'))
-    assert not disk_galaxy(
-        'smooth', dict(type='arctan', direction='tan'), MASS, DISTANCE
-    ).components_use_mass()
+    own = disk_galaxy(
+        'smooth', dict(type='arctan', direction='tan'), MASS, DISTANCE)
+    assert not own.components_use_mass() and own.moved_by_mass() == ()
+    assert disk_galaxy(
+        'smooth', dict(type='mass'), MASS, DISTANCE).moved_by_mass() == (0,)
     with pytest.raises(ValueError, match="moves in the mass of its galaxy"):
         disk_galaxy('smooth', dict(type='mass'), MASS)
     # A distance without mass gives the length of an arcsec to the

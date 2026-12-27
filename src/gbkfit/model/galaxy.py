@@ -363,6 +363,16 @@ class Galaxy(Serializable):
         """
         return any(cmp.needs() for cmp in self._components)
 
+    def moved_by_mass(self) -> tuple[int, ...]:
+        """
+        Return the indices of its components whose velocities its mass
+        gives (see Component.moved_by_mass): the others move as their
+        own traits say, whatever its mass is.
+        """
+        return tuple(
+            i for i, component in enumerate(self._components)
+            if component.moved_by_mass())
+
     def distance(self) -> Distance | None:
         """Return its distance, if given."""
         return self._distance

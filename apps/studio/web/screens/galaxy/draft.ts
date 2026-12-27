@@ -233,6 +233,9 @@ export function useGalaxyDraft(project: string, name: string) {
     // The length (kpc) of an arcsec at the galaxy, if its distance has
     // no parameters (e.g. from its redshift), as the library gives it
     kpcPerArcsec: description.data?.kpc_per_arcsec ?? null,
+    // The indices of its components that its mass moves (null: not
+    // known, of a galaxy not made as a whole, or not yet)
+    movedByMass: valid ? (description.data?.moved_by_mass ?? null) : null,
     // (a description that failed: e.g. the server could not be reached)
     describeError: description.error as Error | null,
   };

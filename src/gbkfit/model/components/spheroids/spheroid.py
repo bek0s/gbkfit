@@ -406,6 +406,10 @@ class Spheroid(Component, abc.ABC):
             f"the {self._motion.kind()} kinematics of "
             f"{self.mention('spheroid')}")
 
+    def moved_by_mass(self) -> bool:
+        # What its motion needs is the mass and what comes with it
+        return bool(self.needs())
+
     def pdescs(self) -> dict[str, ParamDesc]:
         return self._pdescs
 

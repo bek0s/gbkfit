@@ -452,6 +452,7 @@ def test_functions_of_a_spheroid_of_jeans_kinematics():
         components=[bulge],
         mass=[dict(type='traced_spheroid', name='bulge', component='bulge')],
         distance=dict(type='parameter')))
+    assert galaxy.moved_by_mass() == (0,)
     functions = galaxy.plan_functions()
     assert {'rotation_bulge', 'speed_bulge', 'dispersion_bulge',
             'density_bulge', 'orientation_bulge'} <= set(functions.names())

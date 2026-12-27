@@ -370,6 +370,9 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
                 f"disk that follows it")
         return self._nodal.needs(label, links.followers)
 
+    def moved_by_mass(self) -> bool:
+        return bool(self._nodal.circular_velocity_params())
+
     def density_disk(self) -> _nodal.NodalDisk:
         """
         Return its disk: the mass of its galaxy can follow the density

@@ -281,6 +281,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
           </h3>
         </ProblemField>
         <GravityRows ctx={ctx} />
+        {mass.length > 0 && components.length > 0 && <MovedByMass draft={draft} components={components} />}
         {mass.length === 0 ? (
           <p className="sh-note">No mass: the motions are as the traits give them.</p>
         ) : (
@@ -487,6 +488,18 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
         </ProblemField>
       </div>
     </section>
+  );
+}
+
+// The components that the mass moves, by name (once the library has
+// described the galaxy): the others turn as their own traits say
+function MovedByMass({ draft, components }: { draft: GalaxyDraft; components: Options[] }) {
+  const moved = draft.movedByMass;
+  if (moved === null) return null;
+  return (
+    <p className="sh-note">
+      {moved.length > 0 ? `It moves ${moved.map((i) => componentName(components[i], i)).join(', ')}.` : `It moves nothing: no component has the velocity “${titled(draft.defs, 'vpt', 'mass').label}”.`}
+    </p>
   );
 }
 

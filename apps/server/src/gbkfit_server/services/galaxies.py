@@ -40,15 +40,17 @@ class GalaxyDescription:
     the galaxy, see Galaxy.param_owners; in its order), its problems
     (their severities, paths in the galaxy and messages), whether the
     library made it as a whole (else its parameters are those of its
-    parts made on their own; see Galaxies.describe), and the length
-    (kpc) of an arcsec at it, if its distance has no parameters (e.g.
-    from its redshift; in the default cosmology, as a galaxy alone is
-    drawn).
+    parts made on their own; see Galaxies.describe), the length (kpc) of
+    an arcsec at it, if its distance has no parameters (e.g. from its
+    redshift; in the default cosmology, as a galaxy alone is drawn), and
+    the indices of its components that its mass moves (see
+    Galaxy.moved_by_mass; None if it was not made as a whole).
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
     whole: bool
     kpc_per_arcsec: float | None
+    moved_by_mass: tuple[int, ...] | None
 
 
 class Galaxies:
@@ -88,7 +90,8 @@ class Galaxies:
         problems = [problem._asdict() for problem in description.problems]
         return GalaxyDescription(
             parameters, problems, made is not None,
-            _kpc_per_arcsec(with_distance))
+            _kpc_per_arcsec(with_distance),
+            None if made is None else made.moved_by_mass())
 
     def check_values(
             self, project: str, galaxy: Mapping[str, Any],

@@ -303,6 +303,13 @@ class Component(TypedSerializable, abc.ABC):
         """
         return ()
 
+    def moved_by_mass(self) -> bool:
+        """
+        Check whether the mass of its galaxy gives its velocities (its
+        rotation, or its orbits), not only e.g. its thickness; not here.
+        """
+        return False
+
     def linear_params(self) -> dict[str, Additive | Orbits | str]:
         """
         Return its parameters that its models can be linear in, by name,

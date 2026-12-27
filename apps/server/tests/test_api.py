@@ -2637,6 +2637,27 @@ def test_a_galaxy_gives_the_masses_that_follow_its_components(client):
         5e6 * 2 * np.pi * (2 * kpc) ** 2 * (1 - 5 * np.exp(-4)), rel=1e-3)
 
 
+def test_a_galaxy_says_which_components_its_mass_moves(client):
+    # Not a disk of a rotation of its own, whatever holds its thickness;
+    # none is known of a galaxy that is not whole
+    def disk(name, **velocity):
+        return dict(
+            type='line_thin_disk', name=name, loose=False, tilted=False,
+            rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
+            vptraits=velocity, dptraits=dict(type='uniform'))
+
+    def moved(*components):
+        galaxy = dict(
+            components=list(components), distance=dict(type='parameter'),
+            mass=[dict(type='halo', name='dark', profile=dict(type='nfw'))])
+        return client.post('/api/v1/parameters', json=dict(
+            project='study', galaxy=galaxy)).json()['moved_by_mass']
+    own = disk('gas', type='arctan', direction='tan')
+    assert moved(own, disk('stars', type='mass')) == [1]
+    assert moved(own) == []
+    assert moved(own, disk('stars', type='nothing')) is None
+
+
 def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     # Its rotation curve is fitted; it emits no light
     galaxy = dict(distance=dict(type='parameter'), mass=[dict(

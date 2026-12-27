@@ -188,6 +188,8 @@ def test_sheet_equilibrium_of_the_mass_disk_that_follows_it():
     balanced = galaxy(
         disk, mass=[dict(type='traced_disk', name='gas', component='gas')],
         distance=dict(type='parameter'))
+    # Its mass sets its dispersion, and not how it rotates
+    assert balanced.components_use_mass() and balanced.moved_by_mass() == ()
     params = {f'gas_{key}': value for key, value in PROPERTIES.items()} \
         | dict(distance=10, mass_gas_upsilon=1e9)
     extra = Extras()
