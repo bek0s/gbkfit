@@ -424,16 +424,16 @@ async function readText(path: string): Promise<string> {
   return text ?? '';
 }
 
-// The curves of the first galaxy of each of runs at its best fit, and
-// their bands of its posterior, if it has one (see the server's
-// /views/run-curves), in their order
-export function useRunCurves(runs: string[]) {
+// The curves of a galaxy (by its index: the first) of each of runs at its
+// best fit, and their bands of its posterior, if it has one (see the
+// server's /views/run-curves), in their order
+export function useRunCurves(runs: string[], galaxy = 0) {
   return useQueries({
     queries: runs.map((run) => ({
-      queryKey: keys.view('run-curves', run),
+      queryKey: keys.view('run-curves', run, galaxy),
       retry: false,
       staleTime: Infinity,
-      queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/views/run-curves', { signal, body: { run, samples: 100 } })),
+      queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/views/run-curves', { signal, body: { run, galaxy, samples: 100 } })),
     })),
   });
 }
@@ -1355,9 +1355,10 @@ function setupDescriptionQuery(path: string, setup: Record<string, unknown> | un
 // the starts of its parameters, as a fit evaluates it, through one of its
 // observations (see the server's /views/setup-observed): as useObserved,
 // with the residuals over the noise of the data, the merits of the setup
-// there, and the index of the observation
-export function useSetupObserved(path: string, setup: Record<string, unknown> | null | undefined, observation: number) {
-  return useQuery(setupObservedQuery(path, setup, observation));
+// there, and the index of the observation; or a part of its model alone,
+// by its name (one of its parts), with that name
+export function useSetupObserved(path: string, setup: Record<string, unknown> | null | undefined, observation: number, part: string | null = null) {
+  return useQuery(setupObservedQuery(path, setup, observation, part));
 }
 
 // Setups observed (as useSetupObserved), each of its file, its options
@@ -1366,18 +1367,37 @@ export function useSetupsObserved(setups: { path: string; setup: Record<string, 
   return useQueries({ queries: setups.map(({ path, setup, observation }) => setupObservedQuery(path, setup, observation)) });
 }
 
-function setupObservedQuery(path: string, setup: Record<string, unknown> | null | undefined, observation: number) {
+function setupObservedQuery(path: string, setup: Record<string, unknown> | null | undefined, observation: number, part: string | null = null) {
   return {
-    queryKey: keys.view('setup-observed', path, JSON.stringify(setup ?? null), observation),
+    queryKey: keys.view('setup-observed', path, JSON.stringify(setup ?? null), observation, part ?? ''),
     enabled: setup !== undefined,
     placeholderData: keepPreviousData,
     retry: false,
     gcTime: 0,
-    // (with the index of the observation it is of: e.g. the last kept
-    // while the next comes is of another)
-    queryFn: async ({ signal }: { signal: AbortSignal }) => ({ observation, ...(await data(api.POST('/api/v1/views/setup-observed', { signal, body: { path, setup: setup ?? null, observation } }))) }),
+    // (with the index of the observation and the part it is of: e.g. the
+    // last kept while the next comes is of another)
+    queryFn: async ({ signal }: { signal: AbortSignal }) => ({ observation, part, ...(await data(api.POST('/api/v1/views/setup-observed', { signal, body: { path, setup: setup ?? null, observation, part } }))) }),
   };
 }
+
+// The fluxes of the light of the model of a setup, as its file has it (e.g.
+// the best fit of a run), through each of so many of its observations (see
+// the server's /views/setup-fluxes; null of one without light in pixels),
+// in their order; none until ready
+export function useSetupFluxes(path: string, observations: number, ready: boolean) {
+  return useQueries({
+    queries: Array.from({ length: observations }, (_, observation) => ({
+      queryKey: keys.view('setup-fluxes', path, observation),
+      enabled: ready,
+      retry: false,
+      staleTime: Infinity,
+      queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/views/setup-fluxes', { signal, body: { path, observation } })),
+    })),
+  });
+}
+
+// The fluxes that an observation sees (see useSetupFluxes)
+export type SetupFluxes = NonNullable<ReturnType<typeof useSetupFluxes>[number]['data']>;
 
 // A setup observed (see useSetupObserved)
 export type SetupObserved = NonNullable<ReturnType<typeof useSetupObserved>['data']>;

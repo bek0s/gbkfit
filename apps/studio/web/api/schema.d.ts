@@ -926,10 +926,9 @@ export interface paths {
         put?: never;
         /**
          * View Run Curves
-         * @description Return the curves of the first galaxy of a run at its best fit, and
-         *     their bands of its posterior, if it has one
-         *     (see Renders.run_curves). The render is cancelled if the client goes
-         *     away (see RenderPool).
+         * @description Return the curves of a galaxy of a run at its best fit, and their
+         *     bands of its posterior, if it has one (see Renders.run_curves). The
+         *     render is cancelled if the client goes away (see RenderPool).
          */
         post: operations["view_run_curves_api_v1_views_run_curves_post"];
         delete?: never;
@@ -1084,10 +1083,36 @@ export interface paths {
          * View Setup Observed
          * @description Evaluate a setup of a project of the given options (or of its file)
          *     at the starts of its parameters, as a fit evaluates it, through one
-         *     of its observations (see Renders.setup_observed): keep its arrays as
-         *     /views/observed does, and return them with its merits.
+         *     of its observations (see Renders.setup_observed), or a part of its
+         *     model alone: keep its arrays as /views/observed does, and return
+         *     them with its merits.
          */
         post: operations["view_setup_observed_api_v1_views_setup_observed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/setup-fluxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * View Setup Fluxes
+         * @description Return the fluxes of the light of the model of a setup of a project
+         *     of the given options (or of its file), at the starts of its
+         *     parameters, as one of its observations sees it
+         *     (see Renders.setup_fluxes): of all of it, and of each line of each
+         *     component; null of an observation without light in pixels on the
+         *     sky.
+         */
+        post: operations["view_setup_fluxes_api_v1_views_setup_fluxes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2198,6 +2223,20 @@ export interface components {
             };
         };
         /**
+         * FluxesInfo
+         * @description The fluxes of the light that an observation sees, summed over its
+         *     field and its channels (see Fluxes): their unit ('' if its data have
+         *     none), that of all of it, and those of its parts.
+         */
+        FluxesInfo: {
+            /** Unit */
+            unit: string;
+            /** Total */
+            total: number;
+            /** Parts */
+            parts: components["schemas"]["PartFluxInfo"][];
+        };
+        /**
          * FolderInfo
          * @description A folder: its path, and its folders and files (but the hidden ones),
          *     by name.
@@ -2743,7 +2782,9 @@ export interface components {
          *     (see PSFViewInfo; null without one), where the galaxy is for it (of
          *     a setup, its first galaxy the observation sees; null without one),
          *     and of a setup, the rotation of that galaxy along its major axis
-         *     (null if it has none) and its merits (null without data); and the
+         *     (null if it has none), its merits (null without data) and the names
+         *     of the parts of its model that can be seen alone (its galaxies and
+         *     their components, if several; see SetupObservedRequest); and the
          *     velocities of its channels (km/s; null without a spectral axis).
          */
         ObservedInfo: {
@@ -2766,6 +2807,11 @@ export interface components {
             placement?: components["schemas"]["PlacementInfo"] | null;
             rotation?: components["schemas"]["RotationInfo"] | null;
             merits?: components["schemas"]["MeritsInfo"] | null;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: string[];
             /** Velocities */
             velocities?: number[] | null;
         };
@@ -2884,6 +2930,25 @@ export interface components {
             period: number | null;
             /** Owner */
             owner: (string | number)[];
+        };
+        /**
+         * PartFluxInfo
+         * @description The flux of a component (see PartFlux): its galaxy and its name
+         *     (null without names), its line (null of a component of one, or of
+         *     none), its flux, and its flux without the dust that dims it (null
+         *     without dust, or if it cannot be left out).
+         */
+        PartFluxInfo: {
+            /** Galaxy */
+            galaxy: string | null;
+            /** Component */
+            component: string | null;
+            /** Line */
+            line: string | null;
+            /** Flux */
+            flux: number;
+            /** Undimmed */
+            undimmed: number | null;
         };
         /**
          * PartInfo
@@ -3267,9 +3332,9 @@ export interface components {
         };
         /**
          * RunCurvesInfo
-         * @description The curves of the first galaxy of a run at its best fit, and their
-         *     bands of its posterior (see RunCurves): 'radius' (arcsec) and each
-         *     curve, by name (none where not defined); the 16th and the 84th
+         * @description The curves of a galaxy of a run at its best fit, and their bands of
+         *     its posterior (see RunCurves): 'radius' (arcsec) and each curve, by
+         *     name (none where not defined); the 16th and the 84th
          *     percentiles of each at its radii, of nsamples samples (none without
          *     a posterior); and the problems of the curves that failed.
          */
@@ -3294,12 +3359,17 @@ export interface components {
         /**
          * RunCurvesRequest
          * @description A run whose curves to give (see Renders.run_curves): its folder,
-         *     relative to the workspace, and the most samples of its posterior of
-         *     their bands.
+         *     relative to the workspace, the index of its galaxy whose they are,
+         *     and the most samples of its posterior of their bands.
          */
         RunCurvesRequest: {
             /** Run */
             run: string;
+            /**
+             * Galaxy
+             * @default 0
+             */
+            galaxy: number;
             /**
              * Samples
              * @default 100
@@ -3393,6 +3463,26 @@ export interface components {
             config: string;
         };
         /**
+         * SetupFluxesRequest
+         * @description A setup whose fluxes to give at the starts of its parameters
+         *     (see Renders.setup_fluxes): as SetupRequest (without its options,
+         *     as its file has it: e.g. the best fit of a run, its
+         *     fit/restart.yaml), with the index of its observation that sees it.
+         */
+        SetupFluxesRequest: {
+            /** Path */
+            path: string;
+            /** Setup */
+            setup?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Observation
+             * @default 0
+             */
+            observation: number;
+        };
+        /**
          * SetupInfo
          * @description A setup as the library describes it (see Setups.describe): its
          *     parameters, in the order of the library, its problems ({severity,
@@ -3423,9 +3513,9 @@ export interface components {
         /**
          * SetupObservedRequest
          * @description A setup to observe at the starts of its parameters
-         *     (see Renders.setup_observed): as SetupRequest (without its options,
-         *     as its file has it: e.g. the best fit of a run, its
-         *     fit/restart.yaml), with the index of its observation that sees it.
+         *     (see Renders.setup_observed), with the part of its model whose light
+         *     to see alone, by name (one of those of ObservedInfo; null: all of
+         *     it).
          */
         SetupObservedRequest: {
             /** Path */
@@ -3439,6 +3529,8 @@ export interface components {
              * @default 0
              */
             observation: number;
+            /** Part */
+            part?: string | null;
         };
         /**
          * SetupPair
@@ -5269,6 +5361,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObservedInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_setup_fluxes_api_v1_views_setup_fluxes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupFluxesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FluxesInfo"] | null;
                 };
             };
             /** @description Validation Error */

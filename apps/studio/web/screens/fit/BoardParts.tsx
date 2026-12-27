@@ -71,7 +71,8 @@ export const NO_MARKS: Marks = { pins: [], cut: 'axes', drawn: null, across: nul
 // A model on the board: its key, its name (of its rows), its colour (CSS;
 // none: the colour of the model of the board), the reduced χ² of its data
 // of the observation, its evaluation (the observation observed), and the
-// arrays of its items
+// arrays of its items; and whether it is a part of the first model alone
+// (e.g. a component of its galaxy): beside the data, without residuals
 export interface BoardModel {
   key: string;
   name: string;
@@ -79,6 +80,13 @@ export interface BoardModel {
   chi2: number | null;
   observed: SetupObserved;
   items: ItemArrays[];
+  part?: boolean;
+}
+
+// The model that a view is about (its axes, its systemic velocity): the
+// part shown alone, if any, else the first
+export function subjectOf(models: BoardModel[]): BoardModel {
+  return models.find((model) => model.part) ?? models[0];
 }
 
 // What a view of the board is given: its models (the first gives the data,

@@ -5,18 +5,23 @@
 // (see Board: its recipe at the best fit, see fittedConfig, evaluated as
 // the fit evaluates it, through each observation); its free parameters at the
 // best fit with their errors and where each sits in its range (one at a
-// bound is flagged); the curves of its galaxy, and its posterior.
+// bound is flagged); the flux of each part of its model (see LightCard);
+// the curves of its galaxies and their components, and its posterior.
 import { upperFirst } from '@mantine/hooks';
-import { useMemo } from 'react';
-import { useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
+import { useMemo, useState } from 'react';
+import { useComponentTypes, useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CsvButton } from '../../components/CsvButton';
 import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
 import { Button } from '../../components/ui/basics';
+import { DropMenu } from '../../components/ui/overlays';
 import { isObject } from '../../components/schema';
 import { coloursOf, partsOf } from '../galaxy/colours';
+import { componentName, componentsOf } from '../galaxy/options';
+import { motionsOf } from '../galaxy/Profiles';
 import { FitBoard, observationType } from './Board';
+import { LightCard } from './Light';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
@@ -66,6 +71,7 @@ export function ResultView({ run, name, products, stopped, onStarts }: { run: st
         <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
       {best && <BestParams result={result} best={best} measured={measured} config={bestConfig ? `${run}/${bestConfig.path}` : null} name={name} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
+      {best && bestConfig && <LightCard path={`${run}/${bestConfig.path}`} observations={observations.map((o) => o.name)} ready={seen.data !== undefined} />}
       {best && <CurvesCard run={run} name={name} config={bestConfig} />}
       {best && posterior && <PosteriorCard path={`${run}/${posterior.path}`} free={Object.keys(best.free)} />}
     </div>
@@ -129,38 +135,87 @@ function Merits({ result, best, onStarts }: { result: FitResult; best: Solution;
   );
 }
 
-// The curves of the first galaxy of a run at its best fit: its rotation
-// and its circular speeds (see massCurves), with their bands of 1 sigma of
-// its posterior, if it has one (see the server's /views/run-curves), in
-// the colours its parts have on the screen of a galaxy
+// What the curves of a run are of: a galaxy (its index), or a component of
+// it, by name
+interface CurvesOf {
+  galaxy: number;
+  component: string | null;
+}
+
+// The curves of a galaxy of a run at its best fit, chosen if it has
+// several parts: its rotation and its circular speeds (see massCurves), or
+// of a component, its speeds along each direction and its dispersion; with
+// their bands of 1 sigma of its posterior, if it has one (see the server's
+// /views/run-curves), in the colours its parts have on the screen of a
+// galaxy
 function CurvesCard({ run, name, config }: { run: string; name: string; config: Product | undefined }) {
-  const [curves] = useRunCurves([run]);
+  const [chosen, setChosen] = useState<CurvesOf>({ galaxy: 0, component: null });
+  const [curves] = useRunCurves([run], chosen.galaxy);
   const info = curves.data;
   const recipe = usePiece(config ? `${run}/${config.path}` : null).data;
-  const { components, mass } = partsOf((isObject(recipe) && itemsOf(recipe, 'galaxies')[0]?.options) || {});
-  const drawn = info ? withBands(massCurves(info, coloursOf(components), coloursOf(mass)), info) : [];
+  const types = useComponentTypes().data;
+  const galaxies = isObject(recipe) ? itemsOf(recipe, 'galaxies').map((item) => item.options ?? {}) : [];
+  const { components, mass } = partsOf(galaxies[chosen.galaxy] ?? {});
+  const nameOf = (galaxy: number) => (typeof galaxies[galaxy]?.name === 'string' ? galaxies[galaxy].name : 'the galaxy');
+  // (dust does not move)
+  const moving = (galaxy: number) => componentsOf(galaxies[galaxy]).map((c, i) => ({ name: componentName(c, i), dust: types?.[String(c.type)]?.role === 'dust' })).filter(({ dust }) => !dust);
+  const several = galaxies.length > 1 || (galaxies.length === 1 && moving(0).length > 1);
+  const label = ({ galaxy, component }: CurvesOf) => [galaxies.length > 1 || component === null ? nameOf(galaxy) : null, component].filter(Boolean).join('.');
+  const entry = (of: CurvesOf, words: string) => ({ label: words, current: of.galaxy === chosen.galaxy && of.component === chosen.component, onClick: () => setChosen(of) });
+  const drawn = info ? withBands(chosen.component === null ? massCurves(info, coloursOf(components), coloursOf(mass)) : componentCurves(info, chosen.component, coloursOf(components).get(chosen.component) ?? 'fg2'), info) : [];
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Curves</h2>
-        <span className="fx-faint fx-small">of its first galaxy at the best fit{info?.nsamples ? `, ±1σ of ${info.nsamples} samples of its posterior` : ''}</span>
-        {info && drawn.length > 0 && (
-          <span className="fx-right">
-            <CsvButton name={`${name}-curves`} table={() => curvesTable(drawn, info.curves.radius ?? [], 'km/s')} />
-          </span>
-        )}
+        <span className="fx-faint fx-small">at the best fit{info?.nsamples ? `, ±1σ of ${info.nsamples} samples of its posterior` : ''}</span>
+        <span className="fx-right">
+          {several && (
+            <DropMenu
+              label="What the curves are of"
+              at="end"
+              target={
+                <button type="button" className="fx-bd-tool" title="The rotation and the mass of a galaxy, or the speeds and the dispersion of a component">
+                  Of: {label(chosen)}
+                </button>
+              }
+              entries={galaxies.flatMap((_, galaxy) => [
+                entry({ galaxy, component: null }, nameOf(galaxy)),
+                ...(moving(galaxy).length > 1 ? moving(galaxy).map(({ name }) => entry({ galaxy, component: name }, label({ galaxy, component: name }))) : []),
+              ])}
+            />
+          )}
+          {info && drawn.length > 0 && (
+            <CsvButton name={[name, 'curves', ...(chosen.galaxy > 0 || chosen.component !== null ? [label(chosen)] : [])].join('-')} table={() => curvesTable(drawn, info.curves.radius ?? [], 'km/s')} />
+          )}
+        </span>
       </div>
       <div className="fx-curves">
         {curves.error ? (
           <p className="error fx-pad">{curves.error.message}</p>
         ) : info ? (
-          <CurvePlot curves={drawn} radius={info.curves.radius ?? []} unit="km/s" empty="No curves: the galaxy has no rotation or mass." />
+          <CurvePlot
+            curves={drawn}
+            radius={info.curves.radius ?? []}
+            unit="km/s"
+            empty={chosen.component === null ? 'No curves: the galaxy has no rotation or mass.' : `No curves: ${chosen.component} does not move by traits or by the Jeans equations.`}
+          />
         ) : (
           <div className="gx-map-wait" />
         )}
       </div>
     </div>
   );
+}
+
+// The curves of a component of the galaxy of a run: its speeds, in its
+// colour, and its dispersion, each along its directions (told apart by
+// their dashes, if several)
+function componentCurves(info: RunCurves, component: string, colour: string): Curve[] {
+  const of = (quantity: 'speed' | 'dispersion', paint: string) => {
+    const motions = motionsOf(info.curves, quantity).filter((motion) => motion.component === component);
+    return motions.map(({ name, word, dash }): Curve => ({ name, label: word === 'isotropic' ? quantity : `${quantity}, ${word}`, colour: paint, values: info.curves[name], dash: motions.length > 1 ? dash : undefined }));
+  };
+  return [...of('speed', colour), ...of('dispersion', 'fg2')];
 }
 
 // The curves of a run (see useRunCurves)

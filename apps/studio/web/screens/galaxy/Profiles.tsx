@@ -41,6 +41,20 @@ function parse(name: string, family: string): { component: string; direction: st
   return { component: head === family ? '' : head.slice(family.length + 1), direction: direction ?? null };
 }
 
+// The curves of the speeds along each direction, or of the dispersion, of
+// the components of a galaxy among its curves (see the server's
+// /views/galaxy): the component each is of ('' of one without a name), and
+// its direction, in words and in its dash
+export function motionsOf(curves: GalaxyRender['curves'], quantity: 'speed' | 'dispersion'): { name: string; component: string; word: string; dash?: string }[] {
+  return Object.keys(curves).flatMap((name) => {
+    const parsed = parse(name, quantity);
+    if (parsed === null) return [];
+    // (a dispersion along directions: the isotropic one is not given)
+    const direction = parsed.direction ?? (quantity === 'dispersion' ? null : 'tan');
+    return [{ name, component: parsed.component, word: direction ? (DIRECTIONS[direction]?.word ?? direction) : 'isotropic', dash: direction ? DIRECTIONS[direction]?.dash : undefined }];
+  });
+}
+
 export function Profiles({
   render,
   quantity,
@@ -66,13 +80,8 @@ export function Profiles({
   const all = render?.curves ?? {};
   let unit = 'km/s';
   if (quantity === 'speed' || quantity === 'dispersion') {
-    for (const name of Object.keys(all)) {
-      const parsed = parse(name, quantity);
-      if (parsed === null) continue;
-      // (a dispersion along directions: the isotropic one is not given)
-      const direction = parsed.direction ?? (quantity === 'dispersion' ? null : 'tan');
-      const word = direction ? DIRECTIONS[direction]?.word ?? direction : 'isotropic';
-      curves.push({ name, label: `${nameOf(parsed.component)} · ${word}`, group: nameOf(parsed.component), meaning: word, colour: colourOf(parsed.component), values: all[name], dash: direction ? DIRECTIONS[direction]?.dash : undefined });
+    for (const { name, component, word, dash } of motionsOf(all, quantity)) {
+      curves.push({ name, label: `${nameOf(component)} · ${word}`, group: nameOf(component), meaning: word, colour: colourOf(component), values: all[name], dash });
     }
     if (quantity === 'speed') {
       if (all.vcirc) curves.push({ name: 'vcirc', label: 'circular speed of the mass', colour: 'muted', values: all.vcirc, width: 1.4 });

@@ -36,6 +36,7 @@ import {
   RESIDUAL_SIGMAS,
   residualOf,
   residualRange,
+  subjectOf,
   RowLabel,
   rmsText,
   short,
@@ -78,13 +79,12 @@ const PIN_REACH = 7;
 // its residuals
 type Row = { kind: 'data' } | { kind: 'model' | 'residual'; model: number };
 
-// The rows of a grid of models: the data, then of each its model and its
-// residuals, if shown and it has them (of its item of the view, see item)
+// The rows of a grid of models: the data, a part of a model alone, if
+// shown, beside them, then of each other its model and its residuals, if
+// shown and it has them (of its item of the view, see item)
 function rowsOf(models: BoardModel[], residuals: boolean, has: (model: number) => boolean): Row[] {
-  return [
-    { kind: 'data' },
-    ...models.flatMap((_, m): Row[] => [{ kind: 'model', model: m }, ...(residuals && has(m) ? [{ kind: 'residual' as const, model: m }] : [])]),
-  ];
+  const rows = models.map((_, m): Row[] => [{ kind: 'model', model: m }, ...(residuals && has(m) ? [{ kind: 'residual' as const, model: m }] : [])]);
+  return [{ kind: 'data' }, ...rows.filter((_, m) => models[m].part).flat(), ...rows.filter((_, m) => !models[m].part).flat()];
 }
 
 // The cube of an observation (its item with channels)
@@ -151,27 +151,26 @@ function at(values: Float32Array | undefined, nx: number, x: number, y: number):
   return values?.[y * nx + x];
 }
 
-// The value of each model at a point of a view, for the readout: its name
-// and colour, its value, and its residual over the noise (in σ), if shown
+// The value of a model at a point of a view, for the readout, and its
+// residual over the noise (in σ), if shown
 interface ModelValue {
-  name: string;
-  colour: string | null;
+  model: BoardModel;
   value?: number;
   residual?: number;
 }
 
 // The readout of the data at a point of a view (± their error), and of each
-// model, what it leaves, and its residual over the noise (in σ), if shown;
-// of one model, named so
+// model, what it leaves (not of a part alone), and its residual over the
+// noise (in σ), if shown; of one model, named so
 function readValues({ data, error, models, unit }: { data?: number; error?: number; models: ModelValue[]; unit: string }): ReactNode {
   return (
     <>
       {data !== undefined && <ReadValue name="data" value={data} error={error} unit={unit} />}
-      {models.map((model, m) => (
-        <span key={m} className="fx-bd-values">
-          <ReadValue name={models.length > 1 ? model.name : 'model'} value={model.value} model colour={model.colour} />
-          {data !== undefined && model.value !== undefined && <ReadValue name="left" value={data - model.value} />}
-          {model.residual !== undefined && <ReadValue name="residual" value={model.residual} unit="σ" />}
+      {models.map(({ model, value, residual }) => (
+        <span key={model.key} className="fx-bd-values">
+          <ReadValue name={models.length > 1 ? model.name : 'model'} value={value} model colour={model.colour} />
+          {data !== undefined && value !== undefined && !model.part && <ReadValue name="left" value={data - value} />}
+          {residual !== undefined && <ReadValue name="residual" value={residual} unit="σ" />}
         </span>
       ))}
       {data === undefined && unit && <span className="fx-bd-unit">{unit}</span>}
@@ -182,7 +181,7 @@ function readValues({ data, error, models, unit }: { data?: number; error?: numb
 // What the readout of a view of maps says before the cursor is on one (of
 // one model, that of the readout)
 function mapHint(models: BoardModel[]): string | undefined {
-  return models.length > 1 ? 'Hover a map: the data and the models there, and what each leaves.' : undefined;
+  return models.filter((model) => !model.part).length > 1 ? 'Hover a map: the data and the models there, and what each leaves.' : undefined;
 }
 
 // The contours of a map of a model over its data: of the model over the
@@ -274,23 +273,25 @@ function ResidualBar({ mode, data, unit }: { mode: ResidualMode; data: [number, 
 
 // The label of a row of a grid (the residuals named as shown; of a model,
 // what its note says, see rowNote), with a line before the rows of each
-// model, of several
+// model, of several (a part alone is with the data)
 function RowHead({ row, models, data, mode, note }: { row: Row; models: BoardModel[]; data: string; mode: ResidualMode; note?: string }) {
   if (row.kind === 'data') return <RowLabel kind="data" name={data} />;
   const model = models[row.model];
   return (
     <>
-      {row.kind === 'model' && models.length > 1 && <div className="fx-bd-sep" />}
+      {row.kind === 'model' && models.length > 1 && !model.part && <div className="fx-bd-sep" />}
       <RowLabel kind={row.kind} name={row.kind === 'model' ? model.name : mode === 'sigma' ? 'Residual' : 'Data − model'} note={note} colour={model.colour} />
     </>
   );
 }
 
 // What a row of a grid says under its name: of a model, the reduced χ² of
-// its data; of residuals, their rms (in σ, or in their unit)
+// its data, or that it is a part alone; of residuals, their rms (in σ, or
+// in their unit)
 function rowNote(row: Row, models: BoardModel[], residuals: (Float32Array | undefined)[], mode: ResidualMode, unit: string): string | undefined {
   if (row.kind === 'model') {
-    const chi2 = models[row.model].chi2;
+    const { chi2, part } = models[row.model];
+    if (part) return 'its light alone';
     return chi2 !== null ? `χ²ᵣ ${significant(chi2, 4)}` : undefined;
   }
   if (row.kind === 'residual') return rmsText(residuals, mode === 'sigma' ? null : unit);
@@ -327,7 +328,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   // (at first, the channels about those where the lines of the galaxy
   // land, or about the middle of the cube)
   const [chosen, setChosen] = useState<number | null>(null);
-  const middle = nearest(velocities, observed.placement?.velocity ?? null) ?? Math.floor(nchannels / 2);
+  const middle = nearest(velocities, subjectOf(models).observed.placement?.velocity ?? null) ?? Math.floor(nchannels / 2);
   const start = Math.min(last, Math.max(0, chosen ?? Math.round(middle - ((count - 1) * step) / 2)));
   const channels = Array.from({ length: count }, (_, k) => start + k * step).filter((c) => c < nchannels);
   // (the data and their errors, of the first model's evaluation; of each
@@ -364,8 +365,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
           data: first.data ? at(data[k]?.plane.values, nx, cursor.x, cursor.y) : undefined,
           error: at(error[k]?.plane.values, nx, cursor.x, cursor.y),
           models: models.map((m, i) => ({
-            name: m.name,
-            colour: m.colour,
+            model: m,
             value: at(model[i][k]?.plane.values, nx, cursor.x, cursor.y),
             residual: mode === 'sigma' ? at(residual[i][k]?.plane.values, nx, cursor.x, cursor.y) : undefined,
           })),
@@ -633,8 +633,8 @@ export function PVView(props: ViewProps) {
   const first = cubeOf(models[0].items);
   const cubes = models.map((model) => cubeOf(model.items));
   const frame = frameOf(first.model.step, first.model.rpix);
-  // (the axes of the first model)
-  const placement = models[0].observed.placement;
+  const subject = subjectOf(models);
+  const placement = subject.observed.placement;
   const centre = centrePixel(frame, placement?.centre);
   const pa = placement?.posa ?? null;
   // (without its axes on the field, the cut is drawn)
@@ -700,7 +700,7 @@ export function PVView(props: ViewProps) {
             ) : undefined
           }
           ends={how === 'drawn' ? { line: drawn, onChange: (line: Line) => onMarks((m) => ({ ...m, drawn: line })) } : undefined}
-          text={how === 'axes' ? `Through the centre of ${models.length > 1 ? `${models[0].name}, at its` : 'the model, at its'} position angle (${angleText(pa!)}); the minor axis dashed.` : 'Drag the ends of the cut.'}
+          text={how === 'axes' ? `Through the centre of ${models.length > 1 ? subject.name : 'the model'}, at its position angle (${angleText(pa!)}); the minor axis dashed.` : 'Drag the ends of the cut.'}
           instruction={how === 'drawn'}
         />
       }
@@ -793,18 +793,19 @@ function CutsGrid({
         {readValues({
           data: first.data ? pvAt(shown.data, cursor) : undefined,
           error: pvAt(shown.error, cursor),
-          models: models.map((m, i) => ({ name: m.name, colour: m.colour, value: pvAt(shown.models[i]?.model, cursor), residual: mode === 'sigma' ? pvAt(shown.models[i]?.residual, cursor) : undefined })),
+          models: models.map((m, i) => ({ model: m, value: pvAt(shown.models[i]?.model, cursor), residual: mode === 'sigma' ? pvAt(shown.models[i]?.residual, cursor) : undefined })),
           unit,
         })}
       </>
     ) : null;
   const shapeOf = (pv: PVDiagram | undefined): [number, number] => (pv ? [pv.spectral.length, pv.positions.length] : [1, 1]);
   // (the rotation of each model, projected, as dots over a cut along the
-  // major axis, in its colour)
+  // major axis, in its colour; of a part shown alone, whose axis it is, its
+  // own)
+  const subject = subjectOf(models);
+  const turning = (subject.part ? [subject] : models).filter((m) => m.observed.rotation);
   const rotationOver = (cut: ShownCut, pv: PVDiagram | undefined) =>
-    cut.rotation && pv && cut.step
-      ? models.map((m) => (m.observed.rotation ? <RotationDots key={m.key} pv={pv} rotation={m.observed.rotation} step={cut.step!} colour={m.colour} /> : null))
-      : null;
+    cut.rotation && pv && cut.step ? turning.map((m) => <RotationDots key={m.key} pv={pv} rotation={m.observed.rotation!} step={cut.step!} colour={m.colour} />) : null;
   // (the axes: of the cuts, offsets, each its own; of their channels, the
   // same for all)
   const foot = (cut: ShownCut, i: number, across: number) => {
@@ -812,7 +813,7 @@ function CutsGrid({
     return pv ? <FootAxis key={cut.key} range={edgesOf(pv.positions, cut.step ?? 1)} width={across} label={`offset (${cut.step ? '″' : 'px'})`} /> : <span key={cut.key} />;
   };
   const side = (up: number) => (base ? <SideAxis range={edgesOf(base.spectral)} height={up} label={base.unit ? `velocity (${base.unit})` : 'channel'} /> : <span />);
-  const key = cuts.some((cut) => cut.rotation) && models.some((m) => m.observed.rotation) ? <span className="fx-faint fx-small">Dots: the rotation of {models.length > 1 ? 'each model' : 'the model'}, projected.</span> : null;
+  const key = cuts.some((cut) => cut.rotation) && turning.length > 0 ? <span className="fx-faint fx-small">Dots: the rotation of {subject.part ? subject.name : models.length > 1 ? 'each model' : 'the model'}, projected.</span> : null;
   if (layout === 'contours') {
     const big = Math.round(width * 1.3);
     const high = Math.round(big * 0.78);
@@ -1114,7 +1115,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
       note: `over the ${whole.npixels} pixels of the data's signal`,
       data: whole.data,
       error: whole.error,
-      models: profiles.map((profile, m) => ({ values: profile.data!.model, colour: models[m].colour })),
+      models: profiles.map((profile, m) => ({ model: models[m], values: profile.data!.model })),
       unit: `${unit}, summed`,
       axis: unit ? `sum (${unit})` : 'sum',
     });
@@ -1128,7 +1129,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
         note: placeText(frame, x, y),
         data: data.values,
         error: error?.values ?? null,
-        models: rest.map((s, m) => ({ values: s!.values, colour: models[m].colour })),
+        models: rest.map((s, m) => ({ model: models[m], values: s!.values })),
         unit,
         axis: unit,
       });
@@ -1140,7 +1141,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
       <ViewBar switcher={switcher} legend={null}>
         <span className="fx-faint fx-small">The global profile, and the spectra at the pins.</span>
       </ViewBar>
-      <Readout hint={PLOT_HINT}>{plotValues(plots, models, axis, hover)}</Readout>
+      <Readout hint={PLOT_HINT}>{plotValues(plots, axis, hover)}</Readout>
       <div className="fx-bd-body fx-bd-split">
         <Locator
           cube={first}
@@ -1189,7 +1190,7 @@ export function RegionsView({ models, residuals, switcher }: ViewProps) {
       note: '',
       data,
       error: first.error ? error : null,
-      models: rest.map((values, m) => ({ values, colour: models[m].colour })),
+      models: rest.map((values, m) => ({ model: models[m], values })),
       unit,
       axis: unit,
     };
@@ -1204,7 +1205,7 @@ export function RegionsView({ models, residuals, switcher }: ViewProps) {
           </Pager>
         )}
       </ViewBar>
-      <Readout hint={PLOT_HINT}>{plotValues(plots, models, axis, hover)}</Readout>
+      <Readout hint={PLOT_HINT}>{plotValues(plots, axis, hover)}</Readout>
       <div className="fx-bd-body">
         <p className="fx-bd-key">
           <ProfileKey models={models} errors={first.error !== undefined} />
@@ -1213,6 +1214,12 @@ export function RegionsView({ models, residuals, switcher }: ViewProps) {
       </div>
     </>
   );
+}
+
+// The values of a model in a plot (null: none there)
+interface ModelLine {
+  model: BoardModel;
+  values: (number | null)[];
 }
 
 // A plot of spectra (see ProfilePlot): its key, its title and a note after
@@ -1224,7 +1231,7 @@ interface Plot {
   note: string;
   data: (number | null)[];
   error: (number | null)[] | null;
-  models: { values: (number | null)[]; colour: string | null }[];
+  models: ModelLine[];
   unit: string;
   axis: string;
 }
@@ -1244,7 +1251,7 @@ interface PlotHover {
 const PLOT_HINT = 'Hover a plot: the data and the models in a channel, and what they leave.';
 
 // The readout of the channel under the pointer
-function plotValues(plots: Plot[], models: BoardModel[], axis: PlotAxis, hover: PlotHover | null): ReactNode | null {
+function plotValues(plots: Plot[], axis: PlotAxis, hover: PlotHover | null): ReactNode | null {
   const plot = plots.find(({ key }) => key === hover?.plot);
   if (!hover || !plot) return null;
   const { channel } = hover;
@@ -1256,7 +1263,7 @@ function plotValues(plots: Plot[], models: BoardModel[], axis: PlotAxis, hover: 
       {readValues({
         data: plot.data[channel] ?? undefined,
         error: plot.error?.[channel] ?? undefined,
-        models: plot.models.map((model, m) => ({ name: models[m].name, colour: models[m].colour, value: model.values[channel] ?? undefined })),
+        models: plot.models.map(({ model, values }) => ({ model, value: values[channel] ?? undefined })),
         unit: plot.unit,
       })}
     </>
@@ -1297,8 +1304,8 @@ const PLOT = { width: 320, height: 280, left: 64, right: 14, top: 12, bottom: 40
 // A profile: the data as steps (each channel a bin) with a band of ± their
 // error, or as dots with bars of ± their error (each a point, e.g. a pixel
 // along a cut), each model as a line in its colour, and under them, if
-// asked, a strip of the data minus each model, about 0; the point under
-// the pointer marked
+// asked, a strip of the data minus each model (not of a part alone), about
+// 0; the point under the pointer marked
 function ProfilePlot({
   x,
   data,
@@ -1314,7 +1321,7 @@ function ProfilePlot({
   x: number[];
   data: (number | null)[];
   error: (number | null)[] | null;
-  models: { values: (number | null)[]; colour: string | null }[];
+  models: ModelLine[];
   dots?: boolean;
   residuals: boolean;
   xLabel: string;
@@ -1352,8 +1359,10 @@ function ProfilePlot({
       })()
     : '';
   const line = (vs: (number | null)[], y: (v: number) => number) => vs.map((v, i) => (v === null ? '' : `${i && vs[i - 1] !== null ? 'L' : 'M'}${X(x[i]).toFixed(1)},${y(v).toFixed(1)}`)).join('');
-  const lefts = models.map((model) => data.map((d, i) => (d !== null && model.values[i] !== null ? d - model.values[i]! : null)));
-  const leftValues = lefts.flat().filter((v): v is number => v !== null);
+  const lefts = models
+    .filter(({ model }) => !model.part)
+    .map(({ model, values }) => ({ model, values: data.map((d, i) => (d !== null && values[i] !== null ? d - values[i]! : null)) }));
+  const leftValues = lefts.flatMap((left) => left.values).filter((v): v is number => v !== null);
   const most = Math.max(1e-30, ...leftValues.map(Math.abs)) * 1.1;
   const top = T + mainH + PLOT.gap;
   const resH = inner - mainH - PLOT.gap;
@@ -1398,8 +1407,8 @@ function ProfilePlot({
               </g>
             ),
           )}
-        {models.map((model, m) => (
-          <path key={m} className="fx-bd-model-line" style={modelColour(model.colour)} d={line(model.values, Y)} />
+        {models.map(({ model, values }) => (
+          <path key={model.key} className="fx-bd-model-line" style={modelColour(model.colour)} d={line(values, Y)} />
         ))}
         {residuals && (
           <g>
@@ -1416,8 +1425,8 @@ function ProfilePlot({
             <text x={W - R - 4} y={top + 12} textAnchor="end">
               data − model
             </text>
-            {lefts.map((left, m) => (
-              <path key={m} className="fx-bd-model-line fx-bd-thin" style={modelColour(models[m].colour)} d={line(left, RY)} />
+            {lefts.map(({ model, values }) => (
+              <path key={model.key} className="fx-bd-model-line fx-bd-thin" style={modelColour(model.colour)} d={line(values, RY)} />
             ))}
           </g>
         )}
@@ -1495,7 +1504,7 @@ export function MomentsView(props: ViewProps) {
     ],
     line,
   );
-  const columns = MOMENTS.map(({ key, title }): MapColumn => {
+  const columns = partsWhereLit(props.models, 'flux', MOMENTS.map(({ key, title }): MapColumn => {
     const d = data.data?.find((array) => array.info.name === key)?.values;
     return {
       key,
@@ -1503,12 +1512,12 @@ export function MomentsView(props: ViewProps) {
       velocity: key === 'velocity',
       unit: mapUnit(key, first.model.unit || null),
       data: d,
-      models: models.map((model) => {
+      models: models.map((model, i) => {
         const m = model.data?.find((array) => array.info.name === key)?.values;
-        return { model: m, difference: d && m ? differenceOf(d, m) : undefined };
+        return { model: m, difference: d && m && !props.models[i].part ? differenceOf(d, m) : undefined };
       }),
     };
-  });
+  }));
   const error = data.error ?? models.find((model) => model.error)?.error;
   return (
     <MapGrid
@@ -1522,7 +1531,7 @@ export function MomentsView(props: ViewProps) {
           <span className="fx-faint fx-small">Measured alike from the cubes, in the mask of the data's signal.</span>
         </>
       }
-      note={`For the eye: the fit compares the cube, channel by channel. Their residuals are the data minus the model${props.models.length > 1 ? 's' : ''}.`}
+      note={`For the eye: the fit compares the cube, channel by channel. Their residuals are the data minus the model${props.models.filter((model) => !model.part).length > 1 ? 's' : ''}.`}
     />
   );
 }
@@ -1537,6 +1546,34 @@ function differenceOf(data: Float32Array, model: Float32Array): Float32Array | u
   differences.set(data, kept);
   if (!kept.has(model)) kept.set(model, data.map((v, i) => v - model[i]));
   return kept.get(model);
+}
+
+// The least share of the light of the model, in a pixel, of a part of it
+// alone whose velocities are shown there
+const PART_SHARE = 0.01;
+
+// The columns of maps of models (their light, of a key, and others) with
+// the others of a part alone blank where it has next to none of the light
+// (its velocities there are of a tail too faint to matter)
+function partsWhereLit(models: BoardModel[], light: string, columns: MapColumn[]): MapColumn[] {
+  const lit = columns.find((column) => column.key === light)?.models;
+  const whole = lit?.[0].model;
+  if (!lit || !whole || !models.some((model) => model.part)) return columns;
+  return columns.map((column) =>
+    column.key === light ? column : { ...column, models: column.models.map((maps, m) => (models[m].part && maps.model && lit[m].model ? { model: whereLit(maps.model, lit[m].model, whole) } : maps)) },
+  );
+}
+
+// A map where a light is at least PART_SHARE of a whole (NaN elsewhere),
+// kept with it, as the differences are
+const lits = new WeakMap<Float32Array, { whole: Float32Array; values: Float32Array }>();
+
+function whereLit(values: Float32Array, light: Float32Array, whole: Float32Array): Float32Array {
+  const kept = lits.get(values);
+  if (kept?.whole === whole) return kept.values;
+  const blanked = values.map((v, i) => (light[i] >= PART_SHARE * whole[i] ? v : NaN));
+  lits.set(values, { whole, values: blanked });
+  return blanked;
 }
 
 // The values of arrays of one channel, in their order (undefined until
@@ -1556,7 +1593,7 @@ export function MapsView(props: ViewProps) {
   const arrays = maps.flatMap((item) => [item.data, item.error, ...itemsOf.flatMap((items) => [items.get(item.item)?.model, items.get(item.item)?.residual, items.get(item.item)?.difference])]);
   const values = useArrays(arrays);
   const of = (array: ObservedArray | undefined) => values[arrays.indexOf(array)];
-  const columns = maps.map(
+  const read = maps.map(
     (item): MapColumn => ({
       key: item.item,
       title: MAP_TITLES[item.item] ?? item.item,
@@ -1570,11 +1607,13 @@ export function MapsView(props: ViewProps) {
       }),
     }),
   );
+  const columns = partsWhereLit(models, 'moment0', read);
   const shape = (maps[0] ?? first.items[0]).model.shape;
   const frame = frameOf(maps[0]?.model.step, maps[0]?.model.rpix);
   // (the cut across the maps: as dragged, or at first along the major axis
-  // of the first model, through its centre)
-  const across = marks.across ?? cutThrough(shape, frame, centrePixel(frame, first.observed.placement?.centre), first.observed.placement?.posa ?? null, 0.45);
+  // of the model they are about, through its centre)
+  const placement = subjectOf(models).observed.placement;
+  const across = marks.across ?? cutThrough(shape, frame, centrePixel(frame, placement?.centre), placement?.posa ?? null, 0.45);
   const setAcross = (line: Line) => onMarks((m) => ({ ...m, across: line }));
   return (
     <MapGrid
@@ -1614,7 +1653,7 @@ function CutCard({ columns, models, shape: [nx, ny], frame, line, residuals }: {
   const along = (values: Float32Array | undefined) => points.map(({ x, y }) => (values && Number.isFinite(values[y * nx + x]) ? values[y * nx + x] : null));
   const data = along(column.data);
   const error = column.error ? along(column.error) : null;
-  const lines = column.models.map((maps, m) => ({ values: along(maps.model), colour: models[m].colour }));
+  const lines = column.models.map((maps, m): ModelLine => ({ model: models[m], values: along(maps.model) }));
   const unit = frame ? '″' : 'px';
   return (
     <div className="fx-bd-plotcard fx-bd-cut">
@@ -1636,7 +1675,7 @@ function CutCard({ columns, models, shape: [nx, ny], frame, line, residuals }: {
             {readValues({
               data: data[hover] ?? undefined,
               error: error?.[hover] ?? undefined,
-              models: lines.map((l, m) => ({ name: models[m].name, colour: l.colour, value: l.values[hover] ?? undefined })),
+              models: lines.map(({ model, values }) => ({ model, value: values[hover] ?? undefined })),
               unit: column.unit,
             })}
           </>
@@ -1696,7 +1735,7 @@ function MapGrid({
   const rows = rowsOf(models, residuals, (m) => columns.some((column) => residualMap(column.models[m])));
   const colours = columns.map((column): Colours => {
     const base = column.data ?? column.models[0]?.model;
-    return !column.velocity ? 'sequential' : base ? middleOf(base, models[0]) : 'median';
+    return !column.velocity ? 'sequential' : base ? middleOf(base, subjectOf(models)) : 'median';
   });
   const ranges = columns.map((column, i) => {
     const base = column.data ?? column.models[0]?.model;
@@ -1715,8 +1754,7 @@ function MapGrid({
           data: cube.data ? at(columns[hovered].data, nx, cursor.x, cursor.y) : undefined,
           error: at(columns[hovered].error, nx, cursor.x, cursor.y),
           models: models.map((m, i) => ({
-            name: m.name,
-            colour: m.colour,
+            model: m,
             value: at(columns[hovered].models[i]?.model, nx, cursor.x, cursor.y),
             residual: shown === 'sigma' ? at(columns[hovered].models[i]?.residual, nx, cursor.x, cursor.y) : undefined,
           })),

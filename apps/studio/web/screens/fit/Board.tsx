@@ -4,7 +4,9 @@
 // of its data), at the starts of the next run or at the best fit of a run
 // (see FitBoard); of a comparison, the best fits of several runs against
 // one dataset (see ComparePicture). Its rows are the data, then for each
-// model its model and its residuals (in its colour, if it has one); its
+// model its model and its residuals (in its colour, if it has one); of a
+// fit whose model has several parts (its galaxies and their components),
+// one of them alone can be beside the data, as the observation sees it; its
 // columns are where they are compared (channels, cuts or maps), the same
 // in every view. A cube is compared in its channels (side by side, or the
 // models' contours on the data), along its major and minor axes (PV),
@@ -92,8 +94,8 @@ export function useBoardDisplay(): BoardDisplay {
 
 // The tools of a board: Linked cursor, Display, and Export, of its view
 // shown and of its models (the files saved named after the board, and
-// each model, if several, and the view)
-export function BoardTools({ display, models, name, view }: { display: BoardDisplay; models: BoardModel[]; name: string; view: CubeView }) {
+// each model, if several, and the view), after its own, if any
+export function BoardTools({ display, models, name, view, children }: { display: BoardDisplay; models: BoardModel[]; name: string; view: CubeView; children?: ReactNode }) {
   const { size, setSize, residuals, setResiduals, mode, setMode, own, setOwn, linked, setLinked, setFailed } = display;
   const fileName = (...parts: (string | null)[]) => [name, ...parts].filter(Boolean).join('-').replace(/[^\w.-]+/g, '_');
   const saving = async (what: () => Promise<void>) => {
@@ -124,6 +126,7 @@ export function BoardTools({ display, models, name, view }: { display: BoardDisp
   };
   return (
     <span className="fx-bd-tools">
+      {children}
       <button type="button" className="fx-bd-tool" aria-pressed={linked} title="One cursor on every map of the view" onClick={() => setLinked(!linked)}>
         Linked cursor
       </button>
@@ -200,7 +203,8 @@ export function BoardBody({
     onMarks,
   };
   const View = kind === 'cube' ? { channels: ChannelsView, pv: PVView, spectra: SpectraView, moments: MomentsView }[view] : { regions: RegionsView, slit: SlitView, maps: MapsView }[kind];
-  const notes = [...new Set(models.flatMap((model) => model.observed.notes))];
+  // (a part alone has the notes of its model)
+  const notes = [...new Set(models.flatMap((model) => (model.part ? [] : model.observed.notes)))];
   return (
     <div ref={display.view}>
       {display.failed && <p className="fx-bd-error">Not saved: {display.failed}</p>}
@@ -216,8 +220,33 @@ export function BoardBody({
   );
 }
 
+// What chooses the part of a model shown alone (see useSetupObserved: the
+// names of its parts, a component as 'galaxy.component' if several), or
+// everything (null)
+function PartMenu({ parts, part, onPart }: { parts: string[]; part: string | null; onPart: (part: string | null) => void }) {
+  return (
+    <DropMenu
+      label="The part of the model"
+      at="end"
+      target={
+        <button type="button" className="fx-bd-tool" aria-pressed={part !== null} title="The light of one part of the model alone, beside the data">
+          Part: {part ?? 'everything'}
+        </button>
+      }
+      entries={[
+        { label: 'Everything', current: part === null, onClick: () => onPart(null) },
+        { section: 'Alone, beside the data' },
+        ...parts.map((name) => ({ label: name, current: part === name, onClick: () => onPart(name) })),
+      ]}
+    />
+  );
+}
+
+// The colour of a part alone, apart from that of the model
+const PART_COLOUR = 'var(--cat6)';
+
 // The board of a fit: its one model through each of its observations, a
-// tab each
+// tab each, and a part of it alone, if chosen
 export function FitBoard({
   title,
   name,
@@ -244,8 +273,10 @@ export function FitBoard({
 }) {
   const [chosen, setChosen] = useState(0);
   const display = useBoardDisplay();
-  // (the view and the marks of each observation, kept as it changes)
+  // (the view, the part and the marks of each observation, kept as it
+  // changes)
   const [views, setViews] = useState<Record<number, CubeView>>({});
+  const [parts, setParts] = useState<Record<number, string | null>>({});
   const [marks, setMarks] = useState<Record<number, Marks>>({});
   const count = Math.max(1, observations.length);
   const index = Math.min(chosen, count - 1);
@@ -258,7 +289,13 @@ export function FitBoard({
   const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `observation ${i + 1}`;
   const type = (i: number) => (i === index && shown ? shown.type : (observations[i]?.type ?? null));
   const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
+  // (the part chosen, while the model has it)
+  const part = shown?.parts?.find((name) => name === parts[index]) ?? null;
+  const alone = useSetupObserved(path, part === null ? undefined : setup, index, part);
   const models: BoardModel[] = shown ? [{ key: 'model', name: model, colour: null, chi2: chi2(index), observed: shown, items: itemArrays(shown) }] : [];
+  if (shown && part !== null && alone.data?.observation === index && alone.data.part === part) {
+    models.push({ key: 'part', name: part, colour: PART_COLOUR, chi2: null, observed: alone.data, items: itemArrays(alone.data), part: true });
+  }
   const view = views[index] ?? 'channels';
   const missed = shown ? placementMiss(shown) : null;
   return (
@@ -279,7 +316,7 @@ export function FitBoard({
           </span>
         )}
         {head}
-        {observed.isFetching && <span className="fx-faint fx-small fx-bd-busy">evaluating…</span>}
+        {(observed.isFetching || alone.isFetching) && <span className="fx-faint fx-small fx-bd-busy">evaluating…</span>}
       </div>
       <div className="fx-bd-tabs" role="tablist" aria-label="The observations">
         {Array.from({ length: count }, (_, i) => (
@@ -288,7 +325,9 @@ export function FitBoard({
             <small>{[type(i) !== null ? kindOf(defs, type(i)!) : null, chi2(i) !== null ? `χ²ᵣ ${significant(chi2(i)!, 4)}` : null].filter(Boolean).join(' · ')}</small>
           </button>
         ))}
-        <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={view} />
+        <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={view}>
+          {(shown?.parts?.length ?? 0) > 1 && <PartMenu parts={shown!.parts!} part={part} onPart={(next) => setParts({ ...parts, [index]: next })} />}
+        </BoardTools>
       </div>
       {missed && (
         <div className="fx-alert fx-bd-alert">
@@ -296,6 +335,7 @@ export function FitBoard({
           <span>{missed}</span>
         </div>
       )}
+      {part !== null && alone.error && <p className="fx-bd-error">Not shown alone: {alone.error.message}</p>}
       {observed.error ? (
         <p className="fx-bd-error">No board: {observed.error.message}</p>
       ) : models.length === 0 ? (

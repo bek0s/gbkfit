@@ -1661,6 +1661,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-best td { padding: 4px 6px; font: var(--text-data-small); color: var(--fg2); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .fx-best .fx-measured { display: block; font: var(--text-caption); color: var(--faint); }
 .fx-best tr[data-flagged] td { background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.fx-light { width: auto; min-width: min(620px, calc(100% - 24px)); }
+.fx-light tr[data-whole] td { border-top: 1px solid var(--line2); color: var(--fg); }
+.fx-light-of { margin: 6px 18px 0; font: var(--text-label); font-weight: 600; color: var(--fg2); }
 .fx-range { position: relative; display: inline-block; width: 140px; height: 10px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
 .fx-range i { position: absolute; bottom: -1px; width: 3px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
 .fx-range i.fx-range-start { background: var(--faint); opacity: .7; height: 6px; }
@@ -1707,7 +1710,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    the list of those of a galaxy, with what finds them and where the edits
    go side by side */
 .fx-sheet .lp-sheet { border-right: 0; overflow: visible; }
-.fx-screen { --fx-model: var(--cat3); --fx-dataset: var(--fg2); }
+.fx-screen, .fx-group { --fx-model: var(--cat3); --fx-dataset: var(--fg2); }
 /* (the datasets and the model, each a group of its own, with its mark:
    that of their rows on the board) */
 .fx-group { display: grid; border-bottom: 1px solid var(--line); }
