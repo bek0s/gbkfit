@@ -1,0 +1,60 @@
+// The bands of images: a band is a name and its effective wavelength, at
+// which dust of an extinction law dims the light in it. Each image of the
+// project gives its own (in what its observation traces); a component
+// that emits in some bands only names them, from those of the images.
+import { blockPath, usePieces, useProject } from '../api/queries';
+import { OptionRow, TextBox, type RowsContext } from './OptionRows';
+import { ProblemField } from './Problems';
+import { isObject, propertiesOf, resolve, type Schema } from './schema';
+import { Row } from './ui/rows';
+
+export interface Band {
+  name: string;
+  wavelength: string;
+}
+
+// The bands of the images of a project, each name once
+export function useProjectBands(project: string): Band[] {
+  const info = useProject(project).data;
+  const names = info?.pieces.observations ?? [];
+  const pieces = usePieces(names.map((name) => blockPath(project, info, 'observations', name)));
+  const bands = new Map<string, Band>();
+  for (const piece of pieces) {
+    const band = isObject(piece) && isObject(piece.tracer) ? piece.tracer.band : null;
+    if (isObject(band) && typeof band.name === 'string' && typeof band.wavelength === 'string' && !bands.has(band.name)) bands.set(band.name, { name: band.name, wavelength: band.wavelength });
+  }
+  return [...bands.values()];
+}
+
+// The rows of the band of what an observation traces: its name, and its
+// wavelength once it is named (that of the band of the name of another
+// image, if there is one); one given by its name alone is of the section
+// bands of a setup
+export function BandRows({ ctx, node, value, path, onChange }: { ctx: RowsContext; node: Schema; value: unknown; path: (string | number)[]; onChange: (value: unknown) => void }) {
+  const known = useProjectBands(ctx.project);
+  const form = ((node.anyOf ?? []) as Schema[]).map((n) => resolve(n, ctx.defs)).find((n) => n.properties);
+  const band = isObject(value) ? value : null;
+  const name = band ? String(band.name ?? '') : typeof value === 'string' ? value : '';
+  const wavelength = form && propertiesOf(form).wavelength;
+  return (
+    <ProblemField path={path} label="Band">
+      <Row
+        title="Band"
+        titleProps={{ title: 'The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it' }}
+        box={<TextBox value={name} label="The name of its band" placeholder="not known" onChange={(text) => onChange(text === '' ? undefined : (known.find((k) => k.name === text) ?? { name: text }))} />}
+        wideBox
+      />
+      {name !== '' && wavelength && (
+        <OptionRow
+          ctx={ctx}
+          name="wavelength"
+          node={wavelength}
+          value={band?.wavelength}
+          path={[...path, 'wavelength']}
+          sub={band ? undefined : 'of the bands of a setup'}
+          onChange={(next) => onChange(next === undefined ? { name } : { name, wavelength: next })}
+        />
+      )}
+    </ProblemField>
+  );
+}

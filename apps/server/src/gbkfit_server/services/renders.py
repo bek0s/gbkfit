@@ -122,6 +122,10 @@ _NROTATION = 16
 _NSAMPLES = 100
 _BAND = (0.1587, 0.8413)
 
+# The band that a continuum in every band is drawn in: that of the
+# optical depths of dust (see ExtinctionLaw)
+_V = gbkfit.model.Band('V', '0.55 um')
+
 # The products of a fit that have samples of its parameters, the best
 # first, and the most of the samples whose halos are evaluated
 _SAMPLES = ('bootstrap', 'posterior', 'laplace')
@@ -1154,16 +1158,6 @@ def _radius(galaxy: Galaxy) -> float:
     return radius if radius > 0 else _FIELD
 
 
-def _seen(galaxy: Galaxy, view: gbkfit.model.View) -> list[Component]:
-    """
-    Return the components of a galaxy whose light an observation of the
-    given view sees (see View.sees).
-    """
-    return [
-        c for c in galaxy.components() if c.light() is not None
-        and view.sees(c.light(), c.moves())]
-
-
 def _rpix(
         size: int, step: float, centre: tuple[float, float]
 ) -> list[float]:
@@ -1186,17 +1180,20 @@ def _stand_ins(
     an image of lines, the stars that move by a cube of their velocities
     (LOSVD), and the rest that emit in bands by an image (still, or
     stars on orbits whose weights are solved, whose velocities a cube
-    does not see; see ObservationSky.orbit_stars). Each is evaluated
-    along the line of sight as what it sees needs (see Scene.evaluation
-    of gbkfit.model).
+    does not see; see ObservationSky.orbit_stars), each in its own band
+    (see _own_band), where dust of an extinction law dims it. Each is
+    evaluated along the line of sight as what it sees needs
+    (see Scene.evaluation of gbkfit.model).
     """
     moving = _moving_lines(galaxy)
     lines = [c for c in galaxy.components() if _emits_lines(c)]
     still_lines = [c for c in lines if not c.moves()]
-    bands = _seen(
-        galaxy, gbkfit.model.View(False, gbkfit.model.ContinuumTracer()))
-    stars = [c for c in bands if _moving_stars(c)]
-    still = [c for c in bands if not _moving_stars(c)]
+    # The components of a continuum, by their band and whether they move
+    stars, still = {}, {}
+    for component in galaxy.components():
+        if (band := _own_band(component)) is not None:
+            of = stars if _moving_stars(component) else still
+            of.setdefault(band.name(), (band, []))[1].append(component)
     infos, seen = [], []
     if moving:
         infos.append(_lines_cube(moving, size, step, rpix))
@@ -1206,15 +1203,18 @@ def _stand_ins(
             dict(type='pixel_brightness', tracer=dict(type='lines')),
             size, step, rpix))
         seen.append(_names(galaxy, still_lines))
-    if stars:
+    for band, components in stars.values():
         infos.append(_grid_of(dict(
-            type='pixel_spectra', tracer=dict(type='losvd'),
+            type='pixel_spectra', tracer=dict(type='losvd', band=band.dump()),
             spectral=dict(size=2, step=100, convention='relativistic')),
             size, step, rpix))
-        seen.append(_names(galaxy, stars))
-    if still:
-        infos.append(_grid_of(dict(type='pixel_brightness'), size, step, rpix))
-        seen.append(_names(galaxy, still))
+        seen.append(_names(galaxy, components))
+    for band, components in still.values():
+        infos.append(_grid_of(dict(
+            type='pixel_brightness',
+            tracer=dict(type='continuum', band=band.dump())),
+            size, step, rpix))
+        seen.append(_names(galaxy, components))
     if not infos:
         return None
     return ObservationGroup(
@@ -1249,6 +1249,19 @@ def _grid_of(
     pixels of the given step, of the reference pixel given.
     """
     return info | dict(size=[size, size], step=[step, step], rpix=rpix)
+
+
+def _own_band(component: Component) -> gbkfit.model.Band | None:
+    """
+    Return the band that a component is drawn in: the first of its
+    bands, whose light is its density; V, if it emits in every band;
+    None if it is not of a continuum.
+    """
+    light = component.light()
+    bands = None if light is None else light.bands()
+    if bands is None:
+        return None
+    return _V if bands.items() is None else bands.items()[0]
 
 
 def _emits_lines(component: Component) -> bool:

@@ -2440,6 +2440,32 @@ def test_a_job_prepares_moment_maps_with_one_mask(client, root):
     assert np.isfinite(prepared).sum() == 18
 
 
+def test_dust_dims_a_galaxy_in_its_band(client):
+    # Of an extinction law, stars of a continuum are dimmed at V, or in
+    # the first of their bands: less in the infrared
+    shape = dict(
+        loose=False, tilted=False, rnodes=[0, 2, 4, 6, 8],
+        rptraits=dict(type='exponential'),
+        rhtraits=dict(type='gauss', zmax=2))
+    stars = shape | dict(type='continuum_thick_disk', name='stars')
+    dust = shape | dict(
+        type='dust_thick_disk', name='dust', law=dict(type='ccm'))
+    properties = {
+        f'{name}_{key}': value for name in ('stars', 'dust')
+        for key, value in dict(
+            xpos=0, ypos=0, posa=0, incl=80, rpt_a=1, rpt_s=2,
+            rht_s=0.3).items()}
+
+    def light(**bands):
+        _, maps = render(client, dict(
+            components=[stars | bands, dust]), properties=properties, size=32)
+        return np.nansum(maps['light'])
+    red = dict(name='K', wavelength='2.2 um')
+    green = dict(name='V', wavelength='0.55 um')
+    assert light() == pytest.approx(light(bands=[green, red]))
+    assert light(bands=[red, green]) > 1.2 * light()
+
+
 def test_a_galaxy_gives_the_scales_of_its_halos(client):
     galaxy = dict(distance=dict(type='parameter'), mass=[dict(
         type='halo', name='dark', profile=dict(

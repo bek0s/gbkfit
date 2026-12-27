@@ -23,6 +23,7 @@ import { SchemaForm } from '../../components/SchemaForm';
 import { NamePicker, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 import { significant } from '../../components/format';
+import { useProjectBands } from '../../components/Bands';
 import { HaloScales, type HaloScale } from '../../components/HaloScales';
 import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
@@ -947,7 +948,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         part.option === 'lines' ? (
           <LinesLine lines={component.lines} onChange={(next) => ctx.set(path, next)} />
         ) : (
-          <BandsLine bands={component.bands} onChange={(next) => ctx.set(path, next)} />
+          <BandsLine project={ctx.project} bands={component.bands} onChange={(next) => ctx.set(path, next)} />
         );
       groups.light.push(
         <Fragment key={part.option}>
@@ -1949,16 +1950,18 @@ function SelfAbsorptionGroup({
 }
 
 // The bands of a component of a continuum, in its row, in a box as its
-// lines are: every band by default; else the bands named (of the section
-// bands of a setup), each that can be removed, and a field that names one
-function BandsLine({ bands: value, onChange }: { bands: unknown; onChange: (bands: unknown) => void }) {
+// lines are: every band by default; else the bands named, each that can be
+// removed, a field that names one, and a menu of those of the images of
+// the project (one of another name is of the section bands of a setup)
+function BandsLine({ project, bands: value, onChange }: { project: string; bands: unknown; onChange: (bands: unknown) => void }) {
   const [text, setText] = useState('');
+  const known = useProjectBands(project);
   const bands = lineList(value);
   const named = bands.map(lineName);
   const set = (next: unknown[]) => onChange(next.length === 0 ? undefined : next.length === 1 ? next[0] : next);
   const add = () => {
     const name = text.trim();
-    if (name && !named.includes(name)) set([...bands, name]);
+    if (name && !named.includes(name)) set([...bands, known.find((band) => band.name === name) ?? name]);
     setText('');
   };
   return (
@@ -1975,12 +1978,25 @@ function BandsLine({ bands: value, onChange }: { bands: unknown; onChange: (band
         className="gm-lines-input"
         value={text}
         placeholder={bands.length === 0 ? 'every band' : '+ band'}
-        aria-label="Name a band (of the bands of a setup)"
+        aria-label="Name a band"
+        title="The bands it emits in: those of the images of the project, or of a setup"
         spellCheck={false}
         onChange={(event) => setText(event.currentTarget.value)}
         onKeyDown={(event) => event.key === 'Enter' && add()}
         onBlur={add}
       />
+      {known.some((band) => !named.includes(band.name)) && (
+        <DropMenu
+          label="Add a band"
+          width={260}
+          entries={known.filter((band) => !named.includes(band.name)).map((band) => ({ label: band.name, description: band.wavelength, onClick: () => set([...bands, band]) }))}
+          target={
+            <button type="button" className="gm-lines-add" aria-label="Add a band" title="Add a band of the images of the project">
+              +
+            </button>
+          }
+        />
+      )}
     </div>
   );
 }

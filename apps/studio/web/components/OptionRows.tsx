@@ -881,7 +881,7 @@ function namesOf(text: string): string[] | undefined {
 }
 
 // A text, as typed: set as it is left (or entered)
-function TextBox({ value, label, placeholder, narrow = false, onChange }: { value: string; label: string; placeholder: string; narrow?: boolean; onChange: (text: string) => void }) {
+export function TextBox({ value, label, placeholder, narrow = false, onChange }: { value: string; label: string; placeholder: string; narrow?: boolean; onChange: (text: string) => void }) {
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input

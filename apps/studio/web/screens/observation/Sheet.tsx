@@ -11,6 +11,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useLines } from '../../api/queries';
 import type { ObservationSampling } from '../../api/queries';
+import { BandRows } from '../../components/Bands';
 import { ProblemField, useSeverityWithin } from '../../components/Problems';
 import { formsOf, isObject, memberOf, propertiesOf, resolve, typesOf, withKey, type Options, type Schema } from '../../components/schema';
 import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, PLACE_KEYS, retypedObservation, samplingKeys, short, withPath } from './model';
@@ -169,15 +170,18 @@ function textOf(value: unknown): string {
 // What its data trace of the light of the components: its tracer (lines, a
 // continuum in a band, or the velocities of stars), by default that of its
 // kind, and the options of its type (the lines of the catalogue to choose
-// from; none: all of them)
+// from; none: all of them); the band of an image also by default
 
 export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: RowsContext; options: Options; member: Schema; onChange: (options: Options) => void; titleOf: (family: string, type: unknown) => string }) {
   const catalogue = (useLines().data ?? []) as { name: string }[];
   const value = options.tracer;
   const set = (next: unknown) => onChange(withKey(options, 'tracer', next));
-  const types = typesOf(ctx.defs, 'tracer', familyTypesOf(member, 'tracer', ctx.defs));
+  const taken = familyTypesOf(member, 'tracer', ctx.defs);
+  const types = typesOf(ctx.defs, 'tracer', taken);
   const own = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Options) : null;
-  const form = own ? formsOf(ctx.defs, 'tracer', own).form : undefined;
+  // (that in use: the first that the kind takes, by default)
+  const used: Options = own ?? { type: taken?.[0] };
+  const form = formsOf(ctx.defs, 'tracer', used).form;
   if (!hasOption(member, 'tracer')) return null;
   const properties = form ? propertiesOf(form) : {};
   return (
@@ -206,9 +210,10 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
             }
           />
         </ProblemField>
+        {properties.band && <BandRows ctx={ctx} node={properties.band} value={used.band} path={['tracer', 'band']} onChange={(next) => set(withKey(used, 'band', next))} />}
         {own &&
           Object.keys(properties)
-            .filter((key) => key !== 'type')
+            .filter((key) => key !== 'type' && key !== 'band')
             .map((key) => (
               <OptionRow
                 key={key}
@@ -219,10 +224,7 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
                 path={['tracer', key]}
                 choices={key === 'lines' ? catalogue.map((l) => l.name) : undefined}
                 none={key === 'lines' ? 'all' : 'none'}
-                onChange={(next) => {
-                  const { [key]: _, ...rest } = own;
-                  set(next === undefined ? rest : { ...rest, [key]: next });
-                }}
+                onChange={(next) => set(withKey(own, key, next))}
               />
             ))}
       </div>
