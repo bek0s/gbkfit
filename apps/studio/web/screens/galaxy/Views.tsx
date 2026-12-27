@@ -18,6 +18,7 @@ import { MapPanel } from '../../components/MapPanel';
 import { Choice } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { CurvePlot, massCurves } from '../../components/CurvePlot';
+import { coloursOf, type Part } from './colours';
 import { componentsOf } from './options';
 import type { Options } from '../../components/schema';
 import { frameAbout } from '../../components/sky';
@@ -49,9 +50,9 @@ interface ViewsData {
   properties: Record<string, unknown>;
   // Why there is no galaxy to draw, or (of problems) an earlier one
   why: 'empty' | 'problems' | 'waiting';
-  components: { name: string; colour: string }[];
+  components: Part[];
   // The parts of the mass and their colours
-  mass: { name: string; colour: string }[];
+  mass: Part[];
   isolated: string | null;
   observations: string[];
   seenBy: string | null;
@@ -350,8 +351,8 @@ function ViewBody(props: IDockviewPanelProps<{ view: ViewKind }>) {
 }
 
 function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; galaxy: Options }) {
-  const colours = new Map(data.components.map((c) => [c.name, c.colour]));
-  const massColours = new Map(data.mass.map((m) => [m.name, m.colour]));
+  const colours = coloursOf(data.components);
+  const massColours = coloursOf(data.mass);
   // (a galaxy without components, of mass alone, emits no light: its
   // curves only)
   if (componentsOf(galaxy).length === 0 && kind.kind !== 'profiles' && kind.kind !== 'mass') {

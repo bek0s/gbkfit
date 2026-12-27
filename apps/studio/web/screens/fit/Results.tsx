@@ -15,6 +15,7 @@ import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
 import { keyName } from '../../components/params';
 import { Button } from '../../components/ui/basics';
 import { isObject } from '../../components/schema';
+import { coloursOf, partsOf } from '../galaxy/colours';
 import { FitBoard, observationType } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
@@ -125,7 +126,7 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
         <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
       {best && <BestParams result={result} best={best} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
-      {best && <CurvesCard run={run} />}
+      {best && <CurvesCard run={run} config={bestConfig} />}
       {best && posterior && <PosteriorCard path={`${run}/${posterior.path}`} free={Object.keys(best.free)} />}
     </div>
   );
@@ -195,10 +196,13 @@ function Merits({ result, best, onStarts }: { result: FitResult; best: Solution;
 
 // The curves of the first galaxy of a run at its best fit: its rotation
 // and its circular speeds (see massCurves), with their bands of 1 sigma of
-// its posterior, if it has one (see the server's /views/run-curves)
-function CurvesCard({ run }: { run: string }) {
+// its posterior, if it has one (see the server's /views/run-curves), in
+// the colours its parts have on the screen of a galaxy
+function CurvesCard({ run, config }: { run: string; config: Product | undefined }) {
   const [curves] = useRunCurves([run]);
   const info = curves.data;
+  const recipe = usePiece(config ? `${run}/${config.path}` : null).data;
+  const { components, mass } = partsOf((isObject(recipe) && itemsOf(recipe, 'galaxies')[0]?.options) || {});
   return (
     <div className="fx-card">
       <div className="fx-card-head">
@@ -209,7 +213,7 @@ function CurvesCard({ run }: { run: string }) {
         {curves.error ? (
           <p className="error fx-pad">{curves.error.message}</p>
         ) : info ? (
-          <CurvePlot curves={withBands(massCurves(info, new Map(), new Map()), info)} radius={info.curves.radius ?? []} unit="km/s" empty="No curves: the galaxy has no rotation or mass." />
+          <CurvePlot curves={withBands(massCurves(info, coloursOf(components), coloursOf(mass)), info)} radius={info.curves.radius ?? []} unit="km/s" empty="No curves: the galaxy has no rotation or mass." />
         ) : (
           <div className="gx-map-wait" />
         )}

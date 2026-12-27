@@ -13,36 +13,17 @@ import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
 import { forRender } from '../../components/params';
 import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { pieceColour } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
+import { partsOf } from './colours';
 import { useGalaxyDraft } from './draft';
 import { kpcPerArcsecOf, Model } from './Model';
 import { Params } from './Params';
 import type { ComponentTypes } from './types';
 import { Views } from './Views';
-
-// The component a part of the mass follows, if any (e.g. of a traced disk;
-// of a disk of the mass, by its surface or its heights)
-function followedOf(item: Options): string | null {
-  for (const where of [item, item.surface, item.vertical]) {
-    if (typeof where === 'object' && where !== null && typeof (where as Options).component === 'string') return (where as Options).component as string;
-  }
-  return null;
-}
-
-// The colour of each part of the mass: that of the component it follows,
-// else the colours after those of the components, in turn
-function massColoursOf(mass: Options[], components: Options[], colours: string[]): string[] {
-  let next = components.length;
-  return mass.map((item) => {
-    const at = components.findIndex((c, i) => componentName(c, i) === followedOf(item));
-    return at >= 0 ? colours[at] : pieceColour(next++);
-  });
-}
 
 // The field of the view: this times the largest radius of the galaxy, as
 // the server renders it (its half-width, arcsec)
@@ -67,17 +48,14 @@ export function GalaxyScreen({ name }: { name: string }) {
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = useMemo(() => draft.state?.options ?? {}, [draft.state]);
   const components = componentsOf(options);
-  const colours = components.map((_, i) => pieceColour(i));
-  const mass = asList(options.mass);
-  const massColours = massColoursOf(mass, components, colours);
+  const parts = partsOf(options);
+  const colours = parts.components.map((part) => part.colour);
 
   // (the picture is all of the state the library described last, as it
   // settles: see the draft)
   const [drawn] = useDebouncedValue(draft.drawn, 60);
   const drawnComponents = componentsOf(drawn?.options ?? {});
-  const drawnColours = drawnComponents.map((_, i) => pieceColour(i));
-  const drawnMass = asList(drawn?.options.mass);
-  const drawnMassColours = massColoursOf(drawnMass, drawnComponents, drawnColours);
+  const drawnParts = partsOf(drawn?.options ?? {});
   // (a galaxy is something to show with components or mass: of mass alone,
   // its curves, as a rotation curve is fitted)
   const something = (galaxy: Options) => componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
@@ -147,7 +125,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                     galaxy={name}
                     field={field}
                     colours={colours}
-                    massColours={massColours}
+                    massColours={parts.mass.map((part) => part.colour)}
                     open={open}
                     onOpen={(change) => setUnfolded((o) => change(o ?? names.slice(0, 1)))}
                     selected={selected}
@@ -170,8 +148,8 @@ export function GalaxyScreen({ name }: { name: string }) {
               galaxy={drawn && something(options) && something(drawn.options) ? drawn.options : undefined}
               why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
               properties={drawnProperties}
-              components={drawnComponents.map((c, i) => ({ name: componentName(c, i), colour: drawnColours[i] }))}
-              mass={drawnMass.map((m, i) => ({ name: String(m.name ?? ''), colour: drawnMassColours[i] }))}
+              components={drawnParts.components}
+              mass={drawnParts.mass}
               isolated={isolated}
               kpcPerArcsec={drawn ? kpcPerArcsecOf(drawn) : null}
               rings={rings}
