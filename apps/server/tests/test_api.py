@@ -2960,6 +2960,13 @@ def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
         f"/api/v1/views/channel/{array['path']}",
         params=dict(hdu=0, channel=0)).content)
     assert frames.arrays(header, data)[0].max() > 0
+    assert info['notes'] == []
+    # Out of its field: noted, by the name of the observation
+    info = client.post('/api/v1/views/observed', json=dict(
+        project='study', galaxy=galaxy, properties=dict(xpos=500),
+        observation='image')).json()
+    assert info['notes'] == [
+        "no light of the model falls on 'image' · check xpos and ypos"]
     # An observation it cannot be, or one not there, is refused
     assert client.post('/api/v1/views/observed', json=dict(
         project='study', galaxy=galaxy, observation='none')

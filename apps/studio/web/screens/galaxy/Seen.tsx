@@ -43,12 +43,15 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
   const shift = useMemo(() => (placed.data && render ? shiftInto(placed.data, render) : null), [placed.data, render]);
   const moved = useObserved(project, shift ? settledGalaxy : undefined, settledProperties, observation, seen.data, undefined, null, shift);
   const observed = shift ? moved : placed;
+  // (a galaxy out of the channels too has no light in the field it is moved
+  // to: the library's note says it all)
+  const isMoved = shift !== null && observed.data?.placement?.in_channels !== false;
   return (
     <div className="gx-seen">
       <div className="gx-seen-view">
-        {observed.data && (shift !== null || observed.data.notes.length > 0) && (
+        {observed.data && (isMoved || observed.data.notes.length > 0) && (
           <ul className="obs-notes" aria-label="Notes of the observation">
-            {shift !== null && <li>The galaxy is out of its field: the field is moved to it.</li>}
+            {isMoved && <li>The galaxy is out of the field of '{observation}': the field is moved to it.</li>}
             {observed.data.notes.map((note, i) => (
               <li key={i}>{note}</li>
             ))}

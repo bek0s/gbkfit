@@ -789,6 +789,11 @@ class Renders:
                     | gbkfit.setup.data_outputs(plan, [data]))
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
+        # The notes name an observation without a name by its position
+        if isinstance(observation, str):
+            notes = [note.replace(
+                f"'{group.observation_label(0)}'", f"'{observation}'")
+                for note in notes]
         observed = _observed(seen[0], outputs, None, notes)
         observed.placement = placement_of(galaxy, values, seen[0])
         observed.lines = _cube_lines(seen[0], galaxy, values)
