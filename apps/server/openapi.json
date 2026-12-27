@@ -6793,7 +6793,7 @@
           "rpix"
         ],
         "title": "ObservedArrayInfo",
-        "description": "An array of a galaxy observed: its kind ('model', 'mock', the model\nwith the noise of the observation, 'data' or 'error', and of a setup 'residual' and 'wresidual': the data minus the model,\nand over the noise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at\n(its array 0; a map, a cube of one channel; kept for a while,\nsee Views.put; of a model, see /views/fits), its shape in the order\nof the model (nx, ny, nchannels: 1 for a map), the unit of its\nvalues ('' if unknown), and its pixels on the sky: their size (x, y;\narcsec) and the pixel (x, y; 0-based) that the model measures\npositions from."
+        "description": "An array of a galaxy observed: its kind ('model', 'mock', the model\nwith the noise of the observation, 'data' or 'error', and of a setup\n'residual' and 'wresidual': the data minus the model, and over the\nnoise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at\n(its array 0; a map, a cube of one channel; kept for a while,\nsee Views.put; of a model, see /views/fits), its shape in the order\nof the model (nx, ny, nchannels: 1 for a map), the unit of its\nvalues ('' if unknown), and its pixels on the sky: their size (x, y;\narcsec) and the pixel (x, y; 0-based) that the model measures\npositions from."
       },
       "ObservedInfo": {
         "properties": {
@@ -8495,6 +8495,23 @@
             "type": "array",
             "title": "Errors",
             "default": []
+          },
+          "derived": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Derived",
+            "default": {}
+          },
+          "joint_priors": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Joint Priors",
+            "default": []
           }
         },
         "type": "object",
@@ -8503,7 +8520,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters, in the order of the library, its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data)."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters, in the order of the library, its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data); and the\nexpressions of its derived values, by name, and the options of its\npriors on several parameters."
       },
       "SetupObservedRequest": {
         "properties": {

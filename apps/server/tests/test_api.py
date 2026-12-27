@@ -824,6 +824,23 @@ def test_a_setup_is_observed_at_its_starts(client, setup):
         path=setup, setup=content, observation=1)).status_code == 400
 
 
+def test_a_setup_says_what_its_layers_have_beside_its_parameters(
+        client, setup):
+    options = client.get(f'/api/v1/pieces/{setup}').json()
+    prior = dict(type='gauss', expr='rpt_s - 2 * rpt_a', mean=0, std=1)
+    options['params'] += [dict(
+        derived=dict(half='rpt_s / 2', twice=dict(expr='2 * rpt_s')),
+        priors=[prior])]
+    info = client.post('/api/v1/setups/describe', json=dict(
+        path=setup, setup=options)).json()
+    assert info['derived'] == dict(half='rpt_s / 2', twice='2 * rpt_s')
+    assert info['joint_priors'] == [prior]
+    options['params'] = ['disk']
+    info = client.post('/api/v1/setups/describe', json=dict(
+        path=setup, setup=options)).json()
+    assert (info['derived'], info['joint_priors']) == ({}, [])
+
+
 def test_a_setup_is_observed_whatever_its_fitter_needs(client, setup):
     options = client.get(f'/api/v1/pieces/{setup}').json()
     # A fitter that needs both limits, of which a parameter has one

@@ -2875,8 +2875,9 @@ export interface components {
         /**
          * ObservedArrayInfo
          * @description An array of a galaxy observed: its kind ('model', 'mock', the model
-         *     with the noise of the observation, 'data' or 'error', and of a setup 'residual' and 'wresidual': the data minus the model,
-         *     and over the noise the fit counts), its item (e.g. 'spectra',
+         *     with the noise of the observation, 'data' or 'error', and of a setup
+         *     'residual' and 'wresidual': the data minus the model, and over the
+         *     noise the fit counts), its item (e.g. 'spectra',
          *     'brightness', 'moment1'), the path the views of cubes take it at
          *     (its array 0; a map, a cube of one channel; kept for a while,
          *     see Views.put; of a model, see /views/fits), its shape in the order
@@ -3642,7 +3643,9 @@ export interface components {
          *     observations as a fit makes it (the data win), in their order, why
          *     it cannot be fitted (no fitter, or no data), if it cannot, and the
          *     errors of the data of each of its observations, in their order (null
-         *     for one without data, and for all of a setup of mock data).
+         *     for one without data, and for all of a setup of mock data); and the
+         *     expressions of its derived values, by name, and the options of its
+         *     priors on several parameters.
          */
         SetupInfo: {
             /** Parameters */
@@ -3661,6 +3664,20 @@ export interface components {
              * @default []
              */
             errors: (components["schemas"]["DataErrorsInfo"][] | null)[];
+            /**
+             * Derived
+             * @default {}
+             */
+            derived: {
+                [key: string]: string;
+            };
+            /**
+             * Joint Priors
+             * @default []
+             */
+            joint_priors: {
+                [key: string]: unknown;
+            }[];
         };
         /**
          * SetupObservedRequest

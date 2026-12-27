@@ -61,6 +61,8 @@ export function FitSheet({
   samplings,
   errors,
   described,
+  derived,
+  jointPriors,
 }: {
   project: string;
   path: string;
@@ -71,6 +73,9 @@ export function FitSheet({
   samplings: Sampling[];
   errors: DataErrors[];
   described: boolean;
+  // (as the file of the fit has them: see FitParams)
+  derived?: Record<string, string>;
+  jointPriors?: Options[];
 }) {
   const [tab, setTab] = useRemembered<'recipe' | 'params'>('fit-sheet-tab', 'recipe');
   // (a problem of one parameter is at its row, the others in the recipe)
@@ -112,7 +117,7 @@ export function FitSheet({
             </div>
           ) : (
             <div className="fx-params-tab">
-              <FitParams project={project} path={path} setup={setup} draft={draft} params={params} described={described} valued={valued} galaxies={galaxies} defs={defs} />
+              <FitParams project={project} path={path} setup={setup} draft={draft} params={params} described={described} valued={valued} galaxies={galaxies} derived={derived} jointPriors={jointPriors} defs={defs} />
             </div>
           )}
         </div>

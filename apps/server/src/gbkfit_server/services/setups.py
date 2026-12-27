@@ -83,13 +83,19 @@ class SetupDescription:
     (see Description.fit_refusal); and the errors of the data of each of
     its observations (see DataErrors), in their order, if the library
     could read them: None for one without data, and for all of a setup
-    of mock data, whose fits compare its mock data.
+    of mock data, whose fits compare its mock data; and what its layers
+    say beside the properties of parameters, as they give it: its
+    derived values (their names and expressions), and its priors on
+    several parameters (their options).
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
     observations: list[Sampling] = dataclasses.field(default_factory=list)
     fit_refusal: str | None = None
     errors: list[list[DataErrors] | None] = dataclasses.field(
+        default_factory=list)
+    derived: dict[str, str] = dataclasses.field(default_factory=dict)
+    joint_priors: list[dict[str, Any]] = dataclasses.field(
         default_factory=list)
 
 
@@ -160,7 +166,7 @@ class Setups:
         errors = [] if likelihoods is None else _errors(likelihoods)
         return SetupDescription(
             parameters, problems, observations, description.fit_refusal(),
-            errors)
+            errors, *_beside_properties(params))
 
     def changes(self, path: str, since: str) -> list[Change] | None:
         """
@@ -191,6 +197,26 @@ class Setups:
             config = ruamel.yaml.YAML(typ='safe').load(f)
         gbkfit.migration.migrate(config)
         return config
+
+
+def _beside_properties(
+        params: Any
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """
+    Return the derived values and the joint priors of the parameters of
+    a setup, as given (see SetupDescription); none of what is not one, a
+    problem of the setup.
+    """
+    if not isinstance(params, Mapping):
+        return {}, []
+    derived, priors = params.get('derived'), params.get('priors')
+    return (
+        {name: str(value['expr'] if isinstance(value, Mapping) else value)
+         for name, value in derived.items()
+         if not isinstance(value, Mapping) or 'expr' in value}
+        if isinstance(derived, Mapping) else {},
+        [dict(prior) for prior in priors if isinstance(prior, Mapping)]
+        if isinstance(priors, list) else [])
 
 
 def _off_at_start(

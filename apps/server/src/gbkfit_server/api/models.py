@@ -539,13 +539,17 @@ class SetupInfo(BaseModel):
     observations as a fit makes it (the data win), in their order, why
     it cannot be fitted (no fitter, or no data), if it cannot, and the
     errors of the data of each of its observations, in their order (null
-    for one without data, and for all of a setup of mock data).
+    for one without data, and for all of a setup of mock data); and the
+    expressions of its derived values, by name, and the options of its
+    priors on several parameters.
     """
     parameters: list[SetupParamInfo]
     problems: list[Problem]
     observations: list[SamplingInfo] = []
     fit_refusal: str | None = None
     errors: list[list[DataErrorsInfo] | None] = []
+    derived: dict[str, str] = {}
+    joint_priors: list[dict[str, Any]] = []
 
 
 class ChangesRequest(BaseModel):

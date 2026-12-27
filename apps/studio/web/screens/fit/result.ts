@@ -8,6 +8,8 @@ import { isObject } from '../../components/schema';
 export interface Solution {
   free: Record<string, number>;
   elements: Record<string, number>;
+  // (the values worked out of the parameters, if its recipe has any)
+  derived?: Record<string, number>;
   chi2: number | null;
   nresiduals: number | null;
   nfitted: number | null;
@@ -17,7 +19,7 @@ export interface Solution {
   // (the errors of the free values, and those that the data do not
   // constrain, which have none; raw_std: those of pixels all independent,
   // none of a run of an older version, whose errors are these)
-  covariance?: { std?: Record<string, number | null>; unconstrained?: string[]; at_bounds?: string[]; scaled?: boolean; raw_std?: Record<string, number | null> } | null;
+  covariance?: { std?: Record<string, number | null>; derived_std?: Record<string, number | null>; unconstrained?: string[]; at_bounds?: string[]; scaled?: boolean; raw_std?: Record<string, number | null> } | null;
 }
 
 // Something wrong with a result, in a line, and the free parameters that
@@ -29,7 +31,7 @@ export interface FitWarning {
 }
 
 export interface FitResult {
-  params: { properties?: Record<string, unknown> };
+  params: { properties?: Record<string, unknown>; priors?: unknown[] };
   units: Record<string, string>;
   // (what each element that repeats does so after, e.g. 360 of an angle)
   periods?: Record<string, number>;
@@ -51,8 +53,8 @@ export interface FitResult {
   solutions: Solution[];
 }
 
-// The value of a free parameter of a result, and its errors below and
-// above it (null: none): of a sampler, the median of its samples and the
+// The value of a free parameter of a result, or of a derived value, and its
+// errors below and above it (null: none): of a sampler, the median of its samples and the
 // range that holds 68% of them; of the other fitters, the best fit and
 // the error of its covariance. Those of its bootstrap, if it has one,
 // come first: the best fit, and its spread over the refits
@@ -63,13 +65,14 @@ export interface Estimate {
 }
 
 export function estimateOf(result: FitResult, name: string): Estimate {
+  const best = result.solutions[0];
+  const value = best.free[name] ?? best.derived?.[name];
   const spread = result.bootstrap?.std[name] ?? null;
-  if (spread !== null) return { value: result.solutions[0].free[name], below: spread, above: spread };
+  if (spread !== null) return { value, below: spread, above: spread };
   const [low, median, high] = result.posterior?.[name] ?? [null, null, null];
   if (low !== null && median !== null && high !== null) return { value: median, below: median - low, above: high - median };
-  const best = result.solutions[0];
-  const std = best.covariance?.std?.[name] ?? null;
-  return { value: best.free[name], below: std, above: std };
+  const std = best.covariance?.std?.[name] ?? best.covariance?.derived_std?.[name] ?? null;
+  return { value, below: std, above: std };
 }
 
 // The error that a free parameter of a result would have, were every pixel

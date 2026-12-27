@@ -379,6 +379,14 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
           {note}
         </p>
       )}
+      {setBy('derived').length > 0 && (
+        <p className="fx-fixed-list">
+          Derived:{' '}
+          {setBy('derived')
+            .map((value) => `${value.element} = ${valueText(value)}${errorsText(value)} ${unitText(value.unit)}`.trim())
+            .join(' · ')}
+        </p>
+      )}
       {setBy('tied').length > 0 && <p className="fx-fixed-list">Tied: {setBy('tied').map(listed).join(' · ')}</p>}
       {masses.map(({ label, scales }) => (
         <MassScales key={label} label={label} scales={scales} errorsOf={errorsText} />

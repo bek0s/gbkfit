@@ -135,7 +135,7 @@ export function FitScreen({ name }: { name: string }) {
         <SheetLayout
           className="fx-body"
           width={420}
-          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={described} />}
+          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={described} derived={description.data?.derived} jointPriors={description.data?.joint_priors} />}
           picture={
             <FitPicture project={project} name={name} path={path} awaited={awaited} onAwait={setAwaited} onStarts={startFrom} edited={draft.dirty} setup={settled}>
               <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal ?? noDevice} pending={pending} failed={description.error?.message ?? null} />

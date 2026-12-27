@@ -27,8 +27,8 @@ export interface ResultValue extends Estimate {
   max: number | null;
   limit: 'min' | 'max' | null;
   // What set it: the fit, its start (fixed), others (an expression of
-  // them), or the data, solved; or of a scale of a halo, the parameters of
-  // the halo (derived)
+  // them), or the data, solved; or of a value worked out of others, e.g. a
+  // scale of a halo, the parameters (derived)
   state: 'free' | 'fixed' | 'tied' | 'solved' | 'derived';
 }
 
@@ -38,12 +38,26 @@ export interface ParamFacts {
   radii: number[] | null;
 }
 
-// The values of the best fit of a result, in the order of the library
+// The values of the best fit of a result, in the order of the library, and
+// those worked out of them, if its recipe has any (derived)
 export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): ResultValue[] {
   const best = result.solutions[0];
   if (!best) return [];
   const properties = result.params.properties ?? {};
-  return Object.entries(best.elements).map(([element, value]) => {
+  const derived = Object.keys(best.derived ?? {}).map((element): ResultValue => ({
+    element,
+    param: keyName(element),
+    title: null,
+    radius: null,
+    unit: unitOf(result.units, element) ?? null,
+    period: null,
+    ...estimateOf(result, element),
+    min: null,
+    max: null,
+    limit: null,
+    state: 'derived',
+  }));
+  const ofParams = Object.entries(best.elements).map(([element, value]): ResultValue => {
     const param = keyName(element);
     const { title = null, radii = null } = facts.get(param) ?? {};
     const free = element in best.free;
@@ -62,6 +76,7 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
       state: free ? 'free' : typeof property === 'string' ? 'tied' : isObject(property) && 'solve' in property ? 'solved' : 'fixed',
     };
   });
+  return [...ofParams, ...derived];
 }
 
 // Whether two values differ by more than their errors, those towards each

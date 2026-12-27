@@ -1790,6 +1790,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fp-left-head, .fp-left-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 .fp-left-head > .gp-ghead { flex: 1; color: var(--err); }
 .fp-left-name { flex: 1; min-width: 0; padding-left: 4px; font: var(--text-data-small); overflow-wrap: anywhere; }
+.fp-written { margin: 0; padding: 4px 0; font: var(--text-data-small); color: var(--fg2); overflow-wrap: anywhere; }
 .fp-left-value { font: var(--text-data-small); color: var(--muted); }
 .fp-free { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--muted); border-radius: 4px; background: none; cursor: pointer; }
 .fp-free:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

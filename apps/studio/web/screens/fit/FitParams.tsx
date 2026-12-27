@@ -26,7 +26,7 @@ import { Segments } from '../../components/ui/inputs';
 import { componentName, componentsOf } from '../galaxy/options';
 import { settingOf, tieChoices, tiedValues, withFreedom, withValues, type Param, type Setting } from '../../components/params';
 import { useFreeOptions } from './fitter';
-import { FitRow, settingText } from './FitRow';
+import { FitRow, priorText, settingText } from './FitRow';
 import type { EditedBlock } from '../editing';
 import type { SetupParam } from './Recipe';
 import { currentProperties, itemsOf, leftoverKeys, ownProperties, pieceProperty, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
@@ -58,6 +58,8 @@ export function FitParams({
   described,
   valued,
   galaxies,
+  derived = {},
+  jointPriors = [],
   defs,
 }: {
   project: string;
@@ -71,6 +73,11 @@ export function FitParams({
   valued: Set<string>;
   // The options of each galaxy of the fit, in its order (null: not read)
   galaxies: (Options | null)[];
+  // What its file has beside the parameters, shown as text: the
+  // expressions of its derived values, by name, and its priors on several
+  // parameters
+  derived?: Record<string, string>;
+  jointPriors?: Options[];
   defs: Defs | undefined;
 }) {
   const [to, setTo] = useState<'fit' | 'pieces'>('fit');
@@ -337,6 +344,12 @@ export function FitParams({
             ))}
           </div>
         ))}
+        {words.length === 0 && (
+          <>
+            <Written title="Derived" note="Values worked out of the parameters, by the file of the fit; its result has them" lines={Object.entries(derived).map(([name, expression]) => `${name} = ${expression}`)} />
+            <Written title="Joint priors" note="Priors on several parameters at once, by the file of the fit" lines={jointPriors.map((prior) => jointPriorText(prior, defs))} />
+          </>
+        )}
       </div>
       </ProblemField>
       {writing && <p className="fx-problem">{writing}</p>}
@@ -360,6 +373,31 @@ export function FitParams({
       </div>
     </div>
   );
+}
+
+// What the file of a fit has beside the values of its parameters, a line
+// each, as text (nothing without any)
+function Written({ title, note, lines }: { title: string; note: string; lines: string[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className="gp-group fp-left">
+      <span className="gp-ghead" title={note}>
+        {title}
+      </span>
+      {lines.map((line) => (
+        <p key={line} className="fp-written">
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// A joint prior as text: what it is of first (e.g. 'log10(c) - 0.9:
+// Gaussian, mean 0, std 0.1')
+function jointPriorText({ type, expr, ...options }: Options, defs: Defs | undefined): string {
+  const text = priorText(titled(defs, 'joint_prior', String(type)).label, options);
+  return expr === undefined ? text : `${String(expr)}: ${text}`;
 }
 
 // The values of the fit that no parameter takes, a row each: its name, its

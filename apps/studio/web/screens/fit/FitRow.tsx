@@ -494,7 +494,7 @@ function From({ param, from, onTakeOut }: FitRowProps) {
 }
 
 // A prior as text: its title and its options (e.g. 'Gaussian, mean 1')
-function priorText(title: string, options: Options): string {
+export function priorText(title: string, options: Options): string {
   return [title, ...Object.entries(options).map(([key, v]) => `${key} ${v}`)].join(', ');
 }
 
