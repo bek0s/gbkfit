@@ -17,20 +17,23 @@
 import { useState } from 'react';
 import { useRunProductTexts, useRunCurves, useRuns, useSetupsObserved } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
+import { CsvButton } from '../../components/CsvButton';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
 import { errorsText, evidenceText, type Estimate, type FitResult } from '../fit/result';
+import { comparedTable, curvesTable } from '../fit/resultTables';
 import { comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
 import { unitText } from '../../components/units';
 
 export interface CompareResult {
-  // The run (its folder, relative to the workspace), its title, its colour
-  // (of CSS), the datasets that it fitted, each at its observation, and
-  // whether it is left off the board and the curves
+  // The run (its folder, relative to the workspace), its title, its name in
+  // files, its colour (of CSS), the datasets that it fitted, each at its
+  // observation, and whether it is left off the board and the curves
   run: string;
   title: string;
+  name: string;
   colour: string;
   datasets: { observation: number; name: string }[];
   hidden: boolean;
@@ -65,7 +68,7 @@ function chi2On({ result, observed }: Known, dataset: string): number | null {
   return observed.data?.merits?.observations[observationOf(result, dataset) ?? -1]?.reduced_chi2 ?? null;
 }
 
-export function ComparePicture({ project, datasets, results }: { project: string; datasets: string[]; results: CompareResult[] }) {
+export function ComparePicture({ project, name, datasets, results }: { project: string; name: string; datasets: string[]; results: CompareResult[] }) {
   const [tab, setTab] = useState<Tab>('board');
   // (the dataset on the board: the first, until one is chosen)
   const [chosen, setChosen] = useState<string | null>(null);
@@ -100,9 +103,9 @@ export function ComparePicture({ project, datasets, results }: { project: string
         ) : tab === 'merits' ? (
           <Merits known={known} datasets={datasets} />
         ) : tab === 'values' ? (
-          <Values known={known} several={datasets.length > 1} />
+          <Values known={known} several={datasets.length > 1} name={name} />
         ) : (
-          <Curves known={known} />
+          <Curves known={known} name={name} />
         )}
       </div>
     </section>
@@ -315,7 +318,7 @@ function apart(a: Estimate, b: Estimate): boolean {
   return lower.above !== null && upper.below !== null && upper.value - lower.value > Math.hypot(lower.above, upper.below);
 }
 
-function Values({ known, several }: { known: Known[]; several: boolean }) {
+function Values({ known, several, name }: { known: Known[]; several: boolean; name: string }) {
   const facts = useParamFacts(known.map((k) => k.best));
   const rows = comparedValues(known.map((k, i) => (k.fit ? valuesOf(k.fit, facts[i]) : [])));
   // (what the others are compared with: the best of one dataset, else the
@@ -326,6 +329,17 @@ function Values({ known, several }: { known: Known[]; several: boolean }) {
       <div className="fx-card-head">
         <h2>Values</h2>
         <span className="fx-faint fx-small">the best fit ± its error (of samplers, the median and the range of 68% of the samples); a box where a result differs from {reference ? reference.result.title : 'the best'} by more than their errors</span>
+        <span className="fx-right">
+          <CsvButton
+            name={`${name}-values`}
+            table={() =>
+              comparedTable(
+                rows,
+                known.map((k) => k.result.name),
+              )
+            }
+          />
+        </span>
       </div>
       <div className="fx-cp-table">
         <table className="fx-cp-values">
@@ -398,7 +412,7 @@ const FAMILIES = [
   { prefix: 'density', title: 'Light', unit: '', log: true },
 ] as const;
 
-function Curves({ known }: { known: Known[] }) {
+function Curves({ known, name }: { known: Known[]; name: string }) {
   const shown = known.filter((k) => !k.result.hidden);
   const curves = useRunCurves(shown.map((k) => k.result.run));
   const failed = shown.map((k, i) => [k, curves[i].error] as const).filter(([, error]) => error);
@@ -423,6 +437,9 @@ function Curves({ known }: { known: Known[] }) {
             <div className="fx-card-head">
               <h2>{family.title}</h2>
               <span className="fx-faint fx-small">each result's first galaxy at its best fit{banded ? ', ±1σ of the samples of its posterior, if it has one' : ''}</span>
+              <span className="fx-right">
+                <CsvButton name={`${name}-${family.title.toLowerCase()}`} table={() => curvesTable(drawn, radius, family.unit)} />
+              </span>
             </div>
             <div className="fx-curves">
               <CurvePlot curves={drawn} radius={radius} unit={family.unit} log={family.log} empty="No curves." />
@@ -435,12 +452,13 @@ function Curves({ known }: { known: Known[] }) {
 }
 
 // The curves of a family of the components of a result's first galaxy (of
-// each component, e.g. rotation_disk), in its colour, with their bands
+// each component, e.g. rotation_disk), in its colour, with their bands,
+// named after the result as files name it (e.g. 'fit-run1 rotation_disk')
 function familyCurves(info: RunCurves, prefix: string, result: CompareResult, named: boolean): Curve[] {
   const names = Object.keys(info.curves).filter((name) => (name === prefix || name.startsWith(`${prefix}_`)) && !name.includes(':'));
   const curves = names.map(
     (name): Curve => ({
-      name: `${result.run}:${name}`,
+      name,
       label: [named ? result.title : null, names.length > 1 || !named ? name.slice(prefix.length + 1) || prefix : null].filter(Boolean).join(' · '),
       colour: result.colour,
       values: info.curves[name],
@@ -448,9 +466,5 @@ function familyCurves(info: RunCurves, prefix: string, result: CompareResult, na
       width: 2,
     }),
   );
-  // (their bands, of the names of the server's curves)
-  return withBands(
-    curves.map((curve) => ({ ...curve, name: curve.name.slice(result.run.length + 1) })),
-    info,
-  ).map((curve) => ({ ...curve, name: `${result.run}:${curve.name}` }));
+  return withBands(curves, info).map((curve) => ({ ...curve, name: `${result.name} ${curve.name}` }));
 }

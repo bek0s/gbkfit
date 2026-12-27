@@ -8,7 +8,7 @@ import { keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
 import { componentsOf, ringRadii } from '../galaxy/options';
 import { itemsOf, type Options } from './recipe';
-import { estimateOf, limitOf, propertyOf, rangeOf, unitOf, type Estimate, type FitResult } from './result';
+import { estimateOf, limitOf, propertyOf, unitOf, type Estimate, type FitResult } from './result';
 
 export interface ResultValue extends Estimate {
   // Its element (e.g. 'disk_vpt_vt[3]') and its parameter ('disk_vpt_vt')
@@ -18,8 +18,10 @@ export interface ResultValue extends Estimate {
   // The radius (arcsec) of the ring it is of (null: of none)
   radius: number | null;
   unit: string | null;
-  // The range it was fitted in, and the limit of it that it ended at
-  range: [number, number] | null;
+  // The limits of the range it was fitted in (null: none), and that of
+  // them that it ended at
+  min: number | null;
+  max: number | null;
   limit: 'min' | 'max' | null;
   // What set it: the fit, its start (fixed), others (an expression of
   // them), or the data, solved
@@ -49,11 +51,18 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
       radius: radii?.[indexOf(element)] ?? null,
       unit: unitOf(result.units, element) ?? null,
       ...(free ? estimateOf(result, element) : { value, below: null, above: null }),
-      range: free ? rangeOf(result, element) : null,
+      min: free ? limitIn(property, 'min') : null,
+      max: free ? limitIn(property, 'max') : null,
       limit: free ? limitOf(result, element) : null,
       state: free ? 'free' : typeof property === 'string' ? 'tied' : isObject(property) && 'solve' in property ? 'solved' : 'fixed',
     };
   });
+}
+
+// A limit of the range of a property of a free parameter (null: none)
+function limitIn(property: unknown, limit: 'min' | 'max'): number | null {
+  const value = isObject(property) ? property[limit] : null;
+  return typeof value === 'number' ? value : null;
 }
 
 // The index of an element of a parameter ('disk_vpt_vt[3]': 3; of one of

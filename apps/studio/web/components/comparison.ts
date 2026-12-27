@@ -45,6 +45,11 @@ export function runTitle(setup: string, number: number): string {
   return `${setup} #${number}`;
 }
 
+// A run of a fit in the names of files (e.g. 'disk-run2')
+export function runFileName(setup: string, number: number): string {
+  return `${setup.replace(/\//g, '-')}-run${number}`;
+}
+
 // A run of a fit of a project, as the server says it (see /fitted)
 export type FittedRun = NonNullable<ReturnType<typeof useFittedRuns>['data']>[number];
 

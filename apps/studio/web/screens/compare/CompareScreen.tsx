@@ -26,7 +26,7 @@ import { useEditedBlock } from '../editing';
 import { DatasetKind, DatasetPicture } from '../fit/pictures';
 import { useResultGlances, type FitResultGlance } from '../fit/Runs';
 import { ComparePicture, type CompareResult } from './ComparePicture';
-import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resultColour, runInProject, runTitle, type FittedRun } from '../../components/comparison';
+import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resultColour, runFileName, runInProject, runTitle, type FittedRun } from '../../components/comparison';
 
 // A result of the comparison: its run, relative to the project, in its
 // colour (fitted null: the project has no such run)
@@ -49,7 +49,7 @@ export function CompareScreen({ name }: { name: string }) {
   const results: Result[] = runs.map((run, i) => ({ run, colour: resultColour(i), fitted: fitted?.find((f) => f.run === joinPath(root, run)) ?? null }));
   const found = results.flatMap((r) => (r.fitted ? [r.fitted] : []));
   const datasets = datasetNames(found);
-  const shown: CompareResult[] = results.flatMap(({ run, colour, fitted: f }) => (f ? [{ run: f.run, title: runTitle(f.setup, f.number), colour, datasets: datasetsOf(f), hidden: hidden.has(run) }] : []));
+  const shown: CompareResult[] = results.flatMap(({ run, colour, fitted: f }) => (f ? [{ run: f.run, title: runTitle(f.setup, f.number), name: runFileName(f.setup, f.number), colour, datasets: datasetsOf(f), hidden: hidden.has(run) }] : []));
   if (project === null) return null;
   return (
     <section className="screen cp-screen">
@@ -78,7 +78,7 @@ export function CompareScreen({ name }: { name: string }) {
               />
             </aside>
           }
-          picture={shown.length ? <ComparePicture project={project} datasets={datasets} results={shown} /> : <p className="cp-empty">Add a result: the best fit of a run, of any dataset.</p>}
+          picture={shown.length ? <ComparePicture project={project} name={name} datasets={datasets} results={shown} /> : <p className="cp-empty">Add a result: the best fit of a run, of any dataset.</p>}
         />
       )}
     </section>

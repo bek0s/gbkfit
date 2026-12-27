@@ -13,6 +13,9 @@ import { jsPDF } from 'jspdf';
 import { parse, type Font, type Path } from 'opentype.js';
 import { flushSync } from 'react-dom';
 import { svg2pdf } from 'svg2pdf.js';
+import { save } from '../../components/save';
+
+export { save };
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -76,18 +79,6 @@ export async function savePdf(view: HTMLElement, name: string): Promise<void> {
     holder.remove();
   }
   save(pdf.output('blob'), `${name}.pdf`);
-}
-
-// Save a file (as the browser saves a download)
-export function save(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 // The figure of a view (its fonts read first)

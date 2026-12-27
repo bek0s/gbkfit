@@ -39,9 +39,9 @@ function ringsAt(radii: number[]): Map<string, ParamFacts> {
 
 test('the values of a result say their ring, errors, range and what set them', () => {
   const [inner, outer, incl, posa] = valuesOf(resultOf([80, 200]), ringsAt([5, 10]));
-  expect(inner).toMatchObject({ element: 'vt[0]', param: 'vt', title: 'Rotation speed', radius: 5, unit: 'km s-1', value: 80, below: 2, above: 2, range: [0, 200], limit: null, state: 'free' });
+  expect(inner).toMatchObject({ element: 'vt[0]', param: 'vt', title: 'Rotation speed', radius: 5, unit: 'km s-1', value: 80, below: 2, above: 2, min: 0, max: 200, limit: null, state: 'free' });
   expect(outer).toMatchObject({ radius: 10, value: 200, limit: 'max' });
-  expect(incl).toMatchObject({ title: null, radius: null, unit: null, value: 55, below: null, range: null, state: 'fixed' });
+  expect(incl).toMatchObject({ title: null, radius: null, unit: null, value: 55, below: null, min: null, state: 'fixed' });
   expect(posa.state).toBe('tied');
 });
 

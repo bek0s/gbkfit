@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
+import { CsvButton } from '../../components/CsvButton';
 import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
 import { Button } from '../../components/ui/basics';
 import { isObject } from '../../components/schema';
@@ -19,6 +20,8 @@ import { FitBoard, observationType } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
+import { curvesTable, valuesTable } from './resultTables';
+import { useParamFacts, valuesOf } from './resultValues';
 
 interface Product {
   kind: string;
@@ -62,8 +65,8 @@ export function ResultView({ run, name, products, stopped, onStarts }: { run: st
       {best && bestConfig && (
         <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
-      {best && <BestParams result={result} best={best} measured={measured} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
-      {best && <CurvesCard run={run} config={bestConfig} />}
+      {best && <BestParams result={result} best={best} measured={measured} config={bestConfig ? `${run}/${bestConfig.path}` : null} name={name} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
+      {best && <CurvesCard run={run} name={name} config={bestConfig} />}
       {best && posterior && <PosteriorCard path={`${run}/${posterior.path}`} free={Object.keys(best.free)} />}
     </div>
   );
@@ -130,22 +133,28 @@ function Merits({ result, best, onStarts }: { result: FitResult; best: Solution;
 // and its circular speeds (see massCurves), with their bands of 1 sigma of
 // its posterior, if it has one (see the server's /views/run-curves), in
 // the colours its parts have on the screen of a galaxy
-function CurvesCard({ run, config }: { run: string; config: Product | undefined }) {
+function CurvesCard({ run, name, config }: { run: string; name: string; config: Product | undefined }) {
   const [curves] = useRunCurves([run]);
   const info = curves.data;
   const recipe = usePiece(config ? `${run}/${config.path}` : null).data;
   const { components, mass } = partsOf((isObject(recipe) && itemsOf(recipe, 'galaxies')[0]?.options) || {});
+  const drawn = info ? withBands(massCurves(info, coloursOf(components), coloursOf(mass)), info) : [];
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Curves</h2>
         <span className="fx-faint fx-small">of its first galaxy at the best fit{info?.nsamples ? `, ±1σ of ${info.nsamples} samples of its posterior` : ''}</span>
+        {info && drawn.length > 0 && (
+          <span className="fx-right">
+            <CsvButton name={`${name}-curves`} table={() => curvesTable(drawn, info.curves.radius ?? [], 'km/s')} />
+          </span>
+        )}
       </div>
       <div className="fx-curves">
         {curves.error ? (
           <p className="error fx-pad">{curves.error.message}</p>
         ) : info ? (
-          <CurvePlot curves={withBands(massCurves(info, coloursOf(components), coloursOf(mass)), info)} radius={info.curves.radius ?? []} unit="km/s" empty="No curves: the galaxy has no rotation or mass." />
+          <CurvePlot curves={drawn} radius={info.curves.radius ?? []} unit="km/s" empty="No curves: the galaxy has no rotation or mass." />
         ) : (
           <div className="gx-map-wait" />
         )}
@@ -192,8 +201,10 @@ const UNMOVED_NOTE =
 // to know of the errors (stopped: whether its bootstrap was), and those
 // tied to others and the fixed ones. A systemic velocity has it as the data measure it too, on
 // their axis (measured: how much more than the parameter of this name),
-// where that is another number for its error (e.g. radio velocities)
-function BestParams({ result, best, measured, stopped }: { result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; stopped: boolean }) {
+// where that is another number for its error (e.g. radio velocities). They
+// are saved as a table (config: the best fit, which says their titles)
+function BestParams({ result, best, measured, config, name, stopped }: { result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; config: string | null; name: string; stopped: boolean }) {
+  const [facts] = useParamFacts([config]);
   const properties = result.params.properties ?? {};
   const sampled = result.posterior !== null && result.bootstrap === null;
   const note = errorsNote(result, stopped);
@@ -210,6 +221,9 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
       <div className="fx-card-head">
         <h2>Its values</h2>
         <span className="fx-faint fx-small">{errorsAre(result)}</span>
+        <span className="fx-right">
+          <CsvButton name={`${name}-values`} table={() => valuesTable(valuesOf(result, facts))} />
+        </span>
       </div>
       <table className="fx-best">
         <thead>
