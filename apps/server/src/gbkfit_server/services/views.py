@@ -13,6 +13,7 @@ galaxy, see Views.put) are kept the same way, at paths of their own
 """
 
 import collections
+import contextlib
 import dataclasses
 import os
 import tempfile
@@ -29,7 +30,8 @@ import gbkfit.outputs
 from gbkfit import prep
 from gbkfit.analysis import PVDiagram, pv_diagram
 from gbkfit.config import ConfigError, user_problems
-from gbkfit.io import SpectralReading, read_oriented, spectral_points
+from gbkfit.io import (
+    SpectralReading, log_velocity_axis, read_oriented, spectral_points)
 
 from .errors import Invalid
 from .workspace import Workspace
@@ -547,20 +549,24 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
     values = np.asarray(values, dtype=np.float32)
     if values.ndim == 2:
         return Cube.of(values[np.newaxis])
-    spectral, unit = _spectral(wcs, values.shape[0])
+    spectral, unit = _spectral(filename, wcs, values.shape[0])
     return Cube.of(values, spectral, unit)
 
 
 def _spectral(
-        wcs: astropy.wcs.WCS | None, nchannels: int
+        filename: str, wcs: astropy.wcs.WCS | None, nchannels: int
 ) -> tuple[np.ndarray | None, str | None]:
     """
-    Return the coordinates of the channels of a cube along its spectral
-    axis, and their unit (see _SPECTRAL_UNITS), if its world coordinates
-    give them.
+    Return the coordinates of the channels of the cube of a file along
+    its spectral axis, and their unit (see _SPECTRAL_UNITS), if its
+    world coordinates give them: velocities, of logarithmic wavelengths
+    with a rest, as a dataset takes them (see log_velocity_axis).
     """
     if wcs is None or wcs.wcs.spec < 0:
         return None, None
+    with contextlib.suppress(ValueError):
+        # (without a rest, wavelengths)
+        wcs = log_velocity_axis(filename, wcs)[0]
     unit = _SPECTRAL_UNITS.get(str(wcs.wcs.ctype[wcs.wcs.spec])[:4])
     if unit is None:
         return None, None

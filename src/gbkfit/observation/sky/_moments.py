@@ -8,15 +8,17 @@ import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+import astropy.units
 import numpy as np
 
 from gbkfit.config import warn
 from gbkfit.dataset import Dataset
 from gbkfit.grid import SpectralAxis, make_cube_grid
 from gbkfit.instrument import Instrument
+from gbkfit.io import Beam
 from gbkfit.moments import (
     DeviceMomentMaps, check_moment_items, check_moment_orders,
-    moment_item)
+    moment_item, moment_unit)
 from gbkfit.utils import numutils
 from ..plan import ModelData, ModelItem
 from . import _model_cube
@@ -113,6 +115,17 @@ class ObservationMoments(ObservationSky):
 
     def light_items(self) -> tuple[str, ...]:
         return ('moment0',) if 0 in self._orders else ()
+
+    def model_unit(
+            self, key: str
+    ) -> tuple[astropy.units.UnitBase | None, Beam | None]:
+        """
+        Return the unit of the values of a moment of its model, and
+        their beam (see ObservationSky.model_unit); without data of a
+        unit, that of the models (see gbkfit.moments.moment_unit).
+        """
+        unit, beam = super().model_unit(key)
+        return moment_unit(key) if unit is None else unit, beam
 
     def model_can_have_missing_values(self) -> bool:
         # Moment 0, the flux, always has a value

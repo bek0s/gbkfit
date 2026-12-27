@@ -466,6 +466,21 @@ def test_an_observation_is_made_for_data_where_the_data_win(caplog):
     assert alone.dump() == dumped and alone.grid() == data.grid()
 
 
+def test_the_moments_of_a_model_have_their_unit_without_data():
+    # As the models give them, to write them with it; moment 0 that of
+    # the light, which they do not know
+    spectral = SpectralAxis(size=20, step=10, convention='radio')
+    maps = ObservationPixelMoments(
+        spectral, size=(4, 4), step=1, orders=[0, 1, 2, 3])
+    assert [maps.model_unit(key)[0] for key in maps.keys()] == [
+        None, u.km / u.s, u.km / u.s, (u.km / u.s) ** 3]
+    assert maps.output(np.zeros((4, 4)), maps.model_unit('moment1')[0]).unit \
+        == u.km / u.s
+    series = ObservationPixelMoments(
+        spectral, size=(4, 4), step=1, method='gauss_hermite')
+    assert series.model_unit('h3')[0] == u.dimensionless_unscaled
+
+
 def test_an_observation_without_its_grid_needs_data():
     # Its configuration can leave out what data give, for a setup that
     # makes it for data; alone, it needs them

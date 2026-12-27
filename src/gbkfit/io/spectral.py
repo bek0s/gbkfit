@@ -36,6 +36,7 @@ from .headers import (
 __all__ = [
     'AIPS_CONVENTIONS',
     'SpectralReading',
+    'log_velocity_axis',
     'spectral_points',
     'spectral_quantity',
     'unstated_spectral_axis'
@@ -560,6 +561,18 @@ def log_velocity_axis(
     one ('vacuum' or 'air'), or else None; others unchanged. The rest is
     that of the WCS (RESTWAV, in vacuum: in the medium of the axis,
     see _rest_in_medium).
+
+    Parameters
+    ----------
+    source : str
+        Where they are from, for the errors (e.g. the file).
+    wcs : WCS
+        The world coordinates.
+
+    Returns
+    -------
+    tuple of WCS and Medium or None
+        Those with the axis of velocities, and the medium.
 
     Raises
     ------

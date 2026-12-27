@@ -7,6 +7,7 @@ the methods that measure them, each up to its own order.
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Literal, TypeAlias
 
+import astropy.units
 from annotated_types import Ge, Le, Len
 
 from gbkfit.config import Choices
@@ -25,6 +26,7 @@ __all__ = [
     'check_moment_orders',
     'moment_item',
     'moment_orders',
+    'moment_unit',
     'split_moments'
 ]
 
@@ -86,6 +88,33 @@ def moment_item(order: int, method: Method) -> str:
     if method == 'gauss_hermite' and order > 2:
         return f'h{order}'
     return f'moment{order}'
+
+
+def moment_unit(name: str) -> astropy.units.UnitBase | None:
+    """
+    Return the unit that the models give a moment in.
+
+    Parameters
+    ----------
+    name : str
+        The name of its data item (see MOMENT_ITEMS).
+
+    Returns
+    -------
+    UnitBase or None
+        The unit: km/s of the mean velocity (moment 1) and the
+        dispersion (2), (km/s)^k of the central moments of an order k
+        above 2, and none (dimensionless) of the coefficients of a
+        Gauss-Hermite series. None for moment 0, whose unit is that of
+        the light.
+    """
+    if name in HERMITE:
+        return astropy.units.dimensionless_unscaled
+    order = int(name[-1])
+    if order == 0:
+        return None
+    return (astropy.units.km / astropy.units.s) ** (
+        1 if order <= 2 else order)
 
 
 def moment_orders(keys: Iterable[str]) -> tuple[int, ...]:
