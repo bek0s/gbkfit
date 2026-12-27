@@ -27,6 +27,22 @@ def residuals(shape: tuple[int, ...], seed: int = 0) -> np.ndarray:
     return r
 
 
+def sources(drawn: np.ndarray, r: np.ndarray) -> np.ndarray:
+    """
+    The index (flat) of the residual of r that each of the redrawn ones
+    is, less the one mean of them all (-1: it has none).
+    """
+    finite = np.isfinite(drawn)
+    values = drawn[finite]
+    for mean in r[np.isfinite(r)] - values[0]:
+        distances = np.abs(values[:, None] + mean - r.ravel())
+        if np.nanmin(distances, axis=1).max() < 1e-12:
+            indices = np.full(drawn.shape, -1)
+            indices[finite] = np.nanargmin(distances, axis=1)
+            return indices
+    raise AssertionError("not the residuals less one mean")
+
+
 def moments() -> DatasetPixelMoments:
     """Moment maps 0 and 1 of the grid."""
     return DatasetPixelMoments(
@@ -38,16 +54,32 @@ def test_blocks_redraw_whole_blocks_of_residuals():
     drawn = moments().resample_blocks(
         dict(moment0=r, moment1=10 * r), [2, 3], np.random.default_rng(1))
     # Masked values stay masked; the others take residuals of the data,
-    # each block from one block of them, the same in every item
+    # each block from one block of them, the same in every item, less
+    # one mean
     assert np.array_equal(np.isnan(drawn['moment0']), np.isnan(r))
-    np.testing.assert_array_equal(drawn['moment1'], 10 * drawn['moment0'])
-    where = {value: index for index, value in np.ndenumerate(r)}
+    np.testing.assert_allclose(drawn['moment1'], 10 * drawn['moment0'])
     origins = {}
-    for (j, i), value in np.ndenumerate(drawn['moment0']):
-        if np.isfinite(value):
-            source_j, source_i = where[value]
+    for (j, i), source in np.ndenumerate(sources(drawn['moment0'], r)):
+        if source >= 0:
+            source_j, source_i = np.unravel_index(source, r.shape)
             origin = (source_j - j % 3, source_i - i % 2)
             assert origins.setdefault((j // 3, i // 2), origin) == origin
+
+
+def test_blocks_are_centred():
+    # Residuals all above 0, more so in the middle, where the blocks lie
+    # that can be drawn: the mean of many draws is 0, not theirs
+    shape = (12, 14)
+    dataset = DatasetPixelBrightness(Data(np.ones(shape)))
+    r = 1 + np.random.default_rng(0).normal(size=shape)
+    r[3:9, 4:10] += 2
+    r[[0, -1]] = r[:, [0, -1]] = np.nan
+    rng = np.random.default_rng(1)
+    drawn = np.array([
+        dataset.resample_blocks(dict(brightness=r), [3, 3], rng)['brightness']
+        for _ in range(400)])
+    assert np.nanmean(r) > 1.5
+    assert abs(np.nanmean(drawn)) < 0.03
 
 
 def test_blocks_refused_without_room():
@@ -72,7 +104,7 @@ def test_grids_of_every_kind_redraw_in_blocks(dataset, key, size):
     drawn = dataset.resample_blocks(
         {key: r}, size, np.random.default_rng(3))[key]
     assert np.array_equal(np.isnan(drawn), np.isnan(r))
-    assert np.isin(drawn[np.isfinite(r)], r).all()
+    assert (sources(drawn, r)[np.isfinite(r)] >= 0).all()
     with pytest.raises(ValueError, match='positive integer for each of'):
         dataset.check_blocks(size + [1])
 
@@ -94,16 +126,19 @@ def test_visibilities_redraw_in_cells_of_the_uv_plane():
     drawn = dataset.resample_blocks(
         dict(re=r, im=2 * r), [20], np.random.default_rng(4))
     assert np.array_equal(np.isnan(drawn['re']), np.isnan(r))
-    np.testing.assert_array_equal(drawn['im'], 2 * drawn['re'])
+    np.testing.assert_allclose(drawn['im'], 2 * drawn['re'])
     cell = np.floor(uvw[:, :2] / 20)
     place = uvw[:, :2] - cell * 20
-    sources = {}
+    # (of the value that lacks one, any)
+    channels, rows = np.unravel_index(
+        np.maximum(sources(drawn['re'], r), 0), shape)
+    cells = {}
     for row in range(shape[1]):
-        source, = np.flatnonzero(r[1] == drawn['re'][1, row])
         finite = np.isfinite(r[:, row])
+        source, = set(rows[finite, row])
         np.testing.assert_array_equal(
-            drawn['re'][finite, row], r[finite, source])
-        assert sources.setdefault(tuple(cell[row]), tuple(cell[source])) \
+            channels[finite, row], np.flatnonzero(finite))
+        assert cells.setdefault(tuple(cell[row]), tuple(cell[source])) \
             == tuple(cell[source])
         if not np.array_equal(place[row], place[0]):
             np.testing.assert_array_equal(place[source], place[row])

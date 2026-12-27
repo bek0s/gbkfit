@@ -374,6 +374,10 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         a block drawn at random (with replacement) from the blocks with
         residuals in all of their values, in every item. The items share
         the draws, so that the correlations of their residuals remain.
+        The residuals of each item are centred: less their mean over the
+        blocks that can be drawn. That of a model that misses light is
+        not 0, and data of a model and of residuals all off to one side
+        are not data of that model: their fits move away from it.
         The blocks are along its axes (block_axes), unless the kind of
         data says otherwise (e.g. cells of the uv plane;
         see check_blocks); the kinds of data without blocks raise

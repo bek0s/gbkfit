@@ -24,8 +24,10 @@ def resample_blocks(
     shape = next(iter(residuals.values())).shape
     size = axis_sizes(size, axes, 'blocks')
     valid = np.logical_and.reduce(
-        [np.isfinite(r) for r in residuals.values()]).astype(np.int64)
-    origins = np.argwhere(_window_sums(valid, size) == np.prod(size))
+        [np.isfinite(r) for r in residuals.values()])
+    npixels = np.prod(size)
+    whole = _window_sums(valid.astype(np.int64), size) == npixels
+    origins = np.argwhere(whole)
     if not len(origins):
         raise ValueError(
             f"no block of the size {list(size[::-1])} has residuals in all of "
@@ -34,8 +36,12 @@ def resample_blocks(
     drawn = origins[rng.integers(len(origins), size=nblocks)][blocks]
     source = tuple(
         drawn[..., axis] + positions[axis] for axis in range(len(shape)))
+    # The mean of the residuals over the blocks that can be drawn
+    means = {
+        key: _window_sums(np.where(valid, r, 0.0), size)[whole].mean()
+        / npixels for key, r in residuals.items()}
     return {
-        key: np.where(np.isfinite(r), r[source], np.nan)
+        key: np.where(np.isfinite(r), r[source] - means[key], np.nan)
         for key, r in residuals.items()}
 
 

@@ -523,11 +523,12 @@ class DatasetVisibilities(Dataset):
         and both parts; each of its rows, those of the row of that cell
         nearest its own place in its cell, in every channel and both
         parts (so that their correlations, e.g. of Hanning smoothing,
-        remain). The thermal noise of visibilities is independent, which
-        the covariance takes; cells of about the scale over which the
-        misfit of the model correlates in the uv plane (the inverse of
-        its angular size, in wavelengths: e.g. 0.7 km for 1 arcmin at
-        21 cm) keep that too.
+        remain); less the mean, over the cells that can be drawn, of the
+        mean residual of each. The thermal noise of visibilities is
+        independent, which the covariance takes; cells of about the
+        scale over which the misfit of the model correlates in the uv
+        plane (the inverse of its angular size, in wavelengths: e.g. 0.7
+        km for 1 arcmin at 21 cm) keep that too.
         """
         cell = _uv_cell(size)
         u, v = self._coverage.uvw()[:, 0], self._coverage.uvw()[:, 1]
@@ -552,8 +553,14 @@ class DatasetVisibilities(Dataset):
         _, nearest = tree.query(
             np.column_stack([place, drawn[cell_of_row] * apart]))
         source = np.flatnonzero(valid)[nearest]
+        # (each cell is as likely to be drawn, of few rows or of many)
+        nrows = np.bincount(cell_of_row[valid])[donors]
+        means = {
+            key: np.mean(np.bincount(
+                cell_of_row[valid], r[:, valid].mean(axis=0))[donors] / nrows)
+            for key, r in residuals.items()}
         return {
-            key: np.where(np.isfinite(r), r[:, source], np.nan)
+            key: np.where(np.isfinite(r), r[:, source] - means[key], np.nan)
             for key, r in residuals.items()}
 
 

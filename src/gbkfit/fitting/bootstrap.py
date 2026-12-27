@@ -122,12 +122,14 @@ class BootstrapBlocks(BootstrapScheme):
     """
     Residuals redrawn in blocks: each block takes those of a block drawn
     at random. The blocks are drawn with replacement, from those with
-    residuals in all of their values (see Dataset.resample_blocks). Each
-    kind of data says what its blocks are (see Dataset.check_blocks;
-    e.g. pixels and channels of a cube). Blocks wider than a beam (and
-    than the line spread, in channels) keep the correlations of the
-    noise: the errors of blocks of its width at half maximum are a third
-    too small, and of twice that a fifth.
+    residuals in all of their values, and their residuals are centred:
+    those of a model that misses some light are not (Freedman 1981;
+    see Dataset.resample_blocks). Each kind of data says what its blocks
+    are (see Dataset.check_blocks; e.g. pixels and channels of a cube).
+    Blocks wider than a beam (and than the line spread, in channels)
+    keep the correlations of the noise: the errors of blocks of its
+    width at half maximum are a third too small, and of twice that a
+    fifth.
 
     Parameters
     ----------
@@ -146,6 +148,7 @@ class BootstrapBlocks(BootstrapScheme):
     ----------
     Carlstein, E. 1986, Ann. Statist., 14, 1171 (blocks that do not
         overlap)
+    Freedman, D. A. 1981, Ann. Statist., 9, 1218 (centred residuals)
     Kunsch, H. R. 1989, Ann. Statist., 17, 1217
     """
 
