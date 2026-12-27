@@ -3199,6 +3199,24 @@ def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
         'lines'] == ['oii3726 + oii3729']
 
 
+@pytest.mark.parametrize('posa, middle, ends', [
+    # The first ring of a fit of NGC 3198, of next to no light, is 11
+    # deg off the others: the cut along it missed the galaxy
+    ([203.9, 214.7, 217.5], 214.7, [203.9, 217.5]),
+    ([359, 1, 3], 361, [359, 363]),
+    ([40, 40, 40], 40, None)])
+def test_a_warp_is_cut_along_the_middle_of_its_rings(
+        client, posa, middle, ends):
+    disk = dict(
+        RENDERED['components'][0], rnodes=[0, 5, 10], loose=True, tilted=True)
+    info = client.post('/api/v1/views/galaxy-cube', json=dict(
+        project='study', galaxy=dict(components=[disk]), size=32,
+        properties=dict(gas_posa=posa, gas_incl=[50] * 3))).json()
+    placement = info['placement']
+    assert placement['posa'] == pytest.approx(middle)
+    assert placement['posa_range'] == (ends and pytest.approx(ends))
+
+
 def test_a_galaxy_is_rendered_over_a_field_given(client):
     # A field 40 arcsec wide about (100, 0): the disk at the origin is
     # out of it, and one at (100, 0) is in the middle

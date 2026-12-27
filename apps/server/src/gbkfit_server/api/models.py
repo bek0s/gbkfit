@@ -811,13 +811,15 @@ class ObservedArrayInfo(BaseModel):
 class PlacementInfo(BaseModel):
     """
     Where a galaxy is for an observation (see Placement): its centre (x,
-    y; arcsec), its position angle (degrees), its systemic velocity as
-    the channels measure it (km/s) and the name of its parameter, and
+    y; arcsec), its position angle (degrees), the least and the greatest
+    of those of its rings (null if they have one), its systemic velocity
+    as the channels measure it (km/s) and the name of its parameter, and
     whether they are in the field and in the channels of the observation
     (null for what it or the galaxy has not).
     """
     centre: tuple[float, float] | None
     posa: float | None
+    posa_range: tuple[float, float] | None
     velocity: float | None
     vsys: str | None
     in_field: bool | None

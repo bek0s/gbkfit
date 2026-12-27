@@ -638,6 +638,7 @@ export function PVView(props: ViewProps) {
   const placement = subject.observed.placement;
   const centre = centrePixel(frame, placement?.centre);
   const pa = placement?.posa ?? null;
+  const rings = placement?.posa_range;
   // (without its axes on the field, the cut is drawn)
   const offField = placement?.in_field === false;
   const axes = centre !== null && pa !== null && !offField;
@@ -701,7 +702,7 @@ export function PVView(props: ViewProps) {
             ) : undefined
           }
           ends={how === 'drawn' ? { line: drawn, onChange: (line: Line) => onMarks((m) => ({ ...m, drawn: line })) } : undefined}
-          text={how === 'axes' ? `Through the centre of ${models.length > 1 ? subject.name : 'the model'}, at its position angle (${angleText(pa!)}); the minor axis dashed.` : 'Drag the ends of the cut.'}
+          text={how === 'axes' ? `Through the centre of ${models.length > 1 ? subject.name : 'the model'}, at its position angle (${angleText(pa!)}${rings ? `, the middle of its rings: ${angleText(rings[0])} to ${angleText(rings[1])}` : ''}); the minor axis dashed.` : 'Drag the ends of the cut.'}
           instruction={how === 'drawn'}
         />
       }

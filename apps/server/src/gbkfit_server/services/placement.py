@@ -23,10 +23,10 @@ __all__ = [
     'Placement',
     'axis_line',
     'emits_lines',
-    'first_value',
     'galaxy_values',
     'line_at_rest',
     'line_factors',
+    'middle_value',
     'moving_lines',
     'off_observations',
     'placement_of',
@@ -45,12 +45,15 @@ class Placement:
     of the observation measures it (km/s; see AxisLine), with the name
     of its parameter, those of its first component with an orientation
     (its components share one), or of its first component (None for what
-    it has not, e.g. no lines); and whether they are in the field and in
-    the channels of the observation (None for what it or the galaxy has
-    not).
+    it has not, e.g. no lines), of values for each ring the middle one
+    (see middle_value); the least and the greatest position angle of its
+    rings (None if they have one); and whether they are in the field and
+    in the channels of the observation (None for what it or the galaxy
+    has not).
     """
     centre: tuple[float, float] | None
     posa: float | None
+    posa_range: tuple[float, float] | None
     velocity: float | None
     vsys: str | None
     in_field: bool | None
@@ -67,10 +70,17 @@ def placement_of(
     """
     frame = placing_frame(galaxy) if component is None \
         else galaxy.component_frame_params(component)
-    x, y, posa = (None, None, None) if frame is None else (
-        first_value(values, name) for name in (frame.x, frame.y, frame.posa))
+    x, y, vsys = (None, None, None) if frame is None else (
+        middle_value(values, name)
+        for name in (frame.x, frame.y, frame.vsys))
     centre = None if x is None or y is None else (x, y)
-    vsys = None if frame is None else first_value(values, frame.vsys)
+    posa = posa_range = None
+    if frame is not None and frame.posa is not None:
+        # (rings of 359 and 1 deg are 2 deg apart)
+        angles = np.unwrap(np.ravel(values[frame.posa]), period=360)
+        posa = float(np.median(angles))
+        if np.ptp(angles) > 0:
+            posa_range = float(angles.min()), float(angles.max())
     line = None if vsys is None or not moving_lines(galaxy) \
         else axis_line(observation, galaxy, vsys)
     velocity = None if line is None else line.on_axis(vsys)
@@ -88,8 +98,8 @@ def placement_of(
         half = abs(channels.step) / 2
         in_channels = low - half <= velocity <= high + half
     return Placement(
-        centre, posa, velocity, None if frame is None else frame.vsys,
-        in_field, in_channels)
+        centre, posa, posa_range, velocity,
+        None if frame is None else frame.vsys, in_field, in_channels)
 
 
 def off_observations(
@@ -223,7 +233,7 @@ def systemic_velocity(
     if it has one.
     """
     frame = placing_frame(galaxy)
-    return None if frame is None else first_value(values, frame.vsys)
+    return None if frame is None else middle_value(values, frame.vsys)
 
 
 def galaxy_values(
@@ -252,10 +262,12 @@ def emits_lines(component: Component) -> bool:
     return light is not None and light.lines() is not None
 
 
-def first_value(values: Mapping[str, Any], name: str | None) -> float | None:
+def middle_value(values: Mapping[str, Any], name: str | None) -> float | None:
     """
-    Return the value of a parameter, the first of a vector (None: none).
+    Return the value of a parameter (None: none); of a vector, that of
+    each ring of a disk, their median, as 3D Barolo places its cuts: the
+    first ring holds little of the light, and can be far off the others.
     """
     if name is None:
         return None
-    return float(np.ravel(np.asarray(values[name], dtype=float))[0])
+    return float(np.median(np.asarray(values[name], dtype=float)))

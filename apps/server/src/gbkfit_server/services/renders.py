@@ -53,8 +53,8 @@ from .galaxies import param_values
 from .observations import channels_of
 from .parts import Fluxes, fluxes, part_model, parts_of
 from .placement import (
-    Placement, axis_line, emits_lines, first_value, galaxy_values,
-    line_at_rest, line_factors, moving_lines, placement_of,
+    Placement, axis_line, emits_lines, galaxy_values, line_at_rest,
+    line_factors, middle_value, moving_lines, placement_of,
     placing_component, placing_frame, systemic_velocity)
 from .responses import psf_axes
 from .views import Cube, CubeLine
@@ -1511,7 +1511,7 @@ def _major_rotation(
             bound[orientation](radii, 'incl'), dtype=float))
     except (ValueError, TypeError, RuntimeError):
         return None
-    vsys = first_value(values, frame.vsys)
+    vsys = middle_value(values, frame.vsys)
     line = axis_line(observation, galaxy, vsys)
     if line is None:
         return None
@@ -1650,7 +1650,7 @@ def _centre(
     frame = placing_frame(galaxy)
     if frame is None:
         return 0.0, 0.0
-    x, y = first_value(values, frame.x), first_value(values, frame.y)
+    x, y = middle_value(values, frame.x), middle_value(values, frame.y)
     return (0.0, 0.0) if x is None or y is None else (x, y)
 
 
