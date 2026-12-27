@@ -7,7 +7,7 @@
 // options), its readout and its grid: rows the data, then of each model
 // its model and its residuals (over the noise, or the data minus the
 // model), in its colour; columns where they are compared.
-import { useElementSize } from '@mantine/hooks';
+import { upperFirst, useElementSize } from '@mantine/hooks';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useChannelsOf, useMaps, useMomentsOf, useProfilesOf, usePVs, useSpectra, type PVDiagram } from '../../api/queries';
 import { ColourBar } from '../../components/ColourBar';
@@ -81,12 +81,18 @@ const PIN_REACH = 7;
 // its residuals
 type Row = { kind: 'data' } | { kind: 'model' | 'residual'; model: number };
 
-// The rows of a grid of models: the data, a part of a model alone, if
-// shown, beside them, then of each other its model and its residuals, if
-// shown and it has them (of its item of the view, see item)
+// Whether the observation of the models has data (of a setup without a
+// dataset, the models are all there is)
+function hasData(models: BoardModel[]): boolean {
+  return models.some(({ items }) => items.some((item) => item.data !== undefined));
+}
+
+// The rows of a grid of models: the data, if there are, a part of a model
+// alone, if shown, beside them, then of each other its model and its
+// residuals, if shown and it has them (of its item of the view, see item)
 function rowsOf(models: BoardModel[], residuals: boolean, has: (model: number) => boolean): Row[] {
   const rows = models.map((_, m): Row[] => [{ kind: 'model', model: m }, ...(residuals && has(m) ? [{ kind: 'residual' as const, model: m }] : [])]);
-  return [{ kind: 'data' }, ...rows.filter((_, m) => models[m].part).flat(), ...rows.filter((_, m) => !models[m].part).flat()];
+  return [...(hasData(models) ? [{ kind: 'data' as const }] : []), ...rows.filter((_, m) => models[m].part).flat(), ...rows.filter((_, m) => !models[m].part).flat()];
 }
 
 // The cube of an observation (its item with channels)
@@ -183,6 +189,7 @@ function readValues({ data, error, models, unit }: { data?: number; error?: numb
 // What the readout of a view of maps says before the cursor is on one (of
 // one model, that of the readout)
 function mapHint(models: BoardModel[]): string | undefined {
+  if (!hasData(models)) return 'Hover a map: the model there.';
   return models.filter((model) => !model.part).length > 1 ? 'Hover a map: the data and the models there, and what each leaves.' : undefined;
 }
 
@@ -298,6 +305,12 @@ function rowNote(row: Row, models: BoardModel[], residuals: (Float32Array | unde
   }
   if (row.kind === 'residual') return rmsText(residuals, mode === 'sigma' ? null : unit);
   return undefined;
+}
+
+// The title of the bar of the colours of the data and of the models
+function barTitle(models: BoardModel[]): string {
+  const model = models.length > 1 ? 'models' : 'model';
+  return hasData(models) ? `Data and ${model}` : upperFirst(model);
 }
 
 // What a map of a row shows, for its label
@@ -482,7 +495,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
                     diverging={row.kind === 'residual'}
                     width={width}
                     height={height}
-                    sky={row.kind === 'data' && i === 0 ? sky : null}
+                    sky={row === rows[0] && i === 0 ? sky : null}
                     cursor={cursor}
                     linked={linked}
                     onCursor={setCursor}
@@ -500,7 +513,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
         </div>
         {!own && (
           <Bars indent={AFTER_LABELS + BARE_AXES.side + 8}>
-            <Bar title={models.length > 1 ? 'Data and models' : 'Data and model'} range={range} unit={unit} />
+            <Bar title={barTitle(models)} range={range} unit={unit} />
             {residualRows && <ResidualBar mode={mode} data={range} unit={unit} />}
           </Bars>
         )}
@@ -918,7 +931,7 @@ function CutsGrid({
                       diverging={row.kind === 'residual'}
                       width={width}
                       height={height}
-                      lines={row.kind === 'data' ? rotationOver(cut, arrays[i]?.data) : undefined}
+                      lines={row === rows[0] && arrays[i] ? rotationOver(cut, diagramOf(row, arrays[i])) : undefined}
                       cursor={cursor}
                       linked={linked}
                       onCursor={setCursor}
@@ -934,7 +947,7 @@ function CutsGrid({
           </div>
           {!own && (
             <Bars indent={AFTER_LABELS + AXES.side + 8}>
-              <Bar title={models.length > 1 ? 'Data and models' : 'Data and model'} range={range} unit={unit} />
+              <Bar title={barTitle(models)} range={range} unit={unit} />
               {residualRows && <ResidualBar mode={mode} data={range} unit={unit} />}
             </Bars>
           )}
@@ -1532,10 +1545,10 @@ export function MomentsView(props: ViewProps) {
       options={
         <>
           <LinePick lines={lines} chosen={line} onChoose={(chosen) => props.onMarks((m) => ({ ...m, line: chosen }))} />
-          <span className="fx-faint fx-small">Where the data or the model has signal. Blank: the model is fainter than the noise.</span>
+          {first.data && <span className="fx-faint fx-small">Where the data or the model has signal. Blank: the model is fainter than the noise.</span>}
         </>
       }
-      note={`For the eye: the fit compares the cube, channel by channel. Their residuals are the data minus the model${props.models.filter((model) => !model.part).length > 1 ? 's' : ''}.`}
+      note={first.data ? `For the eye: the fit compares the cube, channel by channel. Their residuals are the data minus the model${props.models.filter((model) => !model.part).length > 1 ? 's' : ''}.` : null}
     />
   );
 }
@@ -1814,7 +1827,7 @@ function MapGrid({
                         diverging={row.kind === 'residual' || column.velocity}
                         width={width}
                         height={height}
-                        sky={row.kind === 'data' && i === 0 ? sky : null}
+                        sky={row === rows[0] && i === 0 ? sky : null}
                         cursor={cursor}
                         linked={linked}
                         onCursor={setCursor}
