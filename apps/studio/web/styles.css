@@ -1914,6 +1914,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .file-pair[data-severity="warning"] .file-field { border-color: var(--warn); }
 .file-value { width: 110px; text-align: right; }
 .file-text { font: var(--text-data-small); color: var(--faint); }
+/* (a unit that is not one) */
+.file-unread { color: var(--err); }
 .ov-name-box { position: relative; display: flex; align-items: center; width: 100%; }
 .ov-row[data-renaming] .ov-name-text { visibility: hidden; }
 .ov-row[data-renaming] td { background: var(--sel); }

@@ -97,7 +97,7 @@ def test_the_footprint_of_a_cube_can_be_of_its_sky(tmp_path):
 
 
 @pytest.mark.parametrize('unit, kind, path, message', [
-    ('(km/s)^{-2}', 'inverse_variance', ['moment1', 'unit'],
+    ('(km/s)^{-2}', 'inverse_variance', ['moment1', 'error'],
      "errors in '(km/s)^{-2}', not a unit · give that of the data"),
     ('km/s', 'variance', ['moment1', 'error_kind'],
      "errors in 'km s-1' · the unit of 'sigma', not of 'variance'"),

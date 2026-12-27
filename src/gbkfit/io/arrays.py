@@ -1258,7 +1258,7 @@ def _error_scale(
             return 1.0
         raise InputError(
             f"errors in {text!r}, not a unit · give that of the data",
-            ['unit']) from None
+            ['error']) from None
     if data_unit is None:
         return 1.0
     expected = data_unit ** _ERROR_POWERS[kind]

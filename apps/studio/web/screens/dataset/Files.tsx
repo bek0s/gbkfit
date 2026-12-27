@@ -217,6 +217,7 @@ function ItemRows({
             }
             rms={data?.rms}
             unit={data?.unit}
+            onUnit={() => onChange?.({ ...item, unit: data?.unit ?? '' })}
             fact={knownKind?.title}
             asked="σ, σ² or 1/σ²?"
             reading={
@@ -431,6 +432,7 @@ function CompanionLines({
   onNoise,
   rms,
   unit,
+  onUnit,
   fact,
   asked,
   readingLabel,
@@ -458,6 +460,8 @@ function CompanionLines({
   // one value of errors)
   rms?: number | null;
   unit?: string | null;
+  // Read them in the unit of the data, whatever their header says
+  onUnit?: () => void;
   // How it is read, as text, and as asked while not said and needed
   fact?: string;
   asked?: string;
@@ -524,6 +528,7 @@ function CompanionLines({
     );
   }
   const several = inFile !== undefined && inFile.length > 1;
+  const isUnitUnread = found?.problems.some(({ severity, path }) => severity === 'error' && path[0] === 'unit');
   return (
     <>
       <FileLine>
@@ -552,6 +557,16 @@ function CompanionLines({
               no unit
             </span>
           )}
+        </FileLine>
+      )}
+      {unit && onUnit && isUnitUnread && (
+        <FileLine>
+          <FilePair label="unit" marked="error">
+            <span className="file-text file-unread">{found?.unit}</span>
+            <button className="ds-link" onClick={onUnit} title={`Read them in the unit of the data, ${unit}, as their kind has it, whatever their header says`}>
+              read as the data, {unit}
+            </button>
+          </FilePair>
         </FileLine>
       )}
     </>
