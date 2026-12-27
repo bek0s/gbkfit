@@ -18,6 +18,7 @@ import {
   pagePath,
   planeToChoose,
   presentSlots,
+  errorsMadeFrom,
   problemsOf,
   restOf,
   type Draft,
@@ -114,7 +115,9 @@ export function useDatasetProblems(project: string, resolved: Resolved, checked 
   const options = ready ? datasetOptions(resolved, project) : undefined;
   const check = useDatasetCheck(project, options);
   const own = checked ? problemsOf(resolved) : [];
-  const ofFiles = ready ? (check.data ?? []) : [];
+  // (errors that prep is to make are not missing)
+  const isMade = errorsMadeFrom(resolved) !== null;
+  const ofFiles = ready ? (check.data ?? []).filter(({ severity, path }) => !(isMade && severity === 'warning' && path.join('.') === 'error')) : [];
   const sound = check.data !== undefined && !check.isPlaceholderData && !hasError([...own, ...ofFiles]);
   const ofValues = useDatasetValuesCheck(project, values && sound ? options : undefined).data ?? [];
   return [...own, ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message: problemText(message) }))];

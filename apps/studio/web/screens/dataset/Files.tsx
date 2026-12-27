@@ -24,6 +24,7 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import {
   ERROR_KINDS,
   errorKindOf,
+  errorsMadeFrom,
   fileArray,
   MASK_KINDS,
   maskKindOf,
@@ -32,6 +33,7 @@ import {
   slotTitle,
   withPlane,
   type Arrays,
+  type Edits,
   type FileArray,
   type Item,
   type Resolved,
@@ -60,6 +62,7 @@ export function Files({
   onAdd,
   onRemove,
   onFootprint,
+  onEdits,
 }: {
   project: string;
   resolved: Resolved;
@@ -68,8 +71,11 @@ export function Files({
   onAdd?: (key: string) => void;
   onRemove?: (key: string) => void;
   onFootprint?: (file: FileArray | undefined) => void;
+  // How the edits change: of the errors that prep makes
+  onEdits?: (edits: Edits) => void;
 }) {
   const { kind, slots, draft, arrays } = resolved;
+  const made = errorsMadeFrom(resolved);
   const absent = (useKindInfo(kind)?.slots ?? []).filter((slot) => draft.items[slot.key] === undefined);
   return (
     <div className="ds-files">
@@ -89,6 +95,8 @@ export function Files({
             item={draft.items[slot.key]}
             arrays={arrays[slot.key] ?? NO_ARRAYS}
             onChange={onItem && ((item) => onItem(slot.key, item))}
+            made={made}
+            onMade={kind === 'cube' && onEdits ? (noise) => onEdits({ ...draft.edits, noise, added: '' }) : undefined}
           />
         </div>
       ))}
@@ -115,6 +123,8 @@ function ItemRows({
   item,
   arrays,
   onChange,
+  made,
+  onMade,
 }: {
   itemKey: string;
   // The name of its map, among those of a dataset of maps
@@ -123,6 +133,10 @@ function ItemRows({
   item: Item;
   arrays: Arrays;
   onChange?: (item: Item) => void;
+  // What prep makes its errors from, if it does, and how to have it make
+  // them from the noise, or not (none: of a cube alone)
+  made: 'noise' | 'added' | null;
+  onMade?: (fromNoise: boolean) => void;
 }) {
   // (a file removed is no longer among the files, rather than one of none;
   // what was said of a file goes with it, and with its array; a file of
@@ -177,7 +191,7 @@ function ItemRows({
         catches={[itemKey, 'error_kind']}
         project={project}
         onFile={onChange && ((file) => setFile('error', { file }))}
-        onRemove={onChange && (item.files.error || item.errorValue !== null) ? () => setFile('error', undefined) : undefined}
+        onRemove={made === 'noise' && onMade ? () => onMade(false) : onChange && (item.files.error || item.errorValue !== null) ? () => setFile('error', undefined) : undefined}
       >
         {(sources) => (
           <CompanionLines
@@ -193,6 +207,14 @@ function ItemRows({
             onFile={(file) => setFile('error', file)}
             onPlane={(plane) => setPlane('error', plane)}
             onValue={setErrorValue}
+            made={made && MADE_FROM[made]}
+            onNoise={
+              onMade &&
+              (() => {
+                setFile('error', undefined);
+                onMade(true);
+              })
+            }
             rms={data?.rms}
             unit={data?.unit}
             fact={knownKind?.title}
@@ -383,6 +405,9 @@ function DataLines({
   );
 }
 
+// What prep makes the errors of a dataset from (see errorsMadeFrom)
+const MADE_FROM = { noise: 'From the noise of each channel', added: 'The noise added' };
+
 // A companion of the data (their errors, their mask, or the footprint):
 // where it comes from (a file of the workspace or of this computer, an
 // array of the file of the data, or, of errors, one value), its array (of
@@ -402,6 +427,8 @@ function CompanionLines({
   onFile,
   onPlane,
   onValue,
+  made,
+  onNoise,
   rms,
   unit,
   fact,
@@ -423,6 +450,10 @@ function CompanionLines({
   onFile: (file: FileArray) => void;
   onPlane: (plane: number) => void;
   onValue?: (value: string) => void;
+  // What prep makes the errors from, as text, if it does, and the way to
+  // have it make them from the noise (of a cube)
+  made?: string | null;
+  onNoise?: () => void;
   // What the header of the data says of their noise, and their unit (of
   // one value of errors)
   rms?: number | null;
@@ -450,6 +481,7 @@ function CompanionLines({
   // (the ways of few first, the arrays of the file of the data, of many,
   // last)
   const entries: MenuEntry[] = [
+    ...(onNoise ? [{ label: MADE_FROM.noise, description: 'Made by Prepare', current: made === MADE_FROM.noise, onClick: onNoise }] : []),
     ...sourceEntries(sources),
     ...(onValue
       ? [
@@ -487,7 +519,7 @@ function CompanionLines({
   if (!chosen) {
     return (
       <FileLine>
-        <SourceButton text="+ Add" label={label} entries={entries} />
+        <SourceButton text={made ?? '+ Add'} label={label} entries={entries} marked={ofFile} />
       </FileLine>
     );
   }

@@ -14,6 +14,7 @@ import { ValueRange } from '../../components/ui/sliders';
 import {
   clampRange,
   dataMap,
+  errorsMadeFrom,
   keptValues,
   NO_VALUE_EDITS,
   planeToChoose,
@@ -82,7 +83,7 @@ export function PrepareForm({
       {noiseErrors && (
         <div className="ds-edit-wide">
           <Check
-            checked={edits.noise && !edits.added.trim()}
+            checked={errorsMadeFrom(resolved) === 'noise'}
             label="From the noise of each channel"
             title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
             onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}

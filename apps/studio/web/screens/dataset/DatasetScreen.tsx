@@ -451,6 +451,7 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
               onAdd={kind === 'moments' ? (key) => state.addItem(key, EMPTY_ITEM) : undefined}
               onRemove={kind === 'moments' ? state.removeItem : undefined}
               onFootprint={state.setFootprint}
+              onEdits={state.setEdits}
             />
           </DockSection>
           <DockSection id="ds-properties" title="Properties">

@@ -242,8 +242,8 @@ def item_file_problems(
     stated: the options of the grid that the dataset states), that its
     errors and mask are on their pixels
     (see check_companion; spectral: how they are read, see read_arrays),
-    and that its errors are in the unit of their kind
-    (see check_error_unit); and the header of its data in the
+    and that it has errors (a warning, if not), in the unit of their
+    kind (see check_error_unit); and the header of its data in the
     orientation of the model.
 
     Data whose file cannot be read, or whose world coordinates are
@@ -281,6 +281,11 @@ def item_file_problems(
                 problems += problems_of(
                     check_error_unit, file, data, files.error_kind,
                     files.unit)
+    if files.error is None:
+        # Each value counts with an error of 1 in its unit
+        problems.append(ConfigProblem(
+            'warning', ['error'],
+            'no errors · give them, or the chi-square has no scale'))
     return problems, model
 
 

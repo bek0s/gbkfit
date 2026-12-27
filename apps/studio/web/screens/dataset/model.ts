@@ -553,6 +553,16 @@ export function hasEdits(edits: Edits, keys: string[]): boolean {
   return typed.some((text) => text.trim() !== '') || edits.minify || edits.noise;
 }
 
+// What prep makes the errors of a draft from, if its edits have it make
+// them (of a cube or an image without errors): the noise of each channel,
+// or the noise added
+export function errorsMadeFrom({ kind, slots, draft }: Pick<Resolved, 'kind' | 'slots' | 'draft'>): 'noise' | 'added' | null {
+  const item = draft.items[slots[0]?.key];
+  if (kind === 'moments' || !item || item.files.error !== undefined || item.errorValue !== null) return null;
+  if (draft.edits.added.trim()) return 'added';
+  return kind === 'cube' && draft.edits.noise ? 'noise' : null;
+}
+
 // ---------------------------------------------------------------------------
 // What a draft needs
 

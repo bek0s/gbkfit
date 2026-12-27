@@ -13,6 +13,7 @@ import {
   draftOfDataset,
   draftOfPreparation,
   EMPTY_ITEM,
+  errorsMadeFrom,
   fileArray,
   headerProblems,
   isReading,
@@ -285,5 +286,22 @@ describe('what the values of a spectral axis span', () => {
   });
   it('is nothing without values', () => {
     expect(axisRange(null, 'm/s')).toBeUndefined();
+  });
+});
+
+describe('the errors that prep makes', () => {
+  const slots = [{ key: 'cube' }] as Resolved['slots'];
+  const of = (edits: Partial<typeof NO_EDITS>, item: Partial<typeof EMPTY_ITEM> = {}, kind: Kind = 'cube') =>
+    errorsMadeFrom({ kind, slots, draft: { items: { cube: { ...EMPTY_ITEM, ...item } }, spectral: NO_SPECTRAL, edits: { ...NO_EDITS, ...edits } } });
+  it('are of the noise of each channel, or of the noise added', () => {
+    expect(of({})).toBeNull();
+    expect(of({ noise: true })).toBe('noise');
+    expect(of({ noise: true, added: '0.1' })).toBe('added');
+    expect(of({ noise: true }, {}, 'image')).toBeNull();
+    expect(of({ added: '0.1' }, {}, 'image')).toBe('added');
+  });
+  it('are none of data with errors', () => {
+    expect(of({ noise: true }, { errorValue: '0.002' })).toBeNull();
+    expect(of({ noise: true }, { files: { error: { file: 'e.fits' } as never } })).toBeNull();
   });
 });

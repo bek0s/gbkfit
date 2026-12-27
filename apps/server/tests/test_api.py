@@ -2242,7 +2242,8 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
     assert client.post('/api/v1/datasets/check', json=dict(
         project='study', dataset=dict(
             type='pixel_moments', moment1=dict(
-                data=dict(file='data/lines.fits', plane=1))))).json() == []
+                data=dict(file='data/lines.fits', plane=1),
+                error=1)))).json() == []
 
 
 def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):

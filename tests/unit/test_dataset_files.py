@@ -16,6 +16,8 @@ SKY = dict(
     CTYPE1='RA---TAN', CUNIT1='deg', CDELT1=-1 / 3600, CRPIX1=3,
     CRVAL1=10.0, CTYPE2='DEC--TAN', CUNIT2='deg', CDELT2=1 / 3600,
     CRPIX2=2, CRVAL2=20.0)
+CUBE = SKY | dict(
+    CTYPE3='VRAD', CUNIT3='km/s', CDELT3=10.0, CRPIX3=1, CRVAL3=0.0)
 
 
 def write(tmp_path, name, shape, header=None):
@@ -290,7 +292,8 @@ def test_a_file_that_is_missing_is_at_its_option(tmp_path):
 def test_what_the_files_do_not_say_of_the_data_is_a_warning(tmp_path):
     # Their unit, and their world coordinates, unless the dataset gives
     # them
-    config = dict(type='pixel_spectra', data=write(tmp_path, 'c', (6, 4, 5)))
+    config = dict(
+        type='pixel_spectra', data=write(tmp_path, 'c', (6, 4, 5)), error=1)
     assert check_files(config) == (
         ConfigProblem(
             'warning', ['data'], 'no world coordinates · read as pixels of '
@@ -302,10 +305,27 @@ def test_what_the_files_do_not_say_of_the_data_is_a_warning(tmp_path):
     assert check_files(config | dict(spectral=dict(step=5.0))) == ()
 
 
+def test_data_without_errors_are_a_warning(tmp_path):
+    # Each value would count with an error of 1, whatever its noise
+    message = 'no errors · give them, or the chi-square has no scale'
+    cube = dict(
+        type='pixel_spectra', data=write(tmp_path, 'c', (6, 4, 5), CUBE),
+        unit='Jy/beam')
+    assert check_files(cube) == (
+        ConfigProblem('warning', ['error'], message),)
+    assert check_files(cube | dict(error=0.002)) == ()
+    file = write(tmp_path, 'e', (6, 4, 5), CUBE)
+    assert check_files(cube | dict(error=file)) == ()
+    maps = dict(type='pixel_moments', moment0=dict(
+        data=write(tmp_path, 'm', (4, 5), SKY), unit='Jy/beam km/s'))
+    assert check_files(maps) == (
+        ConfigProblem('warning', ['moment0', 'error'], message),)
+
+
 def test_the_unit_that_maps_without_one_are_read_in(tmp_path):
     # Of velocities; a coefficient of a Gauss-Hermite series has none
     config = dict(type='pixel_moments') | {
-        name: dict(data=write(tmp_path, name, (4, 5), SKY))
+        name: dict(data=write(tmp_path, name, (4, 5), SKY), error=1)
         for name in ('moment0', 'moment1', 'moment3', 'h3')}
     assert check_files(config) == (
         ConfigProblem('warning', ['moment0', 'unit'], 'BUNIT missing'),
