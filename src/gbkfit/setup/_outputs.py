@@ -25,6 +25,7 @@ from gbkfit.params import ParamValues
 __all__ = [
     'data_outputs',
     'evaluation_outputs',
+    'unlit',
     'warn_no_light',
     'warn_value_problems'
 ]
@@ -198,7 +199,20 @@ def warn_no_light(
 ) -> None:
     """
     Log a warning for each observation of a group on which no light of
-    its model falls (where it has data, if any): e.g. of a galaxy
+    its model falls (see unlit).
+    """
+    for message in unlit(group, datasets, models):
+        _log.warning(message)
+
+
+def unlit(
+        group: ObservationGroup,
+        datasets: Sequence[Dataset | None],
+        models: Sequence[HostModelData]
+) -> list[str]:
+    """
+    Return a message for each observation of a group on which no light
+    of its model falls (where it has data, if any): e.g. of a galaxy
     outside its field or its channels, which a fit cannot move into
     them.
 
@@ -211,15 +225,18 @@ def warn_no_light(
         without (see Likelihoods.datasets).
     models : Sequence
         The model data of each observation (see GroupPlan.model_h).
+
+    Returns
+    -------
+    list of str
+        The messages.
     """
-    for i, observation in enumerate(group.observations()):
-        if not isinstance(observation, ObservationSky) \
-                or _has_light(observation, datasets[i], models[i]):
-            continue
-        _log.warning(
-            f"no light of the model falls on "
-            f"'{group.observation_label(i)}' · check "
-            f"{_where_to_look(observation)}")
+    return [
+        f"no light of the model falls on '{group.observation_label(i)}' · "
+        f"check {_where_to_look(observation)}"
+        for i, observation in enumerate(group.observations())
+        if isinstance(observation, ObservationSky)
+        and not _has_light(observation, datasets[i], models[i])]
 
 
 def warn_value_problems(

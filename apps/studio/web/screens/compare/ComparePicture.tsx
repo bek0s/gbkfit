@@ -22,7 +22,7 @@ import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
-import { errorsText, evidenceText, type Estimate, type FitResult } from '../fit/result';
+import { errorsText, evidenceText, warnedText, warningsOf, type Estimate, type FitResult } from '../fit/result';
 import { comparedTable, curvesTable } from '../fit/resultTables';
 import { comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
 import { unitText } from '../../components/units';
@@ -262,6 +262,7 @@ function MeritRows({ known, dataset }: { known: Known[]; dataset: string }) {
   return known.map((k) => {
     const solution = k.fit?.solutions[0];
     const evidence = k.fit?.evidence;
+    const warnings = k.fit ? warningsOf(k.fit) : [];
     const chi2 = chi2On(k, dataset);
     const others = k.result.datasets.filter(({ name }) => name !== dataset);
     return (
@@ -287,7 +288,7 @@ function MeritRows({ known, dataset }: { known: Known[]; dataset: string }) {
         <td className="fx-num">{evidence ? evidenceText(evidence) : <span className="fx-faint">—</span>}</td>
         <td className="fx-num">{k.fit ? grouped(k.fit.nevals) : '—'}</td>
         <td className="fx-num">{k.fit ? duration(k.fit.time) : '—'}</td>
-        <td title={k.fit && !k.fit.success ? k.fit.message : undefined}>{k.fit ? k.fit.success ? 'converged' : <span className="fx-cp-flag">▲ not converged</span> : '—'}</td>
+        <td title={warnings.map(({ message }) => message).join('\n') || undefined}>{k.fit ? warnings.length === 0 ? 'converged' : <span className="fx-cp-flag">▲ {warnedText(warnings)}</span> : '—'}</td>
       </tr>
     );
   });

@@ -20,6 +20,7 @@ from gbkfit.config import (
     Choices, InputError, TypedParser, TypedSerializable, check_options,
     config_path, raise_all)
 from gbkfit.control import StopControl, Stopped
+from gbkfit.fitting._judgement import fit_warnings
 from gbkfit.fitting.evaluation_log import EvaluationLog
 from gbkfit.fitting.fitparams import FitParam, FitParamClass
 from gbkfit.fitting.problem import FitProblem, Merit
@@ -605,6 +606,10 @@ class Fitter(TypedSerializable, abc.ABC):
             beam_pixels=tuple(
                 dataset.beam_pixels()
                 for dataset in problem.objective().datasets()),
+            warnings=fit_warnings(
+                run.success, run.message, solutions[0], posterior,
+                [fit_param.value() for fit_param in fit_params.values()],
+                bounds.lower, bounds.upper),
             raw=run.raw)
 
     @abc.abstractmethod

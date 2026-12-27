@@ -7,7 +7,7 @@ them), and the cost.
 import dataclasses
 import math
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -24,6 +24,7 @@ __all__ = [
     'Evidence',
     'FitResult',
     'FitSolution',
+    'FitWarning',
     'Posterior',
     'periodic_quantiles',
     'weighted_quantiles'
@@ -173,6 +174,11 @@ class Covariance:
         their errors assume the bound is not there.
     scaled : bool
         Whether the matrix is scaled by the reduced chi-square.
+    improvable : float
+        The fraction of the chi-square that a linear (Gauss-Newton) step
+        from the solution, off the bounds that hold it, would remove:
+        about 0 at a minimum (NaN if not known, of a result of an older
+        version).
     """
     names: tuple[str, ...]
     matrix: np.ndarray
@@ -183,6 +189,7 @@ class Covariance:
     unconstrained: tuple[str, ...]
     at_bounds: tuple[str, ...]
     scaled: bool
+    improvable: float = math.nan
 
     @property
     def correlation(self) -> np.ndarray:
@@ -444,6 +451,27 @@ class FitSolution:
     laplace: Posterior | None
 
 
+class FitWarning(NamedTuple):
+    """
+    Something wrong with the result of a fit that ended: e.g. a fit that
+    did not converge, or that stopped at a bound.
+
+    Attributes
+    ----------
+    kind : str
+        What it is: 'no_light' (no light of a model falls on its
+        observation at the best solution), 'not_converged',
+        'not_minimum', 'unconstrained' or 'limits' (see fit_warnings).
+    message : str
+        What is wrong, in a line.
+    elements : tuple of str
+        The free elements that it is about, if of some.
+    """
+    kind: str
+    message: str
+    elements: tuple[str, ...] = ()
+
+
 @dataclasses.dataclass(frozen=True)
 class FitResult:
     """
@@ -491,6 +519,8 @@ class FitResult:
         (see Dataset.beam_pixels): the errors of the covariance and of
         the posterior are then about its square root too small. The
         bootstrap in blocks has no such bias (see BootstrapBlocks).
+    warnings : tuple of FitWarning
+        What is wrong with it, though the fit ended, the worst first.
     raw : object
         The result object of the fitter's library, for experts (not
         dumped).
@@ -510,6 +540,7 @@ class FitResult:
     units: dict[str, str] = dataclasses.field(default_factory=dict)
     periods: dict[str, float] = dataclasses.field(default_factory=dict)
     beam_pixels: tuple[float | None, ...] = ()
+    warnings: tuple[FitWarning, ...] = ()
     raw: object = dataclasses.field(default=None, repr=False)
 
     @classmethod
@@ -566,8 +597,11 @@ class FitResult:
             else _read_bootstrap(bootstrap, info['bootstrap'], periods),
             units=info['units'],
             periods=periods,
-            # (not in the results of versions before it)
-            beam_pixels=tuple(info.get('beam_pixels', ())))
+            # (not in the results of versions before them)
+            beam_pixels=tuple(info.get('beam_pixels', ())),
+            warnings=tuple(
+                FitWarning(x['kind'], x['message'], tuple(x['elements']))
+                for x in info.get('warnings', ())))
 
     def best(self) -> FitSolution:
         """Return the best solution."""
@@ -577,7 +611,7 @@ class FitResult:
         """
         Return a summary for humans: the best fit and its errors (of the
         covariance, the samples and the bootstrap, those there are), of
-        the free elements and the derived values.
+        the free elements and the derived values, and its warnings.
         """
         best = self.best()
         lines = [
@@ -615,13 +649,7 @@ class FitResult:
                 + ('' if std is None
                    else f"{std.get(name, math.nan):>12.6g} ")
                 + ' '.join(q_texts) + '  ' + self._unit(name)).rstrip())
-        if best.covariance and best.covariance.unconstrained:
-            lines.append(
-                f"unconstrained directions involve: "
-                f"{list(best.covariance.unconstrained)}")
-        if best.covariance and best.covariance.at_bounds:
-            lines.append(
-                f"at a bound: {list(best.covariance.at_bounds)}")
+        lines += [f"warning: {x.message}" for x in self.warnings]
         if pixels := max((n for n in self.beam_pixels if n), default=None):
             lines.append(
                 f"the errors count each pixel as independent, but a beam "
@@ -639,15 +667,20 @@ class FitResult:
     def info(self) -> dict[str, Any]:
         """
         Return its summary (without the arrays): what was run, the
-        units and the periods, the solutions, the summaries of the
-        posterior and of the bootstrap, and the evidence.
+        units and the periods, the warnings, the solutions, the
+        summaries of the posterior and of the bootstrap, and the
+        evidence.
         """
         return dict(
             fitter=self.fitter, params=self.params, units=self.units,
             periods=self.periods, beam_pixels=list(self.beam_pixels),
             versions=self.versions,
             nevals=self.nevals, time=self.time, success=self.success,
-            message=self.message, diagnostics=self.diagnostics,
+            message=self.message,
+            warnings=[
+                dict(x._asdict(), elements=list(x.elements))
+                for x in self.warnings],
+            diagnostics=self.diagnostics,
             evidence=None if self.evidence is None
             else dataclasses.asdict(self.evidence),
             posterior=None if self.posterior is None
@@ -765,7 +798,8 @@ def _solution_summary(solution: FitSolution) -> dict[str, Any]:
             names=list(cov.names), std=cov.std, element_std=cov.element_std,
             derived_std=cov.derived_std, rank=cov.rank,
             unconstrained=list(cov.unconstrained),
-            at_bounds=list(cov.at_bounds), scaled=cov.scaled)
+            at_bounds=list(cov.at_bounds), scaled=cov.scaled,
+            improvable=cov.improvable)
     if solution.laplace is not None:
         info['laplace'] = solution.laplace.summary()
     return info
@@ -855,7 +889,9 @@ def _read_covariance(table: Table, info: dict[str, Any]) -> Covariance:
         rank=info['rank'],
         unconstrained=tuple(info['unconstrained']),
         at_bounds=tuple(info['at_bounds']),
-        scaled=info['scaled'])
+        scaled=info['scaled'],
+        # (not in the results of versions before it)
+        improvable=_number(info.get('improvable')))
 
 
 def _samples(table: Table, *others: str) -> tuple[tuple[str, ...], np.ndarray]:

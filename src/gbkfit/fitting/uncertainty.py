@@ -412,6 +412,7 @@ def covariance(
 
     steps = finite_difference_steps(
         x, scales, problem.precision() ** (1 / 3))
+    here, = residuals(x[None])
     jac = jacobian(residuals, x, steps, lower, upper)
     norms = np.linalg.norm(jac, axis=0)
     norms[norms == 0] = 1
@@ -431,6 +432,9 @@ def covariance(
         _along(np.diag(1 / norms), vt[~keep]), np.inf,
         np.sqrt(np.diag(matrix)))
     names = problem.names()
+    improvable = _improvable(
+        jac.T @ here / norms, (vt.T * s ** 2) @ vt, rcond ** 2,
+        x - lower <= steps, upper - x <= steps)
     # At a bound: nearer to it than its error, but not merely as a step
     # is long, or its error large, for the width of its bounds
     near = np.minimum(np.minimum(steps, std), (upper - lower) / 1000)
@@ -472,7 +476,37 @@ def covariance(
         at_bounds=tuple(
             name for name, xi, lo, hi, d in zip(names, x, lower, upper, near)
             if xi - lo <= d or hi - xi <= d),
-        scaled=bool(scaled)), nevals
+        scaled=bool(scaled),
+        improvable=improvable / max(
+            float(here @ here), np.finfo(float).tiny)), nevals
+
+
+def _improvable(
+        gradient: np.ndarray,
+        gram: np.ndarray,
+        rcond: float,
+        at_lower: np.ndarray,
+        at_upper: np.ndarray
+) -> float:
+    """
+    Return how much a sum of squares falls in a Gauss-Newton step from a
+    point, g^T (J^T J)^-1 g, of the gradient g = J^T r (of half the sum)
+    and the matrix J^T J (gram) there, whose eigenvalues below rcond
+    times the largest count as 0; without the variables at a bound
+    (at_lower, at_upper) that it holds. It is the estimated distance to
+    the minimum (EDM) of MINUIT, for least squares.
+
+    References
+    ----------
+    James, F., & Roos, M. 1975, Comput. Phys. Commun., 10, 343
+    """
+    held = (at_lower & (gradient > 0)) | (at_upper & (gradient < 0))
+    free = np.flatnonzero(~held)
+    if free.size == 0:
+        return 0.0
+    inverse = np.linalg.pinv(
+        gram[np.ix_(free, free)], rcond=rcond, hermitian=True)
+    return float(gradient[free] @ inverse @ gradient[free])
 
 
 def _residuals_or_failures(

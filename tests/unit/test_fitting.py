@@ -11,6 +11,7 @@ import os
 import signal
 import threading
 import time
+import types
 
 import numpy as np
 from astropy.table import Table
@@ -1294,6 +1295,124 @@ def test_an_element_is_at_a_bound_only_where_it_is_stuck():
     assert best.covariance.at_bounds == ('rpt_s',)
 
 
+def judged(free, starts=None, bounds=None, success=True, **covariance):
+    """
+    The kinds, messages and elements of the warnings of a fit that ended
+    at free values (a dict), from starts, within bounds (0 to 100), of
+    errors std (0.1) and the rest of its covariance.
+    """
+    from gbkfit.fitting._judgement import fit_warnings
+    from gbkfit.fitting.result import Covariance, FitSolution
+    std = dict.fromkeys(free, 0.1) | covariance.pop('std', {})
+    solution = FitSolution(
+        free=free, values=free, elements=free, derived={}, chi2=10.0,
+        nresiduals=12, nfitted=2, dof=10, reduced_chi2=1.0,
+        log_likelihood=-5.0, log_prior=None, aic=14.0, bic=15.0, aicp=14.0,
+        laplace=None, covariance=Covariance(**dict(
+            names=tuple(free), matrix=np.eye(len(free)), std=std,
+            element_std=std, derived_std={}, rank=len(free),
+            unconstrained=(), at_bounds=(), scaled=False,
+            improvable=0.0) | covariance))
+    bounds = bounds or [(0, 100)] * len(free)
+    return [tuple(warning) for warning in fit_warnings(
+        success, 'too many evaluations', solution, None,
+        list(starts or [None] * len(free)), *np.transpose(bounds))]
+
+
+def test_a_fit_that_ended_well_has_no_warnings():
+    assert judged(dict(a=5.0, b=7.0)) == []
+    # At its starts (e.g. those of its best fit): it is at a minimum
+    assert judged(dict(a=5.0), starts=[5.0], improvable=0.05) == []
+
+
+def test_a_fit_that_ended_wrong_says_what_is_wrong():
+    # "Done", in Studio's second trial: a halo of 1e-8 solar masses, a
+    # fit that never moved from a chi-square of 7860 a point, speeds at
+    # their limits, a galaxy off the field (errors of 6e7 km/s)
+    free = dict(a=5.0, b=7.0)
+    assert judged(free, success=False) == [(
+        'not_converged', 'it did not converge: too many evaluations', ())]
+    assert judged(free, starts=[5.0, 7.0], improvable=0.81) == [(
+        'not_minimum',
+        'no value moved from its start: the chi-square can still fall by '
+        'about 81%', ())]
+    assert judged(free, starts=[5.0, 6.0], improvable=0.81) == [(
+        'not_minimum',
+        'it stopped before a minimum: the chi-square can still fall by '
+        'about 81%', ())]
+    # Of an infinite error, or one wider than all it can be; of no
+    # bounds, any error is within them
+    assert judged(free, std=dict(a=math.inf)) == [(
+        'unconstrained', 'the data do not constrain a', ('a',))]
+    assert judged(free, std=dict(b=101.0)) == [(
+        'unconstrained', 'the data do not constrain b', ('b',))]
+    assert judged(
+        free, std=dict(b=101.0), bounds=[(0, 100), (0, math.inf)]) == []
+    # At a limit, of two or of one
+    assert judged(
+        dict(a=0.0, b=100.0, c=0.0), at_bounds=('a', 'b', 'c'),
+        bounds=[(0, 100), (0, 100), (0, math.inf)]) == [(
+            'limits', 'at a limit: a (min), b (max), c (min)',
+            ('a', 'b', 'c'))]
+    # All at once, the worst first; a few named
+    free = {name: 0.0 for name in 'abcdef'}
+    kinds = judged(
+        free, success=False, starts=[0.0] * 6, improvable=0.9,
+        std=dict(a=math.inf), at_bounds=tuple(free))
+    assert [kind for kind, _, _ in kinds] == [
+        'not_converged', 'not_minimum', 'unconstrained', 'limits']
+    assert kinds[-1][1] == (
+        'at a limit: a (min), b (min), c (min), d (min) and 2 more')
+
+
+def test_a_sampler_at_a_limit_says_so():
+    # Of samples piled at a bound, nearer to it than 1/1000 of its range
+    from gbkfit.fitting._judgement import fit_warnings
+    from gbkfit.fitting.result import Posterior
+    samples = np.random.default_rng(1).normal([50, 0.0], [1, 0.01], (500, 2))
+    posterior = Posterior(('a', 'b'), np.abs(samples), None, False, {})
+    solution = types.SimpleNamespace(
+        free=dict(a=50.0, b=0.0), covariance=None)
+    (warning,) = fit_warnings(
+        True, '', solution, posterior, [None, None],
+        np.zeros(2), np.full(2, 100.0))
+    assert warning.message == 'at a limit: b (min)'
+
+
+def test_a_covariance_tells_how_far_from_a_minimum_it_is():
+    # The share of the chi-square that a linear step would remove: none
+    # at the best fit; most of it at the starts of a fit; and not what a
+    # bound that holds an element keeps from it
+    from gbkfit.fitting import fitter_parser
+    from gbkfit.fitting.uncertainty import covariance
+    objective = mock_objective(DriverHost())
+    properties = bounded_properties()
+    params = ParamSpace.from_properties(objective.pdescs(), properties)
+    result = fitter_parser.load(dict(type='scipy.least_squares')).fit(
+        objective, params)
+    best = result.best()
+    assert best.covariance.improvable < 1e-3 and result.warnings == ()
+    lower, upper = np.transpose([
+        (properties[name]['min'], properties[name]['max'])
+        for name in best.free])
+    problem = FitProblem(objective, params, [None] * len(best.free))
+
+    def improvable(x, lower=lower):
+        return covariance(
+            problem, x, lower, upper, np.ones(len(x)),
+            UncertaintyOptions(), 1.0)[0].improvable
+    starts = np.array([properties[name]['value'] for name in best.free])
+    assert 0.3 < improvable(starts) <= 1
+    # Off the minimum along one element alone, held there by its bound
+    held = np.array(list(best.free.values()))
+    i = list(best.free).index('rpt_s')
+    held[i] += 1
+    assert improvable(held) > 0.3
+    bound = lower.copy()
+    bound[i] = held[i]
+    assert improvable(held, bound) < improvable(held)
+
+
 def test_unconstrained_elements_have_infinite_errors(tmp_path):
     # A parameter that changes nothing (of a likelihood that does not
     # use it): its error, and that of a value of it, is infinite (not
@@ -2420,7 +2539,8 @@ def test_a_result_reads_back_as_it_was_written(tmp_path):
     # element (audit 2026-10-31 #44)
     from gbkfit import outputs
     from gbkfit.fitting.result import (
-        Bootstrap, Covariance, Evidence, FitResult, FitSolution, Posterior)
+        Bootstrap, Covariance, Evidence, FitResult, FitSolution, FitWarning,
+        Posterior)
     names = ('v[0]', 'v[1]', 'pa')
     periods = dict(pa=360.0)
     samples = np.random.default_rng(1).normal(size=(6, 3))
@@ -2429,7 +2549,7 @@ def test_a_result_reads_back_as_it_was_written(tmp_path):
         std={'v[0]': 0.5, 'v[1]': math.inf, 'pa': 2.0},
         element_std={'v[0]': 0.5, 'v[1]': math.inf, 'pa': 2.0},
         derived_std={'d': 0.1}, rank=2, unconstrained=('v[1]',),
-        at_bounds=('pa',), scaled=True)
+        at_bounds=('pa',), scaled=True, improvable=0.01)
     solution = FitSolution(
         free={'v[0]': 100.0, 'v[1]': 5.0, 'pa': 30.0},
         values={'v': np.array([100.0, 105.0]), 'pa': 30.0},
@@ -2448,11 +2568,14 @@ def test_a_result_reads_back_as_it_was_written(tmp_path):
         bootstrap=Bootstrap(
             names, samples, np.array([True] * 5 + [False]),
             ('refit 6 failed',), dict(nsamples=7), periods),
-        units=dict(v='km / s'), periods=periods)
+        units=dict(v='km / s'), periods=periods,
+        warnings=(FitWarning('limits', 'at a limit: pa (max)', ('pa',)),))
+    assert 'warning: at a limit: pa (max)' in result.summary()
     with outputs.create(str(tmp_path / 'run'), 'fit') as run:
         result.write(run)
     again = FitResult.read(outputs.open(str(tmp_path / 'run')))
     assert again.info() == result.info()
+    assert again.warnings == result.warnings
     best = again.best()
     assert best.values.keys() == {'v', 'pa'}
     np.testing.assert_array_equal(best.values['v'], [100.0, 105.0])

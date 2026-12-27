@@ -14,6 +14,7 @@ function resultOf(vt: number[], units: Record<string, string> = { vt: 'km s-1' }
     time: 1,
     success: true,
     message: '',
+    warnings: [{ kind: 'limits', message: 'at a limit: vt[1] (max)', elements: ['vt[1]'] }],
     evidence: null,
     posterior: null,
     bootstrap: null,

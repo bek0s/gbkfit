@@ -812,6 +812,26 @@ def test_a_model_off_its_data_is_said_to_be(tmp_path, caplog, xpos, warns):
         assert warned() == expected
 
 
+@pytest.mark.parametrize('xpos, kinds', [(0, []), (500, ['no_light'])])
+def test_a_fit_that_ended_with_no_light_on_its_data_says_so(
+        tmp_path, xpos, kinds):
+    # A grid ends anywhere: that of a galaxy outside its image, "Done"
+    properties = PARAMS['properties'] | dict(
+        xpos=xpos, rpt_s=dict(min=1, max=4, n=4))
+    with gbkfit.load(dict(
+            version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+            observations=[imaged()],
+            datasets=[noisy_image(tmp_path / 'image.fits')],
+            params=dict(properties=properties),
+            fitter=dict(type='grid', uncertainty=dict(covariance=False)))
+    ) as loaded:
+        result = loaded.fit()
+    assert [warning.kind for warning in result.warnings] == kinds
+    for warning in result.warnings:
+        assert warning.message == (
+            "no light of the model falls on 'image' · check xpos and ypos")
+
+
 def two_galaxies(**sections):
     """
     The configuration of two galaxies of GALAXY (a and b) and two

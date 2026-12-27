@@ -4,8 +4,8 @@
 // of its observations) and with what (its fitter), how many runs it has,
 // its latest run (its state, when it started and how long it took; while
 // it runs, how far it is: a bar filled to its fraction, of a fitter of a
-// fixed length, else a moving one; a sign when it did not converge or
-// ended with a parameter at a limit, which on hover; whether its recipe
+// fixed length, else a moving one; what is wrong with its result, if
+// something is, all of it on hover; whether its recipe
 // changed since, how on hover), the χ² reduced and the BIC of its latest
 // result (while a run runs, of the one before, marked as its), with those
 // of its best run, if it is another; what runs one, or stops the run of one that runs. A

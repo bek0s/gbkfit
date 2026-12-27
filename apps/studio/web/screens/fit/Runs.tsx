@@ -5,6 +5,7 @@
 // recipe since the run before), what stops it while it runs, and what
 // resumes it from there, its log (followed while it runs), and its recipe
 // as it ran.
+import { upperFirst } from '@mantine/hooks';
 import { useMemo, useRef, useState } from 'react';
 import { useDeleteRun, useFileText, useFitterKinds, useJobProgress, useJobs, usePiece, useProject, useRecipeChanges, useRun, useRunProductTexts, useSchema, useStopJob, useSubmitJob } from '../../api/queries';
 import { runFileName, useComparing } from '../../components/comparison';
@@ -19,7 +20,7 @@ import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
 import { changeTexts, type ChangeTexts } from './changes';
 import { CompareRunsMenu } from './CompareRunsMenu';
 import { LiveView, useReports } from './Live';
-import { warningOf, type FitResult } from './result';
+import { warnedText, warningsOf, type FitResult, type FitWarning } from './result';
 import { ResultView } from './Results';
 import { stoppedText } from './time';
 
@@ -39,13 +40,13 @@ export interface RunEntry {
 
 // The result of a fit, as its run keeps it (fit/result.json), in a few
 // words: of its best solution, its χ² reduced, its BIC and the number of
-// data values that these count; what it warns of (see warningOf); and its
-// fitter
+// data values that these count; what is wrong with it (see warningsOf);
+// and its fitter
 export interface FitResultGlance {
   chi2: number | null;
   bic: number | null;
   ndata: number | null;
-  warning: string | null;
+  warnings: FitWarning[];
   // (the type of its fitter)
   fitter: string | null;
 }
@@ -67,7 +68,7 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null)[] {
           if (!text) return null;
           const result = JSON.parse(text) as FitResult & { fitter?: { type?: string } };
           const best = result.solutions[0];
-          return { chi2: best?.reduced_chi2 ?? null, bic: best?.bic ?? null, ndata: best?.nresiduals ?? null, warning: warningOf(result), fitter: result.fitter?.type ?? null };
+          return { chi2: best?.reduced_chi2 ?? null, bic: best?.bic ?? null, ndata: best?.nresiduals ?? null, warnings: warningsOf(result), fitter: result.fitter?.type ?? null };
         } catch {
           return null;
         }
@@ -109,8 +110,8 @@ export function useChangeTexts(path: string | null, since: string | null, versio
 }
 
 // The state of a run, as a word and a sign (never colour alone): of its
-// job while it waits or runs, else of its manifest; and what the result of
-// one that is done warns of, which its sign says too
+// job while it waits or runs, else of its manifest; of one that is done
+// with something wrong, what (warning: all of it, in lines)
 export function runState(entry: RunEntry, status: string | undefined, result: FitResultGlance | null): { word: string; sign: string; state: string; warning: string | null } {
   const state = entry.job && (entry.job.state === 'queued' || entry.job.state === 'running') ? entry.job.state : (status ?? entry.job?.state ?? 'unknown');
   const signs: Record<string, [string, string]> = {
@@ -123,8 +124,9 @@ export function runState(entry: RunEntry, status: string | undefined, result: Fi
     cancelled: ['Cancelled', '✕'],
   };
   const [word, sign] = signs[state] ?? [state, '·'];
-  const warning = state === 'complete' ? (result?.warning ?? null) : null;
-  return { word, sign: warning === null ? sign : '!', state: warning === null ? state : 'warned', warning };
+  const warnings = state === 'complete' ? (result?.warnings ?? []) : [];
+  const warned = warnedText(warnings);
+  return warned === null ? { word, sign, state, warning: null } : { word: upperFirst(warned), sign: '!', state: 'warned', warning: warnings.map(({ message }) => message).join('\n') };
 }
 
 // The sign of the state of a run, in its colour, with what it says on hover
@@ -208,6 +210,11 @@ export function RunCard({ entry, since, current, onOpen, onDelete }: { entry: Ru
           </span>
         </span>
         <span className="fx-strip-glance">{glance}</span>
+        {shown.warning !== null && (
+          <span className="fx-strip-glance fx-strip-warned" title={shown.warning}>
+            {word.toLowerCase()}
+          </span>
+        )}
         <span className="fx-strip-glance" title={changes?.all.join('\n')}>
           {since === null ? 'the first run' : changes && changesText(changes, 1)}
         </span>
@@ -256,7 +263,7 @@ export function DeleteRunDialog({ project, entry, onClose, onDeleted }: { projec
 export function RunPage({ project, entry, before, onStarts }: { project: string; entry: RunEntry; before: RunEntry | null; onStarts: (values: Record<string, number>) => void }) {
   const manifest = useRun(entry.run).data;
   const stop = useStopJob();
-  const { word, state } = runState(entry, manifest?.status, null);
+  const { word, state } = runState(entry, manifest?.status, useResultGlance(entry.run));
   const changes = useChangeTexts(entry.run, before?.run ?? null);
   const running = state === 'running' || state === 'queued';
   const products = manifest?.products ?? [];

@@ -18,7 +18,7 @@ from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
 from gbkfit.fitting import (
     Bootstrap, BootstrapOptions, EvaluationLog, Fitter, FitResult,
-    ProgressObserver, SubFitLog, run_bootstrap)
+    FitWarning, ProgressObserver, SubFitLog, run_bootstrap)
 from gbkfit.objective import Likelihoods, Objective, ObjectiveEvaluation
 from gbkfit.observation import GroupPlan, ObservationGroup, draw_mocks
 from gbkfit.outputs import Output
@@ -27,7 +27,8 @@ from gbkfit.params import EvaluationError, ParamSpace, ParamValues
 from gbkfit.utils import iterutils
 from ._dump import dump_setup
 from ._outputs import (
-    data_outputs, evaluation_outputs, warn_no_light, warn_value_problems)
+    data_outputs, evaluation_outputs, unlit, warn_no_light,
+    warn_value_problems)
 
 
 __all__ = [
@@ -552,7 +553,8 @@ class Setup:
         data, whose models are evaluated alongside those of the others.
         It warns of the problems of the values of the data
         (see Dataset.value_problems), and if no light of a model falls
-        on its observation where the fit starts (see warn_no_light).
+        on its observation where the fit starts (see warn_no_light), or,
+        among the warnings of the result, at its best solution.
 
         Parameters
         ----------
@@ -584,9 +586,15 @@ class Setup:
         if self._fitter.info.family in _START_FROM_VALUES:
             self._fitter.check(self._params, self._objective.likelihoods())
             self._check_start()
-        return self._fitter.fit(
+        result = self._fitter.fit(
             self._objective, self._params, observers, control, log,
             self._pool)
+        messages = unlit(
+            self.group(), self._likelihoods.datasets(),
+            self._objective.model_h(result.best().values))
+        return dataclasses.replace(result, warnings=(
+            *(FitWarning('no_light', message) for message in messages),
+            *result.warnings))
 
     def _check_start(self) -> None:
         """

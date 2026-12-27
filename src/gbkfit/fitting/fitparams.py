@@ -59,6 +59,10 @@ class FitParam(abc.ABC):
             or has what they cannot take, at the option it is about.
         """
 
+    def value(self) -> float | None:
+        """Return the value that the fitter starts from, if any."""
+        return None
+
     @abc.abstractmethod
     def minimum(self) -> float:
         """Return the lowest value the fitter may try (may be -inf)."""

@@ -1,12 +1,13 @@
 // The result of a run of a fit (see the library's FitResult, fit/result.json
-// of the run): whether its fitter ended well, or was stopped, its merits (χ² reduced, χ²,
-// AIC, BIC, the values fitted, the evaluations and the time), with what
-// makes its best values the starts of the fit; the board at its best fit
-// (see Board: its recipe at the best fit, see fittedConfig, evaluated as
-// the fit evaluates it, through each observation); its free parameters at the
-// best fit with their errors and where each sits in its range (one at a
-// bound is flagged); the flux of each part of its model (see LightCard);
-// the curves of its galaxies and their components, and its posterior.
+// of the run): what is wrong with it, or that it was stopped, its merits
+// (χ² reduced, χ², AIC, BIC, the values fitted, the evaluations and the
+// time), with what makes its best values the starts of the fit; the board
+// at its best fit (see Board: its recipe at the best fit, see
+// fittedConfig, evaluated as the fit evaluates it, through each
+// observation); its free parameters at the best fit with their errors and
+// where each sits in its range (one at a bound is flagged); the flux of
+// each part of its model (see LightCard); the curves of its galaxies and
+// their components, and its posterior.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useComponentTypes, useCurvesOfGalaxies, useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
@@ -25,7 +26,7 @@ import { FitBoard, observationType } from './Board';
 import { LightCard } from './Light';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
-import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
+import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, warningsOf, type FitResult, type Solution } from './result';
 import { curvesTable, valuesTable } from './resultTables';
 import { massValuesOf, useParamFacts, valuesOf, type ResultValue } from './resultValues';
 
@@ -59,12 +60,20 @@ export function ResultView({ run, name, products, stopped, onStarts }: { run: st
   const placement = seen.data?.placement;
   const measured = placement?.vsys && placement.velocity !== null ? { name: placement.vsys, shift: placement.velocity - best?.elements[placement.vsys], by: observations.length > 1 ? (observations[0].name ?? 'the first observation') : 'the data' } : null;
   const posterior = products.find((p) => p.kind === 'posterior');
+  // (of one that was stopped, that it was, not that it did not converge)
+  const wrong = [...(stopped === null ? [] : [stopped]), ...warningsOf(result).filter(({ kind }) => stopped === null || kind !== 'not_converged').map(({ message }) => message)];
   return (
     <div className="fx-view-grid">
-      {(stopped !== null || !result.success) && (
+      {wrong.length > 0 && (
         <div className="fx-alert">
           <span className="fx-sign">!</span>
-          <span>{stopped ?? `The fitter ended without converging: ${result.message}`}</span>
+          <span>
+            {wrong.map((line) => (
+              <span key={line} className="fx-alert-line">
+                {upperFirst(line)}
+              </span>
+            ))}
+          </span>
         </div>
       )}
       {best && <Merits result={result} best={best} onStarts={onStarts} />}

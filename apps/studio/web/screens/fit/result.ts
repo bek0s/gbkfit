@@ -16,7 +16,15 @@ export interface Solution {
   bic: number | null;
   // (the errors of the free values, and those that the data do not
   // constrain, which have none)
-  covariance?: { std?: Record<string, number | null>; unconstrained?: string[]; scaled?: boolean } | null;
+  covariance?: { std?: Record<string, number | null>; unconstrained?: string[]; at_bounds?: string[]; scaled?: boolean } | null;
+}
+
+// Something wrong with a result, in a line, and the free parameters that
+// it is about, if of some (see the library's FitWarning)
+export interface FitWarning {
+  kind: 'no_light' | 'not_converged' | 'not_minimum' | 'unconstrained' | 'limits';
+  message: string;
+  elements: string[];
 }
 
 export interface FitResult {
@@ -35,6 +43,8 @@ export interface FitResult {
   // (of each dataset, the pixels that a beam covers, if the fit counts
   // them as independent; none of a run of an older version)
   beam_pixels?: (number | null)[];
+  // (none of a run of an older version: see warningsOf)
+  warnings?: FitWarning[];
   solutions: Solution[];
 }
 
@@ -60,15 +70,13 @@ export function estimateOf(result: FitResult, name: string): Estimate {
 }
 
 // The limit of its range that a free parameter of a result ended at (null:
-// neither): nearer to it than its error (the larger, of the samples of a
-// sampler, which lie on one side of it), and than 1/1000 of its range
+// neither), as the library finds it (see its FitWarning)
 export function limitOf(result: FitResult, name: string): 'min' | 'max' | null {
-  const range = rangeOf(result, name);
-  if (range === null) return null;
-  const [min, max] = range;
-  const { value, below, above } = estimateOf(result, name);
-  const near = Math.min((max - min) / 1000, Math.max(below ?? Infinity, above ?? Infinity));
-  return value - min <= near ? 'min' : max - value <= near ? 'max' : null;
+  if (!warningsOf(result).some(({ kind, elements }) => kind === 'limits' && elements.includes(name))) return null;
+  const property = propertyOf(result.params.properties ?? {}, name);
+  const value = result.solutions[0].free[name];
+  const to = (limit: 'min' | 'max') => (isObject(property) && typeof property[limit] === 'number' ? Math.abs(value - property[limit]) : Infinity);
+  return to('min') <= to('max') ? 'min' : 'max';
 }
 
 // The range of a free parameter of a result (null: it has not both limits)
@@ -78,25 +86,33 @@ export function rangeOf(result: FitResult, name: string): [number, number] | nul
   return typeof min === 'number' && typeof max === 'number' && max > min ? [min, max] : null;
 }
 
-// What a result warns of, though its fit ended (null: nothing): that the
-// fitter did not converge, or the free parameters that ended at a limit
-export function warningOf(result: FitResult): string | null {
-  if (!result.success) return `It did not converge: ${result.message}`;
-  const names = Object.keys(result.solutions[0]?.free ?? {});
-  const limits = names.flatMap((name) => {
-    const limit = limitOf(result, name);
-    return limit === null ? [] : [`${name} at its ${limit}`];
-  });
-  return limits.length === 0 ? null : `It ended with ${listed(limits)}`;
+// What is wrong with a result, though its fit ended, the worst first, as
+// the library says it
+export function warningsOf(result: FitResult): FitWarning[] {
+  if (result.warnings) return result.warnings;
+  // (a run of an older version: what it kept of it)
+  const { unconstrained = [], at_bounds = [] } = result.solutions[0]?.covariance ?? {};
+  return [
+    ...(result.success ? [] : [{ kind: 'not_converged' as const, message: `it did not converge: ${result.message}`, elements: [] }]),
+    ...(unconstrained.length === 0 ? [] : [{ kind: 'unconstrained' as const, message: `the data do not constrain ${unconstrained.join(', ')}`, elements: unconstrained }]),
+    ...(at_bounds.length === 0 ? [] : [{ kind: 'limits' as const, message: `at a limit: ${at_bounds.join(', ')}`, elements: at_bounds }]),
+  ];
 }
 
-// The most limits that a warning names
-const LIMITS_CAP = 4;
-
-function listed(texts: string[]): string {
-  const rest = texts.length - LIMITS_CAP;
-  return rest > 0 ? `${texts.slice(0, LIMITS_CAP).join(', ')} and ${rest} more` : texts.join(', ');
+// The worst of what is wrong with a result, in a few words, and how much
+// more is (null: nothing)
+export function warnedText(warnings: FitWarning[]): string | null {
+  if (warnings.length === 0) return null;
+  return `${WARNED[warnings[0].kind]}${warnings.length > 1 ? ` +${warnings.length - 1}` : ''}`;
 }
+
+const WARNED: Record<FitWarning['kind'], string> = {
+  no_light: 'no light on the data',
+  not_converged: 'not converged',
+  not_minimum: 'not at a minimum',
+  unconstrained: 'not constrained',
+  limits: 'at a limit',
+};
 
 // The value that a free parameter of a result started from (null: it had
 // none, or its fitter, a sampler, does not start from it)
