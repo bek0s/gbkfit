@@ -2987,6 +2987,29 @@ def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
     ).status_code in (400, 404)
 
 
+def test_a_galaxy_is_observed_with_the_noise_of_its_observation(client):
+    galaxy = client.get('/api/v1/pieces/study/galaxies/disk.yaml').json()
+    image = client.get('/api/v1/pieces/study/observations/image.yaml').json()
+
+    def observed(**options):
+        info = client.post('/api/v1/views/observed', json=dict(
+            project='study', galaxy=galaxy, properties=dict(rpt_s=2),
+            observation=image | options, noise=True)).json()
+        return {array['kind']: frames.arrays(*frames.decode(client.get(
+            f"/api/v1/views/channel/{array['path']}",
+            params=dict(hdu=0, channel=0)).content))[0]
+            for array in info['arrays']}
+
+    noise = dict(type='gauss', rms=0.01)
+    arrays = observed(noise=noise)
+    difference = arrays['mock'] - arrays['model']
+    assert np.std(difference) == pytest.approx(0.01, rel=0.2)
+    # The same draw each time, so that a picture changes with its edits
+    np.testing.assert_array_equal(observed(noise=noise)['mock'], arrays['mock'])
+    # Without one, there is nothing to draw
+    assert set(observed()) == {'model'}
+
+
 def test_a_galaxy_is_observed_through_options_and_placed(client):
     # An observation of options, as it is edited, not saved: a cube
     # whose reference pixel is off the image, so that its field is away

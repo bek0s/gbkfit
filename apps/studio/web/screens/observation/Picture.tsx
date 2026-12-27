@@ -27,7 +27,7 @@ import { useLast } from '../../components/useLast';
 import { snap } from '../../components/values';
 import { problemText, useProblemList } from '../../components/Problems';
 import { significant } from '../../components/format';
-import { mapUnit } from '../../components/CubeViewer';
+import { mapUnit, SNR } from '../../components/CubeViewer';
 import { unitText } from '../../components/units';
 import { zoomed } from '../../components/SkyMarks';
 import { short, type Ellipse } from './model';
@@ -109,6 +109,9 @@ export function ObservationPicture({
   const [line, setLine] = useState<string | null>(null);
   const [showPsf, setShowPsf] = useState(true);
   const [showPixels, setShowPixels] = useState(true);
+  // (of an observation with a noise: as it would measure the galaxy, once)
+  const [showNoise, setShowNoise] = useState(true);
+  const noisy = noise !== null && showNoise;
   const [picked, setPicked] = useState<string | null>(null);
   const [knobs, setKnobs] = useState<TestKnobs | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -149,7 +152,7 @@ export function ObservationPicture({
   // and how far a galaxy of the project is dragged (the server moves it)
   const [askedKey] = useDebouncedValue(JSON.stringify({ galaxy, options, canDraw, moved: picked === null ? null : shift }), SETTLE_MS);
   const asked = useMemo(() => JSON.parse(askedKey) as { galaxy: typeof galaxy; options: Options; canDraw: boolean | null; moved: [number, number] | null }, [askedKey]);
-  const observed = useObserved(project, asked.galaxy && asked.canDraw === true && DRAWN.includes(String(asked.options.type)) ? asked.galaxy.options : undefined, asked.galaxy?.properties ?? {}, asked.options, null, asked.galaxy?.label, null, asked.moved);
+  const observed = useObserved(project, asked.galaxy && asked.canDraw === true && DRAWN.includes(String(asked.options.type)) ? asked.galaxy.options : undefined, asked.galaxy?.properties ?? {}, asked.options, null, asked.galaxy?.label, null, asked.moved, noisy);
   // (whether it could be drawn, as last known; and the fields of the
   // errors that keep it from being drawn)
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
@@ -158,7 +161,7 @@ export function ObservationPicture({
   // and how far it was moved)
   const current = observed.data && !observed.isPlaceholderData ? { ...observed.data, of: asked.galaxy?.label === 'test' ? 'the test galaxy' : (asked.galaxy?.label ?? ''), label: asked.galaxy?.label, moved: asked.moved } : undefined;
   const lastObserved = useLast(current);
-  const maps = useObservedMaps(observed.data, shownQuantity, line);
+  const maps = useObservedMaps(observed.data, noisy, shownQuantity, line);
   const mainMap = useLast(maps.map);
   const cube = maps.cube;
 
@@ -293,6 +296,11 @@ export function ObservationPicture({
             </svg>
             Pixels
           </button>
+          {noise !== null && (
+            <button type="button" aria-pressed={showNoise} title="The noise of the observation, drawn once: the maps are then of the signal above it" onClick={() => setShowNoise(!showNoise)}>
+              Noise
+            </button>
+          )}
         </span>
         <span className="ob-pick">
           Galaxy
@@ -422,12 +430,15 @@ export function ObservationPicture({
 
 // The maps of a galaxy as an observation sees it, of a quantity (see
 // SkyMap): of the moments of its cube (about the line chosen, of several),
-// or of its moment maps, or of its image; and its cube, if it has one
-function useObservedMaps(observed: Observed | undefined, quantity: Quantity, line: string | null): { map: SkyMap | undefined; cube: Observed['arrays'][number] | undefined; pending: boolean } {
-  const models = observed?.arrays.filter((a) => a.kind === 'model') ?? [];
+// or of its moment maps, or of its image; and its cube, if it has one; with
+// its noise (noisy), as it would measure them, the moments of a cube of the
+// signal above it
+function useObservedMaps(observed: Observed | undefined, noisy: boolean, quantity: Quantity, line: string | null): { map: SkyMap | undefined; cube: Observed['arrays'][number] | undefined; pending: boolean } {
+  const hasNoise = noisy && observed?.arrays.some((a) => a.kind === 'mock') === true;
+  const models = observed?.arrays.filter((a) => a.kind === (hasNoise ? 'mock' : 'model')) ?? [];
   const type = observed?.type;
   const cube = type === 'pixel_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
-  const moments = useMoments(cube?.path ?? '', 0, 0, cube !== undefined, 'moments', null, lineShown(observed?.lines ?? [], line));
+  const moments = useMoments(cube?.path ?? '', 0, hasNoise ? SNR : 0, cube !== undefined, 'moments', null, lineShown(observed?.lines ?? [], line));
   const item = type === 'pixel_moments' ? models.find((a) => a.item === ITEM_MAPS[quantity]) : type === 'pixel_brightness' && quantity === 'intensity' ? models.find((a) => a.item === 'brightness') : undefined;
   const light = type === 'pixel_moments' ? models.find((a) => a.item === 'moment0') : undefined;
   const [itemValues, lightValues] = useMaps([...(item ? [{ path: item.path, hdu: 0 }] : []), ...(light && light !== item ? [{ path: light.path, hdu: 0 }] : [])]);
@@ -448,8 +459,8 @@ function useObservedMaps(observed: Observed | undefined, quantity: Quantity, lin
     }
     if (!values) return { map: undefined, cube, pending };
     const unit = quantity === 'intensity' ? (cube ? mapUnit('flux', cube.unit) : unitText(item?.unit)) : 'km/s';
-    return { map: { values: quantity === 'intensity' ? values : faintOut(values, intensity), nx, ny, step: [source.step[0], source.step[1]], centre: [(nx - 1) / 2, (ny - 1) / 2], colours: quantity === 'velocity' ? (observed?.placement?.velocity ?? 'median') : 'sequential', zero: quantity === 'intensity', unit }, cube, pending };
-  }, [cube, item, light, moments.data, itemValues, lightValues, quantity, pending]);
+    return { map: { values: quantity === 'intensity' || (cube && hasNoise) ? values : faintOut(values, intensity), nx, ny, step: [source.step[0], source.step[1]], centre: [(nx - 1) / 2, (ny - 1) / 2], colours: quantity === 'velocity' ? (observed?.placement?.velocity ?? 'median') : 'sequential', zero: quantity === 'intensity', unit }, cube, pending };
+  }, [cube, item, light, moments.data, itemValues, lightValues, quantity, pending, hasNoise]);
 }
 
 // The values of a map where the light is not faint (see FAINT); NaN

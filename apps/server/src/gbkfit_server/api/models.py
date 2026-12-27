@@ -761,8 +761,9 @@ class ObservedRequest(BaseModel):
     (e.g. as it is edited), and the dataset it is paired with, if any (a
     piece of the project by name, or its options); a shift of the galaxy
     on the sky, if any (x, y; arcsec: e.g. as it is dragged in a
-    picture; see Renders.observed); and what the galaxy is, for the
-    pages that show the renders that run long.
+    picture; see Renders.observed); whether its model is given with the
+    noise of the observation too, if it has one; and what the galaxy is,
+    for the pages that show the renders that run long.
     """
     project: str
     galaxy: dict[str, Any]
@@ -770,6 +771,7 @@ class ObservedRequest(BaseModel):
     observation: str | dict[str, Any]
     dataset: str | dict[str, Any] | None = None
     shift: tuple[float, float] | None = None
+    noise: bool = False
     label: str | None = None
 
 
@@ -789,9 +791,10 @@ class RenderInfo(BaseModel):
 
 class ObservedArrayInfo(BaseModel):
     """
-    An array of a galaxy observed: its kind ('model', 'data' or 'error',
-    and of a setup 'residual' and 'wresidual': the data minus the model,
-    and over the noise the fit counts), its item (e.g. 'spectra',
+    An array of a galaxy observed: its kind ('model', 'mock', the model
+    with the noise of the observation, 'data' or 'error', and of a setup
+    'residual' and 'wresidual': the data minus the model, and over the
+    noise the fit counts), its item (e.g. 'spectra',
     'brightness', 'moment1'), the path the views of cubes take it at
     (its array 0; a map, a cube of one channel; kept for a while,
     see Views.put; of a model, see /views/fits), its shape in the order

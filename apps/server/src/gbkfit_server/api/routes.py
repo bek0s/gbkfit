@@ -856,7 +856,7 @@ async def view_observed(
     observed = await server.renders.render('observed', dict(
         project=request.project, options=request.galaxy,
         properties=request.properties, observation=request.observation,
-        dataset=request.dataset, shift=request.shift),
+        dataset=request.dataset, shift=request.shift, noise=request.noise),
         f"{_what(request.label)} through {seen}",
         connection.is_disconnected)
     return _observed_info(server, observed)

@@ -6793,7 +6793,7 @@
           "rpix"
         ],
         "title": "ObservedArrayInfo",
-        "description": "An array of a galaxy observed: its kind ('model', 'data' or 'error',\nand of a setup 'residual' and 'wresidual': the data minus the model,\nand over the noise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at\n(its array 0; a map, a cube of one channel; kept for a while,\nsee Views.put; of a model, see /views/fits), its shape in the order\nof the model (nx, ny, nchannels: 1 for a map), the unit of its\nvalues ('' if unknown), and its pixels on the sky: their size (x, y;\narcsec) and the pixel (x, y; 0-based) that the model measures\npositions from."
+        "description": "An array of a galaxy observed: its kind ('model', 'mock', the model\nwith the noise of the observation, 'data' or 'error', and of a setup 'residual' and 'wresidual': the data minus the model,\nand over the noise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at\n(its array 0; a map, a cube of one channel; kept for a while,\nsee Views.put; of a model, see /views/fits), its shape in the order\nof the model (nx, ny, nchannels: 1 for a map), the unit of its\nvalues ('' if unknown), and its pixels on the sky: their size (x, y;\narcsec) and the pixel (x, y; 0-based) that the model measures\npositions from."
       },
       "ObservedInfo": {
         "properties": {
@@ -6997,6 +6997,11 @@
             ],
             "title": "Shift"
           },
+          "noise": {
+            "type": "boolean",
+            "title": "Noise",
+            "default": false
+          },
           "label": {
             "anyOf": [
               {
@@ -7016,7 +7021,7 @@
           "observation"
         ],
         "title": "ObservedRequest",
-        "description": "A galaxy to observe (see Renders.observed): the project of its\npiece, its options and the values of its parameters (as a galaxy to\nrender; the defaults for those not given, also of the observation),\nthe observation of the project that sees it, by name, or its options\n(e.g. as it is edited), and the dataset it is paired with, if any (a\npiece of the project by name, or its options); a shift of the galaxy\non the sky, if any (x, y; arcsec: e.g. as it is dragged in a\npicture; see Renders.observed); and what the galaxy is, for the\npages that show the renders that run long."
+        "description": "A galaxy to observe (see Renders.observed): the project of its\npiece, its options and the values of its parameters (as a galaxy to\nrender; the defaults for those not given, also of the observation),\nthe observation of the project that sees it, by name, or its options\n(e.g. as it is edited), and the dataset it is paired with, if any (a\npiece of the project by name, or its options); a shift of the galaxy\non the sky, if any (x, y; arcsec: e.g. as it is dragged in a\npicture; see Renders.observed); whether its model is given with the\nnoise of the observation too, if it has one; and what the galaxy is,\nfor the pages that show the renders that run long."
       },
       "PSFRequest": {
         "properties": {

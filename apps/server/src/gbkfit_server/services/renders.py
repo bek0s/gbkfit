@@ -45,7 +45,8 @@ from gbkfit.grid import GridData, SpectraData, VelocityConvention, doppler
 from gbkfit.model import (
     Bounded, Component, Extras, Galaxy, GalaxyFunctions, LinePlacement,
     galaxy_parser, orbit_weights, plane_frame)
-from gbkfit.observation import ObservationGroup, observation_parser
+from gbkfit.observation import (
+    ObservationGroup, draw_mocks, observation_parser)
 from gbkfit.params import ParamEvaluationError, ParamSpace
 
 from .errors import Invalid
@@ -117,6 +118,10 @@ _APART = 400.0
 
 # The radii the rotation along the major axis is given at, on each side
 _NROTATION = 16
+
+# The draws of the errors of a picture with noise: few, as they are only
+# asked for, not shown
+_MOCK_SAMPLES = 5
 
 # The most samples of a posterior of the bands of curves, and the
 # quantiles of their bands (of 1 sigma of a Gaussian)
@@ -259,10 +264,11 @@ class _Evaluated:
 @dataclasses.dataclass
 class ObservedArray:
     """
-    An array of a galaxy observed: its kind ('model', or 'data' and
-    'error', and of a setup 'residual' and 'wresidual': the data minus
-    the model, and over the noise the fit counts,
-    see gbkfit.setup.evaluation_outputs), its item (e.g. 'spectra',
+    An array of a galaxy observed: its kind ('model', 'mock', the model
+    with the noise of the observation drawn, or 'data' and 'error', and
+    of a setup 'residual' and 'wresidual': the data minus the model, and
+    over the noise the fit counts, see
+    gbkfit.setup.evaluation_outputs), its item (e.g. 'spectra',
     'brightness', 'moment1'), its values (a cube, channels by ny by nx,
     or a map, ny by nx), their unit ('' if none is known), and the value
     the observation gives of it (e.g. GridData, with its world
@@ -723,6 +729,7 @@ class Renders:
             observation: str | Mapping[str, Any],
             dataset: str | Mapping[str, Any] | None = None,
             shift: tuple[float, float] | None = None,
+            noise: bool = False,
             progress: Callable[[str], None] | None = None
     ) -> Observed:
         """
@@ -738,8 +745,10 @@ class Renders:
         if any, and where the galaxy is for it (see Placement); without
         the offsets of the observation, if any, which place it among the
         others of a fit; the galaxy moved on the sky by the given shift,
-        if any (x, y; arcsec; see _shifted); telling progress the stage
-        it reaches, if given.
+        if any (x, y; arcsec; see _shifted); with noise, also as it would
+        be measured once, with the noise of the observation, if it has
+        one (its arrays of the kind 'mock'; the same draw each time);
+        telling progress the stage it reaches, if given.
 
         Raises
         ------
@@ -781,6 +790,11 @@ class Renders:
                 values = _shifted(
                     galaxy, param_values(group, properties), shift)
                 plan = group.plan(self._driver())
+                mock = None
+                if noise and seen[0].noise() is not None:
+                    tell('drawing its noise')
+                    ((mock,),) = draw_mocks(
+                        plan, values, nsamples=_MOCK_SAMPLES, seed=0)
                 tell('evaluating')
                 outputs = (
                     gbkfit.setup.evaluation_outputs(
@@ -795,6 +809,12 @@ class Renders:
                 f"'{group.observation_label(0)}'", f"'{observation}'")
                 for note in notes]
         observed = _observed(seen[0], outputs, None, notes)
+        light = seen[0].data_unit()
+        observed.arrays += [] if mock is None else [
+            ObservedArray(
+                'mock', item, np.asarray(data.data(), dtype=np.float32),
+                _item_unit(item, light))
+            for item, data in mock.items()]
         observed.placement = placement_of(galaxy, values, seen[0])
         observed.lines = _cube_lines(seen[0], galaxy, values)
         return observed

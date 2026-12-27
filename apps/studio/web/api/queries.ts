@@ -1550,17 +1550,19 @@ export function useObserved(
   // (the galaxy moved on the sky, x and y, arcsec: e.g. as it is dragged
   // in a picture; none: none)
   shift: [number, number] | null = null,
+  // (whether its model comes with the noise of the observation too)
+  noise = false,
 ) {
   const screen = useContext(RenderLabel);
   const label = of ?? screen;
   return useQuery({
-    queryKey: keys.view('observed', project, JSON.stringify(galaxy ?? null), JSON.stringify(properties), JSON.stringify(observation), dataset ?? '', JSON.stringify(seen ?? null), JSON.stringify(shift)),
+    queryKey: keys.view('observed', project, JSON.stringify(galaxy ?? null), JSON.stringify(properties), JSON.stringify(observation), dataset ?? '', JSON.stringify(seen ?? null), JSON.stringify(shift), String(noise)),
     enabled: galaxy !== undefined && observation !== null,
     placeholderData: keepPreviousData,
     retry: false,
     // (its arrays are kept by the server for a while only)
     gcTime: 0,
-    queryFn: ({ signal }) => data(api.POST('/api/v1/views/observed', { signal, body: { project, galaxy: galaxy ?? {}, properties, observation: observation ?? '', dataset, shift, label } })),
+    queryFn: ({ signal }) => data(api.POST('/api/v1/views/observed', { signal, body: { project, galaxy: galaxy ?? {}, properties, observation: observation ?? '', dataset, shift, noise, label } })),
   });
 }
 
