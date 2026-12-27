@@ -4,7 +4,8 @@
 //    see theme.ts), and the theme, each shown by a sample of the Studio in
 //    its colours, in the scheme in use;
 //  - Maps: the colour map of the maps of values (also chosen from the
-//    colour bar of a map), and whether it is inverted.
+//    colour bar of a map), and whether it is inverted;
+//  - Hardware: where the pictures of models are rendered.
 // They are preferences of the user (see api/preferences.ts), kept by the
 // server in the folder of the user, which the dialog names (or why they
 // could not be kept, e.g. a file edited by hand that is no longer valid
@@ -13,16 +14,19 @@
 import { ActionIcon, useComputedColorScheme, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { colourMaps, STEPS, THEMES, type Scheme } from '../palette';
-import { usePreferencesStatus } from '../api/preferences';
+import { setPreference, usePreference, usePreferencesStatus } from '../api/preferences';
+import { useDevices } from '../api/queries';
+import { deviceName, deviceOf, isDriver, memoryText } from '../components/devices';
 import { setTheme, useTheme } from '../theme';
 import { COLOUR_MAPS, setColourMap, useColourMap, type ColourChoice } from '../components/colours';
 import { CheckIcon, SettingsIcon } from '../components/icons';
 import { NavItem } from '../components/ui/basics';
-import { Check, Segments } from '../components/ui/inputs';
+import { Check, Choice, Segments } from '../components/ui/inputs';
 import { Dialog } from '../components/ui/overlays';
+import type { Options } from '../components/schema';
 import { setSheetSide, useSheetSide, type SheetSide } from '../components/ui/sheet';
 
-const SECTIONS = ['Appearance', 'Layout', 'Maps'] as const;
+const SECTIONS = ['Appearance', 'Layout', 'Maps', 'Hardware'] as const;
 type Section = (typeof SECTIONS)[number];
 
 export function SettingsButton() {
@@ -51,7 +55,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
             <NavItem key={each} label={each} active={each === section} onClick={() => setSection(each)} />
           ))}
         </nav>
-        <div className="settings-page">{section === 'Appearance' ? <Appearance /> : section === 'Layout' ? <Layout /> : <Maps />}</div>
+        <div className="settings-page">{section === 'Appearance' ? <Appearance /> : section === 'Layout' ? <Layout /> : section === 'Maps' ? <Maps /> : <Hardware />}</div>
       </div>
       {problem ? (
         <p className="settings-file" data-problem>
@@ -163,6 +167,24 @@ function Maps() {
         <Check label="Inverted" checked={chosen.inverted} onChange={(inverted) => setColourMap({ ...chosen, inverted })} />
       </Setting>
     </>
+  );
+}
+
+// (without a choice, the first card renders them, if there is one; the
+// processor, if the card chosen is gone: as the server does)
+function Hardware() {
+  const devices = useDevices().data ?? [];
+  const driver = usePreference<Options | null>('pictures', isDriver, null);
+  const chosen = driver ? (deviceOf(devices, driver) ?? devices[0]) : (devices[1] ?? devices[0]);
+  return (
+    <Setting name="The pictures of the Studio" help="What renders the models that the screens show, e.g. of a galaxy as you edit it. A fit has a choice of its own, beside its Run.">
+      <Choice
+        label="What renders the pictures of the Studio"
+        items={devices.map((device, i) => ({ value: String(i), label: deviceName(device, devices), description: memoryText(device) }))}
+        value={String(devices.indexOf(chosen))}
+        onChange={(i) => setPreference('pictures', devices[Number(i)].driver)}
+      />
+    </Setting>
   );
 }
 

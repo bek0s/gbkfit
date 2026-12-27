@@ -4,7 +4,8 @@
 // which finds a section, a block of the project or an action by name: in
 // the section of the screen first, until that is let go.
 import { Fragment, useCallback, useMemo, useRef, useState, type ComponentType } from 'react';
-import { useCreateBlock, useProject } from '../api/queries';
+import { useCreateBlock, useDevices, useProject } from '../api/queries';
+import { deviceOf, useLastFitDriver } from '../components/devices';
 import { inSentence } from '../components/format';
 import { Button, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
@@ -70,7 +71,8 @@ export function Adding() {
 // of its folder (see the library's project templates, made to be edited
 // by hand): a galaxy starts empty, its components and its mass added in
 // its sheet; a comparison (of the Studio: it has no template) compares
-// nothing yet; a fit, nothing yet, its pieces added in its sheet
+// nothing yet; a fit, nothing yet, its pieces added in its sheet (it runs
+// where the last one was chosen to, see DeviceMenu)
 const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: { datasets: [], runs: [] }, setups: { galaxies: [], observations: [] } };
 
 export function NamingDialog({ project, folder, onDone }: AdderProps) {
@@ -78,10 +80,13 @@ export function NamingDialog({ project, folder, onDone }: AdderProps) {
   const create = useCreateBlock(project);
   const [name, setName] = useState('');
   const kind = inSentence(kindOf(folder));
+  const devices = useDevices().data ?? [];
+  const driver = useLastFitDriver();
+  const start = folder === 'setups' && driver !== null && deviceOf(devices, driver) ? { ...STARTS.setups, driver } : STARTS[folder];
   const submit = () =>
     name.trim() &&
     create.mutate(
-      { folder, name: name.trim(), content: STARTS[folder] },
+      { folder, name: name.trim(), content: start },
       {
         onSuccess: () => {
           onDone();

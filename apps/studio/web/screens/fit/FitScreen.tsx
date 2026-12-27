@@ -10,7 +10,7 @@
 // see SaveControls); Run saves it, and queues a run of it on the server.
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
+import { useDevices, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { significant } from '../../components/format';
 import { useLast } from '../../components/useLast';
@@ -22,6 +22,7 @@ import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { settingOf, valueAt, withValues } from '../../components/params';
+import { DeviceMenu, deviceRefusal } from './DeviceMenu';
 import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';
 import { currentProperties, itemsOf, withOwnProperty, type Options } from './recipe';
@@ -55,6 +56,8 @@ export function FitScreen({ name }: { name: string }) {
   const errors = hasError(problems);
   // (why the library cannot fit it, e.g. no data; null if it can)
   const refusal = description.data?.fit_refusal ?? null;
+  // (the machine: null if it has the device that the recipe names)
+  const noDevice = deviceRefusal(draft.options ?? {}, useDevices().data);
   // (fails as the errors of the draft and of the job say)
   const run = async () => {
     await draft.save();
@@ -96,10 +99,11 @@ export function FitScreen({ name }: { name: string }) {
         <ProblemCounter />
         <SaveControls saving={draft} primary={false} />
         {submit.error && <span className="error">{submit.error.message}</span>}
+        {setup && <DeviceMenu setup={setup} onChange={(driver) => draft.edit((s) => ({ ...s, driver }))} />}
         <Button
           kind="primary"
-          disabled={!setup || errors || refusal !== null || description.isPending || submit.isPending}
-          title={errors ? 'The recipe has an error (see Before it runs)' : refusal !== null ? upperFirst(refusal) : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
+          disabled={!setup || errors || refusal !== null || noDevice !== null || description.isPending || submit.isPending}
+          title={errors ? 'The recipe has an error (see Before it runs)' : refusal !== null ? upperFirst(refusal) : noDevice ? `${noDevice}: choose where it runs` : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
           onClick={() => void run().catch(() => undefined)}
         >
           Run
@@ -116,7 +120,7 @@ export function FitScreen({ name }: { name: string }) {
           sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData && settled === draft.options} />}
           picture={
             <FitPicture project={project} name={name} path={path} awaited={awaited} onAwait={setAwaited} onStarts={startFrom} edited={draft.dirty} setup={settled}>
-              <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal} pending={description.isPending} failed={description.error?.message ?? null} />
+              <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal ?? noDevice} pending={description.isPending} failed={description.error?.message ?? null} />
             </FitPicture>
           }
         />

@@ -2,12 +2,13 @@
 // and its jobs that wait or run (a job that runs writes its run);
 // as a strip, oldest first, with the next run at its end. A run shows
 // what it is (its state, when it started and ran), what stops it while it
-// runs, its log (followed while it runs), and its recipe as it ran.
+// runs, and what resumes it from there, its log (followed while it runs),
+// and its recipe as it ran.
 import { useMemo, useRef, useState } from 'react';
-import { useDeleteRun, useFileText, useJobProgress, useJobs, useProject, useRun, useRunProductTexts, useSchema, useStopJob } from '../../api/queries';
+import { useDeleteRun, useFileText, useFitterKinds, useJobProgress, useJobs, usePiece, useProject, useRun, useRunProductTexts, useSchema, useStopJob, useSubmitJob } from '../../api/queries';
 import { useComparing } from '../../components/comparison';
 import { duration, significant, when } from '../../components/format';
-import { titleOf, type Defs } from '../../components/schema';
+import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { useItemMenu } from '../../components/ui/itemMenu';
@@ -15,8 +16,9 @@ import { Dialog } from '../../components/ui/overlays';
 import { BlockList } from '../../shell/BlockMenu';
 import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
 import { CompareRunsMenu } from './CompareRunsMenu';
-import { LiveView } from './Live';
+import { LiveView, useReports } from './Live';
 import { ResultView } from './Results';
+import { stoppedText } from './time';
 
 type Job = NonNullable<ReturnType<typeof useJobs>['data']>[number];
 
@@ -78,10 +80,12 @@ export function useFitRuns(project: string, name: string, path: string): RunEntr
   const jobs = useJobs().data ?? [];
   return useMemo(() => {
     const mine = jobs.filter((job) => job.task === 'fit' && job.options.config === path);
+    // (of a run, the last that made it or resumed it)
+    const jobOf = (run: string) => jobs.findLast((job) => (job.task === 'fit' && job.run === run) || (job.task === 'resume' && job.options.output_dir === run)) ?? null;
     // (in the order of their numbers, as the server lists them)
     const entries: RunEntry[] = runs
       .filter((run) => run.setup === name)
-      .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: mine.findLast((job) => job.run === run.path) ?? null }));
+      .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: jobOf(run.path) }));
     for (const job of mine) {
       if (job.run !== null && entries.some((entry) => entry.run === job.run)) continue;
       if (job.state !== 'queued' && job.state !== 'running') continue;
@@ -100,7 +104,7 @@ export function runState(entry: RunEntry, status: string | undefined): { word: s
     running: ['Running', '●'],
     complete: ['Done', '✓'],
     stopped: ['Stopped', '■'],
-    interrupted: ['Interrupted', '■'],
+    interrupted: ['Stopped', '■'],
     failed: ['Failed', '✕'],
     cancelled: ['Cancelled', '✕'],
   };
@@ -108,8 +112,29 @@ export function runState(entry: RunEntry, status: string | undefined): { word: s
   return { word, sign, state };
 }
 
+// What resumes a run that stopped before its end, or failed (null: it
+// cannot, or is not one): it goes on from the log of its evaluations. That
+// of a least-squares fit cannot take the place of its evaluations, so it
+// resumes only its bootstrap.
+export function useResume(run: string | null, state: string, products: { kind?: unknown; path?: unknown }[]): (() => void) | null {
+  const submit = useSubmitJob();
+  const older = useOlder();
+  const of = (kind: string) => products.find((p) => p.kind === kind);
+  const stopped = run !== null && !older && ['stopped', 'interrupted', 'failed'].includes(state) && of('evaluations') !== undefined;
+  const config = of('config');
+  const recipe = usePiece(stopped && config ? `${run}/${String(config.path)}` : null).data;
+  const kinds = useFitterKinds().data;
+  if (!stopped || kinds === undefined || !isObject(recipe) || !isObject(recipe.fitter)) return null;
+  const { fitter } = recipe;
+  // (of a fitter that runs another, that of the other)
+  const types = [fitter.type, isObject(fitter.local) ? fitter.local.type : undefined];
+  const residuals = kinds.some((kind) => types.includes(kind.type) && kind.needs.includes('residuals'));
+  if (residuals && of('bootstrap_log') === undefined) return null;
+  return () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false });
+}
+
 // The card of a run in the strip, with its menu: Stop while it runs, else
-// Delete
+// Resume, of one that can, and Delete
 export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry; current: boolean; onOpen: () => void; onDelete: () => void }) {
   const manifest = useRun(entry.run).data;
   const { word, sign, state } = runState(entry, manifest?.status);
@@ -127,6 +152,7 @@ export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry;
           ? `stopped after ${duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)}`
           : word.toLowerCase();
   const stop = useStopJob();
+  const resume = useResume(entry.run, state, manifest?.products ?? []);
   const older = useOlder();
   const button = useRef<HTMLButtonElement>(null);
   const { job } = entry;
@@ -137,8 +163,11 @@ export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry;
     entries:
       running && job
         ? [{ label: 'Stop', onClick: () => stop.mutate(job.id) }]
-        : // (one that runs with no job was started elsewhere, e.g. in a terminal)
-          [{ label: 'Delete…', onClick: onDelete, disabled: running || older, description: running ? 'it runs, started elsewhere' : older ? UPDATE_FIRST : undefined }],
+        : [
+            ...(resume ? [{ label: 'Resume', onClick: resume }] : []),
+            // (one that runs with no job was started elsewhere, e.g. in a terminal)
+            { label: 'Delete…', onClick: onDelete, disabled: running || older, description: running ? 'it runs, started elsewhere' : older ? UPDATE_FIRST : undefined },
+          ],
     item: button,
   });
   return (
@@ -183,14 +212,15 @@ export function DeleteRunDialog({ project, entry, onClose, onDeleted }: { projec
   );
 }
 
-// A run: its state and times, Stop while it runs, and its result (see
-// Results), its log, or its recipe as it ran
+// A run: its state and times, Stop while it runs, Resume of one that
+// stopped, and its result (see Results), its log, or its recipe as it ran
 export function RunPage({ project, entry, onStarts }: { project: string; entry: RunEntry; onStarts: (values: Record<string, number>) => void }) {
   const manifest = useRun(entry.run).data;
   const stop = useStopJob();
   const { word, state } = runState(entry, manifest?.status);
   const running = state === 'running' || state === 'queued';
   const products = manifest?.products ?? [];
+  const resume = useResume(entry.run, state, products);
   const [chosen, setTab] = useState<'result' | 'log' | 'recipe' | null>(null);
   // (the result, once there is one; else the log)
   const tab = chosen ?? (products.some((p) => p.kind === 'fit_result') || running ? 'result' : 'log');
@@ -201,6 +231,9 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
   const logPath = productPath('log');
   const log = useFileText(tab === 'log' ? logPath : null, running ? 3000 : false, manifest?.updated);
   const recipe = useFileText(tab === 'recipe' ? productPath('config') : null);
+  // (where one that stopped was, as its reports say)
+  const stopped = state === 'stopped' || state === 'interrupted';
+  const reports = useReports(stopped ? productPath('progress') : null, false, manifest?.updated ?? '');
   const shown = tab === 'log' ? log : recipe;
   return (
     <>
@@ -229,7 +262,12 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
               Stop
             </Button>
           )}
-          {entry.run && state === 'complete' && <CompareRunsMenu project={project} run={entry.run} setup={entry.setup} />}
+          {resume && (
+            <Button kind="small" title="Goes on from where it stopped" onClick={resume}>
+              Resume
+            </Button>
+          )}
+          {entry.run && !running && productPath('fit_result') !== null && <CompareRunsMenu project={project} run={entry.run} setup={entry.setup} />}
           {entry.run && <span className="fx-faint fx-small fx-run-folder">{entry.run}</span>}
         </span>
       </div>
@@ -238,7 +276,7 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
         {state === 'queued' ? (
           <p className="ob-text">It waits for a free place on the server; it runs as the runs before it end.</p>
         ) : tab === 'result' ? (
-          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView run={entry.run} name={`${entry.setup.replace(/\//g, '-')}-run${entry.number}`} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} onStarts={onStarts} />
+          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView run={entry.run} name={`${entry.setup.replace(/\//g, '-')}-run${entry.number}`} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} stopped={stopped ? stoppedText(reports) : null} onStarts={onStarts} />
         ) : shown.error ? (
           <p className="error">{shown.error.message}</p>
         ) : shown.data !== undefined ? (

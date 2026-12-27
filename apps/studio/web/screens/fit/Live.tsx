@@ -1,32 +1,25 @@
 // A run of a fit as it runs: the reports of its progress (its product
 // logs/progress.jsonl, read again every few seconds; see the library's
-// FitProgress): what it is doing, the evaluations and the time so far,
-// the best chi-square (or cost) so far against the evaluations, and the
-// free values at it.
+// FitProgress): what it is doing, the evaluations and the time so far (and
+// the time left, of a length known), the best chi-square (or cost) so far
+// against the evaluations, and the free values at it.
 import { useMemo, useState } from 'react';
-import { useFileText } from '../../api/queries';
-import { duration, significant } from '../../components/format';
+import { useFileText, type FitReport } from '../../api/queries';
+import { duration, grouped, significant } from '../../components/format';
+import { timeLeft } from './time';
 
-interface Report {
-  // ('fit', then 'uncertainty', of its covariance, and 'bootstrap')
-  stage: string;
-  nevals: number;
-  elapsed: number;
-  merit: string;
+interface Report extends FitReport {
   best_chi2: number;
   best: Record<string, number> | null;
-  final: boolean;
-  // (how far it is, if its length is fixed: e.g. 6 of 50 refits)
-  done: number | null;
-  total: number | null;
-  unit: string | null;
 }
 
 const DOING: Record<string, string> = { fit: 'fitting', uncertainty: 'the covariance', bootstrap: 'the bootstrap' };
 
-export function LiveView({ path, version }: { path: string | null; version: string }) {
-  const text = useFileText(path, 2000, version);
-  const reports = useMemo(
+// The reports of the progress of a run (its product at a path; none yet:
+// null), asked again every so often while it runs
+export function useReports(path: string | null, every: number | false, version: string): Report[] {
+  const text = useFileText(path, every, version);
+  return useMemo(
     () =>
       (text.data ?? '')
         .split('\n')
@@ -40,9 +33,14 @@ export function LiveView({ path, version }: { path: string | null; version: stri
         }),
     [text.data],
   );
+}
+
+export function LiveView({ path, version }: { path: string | null; version: string }) {
+  const reports = useReports(path, 2000, version);
   const last = reports.at(-1);
   if (!path || !last) return <p className="ob-text">The fit reports its progress as it evaluates its first models…</p>;
   const merit = last.merit === 'chi2' ? 'χ²' : 'cost';
+  const left = timeLeft(reports);
   return (
     <div className="fx-view-grid">
       <div className="fx-card fx-merits">
@@ -54,18 +52,27 @@ export function LiveView({ path, version }: { path: string | null; version: stri
           <div>
             <span className="fx-overline">{last.unit}</span>
             <b>
-              {last.done.toLocaleString()} of {last.total.toLocaleString()}
+              {grouped(last.done)} of {grouped(last.total)}
             </b>
           </div>
         )}
         <div>
           <span className="fx-overline">Models</span>
-          <b>{last.nevals.toLocaleString()}</b>
+          <b>
+            {grouped(last.nevals)}
+            {last.stage === 'fit' && last.step_models ? <small> · {grouped(last.step_models)} a step</small> : null}
+          </b>
         </div>
         <div>
           <span className="fx-overline">Time</span>
           <b>{duration(last.elapsed)}</b>
         </div>
+        {left !== null && (
+          <div>
+            <span className="fx-overline">Left</span>
+            <b>about {duration(left)}</b>
+          </div>
+        )}
         <div>
           <span className="fx-overline">Best {merit}</span>
           <b>{Number.isFinite(last.best_chi2) ? last.best_chi2.toPrecision(7) : '—'}</b>
@@ -111,17 +118,18 @@ function Trace({ reports, merit }: { reports: Report[]; merit: string }) {
   // (its models: those of the refits of a bootstrap are of other data)
   const points = reports.filter((r) => r.stage !== 'bootstrap' && Number.isFinite(r.best_chi2));
   if (points.length < 2) return <p className="ob-text fx-pad">The line shows from the second report.</p>;
-  const [w, h, left, bottom] = [520, 200, 64, 24];
   const xs = points.map((r) => r.nevals);
   const ys = points.map((r) => r.best_chi2);
   const [x0, x1] = [Math.min(...xs), Math.max(...xs) || 1];
   const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+  // (as many digits as tell its ends apart, and room for them)
+  let digits = 5;
+  while (digits < 12 && y0 !== y1 && y0.toPrecision(digits) === y1.toPrecision(digits)) digits++;
+  const labels = [y1, y0].map((y) => y.toPrecision(digits));
+  const [w, h, left, bottom] = [520, 200, 16 + 7.5 * Math.max(...labels.map((label) => label.length)), 24];
   const sx = (x: number) => left + ((x - x0) / (x1 - x0 || 1)) * (w - left - 8);
   const sy = (y: number) => 8 + (1 - (y - y0) / (y1 - y0 || 1)) * (h - bottom - 8);
   const line = points.map((r) => `${sx(r.nevals).toFixed(1)},${sy(r.best_chi2).toFixed(1)}`).join(' ');
-  // (as many digits as tell its ends apart)
-  let digits = 5;
-  while (digits < 12 && y0 !== y1 && y0.toPrecision(digits) === y1.toPrecision(digits)) digits++;
   const pick = (event: React.MouseEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const x = x0 + (((event.clientX - box.left) / box.width) * w - left) / ((w - left - 8) / (x1 - x0 || 1));
@@ -133,10 +141,10 @@ function Trace({ reports, merit }: { reports: Report[]; merit: string }) {
         <line x1={left} y1={h - bottom} x2={w - 8} y2={h - bottom} className="fx-trace-axis" />
         <line x1={left} y1={8} x2={left} y2={h - bottom} className="fx-trace-axis" />
         <text x={left - 6} y={sy(y1) + 4} textAnchor="end">
-          {y1.toPrecision(digits)}
+          {labels[0]}
         </text>
         <text x={left - 6} y={sy(y0) + 4} textAnchor="end">
-          {y0.toPrecision(digits)}
+          {labels[1]}
         </text>
         <text x={left} y={h - 6}>
           {x0}

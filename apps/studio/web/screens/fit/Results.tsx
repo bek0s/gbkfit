@@ -1,5 +1,5 @@
 // The result of a run of a fit (see the library's FitResult, fit/result.json
-// of the run): whether its fitter ended well, its merits (χ² reduced, χ²,
+// of the run): whether its fitter ended well, or was stopped, its merits (χ² reduced, χ²,
 // AIC, BIC, the values fitted, the evaluations and the time), with what
 // makes its best values the starts of the fit; the board at its best fit
 // (see Board: its recipe at the best fit, see fittedConfig, evaluated as
@@ -101,7 +101,7 @@ export function errorsText({ below, above }: Estimate): string {
   return below === above ? ` ± ${significant(below, 2)}` : ` −${significant(below, 2)} +${significant(above, 2)}`;
 }
 
-export function ResultView({ run, name, products, onStarts }: { run: string; name: string; products: Product[]; onStarts: (values: Record<string, number>) => void }) {
+export function ResultView({ run, name, products, stopped, onStarts }: { run: string; name: string; products: Product[]; stopped: string | null; onStarts: (values: Record<string, number>) => void }) {
   const file = products.find((p) => p.kind === 'fit_result');
   const text = useFileText(file ? `${run}/${file.path}` : null);
   const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : undefined), [text.data]);
@@ -119,10 +119,10 @@ export function ResultView({ run, name, products, onStarts }: { run: string; nam
   const posterior = products.find((p) => p.kind === 'posterior');
   return (
     <div className="fx-view-grid">
-      {!result.success && (
+      {(stopped !== null || !result.success) && (
         <div className="fx-alert">
           <span className="fx-sign">!</span>
-          <span>The fitter ended without converging: {result.message}</span>
+          <span>{stopped ?? `The fitter ended without converging: ${result.message}`}</span>
         </div>
       )}
       {best && <Merits result={result} best={best} onStarts={onStarts} />}

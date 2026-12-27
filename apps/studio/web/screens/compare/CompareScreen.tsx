@@ -153,7 +153,7 @@ function ResultsGroup({
   const best = Math.min(...bics.filter((b): b is number => b !== null));
   const relative = (run: FittedRun) => run.run.slice(root.length + 1);
   const taken = new Set(comparison.runs);
-  // (the runs that can be added, by fit: those done, the others greyed)
+  // (the runs that can be added, by fit: those with a result, the others greyed)
   const bySetup = new Map<string, FittedRun[]>();
   for (const run of fitted) {
     if (taken.has(relative(run))) continue;
@@ -163,8 +163,8 @@ function ResultsGroup({
     { section: setup } as MenuEntry,
     ...runs.map((run) => ({
       label: `#${run.number}${run.ndatasets > 1 ? ' · a joint fit' : ''}`,
-      description: run.status === 'complete' ? when(run.created) : run.status,
-      disabled: run.status !== 'complete',
+      description: run.status === 'complete' ? when(run.created) : run.has_result ? `${when(run.created)} · stopped before its end` : run.status,
+      disabled: !run.has_result,
       onClick: () => onChange({ ...comparison, runs: [...comparison.runs, relative(run)] }),
     })),
   ]);

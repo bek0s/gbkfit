@@ -1,7 +1,7 @@
 // The next run of a fit, before it runs: what it fits (see SetupMap),
 // the checks of its recipe (its problems as the library finds them, and
 // what to know: its parameters, those free without a range, an
-// observation without data, no fitter), and the board at its starts (see
+// observation without data, no fitter; how long it takes), and the board at its starts (see
 // Board): the model at the starts of its parameters against the data,
 // through each of its observations, as a fit evaluates it, with the
 // reduced χ² there beside that of its last run, so that a mistake costs
@@ -9,7 +9,7 @@
 import { significant } from '../../components/format';
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useFileText, useRuns, useSchema } from '../../api/queries';
+import { useFileText, useRuns, useSchema, useSetupCost, useSetupStartChi2 } from '../../api/queries';
 import type { Defs } from '../../components/schema';
 import { FitBoard, observationType } from './Board';
 import { countsText } from './FitParams';
@@ -17,6 +17,7 @@ import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import { useFitRuns } from './Runs';
 import { SetupMap } from './SetupMap';
+import { costText } from './time';
 import { hasError, problemText, type Problem } from '../../components/Problems';
 
 export function StartView({ path, setup, params, problems, refusal, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
@@ -30,7 +31,7 @@ export function StartView({ path, setup, params, problems, refusal, pending, fai
     <div className="fx-scroll">
       <div className="fx-view-grid">
         {setup && <SetupMap project={project} setup={setup} defs={defs} />}
-        <Checks setup={setup} params={params} problems={problems} refusal={refusal} pending={pending} failed={failed} />
+        <Checks path={path} setup={setup} params={params} problems={problems} refusal={refusal} pending={pending} failed={failed} />
         {ready ? (
           <FitBoard
             title="At the starts"
@@ -67,12 +68,18 @@ function useLastResult(project: string, name: string, path: string): { title: st
   }, [title, text.data]);
 }
 
-function Checks({ setup, params, problems, refusal, pending, failed }: { setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
+function Checks({ path, setup, params, problems, refusal, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
+  // (a model is timed once the board has its first one, which comes first)
+  const evaluated = useSetupStartChi2(path, setup) !== null;
+  const cost = useSetupCost(path, setup, countsText(params), evaluated && refusal === null && !hasError(problems));
   const lines: { sign: 'ok' | 'warn' | 'error' | 'info'; text: string }[] = [];
   if (failed) lines.push({ sign: 'error', text: failed });
   for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${problemText(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
   if (setup && !pending && !failed && !hasError(problems) && params.length > 0) {
     lines.unshift({ sign: 'ok', text: `The library sets the fit up. Parameters: ${countsText(params)}.` });
+    if (cost.data) lines.push({ sign: 'info', text: costText(cost.data, typeof setup.workers === 'number' ? setup.workers : 1) });
+    else if (cost.error) lines.push({ sign: 'warn', text: `Its time is not known: ${cost.error.message}` });
+    else if (refusal === null) lines.push({ sign: 'info', text: 'Timing a model…' });
   }
   if (setup && setup.fitter == null) lines.push({ sign: 'warn', text: 'No fitter yet: choose one to run the fit.' });
   // (why it cannot be fitted, if no problem says it, as that of no data does)

@@ -2,9 +2,10 @@
 // the page asks again, the reports of the progress of fits, and the
 // preferences of the user, as they changed (see api/preferences.ts).
 // Returns how the connection to them is (null: not known yet).
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { Connection, EventMessage } from './events.worker';
+import type { components } from './schema';
 import { loadPreferences, preferencesChanged } from './preferences';
 import { tokenUrl } from './client';
 import { keys } from './queries';
@@ -29,6 +30,7 @@ export function useServerEvents(): Connection | null {
         // the runs that fitted its datasets, which comparisons offer)
         case 'job':
         case 'run':
+          if (message.type === 'job') refreshResumed(client, JSON.parse(message.data) as components['schemas']['JobInfo']);
           void client.invalidateQueries({ queryKey: keys.jobs });
           void client.invalidateQueries({ queryKey: ['project'] });
           void client.invalidateQueries({ queryKey: ['run'] });
@@ -53,4 +55,13 @@ export function useServerEvents(): Connection | null {
     return () => worker.port.close();
   }, [client]);
   return connection;
+}
+
+// Ask again for the files of a run resumed, and for what is made of them,
+// as its job ends: it wrote them again, and each is read once
+function refreshResumed(client: QueryClient, job: components['schemas']['JobInfo']): void {
+  const { run } = job;
+  if (job.task !== 'resume' || job.ended === null || run === null) return;
+  const ofRun = (part: unknown) => typeof part === 'string' && (part === run || part.startsWith(`${run}/`));
+  void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey.some(ofRun) });
 }
