@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Path } from './schema';
-import { elementsOf, forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, propertyOf, resample, settingOf, SEVERAL, shortName, sliderReach, tieChoices, tiedValues, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValue, withValues, type Param } from './params';
+import { elementsOf, forRender, freeOption, keyName, lackingOf, limitedSpan, limitsOf, naturalSpan, propertyOf, resample, settingOf, SEVERAL, shortName, sliderReach, tieChoices, tiedValues, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValue, withValues, type Param } from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
@@ -40,6 +40,7 @@ test('a property is a setting of the values of its parameter', () => {
 test('the parameters that no property sets have their defaults', () => {
   const params = [param('a', []), param('b', [], 3), param('c', []), param('d', [], 1, { default: null })];
   expect(withDefaults({ a: 0, 'b[0]': 2 }, params)).toEqual({ a: 0, 'b[0]': 2, c: 1 });
+  expect(lackingOf({ a: 0, 'b[0]': 2 }, params)).toBe(1);
 });
 
 test('values are written in the form of their property', () => {

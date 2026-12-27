@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { useBlockPath, useLensDescription, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { useEdits } from '../../components/history';
 import { isObject, type Defs, type Options } from '../../components/schema';
-import { withDefaults } from '../../components/params';
+import { lackingOf, withDefaults } from '../../components/params';
 import { hasError } from '../../components/Problems';
 import { same, useSaveBlocks, useUnsaved } from '../editing';
 
@@ -63,6 +63,7 @@ export function useLensDraft(project: string, name: string) {
     error: lensPiece.error ?? paramsPiece.error ?? schema.error,
     defs: schema.data?.$defs as Defs | undefined,
     dirty,
+    lacking: draft === null && saved && described ? lackingOf(saved.properties, described) : 0,
     edit: (next: (state: LensState) => LensState) => saved && edits.set((current) => next(current ?? saved)),
     revert: () => edits.set(null),
     undo: edits.undo,

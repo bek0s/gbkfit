@@ -66,6 +66,9 @@ export function ScreenHead({
 // The saving of the edits of a screen
 export interface Saving {
   dirty: boolean;
+  // Of what is as its file has it, how many values its file lacks: a save
+  // writes the defaults that the page shows of them
+  lacking?: number;
   saving: boolean;
   saveError: Error | null;
   // (fails as saveError says)
@@ -78,7 +81,8 @@ export interface Saving {
   canRedo?: boolean;
 }
 
-// Whether the edits of a screen are saved; undo and redo, of an editor
+// Whether the edits of a screen are saved (or what its file lacks, though
+// nothing was edited); undo and redo, of an editor
 // with a history; Revert, and Save (the primary action, unless the screen
 // has another). Ctrl+S saves, Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y)
 // redoes, but in a field of text, whose own undo it is. Of an editor that
@@ -87,7 +91,8 @@ export function SaveControls({ saving: s, primary = true, auto = false }: { savi
   const older = useOlder();
   const save = () => void s.save().catch(() => undefined);
   useSaveKeys({ ...s, save }, auto);
-  const status = s.saving ? 'Saving…' : s.dirty ? 'Not saved' : 'Saved';
+  const lacking = s.lacking ?? 0;
+  const status = s.saving ? 'Saving…' : lacking > 0 ? `${lacking} ${lacking === 1 ? 'value' : 'values'} not in its file` : s.dirty ? 'Not saved' : 'Saved';
   return (
     <>
       {s.undo && !auto && (
@@ -106,13 +111,19 @@ export function SaveControls({ saving: s, primary = true, auto = false }: { savi
           </button>
         </div>
       )}
-      <span className="head-status" data-dirty={s.dirty || undefined} role="status">
+      <span
+        className="head-status"
+        data-dirty={(s.dirty && lacking === 0) || undefined}
+        data-lacking={lacking > 0 || undefined}
+        title={lacking > 0 ? 'The defaults are shown in their place. A fit needs them in the file: Save writes them' : undefined}
+        role="status"
+      >
         {status}
       </span>
       {s.saveError && <span className="error">{s.saveError.message}</span>}
       {!auto && (
         <>
-          <Button disabled={!s.dirty} onClick={s.revert}>
+          <Button disabled={!s.dirty || lacking > 0} onClick={s.revert}>
             Revert
           </Button>
           <Button kind={primary ? 'primary' : undefined} disabled={!s.dirty || s.saving || older} onClick={save} title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'}>

@@ -16,7 +16,7 @@ import { useBlockPath, useGalaxyParameters, useOptionalPiece, usePiece, useProje
 import { hasError } from '../../components/Problems';
 import { getAt, isObject, type Defs, type Options, type Path } from '../../components/schema';
 import { ringRadii, withOpacitiesInStep } from './options';
-import { transition, withDefaults, withPartsBefore, type OwnerMap, type Param, type Properties } from '../../components/params';
+import { lackingOf, transition, withDefaults, withPartsBefore, type OwnerMap, type Param, type Properties } from '../../components/params';
 import { useLast } from '../../components/useLast';
 import { same, useSaveBlocks } from '../editing';
 
@@ -214,6 +214,7 @@ export function useGalaxyDraft(project: string, name: string) {
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     dirty,
+    lacking: history.present === null && current ? lackingOf(current.properties, current.params) : 0,
     // Whether it has edits not saved
     edited: dirty && history.present !== null,
     save,

@@ -73,6 +73,11 @@ export function withDefaults(properties: Properties, params: Pick<Param, 'name' 
   return { ...properties, ...Object.fromEntries(others.map((p) => [p.name, p.default])) };
 }
 
+// How many parameters properties set nothing of, of those with a default
+export function lackingOf(properties: Properties, params: Pick<Param, 'name' | 'default'>[]): number {
+  return Object.keys(withDefaults(properties, params)).length - Object.keys(properties).length;
+}
+
 // The value of element i of a setting's values (one for all, or one each)
 export function valueAt(values: number[], i: number): number | undefined {
   return values.length === 1 ? values[0] : values[i];
