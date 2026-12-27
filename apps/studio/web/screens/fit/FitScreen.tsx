@@ -25,7 +25,7 @@ import { settingOf, valueAt, withValues } from '../../components/params';
 import { DeviceMenu, deviceRefusal } from './DeviceMenu';
 import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';
-import { currentProperties, itemsOf, withOwnProperty, type Options } from './recipe';
+import { currentProperties, itemsOf, needsSolve, withOwnProperty, withSolves, type Options } from './recipe';
 import { DeleteRunDialog, RunCard, RunPage, useFitRuns, type RunEntry } from './Runs';
 import { StartView } from './Start';
 
@@ -40,9 +40,18 @@ export function FitScreen({ name }: { name: string }) {
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.options, 300);
   const description = useSetupDescription(path, settled);
-  const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
   // (of a recipe that the library cannot set up, as they were before)
   const parameters = description.data?.parameters;
+  const described = description.isSuccess && !description.isPlaceholderData && settled === draft.options;
+  // (its flux scales that nothing gives a value are solved from the data,
+  // as the recipe then says; its checks wait for it to)
+  const { options, complete } = draft;
+  const unsolved = parameters !== undefined && options !== undefined && (described ? withSolves(options, parameters) !== options : parameters.some(needsSolve));
+  useEffect(() => {
+    if (described && unsolved) complete((s) => withSolves(s, parameters));
+  }, [described, unsolved, parameters, complete]);
+  const pending = description.isPending || unsolved;
+  const problems = useMemo(() => (pending ? [] : (description.data?.problems ?? [])), [description.data, pending]);
   const params = useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
   // (each at the field that fixes it, see components/Problems)
   const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);
@@ -69,14 +78,14 @@ export function FitScreen({ name }: { name: string }) {
   // fit's own layer, their ranges kept; of a vector, its elements fitted
   // (e.g. 'vrot[3]') each its own, the others as they were; elements set
   // apart (e.g. 'vrot[0:3]') are left as they are, and a parameter tied
-  // since stays tied)
+  // or solved since stays so)
   const startFrom = (values: Record<string, number>) =>
     draft.edit((s) => {
       const properties = currentProperties(s, params);
       return params.reduce((next, p) => {
         const property = properties[p.name];
         const setting = settingOf(properties, asParam(p));
-        if (setting.kind === 'tied') return next;
+        if (setting.kind === 'tied' || setting.kind === 'solved') return next;
         const value = values[p.name];
         if (value !== undefined) return withOwnProperty(next, p.name, isObject(property) ? { ...property, value } : { value });
         const best = Array.from({ length: p.size }, (_, i) => values[`${p.name}[${i}]`]);
@@ -104,7 +113,7 @@ export function FitScreen({ name }: { name: string }) {
         {setup && <DeviceMenu setup={setup} onChange={(driver) => draft.edit((s) => ({ ...s, driver }))} />}
         <Button
           kind="primary"
-          disabled={!setup || errors || refusal !== null || noDevice !== null || description.isPending || submit.isPending}
+          disabled={!setup || errors || refusal !== null || noDevice !== null || pending || submit.isPending}
           title={errors ? 'The recipe has an error (see Before it runs)' : refusal !== null ? upperFirst(refusal) : noDevice ? `${noDevice}: choose where it runs` : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
           onClick={() => void run().catch(() => undefined)}
         >
@@ -119,10 +128,10 @@ export function FitScreen({ name }: { name: string }) {
         <SheetLayout
           className="fx-body"
           width={420}
-          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData && settled === draft.options} />}
+          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={described} />}
           picture={
             <FitPicture project={project} name={name} path={path} awaited={awaited} onAwait={setAwaited} onStarts={startFrom} edited={draft.dirty} setup={settled}>
-              <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal ?? noDevice} pending={description.isPending} failed={description.error?.message ?? null} />
+              <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal ?? noDevice} pending={pending} failed={description.error?.message ?? null} />
             </FitPicture>
           }
         />

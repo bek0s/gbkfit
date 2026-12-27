@@ -206,6 +206,13 @@ export function FitParams({
       else set(param.name, undefined);
     }
   };
+  // (a flux scale solved from the data, or given its own values: the
+  // properties it had here either way, for its way back)
+  const kept = useRef({ solved: new Map<string, unknown>(), own: new Map<string, unknown>() });
+  const setSolved = (param: SetupParam, solved: boolean) => {
+    kept.current[solved ? 'own' : 'solved'].set(param.name, properties[param.name]);
+    set(param.name, kept.current[solved ? 'solved' : 'own'].get(param.name) ?? (solved ? { solve: param.solve } : (param.default ?? 0)));
+  };
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     // (a value typed in a row, set or left: the keys to the list again)
@@ -293,7 +300,7 @@ export function FitParams({
               <ProblemField key={p.name} path={pathOf(p)} label={p.title ?? p.name}>
                 <div id={`fp-${p.name}`} data-name={p.name}>
                   <FitRow
-                    param={asParam(p)}
+                    param={{ ...asParam(p), solve: p.solve }}
                     setting={settings.get(p.name)!}
                     property={properties[p.name]}
                     path={pathOf(p)}
@@ -302,7 +309,8 @@ export function FitParams({
                     takes={takes}
                     defs={defs}
                     from={p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)}
-                    onTakeOut={p.name in own ? () => set(p.name, undefined) : null}
+                    // (not the solve that it would have again)
+                    onTakeOut={p.name in own && JSON.stringify(own[p.name]) !== JSON.stringify({ solve: p.solve }) ? () => set(p.name, undefined) : null}
                     open={opened === p.name}
                     onOpen={() => {
                       setSelected(p.name);
@@ -316,6 +324,7 @@ export function FitParams({
                     ties={opened === p.name ? groupsOf(tieChoices(p, params, properties), setup, galaxies, defs) : []}
                     onTie={(expression) => setTie(p, expression)}
                     tying={tying === p.name}
+                    onSolved={(solved) => setSolved(p, solved)}
                     onTied={(expression) => {
                       if (expression !== null) setTie(p, expression);
                       setTying(null);
@@ -379,16 +388,16 @@ function pathOf(param: SetupParam): Path {
   return ['params', 'properties', param.name];
 }
 
-// How many parameters of the fit are free, fixed and tied, of their
-// settings (those set otherwise, e.g. by elements apart, in none); of the
-// free ones their values too, all of which are fitted, if some have
-// several (e.g. one per ring)
+// How many parameters of the fit are free, fixed, tied and solved, of
+// their settings (those set otherwise, e.g. by elements apart, in none);
+// of the free ones their values too, all of which are fitted, if some
+// have several (e.g. one per ring)
 export function countsText(params: SetupParam[], settings: Setting[] = params.map(settingOfParam)): string {
   const count = (kind: Setting['kind']) => settings.filter((setting) => setting.kind === kind).length;
-  const [free, fixed, tied] = [count('free'), count('fixed'), count('tied')];
+  const [free, fixed, tied, solved] = [count('free'), count('fixed'), count('tied'), count('solved')];
   const values = settings.reduce((sum, setting, i) => sum + (setting.kind === 'free' ? params[i].size - setting.held : 0), 0);
   const freed = values === free ? `${values} free` : `${values} free values (${free} parameter${free === 1 ? '' : 's'})`;
-  return [freed, `${fixed} fixed`, tied && `${tied} tied`].filter(Boolean).join(' · ');
+  return [freed, `${fixed} fixed`, tied && `${tied} tied`, solved && `${solved} solved from the data`].filter(Boolean).join(' · ');
 }
 
 // The setting of a parameter of the fit, by its properties

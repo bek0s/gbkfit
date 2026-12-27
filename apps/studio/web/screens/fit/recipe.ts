@@ -118,6 +118,25 @@ export function withOwnProperty(setup: Options, key: string, property: unknown):
   return withLayers(setup, layers);
 }
 
+// The setup with the flux scales of its observations that nothing gives a
+// value solved from the data, each by its solve (see the server's
+// SetupParamInfo), written in the fit's own layer; and without the solves
+// of the scales it no longer has. Given its parameters, as it is (none:
+// the library could not tell them).
+export function withSolves(setup: Options, params: { name: string; properties: Options; solve: Options | null }[]): Options {
+  if (params.length === 0) return setup;
+  const own = ownProperties(setup);
+  const unset = params.filter((p) => needsSolve(p) && !(p.name in own));
+  const gone = leftoverKeys(setup, params).filter((key) => key.endsWith('_flux_scale') && isObject(own[key]) && 'solve' in own[key]);
+  const solved = unset.reduce((next, p) => withOwnProperty(next, p.name, { solve: p.solve }), setup);
+  return gone.reduce((next, key) => withOwnProperty(next, key, undefined), solved);
+}
+
+// Whether a parameter is a flux scale that nothing gives a value yet
+export function needsSolve(param: { properties: Options; solve: Options | null }): boolean {
+  return param.solve !== null && Object.keys(param.properties).length === 0;
+}
+
 // The setup with the items of a section, and the layers of the values of
 // its galaxies and lenses laid out anew from them (those of the items
 // before go, those of the items now come first; the others stay). A piece

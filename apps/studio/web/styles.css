@@ -964,7 +964,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-num.gm-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
 .gm-box > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-box > em { flex: none; font-style: normal; color: var(--faint); }
-.sh-num.gm-box:is([data-kind="tied"], [data-kind="other"]) { border-style: dashed; background: none; color: var(--fg2); }
+.sh-num.gm-box:is([data-kind="tied"], [data-kind="solved"], [data-kind="other"]) { border-style: dashed; background: none; color: var(--fg2); }
 /* (an unfolded component: its sections, each under a quiet caption, of
    items that fold and rows; an item, its line and its rows under its
    title, what adds to it at their foot) */

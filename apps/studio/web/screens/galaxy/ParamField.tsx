@@ -63,7 +63,7 @@ export function ParamField(props: ParamFieldProps) {
       </div>
     );
   }
-  if (setting.kind === 'other') {
+  if (!('values' in setting)) {
     return (
       <div className="gx-param" data-kind="other">
         {head}

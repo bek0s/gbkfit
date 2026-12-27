@@ -13,11 +13,13 @@ from typing import Any
 import ruamel.yaml
 
 import gbkfit.migration
+import gbkfit.objective
 import gbkfit.outputs
 import gbkfit.setup
 from gbkfit.config import ConfigError, config_text
 from gbkfit.objective import Likelihoods
-from gbkfit.observation import ObservationGroup
+from gbkfit.observation import FluxScale, ObservationGroup
+from gbkfit.params import SolveGauss, solve_parser
 
 from .changes import Change, recipe_changes
 from .galaxies import param_info
@@ -30,6 +32,11 @@ __all__ = [
     'SetupDescription',
     'Setups'
 ]
+
+
+# The solve that takes a flux scale from the data: the prior that the
+# library describes for them (see ObservationSky)
+FLUX_SCALE_SOLVE = SolveGauss(mean=1, std=0.5, min=0)
 
 
 @dataclasses.dataclass
@@ -58,9 +65,11 @@ class SetupDescription:
     that makes them, as a path (e.g. ['galaxies', 0, 'components', 1]
     for a component of its first galaxy, ['lenses', 0] for its first
     lens; [] when it is not known); their properties as its layers merge
-    them, if any; and the file of the layer that gives them, relative to
-    the project, if any: e.g. the params piece of a galaxy, or the setup
-    itself), in the order of the library; its problems (their
+    them, if any; the file of the layer that gives them, relative to the
+    project, if any: e.g. the params piece of a galaxy, or the setup
+    itself; and the solve that takes it from the data, as a property
+    has it, of a flux scale that its fit can solve; else None), in the
+    order of the library; its problems (their
     severities, paths in the setup and messages); and the sampling of
     each of its observations as a fit makes it (the data win: e.g. the
     grid of its data; see Sampling), in their order, if the library
@@ -115,6 +124,8 @@ class Setups:
             description.sources and description.sources.parameters) or {}
         owners = _owners(group) if group is not None else []
         options = _options(group) if group is not None else {}
+        solvable = _solvable_scales(group, description.likelihoods) \
+            if group is not None else set()
         parameters = []
         for name, desc in pdescs.items():
             # The keys of its properties: its name, or with elements
@@ -126,7 +137,9 @@ class Setups:
                 item=_owner(name, owners),
                 properties={key: properties[key] for key in keys},
                 source=next(
-                    (sources[key] for key in keys if key in sources), None)))
+                    (sources[key] for key in keys if key in sources), None),
+                solve=solve_parser.dump(FLUX_SCALE_SOLVE)
+                if name in solvable else None))
         observations = [] if group is None else [
             Sampling(field_of(o), channels_of(o))
             for o in group.observations()]
@@ -165,6 +178,23 @@ class Setups:
             config = ruamel.yaml.YAML(typ='safe').load(f)
         gbkfit.migration.migrate(config)
         return config
+
+
+def _solvable_scales(
+        group: ObservationGroup, likelihoods: Likelihoods | None
+) -> set[str]:
+    """
+    Return the flux scales of the observations of a setup that its fit
+    can take from the data, by the names of their parameters
+    (see gbkfit.objective.solvable); all of them while it has no data.
+    """
+    scales = {
+        scale[0] for observation in group.observations()
+        if (scale := observation.flux_scale()) is not None}
+    if likelihoods is None or not likelihoods.compared():
+        return scales
+    forms = gbkfit.objective.solvable(group, likelihoods)
+    return {name for name in scales if isinstance(forms[name], FluxScale)}
 
 
 def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:

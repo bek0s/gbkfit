@@ -7777,6 +7777,18 @@
               }
             ],
             "title": "Source"
+          },
+          "solve": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solve"
           }
         },
         "type": "object",
@@ -7792,10 +7804,11 @@
           "owner",
           "item",
           "properties",
-          "source"
+          "source",
+          "solve"
         ],
         "title": "SetupParamInfo",
-        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, and the file of the layer that gives them (source; relative to\nthe project)."
+        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, the file of the layer that gives them (source; relative to\nthe project), and the solve that takes it from the data (e.g. {type:\ngauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a\nflux scale that the fit can solve; else null."
       },
       "SetupRequest": {
         "properties": {

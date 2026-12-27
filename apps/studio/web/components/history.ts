@@ -22,6 +22,9 @@ export interface Edits<T> {
   // Change it: to a value, to a change of the value shown (as saved, if not
   // edited), or to null, as saved (a revert)
   set: (next: T | null | ((current: T | null) => T | null)) => void;
+  // Complete the value shown (e.g. with what follows from the last edit,
+  // found a moment after it): not a step of its own
+  complete: (change: (shown: T) => T) => void;
   // As a save has made the value saved the block as saved: shown as
   // saved, unless edited since; the history stays
   settle: (saved: T) => void;
@@ -49,6 +52,13 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
       return { past: shown === undefined ? past : [...past, shown].slice(-STEPS), present: value, future: [] };
     });
   }, []);
+  const complete = useCallback((change: (shown: T) => T) => {
+    setHistory((history) => {
+      const shown = history.present ?? savedRef.current;
+      const value = shown === undefined ? undefined : change(shown);
+      return value === undefined || value === shown ? history : { ...history, present: value };
+    });
+  }, []);
   const settle = useCallback((saved: T) => {
     last.current = 0;
     setHistory(({ past, present, future }) => ({ past, present: present === saved ? null : present, future }));
@@ -69,5 +79,5 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
       return { past: [...past, shown], present: future[0], future: future.slice(1) };
     });
   }, []);
-  return { value: history.present, set, settle, undo, redo, canUndo: history.past.length > 0, canRedo: history.future.length > 0 };
+  return { value: history.present, set, complete, settle, undo, redo, canUndo: history.past.length > 0, canRedo: history.future.length > 0 };
 }

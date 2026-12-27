@@ -11,7 +11,8 @@
 //
 // One of several values (e.g. one per ring) has the same row, whose boxes
 // set all of them at once; opened, a table sets each (see ValuesTable), in
-// place of the slider. A tie shows its expression.
+// place of the slider. A tie shows its expression; one solved from the
+// data (a flux scale) says so, and opened, its prior.
 import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
 import { placeIn, TieBox, TitleOf, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
@@ -27,7 +28,8 @@ import type { FreeOptions } from './fitter';
 const CHARS = { value: 8, limit: 7, option: 8 };
 
 export interface FitRowProps {
-  param: Param;
+  // (solve: how the data give it, if they can: of a flux scale)
+  param: Param & { solve: Options | null };
   setting: Setting;
   property: unknown;
   // The path of its property in the setup, of its problems
@@ -57,6 +59,8 @@ export interface FitRowProps {
   // Whether its tie is being typed, and as it has been (null: left)
   tying: boolean;
   onTied: (expression: string | null) => void;
+  // A flux scale solved from the data, or given its own values
+  onSolved: (solved: boolean) => void;
 }
 
 export function FitRow(props: FitRowProps) {
@@ -83,8 +87,8 @@ export function FitRow(props: FitRowProps) {
       </div>
       {tying ? (
         <TieBox expression={setting.kind === 'tied' ? setting.expression : ''} onDone={onTied} />
-      ) : setting.kind === 'tied' || setting.kind === 'other' ? (
-        <span className="sh-num ob-ro fx-ro fp-tie" title={setting.kind === 'tied' ? 'Tied: its value follows the expression' : 'Set in the file'}>
+      ) : !('values' in setting) ? (
+        <span className="sh-num ob-ro fx-ro fp-tie" title={{ tied: 'Tied: its value follows the expression', solved: SOLVED_NOTE, other: 'Set in the file' }[setting.kind]}>
           {settingText(setting)}
         </span>
       ) : (
@@ -110,9 +114,11 @@ export function FitRow(props: FitRowProps) {
           <span className="fp-name" title="Its name in the files">
             {param.name}
           </span>
-          {!several && (setting.kind === 'fixed' || setting.kind === 'free') && setting.values.length > 0 && <LimitTrack {...props} value={setting.values[0]} free={free} />}
-          {several && (setting.kind === 'fixed' || setting.kind === 'free') && <EachValue {...props} />}
-          {(setting.kind === 'fixed' || setting.kind === 'free') && <FreeLines {...props} free={free} />}
+          {!several && 'values' in setting && setting.values.length > 0 && <LimitTrack {...props} value={setting.values[0]} free={free} />}
+          {several && 'values' in setting && <EachValue {...props} />}
+          {'values' in setting && <FreeLines {...props} free={free} />}
+          {setting.kind === 'solved' && <SolvePrior solve={setting.solve} defs={props.defs} />}
+          {param.solve && setting.kind !== 'tied' && <Solved {...props} />}
           {setting.kind !== 'other' && <TiedTo {...props} />}
           <From {...props} />
         </div>
@@ -220,7 +226,9 @@ function unsetText(param: Param, property: unknown, bad: boolean): string {
 
 // What a setting gives a parameter, as text
 export function settingText(setting: Setting): string {
-  return setting.kind === 'tied' ? `= ${setting.expression}` : setting.kind === 'other' ? 'set in the file' : endsText(setting.values);
+  if (setting.kind === 'tied') return `= ${setting.expression}`;
+  if (setting.kind === 'solved') return 'solved from the data';
+  return 'values' in setting ? endsText(setting.values) : 'set in the file';
 }
 
 function numberOf(value: unknown): number | null {
@@ -390,6 +398,44 @@ function OwnNumber({ path, title, about, given, label, value, disabled, onChange
   );
 }
 
+// What solved values are, to a fit
+const SOLVED_NOTE = 'Solved: each value comes from the data, by exact formulas at every step of the fit; not a free parameter';
+
+// The prior of solved values, as the file has it
+function SolvePrior({ solve, defs }: { solve: Options; defs: Defs | undefined }) {
+  const { type, ...options } = solve;
+  return (
+    <>
+      <span className="fp-label">Prior</span>
+      <span className="fp-wide fp-from">{priorText(titleOf(defs, 'solve', String(type)), options)}</span>
+    </>
+  );
+}
+
+// Whether a flux scale is solved from the data, or has values of its own
+function Solved({ param, setting, onSolved }: FitRowProps) {
+  const solved = setting.kind === 'solved';
+  const [data, own] = ['from the data', 'no: its own value'];
+  return (
+    <>
+      <span className="fp-label" title={SOLVED_NOTE}>
+        Solved
+      </span>
+      <div className="fp-wide">
+        <ChoiceBox
+          label={`Whether ${param.title ?? param.name} is solved`}
+          text={solved ? data : own}
+          faint={!solved}
+          entries={[
+            { label: data, current: solved, onClick: () => solved || onSolved(true) },
+            { label: own, current: !solved, onClick: () => solved && onSolved(false) },
+          ]}
+        />
+      </div>
+    </>
+  );
+}
+
 // What it is tied to: another parameter, chosen by the titles of the
 // list, or an expression (typed in its box)
 function TiedTo({ param, setting, ties, onTie }: FitRowProps) {
@@ -435,13 +481,18 @@ function From({ param, from, onTakeOut }: FitRowProps) {
   );
 }
 
+// A prior as text: its title and its options (e.g. 'Gaussian, mean 1')
+function priorText(title: string, options: Options): string {
+  return [title, ...Object.entries(options).map(([key, v]) => `${key} ${v}`)].join(', ');
+}
+
 // The mark of a prior, after its title: a small curve, which says it
 function PriorMark({ property, path, defs }: FitRowProps) {
   const bad = useProblemsAt([...path, 'prior']) === 'error';
   const prior = freeOption(property, 'prior');
   if (prior === undefined) return null;
   const { type, ...options }: Options = isObject(prior) ? prior : {};
-  const text = type === undefined ? 'Several priors' : `Prior: ${[titleOf(defs, 'prior', String(type)), ...Object.entries(options).map(([key, v]) => `${key} ${v}`)].join(', ')}`;
+  const text = type === undefined ? 'Several priors' : `Prior: ${priorText(titleOf(defs, 'prior', String(type)), options)}`;
   return (
     <svg className="fp-prior" data-bad={bad || undefined} viewBox="0 0 13 10" role="img" aria-label={text}>
       <title>{text}</title>

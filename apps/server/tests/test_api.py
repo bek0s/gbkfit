@@ -462,6 +462,40 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert any('nothing' in p['message'] for p in problems)
 
 
+def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
+        client, root, setup):
+    # Of an observation with a flux scale, with or without data (not of
+    # one without data where another has some); the setup is then
+    # fitted with that solve, which the library reads
+    write_data(root)
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    observation = client.get(
+        '/api/v1/pieces/study/observations/image.yaml').json()
+
+    def described(properties, *datasets):
+        content['observations'] = [
+            observation | dict(name=name, flux_scale='one')
+            for name in ('a', 'b')[:len(datasets)]]
+        content['datasets'] = list(datasets)
+        content['fitter'] = dict(type='scipy.least_squares')
+        content['params'] = ['disk', dict(properties=properties)]
+        info = client.post('/api/v1/setups/describe', json=dict(
+            path=setup, setup=content)).json()
+        return info, {p['name']: p['solve'] for p in info['parameters']}
+
+    solve = dict(type='gauss', mean=1, std=0.5, min=0)
+    info, solves = described({}, 'map')
+    assert any('no value' in p['message'] for p in info['problems'])
+    assert solves['a_flux_scale'] == solve
+    assert solves['incl'] is None
+    assert described({}, None)[1]['a_flux_scale'] == solve
+    info, _ = described(dict(a_flux_scale=dict(solve=solve)), 'map')
+    assert info['problems'] == [] and info['fit_refusal'] is None
+    _, solves = described({}, 'map', None)
+    assert solves['a_flux_scale'] == solve
+    assert solves['b_flux_scale'] is None
+
+
 def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
     # A fit without data was a warning alone, and Run started a job
     # that failed: no fitter, then no data, then it can be fitted

@@ -34,6 +34,7 @@ test('a property is a setting of the values of its parameter', () => {
   expect(settingOf({ a: 'b * 2' }, p)).toEqual({ kind: 'tied', expression: 'b * 2' });
   expect(settingOf({ 'a[0]': 2 }, p)).toEqual({ kind: 'other' });
   expect(settingOf({ a: { solve: 'b' } }, p)).toEqual({ kind: 'other' });
+  expect(settingOf({ a: { solve: { type: 'gauss', mean: 1 } } }, p)).toEqual({ kind: 'solved', solve: { type: 'gauss', mean: 1 } });
 });
 
 test('the parameters that no property sets have their defaults', () => {
@@ -201,6 +202,7 @@ test('a parameter is tied to those of its unit and size, never in a circle', () 
   expect(names(tieChoices(a, params, { b: 'np.sin(a)' }))).toEqual(['c']);
   expect(names(tieChoices(a, params, { rings: [1, 'a', 2], b: 'rings[0]' }))).toEqual(['c']);
   expect(names(tieChoices(c, params, { b: 'a' }))).toEqual(['a', 'b']);
+  expect(names(tieChoices(c, params, { b: { solve: { type: 'gauss' } } }))).toEqual(['a']);
 });
 
 test('a tie has the values of the other', () => {

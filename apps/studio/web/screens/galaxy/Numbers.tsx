@@ -39,8 +39,7 @@ function valuesText(values: number[]): string {
 // screen does not edit
 export function valueText(setting: Setting): string {
   if (setting.kind === 'tied') return `= ${setting.expression}`;
-  if (setting.kind === 'other') return 'set in its params';
-  return valuesText(setting.values);
+  return 'values' in setting ? valuesText(setting.values) : 'set in its params';
 }
 
 // What sets the property of a parameter (undefined: none, its default);
@@ -109,7 +108,7 @@ export function ParamLine({
     <Popover opened={open} onChange={(next) => next !== open && onOpen()} position="bottom-end" offset={4} width={320} shadow="md" withinPortal trapFocus={false} classNames={{ dropdown: 'gm-pop' }}>
       <Popover.Target>
         <Row
-          title={<TitleOf title={heading} unit={setting.kind === 'other' ? null : param.unit} />}
+          title={<TitleOf title={heading} unit={'values' in setting || setting.kind === 'tied' ? param.unit : null} />}
           titleProps={{ title: param.desc ?? undefined }}
           sub={note ?? several}
           open={open}
@@ -147,6 +146,6 @@ export function ParamLine({
 // (a unit of a sign, e.g. °, right after the value)
 export function paramText(ctx: NumbersContext, param: Param): string {
   const setting = settingOf(ctx.draft.state?.properties ?? {}, param);
-  const unit = setting.kind === 'tied' || setting.kind === 'other' ? '' : unitText(param.unit);
+  const unit = 'values' in setting ? unitText(param.unit) : '';
   return `${shortName(param, ctx.options, ctx.params)} ${valueText(setting)}${unit.length > 1 ? ' ' : ''}${unit}`;
 }

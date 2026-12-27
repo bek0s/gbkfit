@@ -31,12 +31,14 @@ export function keyName(key: string): string {
 
 // How a property sets a parameter, as the screen edits it: fixed or free
 // values (one per element, or one for all; held: how many of them are
-// fixed among free ones), tied to an expression, or otherwise (e.g.
-// solved, or left to a transform; kept as it is)
+// fixed among free ones), tied to an expression, solved from the data (by
+// the options of its solve), or otherwise (e.g. left to a transform; kept
+// as it is)
 export type Setting =
   | { kind: 'fixed'; values: number[] }
   | { kind: 'free'; values: number[]; held: number }
   | { kind: 'tied'; expression: string }
+  | { kind: 'solved'; solve: Options }
   | { kind: 'other' };
 
 // The setting of a parameter by its properties (that of its name; keys
@@ -55,6 +57,7 @@ export function settingOf(properties: Properties, param: Pick<Param, 'name' | 'd
     const held = property.filter((v) => typeof v === 'number').length;
     return held === property.length ? { kind: 'fixed', values } : { kind: 'free', values, held };
   }
+  if (isObject(property) && isObject(property.solve)) return { kind: 'solved', solve: property.solve };
   if (isObject(property) && !('solve' in property)) {
     const values = Array.isArray(property['*value']) ? (property['*value'] as unknown[]) : [property.value].filter((v) => v !== undefined && v !== null);
     if (values.every((v) => typeof v === 'number')) return { kind: 'free', values: values as number[], held: 0 };
@@ -193,15 +196,15 @@ export function withNames(expression: string, replaced: (name: string) => string
 // The parameters that a parameter can be tied to by their name alone:
 // those of its unit, and of its size or of one value; not itself, nor
 // those tied to it, directly or through others (a tie to one of them
-// would go round in a circle)
-export function tieChoices<P extends Pick<Param, 'name' | 'size' | 'unit'>>(param: P, params: P[], properties: Properties): P[] {
+// would go round in a circle), nor those solved, known only after them
+export function tieChoices<P extends Pick<Param, 'name' | 'size' | 'unit' | 'default'>>(param: P, params: P[], properties: Properties): P[] {
   const ties = Object.entries(properties).flatMap(([key, property]) => [property].flat().flatMap((item) => (typeof item === 'string' ? [{ name: keyName(key), reads: item.match(NAME) ?? [] }] : [])));
   const followers = new Set([param.name]);
   for (let before = 0; before < followers.size; ) {
     before = followers.size;
     for (const tie of ties) if (tie.reads.some((name) => followers.has(name))) followers.add(tie.name);
   }
-  return params.filter((p) => !followers.has(p.name) && p.unit === param.unit && (p.size === 1 || p.size === param.size));
+  return params.filter((p) => !followers.has(p.name) && p.unit === param.unit && (p.size === 1 || p.size === param.size) && settingOf(properties, p).kind !== 'solved');
 }
 
 // The values of a parameter tied to another, or to an element of it (e.g.
@@ -213,7 +216,7 @@ export function tiedValues(expression: string, properties: Properties, params: P
   if (!match || !other) return [];
   const setting = settingOf(properties, other);
   // (without the other: ties that go round in a circle end)
-  const values = setting.kind === 'tied' ? tiedValues(setting.expression, properties, params.filter((p) => p !== other)) : setting.kind === 'other' ? [] : setting.values;
+  const values = setting.kind === 'tied' ? tiedValues(setting.expression, properties, params.filter((p) => p !== other)) : 'values' in setting ? setting.values : [];
   const value = match[2] === undefined ? undefined : valueAt(values, Number(match[2]));
   return match[2] === undefined ? values : value === undefined ? [] : [value];
 }

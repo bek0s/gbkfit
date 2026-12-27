@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentProperties, itemsOf, leftoverKeys, pieceProperty, withItemName, withItems, withObservation, withoutItem, withOwnProperty } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, pieceProperty, withItemName, withItems, withObservation, withoutItem, withOwnProperty, withSolves } from './recipe';
 
 const galaxy = (piece: string, name: string | null = null) => ({ name, piece, options: null });
 
@@ -51,4 +51,23 @@ test('a tie is written in a galaxy by its own names, not one to another', () => 
   expect(pieceProperty('small_incl', 'big', params)).toBeNull();
   expect(pieceProperty(5, 'big', params)).toBe(5);
   expect(pieceProperty('incl + 1', '', [{ name: 'incl', item: '' }])).toBe('incl + 1');
+});
+
+test('a flux scale without a value is solved from the data, in the recipe', () => {
+  const solve = { type: 'gauss', mean: 1, std: 0.5, min: 0 };
+  const scale = (name: string, properties = {}) => ({ name, properties, solve });
+  const incl = { name: 'incl', properties: {}, solve: null };
+  const fit = { galaxies: ['ngc'], observations: ['hi'], params: ['ngc'] };
+  const solved = withSolves(fit, [incl, scale('hi_flux_scale')]);
+  expect(solved.params).toEqual(['ngc', { properties: { hi_flux_scale: { solve } } }]);
+  // (as it is, once it has one: its own, or that of a layer)
+  expect(withSolves(solved, [incl, scale('hi_flux_scale', { hi_flux_scale: { solve } })])).toBe(solved);
+  expect(withSolves(fit, [scale('hi_flux_scale', { hi_flux_scale: 1 })])).toBe(fit);
+  // (one set since it was described stays)
+  const set = withOwnProperty(fit, 'hi_flux_scale', 2);
+  expect(withSolves(set, [scale('hi_flux_scale')])).toBe(set);
+  // (the solve of an observation taken out goes; a value stays, left over)
+  expect(withSolves(solved, [incl]).params).toEqual(['ngc', { properties: {} }]);
+  expect(withSolves(set, [incl])).toBe(set);
+  expect(withSolves(solved, [])).toBe(solved);
 });
