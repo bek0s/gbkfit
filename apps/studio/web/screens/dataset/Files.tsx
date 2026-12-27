@@ -486,6 +486,11 @@ function CompanionLines({
               {reading}
             </FilePair>
           )}
+          {unit && found?.unit === null && (
+            <span className="file-text" title={`Its header has no unit: read in that of the data, ${unit}`}>
+              no unit
+            </span>
+          )}
         </FileLine>
       )}
     </>

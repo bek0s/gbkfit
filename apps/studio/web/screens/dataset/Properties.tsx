@@ -6,7 +6,7 @@
 import { Fragment } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
-import { significant } from '../../components/format';
+import { grouped, significant } from '../../components/format';
 import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved, type SpectralKind } from './model';
 import { useAxisChoices } from './Spectral';
 
@@ -46,6 +46,7 @@ function PropertyList({
   waiting?: boolean;
 }) {
   const said = useAxisChoices('kind').find(({ value }) => value === spectralKind);
+  const conventions = useAxisChoices('convention');
   if (array === undefined) {
     return <p className="note">{waiting ? 'Reading…' : '—'}</p>;
   }
@@ -70,6 +71,14 @@ function PropertyList({
               {spectrum && rest && ` → velocities of ${rest}`}
               {step && step.length === 3 && ` · ${significant(Math.abs(step[2]), 3)} km/s`}
             </dd>
+            {array.velocities && (
+              <>
+                <dt>Velocities</dt>
+                <dd title="How the light of a channel is turned into a velocity: the convention of the data">
+                  {rangeText(array.velocities)}, {conventions.find(({ value }) => value === array.velocities?.convention)?.title.toLowerCase()}
+                </dd>
+              </>
+            )}
           </>
         )}
         <dt>Beam</dt>
@@ -87,6 +96,11 @@ function PropertyList({
       {flat.length > 0 && <p className="ds-fixed">Left out: {flat.map(([, name]) => name || 'no type').join(', ')} (length 1)</p>}
     </>
   );
+}
+
+// The velocities of the channels, from the lowest
+function rangeText({ first, last }: NonNullable<ArrayInfo['velocities']>): string {
+  return `${grouped(Math.min(first, last))} … ${grouped(Math.max(first, last))} km/s`;
 }
 
 function beamText(beam: ArrayInfo['beam']): string {

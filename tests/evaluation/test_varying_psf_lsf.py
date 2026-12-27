@@ -183,8 +183,8 @@ def test_a_psf_narrower_than_a_pixel_is_warned_of(driver, caplog, sigma):
     # too little: raise the oversampling, which then resolves it
     psf = dict(type='gauss', sigma=sigma)
     spectra(driver, psf=psf)
-    assert any('narrower than the pixels' in r.message for r in caplog.records)
+    assert any('too narrow for the pixels' in r.message for r in caplog.records)
     caplog.clear()
     spectra(driver, psf=psf, oversampling=(3, 3, 1))
     assert not any(
-        'narrower than the pixels' in r.message for r in caplog.records)
+        'too narrow for the pixels' in r.message for r in caplog.records)

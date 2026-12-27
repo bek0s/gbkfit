@@ -96,17 +96,19 @@ def check_psf_sampling(observation: ObservationSky, psf: PSF | None) -> None:
         step = tuple(s / (n * factor) for s, n in zip(pixels, oversampling))
         return _psf_spread(psfs, step, observation.rota())
 
-    if (now := spread(1)) >= _MIN_PSF_SPREAD:
+    if spread(1) >= _MIN_PSF_SPREAD:
         return
     factor = _least_factor(lambda f: spread(f) >= _MIN_PSF_SPREAD)
     needed = [
         n * factor if i in observation.sky_oversampling else n
         for i, n in enumerate(observation.oversampling())]
+    width = min(min(each.beam()[:2]) for each in psfs)
+    pixel = max(s / n for s, n in zip(pixels, oversampling))
     with config_path('oversampling'):
         warn(
-            f"the PSF is narrower than the pixels of the model: sampled at "
-            f"their centres, it spreads {now:.2g} pixel and smooths the "
-            f"model too little; raise it to {needed}")
+            f"PSF of {width:.3g} arcsec (FWHM) too narrow for the pixels of "
+            f"the model, of {pixel:.3g} · check the PSF, or raise the "
+            f"oversampling to {needed}")
 
 
 def _psf_spread(

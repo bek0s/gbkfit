@@ -1496,9 +1496,10 @@ export interface components {
          *     see its mask_kind), and the rest of its spectral axis
          *     (e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that
          *     given; none if none, or while the axis cannot be read), and what the
-         *     values of its spectral axis are, as GBKFIT reads them, and the
-         *     medium of its wavelengths (see gbkfit's spectral_quantity; none
-         *     without one).
+         *     values of its spectral axis are, as GBKFIT reads them, the medium of
+         *     its wavelengths (see gbkfit's spectral_quantity; none without one),
+         *     and the velocities of its channels (none while the axis cannot be
+         *     read).
          */
         ArrayInfo: {
             /** Index */
@@ -1537,6 +1538,7 @@ export interface components {
             spectral_quantity?: ("wavelength" | "frequency" | "velocity") | null;
             /** Spectral Medium */
             spectral_medium?: ("vacuum" | "air") | null;
+            velocities?: components["schemas"]["ChannelVelocities"] | null;
         };
         /**
          * ArrayProblem
@@ -1576,6 +1578,22 @@ export interface components {
             value?: number | null;
             /** Velocity */
             velocity?: number | null;
+        };
+        /**
+         * ChannelVelocities
+         * @description The velocities of the first and last channels of a spectral axis
+         *     (km/s), and their convention.
+         */
+        ChannelVelocities: {
+            /**
+             * Convention
+             * @enum {string}
+             */
+            convention: "radio" | "optical" | "relativistic" | "log";
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
         };
         /**
          * ChannelsInfo

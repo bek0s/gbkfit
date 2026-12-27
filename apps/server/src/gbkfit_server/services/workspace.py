@@ -539,8 +539,9 @@ class Workspace:
         while its spectral axis cannot be read: velocities of no
         convention, or wavelengths without a rest), beam, the noise its
         header states, whether its velocities are ambiguous, problems,
-        the rest of its spectral axis as text, if any, and what the
-        values of that axis are, see gbkfit.io.spectral_quantity).
+        the rest of its spectral axis as text, if any, the velocities of
+        its channels, and what the values of that axis are,
+        see gbkfit.io.spectral_quantity).
 
         Raises
         ------
@@ -589,6 +590,7 @@ class Workspace:
                      for p in hdu.problems],
                  holds=hdu.error_kind, marks=hdu.mask_kind,
                  rest=_rest_text(hdu.coords),
+                 velocities=_velocities(hdu),
                  spectral_quantity=hdu.spectral_quantity,
                  spectral_medium=None if hdu.spectral_medium is None
                  else hdu.spectral_medium.value)
@@ -999,6 +1001,25 @@ def rest_text(rest: astropy.units.Quantity) -> str:
     else:
         unit = 'GHz' if rest.to_value('GHz') >= 1 else 'MHz'
     return f"{rest.to_value(unit):.7g} {unit}"
+
+
+def _velocities(hdu: gbkfit.io.HDUDescription) -> dict[str, Any] | None:
+    """
+    Return the velocities of the first and last channels of an array
+    (km/s), as read, and their convention; None if it has no spectral
+    axis that can be read.
+    """
+    if hdu.coords is None or hdu.spectral_quantity is None:
+        return None
+    step, rpix, rval = (
+        float(each[-1])
+        for each in (hdu.coords.step, hdu.coords.rpix, hdu.coords.rval))
+    convention = gbkfit.grid.VelocityConvention.of(hdu.coords.spectral)
+    return dict(
+        convention=(convention.name() or
+                    gbkfit.grid.DopplerConvention.RELATIVISTIC).value,
+        first=rval - rpix * step,
+        last=rval + (hdu.shape[-1] - 1 - rpix) * step)
 
 
 def _rest_text(coords: gbkfit.grid.Coords | None) -> str | None:

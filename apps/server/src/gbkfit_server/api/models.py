@@ -901,6 +901,16 @@ class DatasetRequest(BaseModel):
     dataset: dict[str, Any]
 
 
+class ChannelVelocities(BaseModel):
+    """
+    The velocities of the first and last channels of a spectral axis
+    (km/s), and their convention.
+    """
+    convention: Literal['radio', 'optical', 'relativistic', 'log']
+    first: float
+    last: float
+
+
 class ArrayInfo(BaseModel):
     """
     An array of a file of data (e.g. an HDU of a FITS file), from its
@@ -924,9 +934,10 @@ class ArrayInfo(BaseModel):
     see its mask_kind), and the rest of its spectral axis
     (e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that
     given; none if none, or while the axis cannot be read), and what the
-    values of its spectral axis are, as GBKFIT reads them, and the
-    medium of its wavelengths (see gbkfit's spectral_quantity; none
-    without one).
+    values of its spectral axis are, as GBKFIT reads them, the medium of
+    its wavelengths (see gbkfit's spectral_quantity; none without one),
+    and the velocities of its channels (none while the axis cannot be
+    read).
     """
     index: int
     name: str
@@ -946,6 +957,7 @@ class ArrayInfo(BaseModel):
     spectral_quantity: Literal['wavelength', 'frequency', 'velocity'] \
         | None = None
     spectral_medium: Literal['vacuum', 'air'] | None = None
+    velocities: ChannelVelocities | None = None
 
 
 class SpectrumView(BaseModel):
