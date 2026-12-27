@@ -155,6 +155,11 @@ class ProjectRename(BaseModel):
     path: str
 
 
+class CopyRequest(BaseModel):
+    """A piece (or a setup) of a project to copy: its path."""
+    path: str
+
+
 class PieceRename(BaseModel):
     """The new name of a piece (a path in its folder, without .yaml)."""
     name: str

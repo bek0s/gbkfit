@@ -1,14 +1,14 @@
 // What can be done to a block of the project, wherever it is shown (the
 // head of its screen, its row in a table): rename it in place (Enter
 // keeps the name typed, as does a click away; Escape lets it go; the
-// blocks that name it follow), or delete it (those that name it are shown
-// first, as they will name nothing; of a fit, it asks whether its runs go
-// too). The head of the screen of a block
-// has its name, which a click renames, and its menu, of an icon at the
-// end of the actions of the screen.
+// blocks that name it follow), duplicate it, or delete it (those that name
+// it are shown first, as they will name nothing; of a fit, it asks whether
+// its runs go too). The head of the screen of a block has its name, which
+// a click renames, and its menu, of an icon at the end of the actions of
+// the screen.
 import { Tooltip } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useBlockPath, useDeleteBlock, useProject, useReferences, useRenameBlock, VALUED } from '../api/queries';
+import { useBlockPath, useCopyBlock, useDeleteBlock, useProject, useReferences, useRenameBlock, VALUED } from '../api/queries';
 import { useComparing } from '../components/comparison';
 import { MoreIcon } from '../components/icons';
 import { Button } from '../components/ui/basics';
@@ -17,24 +17,42 @@ import { useStudio } from '../studio';
 import { UPDATE_FIRST, useOlder } from './Notices';
 import { kindOf } from './sections';
 
-// The actions on a block: the entries of its menu, whether it is being
-// renamed (its place then shows a NameInput, or the title of BlockTitle),
-// and the dialog that deletes it, while it is open
+// The folders of the blocks that are duplicated
+const DUPLICATED = ['galaxies', 'lenses', 'observations', 'datasets', 'setups'];
+
+// The actions on a block: the entries of its menu, and what they do as the
+// title of its button, whether it is being renamed (its place then shows a
+// NameInput, or the title of BlockTitle), and the dialog that deletes it,
+// while it is open (or that says why it was not duplicated)
 export function useBlockActions(project: string, folder: string, name: string) {
+  const { go } = useStudio();
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const path = useBlockPath(project, folder, name);
+  const copy = useCopyBlock(project);
   const older = useOlder();
+  const what = kindOf(folder).toLowerCase();
+  const duplicated = DUPLICATED.includes(folder);
+  // (the copy opens)
+  const duplicate = () => copy.mutate(path, { onSuccess: (made) => go({ kind: 'block', ...made }) });
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
+    ...(duplicated ? [{ label: 'Duplicate', onClick: duplicate }] : []),
     { label: 'Delete…', onClick: () => setDeleting(true) },
   ].map((entry) => (older ? { ...entry, disabled: true, description: UPDATE_FIRST } : entry));
-  const dialog = deleting ? <DeleteDialog project={project} folder={folder} name={name} path={path} onClose={() => setDeleting(false)} /> : null;
-  return { path, entries, renaming, setRenaming, dialog };
+  const title = duplicated ? `Rename, duplicate or delete the ${what}` : `Rename or delete the ${what}`;
+  const dialog = deleting ? (
+    <DeleteDialog project={project} folder={folder} name={name} path={path} onClose={() => setDeleting(false)} />
+  ) : copy.error ? (
+    <Dialog title={`Duplicate the ${what}`} onClose={copy.reset}>
+      <p className="error">{copy.error.message}</p>
+    </Dialog>
+  ) : null;
+  return { path, entries, title, renaming, setRenaming, dialog };
 }
 
 export function useBlockHead(project: string, folder: string, name: string) {
-  const { path, entries, renaming, setRenaming, dialog } = useBlockActions(project, folder, name);
+  const { path, entries, title: does, renaming, setRenaming, dialog } = useBlockActions(project, folder, name);
   const what = kindOf(folder).toLowerCase();
   const title = <BlockTitle key={name} project={project} folder={folder} name={name} path={path} renaming={renaming} onRenaming={setRenaming} />;
   const menu = (
@@ -45,7 +63,7 @@ export function useBlockHead(project: string, folder: string, name: string) {
         returnFocus={false}
         entries={entries}
         target={
-          <Button title={`Rename or delete the ${what}`} aria-label={`The ${what}`} data-more>
+          <Button title={does} aria-label={`The ${what}`} data-more>
             <MoreIcon />
           </Button>
         }

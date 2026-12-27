@@ -139,6 +139,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Piece
+         * @description Copy a piece (or a setup) of a project under a new name (e.g.
+         *     disk_copy), with the values of the parameters of a galaxy or a lens,
+         *     and without the runs of a setup; return the copy.
+         */
+        post: operations["copy_piece_api_v1_copies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/references/{path}": {
         parameters: {
             query?: never;
@@ -1723,6 +1745,14 @@ export interface components {
             directions: string[];
             /** Dispersion Directions */
             dispersion_directions: string[];
+        };
+        /**
+         * CopyRequest
+         * @description A piece (or a setup) of a project to copy: its path.
+         */
+        CopyRequest: {
+            /** Path */
+            path: string;
         };
         /**
          * CubeRenderInfo
@@ -3627,6 +3657,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_piece_api_v1_copies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceReference"];
                 };
             };
             /** @description Validation Error */

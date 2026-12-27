@@ -37,7 +37,8 @@ from gbkfit_server.services.views import Cube, Reading
 from gbkfit_server.services.workspace import rest_text
 from .models import (
     ArrayInfo, CatalogueLine, CheckRequest, CheckResult, ComponentPartInfo,
-    ComponentType, CubeRenderInfo, DatasetGivesInfo, DatasetGivesRequest,
+    ComponentType, CopyRequest, CubeRenderInfo, DatasetGivesInfo,
+    DatasetGivesRequest,
     DatasetPictureInfo, DatasetPictureRequest, FittedRunInfo,
     DatasetRequest, FitterKindInfo, FitterRequest, FolderInfo,
     GalaxyExtraRequest,
@@ -188,6 +189,17 @@ def rename_piece(server: ServerDep, path: str, request: PieceRename) -> str:
     """
     _idle(server, path)
     return server.workspace.rename_piece(path, request.name)
+
+
+@router.post('/copies', status_code=status.HTTP_201_CREATED)
+def copy_piece(server: ServerDep, request: CopyRequest) -> PieceReference:
+    """
+    Copy a piece (or a setup) of a project under a new name (e.g.
+    disk_copy), with the values of the parameters of a galaxy or a lens,
+    and without the runs of a setup; return the copy.
+    """
+    folder, name = server.workspace.copy_piece(request.path)
+    return PieceReference(folder=folder, name=name)
 
 
 @router.put('/pieces/{path:path}', status_code=status.HTTP_204_NO_CONTENT)

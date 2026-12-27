@@ -555,6 +555,16 @@ export function useCreateBlock(project: string) {
   });
 }
 
+// Copy a block of a project (by its path) under a new name (see the
+// server's /copies); resolves to the copy, once the project has it
+export function useCopyBlock(project: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => data(api.POST('/api/v1/copies', { body: { path } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.project(project) }),
+  });
+}
+
 // Move a project to another folder of the workspace; resolves to it
 export function useRenameProject() {
   const client = useQueryClient();

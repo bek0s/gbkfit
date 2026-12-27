@@ -439,6 +439,45 @@
         }
       }
     },
+    "/api/v1/copies": {
+      "post": {
+        "summary": "Copy Piece",
+        "description": "Copy a piece (or a setup) of a project under a new name (e.g.\ndisk_copy), with the values of the parameters of a galaxy or a lens,\nand without the runs of a setup; return the copy.",
+        "operationId": "copy_piece_api_v1_copies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceReference"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/references/{path}": {
       "get": {
         "summary": "References",
@@ -4193,6 +4232,20 @@
         ],
         "title": "ComponentType",
         "description": "A type of component: its role and its shape, the two halves of its\ntype, with their titles (e.g. 'line', 'Lines'; 'thick_disk',\n'Thick disk'; see gbkfit's Component.role_name), its parts, in the\norder people read them (see Component.parts; its other options are\nits settings), and the traits it takes (see TraitTable), if it takes\ntraits: the types of its traits of each kind\n(e.g. 'vpt': ['uniform', 'arctan', ...]), and the directions of its\nvelocity and dispersion traits."
+      },
+      "CopyRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "CopyRequest",
+        "description": "A piece (or a setup) of a project to copy: its path."
       },
       "CubeRenderInfo": {
         "properties": {

@@ -11,6 +11,7 @@ import filecmp
 import itertools
 import json
 import os
+import re
 import shutil
 import uuid
 from collections.abc import (
@@ -193,10 +194,8 @@ class Workspace:
         except ValueError as e:
             raise NotFound(str(e)) from e
         pieces = {
-            folder: target.names(folder)
-            for folder in gbkfit.project.FOLDERS} | {
-            folder: [name for name, _ in _studio_pieces_of(path, folder)]
-            for folder in _STUDIO_PIECES}
+            folder: _piece_names(target, folder)
+            for folder in (*gbkfit.project.FOLDERS, *_STUDIO_PIECES)}
         files = {
             folder: {
                 name: file for name in names
@@ -458,6 +457,43 @@ class Workspace:
             moved = move_runs(target, runs, name)
             _replace_runs(target, dict(zip(runs, moved, strict=True)))
         return self.relative(renamed)
+
+    def copy_piece(self, relative: str) -> tuple[str, str]:
+        """
+        Copy a piece (or a setup) of a project by its path, its text as
+        it is, under the first free name after its own (e.g. disk_copy,
+        disk_copy_2), and return the folder and the name of the copy. A
+        galaxy or a lens goes with its piece of params (see _VALUED); a
+        setup without its runs; a dataset names the files of data of
+        the other, which stay while either does (see delete_data).
+
+        Raises
+        ------
+        NotFound
+            If the piece is not one of a project.
+        """
+        self.check_current(relative)
+        target, folder, name = self._piece_of(relative)
+        # The pieces to copy: of its name, in each of these folders
+        folders = [folder]
+        if folder in _VALUED and name in target.names('params'):
+            folders.append('params')
+        # (a copy of a copy is another of the first; a name is taken by
+        # the values, or the runs, that it would find too)
+        taken = {
+            *_piece_names(target, folder),
+            *(target.names('params') if folder in _VALUED else ()),
+            *(run.setup for run in target.runs() if folder == 'setups')}
+        first = re.sub(r'_copy(_\d+)?$', '', name)
+        copy = next(
+            other for other in _alternatives(f'{first}_copy')
+            if other not in taken)
+        for each in folders:
+            source = _piece_path(target, each, name)
+            shutil.copyfile(
+                source,
+                source.with_name(Path(copy).name + source.suffix))
+        return folder, copy
 
     def update_piece(self, relative: str, content: dict[str, Any]) -> None:
         """
@@ -1186,6 +1222,16 @@ def _studio_pieces_of(
     base = Path(project, folder)
     for path in sorted(base.rglob('*.yaml')):
         yield path.relative_to(base).with_suffix('').as_posix(), path
+
+
+def _piece_names(project: gbkfit.project.Project, folder: str) -> list[str]:
+    """
+    Return the names of the pieces (or the setups) of a project of a
+    folder, or of the pieces of its Studio.
+    """
+    if folder in _STUDIO_PIECES:
+        return [name for name, _ in _studio_pieces_of(project.path, folder)]
+    return project.names(folder)
 
 
 def _piece_path(

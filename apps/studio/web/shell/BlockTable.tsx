@@ -79,9 +79,9 @@ export function useReportRow(name: string, row: RowValues, report: (name: string
 const sameRow = (a: RowValues | undefined, b: RowValues) => a !== undefined && Object.keys(b).every((key) => a[key] === b[key]);
 
 // A row of a block: a click (or Enter) opens it; its menu, at its end, of
-// a right click, or of the menu key, renames or deletes it. Its name comes
-// first, after a sign of the worst of its problems (all of them on hover),
-// cut if long (all of it on hover); then its cells.
+// a right click, or of the menu key, renames, duplicates or deletes it. Its
+// name comes first, after a sign of the worst of its problems (all of them
+// on hover), cut if long (all of it on hover); then its cells.
 export function BlockRow({
   project,
   folder,
@@ -104,7 +104,7 @@ export function BlockRow({
   const rowRef = useRef<HTMLTableRowElement>(null);
   const { menu, onContextMenu } = useItemMenu({
     label: `The ${what} ${name}`,
-    title: `Rename or delete the ${what}`,
+    title: actions.title,
     entries: actions.entries,
     item: rowRef,
   });

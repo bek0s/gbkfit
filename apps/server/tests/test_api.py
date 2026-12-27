@@ -312,6 +312,59 @@ def test_a_galaxy_is_deleted_with_its_values(client):
     assert pieces['galaxies'] == [] and pieces['params'] == []
 
 
+def copied(client, path):
+    """Copy a piece of the project, and return the name of its copy."""
+    response = client.post('/api/v1/copies', json=dict(path=f'study/{path}'))
+    assert response.status_code == 201, response.json()
+    folder = path.partition('/')[0]
+    assert response.json()['folder'] == folder
+    return response.json()['name']
+
+
+def test_a_galaxy_is_copied_with_its_values(client, root):
+    study = pathlib.Path(root, 'study')
+    galaxy = study / 'galaxies/disk.yaml'
+    galaxy.write_text('# Of the lecture\n' + galaxy.read_text())
+    assert copied(client, 'galaxies/disk.yaml') == 'disk_copy'
+    for folder in ('galaxies', 'params'):
+        assert (study / folder / 'disk_copy.yaml').read_text() \
+            == (study / folder / 'disk.yaml').read_text()
+    # A copy of a copy is another of the first; a name whose values are
+    # there (of no galaxy) is not free
+    (study / 'params/disk_copy_2.yaml').write_text('properties: {}')
+    assert copied(client, 'galaxies/disk_copy.yaml') == 'disk_copy_3'
+    # In its folder, and in its format
+    (study / 'galaxies/thin').mkdir()
+    (study / 'galaxies/thin/old.json').write_text('{}')
+    assert copied(client, 'galaxies/thin/old.json') == 'thin/old_copy'
+    assert (study / 'galaxies/thin/old_copy.json').exists()
+    assert not (study / 'params/thin').exists()
+    assert client.post('/api/v1/copies', json=dict(
+        path='study/galaxies/none.yaml')).status_code == 404
+
+
+def test_a_setup_is_copied_without_runs(client, root):
+    write_run(root, 'disk/1')
+    # (the runs kept of a setup deleted before)
+    write_run(root, 'disk_copy/1')
+    assert copied(client, 'setups/disk.yaml') == 'disk_copy_2'
+    runs = client.get('/api/v1/projects/study').json()['runs']
+    assert [run['setup'] for run in runs] == ['disk', 'disk_copy']
+
+
+def test_a_dataset_and_its_copy_do_not_lose_the_files_of_the_other(
+        client, root):
+    write_data(root)
+    assert copied(client, 'datasets/map.yaml') == 'map_copy'
+    client.delete('/api/v1/pieces/study/datasets/map.yaml')
+    data = '/api/v1/data/study/data/map.fits'
+    response = client.delete(data)
+    assert response.status_code == 400
+    assert 'datasets/map_copy.yaml names it' in response.json()['detail']
+    client.delete('/api/v1/pieces/study/datasets/map_copy.yaml')
+    assert client.delete(data).status_code == 204
+
+
 def test_a_project_gives_the_links_of_its_pieces(client):
     # Each piece or setup that names a piece, and whether that is
     # missing: the setup names its galaxy, observation and params; once
@@ -1201,6 +1254,8 @@ def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
         client.put(piece, json=dict(components=[])),
         client.patch(piece, json=dict(name='new')),
         client.delete(piece),
+        client.post('/api/v1/copies', json=dict(
+            path='study/galaxies/disk.yaml')),
         client.put('/api/v1/files/study/README.md', content='notes'),
         client.post('/api/v1/uploads', params=dict(
             project='study', name='new.fits'), content=b'data'),
