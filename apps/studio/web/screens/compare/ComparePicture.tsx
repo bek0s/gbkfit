@@ -22,7 +22,7 @@ import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
-import { errorsText, evidenceText, warningsOf, type FitResult } from '../fit/result';
+import { errorsText, evidenceText, valueText, warningsOf, type FitResult } from '../fit/result';
 import { comparedTable, curvesTable } from '../fit/resultTables';
 import { apart, comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
 import { unitText } from '../../components/units';
@@ -388,7 +388,7 @@ function ValueCell({ row, index, known, reference }: { row: ComparedValue; index
     <>
       {value.limit && <small className="fx-cp-flag">at its {value.limit} </small>}
       <span className={differs ? 'fx-cp-differs' : undefined} title={differs ? `differs from ${reference!.result.title} by more than their errors` : undefined}>
-        {significant(value.value, 4)}
+        {valueText(value)}
         <small>{errorsText(value)}</small>
       </span>
     </>

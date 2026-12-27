@@ -26,7 +26,7 @@ import { FitBoard, observationType } from './Board';
 import { LightCard } from './Light';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
-import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, rawErrorOf, startOf, unitOf, unmovedOf, warningsOf, type FitResult, type Solution } from './result';
+import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, rawErrorOf, startOf, unitOf, unmovedOf, valueText, warningsOf, type FitResult, type Solution } from './result';
 import { curvesTable, valuesTable } from './resultTables';
 import { massValuesOf, useParamFacts, valuesOf, type ResultValue } from './resultValues';
 
@@ -333,7 +333,7 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
               <tr key={name} data-flagged={bound !== null || unmoved.has(name) || undefined}>
                 <td className="fx-name">{name}</td>
                 <td className="fx-num" title={sampled ? `${significant(best.free[name], 4)} at the best fit` : undefined}>
-                  {significant(value, 4)}
+                  {valueText(estimate)}
                   <span className="fx-faint" title={raw === null ? undefined : `± ${significant(raw, 2)} if every pixel were independent, and the errors of the data right`}>
                     {errorsText(estimate)} {unit}
                   </span>
@@ -344,7 +344,7 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
                   )}
                   {measured?.name === name && Math.abs(measured.shift) > (estimate.below ?? 1) / 10 && (
                     <small className="fx-measured" title="The model's velocity is relativistic; the data count theirs as radio or optical velocities, or from another rest">
-                      {significant(value + measured.shift, 4)} on the axis of {measured.by}
+                      {valueText({ ...estimate, value: value + measured.shift })} on the axis of {measured.by}
                     </small>
                   )}
                 </td>

@@ -135,20 +135,26 @@ export function startOf(result: FitResult, name: string): number | null {
   return isObject(property) && typeof property.value === 'number' ? property.value : null;
 }
 
-// The free parameters of a result that stayed at their starts, while
-// others moved (a fit that starts at its best values moves none): nearer
-// to them than 1/10 of their errors, and than 1/1000 of their ranges (or,
-// without one, of the start)
+// The free parameters of a result that stayed at their starts, to the
+// rounding of their values, while others moved: the model does not change
+// with them, by a step of the fitter (one that starts near its best value
+// moves a little)
 export function unmovedOf(result: FitResult): Set<string> {
   const names = Object.keys(result.solutions[0].free);
   const unmoved = names.filter((name) => {
     const start = startOf(result, name);
-    if (start === null) return false;
-    const range = rangeOf(result, name);
-    const { value, below } = estimateOf(result, name);
-    return Math.abs(value - start) <= Math.min((range ? range[1] - range[0] : Math.abs(start)) / 1000, (below ?? Infinity) / 10);
+    return start !== null && Math.abs(result.solutions[0].free[name] - start) <= 1e-9 * Math.abs(start);
   });
   return new Set(unmoved.length < names.length ? unmoved : []);
+}
+
+// The value of an estimate as text: to the digits of its error, of which
+// two are shown (see errorsText), and at least four of its own
+export function valueText({ value, below, above }: Estimate): string {
+  const error = Math.min(below ?? Infinity, above ?? Infinity);
+  const magnitude = (x: number) => Math.floor(Math.log10(Math.abs(x)));
+  const digits = value !== 0 && error > 0 && Number.isFinite(error) ? magnitude(value) - magnitude(error) + 2 : 4;
+  return significant(value, Math.min(Math.max(digits, 4), 12));
 }
 
 // The errors of an estimate as text: ± one error, or, of the samples of a
