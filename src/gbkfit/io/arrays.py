@@ -27,7 +27,7 @@ import numpy as np
 import gbkfit.units
 from gbkfit.config import (
     Choices, DataFile, InputError, config_path, raise_all, shape_text,
-    split_data_file)
+    split_data_file, warn)
 from gbkfit.grid import Coords
 from .beams import Beam, oriented_beam
 from .coords import coords_from_header
@@ -39,7 +39,8 @@ from .orientation import (
     Orientation, oriented_header, squeezed_shape, model_header,
     model_shape)
 from .spectral import (
-    SpectralReading, given_medium, stated_header, warn_of_missing_unit)
+    SpectralReading, faster_than_light, given_medium, stated_header,
+    warn_of_missing_unit)
 from .statements import coordinate_errors, unit_errors
 
 
@@ -1127,6 +1128,11 @@ def _open(
         spectral_axis=spectral_axis)
     warn_of_missing_unit(
         filename, header, shape, spectral.kind, spectral.unit)
+    fast = faster_than_light(filename, header, model, spectral.kind)
+    if fast is not None:
+        if fast.severity == 'error':
+            raise InputError(f"{filename}: {fast.message}", fast.path)
+        warn(f"{filename}: {fast.message}")
     return OpenedArray(file, model, orientation, stamp), header
 
 

@@ -22,15 +22,17 @@ import astropy.wcs
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import InputError, warn
+from gbkfit.config import ConfigProblem, InputError, warn
 from gbkfit.constants import C_KMS
 from gbkfit.grid import (
     Coords, DopplerConvention, Medium, Rest, RestFrame, SpectralCoords,
-    SpectralKind, air_refractive_index, make_convention, make_medium,
-    make_rest, rest_frequency, spectral_unit, vacuum_wavelength)
+    SpectralKind, air_refractive_index, light_speed_problem,
+    make_convention, make_medium, make_rest, rest_frequency, spectral_unit,
+    vacuum_wavelength)
 from .headers import (
     CELESTIAL_PREFIXES, REST_KEYWORDS, TYPES_OF_A_REST, has_wcs,
-    header_ctype, header_naxis, ignoring_wcs_fixes, kept_axis, plane_names)
+    header_ctype, header_naxis, header_shape, ignoring_wcs_fixes, kept_axis,
+    parse_wcs, plane_names)
 
 
 __all__ = [
@@ -366,6 +368,78 @@ def missing_unit(
     quantity = _QUANTITIES_OF_TYPES.get(
         header_ctype(header, axis + 1).upper()[:4])
     return axis + 1, _SI_UNITS[quantity] if quantity else 'SI units'
+
+
+def faster_than_light(
+        source: str,
+        header: astropy.io.fits.Header,
+        model: astropy.io.fits.Header,
+        kind: SpectralKind | None
+) -> ConfigProblem | None:
+    """
+    Return the problem of a spectral axis of velocities that reach the
+    speed of light, at the option of its unit (see light_speed_problem);
+    None if they do not, or it is not an axis of velocities.
+
+    Those of an axis of wavelengths or frequencies are not looked at:
+    they are of the rest, not of a unit, and the optical velocities of a
+    line of a distant galaxy, from its rest at redshift 0, are that
+    large.
+
+    Parameters
+    ----------
+    source : str
+        The name of the file of the header, for messages.
+    header : Header
+        The header of the file.
+    model : Header
+        The same in the orientation of the model (see model_header).
+    kind : SpectralKind, optional
+        The kind of an axis whose type does not say.
+    """
+    quantity = spectral_quantity(source, header, header_shape(header), kind)
+    if quantity is None or quantity[0] != 'velocity':
+        return None
+    wcs = parse_wcs(source, model)
+    if wcs.wcs.spec < 0:
+        return None
+    channels = model.get(f'NAXIS{wcs.wcs.spec + 1}', 1)
+    velocities = spectral_points(wcs, channels).to_value(_KM_S)
+    convention = _CONVENTIONS_OF_TYPES[wcs.wcs.ctype[wcs.wcs.spec][:4]]
+    found = light_speed_problem(velocities, convention)
+    if found is None:
+        return None
+    severity, message = found
+    return ConfigProblem(severity, ['spectral', 'unit'], message)
+
+
+def spectral_values(
+        source: str,
+        header: astropy.io.fits.Header,
+        kind: SpectralKind | None
+) -> tuple[float, float] | None:
+    """
+    Return the first and the last value of the spectral axis of a header
+    (of the type given, if its own does not say), as the header writes
+    them: numbers in its unit, or of no unit if it has none. None if
+    there is no such axis, or it cannot be read.
+    """
+    shape = header_shape(header)
+    try:
+        header = _with_spectral_kind(source, header, shape, kind)
+        axis = _spectral_axis_index(header, shape)
+        if axis is None:
+            return None
+        # Read without a unit, the values are the numbers written
+        header = header.copy()
+        header.remove(f'CUNIT{axis + 1}', ignore_missing=True)
+        with ignoring_wcs_fixes():
+            points = spectral_points(
+                parse_wcs(source, header), header[f'NAXIS{axis + 1}'])
+    except ValueError:
+        return None
+    return None if points is None else (
+        float(points.value[0]), float(points.value[-1]))
 
 
 def spectral_points(wcs: astropy.wcs.WCS, n: int) -> u.Quantity | None:

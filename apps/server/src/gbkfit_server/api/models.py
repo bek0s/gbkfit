@@ -1143,7 +1143,9 @@ class ArrayInfo(BaseModel):
     values of its spectral axis are, as GBKFIT reads them, the medium of
     its wavelengths (see gbkfit's spectral_quantity; none without one),
     the velocities of its channels (none while the axis cannot be read),
-    and the names of its images, of an array of several of which a
+    the first and the last value of its spectral axis as its header
+    writes them (see gbkfit's HDUDescription.spectral_values), and the
+    names of its images, of an array of several of which a
     dataset takes one ('' for one without; none of an array of one, or
     of a cube; see gbkfit's HDUDescription.planes).
     """
@@ -1165,6 +1167,7 @@ class ArrayInfo(BaseModel):
     spectral_quantity: Literal['wavelength', 'frequency', 'velocity'] \
         | None = None
     spectral_medium: Literal['vacuum', 'air'] | None = None
+    spectral_values: list[float] | None = None
     velocities: ChannelVelocities | None = None
     planes: list[str] = []
 

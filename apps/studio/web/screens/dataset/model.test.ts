@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArrayInfo } from '../../api/client';
 import {
   arraysOf,
+  axisRange,
   footprintOf,
   catalogueLineOf,
   catalogueRests,
@@ -270,5 +271,19 @@ describe('a dataset saved again', () => {
     const saved = { type: 'pixel_moments', moment0: { data: 'a.fits', beam: { bmaj: 3 } }, moment1: { data: 'v.fits' }, rota: 10 };
     const options = { type: 'pixel_moments', moment0: { data: 'b.fits' } };
     expect(savedAgain(KIND.moments, saved, options, false)).toEqual({ type: 'pixel_moments', moment0: { data: 'b.fits', beam: { bmaj: 3 } }, rota: 10 });
+  });
+});
+
+describe('what the values of a spectral axis span', () => {
+  it('is in km/s for the units of velocities, and in the unit for the others', () => {
+    expect(axisRange([2e5, 6.56e5], 'm/s')).toBe('200 … 656 km/s');
+    expect(axisRange([2e5, 6.56e5], 'km/s')).toBe('200 000 … 656 000 km/s');
+    expect(axisRange([1.925, 2.4997], 'um')).toBe('1.925 … 2.5 um');
+  });
+  it('is from the lowest, whatever the order of the channels', () => {
+    expect(axisRange([975651.273, 280918.898], 'm/s')).toBe('280.9 … 975.7 km/s');
+  });
+  it('is nothing without values', () => {
+    expect(axisRange(null, 'm/s')).toBeUndefined();
   });
 });

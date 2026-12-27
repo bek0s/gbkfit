@@ -8,6 +8,7 @@ import astropy.wcs
 import numpy as np
 import pytest
 
+from gbkfit.config import InputError
 from gbkfit.grid import (
     DopplerConvention, Grid, VelocityConvention, check_overlap,
     frame_to_frame, frame_to_pixels, make_convention, make_grid, make_rest,
@@ -314,6 +315,27 @@ def test_cube_grids_take_a_default_for_each_axis_not_given():
     assert grid.coords.rpix == (1.5, 0.0, 2.0)
     assert grid.coords.rval == (0.0, 0.0, 0.0)
     assert grid.spectral_axis == 2
+
+
+@pytest.mark.parametrize('convention', ['radio', 'relativistic'])
+def test_an_axis_of_velocities_that_no_light_has_is_refused(convention):
+    # Typed in m/s for km/s
+    from gbkfit.grid import SpectralAxis, make_cube_grid
+    axis = SpectralAxis(
+        size=115, step=4000, rpix=0, rval=200000, convention=convention)
+    with pytest.raises(InputError, match='656000 km/s: faster') as error:
+        make_cube_grid((4, 3), None, None, None, None, axis)
+    assert error.value.config_path == ['spectral', 'rval']
+
+
+def test_an_axis_of_optical_velocities_goes_beyond_the_speed_of_light():
+    # Of a line at 1 + z > 2, from its rest at redshift 0
+    from gbkfit.grid import SpectralAxis, make_cube_grid
+    axis = SpectralAxis(
+        size=115, step=40, rpix=0, rval=660000, convention='optical',
+        rest='6562.8 Angstrom')
+    grid = make_cube_grid((4, 3), None, None, None, None, axis)
+    assert grid.coords.rval[2] == 660000
 
 
 def test_a_rest_keeps_the_unit_it_is_given():

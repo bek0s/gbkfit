@@ -8,6 +8,7 @@
 // A dataset holds items: a cube, a flux map, or moment maps (one item per
 // map). An item is a file of data, with its errors (a file, or one value)
 // and its mask, each an array of a FITS file.
+import { grouped, significant } from '../../components/format';
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
 import { arrayRef, imagesOf, kept, sameImages } from '../../components/arrays';
@@ -417,6 +418,18 @@ export function spectrumOf(array: ArrayInfo | undefined): Spectrum | null {
   return quantity === 'wavelength' || quantity === 'frequency' ? quantity : null;
 }
 
+
+// What the values of a spectral axis, the first and the last as the header
+// writes them, span in a unit given to them, from the lowest: velocities
+// in km/s, whatever the unit, and the others in it
+export function axisRange(values: ArrayInfo['spectral_values'], unit: string): string | undefined {
+  if (!values) return undefined;
+  const isVelocity = unit === 'km/s' || unit === 'm/s';
+  const scale = unit === 'm/s' ? 1e-3 : 1;
+  const [first, last] = values.map((value) => value * scale).sort((a, b) => a - b);
+  const text = (value: number) => (Math.abs(value) >= 1000 ? grouped(value) : significant(value, 4));
+  return `${text(first)} … ${text(last)} ${isVelocity ? 'km/s' : unit}`;
+}
 
 // The rest of the spectral axis as GBKFIT takes it (e.g. '6628.43
 // Angstrom'): the line at its redshift, if a line is typed

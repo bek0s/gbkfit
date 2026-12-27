@@ -9,7 +9,7 @@ import dataclasses
 import enum
 import typing
 from collections.abc import Callable
-from typing import Annotated, Any, TypeAlias
+from typing import Annotated, Any, Literal, TypeAlias
 
 import astropy.units
 import numpy as np
@@ -39,6 +39,7 @@ __all__ = [
     'VelocityConvention',
     'air_refractive_index',
     'doppler',
+    'light_speed_problem',
     'make_convention',
     'make_frame',
     'make_medium',
@@ -856,6 +857,39 @@ def doppler[T: (float, np.ndarray)](velocity: T) -> T:
     """
     beta = velocity / C_KMS
     return np.sqrt((1 + beta) / (1 - beta))
+
+
+def light_speed_problem(
+        velocities: npt.ArrayLike,
+        convention: DopplerConvention | None
+) -> tuple[Literal['error', 'warning'], str] | None:
+    """
+    Return the problem of velocities of an axis that reach the speed of
+    light, which a wrong unit gives (e.g. km/s of values in m/s): an
+    error if no light has them (radio and relativistic velocities stay
+    below it), or a warning (optical and log velocities, which are
+    beyond it from 1 + z = 2 and 2.7).
+
+    Parameters
+    ----------
+    velocities : array_like
+        The velocities (km/s).
+    convention : DopplerConvention or None
+        Their convention (see VelocityConvention).
+
+    Returns
+    -------
+    tuple of str and str, or None
+        The severity and the message; None if all are below it.
+    """
+    velocities = np.ravel(velocities)
+    fastest = velocities[np.argmax(np.abs(velocities))]
+    if abs(fastest) < C_KMS:
+        return None
+    with np.errstate(divide='ignore', invalid='ignore'):
+        factor = VelocityConvention(convention=convention).factor(fastest)
+    severity = 'warning' if 0 < factor < np.inf else 'error'
+    return severity, f"velocities to {fastest:.0f} km/s: faster than light"
 
 
 def air_refractive_index(wavelength: float) -> float:

@@ -15,8 +15,8 @@ import numpy as np
 import gbkfit.units
 from gbkfit.config import InputError
 from .spectral import (
-    DopplerConvention, Medium, RestFrame, SpectralAxis, make_convention,
-    make_frame, make_medium, make_rest)
+    DopplerConvention, Medium, RestFrame, SpectralAxis, light_speed_problem,
+    make_convention, make_frame, make_medium, make_rest)
 
 
 __all__ = [
@@ -432,7 +432,8 @@ def make_cube_grid(
         (see make_grid).
     InputError
         If the world coordinates on the sky have neither one value nor
-        one for each axis (at the option).
+        one for each axis (at the option), or the spectral axis has
+        velocities that no light has (see light_speed_problem).
     """
     if spectral.size() is None:
         raise ValueError(
@@ -445,13 +446,19 @@ def make_cube_grid(
             value: float | None
     ) -> tuple[float | None, ...]:
         return (*per_axis(option, sky, nsky), value)
-    return make_grid(
+    grid = make_grid(
         (*size, spectral.size()),
         joined('step', step, spectral.step()),
         joined('rpix', rpix, spectral.rpix()),
         joined('rval', rval, spectral.rval()),
         rota, nsky, spectral.rest(), spectral.medium(),
         spectral.convention(), spectral.frame())
+    first = grid.zero()[nsky]
+    last = first + (grid.size[nsky] - 1) * grid.coords.step[nsky]
+    problem = light_speed_problem([first, last], spectral.convention())
+    if problem is not None and problem[0] == 'error':
+        raise InputError(problem[1], ['spectral', 'rval'])
+    return grid
 
 
 def grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:

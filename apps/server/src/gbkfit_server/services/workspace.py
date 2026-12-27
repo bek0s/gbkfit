@@ -742,6 +742,7 @@ class Workspace:
                  rest=_rest_text(hdu.coords),
                  velocities=_velocities(hdu),
                  spectral_quantity=hdu.spectral_quantity,
+                 spectral_values=hdu.spectral_values,
                  spectral_medium=None if hdu.spectral_medium is None
                  else hdu.spectral_medium.value)
             for hdu in hdus]

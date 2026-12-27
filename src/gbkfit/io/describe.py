@@ -6,7 +6,7 @@ read.
 """
 
 import dataclasses
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 
 import astropy.io.fits
 import astropy.units
@@ -23,8 +23,8 @@ from .headers import (
     parse_wcs, plane_header, plane_names)
 from .orientation import model_axis_order, model_header
 from .spectral import (
-    SpectralReading, header_spectral_axis, missing_unit, spectral_quantity,
-    velocity_is_ambiguous)
+    SpectralReading, faster_than_light, header_spectral_axis, missing_unit,
+    spectral_quantity, spectral_values, velocity_is_ambiguous)
 from .statements import blocks_reading, statement_errors
 
 
@@ -93,6 +93,10 @@ class HDUDescription:
     spectral_medium : Medium or None
         The medium of the wavelengths of its spectral axis, as its type
         says (None for the others).
+    spectral_values : tuple of float or None
+        The first and the last value of its spectral axis, as the header
+        writes them (in its unit, if it gives one): what a unit stated
+        for the axis is the unit of. None without such an axis.
     sky_step : tuple of float or None
         The size of its pixels on the sky (arcsec; x, then y), as coords
         gives it, also while its spectral axis cannot be read
@@ -142,6 +146,7 @@ class HDUDescription:
     coords: Coords | None
     spectral_quantity: str | None
     spectral_medium: Medium | None
+    spectral_values: tuple[float, float] | None
     sky_step: tuple[float, float] | None
     rms: float | None
     ambiguous_velocity: bool
@@ -260,10 +265,10 @@ def _describe(
     errors = statement_errors(
         filename, header, header_shape(header), spectral=spectral, unit=unit,
         stated=stated)
-    coords, sky_step, unread = _world_coordinates(
-        filename, header, spectral, errors)
-    for error in (*errors, *unread):
+    for error in errors:
         problem(error)
+    coords, sky_step = _world_coordinates(
+        filename, header, spectral, errors, problem)
     if (axis := _axis_without_unit(filename, header, spectral)) is not None:
         problem(f"CUNIT{axis} missing", ['spectral', 'unit'], 'warning')
     beam = None
@@ -283,7 +288,9 @@ def _describe(
         axis_units=axis_units,
         unit=unit if unit is not None else header_unit(header),
         beam=beam, coords=coords, spectral_quantity=quantity,
-        spectral_medium=medium, sky_step=sky_step, rms=_stated_rms(header),
+        spectral_medium=medium,
+        spectral_values=spectral_values(filename, header, spectral.kind),
+        sky_step=sky_step, rms=_stated_rms(header),
         ambiguous_velocity=velocity_is_ambiguous(header),
         problems=tuple(problems), error_kind=_error_kind(header),
         mask_kind=_mask_kind(header), planes=planes)
@@ -312,31 +319,34 @@ def _world_coordinates(
         source: str,
         header: astropy.io.fits.Header,
         spectral: SpectralReading,
-        errors: Sequence[ValueError]
-) -> tuple[Coords | None, tuple[float, float] | None, list[ValueError]]:
+        errors: Sequence[ValueError],
+        problem: Callable[..., None]
+) -> tuple[Coords | None, tuple[float, float] | None]:
     """
     Return the world coordinates of a header and the size of its pixels
-    on the sky (see HDUDescription), None for what cannot be read, and
-    the errors of reading them. What the errors of its statements block
-    (see blocks_reading) is not read.
+    on the sky (see HDUDescription), None for what cannot be read; the
+    problems of reading them are given to problem (see _describe). What
+    the errors of its statements block (see blocks_reading) is not read.
     """
     shape = header_shape(header)
-    unread = []
     if not any(map(blocks_reading, errors)):
         try:
             model, _ = model_header(source, header, shape, spectral)
             coords = coords_from_header(
                 source, model, rest=spectral.rest, medium=spectral.medium)
-            return coords, coords.step[:2], unread
+            fast = faster_than_light(source, header, model, spectral.kind)
+            if fast is not None:
+                problem(fast.message, fast.path, fast.severity)
+            return coords, coords.step[:2]
         except ValueError as e:
-            unread.append(e)
+            problem(e)
     # The axes but the spectral one can be read without it
     if not any(blocks_reading(error, sky=True) for error in errors):
         try:
-            return None, _sky_coords(source, header, shape).step[:2], unread
+            return None, _sky_coords(source, header, shape).step[:2]
         except ValueError as e:
-            unread.append(e)
-    return None, None, unread
+            problem(e)
+    return None, None
 
 
 def _axis_without_unit(

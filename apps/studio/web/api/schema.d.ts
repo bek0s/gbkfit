@@ -1690,7 +1690,9 @@ export interface components {
          *     values of its spectral axis are, as GBKFIT reads them, the medium of
          *     its wavelengths (see gbkfit's spectral_quantity; none without one),
          *     the velocities of its channels (none while the axis cannot be read),
-         *     and the names of its images, of an array of several of which a
+         *     the first and the last value of its spectral axis as its header
+         *     writes them (see gbkfit's HDUDescription.spectral_values), and the
+         *     names of its images, of an array of several of which a
          *     dataset takes one ('' for one without; none of an array of one, or
          *     of a cube; see gbkfit's HDUDescription.planes).
          */
@@ -1731,6 +1733,8 @@ export interface components {
             spectral_quantity?: ("wavelength" | "frequency" | "velocity") | null;
             /** Spectral Medium */
             spectral_medium?: ("vacuum" | "air") | null;
+            /** Spectral Values */
+            spectral_values?: number[] | null;
             velocities?: components["schemas"]["ChannelVelocities"] | null;
             /**
              * Planes

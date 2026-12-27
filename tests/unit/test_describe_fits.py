@@ -3,11 +3,13 @@ Tests for the descriptions of the HDUs of FITS files from their headers
 (see describe_fits).
 """
 
+import re
+
 import numpy as np
 import pytest
 from astropy.io import fits
 
-from gbkfit.config import ConfigProblem
+from gbkfit.config import ConfigProblem, InputError
 from gbkfit.io import (
     SpectralReading, describe_fits, read_data, unstated_spectral_axis)
 
@@ -263,6 +265,62 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     assert hdu.problems == ()
     np.testing.assert_allclose(
         hdu.coords.step, (0.2, 0.2, 299792.458 * 1.25 / 6562.8), rtol=1e-3)
+
+
+@pytest.mark.parametrize('ctype, severity', [
+    ('VRAD', 'error'), ('VELO', 'error'), ('VOPT', 'warning')])
+def test_velocities_faster_than_light_are_a_problem_of_the_unit(
+        tmp_path, caplog, ctype, severity):
+    # Velocities in m/s without a unit, or of a wrong one in the header,
+    # read in km/s: from 200000 to 656000 km/s, which light has only as
+    # optical velocities
+    filename = str(tmp_path / 'cube.fits')
+    header = fits.Header(dict(
+        CTYPE1='RA---SIN', CRVAL1=150.0, CDELT1=-1 / 3600, CRPIX1=1,
+        CTYPE2='DEC--SIN', CRVAL2=2.0, CDELT2=1 / 3600, CRPIX2=1,
+        CTYPE3=ctype, CRVAL3=2e5, CDELT3=4e3, CRPIX3=1))
+    cube = np.zeros((115, 2, 2), np.float32)
+    fits.writeto(filename, cube, header)
+    fast = ConfigProblem(
+        severity, ['spectral', 'unit'],
+        'velocities to 656000 km/s: faster than light')
+    in_kms = SpectralReading(unit='km/s')
+    in_ms = SpectralReading(unit='m/s')
+    (wrong,) = describe_fits(filename, spectral=in_kms)
+    assert wrong.problems == (fast,)
+    if severity == 'error':
+        with pytest.raises(InputError, match=re.escape(fast.message)):
+            read_data(filename, spectral=in_kms)
+    else:
+        with caplog.at_level('WARNING'):
+            read_data(filename, spectral=in_kms)
+        assert f'{filename}: {fast.message}' in caplog.text
+        caplog.clear()
+    (right,) = describe_fits(filename, spectral=in_ms)
+    assert right.problems == ()
+    with caplog.at_level('WARNING'):
+        read_data(filename, spectral=in_ms)
+    assert not caplog.text
+    # The values as written, whatever the unit
+    assert wrong.spectral_values == right.spectral_values == (2e5, 656e3)
+    header['CUNIT3'] = 'km/s'
+    fits.writeto(filename, cube, header, overwrite=True)
+    (stated,) = describe_fits(filename)
+    assert stated.problems == (fast,)
+    assert stated.spectral_values == (2e5, 656e3)
+
+
+def test_a_line_of_a_distant_galaxy_is_not_faster_than_light(tmp_path):
+    # Halpha at z = 2.2 from its rest at redshift 0: optical velocities
+    # beyond the speed of light, as wavelengths give them
+    filename = str(tmp_path / 'ifu.fits')
+    fits.writeto(filename, np.zeros((5, 2, 2), np.float32), fits.Header(dict(
+        CTYPE1='RA---TAN', CRVAL1=150.0, CDELT1=-1 / 3600, CRPIX1=1,
+        CTYPE2='DEC--TAN', CRVAL2=2.0, CDELT2=1 / 3600, CRPIX2=1,
+        CTYPE3='WAVE', CRVAL3=2.1, CDELT3=2e-4, CRPIX3=1, CUNIT3='um')))
+    (hdu,) = describe_fits(
+        filename, spectral=SpectralReading(rest='6564.6 Angstrom'))
+    assert hdu.coords.rval[2] > 299792.458 and hdu.problems == ()
 
 
 def test_a_spectral_axis_of_no_unit_or_a_bad_one_takes_one_given(

@@ -15,7 +15,7 @@ import { ProblemField } from '../../components/Problems';
 import { choicesOf, type Defs, type Schema } from '../../components/schema';
 import { Choice, NumberField } from '../../components/ui/inputs';
 import type { Velocity } from '../../api/queries';
-import { catalogueLineOf, catalogueRests, LINE_UNITS, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';
+import { axisRange, catalogueLineOf, catalogueRests, LINE_UNITS, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';
 import { significant } from '../../components/format';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
@@ -96,7 +96,7 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
           fixed(keptAxisUnits(data)[2] ?? '')
         ) : onChange ? (
           <Choice
-            items={AXIS_UNITS}
+            items={AXIS_UNITS.map((item) => ({ ...item, description: item.quantity === data.spectral_quantity ? axisRange(data.spectral_values, item.value) : undefined }))}
             value={spectral.axisUnit}
             placeholder="Choose"
             label="The unit of the spectral axis"
@@ -189,11 +189,12 @@ export function useAxisChoices(option: 'kind' | 'convention'): AxisChoice[] {
 }
 
 // The units a spectral axis can be given, by what its values are (the
-// library says which fit its type)
+// library says which fit its type; those that do say what the axis spans
+// in each, see axisRange)
 const AXIS_UNITS = [
-  ...['km/s', 'm/s'].map((value) => ({ value, label: value, group: 'Velocities' })),
-  ...['Angstrom', 'nm', 'um', 'm'].map((value) => ({ value, label: value, group: 'Wavelengths' })),
-  ...['GHz', 'MHz', 'kHz', 'Hz'].map((value) => ({ value, label: value, group: 'Frequencies' })),
+  ...['km/s', 'm/s'].map((value) => ({ value, label: value, group: 'Velocities', quantity: 'velocity' })),
+  ...LINE_UNITS.wavelength.map((value) => ({ value, label: value, group: 'Wavelengths', quantity: 'wavelength' })),
+  ...LINE_UNITS.frequency.map((value) => ({ value, label: value, group: 'Frequencies', quantity: 'frequency' })),
 ];
 
 // The lines of the catalogue near the line chosen (within NEAR km/s of it,
