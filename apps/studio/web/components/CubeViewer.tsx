@@ -29,6 +29,7 @@ import { MapPanel, robustRange, type Colours } from './MapPanel';
 import type { Region } from './MapView';
 import { SpectrumPlot, valueRange } from './SpectrumPlot';
 import type { SkyFrame } from './sky';
+import { unitText } from './units';
 import { IconButton } from './ui/basics';
 import { Check, NumberField, Segments } from './ui/inputs';
 import { DropMenu } from './ui/overlays';
@@ -210,7 +211,7 @@ export function CubeViewer({
   // coordinate) and of a band of channels (their coordinates, or numbers
   // if unknown)
   const spectralOf = (c: number) => (spectrum.data?.spectral ? channelCoordinate(spectrum.data.spectral, c) : undefined);
-  const spectralUnit = spectrum.data?.unit ?? '';
+  const spectralUnit = unitText(spectrum.data?.unit);
   const channelText = (c: number) => {
     const at = spectralOf(c);
     return at === undefined ? String(c) : `${c} · ${significant(at, 4)} ${spectralUnit}`;
@@ -414,7 +415,7 @@ export function CubeViewer({
               >
                 {layer.key !== 'data' && `${layer.title} of `}
                 {shownPixel !== null ? `Pixel ${shownPixel[0]}, ${shownPixel[1]}` : `Σ ${selection === null ? 'cube' : 'selection'}`}
-                {layer.unit && <span className="spectrum-unit"> · {layer.unit}</span>}
+                {layer.unit && <span className="spectrum-unit"> · {unitText(layer.unit)}</span>}
               </span>
               {hover === null && pixel !== null && (
                 <IconButton label="Clear the pixel picked (Esc)" onClick={() => setPixel(null)}>
@@ -466,7 +467,7 @@ export function CubeViewer({
             <SpectrumPlot
               values={spectrum.data.values}
               spectral={spectrum.data.spectral}
-              unit={spectrum.data.unit}
+              unit={unitText(spectrum.data.unit)}
               channel={channel}
               band={band}
               marked={cropChannels}
@@ -502,8 +503,8 @@ export function CubeViewer({
 
 // The unit of a map, from that of the values of the cube
 export function mapUnit(view: View, unit: string | null): string {
-  if (view === 'channel') return unit ?? '';
-  if (view === 'flux') return unit ? `${unit} km/s` : 'km/s';
+  if (view === 'channel') return unitText(unit);
+  if (view === 'flux') return unit ? `${unitText(unit)} km/s` : 'km/s';
   if (view === 'velocity' || view === 'dispersion') return 'km/s';
   return '';
 }

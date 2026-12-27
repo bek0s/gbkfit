@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PVDiagram } from '../../api/queries';
 import { rampColour, rampStops, useColourMap } from '../../components/colours';
 import { significant, ticks } from '../../components/format';
+import { unitText } from '../../components/units';
 
 const PAD = { left: 48, right: 14, top: 10, bottom: 24 };
 
@@ -100,7 +101,7 @@ export function PVPlot({ pv, model }: { pv: PVDiagram; model: { position: number
             <div className="gx-curves-read" style={{ left: Math.min(width - 190, Math.max(0, x(read.position) + 10)) }}>
               <b>
                 {significant(read.position, 3)}
-                {unit} · {significant(read.velocity, 4)} {pv.unit ?? ''}
+                {unit} · {significant(read.velocity, 4)} {unitText(pv.unit)}
               </b>
               <span>
                 light <em>{Number.isFinite(read.value) ? significant(read.value, 3) : '—'}</em>

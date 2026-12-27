@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import type { components } from '../../api/schema';
 import { useBlockPath, usePiece, usePreparation, useProject } from '../../api/queries';
 import { significant, when } from '../../components/format';
+import { unitText } from '../../components/units';
 import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
@@ -106,7 +107,7 @@ function DatasetRow({
   // (the unit of the values: of each map, as given or as its header says,
   // where they differ)
   const units = resolved.slots.flatMap((slot) => {
-    const unit = draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit;
+    const unit = unitText(draft.items[slot.key].unit || resolved.arrays[slot.key]?.found.data?.unit);
     return unit ? [{ map: slotTitle(slot), unit }] : [];
   });
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;

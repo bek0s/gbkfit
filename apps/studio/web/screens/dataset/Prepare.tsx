@@ -8,6 +8,7 @@
 import { useMaps, useSpectrum, type Reading } from '../../api/queries';
 import { kept } from '../../components/arrays';
 import { significant } from '../../components/format';
+import { unitText } from '../../components/units';
 import { Button } from '../../components/ui/basics';
 import { Check, NumberField } from '../../components/ui/inputs';
 import { ValueRange } from '../../components/ui/sliders';
@@ -95,7 +96,7 @@ export function PrepareForm({
           <span className="ds-label">Add noise of</span>
           {/* (as it is left: the seed is asked for once it is given) */}
           <NumberField value={edits.added} settled placeholder="none" label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors" onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })} />
-          <span className="ds-unit">{first.unit ?? ''}</span>
+          <span className="ds-unit">{unitText(first.unit)}</span>
           {edits.added.trim() !== '' && (
             <>
               <span className="ds-label ds-indent">seed</span>
@@ -111,7 +112,7 @@ export function PrepareForm({
       {slots.map((slot) => {
         const own = edits.values[slot.key] ?? NO_VALUE_EDITS;
         const data = arrays[slot.key]?.found.data;
-        const unit = data?.unit ?? '';
+        const unit = unitText(data?.unit);
         const noise = kind === 'cube' && data?.rms ? data.rms : null;
         const range = ranges[slot.key] ?? null;
         return (
@@ -234,7 +235,7 @@ function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: numb
   if (a === undefined || b === undefined || a === null || b === null) return null;
   return (
     <p className="ds-edit-note">
-      {significant(Math.min(a, b), 4)} to {significant(Math.max(a, b), 4)} {spectrum?.unit ?? ''}
+      {significant(Math.min(a, b), 4)} to {significant(Math.max(a, b), 4)} {unitText(spectrum?.unit)}
     </p>
   );
 }

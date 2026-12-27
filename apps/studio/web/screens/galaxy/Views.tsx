@@ -22,6 +22,7 @@ import { coloursOf, type Part } from './colours';
 import { componentsOf } from './options';
 import type { Options } from '../../components/schema';
 import { frameAbout } from '../../components/sky';
+import { unitText } from '../../components/units';
 import { preference, setPreference } from '../../api/preferences';
 import { PVPlot } from './PV';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
@@ -463,7 +464,7 @@ function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; 
     let low = Infinity;
     let high = -Infinity;
     for (const v of values) if (Number.isFinite(v)) [low, high] = [Math.min(low, v), Math.max(high, v)];
-    return { kind: 'map' as const, values, nx, ny, range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number], unit: e.unit, frame: frameAbout(e.centre, e.step, [nx, ny]) };
+    return { kind: 'map' as const, values, nx, ny, range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number], unit: unitText(e.unit), frame: frameAbout(e.centre, e.step, [nx, ny]) };
   }, [rendered.data]);
   if (rendered.error) return <p className="gx-error gv-note">{rendered.error.message}</p>;
   if (!shown) return <div className="gx-map-wait" />;
@@ -476,7 +477,7 @@ function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; 
         values={shown.values}
         shape={[shown.ny, shown.nx]}
         range={shown.range}
-        diverging={shown.unit.replaceAll(' ', '') === 'km/s' && extra.name.startsWith('v')}
+        diverging={shown.unit === 'km/s' && extra.name.startsWith('v')}
         unit={shown.unit}
         stretchKey={`extra/${extra.name}`}
         frame={shown.frame}

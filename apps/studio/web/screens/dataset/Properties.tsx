@@ -7,6 +7,7 @@ import { Fragment } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
 import { grouped, significant } from '../../components/format';
+import { unitText } from '../../components/units';
 import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved, type SpectralKind } from './model';
 import { useAxisChoices } from './Spectral';
 
@@ -87,7 +88,7 @@ function PropertyList({
           <Fragment key={title ?? ''}>
             <dt>{title ?? 'Unit'}</dt>
             <dd>
-              {of.unit ?? 'no unit'}
+              {unitText(of.unit) || 'no unit'}
               {of.rms !== null && ` · noise ${significant(of.rms, 3)}`}
             </dd>
           </Fragment>

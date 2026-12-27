@@ -27,6 +27,8 @@ import { useLast } from '../../components/useLast';
 import { snap } from '../../components/values';
 import { problemText, useProblemList } from '../../components/Problems';
 import { significant } from '../../components/format';
+import { mapUnit } from '../../components/CubeViewer';
+import { unitText } from '../../components/units';
 import { zoomed } from '../../components/SkyMarks';
 import { short, type Ellipse } from './model';
 import { Chips, Knob, MapBar, mapRange, psfPixels, SkyPlane, SpectrumStrip, type Chip, type SkyMap } from './Planes';
@@ -445,7 +447,7 @@ function useObservedMaps(observed: Observed | undefined, quantity: Quantity, lin
       intensity = light === item ? itemValues : lightValues;
     }
     if (!values) return { map: undefined, cube, pending };
-    const unit = quantity === 'intensity' ? (cube ? `${cube.unit} km/s`.trim() : (item?.unit ?? '')) : 'km/s';
+    const unit = quantity === 'intensity' ? (cube ? mapUnit('flux', cube.unit) : unitText(item?.unit)) : 'km/s';
     return { map: { values: quantity === 'intensity' ? values : faintOut(values, intensity), nx, ny, step: [source.step[0], source.step[1]], centre: [(nx - 1) / 2, (ny - 1) / 2], colours: quantity === 'velocity' ? (observed?.placement?.velocity ?? 'median') : 'sequential', zero: quantity === 'intensity', unit }, cube, pending };
   }, [cube, item, light, moments.data, itemValues, lightValues, quantity, pending]);
 }

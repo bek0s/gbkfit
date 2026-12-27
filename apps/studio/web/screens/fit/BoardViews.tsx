@@ -17,6 +17,7 @@ import { LinePick, lineShown } from '../../components/LinePick';
 import { significant, ticks } from '../../components/format';
 import { robustRange, type Colours } from '../../components/MapPanel';
 import { directionOf, frameOf, pixelOf, skyAlong, skyOf, type SkyFrame } from '../../components/sky';
+import { unitText } from '../../components/units';
 import { IconButton } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { StepSlider } from '../../components/ui/sliders';
@@ -356,7 +357,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   const residual = planes.slice(models.length);
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const range = (first.data ? data : model[0]).find((plane) => plane)?.range ?? ([0, 1] as [number, number]);
-  const unit = first.model.unit;
+  const unit = unitText(first.model.unit);
   const velocityOf = (c: number) => (velocities ? `${short(velocities[c])} km/s` : `channel ${c}`);
   const [width, height] = mapSize(CELL[size] * (layout === 'side' ? 1 : 1.3), [nx, ny], frame);
   const rows = rowsOf(models, residuals, (m) => residualOf(cubes[m], mode) !== undefined);
@@ -789,7 +790,7 @@ function CutsGrid({
   );
   const base = first.data ? arrays[0]?.data : arrays[0]?.models[0]?.model;
   const range = base ? pvRange(base) : ([0, 1] as [number, number]);
-  const unit = first.model.unit;
+  const unit = unitText(first.model.unit);
   const width = Math.round(CELL[size] * 1.8);
   const height = Math.round(width * 0.78);
   const rows = rowsOf(models, residuals, (m) => residualOf(items[m], mode) !== undefined);
@@ -1120,8 +1121,8 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
   const whole = profiles[0]?.data;
   const failed = profiles.find((profile) => profile.error)?.error ?? null;
   const spectral = whole?.spectral ?? models[0].observed.velocities ?? null;
-  const spectralUnit = whole?.unit ?? 'km/s';
-  const unit = first.model.unit;
+  const spectralUnit = unitText(whole?.unit ?? 'km/s');
+  const unit = unitText(first.model.unit);
   const plots: Plot[] = [];
   if (whole && profiles.every((profile) => profile.data)) {
     plots.push({
@@ -1188,7 +1189,7 @@ export function RegionsView({ models, residuals, switcher }: ViewProps) {
   const items = models.map((model) => model.items[0]);
   const [first] = items;
   const [nregions, nchannels] = first.model.shape;
-  const unit = first.model.unit;
+  const unit = unitText(first.model.unit);
   const read = useArrays([first.data, first.error, ...items.map((item) => item.model)]);
   const [hover, setHover] = useState<PlotHover | null>(null);
   const [chosen, setChosen] = useState(0);
@@ -1614,7 +1615,7 @@ export function MapsView(props: ViewProps) {
     (item): MapColumn => ({
       key: item.item,
       title: MAP_TITLES[item.item] ?? item.item,
-      unit: item.model.unit,
+      unit: unitText(item.model.unit),
       velocity: item.item === 'moment1',
       data: of(item.data),
       error: of(item.error),

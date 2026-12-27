@@ -10,6 +10,7 @@ import type { Layer } from './CubeViewer';
 import { MapPanel, robustRange, type Colours } from './MapPanel';
 import type { Region } from './MapView';
 import type { SkyFrame } from './sky';
+import { unitText } from './units';
 import { MiddleCut } from './ui/cut';
 import { Choice, Segments } from './ui/inputs';
 
@@ -87,7 +88,7 @@ export function MapsViewer({
             shape={[ny, nx]}
             range={range}
             diverging={colours !== 'sequential'}
-            unit={(isFitted ? fitted.unit : layer.unit) ?? ''}
+            unit={unitText(isFitted ? fitted.unit : layer.unit)}
             stretchKey={`${map.key}/${layer.key}`}
             frame={frame}
             selection={selection}

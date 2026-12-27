@@ -18,6 +18,7 @@ import { ArrayButton, arrayEntries, FileLine, FilePair, FileSummary, PlaneButton
 import { useFileSource, type FileSource } from '../../components/FileSources';
 import { ProblemField, useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
+import { unitText } from '../../components/units';
 import { Close } from '../../components/ui/basics';
 import { NumberField, Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -216,7 +217,7 @@ function ItemRows({
               })
             }
             rms={data?.rms}
-            unit={data?.unit}
+            unit={unitText(data?.unit)}
             onUnit={() => onChange?.({ ...item, unit: data?.unit ?? '' })}
             fact={knownKind?.title}
             asked="σ, σ² or 1/σ²?"
