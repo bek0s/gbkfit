@@ -925,6 +925,7 @@ export function useUpdateBlock() {
       // (its type and time, as its project says them; and what uses the
       // blocks that it names, or named)
       client.invalidateQueries({ queryKey: ['project'] });
+      client.invalidateQueries({ queryKey: ['references'] });
     },
   });
 }
