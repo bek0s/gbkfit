@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentProperties, itemsOf, leftoverKeys, pieceProperty, withItemName, withItems, withObservation, withoutItem, withOwnProperty, withSolves } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, pieceProperty, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withOwnProperty, withSolves } from './recipe';
 
 const galaxy = (piece: string, name: string | null = null) => ({ name, piece, options: null });
 
@@ -19,6 +19,12 @@ test('a fit that gives the values of a galaxy itself stays so until they are sav
   expect(withItems(fit, 'observations', [], new Set()).params).toEqual([own]);
   expect(withItems(fit, 'galaxies', [...itemsOf(fit, 'galaxies'), galaxy('ugc', 'ugc')], new Set()).params).toEqual([{ of: 'ugc', use: 'ugc' }, own]);
   expect(withItems(fit, 'observations', [], new Set(['ngc'])).params).toEqual(['ngc', own]);
+});
+
+test('a fit without a likelihood of its own is given the residual of a missing value', () => {
+  expect(withMissingResidual({ observations: ['maps'] })).toEqual({ observations: ['maps'], likelihoods: { type: 'gauss', missing_residual: 3 } });
+  const own = { observations: ['maps'], likelihoods: { type: 'gauss', missing_residual: 5 } };
+  expect(withMissingResidual(own)).toEqual(own);
 });
 
 test('the properties of a fit are its own as they are, over those described', () => {

@@ -17,7 +17,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, data, type SetupParamInfo } from '../../api/client';
-import { blockPath, keys, useFitterKinds, useProject, useSchema, type useSetupDescription } from '../../api/queries';
+import { blockPath, keys, useDescribeObservation, useFitterKinds, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { unitText } from '../../components/units';
@@ -36,7 +36,7 @@ import { countsText, FitParams } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { EditedBlock } from '../editing';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
-import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
+import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
 // owner, the option of the setup that makes it (e.g. ['galaxies', 0,
@@ -132,6 +132,19 @@ export function useItemOptions(project: string, setup: Options, section: Section
   return items.map((item, i) => item.options ?? (isObject(pieces[i]?.data) ? (pieces[i].data as Options) : null));
 }
 
+// Edits a fit as an observation or its first dataset comes into it (the
+// observation by name, or its options in the fit): if the model of it can
+// have values missing where the data have some, as the library says, the
+// fit starts with what they count as (see withMissingResidual)
+function useComing(project: string, draft: EditedBlock) {
+  const describe = useDescribeObservation(project);
+  return async (observation: string | Options, change: (setup: Options) => Options) => {
+    // (of one that cannot be read: its problems are at its row)
+    const missing = await describe.mutateAsync(observation).then((described) => described.missing_values === true, () => false);
+    draft.edit((s) => (missing ? withMissingResidual(change(s)) : change(s)));
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The datasets
 
@@ -148,6 +161,12 @@ function DatasetsBlock({ project, setup, draft, all, samplings, defs }: { projec
   const paired = observations.map((_, i) => i).filter((i) => datasetOf(setup, i) !== null);
   const free = observations.findIndex((_, i) => datasetOf(setup, i) === null);
   const observationLabel = (i: number) => observations[i]?.piece ?? 'in place';
+  const coming = useComing(project, draft);
+  const add = (i: number, dataset: string) => {
+    const change = (s: Options) => withDataset(s, i, dataset);
+    if (paired.length === 0) void coming(observations[i].piece ?? observations[i].options ?? {}, change);
+    else draft.edit(change);
+  };
   return (
     <section className="sh-block" id="fx-datasets">
       <h3 className="fx-group-head">
@@ -222,7 +241,7 @@ function DatasetsBlock({ project, setup, draft, all, samplings, defs }: { projec
           free < 0
             ? [{ label: observations.length ? 'Each observation has its dataset: add an observation (Model) first' : 'Add an observation (Model) first: a dataset is compared with one', onClick: () => {}, disabled: true }]
             : all.length
-              ? all.map((name) => ({ label: name, description: `compared with ${observationLabel(free)}`, onClick: () => draft.edit((s) => withDataset(s, free, name)) }))
+              ? all.map((name) => ({ label: name, description: `compared with ${observationLabel(free)}`, onClick: () => add(free, name) }))
               : [{ label: 'The project has no dataset yet', onClick: () => {}, disabled: true }]
         }
         target={
@@ -401,6 +420,7 @@ function ObservationsBlock({
   const { go } = useStudio();
   const items = itemsOf(setup, 'observations');
   const observations = useItemOptions(project, setup, 'observations');
+  const coming = useComing(project, draft);
   const seeable = seeableOf(setup, galaxies);
   // (the observations unfolded, by index; the first at first)
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
@@ -423,7 +443,7 @@ function ObservationsBlock({
             const menu: MenuEntry[] = [
               ...(item.piece !== null ? [{ label: `Open ${item.piece}`, onClick: () => go({ kind: 'block', folder: 'observations', name: item.piece! }) }] : []),
               ...(typeof dataset === 'string' && datasets.includes(dataset) ? [{ label: `Open ${dataset}`, onClick: () => go({ kind: 'block', folder: 'datasets', name: dataset }) }] : []),
-              ...(all.length > 1 ? [{ label: 'Another observation', entries: all.filter((n) => n !== item.piece).map((n) => ({ label: n, onClick: () => draft.edit((s) => withItems(s, 'observations', items.map((it, j) => (j === i ? { ...it, piece: n } : it)), valued)) })) }] : []),
+              ...(all.length > 1 ? [{ label: 'Another observation', entries: all.filter((n) => n !== item.piece).map((n) => ({ label: n, onClick: () => void coming(n, (s) => withItems(s, 'observations', items.map((it, j) => (j === i ? { ...it, piece: n } : it)), valued)) })) }] : []),
               { label: 'Take it out of the fit', onClick: () => draft.edit((s) => withoutObservation(s, i, valued)) },
             ];
             return (
@@ -490,7 +510,7 @@ function ObservationsBlock({
                 onClick: () => {
                   // (unfolded, to its data)
                   setOpen((o) => new Set([...o, items.length]));
-                  draft.edit((s) => withObservation(s, name, valued));
+                  void coming(name, (s) => withObservation(s, name, valued));
                 },
               }))
             : [{ label: 'The project has no observation yet', onClick: () => {}, disabled: true }]

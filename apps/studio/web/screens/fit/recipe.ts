@@ -333,6 +333,15 @@ export function withObservation(setup: Options, piece: string, valued: Set<strin
   return withSeens(withDatasets(next, datasetsFor(setup, items.length + 1)), seensFor(setup, items.length + 1));
 }
 
+// The setup with what a value that the data have and the model has not
+// counts as (in errors), of one whose likelihood is not given: maps have
+// such values (e.g. the velocity of a pixel without light), and need it
+export const MISSING_RESIDUAL = 3;
+
+export function withMissingResidual(setup: Options): Options {
+  return setup.likelihoods === undefined ? { ...setup, likelihoods: { type: 'gauss', missing_residual: MISSING_RESIDUAL } } : setup;
+}
+
 // The setup without the observation at an index, and without its data
 // and what it sees
 export function withoutObservation(setup: Options, index: number, valued: Set<string>): Options {

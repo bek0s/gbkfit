@@ -1,6 +1,6 @@
-// The home of the project: what it is and where it stands. A project with
-// nothing yet shows the four steps to a first model. One with something
-// shows its map (its datasets, observations, fits, galaxies and lenses,
+// The home of the project: what it is and where it stands. A project shows
+// the four steps to a first fit until one has run: alone, while it has
+// nothing yet. One with something shows its map (its datasets, observations, fits, galaxies and lenses,
 // and the links between them: data and models meet in the fits), what
 // runs, the
 // next steps (what its links say is missing), its runs, the blocks opened
@@ -75,38 +75,60 @@ export function Home() {
   );
 }
 
-// The four steps to a first model, of a project with nothing yet
-function Start() {
-  const { startAdding } = useStudio();
+// The four steps to a first fit, each with whether it is done and what
+// makes it: the first not done stands out
+function Steps() {
+  const { project, startAdding, go } = useStudio();
+  const info = useProject(project).data;
+  const has = (folder: string) => (info?.pieces[folder] ?? []).length > 0;
+  // (the fit made last: to run)
+  const times = Object.entries(info?.modified.setups ?? {}).sort(([, a], [, b]) => a.localeCompare(b));
+  const fit = times[times.length - 1]?.[0];
   const steps = [
-    { title: 'Add your data', text: 'A cube or maps from FITS files: the Studio reads the header, finds the spectral axis and the beam, and keeps the originals.', act: 'Add data…', run: () => startAdding('datasets') },
-    { title: 'Say how it is seen', text: 'An observation of the data: its PSF and LSF (from the header, or made here), and its noise.', act: 'New observation…', run: () => startAdding('observations') },
-    { title: 'Build a galaxy', text: 'Its components (disks, a bulge…), their density, their motions, and the mass that moves them.', act: 'New galaxy…', run: () => startAdding('galaxies') },
-    { title: 'Fit it', text: 'A fit puts the galaxy and the observation together with a fitter: see the model beside the data, move its parameters, then run it.', act: 'New fit…', run: () => startAdding('setups') },
+    { title: 'Add your data', text: 'A cube or maps from FITS files: the Studio reads the header, finds the spectral axis and the beam, and keeps the originals.', act: 'Add data…', run: () => startAdding('datasets'), done: has('datasets') },
+    { title: 'Say how it is seen', text: 'An observation of the data: its PSF and LSF (from the header, or made here), and its noise.', act: 'New observation…', run: () => startAdding('observations'), done: has('observations') },
+    { title: 'Build a galaxy', text: 'Its components (disks, a bulge…), their density, their motions, and the mass that moves them.', act: 'New galaxy…', run: () => startAdding('galaxies'), done: has('galaxies') },
+    { title: 'Fit it', text: 'A fit puts the galaxy and the observation together with a fitter: see the model beside the data, move its parameters, then run it.', ...(fit === undefined ? { act: 'New fit…', run: () => startAdding('setups') } : { act: 'Open the fit', run: () => go({ kind: 'block', folder: 'setups', name: fit }) }), done: false },
   ];
+  const next = steps.findIndex((step) => !step.done);
   return (
-    <div className="home-start">
-      <h2>A new project. Four steps to a first model.</h2>
-      <p>Each step makes one thing and links it to the last; take them in any order. Home turns into the map of the project once there is something to show.</p>
-      <div className="home-steps">
-        {steps.map((step, i) => (
-          <div key={step.title} className="home-step">
-            <span className="home-step-n">{i + 1}</span>
-            <b>{step.title}</b>
-            <span>{step.text}</span>
-            <Button kind={i === 0 ? 'primary' : undefined} onClick={step.run}>
-              {step.act}
-            </Button>
-          </div>
-        ))}
-      </div>
+    <div className="home-steps">
+      {steps.map((step, i) => (
+        <div key={step.title} className="home-step" data-done={step.done || undefined} title={step.text}>
+          <span className="home-step-n">{step.done ? '✓' : i + 1}</span>
+          <b>{step.title}</b>
+          <span>{step.text}</span>
+          <Button kind={i === next ? 'primary' : undefined} onClick={step.run}>
+            {step.act}
+          </Button>
+        </div>
+      ))}
     </div>
   );
 }
 
+// A project with nothing yet: the four steps alone
+function Start() {
+  return (
+    <div className="home-start">
+      <h2>A new project. Four steps to a first fit.</h2>
+      <p>Each step makes one thing and links it to the last; take them in any order. The map of the project comes under them once there is something to show.</p>
+      <Steps />
+    </div>
+  );
+}
+
+// A project with something: the four steps too, until a fit has run
 function Overview() {
+  const { project } = useStudio();
+  const runs = useProject(project).data?.runs ?? [];
   return (
     <div className="home-grid">
+      {runs.length === 0 && (
+        <Panel title="Four steps to a first fit" className="home-first">
+          <Steps />
+        </Panel>
+      )}
       <div className="home-main">
         <ProjectMap />
         <div className="home-row">

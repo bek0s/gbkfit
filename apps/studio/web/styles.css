@@ -206,6 +206,9 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 /* adding data, and a dataset */
 .kinds { display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
 .kinds .eyebrow { padding: 0 8px 3px; }
+/* (the datasets of a project of many: five and a half, the rest scrolled,
+   so that the kinds under them stay in view) */
+.kinds-few { max-height: 229px; overflow: auto; }
 .kinds b { display: block; font: var(--text-body); font-weight: 600; }
 .kinds b + span { display: block; font: var(--text-caption); color: var(--muted); }
 .picker-path { font: var(--text-data-small); color: var(--faint); }
@@ -387,12 +390,12 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .spectrum figcaption { display: flex; justify-content: space-between; margin-top: 3px; font: var(--text-data-small); color: var(--faint); }
 
 /* home: the project's map, what runs, the next steps, runs, recent and
-   notes; or the four steps of a new project */
+   notes; and the four steps of a new project, until a fit has run */
 .home-counts { padding-bottom: 3px; color: var(--faint); font: var(--text-data-small); }
 .home-screen { container-type: inline-size; }
 /* (two columns, each a stack of its panels: the map with the runs and the
    recent under it, and the side) */
-.home-grid { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; padding: 14px 18px 18px; align-items: start; }
+.home-grid { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; padding: 14px 18px 18px; align-items: start; align-content: start; }
 .home-main { min-width: 0; display: grid; gap: 14px; }
 .home-side { display: grid; gap: 14px; }
 .home-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
@@ -450,8 +453,15 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .home-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
 .home-step { display: grid; gap: 10px; align-content: start; justify-items: start; min-height: 240px; padding: 20px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); }
 .home-step b { font: var(--text-subtitle); }
-.home-step span { color: var(--fg2); font: var(--text-body); }
+.home-step > span { color: var(--fg2); font: var(--text-body); }
 .home-step > :last-child { margin-top: auto; }
+/* (over the map, once there is something: across it, each without its
+   words, on a line) */
+.home-first { grid-column: 1 / -1; }
+.home-first .home-step { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 0; padding: 10px 12px; }
+.home-first .home-step > span:not(.home-step-n) { display: none; }
+.home-first .home-step > :last-child { margin-top: 0; }
+.home-step[data-done] > b { color: var(--muted); }
 .home-step-n { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent-text) !important; font: var(--text-data) !important; }
 .recent { display: grid; gap: 2px; }
 

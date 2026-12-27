@@ -4,7 +4,7 @@
 // of its mock data, and more), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { firstSentence, isObject, membersOf, propertiesOf, resolve, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/schema';
+import { firstSentence, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/schema';
 
 // The options of an observation by the block of the sheet that sets them
 // (which block shows an option; every rule of them is the library's):
@@ -62,6 +62,17 @@ export function samplingKeys(member: Schema | undefined): string[] {
 // measured from)
 export function withSampling(options: Options, sampling: Options): Options {
   return Object.entries(sampling).reduce((next, [key, value]) => withKey(next, key, value ?? undefined), options);
+}
+
+// A new observation of a dataset (see withSampling): what its kind starts
+// with, on the sampling of the data, seen with their beam, if they have
+// one. The channels of the cube that maps are measured from are not given
+// a number: they then cover the velocities of the data of a fit
+export function observationOf(given: { type: string; sampling: Options; psf: Options | null }, defs: Defs | undefined): Options {
+  const { spectral, ...start } = startOfMember(memberOf(defs, 'observation', given.type));
+  const kept = isObject(spectral) ? { ...start, spectral: withKey(spectral, 'size', undefined) } : start;
+  const seen = given.psf ? { ...kept, instrument: { ...objectAt(kept, 'instrument'), psf: given.psf } } : kept;
+  return withSampling({ type: given.type, ...seen }, given.sampling);
 }
 
 // Whether a kind has an option (by its schema)

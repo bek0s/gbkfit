@@ -927,6 +927,14 @@ export function useObservationDescription(project: string, observation: Record<s
   });
 }
 
+// The same, once, of an observation by name or of its options: resolves to
+// what the library says of it
+export function useDescribeObservation(project: string) {
+  return useMutation({
+    mutationFn: (observation: string | Record<string, unknown>) => data(api.POST('/api/v1/observations/describe', { body: { project, observation } })),
+  });
+}
+
 // A part that observations share (a PSF, an LSF or a noise) of options of
 // a piece of a project as the library describes it: its problems, and of
 // an LSF with no error, the units of its widths with their kinds (see the

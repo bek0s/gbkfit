@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { kindLine, retypedObservation, withPath, withSampling } from './model';
+import { kindLine, observationOf, retypedObservation, withPath, withSampling } from './model';
 import { pairText } from '../../components/OptionRows';
 import { testGalaxy } from './testGalaxy';
 
@@ -57,4 +57,15 @@ test('the sampling of a dataset replaces that of an observation, and nothing els
   // regions of the data come with them in a fit)
   const maps = { type: 'pixel_moments', size: [48, 48], rota: 3, regions: { ids: [1] }, spectral: { step: 5, convention: 'optical' }, flux_floor: 1e-3 };
   expect(withSampling(maps, { size: [6, 5], rota: 0, regions: null })).toEqual({ type: 'pixel_moments', size: [6, 5], rota: 0, spectral: { step: 5, convention: 'optical' }, flux_floor: 1e-3 });
+});
+
+test('a new observation of a dataset is on its sampling, with its beam', () => {
+  const member = (type: string, start: object) => ({ properties: { type: { const: type } }, examples: [{ type, ...start }] });
+  const spectral = { size: 40, step: 10, convention: 'radio' };
+  const defs = { observation: { oneOf: [member('pixel_spectra', { size: [48, 48], spectral }), member('pixel_moments', { size: [48, 48], spectral })] } };
+  const psf = { type: 'gauss', bmaj: 3, bmin: 2, bpa: 20 };
+  const channels = { size: 7, step: 4, convention: 'optical' };
+  expect(observationOf({ type: 'pixel_spectra', sampling: { size: [6, 5], spectral: channels }, psf }, defs)).toEqual({ type: 'pixel_spectra', size: [6, 5], spectral: channels, instrument: { psf } });
+  // (the cube of maps: as wide as the velocities of the data)
+  expect(observationOf({ type: 'pixel_moments', sampling: { size: [6, 5] }, psf: null }, defs)).toEqual({ type: 'pixel_moments', size: [6, 5], spectral: { step: 10, convention: 'radio' } });
 });
