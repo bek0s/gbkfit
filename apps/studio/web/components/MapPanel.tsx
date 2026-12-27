@@ -21,7 +21,7 @@ import { significant } from './format';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { MapView, rescale, useZoom, type Region } from './MapView';
 import { regionStats, statsText } from './regions';
-import { pixelRatio, type SkyFrame } from './sky';
+import { pixelRatio, skyOf, type SkyFrame } from './sky';
 import { IconButton } from './ui/basics';
 
 // The width of the side of a map (its colour bar), with its gap, and the
@@ -219,8 +219,8 @@ export function MapPanel({
 }
 
 // (a pixel on the sky: arcsec from the reference pixel)
-function skyText([x, y]: [number, number], { step, rpix }: SkyFrame): string {
-  return `(${signed((x - rpix[0]) * step[0])}″, ${signed((y - rpix[1]) * step[1])}″)`;
+function skyText(pixel: [number, number], frame: SkyFrame): string {
+  return `(${skyOf(pixel, frame).map((x) => `${signed(x)}″`).join(', ')})`;
 }
 
 // (the selection: its size, in pixels, or else on the sky; and the

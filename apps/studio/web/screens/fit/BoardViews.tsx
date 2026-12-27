@@ -16,7 +16,7 @@ import { mapUnit, SNR } from '../../components/CubeViewer';
 import { LinePick, lineShown } from '../../components/LinePick';
 import { significant, ticks } from '../../components/format';
 import { robustRange, type Colours } from '../../components/MapPanel';
-import { directionOf, frameOf, skyAlong, type SkyFrame } from '../../components/sky';
+import { directionOf, frameOf, pixelOf, skyAlong, skyOf, type SkyFrame } from '../../components/sky';
 import { IconButton } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { StepSlider } from '../../components/ui/sliders';
@@ -27,6 +27,7 @@ import {
   Cell,
   CutEnds,
   FootAxis,
+  frameIn,
   mapSize,
   modelColour,
   onSky,
@@ -96,14 +97,14 @@ function cubeOf(items: ItemArrays[]): ItemArrays {
 // pixel the model measures positions from (arcsec), if known
 function placeText(frame: SkyFrame | null, x: number, y: number): string {
   if (!frame) return `pixel ${x}, ${y}`;
-  const [dx, dy] = [0, 1].map((k) => ([x, y][k] - frame.rpix[k]) * frame.step[k]);
+  const [dx, dy] = skyOf([x, y], frame);
   return `pixel ${x}, ${y} · ${short(dx)}″, ${short(dy)}″`;
 }
 
 // The pixels of the model's centre on the grid of an observation, if known
 function centrePixel(frame: SkyFrame | null, centre: number[] | null | undefined): [number, number] | null {
   if (!frame || !centre || centre.length < 2) return null;
-  return [frame.rpix[0] + centre[0] / frame.step[0], frame.rpix[1] + centre[1] / frame.step[1]];
+  return pixelOf([centre[0], centre[1]], frame);
 }
 
 // An angle, as a readout says it (degrees, to a tenth)
@@ -319,7 +320,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   const [nx, ny, nchannels] = first.model.shape;
   const observed = models[0].observed;
   const velocities = observed.velocities ?? null;
-  const frame = frameOf(first.model.step, first.model.rpix);
+  const frame = frameIn(models[0].observed, first.model);
   const [layout, setLayout] = useState<'side' | 'contours'>('side');
   const [every, setEvery] = useState<'1' | '3' | '5'>('3');
   const step = Number(every);
@@ -632,7 +633,7 @@ export function PVView(props: ViewProps) {
   const { models, mode, marks, onMarks } = props;
   const first = cubeOf(models[0].items);
   const cubes = models.map((model) => cubeOf(model.items));
-  const frame = frameOf(first.model.step, first.model.rpix);
+  const frame = frameIn(models[0].observed, first.model);
   const subject = subjectOf(models);
   const placement = subject.observed.placement;
   const centre = centrePixel(frame, placement?.centre);
@@ -1082,7 +1083,7 @@ function ProfileKey({ models, errors, dots = false }: { models: BoardModel[]; er
 export function SpectraView({ models, residuals, switcher, marks, onMarks }: ViewProps) {
   const first = cubeOf(models[0].items);
   const cubes = models.map((model) => cubeOf(model.items));
-  const frame = frameOf(first.model.step, first.model.rpix);
+  const frame = frameIn(models[0].observed, first.model);
   const profiles = useProfilesOf(
     first.data?.path,
     cubes.map((cube) => cube.model.path),
@@ -1609,7 +1610,7 @@ export function MapsView(props: ViewProps) {
   );
   const columns = partsWhereLit(models, 'moment0', read);
   const shape = (maps[0] ?? first.items[0]).model.shape;
-  const frame = frameOf(maps[0]?.model.step, maps[0]?.model.rpix);
+  const frame = frameIn(models[0].observed, maps[0]?.model);
   // (the cut across the maps: as dragged, or at first along the major axis
   // of the model they are about, through its centre)
   const placement = subjectOf(models).observed.placement;
@@ -1727,7 +1728,7 @@ function MapGrid({
 }: ViewProps & { cube: ItemArrays; columns: MapColumn[]; error: string | null; options: ReactNode; note: string | null; over?: ReactNode; below?: ReactNode }) {
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [nx, ny] = cube.model.shape;
-  const frame = frameOf(cube.model.step, cube.model.rpix);
+  const frame = frameIn(models[0].observed, cube.model);
   const [width, height] = mapSize(CELL[size] * 1.45, [nx, ny], frame);
   // (the residuals as shown: over the noise, if the maps have them)
   const shown: ResidualMode = mode === 'sigma' && columns.some((column) => column.models.some((maps) => maps.residual)) ? 'sigma' : 'difference';

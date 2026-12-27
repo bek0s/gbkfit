@@ -15,7 +15,7 @@ import { useBlockPath, useObserved, usePiece, type GalaxyRender } from '../../ap
 import { CubeViewer } from '../../components/CubeViewer';
 import { MapsViewer, type MapItem } from '../../components/MapsViewer';
 import type { Region } from '../../components/MapView';
-import { fieldOf, frameAbout, frameOf, overlap, type SkyFrame } from '../../components/sky';
+import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '../../components/sky';
 import type { Options } from '../../components/schema';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
@@ -75,7 +75,7 @@ type Observed = NonNullable<ReturnType<typeof useObserved>['data']>;
 // y; arcsec), if it is all out of it
 function shiftInto(observed: Observed, render: GalaxyRender): [number, number] | null {
   const [array] = observed.arrays;
-  const frame = frameOf(array?.step, array?.rpix);
+  const frame = frameOf(array?.step, array?.rpix, observed.rota);
   if (!frame) return null;
   const field = fieldOf(frame, [array.shape[0], array.shape[1]]);
   const shape: [number, number] = [render.size, render.size];
@@ -93,8 +93,8 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
     return <p className="note">The Studio does not show this kind of observation ({observed.type.replaceAll('_', ' ')}) yet.</p>;
   }
   const [model] = models;
-  const kept = frameOf(model.step, model.rpix);
-  const frame: SkyFrame | null = kept && shift ? { ...kept, rpix: [kept.rpix[0] + shift[0] / kept.step[0], kept.rpix[1] + shift[1] / kept.step[1]] } : kept;
+  const kept = frameOf(model.step, model.rpix, observed.rota);
+  const frame: SkyFrame | null = kept && shift ? { ...kept, rpix: pixelOf(shift, kept) } : kept;
   if (observed.type === 'pixel_spectra') {
     return (
       <CubeViewer

@@ -1,17 +1,38 @@
 // The pixels of a map on the sky, as the model measures positions there
-// (arcsec, from a reference pixel, as xpos and ypos): their size and that
-// pixel (x, y; 0-based); a pixel (x, y) is at (x - rpix) * step.
+// (arcsec, from a reference pixel, as xpos and ypos): their size, that
+// pixel (x, y; 0-based), and their rotation, the position angle of their
+// y axis (degrees, from +y towards -x).
 
 export interface SkyFrame {
   step: [number, number];
   rpix: [number, number];
+  rota: number;
 }
 
-// The frame of an array of the server (its step and reference pixel), if
-// it has coordinates on the sky
-export function frameOf(step: number[] | null | undefined, rpix: number[] | null | undefined): SkyFrame | null {
+// The frame of an array of the server (its step, reference pixel and
+// rotation), if it has coordinates on the sky
+export function frameOf(step: number[] | null | undefined, rpix: number[] | null | undefined, rota = 0): SkyFrame | null {
   if (!step || !rpix || step.length < 2 || rpix.length < 2 || !step[0] || !step[1]) return null;
-  return { step: [step[0], step[1]], rpix: [rpix[0], rpix[1]] };
+  return { step: [step[0], step[1]], rpix: [rpix[0], rpix[1]], rota };
+}
+
+// A vector on the sky, along the axes of pixels of a rotation (degrees)
+function turned([x, y]: [number, number], rota: number): [number, number] {
+  const angle = (rota * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [cos * x + sin * y, cos * y - sin * x];
+}
+
+// The pixel of a frame at a position on the sky (as the library's
+// sky_to_pixel)
+export function pixelOf(position: [number, number], { step, rpix, rota }: SkyFrame): [number, number] {
+  const [x, y] = turned(position, rota);
+  return [rpix[0] + x / step[0], rpix[1] + y / step[1]];
+}
+
+// The position on the sky of a pixel of a frame
+export function skyOf([x, y]: [number, number], { step, rpix, rota }: SkyFrame): [number, number] {
+  return turned([(x - rpix[0]) * step[0], (y - rpix[1]) * step[1]], -rota);
 }
 
 // The height of the pixels of a frame over their width, on the sky (1 if
@@ -22,9 +43,9 @@ export function pixelRatio(frame: SkyFrame | null): number {
 
 // The direction on the pixels of a frame of a position angle on the sky
 // (degrees, from +y towards -x), of a length of 1 pixel: that of the angle
-// itself, if they are square, or not known
+// itself, if they are square and not turned, or not known
 export function directionOf(pa: number, frame: SkyFrame | null): [number, number] {
-  const angle = (pa * Math.PI) / 180;
+  const angle = ((pa - (frame?.rota ?? 0)) * Math.PI) / 180;
   const [sx, sy] = frame?.step ?? [1, 1];
   const [dx, dy] = [-Math.sin(angle) / sx, Math.cos(angle) / sy];
   const length = Math.hypot(dx, dy);
@@ -38,7 +59,8 @@ export function skyAlong([dx, dy]: [number, number], frame: SkyFrame | null): nu
   return Math.hypot(dx * sx, dy * sy);
 }
 
-// A field on the sky: its centre and its size (x, y; arcsec)
+// A field on the sky: its centre, and its size along its pixels (x, y;
+// arcsec)
 export interface SkyField {
   centre: [number, number];
   size: [number, number];
@@ -47,14 +69,14 @@ export interface SkyField {
 // The frame of a map of nx by ny pixels of a step about a centre (e.g. a
 // render of a galaxy, about it)
 export function frameAbout(centre: [number, number], step: number, [nx, ny]: [number, number]): SkyFrame {
-  return { step: [step, step], rpix: [(nx - 1) / 2 - centre[0] / step, (ny - 1) / 2 - centre[1] / step] };
+  return { step: [step, step], rpix: [(nx - 1) / 2 - centre[0] / step, (ny - 1) / 2 - centre[1] / step], rota: 0 };
 }
 
 // The field of a map of nx by ny pixels of a frame
-export function fieldOf({ step, rpix }: SkyFrame, [nx, ny]: [number, number]): SkyField {
+export function fieldOf(frame: SkyFrame, [nx, ny]: [number, number]): SkyField {
   return {
-    centre: [((nx - 1) / 2 - rpix[0]) * step[0], ((ny - 1) / 2 - rpix[1]) * step[1]],
-    size: [nx * Math.abs(step[0]), ny * Math.abs(step[1])],
+    centre: skyOf([(nx - 1) / 2, (ny - 1) / 2], frame),
+    size: [nx * Math.abs(frame.step[0]), ny * Math.abs(frame.step[1])],
   };
 }
 

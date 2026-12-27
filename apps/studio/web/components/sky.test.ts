@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { directionOf, fieldOf, frameAbout, frameOf, overlap, pixelRatio, skyAlong } from './sky';
+import { directionOf, fieldOf, frameAbout, frameOf, overlap, pixelOf, pixelRatio, skyAlong, skyOf } from './sky';
 
 describe('the pixels of an array on the sky', () => {
   it('are known from its step and reference pixel', () => {
-    expect(frameOf([-2, 2, 5], [3, 4, 0])).toEqual({ step: [-2, 2], rpix: [3, 4] });
+    expect(frameOf([-2, 2, 5], [3, 4, 0])).toEqual({ step: [-2, 2], rpix: [3, 4], rota: 0 });
   });
 
   it('are not known without them', () => {
@@ -14,7 +14,7 @@ describe('the pixels of an array on the sky', () => {
 });
 
 describe('pixels that are not square', () => {
-  const frame = { step: [6, 3] as [number, number], rpix: [0, 0] as [number, number] };
+  const frame = { step: [6, 3] as [number, number], rpix: [0, 0] as [number, number], rota: 0 };
 
   it('have a ratio on the sky', () => {
     expect(pixelRatio(frame)).toBe(0.5);
@@ -37,10 +37,32 @@ describe('pixels that are not square', () => {
   });
 });
 
+describe('pixels turned on the sky', () => {
+  // (their y axis at a position angle of 30 degrees)
+  const frame = frameOf([0.5, 0.5], [10, 20], 30)!;
+
+  it('have the direction of their y axis at their rotation', () => {
+    const [dx, dy] = directionOf(30, frame);
+    expect(dx).toBeCloseTo(0);
+    expect(dy).toBeCloseTo(1);
+  });
+
+  it('are where the library has them (sky_to_pixel)', () => {
+    // 2 arcsec along that position angle: 4 pixels up
+    const angle = Math.PI / 6;
+    const [x, y] = pixelOf([-2 * Math.sin(angle), 2 * Math.cos(angle)], frame);
+    expect(x).toBeCloseTo(10);
+    expect(y).toBeCloseTo(24);
+    const [sx, sy] = skyOf([x, y], frame);
+    expect(sx).toBeCloseTo(-1);
+    expect(sy).toBeCloseTo(Math.sqrt(3));
+  });
+});
+
 describe('the field of a map', () => {
   it('is about the centre that its frame is made about', () => {
     const frame = frameAbout([343, -294], 0.5, [21, 11]);
-    expect(frame).toEqual({ step: [0.5, 0.5], rpix: [10 - 686, 5 + 588] });
+    expect(frame).toEqual({ step: [0.5, 0.5], rpix: [10 - 686, 5 + 588], rota: 0 });
     expect(fieldOf(frame, [21, 11])).toEqual({ centre: [343, -294], size: [10.5, 5.5] });
   });
 

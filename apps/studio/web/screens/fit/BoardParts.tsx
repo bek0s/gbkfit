@@ -156,33 +156,37 @@ export interface Cursor {
   y: number;
 }
 
+// The frame of the pixels of an array of an observation on the sky (none:
+// not known)
+export function frameIn(observed: SetupObserved, array: ObservedArray | undefined): SkyFrame | null {
+  return frameOf(array?.step, array?.rpix, observed.rota);
+}
+
 // Where the maps of an observation are on the sky, for their marks: the
-// frame of their pixels, the position angle of their y axis (degrees), and
-// the PSF (none without one)
+// frame of their pixels, and the PSF (none without one)
 export interface OnSky {
   frame: SkyFrame;
-  rota: number;
   psf: Ellipse | null;
 }
 
 // Where the maps of an array of an observation are (none: not known)
 export function onSky(observed: SetupObserved, array: ObservedArray): OnSky | null {
-  const frame = frameOf(array.step, array.rpix);
-  return frame && { frame, rota: observed.rota, psf: psfEllipse(observed.psf) };
+  const frame = frameIn(observed, array);
+  return frame && { frame, psf: psfEllipse(observed.psf) };
 }
 
 // The marks of a map of the sky of a size (px), nx pixels across: north
 // and east in its upper right corner, the PSF at its half maximum in its
 // lower left one, and a scale bar in its lower right one, off its foot by
 // so many px
-function MapMarks({ sky: { frame, rota, psf }, nx, width, height, lift }: { sky: OnSky; nx: number; width: number; height: number; lift: number }) {
+function MapMarks({ sky: { frame, psf }, nx, width, height, lift }: { sky: OnSky; nx: number; width: number; height: number; lift: number }) {
   // (px to the arcsec)
   const scale = width / (nx * Math.abs(frame.step[0]));
   const bar = barLength(width / scale / 2);
   const foot = height - 7 - lift;
   // (a length along a position angle, down the page from the corner)
   const along = (pa: number, length: number) => {
-    const angle = ((pa - rota) * Math.PI) / 180;
+    const angle = ((pa - frame.rota) * Math.PI) / 180;
     return [-Math.sin(angle) * length, -Math.cos(angle) * length];
   };
   const letters = [
@@ -197,7 +201,7 @@ function MapMarks({ sky: { frame, rota, psf }, nx, width, height, lift }: { sky:
     <>
       <path d={`M${north}L${corner.join(' ')}L${east}`} />
       <path d={`M${width - 7 - bar * scale} ${foot}H${width - 7}`} />
-      {psf && <ellipse cx={beam[0]} cy={beam[1]} rx={minor / 2} ry={major / 2} transform={`rotate(${rota - psf.angle} ${beam.join(' ')})`} />}
+      {psf && <ellipse cx={beam[0]} cy={beam[1]} rx={minor / 2} ry={major / 2} transform={`rotate(${frame.rota - psf.angle} ${beam.join(' ')})`} />}
     </>
   );
   return (
