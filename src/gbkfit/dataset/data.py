@@ -134,18 +134,20 @@ class _Arrays(NamedTuple):
             cls,
             data: np.ndarray,
             mask: np.ndarray | None,
-            error: np.ndarray | float | None
+            error: np.ndarray | float | None,
+            copy: bool = True
     ) -> _Arrays:
         """
         Return the arrays of values, their mask and errors as Data keeps
-        them (see Data), or raise ValueError if they are not valid.
+        them (see Data), or raise ValueError if they are not valid: as
+        copies, or, of arrays that are no one else's, changed in place.
         """
-        data = _as_float(data)
+        data = _as_float(data, copy=copy)
         mask = (
             np.ones_like(data) if mask is None
-            else _as_float(mask, data.dtype))
+            else _as_float(mask, data.dtype, copy))
         if error is not None:
-            error = _as_float(error, data.dtype)
+            error = _as_float(error, data.dtype, copy)
             if error.ndim == 0:
                 error = np.full_like(data, error)
         if np.any(~np.isfinite(mask)):
@@ -171,10 +173,11 @@ class _Arrays(NamedTuple):
                     f"{np.count_nonzero(negative)} are, down to "
                     f"{error[negative].min():g}")
             total_mask &= np.isfinite(error) & (error > 0)
+        mask[...] = total_mask
         data[~total_mask] = np.nan
         if error is not None:
             error[~total_mask] = np.nan
-        return cls(data, total_mask.astype(data.dtype), error)
+        return cls(data, mask, error)
 
 
 class NoiseCorrelation(NamedTuple):
@@ -684,6 +687,7 @@ class Data:
         read = self._read()
         arrays = (
             read._fresh() if isinstance(read, Data)
+            else read if isinstance(read, _Arrays)
             else _Arrays.checked(*read))
         if arrays.data.shape != self._shape:
             raise ValueError(
@@ -723,12 +727,13 @@ class _FileReader:
         self._opened = opened
         self._error = error
 
-    def __call__(self) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    def __call__(self) -> _Arrays:
+        # The arrays read are of this data item alone: not copied, as
+        # cubes can be of gigabytes
         arrays = self._opened.read()
-        errors = (
-            arrays.error if self._error is None
-            else np.full(arrays.data.shape, self._error, dtype=float))
-        return arrays.data, arrays.mask, errors
+        return _Arrays.checked(
+            arrays.data, arrays.mask,
+            arrays.error if self._error is None else self._error, copy=False)
 
 
 class _Changed:
@@ -814,18 +819,22 @@ def _in_unit(
             f"{target!r}") from None
 
 
-def _as_float(x: np.ndarray, dtype: np.dtype | None = None) -> np.ndarray:
+def _as_float(
+        x: np.ndarray, dtype: np.dtype | None = None, copy: bool = True
+) -> np.ndarray:
     """
     Return a copy of an array of floats, in native byte order (the copy
-    leaves the caller's array unchanged): of the given dtype, or else
-    floats keep their type and other types become float64.
+    leaves the caller's array unchanged; without copy, the array itself,
+    if it is as asked): of the given dtype, or else floats keep their
+    type and other types become float64.
     """
     x = np.asarray(x)
     if dtype is None:
         dtype = (
             x.dtype if np.issubdtype(x.dtype, np.floating)
             else np.dtype(np.float64))
-    return np.array(x, dtype=np.dtype(dtype).newbyteorder('='))
+    return np.array(
+        x, dtype=np.dtype(dtype).newbyteorder('='), copy=copy or None)
 
 
 def _make_beam(beam: Beam | Mapping[str, Any] | None) -> Beam | None:

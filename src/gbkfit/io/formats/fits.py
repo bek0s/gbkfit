@@ -67,12 +67,14 @@ def read_image(
         filename: str, key: int | str | None
 ) -> tuple[np.ndarray, astropy.io.fits.Header]:
     """
-    Return the image of an HDU of a FITS file and its header
-    (see _image_hdu).
+    Return the image of an HDU of a FITS file, in native byte order, and
+    its header (see _image_hdu).
     """
     with open_fits(filename) as hdus:
         found = _image_hdu(filename, hdus, key)
-        return np.array(found.data), found.header.copy()
+        # Copied once, from the file: cubes can be of gigabytes
+        dtype = found.data.dtype.newbyteorder('=')
+        return np.array(found.data, dtype=dtype), found.header.copy()
 
 
 def read_header(

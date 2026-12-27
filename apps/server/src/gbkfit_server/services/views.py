@@ -52,8 +52,9 @@ __all__ = [
 ]
 
 
-# The cubes kept
-_KEPT = 2
+# The cubes kept: the latest, as many as fit in this many bytes (at
+# least the last one)
+_KEPT_BYTES = 2 ** 31
 
 # The cubes made here that are kept: the latest, as many as fit in this
 # many bytes (at least the last one; e.g. the arrays of an observation
@@ -207,6 +208,9 @@ class Views:
             tuple, dict[tuple, dict[str, np.ndarray]]] = {}
         self._masks: dict[tuple, dict[tuple, np.ndarray]] = {}
         self._lock = threading.Lock()
+        # Held as a cube is read: one at a time, as the page asks for
+        # several views of one at once, each of which would read it
+        self._reading = threading.Lock()
         # The cubes made here, by their paths, and how many were made
         self._made: collections.OrderedDict[str, Cube] = \
             collections.OrderedDict()
@@ -249,17 +253,31 @@ class Views:
                     return self._made[path]
             raise Invalid(f"the cube {path} is no longer kept; make it again")
         key = self._key(path, hdu, reading)
-        with self._lock:
-            if key in self._cubes:
-                self._cubes.move_to_end(key)
-                return self._cubes[key]
-        cube = _read(self._workspace.file(path), hdu, reading)
-        with self._lock:
-            self._cubes[key] = cube
-            while len(self._cubes) > _KEPT:
-                old, _ = self._cubes.popitem(last=False)
-                self._forget(old)
+        if (cube := self._latest(key)) is not None:
+            return cube
+        with self._reading:
+            # Read by another while this waited
+            if (cube := self._latest(key)) is not None:
+                return cube
+            cube = _read(self._workspace.file(path), hdu, reading)
+            with self._lock:
+                self._cubes[key] = cube
+                while len(self._cubes) > 1 and sum(
+                        c.values.nbytes for c in self._cubes.values()) \
+                        > _KEPT_BYTES:
+                    old, _ = self._cubes.popitem(last=False)
+                    self._forget(old)
         return cube
+
+    def _latest(self, key: tuple) -> Cube | None:
+        """
+        Return a cube that is kept, by its key, now the latest used.
+        """
+        with self._lock:
+            if key not in self._cubes:
+                return None
+            self._cubes.move_to_end(key)
+            return self._cubes[key]
 
     def _forget(self, key: tuple) -> None:
         """
@@ -328,10 +346,14 @@ class Views:
                 f"the cube has {nx} x {ny} pixels; not the region "
                 f"({x0}-{x1}, {y0}-{y1})")
         pixels = values[:, y0:y1 + 1, x0:x1 + 1]
+        # Channel by channel: a sum of all of a cube at once takes the
+        # memory of another
         if errors is not None:
-            return _error_of_sum(pixels, errors)
-        missing = np.isnan(pixels).all(axis=(1, 2))
-        return np.where(missing, np.nan, np.nansum(pixels, axis=(1, 2)))
+            return np.array([
+                _error_of_sum(channel, errors) for channel in pixels])
+        return np.array([
+            np.nan if np.isnan(channel).all() else np.nansum(channel)
+            for channel in pixels])
 
     def pv(
             self, path: str, hdu: int, pa: float,
@@ -533,22 +555,19 @@ class Views:
         return filename, hdu, os.stat(filename).st_mtime_ns, reading
 
 
-def _error_of_sum(errors: np.ndarray, kind: str) -> np.ndarray:
+def _error_of_sum(errors: np.ndarray, kind: str) -> float:
     """
-    Return the error of the sum of the pixels of each channel of a cube,
-    of their errors of a kind (a power of their standard deviations), as
+    Return the error of the sum of the pixels of a channel, of their
+    errors of a kind (a power of their standard deviations), as
     independent ones: the root of the sum of the squares of the standard
     deviations. Those not known (NaN, or not above 0) are left out; NaN
     where none is.
     """
     power = dict(sigma=1, variance=2, inverse_variance=-2)[kind]
-    known = np.isfinite(errors) & (errors > 0)
-    variances = np.sum(
-        np.power(errors, 2 / power, where=known, out=np.zeros(
-            errors.shape)), axis=(1, 2))
-    return np.power(
-        variances, power / 2, where=variances > 0,
-        out=np.full(variances.shape, np.nan))
+    known = errors[np.isfinite(errors) & (errors > 0)].astype(float)
+    if known.size == 0:
+        return np.nan
+    return float(np.sum(known ** (2 / power)) ** (power / 2))
 
 
 def signal_of(

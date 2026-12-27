@@ -106,7 +106,7 @@ class Arrays:
         The errors: standard deviations, in the unit of the values; NaN
         where invalid.
     mask : np.ndarray
-        The mask: 1 where valid, 0 elsewhere.
+        The mask: 1 where valid, 0 elsewhere; of the type of the values.
     header : Header
         The header of the values, in the orientation of the model
         (see model_header).
@@ -293,11 +293,14 @@ class OpenedArrays:
             marked = masks != 0
             valid &= np.isfinite(masks) & (
                 marked if self.mask_kind == 'valid' else ~marked)
+        # In place: the arrays are of this reading alone, and cubes can
+        # be of gigabytes
+        values[~valid] = np.nan
+        if errors is not None:
+            errors[~valid] = np.nan
         return Arrays(
-            np.where(valid, values, np.nan),
-            None if errors is None else np.where(valid, errors, np.nan),
-            valid.astype(float), self.data.header, self.unit, self.beam,
-            self.data.orientation)
+            values, errors, valid.astype(values.dtype), self.data.header,
+            self.unit, self.beam, self.data.orientation)
 
 
 class _Target(NamedTuple):
@@ -1280,8 +1283,8 @@ def _standard_deviations(
 ) -> np.ndarray:
     """
     Return errors of a kind (see read_arrays), in the unit of the data
-    raised to the power of their kind, as standard deviations; negative
-    errors are an error.
+    raised to the power of their kind, as standard deviations (made in
+    place); negative errors are an error.
     """
     with np.errstate(invalid='ignore'):
         negative = errors < 0
@@ -1290,10 +1293,10 @@ def _standard_deviations(
             f"{source}: the errors cannot be negative; "
             f"{np.count_nonzero(negative)} are, down to {np.nanmin(errors):g}")
     if kind == 'variance':
-        return np.sqrt(errors)
+        return np.sqrt(errors, out=errors)
     if kind == 'inverse_variance':
-        with np.errstate(divide='ignore'):
-            return np.where(errors > 0, 1 / np.sqrt(errors), np.nan)
+        errors[errors == 0] = np.nan
+        return np.divide(1, np.sqrt(errors, out=errors), out=errors)
     return errors
 
 

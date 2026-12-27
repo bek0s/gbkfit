@@ -61,7 +61,7 @@ def has_continuum(cube: np.ndarray) -> bool:
         ends = levels[[0, -1]]
         found = (
             (through > _MIN_SNR * error)
-            & (through > _MIN_RATIO * np.nanmax(cube, axis=0))
+            & (through > _MIN_RATIO * np.fmax.reduce(cube, axis=0))
             & np.isfinite(ends).all(axis=0))
         errors = np.stack([
             _error(cube[part], level)
