@@ -24,8 +24,8 @@ from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from .profiles import SphericalDensity
 from .halo_params import (
-    DARK_FRACTIONS, ParameterisationChoice, halo_scales,
-    parameterisation_pdescs)
+    DARK_FRACTIONS, HaloScales, ParameterisationChoice, halo_scales,
+    overdensity_scales, parameterisation_pdescs)
 
 
 __all__ = [
@@ -39,6 +39,7 @@ __all__ = [
     'ProfilePseudoIsothermal',
     'ProfileTruncatedNFW',
     'ProfileZhao',
+    'ScaledHalo',
     'ScaledHaloProfile',
     'halo_profile_parser'
 ]
@@ -147,7 +148,7 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
 
     def at(
             self, params: ParamValues, overdensity_density: float
-    ) -> SphericalDensity:
+    ) -> ScaledHalo:
         """
         See HaloProfile.at; not of a dark fraction, which its halo
         solves (see at_scales).
@@ -166,13 +167,28 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
 
     def at_scales(
             self, rho_s: float, r_s: float, params: ParamValues
-    ) -> SphericalDensity:
+    ) -> ScaledHalo:
         """
         Return the halo of the scale density rho_s (Msun/kpc^3) and
         radius r_s (kpc), and of the values of the parameters of the
         shape of its profile.
         """
-        return _ScaledHalo(self, rho_s, r_s, self._shape_values(params, r_s))
+        return ScaledHalo(self, rho_s, r_s, self._shape_values(params, r_s))
+
+    def scales_of(
+            self,
+            halo: ScaledHalo,
+            params: ParamValues,
+            overdensity_density: float
+    ) -> HaloScales:
+        """
+        Return the scales in every parameterisation of a halo of it
+        (see at_scales), of the values of the parameters of its shape
+        and D rho_ref (see at).
+        """
+        return overdensity_scales(
+            *halo.scales(), overdensity_density,
+            lambda c: self._scaling_mass(c, params))
 
     def _scaling_mass(self, c: float, params: ParamValues) -> float:
         """
@@ -226,7 +242,7 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
         return True
 
 
-class _ScaledHalo(SphericalDensity):
+class ScaledHalo(SphericalDensity):
     """
     A halo of density rho_s f(r / r_s) at the values of its parameters
     (see ScaledHaloProfile.at_scales).
@@ -243,6 +259,10 @@ class _ScaledHalo(SphericalDensity):
         self._rho_s = rho_s
         self._r_s = r_s
         self._shape = shape
+
+    def scales(self) -> tuple[float, float]:
+        """Return rho_s (Msun/kpc^3) and r_s (kpc)."""
+        return self._rho_s, self._r_s
 
     def density(self, r: npt.ArrayLike) -> np.ndarray:
         return self._rho_s * self._profile._density_shape(

@@ -18,6 +18,7 @@ from gbkfit.utils import iterutils
 from ..geometries import geometry_pdesc
 from .base import FollowedDensity, MassComponent, MassContext
 from .disks import MassDisk, TracedDisk
+from .halo_params import HaloScales
 from .points import MassPoint
 from .placement import MassPlace, MassPlane, SkyPlacement, SkyProjected
 from .sky import SkyMass
@@ -388,6 +389,28 @@ class MassModel(Serializable):
                 self._context(component, params, context))
             for component in self._components
             if component.gives_enclosed_mass()}
+
+    def halo_scales(
+            self, params: ParamValues, context: MassContext
+    ) -> dict[str, HaloScales]:
+        """
+        Return the scales of each of its halos that has them, by the
+        name of the halo (see Halo.scales).
+        """
+        return {
+            halo.name(): halo.scales(
+                self.component_params(halo.name(), params),
+                self._context(halo, params, context))
+            for halo in self.scaled_halos()}
+
+    def scaled_halos(self) -> tuple[Halo, ...]:
+        """
+        Return its halos that have the scales of one
+        (see Halo.gives_scales).
+        """
+        return tuple(
+            component for component in self._components
+            if isinstance(component, Halo) and component.gives_scales())
 
     def gives_enclosed_mass(self) -> bool:
         """

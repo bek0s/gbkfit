@@ -66,9 +66,10 @@ def test_circular_velocity_of_the_mass():
     functions = galaxy.plan_functions()
     assert functions.names() == (
         'vcirc', 'vnewton', 'vcirc_bh', 'vcirc_halo', 'mass', 'mass_bh',
-        'mass_halo', 'slope', 'slope_bh', 'slope_halo', 'kpc_per_arcsec',
-        'redshift_at', 'rotation_gas', 'speed_gas', 'dispersion_gas',
-        'density_gas', 'orientation_gas')
+        'mass_halo', 'slope', 'slope_bh', 'slope_halo', 'm200c_halo',
+        'r200c_halo', 'v200c_halo', 'c200c_halo', 'rhos_halo', 'rs_halo',
+        'kpc_per_arcsec', 'redshift_at', 'rotation_gas', 'speed_gas',
+        'dispersion_gas', 'density_gas', 'orientation_gas')
     bound = functions.bind(PARAMS)
     R = np.array([0.5, 2.0, 8.0])
     np.testing.assert_allclose(
@@ -93,6 +94,75 @@ def test_circular_velocity_of_the_mass():
         np.testing.assert_allclose(
             bound[name](table['radius_kpc'].value), table[name].value,
             rtol=1e-12)
+
+
+def halo_scales(profile, params, **options):
+    """
+    The scales of a halo of the profile and of the values of its
+    parameters, about the black hole of the galaxy of the gas disk, by
+    their names without that of the halo; and its functions.
+    """
+    halo = dict(type='halo', name='halo', profile=profile) | options
+    values = {k: v for k, v in PARAMS.items()
+              if not k.startswith('mass_halo')}
+    values |= {f'mass_halo_{k}': v for k, v in params.items()}
+    functions = gas_galaxy(mass=[MASS[0], halo]).plan_functions()
+    bound = functions.bind(values)
+    return {
+        name.removesuffix('_halo'): bound[name]
+        for name in functions.halo_scales()['halo']}, bound
+
+
+@pytest.mark.parametrize('kind, shape', [
+    ('nfw', {}), ('burkert', {}), ('einasto', dict(alpha=0.2)),
+    ('core_nfw', dict(rc=3, n=0.7)), ('truncated_nfw', dict(rt=60))])
+def test_scales_of_a_halo_in_every_parameterisation(kind, shape):
+    # A halo of a mass and a concentration, given by its other scales,
+    # is the same: also one whose core or truncation is not part of its
+    # mass
+    def scales(parameterisation, **params):
+        return halo_scales(
+            dict(type=kind, parameterisation=parameterisation),
+            params | shape)[0]
+    given = scales('mass_concentration', log_m=12, c=8)
+    assert list(given) == ['m200c', 'r200c', 'v200c', 'c200c', 'rhos', 'rs']
+    assert given['m200c'] == pytest.approx(1e12, rel=1e-10)
+    assert given['c200c'] == pytest.approx(8, rel=1e-10)
+    assert given['r200c'] == pytest.approx(8 * given['rs'], rel=1e-10)
+    assert given['v200c'] == pytest.approx(
+        np.sqrt(G * 1e12 / given['r200c']), rel=1e-7)
+    assert scales('velocity_concentration', v=given['v200c'], c=8) \
+        == pytest.approx(given, rel=1e-9)
+    assert scales(
+        'density_radius', log_rho=np.log10(given['rhos']), rs=given['rs']
+    ) == pytest.approx(given, rel=1e-9)
+
+
+def test_scales_of_a_halo_of_an_overdensity_and_of_a_dark_fraction():
+    # The mass within the radius of its overdensity
+    profile = dict(type='nfw', parameterisation='density_radius')
+    given = dict(log_rho=7, rs=12)
+    scales, bound = halo_scales(profile, given, overdensity='500c')
+    assert list(scales)[:4] == ['m500c', 'r500c', 'v500c', 'c500c']
+    assert bound['mass_halo'](scales['r500c']) == pytest.approx(
+        scales['m500c'], rel=1e-9)
+    assert bound['vcirc_halo'](scales['r500c']) == pytest.approx(
+        scales['v500c'], rel=1e-7)
+    wider = halo_scales(profile, given, overdensity='200c')[0]
+    assert wider['r200c'] > scales['r500c']
+    # Of a dark fraction, those that it sets
+    scales, bound = halo_scales(
+        dict(type='nfw', parameterisation='dark_fraction_concentration'),
+        dict(fdm=0.5, rfdm=10, c=8), baryons=['bh'])
+    assert scales['c200c'] == pytest.approx(8, rel=1e-9)
+    assert bound['mass_halo'](scales['r200c']) == pytest.approx(
+        scales['m200c'], rel=1e-9)
+    # A core below the overdensity has no mass of it
+    scales, _ = halo_scales(
+        dict(type='burkert', parameterisation='density_radius'),
+        dict(log_rho=1, rs=12))
+    assert np.isnan([scales[k] for k in ('m200c', 'r200c', 'c200c')]).all()
+    assert scales['rhos'] == pytest.approx(10)
 
 
 def test_density_slopes_of_the_mass():
@@ -492,12 +562,15 @@ def test_derived_values_of_a_group():
     params = param_space_parser.load(
         dict(properties=PARAMS, derived=dict(
             v_bh='vcirc_bh(2.0)', m_bh='v_bh ** 2 * 2.0 / G',
+            log_m='np.log10(m200c_halo)',
             v_sigma='rotation_gas(10) / dispersion_gas(10)')),
         pdescs=group.pdescs(), constants=group.constants(),
         function_names=group.function_names())
     derived = params.derived_values(params.evaluate(), group.plan().functions())
     assert derived['v_bh'] == pytest.approx(np.sqrt(G * 1e10 / 2), rel=1e-9)
     assert derived['m_bh'] == pytest.approx(1e10, rel=1e-9)
+    assert derived['log_m'] == pytest.approx(
+        PARAMS['mass_halo_log_m'], rel=1e-12)
     bound = gas_galaxy().plan_functions().bind(PARAMS)
     assert derived['v_sigma'] == pytest.approx(
         float(bound['rotation_gas'](10) / bound['dispersion_gas'](10)),

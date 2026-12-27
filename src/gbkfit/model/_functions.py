@@ -23,6 +23,7 @@ from ._galaxy_stage import GalaxyStage, GalaxyState
 from .components import DISPERSION_DIRECTIONS, ComponentProfiles
 from .components.stage import ComponentState, GalaxyMass
 from .components.traits import VPT_DIRECTIONS
+from .mass import Halo
 
 if TYPE_CHECKING:
     from .galaxy import Galaxy
@@ -50,6 +51,18 @@ _RADIAL_FAMILIES = dict(
 
 # The families of functions of the mass of the galaxy
 _MASS_FAMILIES = ('vcirc', 'vnewton', 'mass', 'slope')
+
+# The scales of a halo (see HaloScales), by the letters of their names
+# (see GalaxyFunctions), followed by its overdensity, or, of those of
+# its profile, not: with their units
+_OVERDENSITY_SCALES = dict(
+    m=('mass', u.Msun),
+    r=('radius', u.kpc),
+    v=('velocity', u.km / u.s),
+    c=('concentration', u.dimensionless_unscaled))
+_PROFILE_SCALES = dict(
+    rhos=('scale_density', u.Msun / u.kpc ** 3),
+    rs=('scale_radius', u.kpc))
 
 # The families of functions of radii that take a second argument, by the
 # name of the argument (e.g. speed_disk(R, direction))
@@ -93,6 +106,14 @@ class GalaxyFunctions:
       has none (e.g. about a point mass alone)
     - slope_{name}(r): that of its mass component of the name, if it
       gives its enclosed mass
+    - the scales of each of its halos of a scale density and radius
+      (not of nodes), in whichever parameterisation it is given, as
+      numbers (see Halo.scales): of a halo of the name 'halo' and the
+      overdensity '200c', its mass m200c_halo (Msun), radius r200c_halo
+      (kpc), circular velocity v200c_halo (km/s) and concentration
+      c200c_halo (NaN if its mean density is below the overdensity at
+      any radius), and its scale density rhos_halo (Msun/kpc^3) and
+      radius rs_halo (kpc)
     - kpc_per_arcsec: the length of an arcsec in it (kpc), if it has a
       distance (with or without mass)
     - redshift_at(v): its redshift at the systemic velocities v (km/s;
@@ -238,6 +259,17 @@ class GalaxyFunctions:
         family = GalaxyFunctions.family(name)
         return None if family is None else _RADIAL_FAMILIES[family][:2]
 
+    def halo_scales(self) -> dict[str, dict[str, u.UnitBase]]:
+        """
+        Return the names of the scales of its halos (see the class), of
+        each halo by its name, with their units.
+        """
+        mass_model = self._galaxy.mass_model()
+        return {} if mass_model is None else {
+            halo.name(): {
+                name: unit for name, (_, unit) in _scale_names(halo).items()}
+            for halo in mass_model.scaled_halos()}
+
     def names(self) -> tuple[str, ...]:
         """Return the names of its functions (see the class)."""
         return self._names
@@ -303,6 +335,11 @@ class GalaxyFunctions:
             for suffix, enclosed in masses.items():
                 functions[f'slope{suffix}'] = functools.partial(
                     _density_slope, f'slope{suffix}', enclosed)
+            scales = mass.model.halo_scales(mass.params, mass.context)
+            for halo in mass.model.scaled_halos():
+                functions |= {
+                    name: getattr(scales[halo.name()], scale)
+                    for name, (scale, _) in _scale_names(halo).items()}
         if (kpc_per_arcsec := self._stage.kpc_per_arcsec(params)) is not None:
             functions['kpc_per_arcsec'] = kpc_per_arcsec
         functions['redshift_at'] = functools.partial(
@@ -434,6 +471,8 @@ def function_names(galaxy: Galaxy) -> tuple[str, ...]:
         names += [
             f'slope_{cmp.name()}' for cmp in mass_model.components()
             if cmp.gives_enclosed_mass()]
+        for halo in mass_model.scaled_halos():
+            names += _scale_names(halo)
     if galaxy.distance() is not None:
         names += ['kpc_per_arcsec']
     names += ['redshift_at']
@@ -442,6 +481,19 @@ def function_names(galaxy: Galaxy) -> tuple[str, ...]:
             f'{family}{suffix}'
             for family in galaxy.components()[index].profile_families()]
     return tuple(names)
+
+
+def _scale_names(halo: Halo) -> dict[str, tuple[str, u.UnitBase]]:
+    """
+    Return the names of the scales of a halo (see GalaxyFunctions), each
+    with its name in HaloScales and its unit.
+    """
+    overdensity = {
+        f'{letter}{halo.overdensity()}': scale
+        for letter, scale in _OVERDENSITY_SCALES.items()}
+    return {
+        f'{name}_{halo.name()}': scale
+        for name, scale in (overdensity | _PROFILE_SCALES).items()}
 
 
 def component_function(

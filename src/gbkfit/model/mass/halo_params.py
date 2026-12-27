@@ -21,9 +21,10 @@ baryons v_b^2), with c ('dark_fraction_concentration') or r_s
 
 import re
 from collections.abc import Callable
-from typing import Annotated, Literal, TypeAlias
+from typing import Annotated, Literal, NamedTuple, TypeAlias
 
 import numpy as np
+import scipy.optimize
 
 from gbkfit.config import Choices
 from gbkfit.constants import G
@@ -33,6 +34,7 @@ from .base import MassContext
 
 
 __all__ = [
+    'HaloScales',
     'Overdensity',
     'ParameterisationChoice'
 ]
@@ -57,6 +59,27 @@ ParameterisationChoice: TypeAlias = Annotated[
         density_radius='Scale density and radius',
         dark_fraction_concentration='Dark fraction and concentration',
         dark_fraction_radius='Dark fraction and scale radius')]
+
+
+# The concentrations between which that of a halo is looked for
+# (see overdensity_scales)
+_CONCENTRATIONS = (1e-4, 1e6)
+
+
+class HaloScales(NamedTuple):
+    """
+    The scales of a halo in every parameterisation (see the module
+    docstring): its mass M_D (Msun), radius r_D (kpc), circular velocity
+    V_D (km/s) and concentration c, all NaN if its mean density is below
+    D rho_ref at any radius, and its scale density rho_s (Msun/kpc^3)
+    and radius r_s (kpc).
+    """
+    mass: float
+    radius: float
+    velocity: float
+    concentration: float
+    scale_density: float
+    scale_radius: float
 
 
 class Overdensity:
@@ -192,6 +215,37 @@ def halo_scales(
     c = params['c']
     r_s = radius / c
     return mass / (4 * np.pi * r_s ** 3 * mass_shape(c)), r_s
+
+
+def overdensity_scales(
+        rho_s: float,
+        r_s: float,
+        overdensity_density: float,
+        mass_shape: Callable[[float], float]
+) -> HaloScales:
+    """
+    Return the scales of a halo of the scale density rho_s (Msun/kpc^3)
+    and radius r_s (kpc): the inverse of halo_scales (see it for the
+    other parameters).
+
+    Its concentration is that of the mean density D rho_ref within r_D,
+
+        3 rho_s m(c) / c^3 = D rho_ref
+
+    by Brent's method in ln c.
+    """
+    def excess(log_c: float) -> float:
+        c = np.exp(log_c)
+        return 3 * rho_s * mass_shape(c) / c ** 3 / overdensity_density - 1
+
+    lower, upper = np.log(_CONCENTRATIONS)
+    if not excess(lower) > 0 > excess(upper):
+        return HaloScales(*[np.nan] * 4, rho_s, r_s)
+    c = np.exp(scipy.optimize.brentq(excess, lower, upper, xtol=1e-13))
+    radius = c * r_s
+    mass = 4 / 3 * np.pi * overdensity_density * radius ** 3
+    return HaloScales(
+        mass, radius, np.sqrt(G * mass / radius), c, rho_s, r_s)
 
 
 def _mass_and_radius(

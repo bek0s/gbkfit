@@ -24,8 +24,9 @@ from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import (
     FollowedDensity, MassComponent, MassContext, SpheroidDensity)
-from .halo_params import DARK_FRACTIONS, Overdensity
-from .halos import HaloProfile, ScaledHaloProfile, halo_profile_parser
+from .halo_params import DARK_FRACTIONS, HaloScales, Overdensity
+from .halos import (
+    HaloProfile, ScaledHalo, ScaledHaloProfile, halo_profile_parser)
 from .profiles import (
     ProfileNodewise, ProfileSersic, SphericalDensity, SpheroidProfile)
 from .responses import (
@@ -454,6 +455,42 @@ class Halo(_ShapedMass):
         """Check whether it is of self-interacting dark matter."""
         return self._sidm
 
+    def gives_scales(self) -> bool:
+        """
+        Check whether it has the scales of a halo (see scales): its
+        profile is one of a scale density and radius (not of nodes).
+        """
+        return isinstance(self._profile, ScaledHaloProfile)
+
+    def scales(self, params: ParamValues, context: MassContext) -> HaloScales:
+        """
+        Return its mass M_D, radius, circular velocity and concentration
+        and its scale density and radius, in whichever parameterisation
+        it is given (see HaloScales): those of its profile, before it
+        responds to its baryons; all NaN if no halo has its dark
+        fraction (see the class).
+
+        Parameters
+        ----------
+        params : ParamValues
+            The values of its parameters, by name.
+        context : MassContext
+            The epoch of its galaxy and, for a dark fraction, what its
+            baryons give (see MassContext).
+
+        Returns
+        -------
+        HaloScales
+            Its scales.
+        """
+        profile: ScaledHaloProfile = self._profile
+        try:
+            halo: ScaledHalo = self._profile_at(params, context)
+        except ModelEvaluationError:
+            return HaloScales(*[np.nan] * len(HaloScales._fields))
+        return profile.scales_of(
+            halo, params, self._overdensity.density(context))
+
     def responds_to(self) -> dict[str, tuple[str | int, ...]]:
         return {name: ('baryons', i) for i, name in enumerate(self._baryons)}
 
@@ -639,7 +676,7 @@ class Halo(_ShapedMass):
 
     def _solved(
             self, params: ParamValues, context: MassContext
-    ) -> SphericalDensity:
+    ) -> ScaledHalo:
         """
         Return the halo of a dark fraction at the values of its
         parameters: of the scale that the fraction sets (see the class).
@@ -675,12 +712,12 @@ class Halo(_ShapedMass):
                     target / self._shape.vcirc2(radius, unit, params)[0],
                     rs, params)
 
-            def halo_at(log_scale: float) -> SphericalDensity:
+            def halo_at(log_scale: float) -> ScaledHalo:
                 return profile.at_scales(10 ** log_scale, rs, params)
         else:
             density = self._overdensity.density(context)
 
-            def halo_at(log_scale: float) -> SphericalDensity:
+            def halo_at(log_scale: float) -> ScaledHalo:
                 return profile.at_scales(*profile.scales(
                     dict(params) | dict(log_m=log_scale), density, base),
                     params)
