@@ -19,6 +19,7 @@ import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '..
 import { Dock, DockSection } from '../../components/ui/dock';
 import { Segments } from '../../components/ui/inputs';
 import { useBlockHead } from '../../shell/BlockMenu';
+import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
 import { UsedBy } from '../../shell/UsedBy';
 import { useStudio } from '../../studio';
 import { ScreenHead } from '../../shell/ScreenHead';
@@ -149,6 +150,7 @@ export function Dataset({ name }: { name: string }) {
   const info = useKindInfo(kind);
   const title = useDatasetTitle(options?.type);
   const head = useBlockHead(root, 'datasets', name);
+  const older = useOlder();
   const draft = useMemo(() => (info && options ? draftOfDataset(info, options, root) : NOTHING), [info, options, root]);
   const resolved = useResolved(kind ?? 'cube', draft);
   const datasetProblems = useDatasetProblems(root, resolved, Boolean(info && options), true);
@@ -179,7 +181,11 @@ export function Dataset({ name }: { name: string }) {
       <ScreenHead up="data" title={head.title} tags={title ? [title] : []}>
         <ProblemCounter />
         {options && <CopyConfig options={options} />}
-        {info && <Button onClick={startEditing}>Edit</Button>}
+        {info && (
+          <Button disabled={older} title={older ? UPDATE_FIRST : undefined} onClick={startEditing}>
+            Edit
+          </Button>
+        )}
         {head.menu}
       </ScreenHead>
       {unread && <p className="error screen-error">{unread}</p>}

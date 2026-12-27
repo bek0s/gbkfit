@@ -60,7 +60,9 @@ h2 { margin: 0; font: var(--text-heading); }
 /* what concerns every screen, a line each under the bar */
 .app-notices { grid-column: 1 / -1; }
 .app-notice { display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-bottom: 1px solid var(--line2); background: color-mix(in srgb, var(--err-fill) 16%, var(--bg)); font: var(--text-body); }
+.app-notice[data-severity="warning"] { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); }
 .app-notice .problem-sign { width: 14px; height: 14px; color: var(--err); }
+.app-notice[data-severity="warning"] .problem-sign { color: var(--warn); }
 
 /* the list of a section */
 .list { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }

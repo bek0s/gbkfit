@@ -14,6 +14,7 @@ import { MoreIcon } from '../components/icons';
 import { Button } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
+import { UPDATE_FIRST, useOlder } from './Notices';
 import { kindOf } from './sections';
 
 // The actions on a block: the entries of its menu, whether it is being
@@ -23,10 +24,11 @@ export function useBlockActions(project: string, folder: string, name: string) {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const path = useBlockPath(project, folder, name);
+  const older = useOlder();
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
     { label: 'Delete…', onClick: () => setDeleting(true) },
-  ];
+  ].map((entry) => (older ? { ...entry, disabled: true, description: UPDATE_FIRST } : entry));
   const dialog = deleting ? <DeleteDialog project={project} folder={folder} name={name} path={path} onClose={() => setDeleting(false)} /> : null;
   return { path, entries, renaming, setRenaming, dialog };
 }

@@ -160,6 +160,17 @@ def delete_project(server: ServerDep, path: str) -> None:
     server.workspace.delete_project(path)
 
 
+@router.post('/migrations', status_code=status.HTTP_201_CREATED)
+def migrate_project(server: ServerDep, request: ProjectRequest) -> str:
+    """
+    Update a project made with an older GBKFIT to the current format, in
+    place; return the path of a copy of it as it was, made beside it.
+    Not while jobs of it are queued or running.
+    """
+    _idle(server, request.path)
+    return server.workspace.migrate_project(request.path)
+
+
 def _idle(server: Server, path: str) -> None:
     """Raise Invalid if jobs of a folder are queued or running."""
     if busy := server.jobs.busy(path):

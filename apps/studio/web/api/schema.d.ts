@@ -117,6 +117,28 @@ export interface paths {
         patch: operations["rename_project_api_v1_projects__path__patch"];
         trace?: never;
     };
+    "/api/v1/migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Migrate Project
+         * @description Update a project made with an older GBKFIT to the current format, in
+         *     place; return the path of a copy of it as it was, made beside it.
+         *     Not while jobs of it are queued or running.
+         */
+        post: operations["migrate_project_api_v1_migrations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/references/{path}": {
         parameters: {
             query?: never;
@@ -2834,7 +2856,9 @@ export interface components {
          *     of each piece that has one (its option 'type'), and when the file of
          *     each piece last changed (ISO 8601, UTC), by folder and name, and the
          *     status of the latest run of each setup that has run ('running',
-         *     'complete', 'failed' or 'interrupted'), by name.
+         *     'complete', 'failed' or 'interrupted'), by name; and whether it was
+         *     made with an older GBKFIT: nothing is written in it before it is
+         *     migrated.
          */
         ProjectInfo: {
             /** Path */
@@ -2886,6 +2910,11 @@ export interface components {
             latest: {
                 [key: string]: string;
             };
+            /**
+             * Older
+             * @default false
+             */
+            older: boolean;
         };
         /**
          * ProjectRename
@@ -2897,7 +2926,7 @@ export interface components {
         };
         /**
          * ProjectRequest
-         * @description A project to create: its folder (its path).
+         * @description A project to create or to migrate: its folder (its path).
          */
         ProjectRequest: {
             /** Path */
@@ -3565,6 +3594,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    migrate_project_api_v1_migrations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Validation Error */

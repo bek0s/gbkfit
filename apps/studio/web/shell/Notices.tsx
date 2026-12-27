@@ -1,0 +1,70 @@
+// What concerns every screen, on lines under the bar: that the server is
+// gone (see api/events.ts), and that the project was made with an older
+// GBKFIT, whose format this one updates: nothing is saved in it before.
+import { useState, type ReactNode } from 'react';
+import type { Connection } from '../api/events.worker';
+import { useMigrateProject, useProject } from '../api/queries';
+import { ProblemSign, type Severity } from '../components/Problems';
+import { Button } from '../components/ui/basics';
+import { Dialog } from '../components/ui/overlays';
+import { useStudio } from '../studio';
+import { projectName } from './ProjectMenu';
+
+// What an action that writes in an older project says instead
+export const UPDATE_FIRST = 'Update the project first';
+
+// Whether the open project was made with an older GBKFIT
+export function useOlder(): boolean {
+  return useProject(useStudio().project).data?.older ?? false;
+}
+
+export function Notices({ connection }: { connection: Connection | null }) {
+  const { project } = useStudio();
+  const older = useOlder();
+  const [updating, setUpdating] = useState(false);
+  return (
+    <div className="app-notices">
+      {connection === 'disconnected' && <Notice>Not connected to the server: nothing can be saved or run until it is back.</Notice>}
+      {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints.</Notice>}
+      {older && (
+        <Notice severity="warning">
+          Made with an older GBKFIT: update the project to change or run anything in it.
+          <Button kind="primary" onClick={() => setUpdating(true)}>
+            Update…
+          </Button>
+        </Notice>
+      )}
+      {updating && project !== null && <UpdateDialog project={project} onClose={() => setUpdating(false)} />}
+    </div>
+  );
+}
+
+function Notice({ severity = 'error', children }: { severity?: Severity; children: ReactNode }) {
+  return (
+    <div className="app-notice" data-severity={severity} role={severity === 'error' ? 'alert' : 'status'}>
+      <ProblemSign severity={severity} />
+      {children}
+    </div>
+  );
+}
+
+// What updates a project made with an older GBKFIT, once it is confirmed
+export function UpdateDialog({ project, onClose }: { project: string; onClose: () => void }) {
+  const update = useMigrateProject();
+  return (
+    <Dialog title="Update the project" onClose={onClose}>
+      <div className="dialog-form">
+        <p>
+          <b className="mono">{projectName(project)}</b> was made with an older GBKFIT. This rewrites its blocks for this one. A copy of all of it as it is now is kept beside it, with <span className="mono">_old</span> after its name.
+        </p>
+        {update.error && <p className="error">{update.error.message}</p>}
+        <div className="dialog-actions">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button kind="primary" disabled={update.isPending} onClick={() => update.mutate(project, { onSuccess: onClose })}>
+            {update.isPending ? 'Updating…' : 'Update'}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

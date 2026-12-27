@@ -10,6 +10,7 @@ import { Button, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 import { DataKindDialog } from './DataKindDialog';
+import { UpdateDialog, useOlder } from './Notices';
 import { ObservationKindDialog } from './ObservationKindDialog';
 import { useOpenSection } from './Rail';
 import { useCtrlKey } from './SectionList';
@@ -54,10 +55,13 @@ export function NewMenu() {
 }
 
 // The dialog of the block being made (see Studio.adding): its own flow for
-// a dataset, its name for the others
+// a dataset, its name for the others; in a project made with an older
+// GBKFIT, what updates it first
 export function Adding() {
   const { project, adding, startAdding } = useStudio();
+  const older = useOlder();
   if (project === null || adding === null) return null;
+  if (older) return <UpdateDialog project={project} onClose={() => startAdding(null)} />;
   const Adder = ADDERS[adding] ?? NamingDialog;
   return <Adder project={project} folder={adding} onDone={() => startAdding(null)} />;
 }

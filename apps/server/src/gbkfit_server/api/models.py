@@ -134,7 +134,9 @@ class ProjectInfo(BaseModel):
     of each piece that has one (its option 'type'), and when the file of
     each piece last changed (ISO 8601, UTC), by folder and name, and the
     status of the latest run of each setup that has run ('running',
-    'complete', 'failed' or 'interrupted'), by name.
+    'complete', 'failed' or 'interrupted'), by name; and whether it was
+    made with an older GBKFIT: nothing is written in it before it is
+    migrated.
     """
     path: str
     pieces: dict[str, list[str]]
@@ -145,6 +147,7 @@ class ProjectInfo(BaseModel):
     types: dict[str, dict[str, str]] = {}
     modified: dict[str, dict[str, str]] = {}
     latest: dict[str, str] = {}
+    older: bool = False
 
 
 class ProjectRename(BaseModel):
@@ -1128,7 +1131,7 @@ class CheckResult(BaseModel):
 
 
 class ProjectRequest(BaseModel):
-    """A project to create: its folder (its path)."""
+    """A project to create or to migrate: its folder (its path)."""
     path: str
 
 

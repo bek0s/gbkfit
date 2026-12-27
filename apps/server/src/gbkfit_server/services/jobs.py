@@ -149,8 +149,9 @@ class Jobs:
         ------
         Invalid
             If the task is not one of TASKS, or an option it needs is
-            missing or out of the workspace, or a preview is not of
-            prep.
+            missing or out of the workspace, or in a project of an older
+            version (see Workspace.check_current), or a preview is not
+            of prep.
         """
         if task not in TASKS:
             raise Invalid(
@@ -160,7 +161,7 @@ class Jobs:
         key = 'config' if task in _MAKE_RUN else 'output_dir'
         if not isinstance(options.get(key), str):
             raise Invalid(f"the task {task} needs the option '{key}'")
-        self._workspace.path(options[key])
+        self._workspace.check_current(options[key])
         job = Job(
             uuid.uuid4().hex[:12], task, dict(options), _now(), preview)
         self._jobs[job.id] = job

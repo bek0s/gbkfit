@@ -10,6 +10,7 @@ import type { components } from '../api/schema';
 import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
 import { isObject, titleOf, type Defs } from '../components/schema';
 import { Button } from '../components/ui/basics';
+import { UPDATE_FIRST, useOlder } from '../shell/Notices';
 import { projectName } from '../shell/ProjectMenu';
 import { ScreenHead } from '../shell/ScreenHead';
 import { kindOf } from '../shell/sections';
@@ -447,6 +448,7 @@ function Notes() {
   // (asked for only of a project that has them)
   const notes = useNotes(useProject(project).data?.notes ? project : null);
   const save = useSaveNotes(project ?? '');
+  const older = useOlder();
   // (the text as edited; null: as saved)
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? notes.data ?? '';
@@ -467,7 +469,7 @@ function Notes() {
       {changed && (
         <div className="home-notes-actions">
           <Button onClick={() => setText(null)}>Revert</Button>
-          <Button kind="primary" disabled={save.isPending} onClick={saveText}>
+          <Button kind="primary" disabled={save.isPending || older} title={older ? UPDATE_FIRST : undefined} onClick={saveText}>
             Save the notes
           </Button>
         </div>

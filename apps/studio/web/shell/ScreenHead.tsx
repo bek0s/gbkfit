@@ -11,6 +11,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '../components/ui/basics';
 import { useStudio } from '../studio';
+import { UPDATE_FIRST, useOlder } from './Notices';
 import { sectionNamed, type SectionKey } from './sections';
 
 export function ScreenHead({
@@ -83,6 +84,7 @@ export interface Saving {
 // redoes, but in a field of text, whose own undo it is. Of an editor that
 // saves each change as it is made (auto), only whether it is saved.
 export function SaveControls({ saving: s, primary = true, auto = false }: { saving: Saving; primary?: boolean; auto?: boolean }) {
+  const older = useOlder();
   const save = () => void s.save().catch(() => undefined);
   useSaveKeys({ ...s, save }, auto);
   const status = s.saving ? 'Saving…' : s.dirty ? 'Not saved' : 'Saved';
@@ -113,7 +115,7 @@ export function SaveControls({ saving: s, primary = true, auto = false }: { savi
           <Button disabled={!s.dirty} onClick={s.revert}>
             Revert
           </Button>
-          <Button kind={primary ? 'primary' : undefined} disabled={!s.dirty || s.saving} onClick={save} title="Save (Ctrl+S)">
+          <Button kind={primary ? 'primary' : undefined} disabled={!s.dirty || s.saving || older} onClick={save} title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'}>
             Save
           </Button>
         </>

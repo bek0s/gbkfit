@@ -13,6 +13,7 @@ import { Segments } from '../../components/ui/inputs';
 import { useItemMenu } from '../../components/ui/itemMenu';
 import { Dialog } from '../../components/ui/overlays';
 import { BlockList } from '../../shell/BlockMenu';
+import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
 import { CompareRunsMenu } from './CompareRunsMenu';
 import { LiveView } from './Live';
 import { ResultView } from './Results';
@@ -126,6 +127,7 @@ export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry;
           ? `stopped after ${duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)}`
           : word.toLowerCase();
   const stop = useStopJob();
+  const older = useOlder();
   const button = useRef<HTMLButtonElement>(null);
   const { job } = entry;
   const running = state === 'running' || state === 'queued';
@@ -136,7 +138,7 @@ export function RunCard({ entry, current, onOpen, onDelete }: { entry: RunEntry;
       running && job
         ? [{ label: 'Stop', onClick: () => stop.mutate(job.id) }]
         : // (one that runs with no job was started elsewhere, e.g. in a terminal)
-          [{ label: 'Delete…', onClick: onDelete, disabled: running, description: running ? 'it runs, started elsewhere' : undefined }],
+          [{ label: 'Delete…', onClick: onDelete, disabled: running || older, description: running ? 'it runs, started elsewhere' : older ? UPDATE_FIRST : undefined }],
     item: button,
   });
   return (

@@ -565,6 +565,16 @@ export function useRenameProject() {
   });
 }
 
+// Update a project made with an older GBKFIT, beside a copy of it as it
+// was; all that was read is read again
+export function useMigrateProject() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => data(api.POST('/api/v1/migrations', { body: { path } })),
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
 // Delete a project and all its files
 export function useDeleteProject() {
   const client = useQueryClient();

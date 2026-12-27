@@ -28,10 +28,11 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    DATA_FORMATS, ConfigError, ConfigProblem, config_leaves, config_text,
-    paths_relative_to, with_files)
+    DATA_FORMATS, FORMAT_VERSION, ConfigError, ConfigProblem, config_leaves,
+    config_text, paths_relative_to, with_files)
 import gbkfit.model
 import gbkfit.project
+from gbkfit.tasks.migrate import migrate
 from gbkfit.tasks.prep import (
     PreparedFiles, preparation_path, read_preparation, write_preparation)
 import gbkfit.units
@@ -91,7 +92,9 @@ class ProjectInfo:
     option 'type'), and when the file of each piece last changed (ISO
     8601, UTC), by folder and name, and the status of the latest run of
     each setup that has run ('running', 'complete', 'failed' or
-    'interrupted'; see gbkfit.outputs.Run.state), by name.
+    'interrupted'; see gbkfit.outputs.Run.state), by name; and whether
+    it is of an older version of the format: nothing is written in it
+    before it is migrated (see Workspace.migrate_project).
     """
     path: str
     pieces: dict[str, list[str]]
@@ -104,6 +107,7 @@ class ProjectInfo:
     modified: dict[str, dict[str, str]] = dataclasses.field(
         default_factory=dict)
     latest: dict[str, str] = dataclasses.field(default_factory=dict)
+    older: bool = False
 
 
 @dataclasses.dataclass
@@ -218,7 +222,28 @@ class Workspace:
                 for folder, paths in files.items()},
             types=_types(files),
             modified=_modified(files),
-            latest=_latest_runs(runs))
+            latest=_latest_runs(runs),
+            older=target.version() < FORMAT_VERSION)
+
+    def check_current(self, relative: str) -> None:
+        """
+        Check that a file or a folder to write is not in a project of an
+        older version of the format (see migrate_project), or of one
+        newer than this gbkfit reads.
+
+        Raises
+        ------
+        Invalid
+            If it is, or is out of the workspace.
+        """
+        try:
+            project = gbkfit.project.find(self.path(relative))
+        except ValueError as e:
+            raise Invalid(str(e)) from e
+        if project is not None and project.version() < FORMAT_VERSION:
+            raise Invalid(
+                f"the project '{self.relative(project.path)}' was made with "
+                f"an older GBKFIT: update it first")
 
     def create_project(self, relative: str) -> ProjectInfo:
         """
@@ -261,6 +286,7 @@ class Workspace:
         Invalid
             If the folder or the name is invalid, or the piece exists.
         """
+        self.check_current(project)
         try:
             target = gbkfit.project.open(self.path(project))
         except ValueError as e:
@@ -323,6 +349,44 @@ class Workspace:
             raise Invalid("the workspace itself cannot be deleted")
         shutil.rmtree(path)
 
+    def migrate_project(self, relative: str) -> str:
+        """
+        Rewrite a project of an older version of the format in the
+        current one, in place (see gbkfit.tasks.migrate), once a copy of
+        all of it is beside it (e.g. lecture_old), and return the path
+        of the copy.
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
+        Invalid
+            If it is of the current version, or cannot be copied or
+            rewritten: it is then as it was, unless the error names the
+            copy.
+        """
+        path = self._project_path(relative)
+        project = gbkfit.project.open(path)
+        if project.version() == FORMAT_VERSION:
+            raise Invalid(f"the project '{relative}' is up to date")
+        refused = f"cannot update the project '{relative}'"
+        try:
+            copy = _copy_beside(path)
+        except OSError as e:
+            raise Invalid(f"{refused}: it cannot be copied: {e}") from e
+        try:
+            migrate(path)
+        except (ConfigError, ValueError, OSError) as e:
+            # (refused as it is read: nothing is written yet)
+            if not isinstance(e, OSError) \
+                    and project.version() < FORMAT_VERSION:
+                shutil.rmtree(copy)
+                raise Invalid(f"{refused}: {e}") from e
+            raise Invalid(
+                f"{refused}: {e}; it is as it was in "
+                f"'{self.relative(copy)}'") from e
+        return self.relative(copy)
+
     def references(self, relative: str) -> list[dict[str, str]]:
         """
         Return the pieces and setups of a project that name one of its
@@ -362,6 +426,7 @@ class Workspace:
             setup, if a run of it has not ended, or the name has runs
             too (of a setup deleted).
         """
+        self.check_current(relative)
         target, folder, old = self._piece_of(relative)
         try:
             if folder in _STUDIO_PIECES:
@@ -405,6 +470,7 @@ class Workspace:
         NotFound
             If the piece is not one of a project.
         """
+        self.check_current(relative)
         target, folder, name = self._piece_of(relative)
         if folder not in _STUDIO_PIECES:
             target.update_piece(folder, name, content)
@@ -427,6 +493,7 @@ class Workspace:
             If a run that is to go cannot (see delete_run); nothing is
             then deleted.
         """
+        self.check_current(relative)
         target, folder, name = self._piece_of(relative)
         if folder == 'setups' and runs:
             gone = target.runs(name)
@@ -454,6 +521,7 @@ class Workspace:
             If the run has not ended, or the folder has files but no
             manifest of a run (see runs.delete_runs).
         """
+        self.check_current(relative)
         path = self.path(relative)
         try:
             project = gbkfit.project.find(path)
@@ -771,6 +839,7 @@ class Workspace:
             If it is not a file of data of the folder data of a project,
             or the project names it.
         """
+        self.check_current(relative)
         path = Path(self.file(relative))
         if not path.name.lower().endswith(_DATA_FILES) \
                 or path.parent.name != 'data':
@@ -810,6 +879,7 @@ class Workspace:
         Invalid
             If it is not a file of data that GBKFIT reads.
         """
+        self.check_current(project)
         source = Path(self.file(relative))
         folder = self._data_folder(project)
         if source.is_relative_to(folder):
@@ -837,6 +907,7 @@ class Workspace:
         Invalid
             If the name is not that of a file of data that GBKFIT reads.
         """
+        self.check_current(project)
         temporary = self._temporary_data(self._data_folder(project), name)
         try:
             with temporary.open('wb') as f:
@@ -954,6 +1025,7 @@ class Workspace:
         Write the text of a file, and its folders: atomically, so that
         readers see the old text or the new one.
         """
+        self.check_current(relative)
         path = Path(self.path(relative))
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = _temporary(path)
@@ -1309,6 +1381,34 @@ def _prune(base: Path, folder: Path) -> None:
         except OSError:
             break
         folder = folder.parent
+
+
+def _copy_beside(folder: str) -> str:
+    """
+    Copy a folder beside itself, named as the old one (e.g. lecture_old,
+    or lecture_old_2 if there is one), and return the copy; it is there
+    once it is whole.
+    """
+    copy = next(
+        name for name in _alternatives(f'{folder}_old')
+        if not os.path.lexists(name))
+    temporary = _temporary(Path(copy))
+    try:
+        shutil.copytree(folder, temporary, symlinks=True)
+        os.rename(temporary, copy)
+    except BaseException:
+        shutil.rmtree(temporary, ignore_errors=True)
+        raise
+    return copy
+
+
+def _alternatives(name: str) -> Iterator[str]:
+    """
+    Yield a name, then numbered (e.g. disk_copy, disk_copy_2, ...).
+    """
+    yield name
+    for number in itertools.count(2):
+        yield f'{name}_{number}'
 
 
 def _temporary(path: Path) -> Path:

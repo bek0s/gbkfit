@@ -3,12 +3,11 @@
 // list of a section (opened over the stage by a click on the rail, or
 // pinned beside it, as wide as its edge is dragged), and the stage, with
 // one screen at a time.
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useServerEvents } from './api/events';
 import { useProject } from './api/queries';
 import { inSentence } from './components/format';
 import { Logo } from './components/icons';
-import { ProblemSign } from './components/Problems';
 import { Button } from './components/ui/basics';
 import { Dataset, NewDataset } from './screens/dataset/DatasetScreen';
 import { DatasetsOverview } from './screens/dataset/DatasetsOverview';
@@ -33,6 +32,7 @@ import { Welcome } from './screens/Welcome';
 import { ActivityPill } from './shell/Activity';
 import { Adding, GoTo, NewMenu } from './shell/Making';
 import type { Screen } from './shell/navigation';
+import { Notices } from './shell/Notices';
 import { ProjectMenu } from './shell/ProjectMenu';
 import { Rail } from './shell/Rail';
 import { hasList, LIST_WIDTHS, SectionList, useCtrlKey } from './shell/SectionList';
@@ -99,10 +99,7 @@ function Layout() {
           <ActivityPill connection={connection} />
         </div>
       </header>
-      <div className="app-notices">
-        {connection === 'disconnected' && <Notice>Not connected to the server: nothing can be saved or run until it is back.</Notice>}
-        {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints.</Notice>}
-      </div>
+      <Notices connection={connection} />
       <Rail onPeek={peek} onLeave={leave} />
       {listed && <SectionList section={current} pinned onPin={pin} onOpen={() => undefined} width={width} onWidth={setWidth} />}
       <main className="stage">
@@ -114,16 +111,6 @@ function Layout() {
         {project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}
       </main>
       <Adding />
-    </div>
-  );
-}
-
-// What concerns every screen, on a line under the bar
-function Notice({ children }: { children: ReactNode }) {
-  return (
-    <div className="app-notice" role="alert">
-      <ProblemSign severity="error" />
-      {children}
     </div>
   );
 }
