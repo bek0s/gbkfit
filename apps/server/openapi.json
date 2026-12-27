@@ -1910,6 +1910,49 @@
         }
       }
     },
+    "/api/v1/galaxies/check-values": {
+      "post": {
+        "summary": "Check Galaxy Values",
+        "description": "Check the options of a galaxy of a piece of a project at the values\nof its parameters (e.g. a largest height that cuts the density of a\ndisk): its problems, each at the path of its option (see gbkfit's\nGalaxy.value_problems).",
+        "operationId": "check_galaxy_values_api_v1_galaxies_check_values_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalaxyValuesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Problem"
+                  },
+                  "type": "array",
+                  "title": "Response Check Galaxy Values Api V1 Galaxies Check Values Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lenses/describe": {
       "post": {
         "summary": "Lens Parameters",
@@ -4845,6 +4888,32 @@
         ],
         "title": "GalaxyRequest",
         "description": "A galaxy to describe: the project of its piece, and its options (its\nfiles relative to the project)."
+      },
+      "GalaxyValuesRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "galaxy": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Galaxy"
+          },
+          "properties": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Properties",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "galaxy"
+        ],
+        "title": "GalaxyValuesRequest",
+        "description": "A galaxy to check at the values of its parameters (numbers, or lists\nof them for vectors; the defaults for those not given)."
       },
       "GalaxyVolumeRequest": {
         "properties": {

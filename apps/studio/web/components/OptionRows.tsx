@@ -277,7 +277,7 @@ export function OptionRow({
       <NumberInput
         value={typeof value === 'number' ? value : Array.isArray(value) && typeof value[0] === 'number' ? value[0] : undefined}
         label={heading}
-        placeholder={typeof fallback === 'number' ? String(fallback) : (ctx.none ?? 'none')}
+        placeholder={typeof fallback === 'number' ? String(fallback) : required(node) ? 'required' : (ctx.none ?? 'none')}
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
         onChange={(v) => onChange(v === fallback ? undefined : v)}
         onClear={() => onChange(undefined)}

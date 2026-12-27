@@ -99,6 +99,27 @@ def test_data_without_errors_are_warned_of_at_their_dataset(tmp_path):
     assert not gbkfit.describe(with_errors).problems
 
 
+def test_a_zmax_that_cuts_a_disk_is_warned_of_at_its_option(tmp_path):
+    # At the starts of the parameters: a layer of a dispersion of 4
+    # arcsec, cut at 4; not one of 1
+    disk = GALAXY['components'][0] | dict(
+        type='continuum_thick_disk', rhtraits=dict(type='gauss', zmax=4))
+
+    def problems(height):
+        properties = PARAMS['properties'] | dict(rht_s=height)
+        return gbkfit.describe(dict(
+            version=VERSION, root=str(tmp_path),
+            galaxies=[dict(components=disk)], observations=[observation()],
+            params=dict(properties=properties))).problems
+    assert not problems(1)
+    (problem,) = problems(dict(value=4, min=1, max=9))
+    assert problem.severity == 'warning'
+    assert problem.path == [
+        'galaxies', 0, 'components', 0, 'rhtraits', 0, 'zmax']
+    assert problem.message == (
+        'the largest height cuts 32% of the density · raise it to 11 arcsec')
+
+
 def test_the_solves_are_checked_before_any_plan(tmp_path):
     # Describe gives the problems of the solved elements at the
     # parameters, as the objective would raise them; without data there

@@ -952,6 +952,19 @@ export function useGalaxyParameters(project: string, galaxy: Record<string, unkn
   });
 }
 
+// The problems of the options of a galaxy at the values of its parameters
+// (e.g. a largest height that cuts the density of a disk; see the server's
+// check_galaxy_values); the last stay while the next come
+export function useGalaxyValuesCheck(project: string, galaxy: Record<string, unknown> | undefined, properties: Record<string, unknown>) {
+  return useQuery({
+    queryKey: keys.view('galaxy-values', project, JSON.stringify(galaxy ?? null), JSON.stringify(properties)),
+    enabled: galaxy !== undefined,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: ({ signal }) => data(api.POST('/api/v1/galaxies/check-values', { signal, body: { project, galaxy: galaxy ?? {}, properties } })),
+  });
+}
+
 // A render of a galaxy of options of a block of a project at values of its
 // parameters (see the server's /views/galaxy): its maps by name (light,
 // velocity, vx, vy, dispersion, of all and '{component}/{map}'), the size

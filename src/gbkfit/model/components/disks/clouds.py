@@ -204,7 +204,9 @@ class CloudsFixedCount(Clouds):
     Parameters
     ----------
     nclouds : int
-        The number of clouds of each density trait.
+        The number of clouds of each density trait. In tests on a cube,
+        the chi^2 of 10^5 clouds was within 0.04% of that of 10^6, that
+        of 10^4 0.4% off and that of 10^3 5% off.
 
     Raises
     ------
@@ -262,9 +264,10 @@ class CloudsFixedFlux(Clouds):
     as its flux needs, counted at each evaluation, the last with the
     rest of its flux, so that it fades in or out as the flux changes.
     The model then changes continuously with the flux of a pool, but by
-    another cloud as its number changes (its slope jumps): for fitters
-    that take no derivatives, and for models alone, whose noise is the
-    least for their number of clouds (in data of even noise).
+    another cloud as its number changes (its slope jumps): for models
+    alone, whose noise is the least for their number of clouds (in data
+    of even noise), and for fitters that take no derivatives; those that
+    take them (e.g. least squares) stop before the best fit.
     See Clouds for the other options.
 
     Parameters

@@ -8,7 +8,8 @@ from typing import Annotated, Any
 from annotated_types import Gt
 
 from gbkfit.config import (
-    BasicParser, Serializable, check_name, check_options, config_path)
+    BasicParser, ConfigProblem, Serializable, check_name, check_options,
+    config_path)
 from gbkfit.cosmology import Cosmology
 from gbkfit.driver import Driver, DriverHost
 from gbkfit.params import ParamDesc, ParamValues
@@ -246,6 +247,18 @@ class Galaxy(Serializable):
             owners.update(dict.fromkeys(
                 self.distance().pdescs(), ('distance',)))
         return owners
+
+    def value_problems(self, params: ParamValues) -> list[ConfigProblem]:
+        """
+        Return the problems of the options of its components at the
+        values of its parameters (see Component.value_problems), each at
+        the path of its option in the galaxy.
+        """
+        return [
+            problem._replace(path=['components', index, *problem.path])
+            for index, component in enumerate(self.components())
+            for problem in component.value_problems(
+                self.component_values(index, params))]
 
     def linear_params(self) -> dict[str, Additive | Orbits | str]:
         """

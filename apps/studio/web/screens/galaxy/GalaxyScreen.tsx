@@ -7,7 +7,7 @@
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { RenderLabel, useComponentTypes, useProject } from '../../api/queries';
+import { RenderLabel, useComponentTypes, useGalaxyValuesCheck, useProject } from '../../api/queries';
 import { asList, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
@@ -85,14 +85,17 @@ export function GalaxyScreen({ name }: { name: string }) {
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
-  // (the problems the library finds, as people read them, and its failure
-  // to describe the galaxy, if it fails)
+  // (the problems the library finds, of the options and of them at the
+  // values of the parameters, as people read them, and its failure to
+  // describe the galaxy, if it fails)
+  const [settled] = useDebouncedValue(drawnProperties, 300);
+  const ofValues = useGalaxyValuesCheck(project ?? '.', drawn?.options, settled).data;
   const problems = useMemo<Problem[]>(
     () => [
-      ...draft.problems.map((p) => ({ ...p, message: problemText(p.message) })),
+      ...[...draft.problems, ...(ofValues ?? [])].map((p) => ({ ...p, message: problemText(p.message) })),
       ...(draft.describeError ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }] : []),
     ],
-    [draft.problems, draft.describeError],
+    [draft.problems, ofValues, draft.describeError],
   );
 
   if (project === null) return null;

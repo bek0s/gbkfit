@@ -36,7 +36,7 @@ from gbkfit.objective import Likelihood, Likelihoods, check_solves
 from gbkfit.observation import DepthGroup, ObservationGroup
 from gbkfit.parallel import Workers, workers_parser
 from gbkfit.params import (
-    ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
+    EvaluationError, ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
     param_space_parser)
 from gbkfit.units import format_unit
 from gbkfit.utils import iterutils
@@ -531,6 +531,7 @@ def _load_sections(
         if described and not likelihoods.compared():
             with config_path('fitter'):
                 warn(f"{_NO_DATA}: the configuration can only be evaluated")
+    _warn_values(group, params)
     sections.mock = _load_mock(cfg)
     sections.bootstrap = _load_bootstrap(cfg, likelihoods, params)
     if drivers is None:
@@ -936,6 +937,22 @@ def _warn_unit_noise(likelihoods: Likelihoods) -> None:
                     f"'{key}' has no errors, so each value counts with an "
                     f"error of {error}: give its errors, or fit the scale "
                     f"of its noise (fitted_noise of the likelihood)")
+
+
+def _warn_values(group: ObservationGroup, params: ParamSpace) -> None:
+    """
+    Warn, at their options, of the problems that the options of the
+    galaxies have at the starts of their parameters (see
+    ObservationGroup.value_problems and ParamSpace.reference); not where
+    the starts cannot be evaluated, which the fit says.
+    """
+    try:
+        values = params.reference()
+    except (ValueError, EvaluationError):
+        return
+    for problem in group.value_problems(values):
+        with config_path(*problem.path):
+            warn(problem.message)
 
 
 def _without_driver(infos: Sequence[Any]) -> list[Any]:

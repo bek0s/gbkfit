@@ -535,6 +535,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/galaxies/check-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Galaxy Values
+         * @description Check the options of a galaxy of a piece of a project at the values
+         *     of its parameters (e.g. a largest height that cuts the density of a
+         *     disk): its problems, each at the path of its option (see gbkfit's
+         *     Galaxy.value_problems).
+         */
+        post: operations["check_galaxy_values_api_v1_galaxies_check_values_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lenses/describe": {
         parameters: {
             query?: never;
@@ -2064,6 +2087,26 @@ export interface components {
             project: string;
             /** Galaxy */
             galaxy: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * GalaxyValuesRequest
+         * @description A galaxy to check at the values of its parameters (numbers, or lists
+         *     of them for vectors; the defaults for those not given).
+         */
+        GalaxyValuesRequest: {
+            /** Project */
+            project: string;
+            /** Galaxy */
+            galaxy: {
+                [key: string]: unknown;
+            };
+            /**
+             * Properties
+             * @default {}
+             */
+            properties: {
                 [key: string]: unknown;
             };
         };
@@ -4147,6 +4190,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GalaxyInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_galaxy_values_api_v1_galaxies_check_values_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GalaxyValuesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"][];
                 };
             };
             /** @description Validation Error */

@@ -12,7 +12,8 @@ from typing import (
 
 import numpy as np
 
-from gbkfit.config import TypedSerializable, check_name, option_names
+from gbkfit.config import (
+    ConfigProblem, TypedSerializable, check_name, option_names)
 from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues
 from ..linearity import Additive, Orbits
@@ -275,6 +276,14 @@ class Component(TypedSerializable, abc.ABC):
                 if (param := ratio_param(name)) in owners:
                     owners[param] = (spectrum.option, index)
         return owners
+
+    def value_problems(self, params: ParamValues) -> list[ConfigProblem]:
+        """
+        Return the problems of its options at the values of its
+        parameters (warnings: e.g. a largest height of a disk that cuts
+        its density), each at the path of its option; none here.
+        """
+        return []
 
     def constants(self) -> dict[str, Any]:
         """

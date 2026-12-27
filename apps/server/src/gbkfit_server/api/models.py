@@ -32,6 +32,7 @@ __all__ = [
     'GalaxyInfo',
     'GalaxyRenderRequest',
     'GalaxyRequest',
+    'GalaxyValuesRequest',
     'GalaxyVolumeRequest',
     'HeaderInfo',
     'ImportRequest',
@@ -163,6 +164,14 @@ class GalaxyRequest(BaseModel):
     """
     project: str
     galaxy: dict[str, Any]
+
+
+class GalaxyValuesRequest(GalaxyRequest):
+    """
+    A galaxy to check at the values of its parameters (numbers, or lists
+    of them for vectors; the defaults for those not given).
+    """
+    properties: dict[str, Any] = {}
 
 
 class ComponentPartInfo(BaseModel):

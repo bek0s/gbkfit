@@ -270,10 +270,10 @@ def test_a_depth_axis_shorter_than_the_diagonal_warns(driver, caplog):
 @pytest.mark.parametrize('scale, warns', [(1, False), (4, True)])
 def test_a_profile_wide_for_its_zmax_warns(driver, caplog, scale, warns):
     # zmax (8) cuts 2e-7 of a sech2 profile of scale height 1, and 3.6%
-    # of one of 4: zmax then shapes the density (with extra outputs)
+    # of one of 4 (said with extra outputs)
     caplog.set_level(logging.WARNING)
     flux(observe(driver, DISK), PROPERTIES | dict(rht_s=scale), Extras())
-    assert ('zmax shapes the density' in caplog.text) == warns
+    assert ('the largest height cuts' in caplog.text) == warns
 
 
 @pytest.mark.parametrize('zmax, warns', [(8, False), (2, True)])
@@ -288,7 +288,7 @@ def test_the_zmax_of_an_equilibrium_is_checked_at_its_heights(
         key: value for key, value in PROPERTIES.items() if key != 'rht_s'}
     caplog.set_level(logging.WARNING)
     flux(observe(driver, disk), properties, Extras())
-    assert ('zmax shapes the density' in caplog.text) == warns
+    assert ('the largest height cuts' in caplog.text) == warns
 
 
 @pytest.mark.parametrize('trait, values', [

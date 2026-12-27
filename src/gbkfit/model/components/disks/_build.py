@@ -4,10 +4,11 @@ Helpers of the disk components (ThinDisk and ThickDisk).
 
 import logging
 import typing
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import Any, NamedTuple
 
 import numpy as np
+import scipy.optimize
 
 from gbkfit.config import warn
 from gbkfit.driver import Driver
@@ -33,10 +34,12 @@ from .smooth import SmoothDisk
 _log = logging.getLogger(__name__)
 
 # The share of the profile of a density height trait beyond its zmax
-# above which a warning says that zmax shapes the density, and the
+# above which a warning says that zmax cuts the density, how many times
+# zmax is doubled to find one that holds it (see height_cuts), and the
 # azimuths where the displacements of vertical distortion traits are
 # checked against their zmax (see DiskComponentPlan.warn_truncation)
 _MAX_CUT = 0.01
+_ZMAX_DOUBLINGS = 10
 _CUT_AZIMUTHS = 64
 
 # The thinnest layer, in steps of its table, that the equilibrium
@@ -285,14 +288,8 @@ class DiskComponentPlan(NativeComponentPlan):
         disk = self._disk
         values = disk.trait_inputs(typing.cast(_nodal.DiskState | None, state)) \
             | dict(params)
-        for index, cut, radius in _height_cuts(disk, values):
-            if cut > _MAX_CUT:
-                trait = disk.traits('rht')[index]
-                _log.warning(
-                    f"{label}: the zmax ({trait.zmax():g} arcsec) of its "
-                    f"density height trait {index} ({trait.type()}) cuts "
-                    f"{cut:.1%} of its profile at the radius {radius:g}: "
-                    f"zmax shapes the density there; raise it")
+        for cut in height_cuts(disk, values):
+            _log.warning(f"{label}: density height trait {cut.trait}: {cut}")
         thin = _unresolved_layer(disk, self._disk_plan, values)
         if thin is not None:
             radius, rms, step = thin
@@ -312,15 +309,37 @@ class DiskComponentPlan(NativeComponentPlan):
                 f"zmax shapes the disk there; raise it")
 
 
-def _height_cuts(
-        disk: _nodal.NodalDisk, params: ParamValues
-) -> list[tuple[int, float, float]]:
+class HeightCut(NamedTuple):
     """
-    Return, for each density height trait of a disk (with the values of
-    its parameters and those its galaxy gives it), the largest share of
-    its profile that its zmax cuts (see RHTrait), over its subrings, and
-    the radius where it does: (the index of the trait, the share, the
-    radius).
+    What the zmax of a density height trait of a disk cuts of its
+    profile (see height_cuts): the index of the trait, the largest share
+    of the profile beyond zmax over the subrings, the radius where it is
+    (arcsec; None if it is the same at all), and a zmax that holds the
+    profile (arcsec; None if one many times as high does not, e.g. of a
+    profile of long wings).
+    """
+    trait: int
+    share: float
+    radius: float | None
+    enough: float | None
+
+    def __str__(self) -> str:
+        advice = 'raise it' if self.enough is None \
+            else f'raise it to {self.enough:g} arcsec'
+        where = '' if self.radius is None \
+            else f' at the radius {self.radius:g}'
+        return (f'the largest height cuts {self.share:.0%} of the density'
+                f'{where} · {advice}')
+
+
+def height_cuts(
+        disk: _nodal.NodalDisk, params: ParamValues
+) -> list[HeightCut]:
+    """
+    Return what the zmax of each density height trait of a disk cuts of
+    its profile (see RHTrait), of those that cut more than _MAX_CUT of
+    it at a subring, at the values of its parameters and those that its
+    galaxy gives it.
     """
     radii = np.asarray(disk.subrnodes())
     # A shared height trait once
@@ -328,13 +347,48 @@ def _height_cuts(
     cuts = []
     for index, (trait, values) in enumerate(zip(
             disk.traits('rht')[:count], disk.trait_values('rht', params))):
-        zmax = trait.zmax()
-        cut = np.broadcast_to(
-            1 - (trait.cdf(zmax, values) - trait.cdf(-zmax, values)),
-            radii.shape)
-        ring = int(np.argmax(cut))
-        cuts.append((index, float(cut[ring]), float(radii[ring])))
+        shares = np.broadcast_to(
+            _shares_beyond(trait, values, trait.zmax()), radii.shape)
+        ring = int(np.argmax(shares))
+        if shares[ring] > _MAX_CUT:
+            cuts.append(HeightCut(
+                index, float(shares[ring]),
+                None if np.ptp(shares) == 0 else float(radii[ring]),
+                _enough_height(trait, values)))
     return cuts
+
+
+def _shares_beyond(
+        trait: traits.RHTrait, values: Mapping[str, np.ndarray], z: float
+) -> np.ndarray:
+    """
+    Return the share of the profile of a density height trait beyond a
+    height on either side of the surface, for the values of its
+    parameters (see RHTrait.cdf).
+    """
+    return np.asarray(1 - (trait.cdf(z, values) - trait.cdf(-z, values)))
+
+
+def _enough_height(
+        trait: traits.RHTrait, values: Mapping[str, np.ndarray]
+) -> float | None:
+    """
+    Return the zmax (arcsec, of two digits, rounded up) that would cut
+    no more than _MAX_CUT of the profile of a density height trait at
+    any of the values of its parameters, whose zmax cuts more; None if
+    it is more than _ZMAX_DOUBLINGS doublings above it.
+    """
+    def excess(z: float) -> float:
+        return float(_shares_beyond(trait, values, z).max()) - _MAX_CUT
+
+    zmax = trait.zmax()
+    for _ in range(_ZMAX_DOUBLINGS):
+        if excess(2 * zmax) <= 0:
+            height = scipy.optimize.brentq(excess, zmax, 2 * zmax)
+            digit = 10.0 ** (np.floor(np.log10(height)) - 1)
+            return float(np.ceil(height / digit) * digit)
+        zmax *= 2
+    return None
 
 
 def _unresolved_layer(

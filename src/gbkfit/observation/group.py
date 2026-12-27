@@ -10,7 +10,7 @@ import logging
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, NamedTuple, Self
 
-from gbkfit.config import config_path, item_prefixes, warn
+from gbkfit.config import ConfigProblem, config_path, item_prefixes, warn
 from gbkfit.cosmology import DEFAULT, Cosmology
 from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
@@ -880,6 +880,19 @@ class ObservationGroup:
         the group, by its own names.
         """
         return tuple(self._mappings)
+
+    def value_problems(self, params: ParamValues) -> list[ConfigProblem]:
+        """
+        Return the problems of the options of the galaxies at the values
+        of the parameters (see Galaxy.value_problems), each at its path
+        in a configuration of the group.
+        """
+        return [
+            problem._replace(path=['galaxies', g, *problem.path])
+            for g, (galaxy, names) in enumerate(zip(
+                self._galaxies, self._mappings))
+            for problem in galaxy.value_problems({
+                own: params[name] for own, name in names.items()})]
 
     def prefixes(self) -> tuple[str, ...]:
         """

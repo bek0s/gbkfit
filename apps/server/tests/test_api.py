@@ -1128,6 +1128,29 @@ def test_the_values_of_a_dataset_are_checked(client, root):
         'continuum')]
 
 
+def test_a_galaxy_is_checked_at_the_values_of_its_parameters(client):
+    # A Gaussian layer of a dispersion of 4 arcsec, cut at 4
+    galaxy = dict(components=[dict(
+        type='line_thick_disk', rnodes=[0, 5, 10],
+        rptraits=[dict(type='exponential')],
+        rhtraits=[dict(type='gauss', zmax=4)],
+        vptraits=[dict(type='arctan', direction='tan')],
+        dptraits=[dict(type='uniform')])])
+
+    def problems(**properties):
+        response = client.post('/api/v1/galaxies/check-values', json=dict(
+            project='study', galaxy=galaxy, properties=properties))
+        return response.json()
+    assert problems(rht_s=1) == []
+    [problem] = problems(rht_s=4)
+    assert problem['severity'] == 'warning'
+    assert problem['path'] == ['components', 0, 'rhtraits', 0, 'zmax']
+    assert problem['message'] == (
+        'the largest height cuts 32% of the density · raise it to 11 arcsec')
+    # Values that are not valid are those of others to say
+    assert problems(rht_s='wide') == []
+
+
 def test_a_file_of_tables_alone_is_not_one_of_data(client, root):
     table = fits.BinTableHDU.from_columns([
         fits.Column(name='v', format='E', array=np.ones(3))])

@@ -769,13 +769,15 @@ function about(description: unknown, key: string): string {
 // An item of a piece: its line (its chevron and title; folded, what it
 // has in a few words, unfolded, its keys), which folds or unfolds it;
 // unfolded, its rows under it, and at their foot what adds to it. Its line
-// is the home of the problems of its option (its path), if it has one.
+// is the home of the problems of its option (its path), if it has one, and
+// of another shown in it (e.g. the heights of its traits).
 function Group({
   title,
   keys,
   description,
   add,
   path,
+  other,
   fold,
   summary,
   children,
@@ -785,6 +787,7 @@ function Group({
   description?: string;
   add?: ReactNode;
   path?: Path;
+  other?: Path;
   fold: Fold;
   summary: ReactNode;
   children: ReactNode;
@@ -801,7 +804,7 @@ function Group({
   return (
     <div className="gm-item" data-open={fold.open || undefined}>
       {path ? (
-        <ProblemField path={path} label={title}>
+        <ProblemField path={path} catches={other} label={title}>
           {head}
         </ProblemField>
       ) : (
@@ -1396,6 +1399,7 @@ function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo
       keys={keysOf(part.title, [part.option, ...(heights ? [heights.option] : [])])}
       description={part.description}
       path={listPath}
+      other={hpath ?? undefined}
       fold={fold}
       summary={summary}
       add={

@@ -10,10 +10,12 @@ from typing import TYPE_CHECKING, Any, Self
 import astropy.units
 import numpy as np
 
-from gbkfit.config import check_name, check_options, report_unknown
+from gbkfit.config import (
+    ConfigProblem, check_name, check_options, report_unknown)
 from gbkfit.driver import Driver
 from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp
+from gbkfit.params import ParamValues
 from gbkfit.utils import iterutils
 from ..._capabilities import Need
 from ...mass.base import DiskDensity, FollowedDensity
@@ -287,6 +289,14 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
 
     def needs_depth(self, view: View) -> bool:
         return self.has_height()
+
+    def value_problems(self, params: ParamValues) -> list[ConfigProblem]:
+        # The heights of an equilibrium are not among its parameters
+        if self.height_equilibrium() is not None:
+            return []
+        return [
+            ConfigProblem('warning', ['rhtraits', cut.trait, 'zmax'], str(cut))
+            for cut in _build.height_cuts(self._nodal, params)]
 
     def rings_gap(self) -> str | None:
         """
@@ -605,6 +615,8 @@ class ThickDisk(Disk, abc.ABC):
         'linear', 'akima' or 'pchip'.
     clouds : Clouds, optional
         Its clouds, if it is made of clouds; by default, it is smooth.
+        Fits of thick or warped disks are usually faster, and closer to
+        the data, with clouds.
     name : str, optional
         Its name (see Component).
 

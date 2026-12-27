@@ -12,10 +12,11 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import gbkfit.project
-from gbkfit.config import config_leaves
+from gbkfit.config import ConfigError, config_leaves
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model import Galaxy, LineCatalogue, MassComponent
-from gbkfit.params import ParamDesc
+from gbkfit.observation import ObservationGroup
+from gbkfit.params import ParamDesc, ParamSpace
 from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 
@@ -25,7 +26,8 @@ from .workspace import Workspace, setup_lines
 __all__ = [
     'Galaxies',
     'GalaxyDescription',
-    'param_info'
+    'param_info',
+    'param_values'
 ]
 
 
@@ -83,12 +85,31 @@ class Galaxies:
         else:
             parameters, with_distance = _parameters_by_part(
                 root, lines, galaxy, description.problems)
-        problems = [
-            dict(severity=p.severity, path=list(p.path), message=p.message)
-            for p in description.problems]
+        problems = [problem._asdict() for problem in description.problems]
         return GalaxyDescription(
             parameters, problems, made is not None,
             _kpc_per_arcsec(with_distance))
+
+    def check_values(
+            self, project: str, galaxy: Mapping[str, Any],
+            properties: Mapping[str, Any]
+    ) -> list[dict[str, Any]]:
+        """
+        Return the problems of the options of a galaxy at the values of
+        its parameters (see Galaxy.value_problems), each at the path of
+        its option; none of a galaxy or values that are not valid, whose
+        errors its description and its renders say.
+        """
+        root = self._workspace.path(project)
+        lines = setup_lines(gbkfit.project.open(root))
+        made = describe_galaxy(galaxy, root, lines).galaxy
+        if made is None:
+            return []
+        try:
+            problems = made.value_problems(param_values(made, properties))
+        except (ConfigError, ValueError, TypeError, RuntimeError):
+            return []
+        return [problem._asdict() for problem in problems]
 
 
 def _parameters(galaxy: Galaxy) -> list[dict[str, Any]]:
@@ -121,6 +142,40 @@ def param_info(
             min_exclusive=valid.min_exclusive,
             max_exclusive=valid.max_exclusive),
         period=desc.period(), owner=list(owner))
+
+
+def param_values(
+        group: ObservationGroup | Galaxy, properties: Mapping[str, Any]
+) -> dict[str, Any]:
+    """
+    Return the values of the parameters of a group (or of a galaxy
+    alone): those of the given properties (numbers or lists of them, of
+    keys that can select elements, e.g. disk_posa[0:4], and ties), and
+    the defaults of the parameters that no key names.
+
+    Raises
+    ------
+    ConfigError
+        If a property is not of a parameter of the group, or the
+        properties are not valid (see ParamSpace).
+    """
+    pdescs = group.pdescs()
+    # The parameter of each key: its name, without the elements it
+    # selects
+    named = {key.split('[', 1)[0].strip() for key in properties}
+    if unknown := sorted(named - set(pdescs)):
+        raise ConfigError(f"unknown parameters: {unknown}")
+    filled = dict(properties) | {
+        name: _default(desc) for name, desc in pdescs.items()
+        if name not in named}
+    space = ParamSpace.from_properties(pdescs, filled)
+    return dict(space.evaluate())
+
+
+def _default(desc: Any) -> Any:
+    """Return the default value of a parameter, a list for a vector."""
+    default = desc.default()
+    return [default] * desc.size() if desc.size() > 1 else default
 
 
 def _kpc_per_arcsec(galaxy: Galaxy | None) -> float | None:

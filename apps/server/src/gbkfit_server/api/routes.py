@@ -41,7 +41,8 @@ from .models import (
     DatasetPictureInfo, DatasetPictureRequest, FittedRunInfo,
     DatasetRequest, FitterKindInfo, FitterRequest, FolderInfo,
     GalaxyExtraRequest,
-    GalaxyInfo, GalaxyRenderRequest, GalaxyRequest, GalaxyVolumeRequest,
+    GalaxyInfo, GalaxyRenderRequest, GalaxyRequest, GalaxyValuesRequest,
+    GalaxyVolumeRequest,
     HeaderInfo, ImportRequest,
     JobInfo, JobRequest, LensInfo, LensRequest, LensViewInfo,
     LensViewRequest, LSFRequest, LSFViewInfo, MeritsInfo, ObservationRequest,
@@ -512,6 +513,21 @@ def galaxy_parameters(server: ServerDep, request: GalaxyRequest) -> GalaxyInfo:
     return GalaxyInfo.model_validate(
         server.galaxies.describe(request.project, request.galaxy),
         from_attributes=True)
+
+
+@router.post('/galaxies/check-values')
+def check_galaxy_values(
+        server: ServerDep, request: GalaxyValuesRequest) -> list[Problem]:
+    """
+    Check the options of a galaxy of a piece of a project at the values
+    of its parameters (e.g. a largest height that cuts the density of a
+    disk): its problems, each at the path of its option (see gbkfit's
+    Galaxy.value_problems).
+    """
+    return [
+        Problem.model_validate(problem)
+        for problem in server.galaxies.check_values(
+            request.project, request.galaxy, request.properties)]
 
 
 @router.post('/lenses/describe')

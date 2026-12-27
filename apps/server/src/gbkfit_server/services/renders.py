@@ -48,6 +48,7 @@ from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.params import ParamSpace
 
 from .errors import Invalid
+from .galaxies import param_values
 from .observations import channels_of, field_of
 from .views import Cube
 from .workspace import Workspace
@@ -393,7 +394,7 @@ class Renders:
         """
         galaxy, radius, step = self._load(project, options, view, size)
         try:
-            values = _values(galaxy, properties)
+            values = param_values(galaxy, properties)
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
         tell('drawing the curves')
@@ -536,7 +537,7 @@ class Renders:
             group = _stand_ins(galaxy, size, step, rpix=rpix)
             if group is None:
                 raise _NoLight("the galaxy has no component that emits light")
-            values = _values(group, properties)
+            values = param_values(group, properties)
             plan = group.plan(_driver())
             extras = Extras()
             tell('evaluating')
@@ -586,7 +587,7 @@ class Renders:
                 [galaxy], observation_parser.load(
                     [_lines_cube(seen, size, step)]),
                 seen=[_names(galaxy, seen)])
-            values = _oriented(galaxy, _values(group, properties), view)
+            values = _oriented(galaxy, param_values(group, properties), view)
             extras = Extras()
             tell('evaluating the maps')
             group.plan(_driver()).model_h(values, extras)
@@ -674,7 +675,7 @@ class Renders:
                 with paths_relative_to(root):
                     galaxy = galaxy_parser.load(dict(options))
                 group = ObservationGroup([galaxy], seen)
-                values = _shifted(galaxy, _values(group, properties), shift)
+                values = _shifted(galaxy, param_values(group, properties), shift)
                 plan = group.plan(_driver())
                 tell('evaluating')
                 outputs = (
@@ -1316,34 +1317,6 @@ def _merits(
          for i in range(group.nobservations())])
 
 
-def _values(
-        group: ObservationGroup | Galaxy, properties: Mapping[str, Any]
-) -> dict[str, Any]:
-    """
-    Return the values of the parameters of a group (or of a galaxy
-    alone): those of the given properties (numbers or lists of them, of
-    keys that can select elements, e.g. disk_posa[0:4], and ties), and
-    the defaults of the parameters that no key names.
-
-    Raises
-    ------
-    ConfigError
-        If a property is not of a parameter of the group, or the
-        properties are not valid (see ParamSpace).
-    """
-    pdescs = group.pdescs()
-    # The parameter of each key: its name, without the elements it
-    # selects
-    named = {key.split('[', 1)[0].strip() for key in properties}
-    if unknown := sorted(named - set(pdescs)):
-        raise ConfigError(f"unknown parameters: {unknown}")
-    filled = dict(properties) | {
-        name: _default(desc) for name, desc in pdescs.items()
-        if name not in named}
-    space = ParamSpace.from_properties(pdescs, filled)
-    return dict(space.evaluate())
-
-
 def _shifted(
         galaxy: Galaxy, values: Mapping[str, Any],
         shift: tuple[float, float] | None
@@ -1367,12 +1340,6 @@ def _shifted(
             value = np.asarray(moved[name], dtype=float) + delta
             moved[name] = float(value) if value.ndim == 0 else value
     return moved
-
-
-def _default(desc: Any) -> Any:
-    """Return the default value of a parameter, a list for a vector."""
-    default = desc.default()
-    return [default] * desc.size() if desc.size() > 1 else default
 
 
 def _oriented(galaxy: Galaxy, values: dict[str, Any], view: View) -> dict:

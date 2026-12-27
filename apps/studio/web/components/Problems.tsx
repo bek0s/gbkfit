@@ -2,11 +2,11 @@
 // the user gave, and what the screen still needs). A screen puts them in a
 // ProblemsProvider; each field that can fix some registers its path
 // (useProblemHome), and each problem has one home: the deepest field whose
-// path starts its path, else the field that catches a prefix of it (e.g.
-// the files of a dataset catch an unreadable file). A home is marked by a
-// rule at its side in the colour of its worst problem, and says its
-// problems in a tooltip: fields keep their height, so nothing moves as
-// problems come and go. The counter in the head of the screen counts them
+// path starts its path, or that catches a prefix of it (e.g. the files of
+// a dataset catch an unreadable file). A home is marked by a rule at its
+// side in the colour of its worst problem, and says its problems in a
+// tooltip: fields keep their height, so nothing moves as problems come
+// and go. The counter in the head of the screen counts them
 // and lists them, each leading to its field: the field is shown (the folds
 // around it opened, brought into view, marked, its tooltip open, focused)
 // until the next click or key. A fold (see ui/fold) can say the worst of
@@ -69,17 +69,15 @@ const keyOf = (path: Path) => JSON.stringify(path);
 
 const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length && prefix.every((part, i) => part === path[i]);
 
-// The home of a problem among the fields: the deepest whose path starts
-// its path, else the deepest catching a prefix of it (null: none)
+// The home of a problem among the fields: that whose path, or the prefix
+// it catches, starts the most of its path (the path, of the same length;
+// null: none)
 export function homeOf(path: Path, homes: readonly Pick<Home, 'path' | 'catches'>[]): Path | null {
   let best: Path | null = null;
-  for (const home of homes) if (startsWith(path, home.path) && (best === null || home.path.length > best.length)) best = home.path;
-  if (best !== null) return best;
-  let caught: Pick<Home, 'path' | 'catches'> | null = null;
-  for (const home of homes) {
-    if (home.catches && startsWith(path, home.catches) && (caught === null || home.catches.length > caught.catches!.length)) caught = home;
-  }
-  return caught?.path ?? null;
+  let length = -1;
+  for (const home of homes) if (startsWith(path, home.path) && home.path.length > length) [best, length] = [home.path, home.path.length];
+  for (const home of homes) if (home.catches && startsWith(path, home.catches) && home.catches.length > length) [best, length] = [home.path, home.catches.length];
+  return best;
 }
 
 // Errors first, then warnings, each in the order given
