@@ -116,7 +116,7 @@ export function useParamFacts(best: (string | null)[]): Map<string, ParamFacts>[
 
 // The radii of the rings that the values of a parameter are of: those of
 // its component, if it has one value for each (null: it has not)
-function radiiOf({ owner: [section, galaxy, part, component], size }: { owner: (string | number)[]; size: number }, galaxies: Options[]): number[] | null {
+export function radiiOf({ owner: [section, galaxy, part, component], size }: { owner: (string | number)[]; size: number }, galaxies: (Options | null)[]): number[] | null {
   if (section !== 'galaxies' || part !== 'components') return null;
   const radii = ringRadii(componentsOf(galaxies[Number(galaxy)] ?? {})[Number(component)]?.rnodes);
   return size > 1 && radii.length === size ? radii : null;

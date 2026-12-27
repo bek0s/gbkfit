@@ -15,8 +15,6 @@ import { flushSync } from 'react-dom';
 import { svg2pdf } from 'svg2pdf.js';
 import { save } from '../../components/save';
 
-export { save };
-
 const SVG = 'http://www.w3.org/2000/svg';
 
 // The margin of a figure (px), and how much finer than the page a PNG is

@@ -116,7 +116,7 @@ export function BoardTools({ display, models, name, view, children }: { display:
   };
   // (the model of each item of each model, as the observation records it)
   const saveModels = async () => {
-    const { save } = await import('./boardExport');
+    const { save } = await import('../../components/save');
     for (const model of models) {
       for (const item of model.items) {
         const blob = await data(api.GET('/api/v1/views/fits/{path}', { params: { path: { path: item.model.path }, query: { kind: 'model' } }, parseAs: 'blob' }));

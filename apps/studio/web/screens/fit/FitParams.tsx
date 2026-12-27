@@ -23,13 +23,14 @@ import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
-import { componentName, componentsOf, ringRadii } from '../galaxy/options';
+import { componentName, componentsOf } from '../galaxy/options';
 import { settingOf, tieChoices, tiedValues, withFreedom, withValues, type Param, type Setting } from '../../components/params';
 import { useFreeOptions } from './fitter';
 import { FitRow, settingText } from './FitRow';
 import type { EditedBlock } from '../editing';
 import type { SetupParam } from './Recipe';
 import { currentProperties, itemsOf, leftoverKeys, ownProperties, pieceProperty, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
+import { radiiOf } from './resultValues';
 
 // The reach of the sliders of the lengths and positions of a fit that have
 // no limits (arcsec): about the half-width of the field of an observation
@@ -409,15 +410,6 @@ function settingOfParam(param: SetupParam): Setting {
 // galaxy that makes it), for the parts of the galaxy's rows
 export function asParam(param: SetupParam): Param {
   return { ...param, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
-}
-
-// The radii of the rings that the values of a parameter are of: those of
-// its component, if it has one value for each (null: it has not)
-function radiiOf(param: SetupParam, galaxies: (Options | null)[]): number[] | null {
-  const [section, index, part, at] = param.owner;
-  const options = section === 'galaxies' && part === 'components' ? galaxies[Number(index)] : null;
-  const radii = options ? ringRadii(componentsOf(options)[Number(at)]?.rnodes) : [];
-  return param.size > 1 && radii.length === param.size ? radii : null;
 }
 
 // Parameters by their groups, in the order of the first of each, with all

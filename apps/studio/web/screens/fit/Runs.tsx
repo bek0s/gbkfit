@@ -7,7 +7,7 @@
 // as it ran.
 import { useMemo, useRef, useState } from 'react';
 import { useDeleteRun, useFileText, useFitterKinds, useJobProgress, useJobs, usePiece, useProject, useRecipeChanges, useRun, useRunProductTexts, useSchema, useStopJob, useSubmitJob } from '../../api/queries';
-import { useComparing } from '../../components/comparison';
+import { runFileName, useComparing } from '../../components/comparison';
 import { duration, significant, when, whenBriefly } from '../../components/format';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
@@ -321,7 +321,7 @@ export function RunPage({ project, entry, before, onStarts }: { project: string;
         {state === 'queued' ? (
           <p className="ob-text">It waits for a free place on the server; it runs as the runs before it end.</p>
         ) : tab === 'result' ? (
-          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView run={entry.run} name={`${entry.setup.replace(/\//g, '-')}-run${entry.number}`} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} stopped={stopped ? stoppedText(reports) : null} onStarts={onStarts} />
+          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && entry.number !== null && <ResultView run={entry.run} name={runFileName(entry.setup, entry.number)} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} stopped={stopped ? stoppedText(reports) : null} onStarts={onStarts} />
         ) : shown.error ? (
           <p className="error">{shown.error.message}</p>
         ) : shown.data !== undefined ? (
