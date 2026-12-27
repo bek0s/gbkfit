@@ -7,7 +7,7 @@
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { RenderLabel, useComponentTypes, useGalaxyValuesCheck, useProject } from '../../api/queries';
+import { RenderLabel, useComponentTypes, useGalaxyCurves, useGalaxyValuesCheck, useProject } from '../../api/queries';
 import { asList, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
@@ -30,6 +30,15 @@ import { Views } from './Views';
 const MARGIN = 1.15;
 
 export function GalaxyScreen({ name }: { name: string }) {
+  // (its renders are of it, in the Activity drawer)
+  return (
+    <RenderLabel.Provider value={name}>
+      <GalaxyPage name={name} />
+    </RenderLabel.Provider>
+  );
+}
+
+function GalaxyPage({ name }: { name: string }) {
   const { project } = useStudio();
   // (what sees it, remembered for it; the observations of the project)
   const [seenBy, setSeenBy] = useRemembered<string | null>(`seen-by:${project}/${name}`, null);
@@ -60,6 +69,9 @@ export function GalaxyScreen({ name }: { name: string }) {
   // its curves, as a rotation curve is fitted)
   const something = (galaxy: Options) => componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
   const drawnProperties = useMemo(() => (drawn ? forRender(drawn.properties, drawn.params) : {}), [drawn]);
+  // (what the picture shows; and the scales of its halos, at its values)
+  const pictured = drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
+  const halos = useGalaxyCurves(project ?? '.', pictured, drawnProperties).data?.halos ?? [];
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
@@ -89,8 +101,6 @@ export function GalaxyScreen({ name }: { name: string }) {
   const rings = ringed ? ringRadii(ringed.rnodes) : null;
 
   return (
-    // (its renders are of it, in the Activity drawer)
-    <RenderLabel.Provider value={name}>
     <ProblemsProvider problems={problems}>
     <section className="screen gx-screen">
       <ScreenHead up="galaxies" title={head.title}>
@@ -124,6 +134,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                     project={project}
                     galaxy={name}
                     field={field}
+                    halos={halos}
                     colours={colours}
                     massColours={parts.mass.map((part) => part.colour)}
                     open={open}
@@ -134,7 +145,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                     onIsolate={setIsolated}
                   />
                 ) : (
-                  <Params draft={draft} field={field} colours={colours} types={types} defs={draft.defs} />
+                  <Params draft={draft} field={field} halos={halos} colours={colours} types={types} defs={draft.defs} />
                 )}
               </div>
             </section>
@@ -145,7 +156,7 @@ export function GalaxyScreen({ name }: { name: string }) {
               seenBy={seenBy}
               onSeenBy={setSeenBy}
               observations={observations}
-              galaxy={drawn && something(options) && something(drawn.options) ? drawn.options : undefined}
+              galaxy={pictured}
               why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
               properties={drawnProperties}
               components={drawnParts.components}
@@ -159,7 +170,6 @@ export function GalaxyScreen({ name }: { name: string }) {
       )}
     </section>
     </ProblemsProvider>
-    </RenderLabel.Provider>
   );
 }
 

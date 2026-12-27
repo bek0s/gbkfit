@@ -47,6 +47,7 @@ __all__ = [
     'GalaxyRequest',
     'GalaxyValuesRequest',
     'GalaxyVolumeRequest',
+    'HaloScaleInfo',
     'HeaderInfo',
     'ImportRequest',
     'JobInfo',
@@ -830,19 +831,36 @@ class RunCurvesRequest(BaseModel):
     samples: int = Field(100, ge=1, le=1000)
 
 
+class HaloScaleInfo(BaseModel):
+    """
+    A scale of a halo of the mass of a galaxy (see HaloScale): the name
+    of the halo, that of the scale ('m200c_halo'), its unit, its value
+    (none if the halo has none), and of a fit, its errors below and
+    above (none if it has none).
+    """
+    halo: str
+    name: str
+    unit: str
+    value: float | None
+    below: float | None
+    above: float | None
+
+
 class RunCurvesInfo(BaseModel):
     """
     The curves of a galaxy of a run at its best fit, and their bands of
     its posterior (see RunCurves): 'radius' (arcsec) and each curve, by
     name (none where not defined); the 16th and the 84th
     percentiles of each at its radii, of nsamples samples (none without
-    a posterior); and the problems of the curves that failed.
+    a posterior); the problems of the curves that failed; and the scales
+    of the halos of its mass.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
     high: dict[str, list[float | None]]
     nsamples: int
     problems: list[str]
+    halos: list[HaloScaleInfo]
 
 
 class RotationInfo(BaseModel):

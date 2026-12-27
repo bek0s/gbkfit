@@ -13,7 +13,7 @@ import { useIsFetching } from '@tanstack/react-query';
 import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
-import { useComponentTypes, useGalaxyCube, useGalaxyExtra, useGalaxyRender, useGalaxyVolume, usePV, type GalaxyExtraInfo, type GalaxyRender } from '../../api/queries';
+import { useComponentTypes, useGalaxyCube, useGalaxyCurves, useGalaxyExtra, useGalaxyVolume, usePV, type GalaxyExtraInfo, type GalaxyRender } from '../../api/queries';
 import { MapPanel } from '../../components/MapPanel';
 import { Choice } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -125,7 +125,7 @@ export interface ViewsProps extends Omit<ViewsData, 'dusty' | 'flat' | 'render' 
 export function Views(props: ViewsProps) {
   const { project, galaxy, properties, seenBy, observations, onSeenBy } = props;
   const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
-  const { data: render, error } = useGalaxyRender(project, galaxy, properties, 'sky', 64);
+  const { data: render, error } = useGalaxyCurves(project, galaxy, properties);
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const dusty = componentsOf(galaxy ?? {}).some((c) => types?.[String(c.type)]?.role === 'dust');
   const flat = galaxy !== undefined && !hasHeight(galaxy);

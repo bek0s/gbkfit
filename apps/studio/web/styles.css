@@ -1376,6 +1376,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sh-add { color: var(--accent-text); }
 .sh-note { margin: 0; color: var(--muted); font: var(--text-caption); }
+.halo-scales { margin: 2px 0 6px; padding-left: 4px; color: var(--faint); font: var(--text-caption); }
+.halo-scales > span > span { white-space: nowrap; }
+.fx-card > .halo-scales { margin: 4px 14px 12px; padding: 0; }
 .sh-rows, .sh-pieces { display: grid; }
 .sh-piece + .sh-piece { border-top: 1px solid var(--line); }
 /* (the chevron, the dot and the buttons on the line of the name, whether

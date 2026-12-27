@@ -9,10 +9,11 @@
 // the curves of its galaxies and their components, and its posterior.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { useComponentTypes, useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
+import { useComponentTypes, useCurvesOfGalaxies, useFileText, usePiece, useRunCurves, useSetupObserved } from '../../api/queries';
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CsvButton } from '../../components/CsvButton';
+import { HaloScales } from '../../components/HaloScales';
 import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
 import { Button } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
@@ -26,7 +27,7 @@ import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
 import { curvesTable, valuesTable } from './resultTables';
-import { useParamFacts, valuesOf } from './resultValues';
+import { haloValuesOf, useParamFacts, valuesOf } from './resultValues';
 
 interface Product {
   kind: string;
@@ -70,7 +71,7 @@ export function ResultView({ run, name, products, stopped, onStarts }: { run: st
       {best && bestConfig && (
         <FitBoard title="At the best fit" name={name} path={`${run}/${bestConfig.path}`} setup={null} observations={observations} model="Best fit" />
       )}
-      {best && <BestParams result={result} best={best} measured={measured} config={bestConfig ? `${run}/${bestConfig.path}` : null} name={name} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
+      {best && <BestParams run={run} recipe={recipe} result={result} best={best} measured={measured} config={bestConfig ? `${run}/${bestConfig.path}` : null} name={name} stopped={isObject(recipe) && isObject(recipe.bootstrap) && result.bootstrap === null} />}
       {best && bestConfig && <LightCard path={`${run}/${bestConfig.path}`} observations={observations.map((o) => o.name)} ready={seen.data !== undefined} />}
       {best && <CurvesCard run={run} name={name} config={bestConfig} />}
       {best && posterior && <PosteriorCard path={`${run}/${posterior.path}`} free={Object.keys(best.free)} />}
@@ -258,7 +259,7 @@ const UNMOVED_NOTE =
 // their axis (measured: how much more than the parameter of this name),
 // where that is another number for its error (e.g. radio velocities). They
 // are saved as a table (config: the best fit, which says their titles)
-function BestParams({ result, best, measured, config, name, stopped }: { result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; config: string | null; name: string; stopped: boolean }) {
+function BestParams({ run, recipe, result, best, measured, config, name, stopped }: { run: string; recipe: unknown; result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; config: string | null; name: string; stopped: boolean }) {
   const [facts] = useParamFacts([config]);
   const properties = result.params.properties ?? {};
   const sampled = result.posterior !== null && result.bootstrap === null;
@@ -271,13 +272,21 @@ function BestParams({ result, best, measured, config, name, stopped }: { result:
   const tied = others.filter((name) => typeof propertyOf(properties, name) === 'string');
   const fixed = others.filter((name) => !tied.includes(name));
   const valueOf = (name: string) => significant(best.elements[name], 4);
+  // (the halos of its galaxies, each with the name of its galaxy, if there
+  // are several: what their parameters give of them)
+  const galaxies = isObject(recipe) ? itemsOf(recipe, 'galaxies').map((item) => item.options ?? {}) : [];
+  const halos = useCurvesOfGalaxies(run, galaxies.length).flatMap(({ data }, i) => {
+    const scales = data?.halos ?? [];
+    const galaxy = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
+    return [...new Set(scales.map((scale) => scale.halo))].map((halo) => ({ label: `${galaxy}${halo}`, scales: scales.filter((scale) => scale.halo === halo) }));
+  });
   return (
     <div className="fx-card">
       <div className="fx-card-head">
         <h2>Its values</h2>
         <span className="fx-faint fx-small">{errorsAre(result)}</span>
         <span className="fx-right">
-          <CsvButton name={`${name}-values`} table={() => valuesTable(valuesOf(result, facts))} />
+          <CsvButton name={`${name}-values`} table={() => valuesTable([...valuesOf(result, facts), ...halos.flatMap(haloValuesOf)])} />
         </span>
       </div>
       <table className="fx-best">
@@ -350,6 +359,9 @@ function BestParams({ result, best, measured, config, name, stopped }: { result:
         </p>
       )}
       {tied.length > 0 && <p className="fx-fixed-list">Tied: {tied.map((name) => `${name} = ${String(propertyOf(properties, name))} = ${valueOf(name)}`).join(' · ')}</p>}
+      {halos.map(({ label, scales }) => (
+        <HaloScales key={label} label={label} scales={scales} errorsOf={errorsText} />
+      ))}
       {fixed.length > 0 && <p className="fx-fixed-list">Fixed: {fixed.map((name) => `${name} = ${valueOf(name)}`).join(' · ')}</p>}
     </div>
   );

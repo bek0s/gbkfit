@@ -123,10 +123,12 @@ export function unmovedOf(result: FitResult): Set<string> {
 }
 
 // The errors of an estimate as text: ± one error, or, of the samples of a
-// sampler, one below and one above
-export function errorsText({ below, above }: Estimate): string {
+// sampler, one below and one above; with an exponent, if the value has one
+// for being large (see significant)
+export function errorsText({ value, below, above }: Estimate): string {
   if (below === null || above === null) return '';
-  return below === above ? ` ± ${significant(below, 2)}` : ` −${significant(below, 2)} +${significant(above, 2)}`;
+  const text = (error: number) => (Math.abs(value) >= 1e6 && error > 0 ? error.toExponential(1).replace('.0e', 'e').replace('e+', 'e') : significant(error, 2));
+  return below === above ? ` ± ${text(below)}` : ` −${text(below)} +${text(above)}`;
 }
 
 // The properties of an element of a parameter of a result (e.g.

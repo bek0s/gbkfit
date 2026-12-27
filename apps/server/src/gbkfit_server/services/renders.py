@@ -48,7 +48,7 @@ from gbkfit.model import (
     galaxy_parser, orbit_weights, plane_frame)
 from gbkfit.observation import (
     ObservationGroup, ObservationSky, observation_parser)
-from gbkfit.params import ParamSpace
+from gbkfit.params import ParamEvaluationError, ParamSpace
 
 from .errors import Invalid
 from .galaxies import param_values
@@ -65,6 +65,7 @@ __all__ = [
     'GalaxyExtra',
     'GalaxyRender',
     'GalaxyVolume',
+    'HaloScale',
     'Observed',
     'ObservedArray',
     'Placement',
@@ -121,6 +122,11 @@ _NROTATION = 16
 _NSAMPLES = 100
 _BAND = (0.1587, 0.8413)
 
+# The products of a fit that have samples of its parameters, the best
+# first, and the most of the samples whose halos are evaluated
+_SAMPLES = ('bootstrap', 'posterior', 'laplace')
+_NHALO = 1000
+
 # The maps of each component, by the names of the extra outputs of its
 # plan (see Extras; the first of them it has): its light, after the
 # opacity that dims it, if any, its velocity on the line of sight and in
@@ -140,6 +146,24 @@ class _NoLight(Invalid):
 
 
 @dataclasses.dataclass
+class HaloScale:
+    """
+    A scale of a halo of the mass of a galaxy, which its parameters give
+    (e.g. its mass M_200c, of one given by its velocity;
+    see GalaxyFunctions.halo_scales): the name of the halo, that of the
+    scale ('m200c_halo', as derived values call it), its unit and its
+    value (None if the halo has none), and of a fit, its errors below
+    and above (None if it has none).
+    """
+    halo: str
+    name: str
+    unit: str
+    value: float | None
+    below: float | None = None
+    above: float | None = None
+
+
+@dataclasses.dataclass
 class GalaxyRender:
     """
     A galaxy rendered: the size of its pixels (arcsec) and their number
@@ -155,9 +179,10 @@ class GalaxyRender:
     of each disk its speeds along each direction it has traits along,
     'speed_gas:rad', and its dispersion along each direction if it is
     not isotropic, 'dispersion_gas:tan'), with the problems of the
-    curves that could not be drawn; and the extra outputs of the
-    evaluation (see gbkfit.model.Extras: of each, its name, ids, title,
-    description, unit and number of dimensions; see Renders.extra).
+    curves that could not be drawn; the extra outputs of the evaluation
+    (see gbkfit.model.Extras: of each, its name, ids, title,
+    description, unit and number of dimensions; see Renders.extra); and
+    the scales of the halos of its mass.
     """
     step: float
     size: int
@@ -167,6 +192,7 @@ class GalaxyRender:
     curves: dict[str, list[float]]
     problems: list[str]
     extras: list[dict[str, Any]]
+    halos: list[HaloScale]
 
 
 @dataclasses.dataclass
@@ -271,13 +297,14 @@ class RunCurves:
     posterior, the band of each curve (none of 'radius'): at each
     radius, the 16th and the 84th percentiles of its values at samples
     of the posterior (nsamples of them; 0, and no bands, without a
-    posterior).
+    posterior); and the scales of its halos, with their errors.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
     high: dict[str, list[float | None]]
     nsamples: int
     problems: list[str]
+    halos: list[HaloScale]
 
 
 @dataclasses.dataclass
@@ -448,7 +475,8 @@ class Renders:
             for x in seen.extras if _extra_values(x.value) is not None]
         return GalaxyRender(
             seen.step, size, seen.centre, _vsys(seen.galaxy, seen.values),
-            maps, curves, problems, listed)
+            maps, curves, problems, listed,
+            _halo_scales(seen.galaxy, seen.values))
 
     def _unlit(
             self,
@@ -480,7 +508,7 @@ class Renders:
             galaxy, values, radius if galaxy.components() else None)
         return GalaxyRender(
             step, size, _centre(galaxy, values), _vsys(galaxy, values),
-            {}, curves, problems, [])
+            {}, curves, problems, [], _halo_scales(galaxy, values))
 
     def volume(
             self,
@@ -981,8 +1009,9 @@ class Renders:
         at its starts, of an older version of the format in the current
         one; see _current_texts), and their bands of its posterior, if
         it has one, of at most the given number of its samples, evenly
-        spread in their weight (see RunCurves); telling progress the
-        stage it reaches, if given.
+        spread in their weight, with the scales of its halos
+        (see RunCurves); telling progress the stage it reaches, if
+        given.
 
         Raises
         ------
@@ -1022,10 +1051,12 @@ class Renders:
             low, high, count = _bands(
                 model, space, own, radius, functions, table, samples,
                 [name for name in curves if name != 'radius'])
+            halos = _fitted_halos(
+                model, space, own, functions, record)
         except (ConfigError, ValueError, TypeError, RuntimeError,
                 KeyError, OSError) as e:
             raise Invalid(error_message(e)) from e
-        return RunCurves(curves, low, high, count, problems)
+        return RunCurves(curves, low, high, count, problems, halos)
 
     def _load(
             self, project: str, options: Mapping[str, Any], view: View,
@@ -1908,26 +1939,12 @@ def _bands(
     values of the free elements of the space, and of its solved ones, at
     a row (those of the galaxy by its own names, see own).
     """
-    free = list(space.free_elements())
-    if table is None or len(table) == 0 \
-            or any(name not in table.colnames for name in free):
+    if table is None or not _samples_space(table, space):
         return {}, {}, 0
-    solved = [name for name in space.solves() if name in table.colnames]
-    weights = (
-        np.asarray(table['weight'], float) if 'weight' in table.colnames
-        else np.ones(len(table)))
-    before = np.cumsum(weights)
-    count = min(samples, len(table))
-    # A sample of much weight is drawn more than once
-    rows, times = np.unique(
-        np.searchsorted(
-            before, (np.arange(count) + 0.5) / count * before[-1]),
-        return_counts=True)
+    rows, times = _spread_rows(table, samples)
     stacks: dict[str, list[list[float]]] = {name: [] for name in names}
     for row, ntimes in zip(rows, times):
-        values = space.evaluate(
-            {name: float(table[name][row]) for name in free},
-            {name: float(table[name][row]) for name in solved})
+        values = _sampled_values(table, space, row)
         sample, _ = _curves(galaxy, own(values), radius, functions)
         for name in names:
             if name in sample:
@@ -1940,6 +1957,114 @@ def _bands(
             low[name] = _listed(quantiles[0])
             high[name] = _listed(quantiles[1])
     return low, high, len(rows)
+
+
+def _samples_space(table: Any, space: ParamSpace) -> bool:
+    """
+    Return whether a table has samples of the free elements of a space.
+    """
+    return len(table) > 0 and all(
+        name in table.colnames for name in space.free_elements())
+
+
+def _spread_rows(table: Any, count: int) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the rows of at most the given number of the samples of a
+    table, at even steps of the weight of those before them (evenly
+    spread, if of equal weights), and how many times each is drawn (more
+    than once, of much weight).
+    """
+    weights = (
+        np.asarray(table['weight'], float) if 'weight' in table.colnames
+        else np.ones(len(table)))
+    before = np.cumsum(weights)
+    count = min(count, len(table))
+    return np.unique(
+        np.searchsorted(
+            before, (np.arange(count) + 0.5) / count * before[-1]),
+        return_counts=True)
+
+
+def _sampled_values(
+        table: Any, space: ParamSpace, row: int) -> Mapping[str, Any]:
+    """
+    Return the values of the parameters of a space at a sample, a row of
+    a table of its free elements, and of its solved ones, if it has
+    them.
+    """
+    solved = [name for name in space.solves() if name in table.colnames]
+    return space.evaluate(
+        {name: float(table[name][row]) for name in space.free_elements()},
+        {name: float(table[name][row]) for name in solved})
+
+
+def _halo_scales(
+        galaxy: Galaxy, values: Mapping[str, Any],
+        functions: GalaxyFunctions | None = None
+) -> list[HaloScale]:
+    """
+    Return the scales of the halos of a galaxy (none, if its functions
+    cannot be evaluated: its curves say why); of its functions planned,
+    if given (else planned here).
+    """
+    try:
+        functions = functions or galaxy.plan_functions()
+        halos = functions.halo_scales()
+        bound = functions.bind(values) if halos else {}
+    except (ValueError, TypeError, RuntimeError):
+        return []
+    return [
+        HaloScale(
+            halo, name, gbkfit.units.format_unit(unit),
+            *_listed([float(bound[name])]))
+        for halo, scales in halos.items() for name, unit in scales.items()]
+
+
+def _fitted_halos(
+        galaxy: Galaxy,
+        space: ParamSpace,
+        own: Callable[[Mapping[str, Any]], dict[str, Any]],
+        functions: GalaxyFunctions,
+        record: gbkfit.outputs.Run
+) -> list[HaloScale]:
+    """
+    Return the scales of the halos of a galaxy of a fit, as the page
+    gives its parameters: of a bootstrap or of a fit of one solution,
+    those of the best fit, with half their 16th to 84th percentiles over
+    its samples (the refits, or the Laplace samples) as their errors; of
+    a posterior, its median, with these percentiles as its errors; own:
+    the values of the galaxy, by its own names, of those of the space.
+    """
+    scales = _halo_scales(galaxy, own(space.reference()), functions)
+    kind = next((k for k in _SAMPLES if record.products(k)), None)
+    if not scales or kind is None:
+        return scales
+    table = record.read(record.products(kind)[0])
+    if not _samples_space(table, space):
+        return scales
+    drawn: dict[str, list[float]] = {scale.name: [] for scale in scales}
+    for row, ntimes in zip(*_spread_rows(table, _NHALO)):
+        try:
+            values = own(_sampled_values(table, space, row))
+        except ParamEvaluationError:
+            continue
+        for scale in _halo_scales(galaxy, values, functions):
+            if scale.value is not None:
+                drawn[scale.name].extend([scale.value] * ntimes)
+    for scale in scales:
+        if scale.value is None or not drawn[scale.name]:
+            continue
+        low, median, high = np.quantile(
+            drawn[scale.name], (_BAND[0], 0.5, _BAND[1]))
+        # (one that no free parameter changes has no errors)
+        if high - low <= 1e-9 * abs(median):
+            continue
+        if kind == 'posterior':
+            scale.value = float(median)
+            scale.below, scale.above = float(median - low), float(high - median)
+        else:
+            scale.below = scale.above = float(high - low) / 2
+    return scales
 
 
 def _curves(

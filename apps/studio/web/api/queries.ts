@@ -428,14 +428,21 @@ async function readText(path: string): Promise<string> {
 // best fit, and their bands of its posterior, if it has one (see the
 // server's /views/run-curves), in their order
 export function useRunCurves(runs: string[], galaxy = 0) {
-  return useQueries({
-    queries: runs.map((run) => ({
-      queryKey: keys.view('run-curves', run, galaxy),
-      retry: false,
-      staleTime: Infinity,
-      queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/views/run-curves', { signal, body: { run, galaxy, samples: 100 } })),
-    })),
-  });
+  return useQueries({ queries: runs.map((run) => runCurvesQuery(run, galaxy)) });
+}
+
+// The same of each of a number of galaxies of a run
+export function useCurvesOfGalaxies(run: string, count: number) {
+  return useQueries({ queries: Array.from({ length: count }, (_, galaxy) => runCurvesQuery(run, galaxy)) });
+}
+
+function runCurvesQuery(run: string, galaxy: number) {
+  return {
+    queryKey: keys.view('run-curves', run, galaxy),
+    retry: false,
+    staleTime: Infinity,
+    queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/views/run-curves', { signal, body: { run, galaxy, samples: 100 } })),
+  };
 }
 
 // The texts of the products of a kind of runs, in their order (e.g. the
@@ -1085,6 +1092,8 @@ export interface GalaxyRender {
   problems: string[];
   // The extra outputs of its evaluation (see the library's Extras)
   extras: GalaxyExtraInfo[];
+  // The scales of the halos of its mass
+  halos: components['schemas']['HaloScaleInfo'][];
 }
 
 // An extra output of the evaluation of a galaxy, as a render lists it
@@ -1251,11 +1260,17 @@ export function useGalaxyRender(
           }),
         ),
       );
-      const header = frame.header as { size: number; step: number; centre: [number, number]; vsys: number | null; curves: GalaxyRender['curves']; problems: string[]; extras?: GalaxyExtraInfo[] };
+      const header = frame.header as { size: number; step: number; centre: [number, number]; vsys: number | null; curves: GalaxyRender['curves']; problems: string[]; extras: GalaxyExtraInfo[]; halos: GalaxyRender['halos'] };
       const maps = Object.fromEntries(frame.arrays.map((a) => [String(a.info.name), a.values]));
-      return { maps, size: header.size, step: header.step, centre: header.centre, vsys: header.vsys, curves: header.curves, problems: header.problems, extras: header.extras ?? [] };
+      return { maps, size: header.size, step: header.step, centre: header.centre, vsys: header.vsys, curves: header.curves, problems: header.problems, extras: header.extras, halos: header.halos };
     },
   });
+}
+
+// A small render of a galaxy as seen: for its curves, its extra outputs
+// and the scales of its halos
+export function useGalaxyCurves(project: string, galaxy: Record<string, unknown> | undefined, properties: Record<string, unknown>) {
+  return useGalaxyRender(project, galaxy, properties, 'sky', 64);
 }
 
 // A setup of a project of the given options (e.g. as it is edited), as

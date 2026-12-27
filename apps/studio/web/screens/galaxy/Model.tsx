@@ -23,6 +23,7 @@ import { SchemaForm } from '../../components/SchemaForm';
 import { NamePicker, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 import { significant } from '../../components/format';
+import { HaloScales, type HaloScale } from '../../components/HaloScales';
 import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -39,6 +40,8 @@ interface Ctx extends NumbersContext {
   set: (path: Path, value: unknown, how?: EditHow) => void;
   // The length of an arcsec at the distance of the galaxy (kpc), if known
   kpcPerArcsec: number | null;
+  // The scales of the halos of its mass
+  halos: HaloScale[];
   folds: Folds;
   // What keeps a line where it is in its pane as what is around it opens
   // or closes (see useKeptInPlace)
@@ -129,6 +132,8 @@ export interface ModelProps {
   // The name of the galaxy (what the sheet remembers is its own)
   galaxy: string;
   field: number;
+  // The scales of the halos of its mass
+  halos: HaloScale[];
   // The colours of the components and of the parts of the mass (tokens)
   colours: string[];
   massColours: string[];
@@ -142,7 +147,7 @@ export interface ModelProps {
   onIsolate: (name: string | null) => void;
 }
 
-export function Model({ draft, project, galaxy, field, colours, massColours, open, onOpen, selected, onSelect, isolated, onIsolate }: ModelProps) {
+export function Model({ draft, project, galaxy, field, halos, colours, massColours, open, onOpen, selected, onSelect, isolated, onIsolate }: ModelProps) {
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = draft.state?.options ?? {};
   const components = componentsOf(options);
@@ -161,6 +166,7 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
     project,
     set,
     kpcPerArcsec: kpcPerArcsecOf({ params: draft.params, properties: draft.state?.properties ?? {}, kpcPerArcsec: draft.kpcPerArcsec }),
+    halos,
     folds,
     keep,
     row,
@@ -1719,6 +1725,7 @@ function MassPiece({
               <ParamRows ctx={ctx} owned={owned} rings={null} />
             </Group>
           )}
+          <HaloScales scales={ctx.halos.filter((scale) => scale.halo === name)} />
           {others.length > 0 && (
             <Group title="Options" keys={others.join(' · ')} fold={foldOf('options')} summary={others.filter((option) => item[option] !== undefined).map((option) => optionText(item, option)).join(' · ') || 'as by default'}>
               <OtherOptions ctx={ctx} owner={item} family="mass_component" base={path} keys={others} />

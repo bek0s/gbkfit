@@ -2437,7 +2437,7 @@
     "/api/v1/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
-        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined) and the problems of those that could not be\ndrawn. The render is cancelled if the client goes away\n(see RenderPool).",
+        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined), the problems of those that could not be drawn,\nand the scales of the halos of its mass (halos, see HaloScale). The\nrender is cancelled if the client goes away (see RenderPool).",
         "operationId": "view_galaxy_api_v1_views_galaxy_post",
         "requestBody": {
           "content": {
@@ -5655,6 +5655,66 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HaloScaleInfo": {
+        "properties": {
+          "halo": {
+            "type": "string",
+            "title": "Halo"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "above": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Above"
+          }
+        },
+        "type": "object",
+        "required": [
+          "halo",
+          "name",
+          "unit",
+          "value",
+          "below",
+          "above"
+        ],
+        "title": "HaloScaleInfo",
+        "description": "A scale of a halo of the mass of a galaxy (see HaloScale): the name\nof the halo, that of the scale ('m200c_halo'), its unit, its value\n(none if the halo has none), and of a fit, its errors below and\nabove (none if it has none)."
+      },
       "HeaderInfo": {
         "properties": {
           "cards": {
@@ -7808,6 +7868,13 @@
             },
             "type": "array",
             "title": "Problems"
+          },
+          "halos": {
+            "items": {
+              "$ref": "#/components/schemas/HaloScaleInfo"
+            },
+            "type": "array",
+            "title": "Halos"
           }
         },
         "type": "object",
@@ -7816,10 +7883,11 @@
           "low",
           "high",
           "nsamples",
-          "problems"
+          "problems",
+          "halos"
         ],
         "title": "RunCurvesInfo",
-        "description": "The curves of a galaxy of a run at its best fit, and their bands of\nits posterior (see RunCurves): 'radius' (arcsec) and each curve, by\nname (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); and the problems of the curves that failed."
+        "description": "The curves of a galaxy of a run at its best fit, and their bands of\nits posterior (see RunCurves): 'radius' (arcsec) and each curve, by\nname (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); the problems of the curves that failed; and the scales\nof the halos of its mass."
       },
       "RunCurvesRequest": {
         "properties": {

@@ -13,6 +13,7 @@ import { getAt, type Defs, type Options } from '../../components/schema';
 import { componentName, componentsOf, ringRadii } from './options';
 import { settingOf, type Param } from '../../components/params';
 import type { GalaxyDraft } from './draft';
+import { HaloScales, type HaloScale } from '../../components/HaloScales';
 import { TieBox } from '../../components/ParamRow';
 import { ParamLine, type NumbersContext } from './Numbers';
 import { partsOfType, type ComponentTypes } from './types';
@@ -36,6 +37,8 @@ interface Group {
 export interface ParamsProps {
   draft: GalaxyDraft;
   field: number;
+  // The scales of the halos of its mass
+  halos: HaloScale[];
   colours: string[];
   types: ComponentTypes | undefined;
   defs: Defs | undefined;
@@ -55,7 +58,7 @@ function groupOf(param: Param, options: Options, colours: string[], titleOf: (co
   return { key: 'galaxy', label: 'galaxy', colour: 'var(--faint)' };
 }
 
-export function Params({ draft, field, colours, types, defs }: ParamsProps) {
+export function Params({ draft, field, halos, colours, types, defs }: ParamsProps) {
   const options = draft.state?.options ?? {};
   const properties = draft.state?.properties ?? {};
   const saved = draft.saved?.properties ?? {};
@@ -144,6 +147,10 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
     } else if (event.key === 'Escape') setOpened(null);
   };
 
+  // (the halo whose last parameter shown is one, by name)
+  const haloOf = (p: Param) => (p.owner[0] === 'mass' ? String(getAt(options, ['mass', p.owner[1], 'name'])) : null);
+  const haloAfter = (p: Param, inGroup: Param[]) => (haloOf(p) !== null && inGroup.findLast((q) => haloOf(q) === haloOf(p)) === p ? haloOf(p) : null);
+
   const count = (f: Filter) => found.filter((p) => matches(p, f)).length;
   return (
     <div className="gp">
@@ -182,6 +189,7 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
             </div>
             {g.params.map((p) => {
               const setting = settings.get(p.name)!;
+              const halo = haloAfter(p, g.params);
               const rings = p.owner[0] === 'components' && typeof p.owner[1] === 'number' ? ringRadii(getAt(options, ['components', p.owner[1], 'rnodes'])) : [];
               return (
                 <div key={p.name} id={`gp-${p.name}`} data-name={p.name}>
@@ -208,6 +216,7 @@ export function Params({ draft, field, colours, types, defs }: ParamsProps) {
                       ) : undefined
                     }
                   />
+                  {halo !== null && <HaloScales label={halo} scales={halos.filter((scale) => scale.halo === halo)} />}
                 </div>
               );
             })}
