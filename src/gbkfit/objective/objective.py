@@ -761,6 +761,14 @@ class Objective:
         """
         return sum(c.nresiduals() for c in self._comparisons.values())
 
+    def observation_nresiduals(self) -> tuple[int, ...]:
+        """
+        Return the number of residuals that count of each observation
+        that it compares (see nresiduals), in the order of datasets and
+        of the residuals.
+        """
+        return tuple(c.nresiduals() for c in self._comparisons.values())
+
     def nindependent(self) -> float:
         """
         Return the number of independent residuals that the residuals

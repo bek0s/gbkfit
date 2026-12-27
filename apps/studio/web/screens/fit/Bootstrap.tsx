@@ -19,7 +19,7 @@ export function BootstrapBlock({ project, setup, draft, blocks, defs }: { projec
   const { scheme, ...rest } = propertiesOf(node);
   const set = (next: Options | null) => draft.edit((s) => (next === null ? withoutKey(s, 'bootstrap') : { ...s, bootstrap: next }));
   const ctx: RowsContext = { defs, project, blocks, none: 'auto', openBlock: (folder, name) => go({ kind: 'block', folder, name }) };
-  const about = "Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, each pixel counts as independent (bootstrap)";
+  const about = "Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)";
   return (
     <section className="sh-block" id="fx-bootstrap">
       <h3 className="sh-head">Errors of its values</h3>

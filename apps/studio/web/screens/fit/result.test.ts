@@ -1,6 +1,6 @@
 // What is wrong with the results of fits, as the page says it.
 import { expect, test } from 'vitest';
-import { limitOf, warnedText, warningsOf, type FitResult, type FitWarning } from './result';
+import { limitOf, rawErrorOf, warnedText, warningsOf, type FitResult, type FitWarning } from './result';
 
 function resultOf(own: Partial<FitResult>, covariance: FitResult['solutions'][0]['covariance'] = null): FitResult {
   const free = { a: 5, b: 0 };
@@ -26,6 +26,14 @@ test('what is wrong is what the library says', () => {
   // (of a range of one limit too)
   expect([limitOf(result, 'a'), limitOf(result, 'b')]).toEqual([null, 'min']);
   expect(warnedText(warningsOf(resultOf({ warnings: [] })))).toBe(null);
+});
+
+test('the error of independent pixels is told where it is another', () => {
+  const covariance = { std: { a: 3, b: 1 }, raw_std: { a: 0.1, b: 0.99 } };
+  expect(rawErrorOf(resultOf({}, covariance), 'a')).toBe(0.1);
+  expect(rawErrorOf(resultOf({}, covariance), 'b')).toBe(null);
+  expect(rawErrorOf(resultOf({}, { std: { a: 3 } }), 'a')).toBe(null);
+  expect(rawErrorOf(resultOf({ bootstrap: { nsamples: 9, nfailed: 0, std: { a: 2 } } }, covariance), 'a')).toBe(null);
 });
 
 test('a result of an older version says what it kept', () => {

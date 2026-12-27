@@ -15,8 +15,9 @@ export interface Solution {
   aic: number | null;
   bic: number | null;
   // (the errors of the free values, and those that the data do not
-  // constrain, which have none)
-  covariance?: { std?: Record<string, number | null>; unconstrained?: string[]; at_bounds?: string[]; scaled?: boolean } | null;
+  // constrain, which have none; raw_std: those of pixels all independent,
+  // none of a run of an older version, whose errors are these)
+  covariance?: { std?: Record<string, number | null>; unconstrained?: string[]; at_bounds?: string[]; scaled?: boolean; raw_std?: Record<string, number | null> } | null;
 }
 
 // Something wrong with a result, in a line, and the free parameters that
@@ -69,6 +70,16 @@ export function estimateOf(result: FitResult, name: string): Estimate {
   const best = result.solutions[0];
   const std = best.covariance?.std?.[name] ?? null;
   return { value: best.free[name], below: std, above: std };
+}
+
+// The error that a free parameter of a result would have, were every pixel
+// independent and the errors of the data right (null: that is the one it
+// has, or it has none of a covariance)
+export function rawErrorOf(result: FitResult, name: string): number | null {
+  if (result.bootstrap || result.posterior) return null;
+  const { std, raw_std: raw } = result.solutions[0].covariance ?? {};
+  const [given, alone] = [std?.[name] ?? null, raw?.[name] ?? null];
+  return given === null || alone === null || Math.abs(given / alone - 1) < 0.05 ? null : alone;
 }
 
 // The limit of its range that a free parameter of a result ended at (null:

@@ -39,11 +39,12 @@ class UncertaintyOptions(Serializable):
         Whether to compute the covariance at each solution (2 model
         evaluations per free element).
     scale : bool, optional
-        Whether to scale the covariance by the reduced chi-square (when
-        the errors of the data are not trusted): the chi-square over the
-        degrees of freedom, of the independent residuals
-        (see FitSolution.dof), so that correlated noise of its stated
-        errors leaves the covariance as it is.
+        Whether to scale the covariance by the reduced chi-square, for
+        what the errors of the data leave out (by default; as the
+        least squares of scipy.optimize.curve_fit and lmfit do): the
+        chi-square over the degrees of freedom, of the independent
+        residuals (see FitSolution.dof), so that correlated noise of its
+        stated errors leaves the covariance as it is.
     laplace_samples : int, optional
         The number of samples of the Gaussian (Laplace) approximation of
         the posterior at each solution (0 for none).
@@ -75,7 +76,7 @@ class UncertaintyOptions(Serializable):
     def __init__(
             self,
             covariance: bool = True,
-            scale: bool = False,
+            scale: bool = True,
             laplace_samples: Annotated[int, Ge(0)] = 1000,
             rcond: Annotated[float, Ge(0)] | None = None
     ):
@@ -339,6 +340,13 @@ def covariance(
     of the singular values does not depend on the units); and the number
     of model evaluations it took.
 
+    The noise of the pixels of a beam is one, but the fit counts each as
+    independent (see Dataset.beam_pixels): the covariance is that of its
+    estimate under such noise, (J^T J)^-1 J^T N J (J^T J)^-1, of the N
+    pixels of a beam that each residual is of. For data of one beam, it
+    is N times (J^T J)^-1: the errors, sqrt(N) times those of
+    independent pixels, which are given too (Covariance.raw_std).
+
     The errors are propagated to all elements, and to the given elements
     of the derived values, through their Jacobian (the delta method; no
     models but those of the derived values). Elements at a bound are
@@ -422,15 +430,21 @@ def covariance(
         rcond = 10 * problem.precision() ** (2 / 3)
     keep = s > rcond * s[0]
     vt_kept = vt[keep] / s[keep, None]
-    matrix = (vt_kept.T @ vt_kept) / np.outer(norms, norms)
+    matrix = vt_kept.T @ vt_kept
+    raw_std = np.sqrt(np.diag(matrix)) / norms
+    pixels = _beam_pixels(problem.objective(), len(jac))
+    if np.any(pixels > 1):
+        weighted = jac * np.sqrt(pixels)[:, None] / norms
+        matrix = matrix @ (weighted.T @ weighted) @ matrix
+    matrix /= np.outer(norms, norms)
     scaled = options.scale() and np.isfinite(reduced_chi2)
     if scaled:
         matrix *= reduced_chi2
     # The values along the directions the data do not constrain, of the
     # free values scaled by norms, are not constrained: infinite errors
-    std = np.where(
-        _along(np.diag(1 / norms), vt[~keep]), np.inf,
-        np.sqrt(np.diag(matrix)))
+    free = _along(np.diag(1 / norms), vt[~keep])
+    std = np.where(free, np.inf, np.sqrt(np.diag(matrix)))
+    raw_std[free] = np.inf
     names = problem.names()
     improvable = _improvable(
         jac.T @ here / norms, (vt.T * s ** 2) @ vt, rcond ** 2,
@@ -477,8 +491,25 @@ def covariance(
             name for name, xi, lo, hi, d in zip(names, x, lower, upper, near)
             if xi - lo <= d or hi - xi <= d),
         scaled=bool(scaled),
+        raw_std=dict(zip(names, raw_std.tolist())),
         improvable=improvable / max(
             float(here @ here), np.finfo(float).tiny)), nevals
+
+
+def _beam_pixels(objective: Objective, size: int) -> np.ndarray:
+    """
+    Return how many pixels the beam of each residual that counts covers,
+    of a vector of residuals of a size: of its data, if the fit counts
+    them as independent (see Dataset.beam_pixels); 1 for the others, and
+    for those of priors, which are after them.
+    """
+    pixels = np.ones(size)
+    start = 0
+    for dataset, count in zip(
+            objective.datasets(), objective.observation_nresiduals()):
+        pixels[start:start + count] = max(dataset.beam_pixels() or 1, 1)
+        start += count
+    return pixels
 
 
 def _improvable(

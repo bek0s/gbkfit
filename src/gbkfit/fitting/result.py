@@ -138,7 +138,9 @@ def periodic_quantiles(
 class Covariance:
     """
     The covariance of the free elements at a solution, from the Jacobian
-    of the residuals: (J^T J)^-1, by an SVD pseudo-inverse.
+    of the residuals: (J^T J)^-1, by an SVD pseudo-inverse, for the
+    noise of the beams of the data, which the pixels of each share
+    (see uncertainty.covariance).
 
     Attributes
     ----------
@@ -174,6 +176,11 @@ class Covariance:
         their errors assume the bound is not there.
     scaled : bool
         Whether the matrix is scaled by the reduced chi-square.
+    raw_std : dict
+        The standard error of each free element if each pixel were
+        independent and the errors of the data right: std, without its
+        beams and its reduced chi-square (none, of a result of an older
+        version, whose std are these).
     improvable : float
         The fraction of the chi-square that a linear (Gauss-Newton) step
         from the solution, off the bounds that hold it, would remove:
@@ -189,6 +196,7 @@ class Covariance:
     unconstrained: tuple[str, ...]
     at_bounds: tuple[str, ...]
     scaled: bool
+    raw_std: dict[str, float] = dataclasses.field(default_factory=dict)
     improvable: float = math.nan
 
     @property
@@ -516,9 +524,10 @@ class FitResult:
     beam_pixels : tuple of (float or None)
         Of the data of each observation with data, how many pixels a
         beam covers, if the fit counts them as independent
-        (see Dataset.beam_pixels): the errors of the covariance and of
-        the posterior are then about its square root too small. The
-        bootstrap in blocks has no such bias (see BootstrapBlocks).
+        (see Dataset.beam_pixels): the errors of the posterior are then
+        about its square root too small. Those of the covariance count
+        it, and the bootstrap in blocks has no such bias
+        (see BootstrapBlocks).
     warnings : tuple of FitWarning
         What is wrong with it, though the fit ended, the worst first.
     raw : object
@@ -652,9 +661,11 @@ class FitResult:
         lines += [f"warning: {x.message}" for x in self.warnings]
         if pixels := max((n for n in self.beam_pixels if n), default=None):
             lines.append(
-                f"the errors count each pixel as independent, but a beam "
-                f"covers {pixels:.3g}: about {math.sqrt(pixels):.2g} times "
-                f"too small, but those of a bootstrap")
+                f"the errors std count a beam of {pixels:.3g} pixels"
+                if self.posterior is None else
+                f"the errors of the posterior count each pixel as "
+                f"independent, but a beam covers {pixels:.3g}: about "
+                f"{math.sqrt(pixels):.2g} times too small")
         return '\n'.join(lines)
 
     def _unit(self, name: str) -> str:
@@ -799,7 +810,7 @@ def _solution_summary(solution: FitSolution) -> dict[str, Any]:
             derived_std=cov.derived_std, rank=cov.rank,
             unconstrained=list(cov.unconstrained),
             at_bounds=list(cov.at_bounds), scaled=cov.scaled,
-            improvable=cov.improvable)
+            raw_std=cov.raw_std, improvable=cov.improvable)
     if solution.laplace is not None:
         info['laplace'] = solution.laplace.summary()
     return info
@@ -890,7 +901,8 @@ def _read_covariance(table: Table, info: dict[str, Any]) -> Covariance:
         unconstrained=tuple(info['unconstrained']),
         at_bounds=tuple(info['at_bounds']),
         scaled=info['scaled'],
-        # (not in the results of versions before it)
+        # (not in the results of versions before them)
+        raw_std=_numbers(info.get('raw_std', {}), math.inf),
         improvable=_number(info.get('improvable')))
 
 

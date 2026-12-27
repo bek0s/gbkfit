@@ -26,7 +26,7 @@ import { FitBoard, observationType } from './Board';
 import { LightCard } from './Light';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
-import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, warningsOf, type FitResult, type Solution } from './result';
+import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, rawErrorOf, startOf, unitOf, unmovedOf, warningsOf, type FitResult, type Solution } from './result';
 import { curvesTable, valuesTable } from './resultTables';
 import { massValuesOf, useParamFacts, valuesOf, type ResultValue } from './resultValues';
 
@@ -241,17 +241,28 @@ function errorsAre(result: FitResult): string {
   if (result.bootstrap) return `the free ones at the best fit, ± their spread over ${result.bootstrap.nsamples} refits (bootstrap)`;
   if (result.posterior) return 'the free ones: the median of the samples, and the range of 68% of them';
   const covariance = result.solutions[0].covariance;
-  return covariance ? `the free ones at the best fit, ± the errors of its covariance${covariance.scaled ? ', scaled by χ²ᵣ' : ''}` : 'the free ones at the best fit';
+  if (!covariance) return 'the free ones at the best fit';
+  const pixels = beamPixelsOf(result);
+  const counted = [...(covariance.raw_std && pixels >= 2 ? [`the ${Math.round(pixels)} pixels of a beam`] : []), ...(covariance.scaled ? ['χ²ᵣ'] : [])];
+  return `the free ones at the best fit, ± the errors of its covariance${counted.length ? `, which count ${counted.join(' and ')}` : ''}`;
+}
+
+// How many pixels the widest beam of the data of a result covers, if the
+// fit counts them as independent (0: it does not)
+function beamPixelsOf(result: FitResult): number {
+  return Math.max(0, ...(result.beam_pixels ?? []).map((n) => n ?? 0));
 }
 
 // What to know of the errors of a result (null: nothing): that a beam
-// covers many of the pixels they count as independent, unless they are of
-// a bootstrap; and that its bootstrap was stopped
+// covers many of the pixels they count as independent (those of a
+// posterior, and of a run of an older version); and that its bootstrap was
+// stopped
 function errorsNote(result: FitResult, stopped: boolean): string | null {
-  const pixels = Math.max(0, ...(result.beam_pixels ?? []).map((n) => n ?? 0));
+  const pixels = beamPixelsOf(result);
+  const counted = result.bootstrap !== null || (result.posterior === null && result.solutions[0].covariance?.raw_std !== undefined);
   const notes = [
     ...(stopped ? ['its bootstrap was stopped'] : []),
-    ...(!result.bootstrap && pixels >= 2 ? [`the errors count each pixel as independent, but a beam covers ${Math.round(pixels)}: about ${significant(Math.sqrt(pixels), 2)} times too small${stopped ? '' : ' (a bootstrap, in the recipe, is not)'}`] : []),
+    ...(!counted && pixels >= 2 ? [`the errors count each pixel as independent, but a beam covers ${Math.round(pixels)}: about ${significant(Math.sqrt(pixels), 2)} times too small${stopped ? '' : ' (a bootstrap, in the recipe, is not)'}`] : []),
   ];
   return notes.length ? upperFirst(`${notes.join('; ')}.`) : null;
 }
@@ -315,6 +326,7 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
             const range = rangeOf(result, name);
             const start = startOf(result, name);
             const bound = limitOf(result, name);
+            const raw = rawErrorOf(result, name);
             const unconstrained = estimate.below === null && best.covariance?.unconstrained?.includes(name);
             const unit = unitText(unitOf(result.units, name) ?? null);
             return (
@@ -322,7 +334,7 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
                 <td className="fx-name">{name}</td>
                 <td className="fx-num" title={sampled ? `${significant(best.free[name], 4)} at the best fit` : undefined}>
                   {significant(value, 4)}
-                  <span className="fx-faint">
+                  <span className="fx-faint" title={raw === null ? undefined : `± ${significant(raw, 2)} if every pixel were independent, and the errors of the data right`}>
                     {errorsText(estimate)} {unit}
                   </span>
                   {unconstrained && (

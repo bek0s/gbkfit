@@ -1986,9 +1986,57 @@ def test_a_result_says_how_many_pixels_a_beam_of_its_data_covers():
     result = fitter_parser.load(dict(type='scipy.least_squares')).fit(
         objective, params)
     assert result.beam_pixels == (None,)
-    assert 'a beam covers' not in result.summary()
+    assert 'beam' not in result.summary()
     result = dataclasses.replace(result, beam_pixels=(None, 28.3))
+    assert 'the errors std count a beam of 28.3 pixels' in result.summary()
+    result = dataclasses.replace(result, posterior=result.best().laplace)
     assert 'a beam covers 28.3: about 5.3 times too small' in result.summary()
+
+
+def test_the_errors_of_a_fit_count_the_beam_and_the_chi_square():
+    # Of noise that the pixels of a beam share, fits of mock cubes of
+    # beams of 10, 28 and 73 pixels scatter by 3.6, 5.6 and 8.0 times
+    # the errors of independent pixels: about the square root of their
+    # pixels (3.2, 5.3 and 8.5)
+    from gbkfit.fitting.uncertainty import covariance
+    from gbkfit.io import Beam
+    base = mock_objective(DriverHost())
+    group, (dataset,) = base.group_plan().group(), base.datasets()
+    item = dataset['brightness']
+    image, error = item.data(), item.error()
+
+    def given(beams, scale=True, reduced_chi2=1.0):
+        # Of one image for each beam (None: of independent pixels)
+        datasets = [DatasetPixelBrightness(
+            Data(image, error=error, beam=beam)) for beam in beams]
+        plan = ObservationGroup(group.galaxies(), [
+            ObservationPixelBrightness.from_data(
+                x, instrument=group.observations()[0].instrument())
+            for x in datasets]).plan(DriverHost())
+        objective = Objective(plan, Likelihoods(plan.group(), datasets))
+        params = ParamSpace.from_properties(
+            objective.pdescs(), {k: dict(value=v) for k, v in TRUE.items()})
+        x = np.array(list(TRUE.values()))
+        cov, _ = covariance(
+            FitProblem(objective, params, [None] * len(x)), x,
+            np.full(len(x), -np.inf), np.full(len(x), np.inf),
+            np.ones(len(x)), UncertaintyOptions(scale=scale), reduced_chi2)
+        return [np.array(list(std.values())) for std in (
+            cov.std, cov.raw_std)] + [cov]
+    beam = Beam(4.0, 2.0)
+    std, raw, _ = given([None])
+    np.testing.assert_allclose(std, raw)
+    wide, same, cov = given([beam], reduced_chi2=9.0)
+    np.testing.assert_allclose(same, raw)
+    np.testing.assert_allclose(wide, 3 * np.sqrt(beam.area()) * raw)
+    np.testing.assert_allclose(np.sqrt(np.diag(cov.matrix)), wide)
+    np.testing.assert_allclose(
+        given([beam], False, 9.0)[0], np.sqrt(beam.area()) * raw)
+    # Of two images, one of a beam, each counts as it is: more than half
+    # the errors of one alone, less than those of both of the beam
+    two, half, _ = given([None, beam])
+    np.testing.assert_allclose(half, raw / np.sqrt(2))
+    np.testing.assert_allclose(two, raw * np.sqrt(1 + beam.area()) / 2)
 
 
 def test_bootstrap_blocks_have_sizes_above_0():
