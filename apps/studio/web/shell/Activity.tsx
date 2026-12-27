@@ -6,14 +6,13 @@
 import { useState } from 'react';
 import type { components } from '../api/schema';
 import { useCancelRender, useJobs, useRenders, useStopJob } from '../api/queries';
-import { useServerEvents } from '../api/events';
+import type { Connection } from '../api/events.worker';
 import { Button, Close } from '../components/ui/basics';
 
 type Job = components['schemas']['JobInfo'];
 type Render = components['schemas']['RenderInfo'];
 
-export function ActivityPill() {
-  const connected = useServerEvents();
+export function ActivityPill({ connection }: { connection: Connection | null }) {
   const renders = useRenders().data ?? [];
   const jobs = (useJobs().data ?? []).filter((job) => !job.preview);
   const [open, setOpen] = useState(false);
@@ -21,7 +20,8 @@ export function ActivityPill() {
   const waitingRenders = renders.filter((render) => render.stage === 'waiting').length;
   const running = renders.length - waitingRenders + jobs.filter((job) => job.state === 'running').length;
   const waiting = waitingRenders + jobs.filter((job) => job.state === 'queued').length;
-  const text = !connected
+  const off = connection === 'disconnected' || connection === 'refused';
+  const text = off
     ? 'not connected'
     : running || waiting
       ? [running && `${running} running`, waiting && `${waiting} waiting`].filter(Boolean).join(' · ')
@@ -31,7 +31,7 @@ export function ActivityPill() {
       <button
         type="button"
         className="activity-pill"
-        data-state={!connected ? 'off' : running ? 'run' : 'ok'}
+        data-state={off ? 'off' : running ? 'run' : 'ok'}
         title="What the server is doing"
         onClick={() => setOpen(!open)}
       >

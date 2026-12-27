@@ -3,8 +3,12 @@
 // list of a section (opened over the stage by a click on the rail, or
 // pinned beside it, as wide as its edge is dragged), and the stage, with
 // one screen at a time.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useServerEvents } from './api/events';
+import { useProject } from './api/queries';
+import { inSentence } from './components/format';
 import { Logo } from './components/icons';
+import { ProblemSign } from './components/Problems';
 import { Button } from './components/ui/basics';
 import { Dataset, NewDataset } from './screens/dataset/DatasetScreen';
 import { DatasetsOverview } from './screens/dataset/DatasetsOverview';
@@ -32,7 +36,7 @@ import type { Screen } from './shell/navigation';
 import { ProjectMenu } from './shell/ProjectMenu';
 import { Rail } from './shell/Rail';
 import { hasList, LIST_WIDTHS, SectionList, useCtrlKey } from './shell/SectionList';
-import { sectionNamed, sectionOf, type SectionKey } from './shell/sections';
+import { kindOf, sectionNamed, sectionOf, sectionOfFolder, type SectionKey } from './shell/sections';
 import { StudioProvider, useStudio } from './studio';
 
 export function App() {
@@ -45,6 +49,7 @@ export function App() {
 
 function Layout() {
   const { project, screen, screenKey } = useStudio();
+  const connection = useServerEvents();
   const [pinned, setPinned] = useRemembered('list-pinned', false);
   const [width, setWidth] = useRemembered('list-width', LIST_WIDTHS.start);
   const [peeking, setPeeking] = useState<SectionKey | null>(null);
@@ -91,9 +96,13 @@ function Layout() {
         <GoTo />
         <div className="bar-end">
           <NewMenu />
-          <ActivityPill />
+          <ActivityPill connection={connection} />
         </div>
       </header>
+      <div className="app-notices">
+        {connection === 'disconnected' && <Notice>Not connected to the server: nothing can be saved or run until it is back.</Notice>}
+        {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints.</Notice>}
+      </div>
       <Rail onPeek={peek} onLeave={leave} />
       {listed && <SectionList section={current} pinned onPin={pin} onOpen={() => undefined} width={width} onWidth={setWidth} />}
       <main className="stage">
@@ -105,6 +114,16 @@ function Layout() {
         {project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}
       </main>
       <Adding />
+    </div>
+  );
+}
+
+// What concerns every screen, on a line under the bar
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div className="app-notice" role="alert">
+      <ProblemSign severity="error" />
+      {children}
     </div>
   );
 }
@@ -124,21 +143,59 @@ function ScreenView({ screen }: { screen: Screen }) {
       if (screen.key === 'observations') return <ObservationsOverview />;
       return <EmptySection section={screen.key} />;
     case 'block':
-      if (screen.folder === 'datasets') return <Dataset name={screen.name} />;
-      if (screen.folder === 'psfs') return <ResponseScreen family="psf" name={screen.name} />;
-      if (screen.folder === 'lsfs') return <ResponseScreen family="lsf" name={screen.name} />;
-      if (screen.folder === 'galaxies') return <GalaxyScreen name={screen.name} />;
-      if (screen.folder === 'observations') return <ObservationScreen name={screen.name} />;
-      if (screen.folder === 'lenses') return <LensScreen name={screen.name} />;
-      if (screen.folder === 'noise') return <NoiseScreen name={screen.name} />;
-      if (screen.folder === 'comparisons') return <CompareScreen name={screen.name} />;
-      if (screen.folder === 'setups') return <FitScreen name={screen.name} />;
-      if (screen.folder === 'fitters') return <FitterScreen name={screen.name} />;
-      return <PendingBlock folder={screen.folder} name={screen.name} />;
+      return <BlockView folder={screen.folder} name={screen.name} />;
     case 'new-dataset':
       if (!isKind(screen.data)) return <Pending eyebrow="New dataset" title="This kind of data comes later" />;
       return <NewDataset kind={screen.data} />;
   }
+}
+
+// The screen of a block, or that the project has none of its name (e.g.
+// from the address of one since deleted)
+function BlockView({ folder, name }: { folder: string; name: string }) {
+  const { project } = useStudio();
+  const names = useProject(project).data?.pieces[folder];
+  // (found once, its screen stays, also while the block is renamed on it)
+  const found = useRef(false);
+  if (names?.includes(name)) found.current = true;
+  if (names !== undefined && !found.current) return <MissingBlock folder={folder} name={name} names={names} />;
+  if (folder === 'datasets') return <Dataset name={name} />;
+  if (folder === 'psfs') return <ResponseScreen family="psf" name={name} />;
+  if (folder === 'lsfs') return <ResponseScreen family="lsf" name={name} />;
+  if (folder === 'galaxies') return <GalaxyScreen name={name} />;
+  if (folder === 'observations') return <ObservationScreen name={name} />;
+  if (folder === 'lenses') return <LensScreen name={name} />;
+  if (folder === 'noise') return <NoiseScreen name={name} />;
+  if (folder === 'comparisons') return <CompareScreen name={name} />;
+  if (folder === 'setups') return <FitScreen name={name} />;
+  if (folder === 'fitters') return <FitterScreen name={name} />;
+  return <PendingBlock folder={folder} name={name} />;
+}
+
+// A block that the project does not have: one renamed since opens by its
+// name now, one made since (elsewhere) once the project is read again
+function MissingBlock({ folder, name, names }: { folder: string; name: string; names: string[] }) {
+  const { project, go, renamedTo, movedBlock } = useStudio();
+  const { refetch } = useProject(project);
+  const now = renamedTo(folder, name, names);
+  useEffect(() => {
+    if (now !== null) movedBlock(folder, name, now);
+    else void refetch();
+  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (now !== null) return null;
+  const section = sectionNamed(sectionOfFolder(folder));
+  return (
+    <section className="screen empty-section">
+      <div className="empty-section-body">
+        <h1>
+          No {inSentence(kindOf(folder))} {name} in the project
+        </h1>
+        <div className="empty-section-actions">
+          <Button onClick={() => go({ kind: 'section', key: section.key })}>{section.overview?.title ?? section.title}</Button>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 // A section of blocks with none: what it holds, and how to make the first

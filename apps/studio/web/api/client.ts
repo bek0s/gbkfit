@@ -50,6 +50,11 @@ api.use({
     request.headers.set('Authorization', `Bearer ${token}`);
     return request;
   },
+  // (a request with no answer is a TypeError of the browser, of its own
+  // words, e.g. 'Failed to fetch')
+  onError({ error }) {
+    return error instanceof TypeError ? new Error('Not connected to the server') : undefined;
+  },
 });
 
 // The message of an error response: the detail the server gave (a

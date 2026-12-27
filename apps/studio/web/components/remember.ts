@@ -22,9 +22,10 @@ export function remember(key: string, value: unknown): void {
   }
 }
 
-// A state that the page remembers by a key
-export function useRemembered<T>(key: string, initial: T) {
-  const [value, setValue] = useState<T>(() => recall(key, initial));
+// A state that the page remembers by a key; it starts as given, if it is
+// (e.g. by the address), else as remembered
+export function useRemembered<T>(key: string, initial: T, given: T | null = null) {
+  const [value, setValue] = useState<T>(() => given ?? recall(key, initial));
   useEffect(() => remember(key, value), [key, value]);
   return [value, setValue] as const;
 }

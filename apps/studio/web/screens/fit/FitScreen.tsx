@@ -5,11 +5,11 @@
 // the layer it comes from; the edits go to the fit's own). Its picture is
 // its runs (see Runs): a strip of them, oldest first, and the next run at
 // its end (see Start: the checks of the recipe, and the model at its
-// starts against the data). The recipe is edited as a draft, described by
+// starts against the data); the address says the one shown. The recipe is edited as a draft, described by
 // the library as it settles, and saved as a whole (with undo and redo,
 // see SaveControls); Run saves it, and queues a run of it on the server.
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { significant } from '../../components/format';
@@ -25,13 +25,13 @@ import { settingOf, valueAt, withValues } from '../../components/params';
 import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';
 import { currentProperties, itemsOf, withOwnProperty, type Options } from './recipe';
-import { RunCard, RunPage, useFitRuns } from './Runs';
+import { RunCard, RunPage, useFitRuns, type RunEntry } from './Runs';
 import { StartView } from './Start';
 
 const NO_PARAMS: SetupParam[] = [];
 
 export function FitScreen({ name }: { name: string }) {
-  const { project } = useStudio();
+  const { project, showRun } = useStudio();
   const root = project ?? '.';
   const draft = useEditedBlock(root, 'setups', name);
   const { path } = draft;
@@ -47,8 +47,9 @@ export function FitScreen({ name }: { name: string }) {
   const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);
   const samplings = description.data?.observations ?? [];
   const dataErrors = description.data?.errors ?? [];
-  // (the run shown: by its key, or the id of its job; null: the next one)
-  const [shown, setShown] = useState<string | null>(null);
+  // (the run waited for, by the id of its job, once it is queued: it has no
+  // number yet, which the address shows it by)
+  const [awaited, setAwaited] = useState<string | null>(null);
   const submit = useSubmitJob();
   const defs = useSchema().data?.$defs as Defs | undefined;
   const errors = hasError(problems);
@@ -58,7 +59,8 @@ export function FitScreen({ name }: { name: string }) {
   const run = async () => {
     await draft.save();
     const job = await submit.mutateAsync({ task: 'fit', options: { config: path }, preview: false });
-    setShown(job.id);
+    setAwaited(job.id);
+    showRun(null);
   };
   // (the best values of a run as the starts of the free parameters: in the
   // fit's own layer, their ranges kept; of a vector, its elements fitted
@@ -113,7 +115,7 @@ export function FitScreen({ name }: { name: string }) {
           width={420}
           sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData && settled === draft.options} />}
           picture={
-            <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>
+            <FitPicture project={project} name={name} path={path} awaited={awaited} onAwait={setAwaited} onStarts={startFrom} edited={draft.dirty} setup={settled}>
               <StartView path={path} setup={settled} params={params} problems={problems} refusal={refusal} pending={description.isPending} failed={description.error?.message ?? null} />
             </FitPicture>
           }
@@ -130,8 +132,8 @@ function FitPicture({
   project,
   name,
   path,
-  shown,
-  onShow,
+  awaited,
+  onAwait,
   onStarts,
   edited,
   setup,
@@ -140,8 +142,9 @@ function FitPicture({
   project: string;
   name: string;
   path: string;
-  shown: string | null;
-  onShow: (key: string | null) => void;
+  // (the run shown that has no number yet, by the id of its job)
+  awaited: string | null;
+  onAwait: (job: string | null) => void;
   onStarts: (values: Record<string, number>) => void;
   // (whether the recipe has edits not saved)
   edited: boolean;
@@ -149,18 +152,32 @@ function FitPicture({
   setup: Options | undefined;
   children: ReactNode;
 }) {
+  const { screen, showRun } = useStudio();
+  const run = (screen.kind === 'block' ? screen.run : undefined) ?? null;
   const entries = useFitRuns(project, name, path);
   // (as the board of the next run evaluated it)
   const startChi2 = useSetupStartChi2(path, setup);
-  const current = shown === null ? undefined : entries.find((entry) => entry.key === shown || entry.job?.id === shown);
+  const current = entries.find((entry) => (run !== null ? entry.number === run : awaited !== null && entry.job?.id === awaited));
+  // (null: the next one)
+  const show = (entry: RunEntry | null) => {
+    onAwait(entry?.number === null ? (entry.job?.id ?? null) : null);
+    showRun(entry?.number ?? null);
+  };
+  // (the run waited for has its number: the address takes it)
+  const arrived = run === null ? (current?.number ?? null) : null;
+  useEffect(() => {
+    if (arrived === null) return;
+    onAwait(null);
+    showRun(arrived, true);
+  }, [arrived, onAwait, showRun]);
   return (
     <div className="fx-picture">
       <ol className="fx-runs-strip" aria-label="The runs of the fit">
         {entries.map((entry) => (
-          <RunCard key={entry.key} entry={entry} current={entry === current} onOpen={() => onShow(entry.key)} />
+          <RunCard key={entry.key} entry={entry} current={entry === current} onOpen={() => show(entry)} />
         ))}
         <li className="fx-strip-next">
-          <button aria-current={current === undefined || undefined} onClick={() => onShow(null)}>
+          <button aria-current={current === undefined || undefined} onClick={() => show(null)}>
             <span className="fx-strip-top">
               <span className="fx-strip-title">{entries.length ? 'Next run' : 'First run'}</span>
             </span>

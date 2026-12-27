@@ -25,7 +25,7 @@ h2 { margin: 0; font: var(--text-heading); }
    hidden and opened over the stage) and the stage; the bar and the rail
    in the colour of the frame, a step darker than the window, so that the
    work stands forward of them */
-.app { --rail: 76px; --list: 248px; height: 100%; display: grid; grid-template-columns: var(--rail) var(--list) minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
+.app { --rail: 76px; --list: 248px; height: 100%; display: grid; grid-template-columns: var(--rail) var(--list) minmax(0, 1fr); grid-template-rows: 48px auto minmax(0, 1fr); }
 .app:not([data-list="pinned"]) { grid-template-columns: var(--rail) minmax(0, 1fr); }
 .bar { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-right: 14px; border-bottom: 1px solid var(--line); background: var(--chrome); min-width: 0; }
 .bar-start { display: flex; align-items: center; gap: 12px; align-self: stretch; min-width: 0; }
@@ -56,6 +56,11 @@ h2 { margin: 0; font: var(--text-heading); }
 .rail-item:disabled { opacity: .45; cursor: default; }
 .rail-divider { width: 40px; height: 1px; margin: 6px 0; background: var(--line2); }
 .rail-foot { margin-top: auto; }
+
+/* what concerns every screen, a line each under the bar */
+.app-notices { grid-column: 1 / -1; }
+.app-notice { display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-bottom: 1px solid var(--line2); background: color-mix(in srgb, var(--err-fill) 16%, var(--bg)); font: var(--text-body); }
+.app-notice .problem-sign { width: 14px; height: 14px; color: var(--err); }
 
 /* the list of a section */
 .list { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }

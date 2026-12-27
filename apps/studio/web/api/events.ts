@@ -1,28 +1,29 @@
 // The events of the server (see events.worker.ts): what changed, so that
 // the page asks again, the reports of the progress of fits, and the
 // preferences of the user, as they changed (see api/preferences.ts).
-// Returns whether they are connected.
+// Returns how the connection to them is (null: not known yet).
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import type { EventMessage } from './events.worker';
+import type { Connection, EventMessage } from './events.worker';
 import { loadPreferences, preferencesChanged } from './preferences';
 import { tokenUrl } from './client';
 import { keys } from './queries';
 
-export function useServerEvents(): boolean {
+export function useServerEvents(): Connection | null {
   const client = useQueryClient();
-  const [connected, setConnected] = useState(false);
+  const [connection, setConnection] = useState<Connection | null>(null);
   useEffect(() => {
     const heard = (message: EventMessage) => {
       switch (message.type) {
         case 'connected':
-          setConnected(true);
+          setConnection('connected');
           // (what changed while not connected)
           void client.invalidateQueries();
           void loadPreferences();
           break;
         case 'disconnected':
-          setConnected(false);
+        case 'refused':
+          setConnection(message.type);
           break;
         // (a job changes state; a run appears in its project, and among
         // the runs that fitted its datasets, which comparisons offer)
@@ -51,5 +52,5 @@ export function useServerEvents(): boolean {
     worker.port.onmessage = (event: MessageEvent<EventMessage>) => heard(event.data);
     return () => worker.port.close();
   }, [client]);
-  return connected;
+  return connection;
 }

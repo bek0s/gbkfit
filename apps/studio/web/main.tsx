@@ -17,7 +17,10 @@ import { mantineTheme, resolver, schemeManager, useTheme } from './theme';
 
 takeToken();
 
-const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: 1 } } });
+// (networkMode: what the browser says of the network does not matter to a
+// server that can be on this computer: a request is sent, and fails if it
+// is out of reach, rather than wait)
+const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: 1, networkMode: 'always' }, mutations: { networkMode: 'always' } } });
 
 // (Mantine, in the theme chosen, drawn again as another is)
 function Themed({ children }: { children: ReactNode }) {
