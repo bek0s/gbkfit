@@ -910,6 +910,71 @@ def test_a_setup_of_a_cube_gives_its_rotation_and_its_model_as_fits(
         .status_code == 400
 
 
+def write_pair(root):
+    """
+    Write a run of two galaxies in one image, 'east' and 'west', disks
+    of gas that rotate at 100 and 200 km/s, at its best fit; return its
+    folder, relative to the workspace.
+    """
+    import gbkfit.outputs
+    values = dict(
+        ypos=0, posa=30, incl=60, rpt_s=1, vsys=0, vpt_rt=0.1, dpt_a=10)
+    path = 'study/runs/pair/1'
+    with gbkfit.outputs.create(str(pathlib.Path(root, path)), 'fit') as writer:
+        writer.write('fit/restart.yaml', 'restart_config', dict(
+            version=FORMAT_VERSION, driver=dict(type='host'),
+            galaxies=[dict(name=name, components=[dict(
+                type='line_thin_disk', loose=False, tilted=False,
+                rnodes=list(range(5)), rptraits=dict(type='exponential'),
+                vptraits=dict(type='arctan', direction='tan'),
+                dptraits=dict(type='uniform'))])
+                for name in ('east', 'west')],
+            observations=[dict(
+                type='pixel_brightness', size=[24, 16],
+                tracer=dict(type='lines'))],
+            params=dict(properties={
+                f'{name}_{key}': value
+                for name, own in (
+                    ('east', dict(xpos=-6, rpt_a=1, vpt_vt=100)),
+                    ('west', dict(xpos=6, rpt_a=3, vpt_vt=200)))
+                for key, value in (values | own).items()})))
+    return path
+
+
+def test_a_part_of_a_model_is_seen_alone(client, root):
+    path = f'{write_pair(root)}/fit/restart.yaml'
+
+    def observed(**options):
+        return client.post('/api/v1/views/setup-observed', json=dict(
+            path=path, **options))
+    whole = observed().json()
+    assert whole['parts'] == ['east', 'west']
+    assert whole['placement']['centre'] == [-6, 0]
+    west = observed(part='west').json()
+    assert west['placement']['centre'] == [6, 0]
+    assert [array['kind'] for array in west['arrays']] == ['model']
+    refused = observed(part='north')
+    assert refused.status_code == 400 and 'north' in refused.text
+    fluxes = client.post(
+        '/api/v1/views/setup-fluxes', json=dict(path=path)).json()
+    assert [part['galaxy'] for part in fluxes['parts']] == ['east', 'west']
+    east, west = (part['flux'] for part in fluxes['parts'])
+    assert west == pytest.approx(3 * east, rel=1e-3)
+    assert fluxes['total'] == pytest.approx(east + west)
+
+
+def test_the_curves_of_each_galaxy_of_a_run_are_given(client, root):
+    run = write_pair(root)
+
+    def curves(galaxy):
+        return client.post('/api/v1/views/run-curves', json=dict(
+            run=run, galaxy=galaxy))
+    east, west = (
+        curves(galaxy).json()['curves']['rotation'] for galaxy in (0, 1))
+    assert west[-1] == pytest.approx(2 * east[-1])
+    assert curves(2).status_code == 400
+
+
 def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
     # Of a disk rotating at 100 km/s at its best fit, of a posterior of
     # 90 to 110 km/s: its rotation at the best fit far out, within its

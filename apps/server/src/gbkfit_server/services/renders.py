@@ -12,6 +12,7 @@ observation, through its instrument; and the data it is paired with, if
 any).
 """
 
+import contextlib
 import dataclasses
 import functools
 import itertools
@@ -19,7 +20,7 @@ import logging
 import math
 import os
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, Literal
 
 import astropy.units
@@ -52,6 +53,7 @@ from gbkfit.params import ParamSpace
 from .errors import Invalid
 from .galaxies import param_values
 from .observations import channels_of, field_of
+from .parts import Fluxes, fluxes, part_model, parts_of
 from .responses import psf_axes
 from .views import Cube, CubeLine
 from .workspace import Workspace
@@ -263,7 +265,7 @@ class Placement:
 @dataclasses.dataclass
 class RunCurves:
     """
-    The curves of the first galaxy of a run at its best fit
+    The curves of a galaxy of a run at its best fit
     (see _curves: 'radius', and each of its functions of radii at them),
     with the problems of those that failed; and of a run with a
     posterior, the band of each curve (none of 'radius'): at each
@@ -353,8 +355,9 @@ class Observed:
     of its PSF (see psf_axes; None without one); and where the galaxy is
     for it (see Placement; of a setup, its first galaxy that the
     observation sees; None without one), and of a setup, the rotation of
-    that galaxy along its major axis (see Rotation; None if it has none)
-    and its merits (see Merits; None without data).
+    that galaxy along its major axis (see Rotation; None if it has
+    none), its merits (see Merits; None without data) and the names of
+    the parts of its model that can be seen alone (see parts.parts_of).
     """
     type: str
     arrays: list[ObservedArray]
@@ -368,6 +371,7 @@ class Observed:
     placement: Placement | None = None
     rotation: Rotation | None = None
     merits: Merits | None = None
+    parts: list[str] = dataclasses.field(default_factory=list)
 
 
 class Renders:
@@ -773,22 +777,87 @@ class Renders:
             path: str,
             setup: Mapping[str, Any] | None,
             observation: int,
+            part: str | None = None,
             progress: Callable[[str], None] | None = None
     ) -> Observed:
         """
-        Evaluate a setup as a fit evaluates it (see Setup.evaluate): of
-        the given options as the file of a path (of a project, relative
-        to the workspace; e.g. as it is edited), or of the file itself
-        without them (e.g. the best fit of a run, its fit/restart.yaml),
-        at the starts of its parameters (see ParamSpace.reference), its
-        solved values solved there (a file of an older version of the
-        format, e.g. of an older run, in the current one;
-        see _current_texts): its model on the grid of its observation of
-        the given index, and of an observation with data, the data,
-        their errors and the residuals ('residual', and over the noise,
-        'wresidual'); its merits (see Merits); and where its first
-        galaxy that the observation sees is for it (see Placement), and
-        its rotation along its major axis (see Rotation); telling
+        Evaluate a setup as a fit evaluates it (see _evaluated): its
+        model on the grid of its observation of the given index, and of
+        an observation with data, the data, their errors and the
+        residuals ('residual', and over the noise, 'wresidual'); its
+        merits (see Merits); and where its first galaxy that the
+        observation sees is for it (see Placement), and its rotation
+        along its major axis (see Rotation); telling progress the stage
+        it reaches, if given.
+
+        Of a part of the model, by its name (see parts.parts_of), the
+        model of its light alone (see parts.part_model), without data
+        and merits, at the same values of the parameters (those solved
+        are solved for the whole model); and where the part is, and the
+        rotation of its galaxy, unless it is another component of it.
+
+        Raises
+        ------
+        Invalid
+            If the setup has an error, or the observation is not one of
+            it, or the part not one of its model.
+        """
+        tell = progress or _quiet
+        notes: list[str] = []
+        with self._evaluated(
+                path, setup, observation, notes, tell) as (loaded, evaluation):
+            group = loaded.group()
+            seen = group.observations()[observation]
+            label = group.observation_label(observation)
+            parts = {p.name: p for p in parts_of(group, observation)}
+            if part is None:
+                chosen = None
+                # Of this evaluation, the last of its objective
+                merits = _merits(loaded, evaluation)
+                outputs = loaded.outputs(evaluation, data=True)
+            elif part not in parts:
+                raise Invalid(f"the observation sees no part {part!r}")
+            else:
+                chosen, merits = parts[part], None
+                model = part_model(
+                    loaded.group_plan(), observation, chosen,
+                    evaluation.values)
+                outputs = {
+                    item: gbkfit.outputs.Output(
+                        item, 'model', seen.output(
+                            values.data, seen.model_unit(item)[0]),
+                        dict(observation=label, item=item))
+                    for item, values in model.items()}
+        observed = _observed(seen, outputs, label, notes)
+        observed.merits = merits
+        observed.parts = list(parts)
+        if galaxies := group.seen_galaxies(observation):
+            # Its values as the observation sees them
+            index = galaxies[0] if chosen is None else chosen.galaxy
+            component = None if chosen is None else chosen.component
+            galaxy = group.galaxies()[index]
+            values = _galaxy_values(
+                group, index, group.moved(observation, evaluation.values))
+            placement = _placement(galaxy, values, seen, component)
+            observed.placement = dataclasses.replace(
+                placement,
+                vsys=group.mappings()[index].get(placement.vsys))
+            observed.lines = _cube_lines(seen, galaxy, values)
+            if component in (None, _placing_component(galaxy)):
+                observed.rotation = _major_rotation(galaxy, values, seen)
+        return observed
+
+    def setup_fluxes(
+            self,
+            path: str,
+            setup: Mapping[str, Any] | None,
+            observation: int,
+            progress: Callable[[str], None] | None = None
+    ) -> Fluxes | None:
+        """
+        Return the fluxes of the light of the model of a setup, as its
+        observation of the given index sees it (see parts.fluxes), the
+        setup evaluated as a fit evaluates it (see _evaluated); telling
         progress the stage it reaches, if given.
 
         Raises
@@ -797,10 +866,40 @@ class Renders:
             If the setup has an error, or the observation is not one of
             it.
         """
-        tell = progress or _quiet
+        with self._evaluated(
+                path, setup, observation, [], progress or _quiet
+        ) as (loaded, evaluation):
+            return fluxes(
+                loaded.group_plan(), observation, evaluation.values)
+
+    @contextlib.contextmanager
+    def _evaluated(
+            self,
+            path: str,
+            setup: Mapping[str, Any] | None,
+            observation: int,
+            notes: list[str],
+            tell: Callable[[str], None]
+    ) -> Iterator[tuple[gbkfit.setup.Setup, gbkfit.setup.SetupEvaluation]]:
+        """
+        Evaluate a setup as a fit evaluates it (see Setup.evaluate), and
+        lend it with its evaluation: of the given options as the file of
+        a path (of a project, relative to the workspace; e.g. as it is
+        edited), or of the file itself without them (e.g. the best fit
+        of a run, its fit/restart.yaml), at the starts of its parameters
+        (see ParamSpace.reference), its solved values solved there (a
+        file of an older version of the format, e.g. of an older run, in
+        the current one; see _current_texts); adding the warnings of the
+        library to the notes, and telling the stage it reaches.
+
+        Raises
+        ------
+        Invalid
+            If the setup has an error, or the observation of the given
+            index is not one of it.
+        """
         tell('setting up')
         filename = self._workspace.path(path)
-        notes: list[str] = []
         try:
             with _noted(notes):
                 texts = {filename: config_text(setup)} if setup is not None \
@@ -817,35 +916,14 @@ class Renders:
                     raise Invalid(
                         f"the setup has no observation {observation}")
                 with paths_relative_to(description.root or os.getcwd()):
-                    evaluated = gbkfit.setup.Setup(
+                    loaded = gbkfit.setup.Setup(
                         group, space, description.likelihoods,
                         driver=self._driver())
-                with evaluated:
+                with loaded:
                     tell('evaluating')
-                    evaluation = evaluated.evaluate(space.free_reference())
-                    # Of this evaluation, the last of its objective
-                    merits = _merits(evaluated, evaluation)
-                    outputs = evaluated.outputs(evaluation, data=True)
+                    yield loaded, loaded.evaluate(space.free_reference())
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
-        seen = group.observations()[observation]
-        observed = _observed(
-            seen, outputs, group.observation_label(observation), notes)
-        observed.merits = merits
-        if galaxies := group.seen_galaxies(observation):
-            # Its values as the observation sees them
-            first = galaxies[0]
-            values = _galaxy_values(
-                group, first, group.moved(observation, evaluation.values))
-            placement = _placement(group.galaxies()[first], values, seen)
-            observed.placement = dataclasses.replace(
-                placement,
-                vsys=group.mappings()[first].get(placement.vsys))
-            observed.lines = _cube_lines(
-                seen, group.galaxies()[first], values)
-            observed.rotation = _major_rotation(
-                group.galaxies()[first], values, seen)
-        return observed
 
     def fit_cost(
             self,
@@ -894,22 +972,23 @@ class Renders:
             self,
             run: str,
             samples: int = _NSAMPLES,
+            galaxy: int = 0,
             progress: Callable[[str], None] | None = None
     ) -> RunCurves:
         """
-        Return the curves of the first galaxy of a run (a folder of the
-        workspace) at its best fit (its fit/restart.yaml at its starts,
-        of an older version of the format in the current one;
-        see _current_texts), and their bands of its posterior, if it has
-        one, of at most the given number of its samples, evenly spread
-        in their weight (see RunCurves); telling progress the stage it
-        reaches, if given.
+        Return the curves of the galaxy of the given index of a run (a
+        folder of the workspace) at its best fit (its fit/restart.yaml
+        at its starts, of an older version of the format in the current
+        one; see _current_texts), and their bands of its posterior, if
+        it has one, of at most the given number of its samples, evenly
+        spread in their weight (see RunCurves); telling progress the
+        stage it reaches, if given.
 
         Raises
         ------
         Invalid
-            If the run has no best fit, or its configuration has an
-            error.
+            If the run has no best fit or no such galaxy, or its
+            configuration has an error.
         """
         tell = progress or _quiet
         tell('setting up')
@@ -925,21 +1004,23 @@ class Renders:
             group, space = description.group, description.params
             if group is None or space is None:
                 raise Invalid("the run has no galaxies and observations")
-            galaxy, mapping = group.galaxies()[0], group.mappings()[0]
+            if not 0 <= galaxy < len(group.galaxies()):
+                raise Invalid(f"the run has no galaxy {galaxy}")
+            model, mapping = group.galaxies()[galaxy], group.mappings()[galaxy]
 
             def own(values: Mapping[str, Any]) -> dict[str, Any]:
                 # The values of the galaxy, by its own names
                 return {
                     o: values[n] for o, n in mapping.items() if n in values}
-            radius = _radius(galaxy)
-            functions = galaxy.plan_functions()
+            radius = _radius(model)
+            functions = model.plan_functions()
             curves, problems = _curves(
-                galaxy, own(space.reference()), radius, functions)
+                model, own(space.reference()), radius, functions)
             posteriors = record.products('posterior')
             table = record.read(posteriors[0]) if posteriors else None
             tell('evaluating')
             low, high, count = _bands(
-                galaxy, space, own, radius, functions, table, samples,
+                model, space, own, radius, functions, table, samples,
                 [name for name in curves if name != 'radius'])
         except (ConfigError, ValueError, TypeError, RuntimeError,
                 KeyError, OSError) as e:
@@ -1338,17 +1419,19 @@ def _galaxy_values(
 
 
 def _placement(
-        galaxy: Galaxy, values: Mapping[str, Any], observation: Any
+        galaxy: Galaxy, values: Mapping[str, Any], observation: Any,
+        component: int | None = None
 ) -> Placement:
     """
-    Return where a galaxy is for an observation, at the values of its
-    parameters (see Placement).
+    Return where a galaxy, or a component of it of the given index, is
+    for an observation, at the values of its parameters (see Placement).
     """
-    frame = _placing_frame(galaxy)
+    frame = _placing_frame(galaxy) if component is None \
+        else galaxy.component_frame_params(component)
     x, y, posa = (None, None, None) if frame is None else (
         _first(values, name) for name in (frame.x, frame.y, frame.posa))
     centre = None if x is None or y is None else (x, y)
-    vsys = _vsys(galaxy, values)
+    vsys = None if frame is None else _first(values, frame.vsys)
     line = None if vsys is None or not _moving_lines(galaxy) \
         else _axis_line(observation, galaxy, vsys)
     velocity = None if line is None else line.on_axis(vsys)
@@ -1504,14 +1587,11 @@ def _major_rotation(
     there); None if that component does not rotate, or the observation
     sees none of its lines on a spectral axis.
     """
-    frames = [
-        galaxy.component_frame_params(index)
-        for index in range(len(galaxy.components()))]
-    index = next(
-        (i for i, frame in enumerate(frames) if frame.posa is not None),
-        None)
-    if index is None or frames[index].vsys is None \
-            or not _moving_lines(galaxy):
+    index = _placing_component(galaxy)
+    if index is None:
+        return None
+    frame = galaxy.component_frame_params(index)
+    if frame.posa is None or frame.vsys is None or not _moving_lines(galaxy):
         return None
     rotation = galaxy.component_function(index, 'rotation')
     orientation = galaxy.component_function(index, 'orientation')
@@ -1529,7 +1609,7 @@ def _major_rotation(
             bound[orientation](radii, 'incl'), dtype=float))
     except (ValueError, TypeError, RuntimeError):
         return None
-    vsys = float(np.ravel(values[frames[index].vsys])[0])
+    vsys = _first(values, frame.vsys)
     line = _axis_line(observation, galaxy, vsys)
     if line is None:
         return None
@@ -1657,18 +1737,28 @@ def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return posa, incl
 
 
+def _placing_component(galaxy: Galaxy) -> int | None:
+    """
+    Return the index of the component that places a galaxy on the sky:
+    its first with an orientation (its components share one), or its
+    first; None without components.
+    """
+    indices = range(len(galaxy.components()))
+    oriented = [
+        index for index in indices
+        if galaxy.component_frame_params(index).posa is not None]
+    return next(iter(oriented or indices), None)
+
+
 def _placing_frame(galaxy: Galaxy) -> Any:
     """
     Return the parameters of the frame that places a galaxy on the sky
-    (see gbkfit.model.Galaxy.component_frame_params): those of its first
-    component with an orientation (its components share one), or of its
-    first component; None without components.
+    (see gbkfit.model.Galaxy.component_frame_params), those of the
+    component that places it (see _placing_component); None without
+    components.
     """
-    frames = [
-        galaxy.component_frame_params(index)
-        for index in range(len(galaxy.components()))]
-    oriented = [frame for frame in frames if frame.posa is not None]
-    return (oriented or frames or [None])[0]
+    index = _placing_component(galaxy)
+    return None if index is None else galaxy.component_frame_params(index)
 
 
 def _centre(

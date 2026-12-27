@@ -2620,7 +2620,7 @@
     "/api/v1/views/run-curves": {
       "post": {
         "summary": "View Run Curves",
-        "description": "Return the curves of the first galaxy of a run at its best fit, and\ntheir bands of its posterior, if it has one\n(see Renders.run_curves). The render is cancelled if the client goes\naway (see RenderPool).",
+        "description": "Return the curves of a galaxy of a run at its best fit, and their\nbands of its posterior, if it has one (see Renders.run_curves). The\nrender is cancelled if the client goes away (see RenderPool).",
         "operationId": "view_run_curves_api_v1_views_run_curves_post",
         "requestBody": {
           "content": {
@@ -2896,7 +2896,7 @@
     "/api/v1/views/setup-observed": {
       "post": {
         "summary": "View Setup Observed",
-        "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one\nof its observations (see Renders.setup_observed): keep its arrays as\n/views/observed does, and return them with its merits.",
+        "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one\nof its observations (see Renders.setup_observed), or a part of its\nmodel alone: keep its arrays as /views/observed does, and return\nthem with its merits.",
         "operationId": "view_setup_observed_api_v1_views_setup_observed_post",
         "requestBody": {
           "content": {
@@ -2915,6 +2915,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ObservedInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views/setup-fluxes": {
+      "post": {
+        "summary": "View Setup Fluxes",
+        "description": "Return the fluxes of the light of the model of a setup of a project\nof the given options (or of its file), at the starts of its\nparameters, as one of its observations sees it\n(see Renders.setup_fluxes): of all of it, and of each line of each\ncomponent; null of an observation without light in pixels on the\nsky.",
+        "operationId": "view_setup_fluxes_api_v1_views_setup_fluxes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupFluxesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FluxesInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response View Setup Fluxes Api V1 Views Setup Fluxes Post"
                 }
               }
             }
@@ -5259,6 +5306,33 @@
         "title": "FitterRequest",
         "description": "A fitter to describe: the project of its piece and its options (its\nfiles relative to the project)."
       },
+      "FluxesInfo": {
+        "properties": {
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartFluxInfo"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit",
+          "total",
+          "parts"
+        ],
+        "title": "FluxesInfo",
+        "description": "The fluxes of the light that an observation sees, summed over its\nfield and its channels (see Fluxes): their unit ('' if its data have\nnone), that of all of it, and those of its parts."
+      },
       "FolderInfo": {
         "properties": {
           "path": {
@@ -6479,6 +6553,14 @@
               }
             ]
           },
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parts",
+            "default": []
+          },
           "velocities": {
             "anyOf": [
               {
@@ -6503,7 +6585,7 @@
           "rota"
         ],
         "title": "ObservedInfo",
-        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, the lines of the galaxy\nin its cube, by name, if they are known, which the moments can be\nabout (see /views/moments), the rotation of its pixels on the sky\n(the position angle of their y axis; degrees), the axes of its PSF\n(see PSFViewInfo; null without one), where the galaxy is for it (of\na setup, its first galaxy the observation sees; null without one),\nand of a setup, the rotation of that galaxy along its major axis\n(null if it has none) and its merits (null without data); and the\nvelocities of its channels (km/s; null without a spectral axis)."
+        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, the lines of the galaxy\nin its cube, by name, if they are known, which the moments can be\nabout (see /views/moments), the rotation of its pixels on the sky\n(the position angle of their y axis; degrees), the axes of its PSF\n(see PSFViewInfo; null without one), where the galaxy is for it (of\na setup, its first galaxy the observation sees; null without one),\nand of a setup, the rotation of that galaxy along its major axis\n(null if it has none), its merits (null without data) and the names\nof the parts of its model that can be seen alone (its galaxies and\ntheir components, if several; see SetupObservedRequest); and the\nvelocities of its channels (km/s; null without a spectral axis)."
       },
       "ObservedRequest": {
         "properties": {
@@ -6820,6 +6902,68 @@
         ],
         "title": "ParamInfo",
         "description": "A parameter of a piece (see gbkfit's ParamDesc): its name, its title\nand description, its number of elements, default, unit, valid range\nand period, and the option of the piece that makes it, as a path\n(e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners)."
+      },
+      "PartFluxInfo": {
+        "properties": {
+          "galaxy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Galaxy"
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "flux": {
+            "type": "number",
+            "title": "Flux"
+          },
+          "undimmed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undimmed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "galaxy",
+          "component",
+          "line",
+          "flux",
+          "undimmed"
+        ],
+        "title": "PartFluxInfo",
+        "description": "The flux of a component (see PartFlux): its galaxy and its name\n(null without names), its line (null of a component of one, or of\nnone), its flux, and its flux without the dust that dims it (null\nwithout dust, or if it cannot be left out)."
       },
       "PartInfo": {
         "properties": {
@@ -7675,13 +7819,19 @@
           "problems"
         ],
         "title": "RunCurvesInfo",
-        "description": "The curves of the first galaxy of a run at its best fit, and their\nbands of its posterior (see RunCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); and the problems of the curves that failed."
+        "description": "The curves of a galaxy of a run at its best fit, and their bands of\nits posterior (see RunCurves): 'radius' (arcsec) and each curve, by\nname (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); and the problems of the curves that failed."
       },
       "RunCurvesRequest": {
         "properties": {
           "run": {
             "type": "string",
             "title": "Run"
+          },
+          "galaxy": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Galaxy",
+            "default": 0
           },
           "samples": {
             "type": "integer",
@@ -7696,7 +7846,7 @@
           "run"
         ],
         "title": "RunCurvesRequest",
-        "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, and the most samples of its posterior of\ntheir bands."
+        "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, the index of its galaxy whose they are,\nand the most samples of its posterior of their bands."
       },
       "RunInfo": {
         "properties": {
@@ -7877,6 +8027,37 @@
         "title": "SessionRequest",
         "description": "A live session to open: its configuration (its path)."
       },
+      "SetupFluxesRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup"
+          },
+          "observation": {
+            "type": "integer",
+            "title": "Observation",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "SetupFluxesRequest",
+        "description": "A setup whose fluxes to give at the starts of its parameters\n(see Renders.setup_fluxes): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its\nfit/restart.yaml), with the index of its observation that sees it."
+      },
       "SetupInfo": {
         "properties": {
           "parameters": {
@@ -7961,6 +8142,17 @@
             "type": "integer",
             "title": "Observation",
             "default": 0
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
           }
         },
         "type": "object",
@@ -7968,7 +8160,7 @@
           "path"
         ],
         "title": "SetupObservedRequest",
-        "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its\nfit/restart.yaml), with the index of its observation that sees it."
+        "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed), with the part of its model whose light\nto see alone, by name (one of those of ObservedInfo; null: all of\nit)."
       },
       "SetupPair": {
         "properties": {

@@ -8,13 +8,14 @@ input ends:
 It writes frames to stdout (see frames): {type: ready} once the library
 is imported; then, for each frame it reads from stdin, {type: render,
 id, kind, args, driver} (kind: 'galaxy', 'volume', 'extra', 'cube',
-'observed', 'setup_observed', 'fit_cost' or 'run_curves', the method of
-Renders, args its keyword arguments, and driver what it renders on,
-see Renders.use), {type: progress, id, stage} for each stage that the
-render reaches (e.g. 'evaluating'), and its result, {type: result, id}
-with the pickled result as data, or {type: error, id, error, message},
-error the name of its class of errors (see errors: 'Invalid',
-'NotFound', or 'Failed' for any other). Its log goes to stderr.
+'observed', 'setup_observed', 'setup_fluxes', 'fit_cost' or
+'run_curves', the method of Renders, args its keyword arguments, and
+driver what it renders on, see Renders.use), {type: progress, id, stage}
+for each stage that the render reaches (e.g. 'evaluating'), and its
+result, {type: result, id} with the pickled result as data, or {type:
+error, id, error, message}, error the name of its class of errors
+(see errors: 'Invalid', 'NotFound', or 'Failed' for any other). Its log
+goes to stderr.
 
 A render is stopped by ending the process: its native code cannot be
 interrupted in place.

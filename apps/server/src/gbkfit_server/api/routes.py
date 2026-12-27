@@ -44,7 +44,7 @@ from .models import (
     CheckResult, ComponentPartInfo, ComponentType, CopyRequest, CubeRenderInfo,
     DatasetGivesInfo, DatasetGivesRequest, DatasetPictureInfo,
     DatasetPictureRequest, DatasetRequest, DeviceInfo, FitCostInfo,
-    FittedRunInfo, FitterKindInfo, FitterRequest, FolderInfo,
+    FittedRunInfo, FitterKindInfo, FitterRequest, FluxesInfo, FolderInfo,
     GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
     GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
     JobInfo, JobRequest, LSFRequest, LSFViewInfo, LensInfo, LensRequest,
@@ -55,8 +55,8 @@ from .models import (
     PlacementInfo, PreferencesInfo, PreparationInfo, Problem, ProfilesView,
     ProjectInfo, ProjectRename, ProjectRequest, RecipeInfo, RenderInfo,
     RotationInfo, RunCurvesInfo, RunCurvesRequest, RunInfo, SamplingInfo,
-    SessionInfo, SessionRequest, SetupInfo, SetupObservedRequest, SetupRequest,
-    SpectrumView)
+    SessionInfo, SessionRequest, SetupFluxesRequest, SetupInfo,
+    SetupObservedRequest, SetupRequest, SpectrumView)
 
 
 __all__ = [
@@ -817,13 +817,12 @@ async def view_run_curves(
         server: ServerDep, request: RunCurvesRequest,
         connection: Request) -> RunCurvesInfo:
     """
-    Return the curves of the first galaxy of a run at its best fit, and
-    their bands of its posterior, if it has one
-    (see Renders.run_curves). The render is cancelled if the client goes
-    away (see RenderPool).
+    Return the curves of a galaxy of a run at its best fit, and their
+    bands of its posterior, if it has one (see Renders.run_curves). The
+    render is cancelled if the client goes away (see RenderPool).
     """
     curves = await server.renders.render('run_curves', dict(
-        run=request.run, samples=request.samples),
+        run=request.run, samples=request.samples, galaxy=request.galaxy),
         f"the curves of {request.run.split('/runs/')[-1]}",
         connection.is_disconnected)
     return RunCurvesInfo.model_validate(curves, from_attributes=True)
@@ -933,15 +932,35 @@ async def view_setup_observed(
     """
     Evaluate a setup of a project of the given options (or of its file)
     at the starts of its parameters, as a fit evaluates it, through one
-    of its observations (see Renders.setup_observed): keep its arrays as
-    /views/observed does, and return them with its merits.
+    of its observations (see Renders.setup_observed), or a part of its
+    model alone: keep its arrays as /views/observed does, and return
+    them with its merits.
     """
-    observed = await server.renders.render('setup_observed', dict(
-        path=request.path, setup=request.setup,
-        observation=request.observation),
+    observed = await server.renders.render(
+        'setup_observed', request.model_dump(),
         f"{request.path.rsplit('/', 1)[-1]} at its start",
         connection.is_disconnected)
     return _observed_info(server, observed)
+
+
+@router.post('/views/setup-fluxes')
+async def view_setup_fluxes(
+        server: ServerDep, request: SetupFluxesRequest,
+        connection: Request) -> FluxesInfo | None:
+    """
+    Return the fluxes of the light of the model of a setup of a project
+    of the given options (or of its file), at the starts of its
+    parameters, as one of its observations sees it
+    (see Renders.setup_fluxes): of all of it, and of each line of each
+    component; null of an observation without light in pixels on the
+    sky.
+    """
+    fluxes = await server.renders.render(
+        'setup_fluxes', request.model_dump(),
+        f"the fluxes of {request.path.rsplit('/', 1)[-1]}",
+        connection.is_disconnected)
+    return None if fluxes is None else FluxesInfo.model_validate(
+        fluxes, from_attributes=True)
 
 
 def _observed_info(server: Server, observed: Any) -> ObservedInfo:
@@ -979,7 +998,7 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
         type=observed.type, arrays=arrays, notes=observed.notes,
         lines=[line.name for line in observed.lines], rota=observed.rota,
         psf=observed.psf, placement=placement, rotation=rotation,
-        merits=merits, velocities=velocities)
+        merits=merits, parts=observed.parts, velocities=velocities)
 
 
 def _finite(value: float) -> float | None:

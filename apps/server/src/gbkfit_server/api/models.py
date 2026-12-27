@@ -39,6 +39,7 @@ __all__ = [
     'FittedRunInfo',
     'FitterKindInfo',
     'FitterRequest',
+    'FluxesInfo',
     'FolderInfo',
     'GalaxyExtraRequest',
     'GalaxyInfo',
@@ -66,6 +67,7 @@ __all__ = [
     'PSFRequest',
     'PSFViewInfo',
     'ParamInfo',
+    'PartFluxInfo',
     'PartInfo',
     'PartRequest',
     'PieceContent',
@@ -95,6 +97,7 @@ __all__ = [
     'ServerInfo',
     'SessionInfo',
     'SessionRequest',
+    'SetupFluxesRequest',
     'SetupInfo',
     'SetupObservedRequest',
     'SetupParamInfo',
@@ -580,16 +583,51 @@ class RecipeInfo(BaseModel):
     files: list[RecipeFileInfo]
 
 
-class SetupObservedRequest(BaseModel):
+class SetupFluxesRequest(BaseModel):
     """
-    A setup to observe at the starts of its parameters
-    (see Renders.setup_observed): as SetupRequest (without its options,
+    A setup whose fluxes to give at the starts of its parameters
+    (see Renders.setup_fluxes): as SetupRequest (without its options,
     as its file has it: e.g. the best fit of a run, its
     fit/restart.yaml), with the index of its observation that sees it.
     """
     path: str
     setup: dict[str, Any] | None = None
     observation: int = 0
+
+
+class SetupObservedRequest(SetupFluxesRequest):
+    """
+    A setup to observe at the starts of its parameters
+    (see Renders.setup_observed), with the part of its model whose light
+    to see alone, by name (one of those of ObservedInfo; null: all of
+    it).
+    """
+    part: str | None = None
+
+
+class PartFluxInfo(BaseModel):
+    """
+    The flux of a component (see PartFlux): its galaxy and its name
+    (null without names), its line (null of a component of one, or of
+    none), its flux, and its flux without the dust that dims it (null
+    without dust, or if it cannot be left out).
+    """
+    galaxy: str | None
+    component: str | None
+    line: str | None
+    flux: float
+    undimmed: float | None
+
+
+class FluxesInfo(BaseModel):
+    """
+    The fluxes of the light that an observation sees, summed over its
+    field and its channels (see Fluxes): their unit ('' if its data have
+    none), that of all of it, and those of its parts.
+    """
+    unit: str
+    total: float
+    parts: list[PartFluxInfo]
 
 
 class FitCostInfo(BaseModel):
@@ -784,18 +822,19 @@ class PlacementInfo(BaseModel):
 class RunCurvesRequest(BaseModel):
     """
     A run whose curves to give (see Renders.run_curves): its folder,
-    relative to the workspace, and the most samples of its posterior of
-    their bands.
+    relative to the workspace, the index of its galaxy whose they are,
+    and the most samples of its posterior of their bands.
     """
     run: str
+    galaxy: int = Field(0, ge=0)
     samples: int = Field(100, ge=1, le=1000)
 
 
 class RunCurvesInfo(BaseModel):
     """
-    The curves of the first galaxy of a run at its best fit, and their
-    bands of its posterior (see RunCurves): 'radius' (arcsec) and each
-    curve, by name (none where not defined); the 16th and the 84th
+    The curves of a galaxy of a run at its best fit, and their bands of
+    its posterior (see RunCurves): 'radius' (arcsec) and each curve, by
+    name (none where not defined); the 16th and the 84th
     percentiles of each at its radii, of nsamples samples (none without
     a posterior); and the problems of the curves that failed.
     """
@@ -850,7 +889,9 @@ class ObservedInfo(BaseModel):
     (see PSFViewInfo; null without one), where the galaxy is for it (of
     a setup, its first galaxy the observation sees; null without one),
     and of a setup, the rotation of that galaxy along its major axis
-    (null if it has none) and its merits (null without data); and the
+    (null if it has none), its merits (null without data) and the names
+    of the parts of its model that can be seen alone (its galaxies and
+    their components, if several; see SetupObservedRequest); and the
     velocities of its channels (km/s; null without a spectral axis).
     """
     type: str
@@ -862,6 +903,7 @@ class ObservedInfo(BaseModel):
     placement: PlacementInfo | None = None
     rotation: RotationInfo | None = None
     merits: MeritsInfo | None = None
+    parts: list[str] = []
     velocities: list[float] | None = None
 
 
