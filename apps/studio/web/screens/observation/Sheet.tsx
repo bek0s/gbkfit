@@ -236,7 +236,7 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
 // The noise of its mock data: a piece (see Part), none, one of the project
 // (shared by name), or its own, of a type
 
-const NOISE: PartOf = { key: 'noise', title: 'Noise', what: 'noise model', folder: 'noise', none: 'no mock data', noneEntry: 'None: no mock data' };
+const NOISE: PartOf = { key: 'noise', title: 'Noise model', what: 'noise model', folder: 'noise', none: 'no mock data', noneEntry: 'None: no mock data' };
 
 export function NoiseBlock({ ctx, options, member, shared, onChange }: { ctx: RowsContext; options: Options; member: Schema; shared: Options | null | undefined; onChange: (options: Options) => void }) {
   // (unfolded at first if it is of its own options)
@@ -244,7 +244,7 @@ export function NoiseBlock({ ctx, options, member, shared, onChange }: { ctx: Ro
   if (!hasOption(member, 'noise')) return null;
   return (
     <section className="sh-block" id="ob-noise">
-      <h3 className="sh-head">Mock noise</h3>
+      <h3 className="sh-head">Noise</h3>
       <div className="sh-pieces">
         <Part
           ctx={ctx}

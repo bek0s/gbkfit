@@ -11,7 +11,7 @@
 // pixel of a cube shows its spectrum under the main view, with the LSF to
 // scale. Under the views, the checks: what the library notes as it makes
 // the observation, the width of its PSF in pixels and of its LSF in
-// channels, its mock noise, and whether the galaxy is in its field and
+// channels, its noise, and whether the galaxy is in its field and
 // its channels. The picture keeps its last state while the next is made,
 // or while the observation or the galaxy cannot be drawn: then dimmed,
 // its caption saying why, without the checks of that picture (so that
@@ -226,7 +226,7 @@ export function ObservationPicture({
     );
   }
   if (fresh && lastObserved?.placement) chips.push(placementChip(lastObserved.placement, lastObserved.of, channels));
-  chips.push(noise ? { kind: 'note', text: `mock noise: ${noise}` } : { kind: 'note', text: 'no mock noise' });
+  chips.push(noise ? { kind: 'note', text: `noise: ${noise}` } : { kind: 'note', text: 'no noise' });
   for (const text of fresh ? (lastObserved?.notes ?? []) : []) chips.push({ kind: 'warn', text: problemText(text) });
 
   // (a galaxy picked, where it is, undragged)
