@@ -16,6 +16,7 @@ import {
   NO_EDITS,
   NO_SPECTRAL,
   pagePath,
+  planeToChoose,
   presentSlots,
   problemsOf,
   restOf,
@@ -50,11 +51,14 @@ export function useKindInfo(kind: Kind | undefined): KindInfo | undefined {
 // velocities given, of a cube the kind, the unit and the medium of its axis
 // and its rest, and the unit of its values given (each as it is typed: once it has
 // stood a while, not at each key, which would read the files again at
-// each). The files of each item are described with the unit given of it.
+// each). The files of each item are described with the unit given of it;
+// those of maps, an array of several images as the first of them, whose
+// header is that of all.
 export function useResolved(kind: Kind, draft: Draft): Resolved {
   const info = useKindInfo(kind);
   const items = Object.entries(draft.items);
   const cube = kind === 'cube';
+  const plane = KINDS[kind].ndim === 2 ? 0 : undefined;
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
   const [units] = useDebouncedValue(JSON.stringify(items.map(([key, item]) => [key, [item.files.data?.file ?? null, item.unit.trim() || null]])), TYPED_MS);
   const { convention, kind: spectralKind, axisUnit, medium } = draft.spectral;
@@ -68,8 +72,9 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
         ...(cube && medium !== null ? { medium } : {}),
       },
       dataUnit: null,
+      plane,
     }),
-    [rest, convention, cube, spectralKind, axisUnit, medium],
+    [rest, convention, cube, spectralKind, axisUnit, medium, plane],
   );
   // (the reading of each item: a unit that has stood is of the file it was
   // given of)
@@ -103,8 +108,9 @@ const TYPED_MS = 600;
 // file is described and each item has its data (none if not checked); and
 // of its values, which are then read, if asked (values)
 export function useDatasetProblems(project: string, resolved: Resolved, checked = true, values = false): Problem[] {
-  const { kind, slots, draft } = resolved;
-  const ready = checked && !isReading(resolved) && slots.every((slot) => draft.items[slot.key].files.data !== undefined);
+  const { kind, slots, draft, arrays } = resolved;
+  const chosen = ({ key }: { key: string }) => draft.items[key].files.data !== undefined && !planeToChoose(draft.items[key].files.data, arrays[key]?.found.data);
+  const ready = checked && !isReading(resolved) && slots.every(chosen);
   const options = ready ? datasetOptions(resolved, project) : undefined;
   const check = useDatasetCheck(project, options);
   const own = checked ? problemsOf(resolved) : [];
@@ -148,18 +154,19 @@ export function useDraftState(initial: Draft): DraftState {
   };
 }
 
-// The data of the items of a draft (the file and the array of each), as
-// a key: what its spectral axis, its edits, its jobs of prep and the
-// selections of its view are of
+// The data of the items of a draft (the file, the array and the plane of
+// each), as a key: what its jobs of prep and the selections of its view
+// are of
 export function dataKey(items: Record<string, Item>): string {
-  return JSON.stringify(Object.entries(items).map(([key, item]) => [key, item.files.data?.file ?? null, item.files.data?.array ?? null]));
+  return JSON.stringify(Object.entries(items).map(([key, item]) => [key, item.files.data?.file ?? null, item.files.data?.array ?? null, item.files.data?.plane ?? null]));
 }
 
 // A draft with other items. Its spectral axis, its edits and its footprint
 // are of the data of its items (what their headers leave to say, their
 // pixels and channels): if the data of an item are another file or array,
 // or go, they start again, so that nothing said of one file is taken for
-// another (an item added keeps them).
+// another (an item added keeps them, and so does another plane of the
+// array: its header and its pixels are the same).
 function withItems(now: Draft, items: Record<string, Item>): Draft {
   const changed = Object.entries(now.items).some(([key, item]) => {
     const before = item.files.data;

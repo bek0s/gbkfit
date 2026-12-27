@@ -5,7 +5,7 @@
 // the pixels the edits leave out are blank on the data. Over its corner,
 // its file.
 import { useState, type ReactNode } from 'react';
-import { useChannel } from '../api/queries';
+import { useMap } from '../api/queries';
 import type { Layer } from './CubeViewer';
 import { MapPanel, robustRange, type Colours } from './MapPanel';
 import type { Region } from './MapView';
@@ -50,7 +50,7 @@ export function MapsViewer({
   // (a map gone, the first; a layer it has not, its data)
   const map = maps.find((m) => m.key === mapKey) ?? maps[0];
   const layer = map.layers.find((l) => l.key === layerKey) ?? map.layers[0];
-  const plane = useChannel(layer.path, layer.hdu, 0);
+  const plane = useMap(layer);
   const values = plane.data?.plane;
   // (the mask, 0 to 1; the data and the errors over the range of their
   // values, as the map's colours run)

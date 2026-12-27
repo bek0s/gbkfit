@@ -127,7 +127,8 @@ export type SpectralOptions = { rest?: string; convention?: Velocity; kind?: Spe
 // server's _reading): its spectral axis, and the unit of its values
 // (instead of BUNIT; null: that of its header). Every view of a cube reads
 // it alike, so that their channels are the same (a rest may reverse them).
-export type Reading = { spectral: SpectralOptions; dataUnit: string | null };
+// Of an array of several images, which of them (none: it is one)
+export type Reading = { spectral: SpectralOptions; dataUnit: string | null; plane?: number };
 
 // The query of a reading (see the server's _reading), and its part of the
 // keys of the views
@@ -140,7 +141,20 @@ function readingQuery(reading: Reading | null) {
     ...(spectral.unit ? { spectral_unit: spectral.unit } : {}),
     ...(spectral.medium ? { spectral_medium: spectral.medium } : {}),
     ...(reading?.dataUnit ? { unit: reading.dataUnit } : {}),
+    ...(reading?.plane !== undefined ? { plane: reading.plane } : {}),
   };
+}
+
+// A map as its header has it: an array of a file, or, of one of several
+// images, one of them
+export interface MapSource {
+  path: string;
+  hdu: number;
+  plane?: number;
+}
+
+function mapReading({ plane }: MapSource): Reading | null {
+  return plane === undefined ? null : { spectral: {}, dataUnit: null, plane };
 }
 
 function readingKey(reading: Reading | null): string {
@@ -255,13 +269,17 @@ export function useChannelsOf(paths: (string | null)[], hdu: number, channels: n
   return paths.map((_, i) => results.slice(i * channels.length, (i + 1) * channels.length).map((result) => result.data));
 }
 
-// The values of maps (arrays of files of data, as the first channel of
-// useChannel), in their order (undefined until read)
-export function useMaps(maps: { path: string; hdu: number }[]) {
+// A map (see useChannel, of its one channel)
+export function useMap(map: MapSource) {
+  return useChannel(map.path, map.hdu, 0, mapReading(map));
+}
+
+// The values of maps, in their order (undefined until read)
+export function useMaps(maps: MapSource[]) {
   return useQueries({
-    queries: maps.map(({ path, hdu }) => ({
-      queryKey: keys.view('channel', path, hdu, 0, readingKey(null)),
-      queryFn: () => readChannel(path, hdu, 0, null),
+    queries: maps.map((map) => ({
+      queryKey: keys.view('channel', map.path, map.hdu, 0, readingKey(mapReading(map))),
+      queryFn: () => readChannel(map.path, map.hdu, 0, mapReading(map)),
     })),
   }).map((result) => result.data?.plane.values);
 }

@@ -214,7 +214,8 @@ export interface paths {
          * @description Describe a file of data from its headers, without reading its data:
          *     each of its arrays (see ArrayInfo), and what a dataset of it refuses
          *     or needs given, its spectral axis and its unit read so
-         *     (see _reading); stated, the options of the grid that the dataset
+         *     (see _reading; of a plane, each array that has it as that image of
+         *     it); stated, the options of the grid that the dataset
          *     states (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers
          *     need not have.
          */
@@ -1621,8 +1622,10 @@ export interface components {
          *     given; none if none, or while the axis cannot be read), and what the
          *     values of its spectral axis are, as GBKFIT reads them, the medium of
          *     its wavelengths (see gbkfit's spectral_quantity; none without one),
-         *     and the velocities of its channels (none while the axis cannot be
-         *     read).
+         *     the velocities of its channels (none while the axis cannot be read),
+         *     and the names of its images, of an array of several of which a
+         *     dataset takes one ('' for one without; none of an array of one, or
+         *     of a cube; see gbkfit's HDUDescription.planes).
          */
         ArrayInfo: {
             /** Index */
@@ -1662,6 +1665,11 @@ export interface components {
             /** Spectral Medium */
             spectral_medium?: ("vacuum" | "air") | null;
             velocities?: components["schemas"]["ChannelVelocities"] | null;
+            /**
+             * Planes
+             * @default []
+             */
+            planes: string[];
         };
         /**
          * ArrayProblem
@@ -3933,6 +3941,7 @@ export interface operations {
                 spectral_unit?: string | null;
                 spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
+                plane?: number | null;
             };
             header?: never;
             path: {
@@ -4171,6 +4180,7 @@ export interface operations {
                 spectral_unit?: string | null;
                 spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
+                plane?: number | null;
             };
             header?: never;
             path: {
@@ -4216,6 +4226,7 @@ export interface operations {
                 spectral_unit?: string | null;
                 spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
+                plane?: number | null;
             };
             header?: never;
             path: {
@@ -4259,6 +4270,7 @@ export interface operations {
                 spectral_unit?: string | null;
                 spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
+                plane?: number | null;
             };
             header?: never;
             path: {
@@ -4369,6 +4381,7 @@ export interface operations {
                 spectral_unit?: string | null;
                 spectral_medium?: components["schemas"]["Medium"] | null;
                 unit?: string | null;
+                plane?: number | null;
             };
             header?: never;
             path: {

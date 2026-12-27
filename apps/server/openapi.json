@@ -565,7 +565,7 @@
     "/api/v1/describe/{path}": {
       "get": {
         "summary": "Describe",
-        "description": "Describe a file of data from its headers, without reading its data:\neach of its arrays (see ArrayInfo), and what a dataset of it refuses\nor needs given, its spectral axis and its unit read so\n(see _reading); stated, the options of the grid that the dataset\nstates (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers\nneed not have.",
+        "description": "Describe a file of data from its headers, without reading its data:\neach of its arrays (see ArrayInfo), and what a dataset of it refuses\nor needs given, its spectral axis and its unit read so\n(see _reading; of a plane, each array that has it as that image of\nit); stated, the options of the grid that the dataset\nstates (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers\nneed not have.",
         "operationId": "describe_api_v1_describe__path__get",
         "parameters": [
           {
@@ -690,6 +690,23 @@
                 }
               ],
               "title": "Unit"
+            }
+          },
+          {
+            "name": "plane",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plane"
             }
           }
         ],
@@ -1125,6 +1142,23 @@
               ],
               "title": "Unit"
             }
+          },
+          {
+            "name": "plane",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plane"
+            }
           }
         ],
         "responses": {
@@ -1362,6 +1396,23 @@
               ],
               "title": "Unit"
             }
+          },
+          {
+            "name": "plane",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plane"
+            }
           }
         ],
         "responses": {
@@ -1562,6 +1613,23 @@
                 }
               ],
               "title": "Unit"
+            }
+          },
+          {
+            "name": "plane",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plane"
             }
           }
         ],
@@ -1875,6 +1943,23 @@
                 }
               ],
               "title": "Unit"
+            }
+          },
+          {
+            "name": "plane",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plane"
             }
           }
         ],
@@ -4035,6 +4120,14 @@
                 "type": "null"
               }
             ]
+          },
+          "planes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Planes",
+            "default": []
           }
         },
         "type": "object",
@@ -4052,7 +4145,7 @@
           "problems"
         ],
         "title": "ArrayInfo",
-        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what\nthose other than 0 mark as a mask ('valid' or 'invalid' values;\nsee its mask_kind), and the rest of its spectral axis\n(e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that\ngiven; none if none, or while the axis cannot be read), and what the\nvalues of its spectral axis are, as GBKFIT reads them, the medium of\nits wavelengths (see gbkfit's spectral_quantity; none without one),\nand the velocities of its channels (none while the axis cannot be\nread)."
+        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what\nthose other than 0 mark as a mask ('valid' or 'invalid' values;\nsee its mask_kind), and the rest of its spectral axis\n(e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that\ngiven; none if none, or while the axis cannot be read), and what the\nvalues of its spectral axis are, as GBKFIT reads them, the medium of\nits wavelengths (see gbkfit's spectral_quantity; none without one),\nthe velocities of its channels (none while the axis cannot be read),\nand the names of its images, of an array of several of which a\ndataset takes one ('' for one without; none of an array of one, or\nof a cube; see gbkfit's HDUDescription.planes)."
       },
       "ArrayProblem": {
         "properties": {

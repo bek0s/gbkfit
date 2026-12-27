@@ -2044,6 +2044,38 @@ def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
     assert header['extent'] == [0, 11]
 
 
+def test_one_map_of_an_array_of_several_is_described_and_viewed(
+        client, root):
+    # Maps of three lines in one array, named by the header, as MaNGA
+    # writes them
+    values = np.arange(36, dtype=np.float32).reshape(3, 3, 4)
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+        CDELT2=1 / 3600, C1='OII-3727', C2='Ha-6564', BUNIT='km/s'
+    ) | SKY_REFERENCES)
+    fits.writeto(pathlib.Path(root, 'study/data/lines.fits'), values, header)
+    path = 'study/data/lines.fits'
+    [array] = client.get(f'/api/v1/describe/{path}').json()
+    assert array['planes'] == ['OII-3727', 'Ha-6564', '']
+    assert array['shape'] == [4, 3, 3] and array['problems']
+    # One of them: a map
+    [array] = client.get(
+        f'/api/v1/describe/{path}', params=dict(plane=1)).json()
+    assert array['shape'] == [4, 3] and array['problems'] == []
+    assert array['planes'] == ['OII-3727', 'Ha-6564', '']
+    for plane in (1, 2):
+        header, data = frames.decode(client.get(
+            f'/api/v1/views/channel/{path}',
+            params=dict(hdu=0, channel=0, plane=plane)).content)
+        np.testing.assert_array_equal(
+            frames.arrays(header, data)[0], values[plane])
+    # A dataset of it
+    assert client.post('/api/v1/datasets/check', json=dict(
+        project='study', dataset=dict(
+            type='pixel_moments', moment1=dict(
+                data=dict(file='data/lines.fits', plane=1))))).json() == []
+
+
 def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):
     # Noise of 1, and a line of 20 at 50 km/s in the spectra of a block
     # of 4 x 4 pixels, in 11 channels of 10 km/s (from 0)

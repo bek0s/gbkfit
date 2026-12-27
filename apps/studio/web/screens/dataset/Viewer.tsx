@@ -6,7 +6,7 @@
 // left out blank.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMaps } from '../../api/queries';
-import { kept } from '../../components/arrays';
+import { arrayLabel, imagesOf, kept } from '../../components/arrays';
 import { CubeViewer, type Layer } from '../../components/CubeViewer';
 import type { Region } from '../../components/MapView';
 import { MapsViewer, type MapItem } from '../../components/MapsViewer';
@@ -15,10 +15,12 @@ import { Segments } from '../../components/ui/inputs';
 import { HeaderView, type HeaderSource } from './HeaderView';
 import {
   cropRegion,
+  dataMap,
   hasEdits,
   keptValues,
   KINDS,
   NO_ARRAYS,
+  planeToChoose,
   rangeOf,
   ROLES,
   slotName,
@@ -52,7 +54,7 @@ export function DatasetViewer({
   const info = KINDS[kind];
   const shown = slots.filter((slot) => {
     const data = arrays[slot.key]?.found.data;
-    return data !== undefined && kept(data).length === info.ndim;
+    return data !== undefined && kept(data).length === info.ndim && !planeToChoose(draft.items[slot.key].files.data, data);
   });
   const shape = shown.length > 0 ? kept(arrays[shown[0].key].found.data!) : null;
   // (maps of another shape than the first are not shown)
@@ -132,7 +134,8 @@ function layersOf(item: Item, arrays: Arrays): Layer[] {
   return ROLES.flatMap(({ role, title }) => {
     const chosen = item.files[role];
     const array = arrays.found[role];
-    return chosen && array ? [{ key: role, title, path: chosen.file, hdu: array.index, unit: array.unit }] : [];
+    if (!chosen || !array || planeToChoose(chosen, array)) return [];
+    return [{ key: role, title, path: chosen.file, hdu: array.index, plane: chosen.plane, unit: array.unit }];
   });
 }
 
@@ -141,7 +144,7 @@ function layersOf(item: Item, arrays: Arrays): Layer[] {
 // of the range of the values kept of a map (null: no edits, or a map not
 // read yet)
 function useLeftOut({ kind, draft, arrays }: Resolved, keys: string[], edits: Edits | null): Uint8Array | null {
-  const maps = kind === 'cube' ? [] : keys.map((key) => ({ path: draft.items[key].files.data!.file, hdu: (arrays[key] ?? NO_ARRAYS).found.data!.index }));
+  const maps = kind === 'cube' ? [] : keys.map((key) => dataMap(draft.items[key], arrays[key]));
   const values = useSame(useMaps(maps));
   return useMemo(() => {
     if (edits === null || !hasEdits(edits, keys) || values.length === 0 || values.some((v) => v === undefined)) return null;
@@ -181,6 +184,9 @@ function Empty({ resolved }: { resolved: Resolved }) {
       text = of.errors.data;
     } else if (data === undefined) {
       title = `Reading ${file}…`;
+    } else if (planeToChoose(draft.items[chosen.key].files.data, data)) {
+      title = 'Plane not chosen';
+      text = `${arrayLabel(data)} has ${imagesOf(data).length} planes`;
     } else {
       const count = kept(data).length;
       title = `'${file}' not ${kind === 'cube' ? 'a cube' : 'a map'}`;

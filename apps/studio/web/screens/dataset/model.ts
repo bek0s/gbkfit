@@ -10,9 +10,9 @@
 // and its mask, each an array of a FITS file.
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
-import { arrayRef, kept } from '../../components/arrays';
+import { arrayRef, imagesOf, kept, sameImages } from '../../components/arrays';
 import { memberOf, optionTitle, propertiesOf, requiredOf, resolve, type Defs, type Schema } from '../../components/schema';
-import type { Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
+import type { MapSource, Medium, Reading, SpectralKindOption, SpectralOptions, Velocity } from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
@@ -139,10 +139,13 @@ export function slotName(slot: Slot): string {
 // The draft
 
 // An array of a file of the workspace: by its name, or by its index if it
-// has none of its own; none for a file just chosen (see chosenArray)
+// has none of its own; none for a file just chosen (see chosenArray). Of
+// an array of several images (see imagesOf), which of them, from 0 (none:
+// to be chosen)
 export interface FileArray {
   file: string;
   array?: string | number;
+  plane?: number;
 }
 
 export interface Item {
@@ -329,9 +332,10 @@ export function footprintOf(file: FileArray | undefined, described: (path: strin
 }
 
 // The likeliest array of a file for the data: the first with their number
-// of axes
+// of axes (one of several images, only if there is no other)
 function likeliestData(arrays: ArrayInfo[], ndim: number): ArrayInfo | undefined {
-  return arrays.find((a) => kept(a).length === ndim) ?? arrays[0];
+  const fitting = arrays.filter((a) => kept(a).length === ndim);
+  return fitting.find((a) => imagesOf(a).length === 0) ?? fitting[0] ?? arrays[0];
 }
 
 // The array chosen of a file; of one just chosen, its only one. Of
@@ -345,6 +349,39 @@ function chosenArray({ array }: FileArray, inFile: ArrayInfo[]): ArrayInfo | und
 // Whether the array of a file described is still to be chosen of several
 function toChoose(file: FileArray | undefined, inFile: ArrayInfo[] | undefined): boolean {
   return file !== undefined && file.array === undefined && inFile !== undefined && inFile.length > 1;
+}
+
+// The map of the data of an item, to read it (its array found)
+export function dataMap(item: Item, arrays: Arrays): MapSource {
+  const { file, plane } = item.files.data!;
+  return { path: file, hdu: arrays.found.data!.index, plane };
+}
+
+// Whether the image of the array of a file (found), of several, is still
+// to be chosen
+export function planeToChoose(file: FileArray | undefined, found: ArrayInfo | undefined): boolean {
+  return file !== undefined && file.plane === undefined && imagesOf(found).length > 0;
+}
+
+// An array chosen of a file (one of inFile): on the image that another is
+// on (that of the data, for their errors), if it has the same images
+export function fileArray(file: string, inFile: ArrayInfo[], array: ArrayInfo, like: { array?: ArrayInfo; plane?: number }): FileArray {
+  const plane = sameImages(like.array, array) ? like.plane : undefined;
+  return { file, array: arrayRef(inFile, array), ...(plane !== undefined ? { plane } : {}) };
+}
+
+// An item with an image chosen of the array of a file of it. Of the data:
+// their errors and mask, of the same images, follow it, unless they are
+// on another
+export function withPlane(item: Item, arrays: Arrays, role: Role, plane: number): Item {
+  const { data } = item.files;
+  const files = { ...item.files };
+  for (const { role: each } of ROLES) {
+    const file = files[each];
+    const follows = role === 'data' && [undefined, data?.plane].includes(file?.plane) && sameImages(arrays.found.data, arrays.found[each]);
+    if (file !== undefined && (each === role || follows)) files[each] = { ...file, plane };
+  }
+  return { ...item, files };
 }
 
 // What the file of errors holds: as chosen, or else as its header states
@@ -561,7 +598,8 @@ export function isReading({ slots, draft, arrays, footprint }: Resolved): boolea
 function footprintProblems({ draft, footprint }: Resolved): Problem[] {
   if (draft.footprint === undefined) return [];
   if (footprint.error) return [error(['footprint'], `'${draft.footprint.file.split('/').pop()}' unreadable`)];
-  return toChoose(draft.footprint, footprint.inFile) ? [error(['footprint'], 'footprint array not chosen')] : [];
+  if (toChoose(draft.footprint, footprint.inFile)) return [error(['footprint'], 'footprint array not chosen')];
+  return planeToChoose(draft.footprint, footprint.found) ? [error(['footprint', 'plane'], 'footprint plane not chosen')] : [];
 }
 
 // The problems the library finds of the data of each item (by its key),
@@ -595,11 +633,13 @@ function inputProblems(resolved: Resolved): Problem[] {
     if (item.files.data === undefined) problems.push(error([slot.key, 'data'], 'data missing'));
     else if (of.errors.data) problems.push(error([slot.key, 'data'], `'${file}' unreadable · ${of.errors.data}`));
     else if (data !== undefined) {
+      if (planeToChoose(item.files.data, data)) problems.push(error([slot.key, 'data', 'plane'], `plane not chosen · one of ${imagesOf(data).length}`));
       for (const role of ['error', 'mask'] as const) {
         const array = of.found[role];
         const name = role === 'error' ? 'errors' : 'mask';
         if (of.errors[role]) problems.push(error([slot.key, role], `${name} unreadable · ${of.errors[role]}`));
         else if (toChoose(item.files[role], of.inFile[role])) problems.push(error([slot.key, role], `${name} array not chosen`));
+        else if (planeToChoose(item.files[role], array)) problems.push(error([slot.key, role, 'plane'], `${name} plane not chosen`));
         else if (role === 'error' && array !== undefined && item.errorValue === null && errorKindOf(item, of) === null)
           problems.push(error([slot.key, 'error_kind'], 'error kind missing · σ, σ² or 1/σ²'));
       }
@@ -651,30 +691,35 @@ function editProblems({ kind, slots, draft, arrays }: Resolved, data: ArrayInfo)
 // ---------------------------------------------------------------------------
 // The options of a dataset, and of prep
 
-// A file of an item as the options of a dataset name it ({file, hdu},
-// relative to the project), or as prep takes it (relative to the
-// workspace: its path, or its path and its array if its file has others)
+// A file of an item as the options of a dataset name it ({file, hdu}, and
+// the plane, of an array of several images; relative to the project), or
+// as prep takes it (relative to the workspace: its path, or its path and
+// its array if its file has others)
 function fileOption(item: Item, arrays: Arrays, role: Role, project: string): Record<string, unknown> | undefined {
   const chosen = item.files[role];
   const array = arrays.found[role];
-  if (chosen === undefined || array === undefined) return undefined;
-  return { file: inProject(chosen.file, project), hdu: arrayRef(arrays.inFile[role] ?? [], array) };
+  if (chosen === undefined || array === undefined || planeToChoose(chosen, array)) return undefined;
+  return { file: inProject(chosen.file, project), hdu: arrayRef(arrays.inFile[role] ?? [], array), ...planeOption(chosen) };
 }
 
-type PrepFile = string | { file: string; hdu: string | number };
+function planeOption({ plane }: FileArray): { plane?: number } {
+  return plane === undefined ? {} : { plane };
+}
+
+type PrepFile = string | { file: string; hdu: string | number; plane?: number };
 
 function prepFile(item: Item, arrays: Arrays, role: Role): PrepFile | null {
   const chosen = item.files[role];
   const array = arrays.found[role];
   if (chosen === undefined || array === undefined) return null;
   if (role === 'error' && item.errorValue !== null) return null;
-  return arrayFile(chosen.file, arrays.inFile[role] ?? [], array);
+  return arrayFile(chosen, arrays.inFile[role] ?? [], array);
 }
 
 // A file as prep takes it: its path, or its path and its array if it has
-// others
-function arrayFile(file: string, inFile: ArrayInfo[], array: ArrayInfo): PrepFile {
-  return inFile.length === 1 ? file : { file, hdu: arrayRef(inFile, array) };
+// others, or several images
+function arrayFile(chosen: FileArray, inFile: ArrayInfo[], array: ArrayInfo): PrepFile {
+  return inFile.length === 1 && chosen.plane === undefined ? chosen.file : { file: chosen.file, hdu: arrayRef(inFile, array), ...planeOption(chosen) };
 }
 
 // A path of the workspace relative to a project, and back
@@ -706,12 +751,11 @@ function itemOptions(item: Item, arrays: Arrays, project: string): Record<string
   return options;
 }
 
-// The option of the footprint of a draft ({file, hdu}, relative to the
-// project), if it has one
+// The option of the footprint of a draft (see fileOption), if it has one
 function footprintOption({ draft, footprint }: Resolved, project: string): Record<string, unknown> {
   const { found, inFile } = footprint;
-  if (draft.footprint === undefined || found === undefined) return {};
-  return { footprint: { file: inProject(draft.footprint.file, project), hdu: arrayRef(inFile, found) } };
+  if (draft.footprint === undefined || found === undefined || planeToChoose(draft.footprint, found)) return {};
+  return { footprint: { file: inProject(draft.footprint.file, project), hdu: arrayRef(inFile, found), ...planeOption(draft.footprint) } };
 }
 
 // The options of the dataset of a draft as its files are (no prep)
@@ -789,7 +833,7 @@ export function prepRequest({ kind, slots, draft, arrays, footprint }: Resolved,
     nanpad: integerOf(edits.pad),
     dtype: 'float32',
     output_dir: inWorkspace('data', project),
-    file_f: draft.footprint && footprint.found ? arrayFile(draft.footprint.file, footprint.inFile, footprint.found) : null,
+    file_f: draft.footprint && footprint.found ? arrayFile(draft.footprint, footprint.inFile, footprint.found) : null,
   };
   const files = (key: string) => {
     const item = draft.items[key];
@@ -877,12 +921,12 @@ export function preparedOptions({ kind, slots, draft }: Resolved, prepared: Prep
 // ---------------------------------------------------------------------------
 // From a dataset of the project, and from the record of its preparation
 
-// A file option of a dataset or of prep: a path, or {file, hdu}
+// A file option of a dataset or of prep: a path, or {file, hdu, plane}
 function fileArrayOf(value: unknown, base: (path: string) => string): FileArray | undefined {
   if (typeof value === 'string') return { file: base(value), array: 0 };
   if (value !== null && typeof value === 'object') {
-    const { file, hdu = 0 } = value as { file?: unknown; hdu?: unknown };
-    if (typeof file === 'string' && (typeof hdu === 'string' || typeof hdu === 'number')) return { file: base(file), array: hdu };
+    const { file, hdu = 0, plane } = value as { file?: unknown; hdu?: unknown; plane?: unknown };
+    if (typeof file === 'string' && (typeof hdu === 'string' || typeof hdu === 'number')) return { file: base(file), array: hdu, ...(typeof plane === 'number' ? { plane } : {}) };
   }
   return undefined;
 }

@@ -86,11 +86,14 @@ class Reading:
     """
     How a cube of a file is read, as a dataset of it reads it
     (see read_oriented): its spectral axis where its header does not
-    say (see SpectralReading), and the unit of its values, which
-    replaces that of its header (BUNIT; None: as its header says).
+    say (see SpectralReading), the unit of its values, which replaces
+    that of its header (BUNIT; None: as its header says), and of an
+    array of several images, which of them (see DataFile; None: the
+    array is one).
     """
     spectral: SpectralReading = SpectralReading()
     unit: str | None = None
+    plane: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -507,8 +510,8 @@ class Views:
     def _key(self, path: str, hdu: int, reading: Reading) -> tuple:
         """
         Return the key of a cube: its file and array, when the file
-        changed (a file written again is read again), and how its
-        spectral axis is read; of a cube made here, its path.
+        changed (a file written again is read again), and how it is read
+        (see Reading); of a cube made here, its path.
         """
         if path.startswith(MADE_PREFIX):
             return path, hdu, 0
@@ -531,7 +534,9 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
     """
     try:
         values, wcs = read_oriented(
-            (filename, hdu), spectral=reading.spectral, unit=reading.unit)
+            (filename, hdu) if reading.plane is None
+            else (filename, hdu, reading.plane),
+            spectral=reading.spectral, unit=reading.unit)
     except ValueError as e:
         # Of what the header says, or the reading: as the library says
         # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several

@@ -24,3 +24,18 @@ export function arrayRef(arrays: ArrayInfo[], array: ArrayInfo): string | number
 export function arrayLabel(array: ArrayInfo): string {
   return array.name || `array ${array.index}`;
 }
+
+// The images of an array of several that is described as one of them (see
+// the server's ArrayInfo.planes: e.g. the maps of the lines of MaNGA), by
+// name, or else by number (from 0, e.g. 'plane 3'); none of an array of
+// one
+export function imagesOf(array: ArrayInfo | undefined): string[] {
+  return array !== undefined && array.shape.length === 2 ? array.planes.map((name, i) => name || `plane ${i}`) : [];
+}
+
+// Whether two arrays are of the same images (e.g. the velocities of some
+// lines and their errors)
+export function sameImages(a: ArrayInfo | undefined, b: ArrayInfo | undefined): boolean {
+  const images = imagesOf(a);
+  return images.length > 0 && images.join() === imagesOf(b).join();
+}

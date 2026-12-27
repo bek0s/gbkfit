@@ -19,7 +19,7 @@
 // data.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FrameArray } from '../api/frames';
-import { useChannel, useMoments, useSpectrum, type Reading } from '../api/queries';
+import { useChannel, useMoments, useSpectrum, type MapSource, type Reading } from '../api/queries';
 import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
@@ -33,12 +33,11 @@ import { DropMenu } from './ui/overlays';
 import { StepSlider } from './ui/sliders';
 
 // A cube of a dataset: its data (the first), their errors or their mask;
-// its array in its file, and the unit of its values
-export interface Layer {
+// its array in its file (of a map, which image of an array of several),
+// and the unit of its values
+export interface Layer extends MapSource {
   key: 'data' | 'error' | 'mask';
   title: string;
-  path: string;
-  hdu: number;
   unit: string | null;
 }
 

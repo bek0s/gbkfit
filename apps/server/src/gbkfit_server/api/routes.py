@@ -77,21 +77,23 @@ def _reading(
         spectral_kind: SpectralKind | None = None,
         spectral_unit: str | None = None,
         spectral_medium: Medium | None = None,
-        unit: str | None = None
+        unit: str | None = None,
+        plane: Annotated[int | None, Query(ge=0)] = None
 ) -> Reading:
     """
     Return how a cube of a file is read, as a dataset of it reads it
     (see Reading), of the query: spectral_*, the option spectral of the
     dataset (see SpectralReading; the library says which values it
     takes), e.g. spectral_rest='6562.8 Angstrom' or
-    spectral_kind='air_wavelength'; and unit, the unit of the values,
-    which replaces that of the header (e.g. 'Jy/beam' for a BUNIT
-    'JY/BEAM', which is not a unit).
+    spectral_kind='air_wavelength'; unit, the unit of the values, which
+    replaces that of the header (e.g. 'Jy/beam' for a BUNIT 'JY/BEAM',
+    which is not a unit); and plane, the image read of an array of
+    several (from 0; see ArrayInfo.planes).
     """
     return Reading(SpectralReading(
         rest=spectral_rest, convention=spectral_convention,
         kind=spectral_kind, unit=spectral_unit, medium=spectral_medium),
-        unit)
+        unit, plane)
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
@@ -251,14 +253,16 @@ def describe(
     Describe a file of data from its headers, without reading its data:
     each of its arrays (see ArrayInfo), and what a dataset of it refuses
     or needs given, its spectral axis and its unit read so
-    (see _reading); stated, the options of the grid that the dataset
+    (see _reading; of a plane, each array that has it as that image of
+    it); stated, the options of the grid that the dataset
     states (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers
     need not have.
     """
     return [
         ArrayInfo.model_validate(array)
         for array in server.workspace.describe(
-            path, reading.spectral, reading.unit, stated or ())]
+            path, reading.spectral, reading.unit, stated or (),
+            reading.plane)]
 
 
 @router.post('/datasets/check')

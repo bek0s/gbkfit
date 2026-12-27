@@ -1051,8 +1051,10 @@ class ArrayInfo(BaseModel):
     given; none if none, or while the axis cannot be read), and what the
     values of its spectral axis are, as GBKFIT reads them, the medium of
     its wavelengths (see gbkfit's spectral_quantity; none without one),
-    and the velocities of its channels (none while the axis cannot be
-    read).
+    the velocities of its channels (none while the axis cannot be read),
+    and the names of its images, of an array of several of which a
+    dataset takes one ('' for one without; none of an array of one, or
+    of a cube; see gbkfit's HDUDescription.planes).
     """
     index: int
     name: str
@@ -1073,6 +1075,7 @@ class ArrayInfo(BaseModel):
         | None = None
     spectral_medium: Literal['vacuum', 'air'] | None = None
     velocities: ChannelVelocities | None = None
+    planes: list[str] = []
 
 
 class SpectrumView(BaseModel):

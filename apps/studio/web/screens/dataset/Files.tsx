@@ -2,9 +2,10 @@
 // map, or each moment map), its data, its errors (a file, or one value)
 // and its mask, a row each, and the footprint of the dataset. A row says
 // what is read, a line a fact (see components/FileEditor): where it comes
-// from, its array (of a file of several), and how it is read (the unit
-// of the data, what the errors are, what the mask marks); its parts with
-// problems are marked, and the field of the problems of the row says why.
+// from, its array (of a file of several; and of an array of several
+// images, which of them), and how it is read (the unit of the data, what
+// the errors are, what the mask marks); its parts with problems are
+// marked, and the field of the problems of the row says why.
 // Editing, each fact is set where it is said: where it comes from by its
 // menu (a file of the workspace or of this computer, each copied into the
 // project; of a companion of the data, an array of the file of the data;
@@ -12,8 +13,8 @@
 // small control in the line.
 import type { ReactNode } from 'react';
 import type { ArrayInfo } from '../../api/client';
-import { arrayLabel, arrayRef } from '../../components/arrays';
-import { ArrayButton, arrayEntries, FileLine, FilePair, FileSummary, SourceButton, sourceEntries } from '../../components/FileEditor';
+import { arrayLabel, imagesOf } from '../../components/arrays';
+import { ArrayButton, arrayEntries, FileLine, FilePair, FileSummary, PlaneButton, SourceButton, sourceEntries } from '../../components/FileEditor';
 import { useFileSource, type FileSource } from '../../components/FileSources';
 import { ProblemField, useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
@@ -23,11 +24,13 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import {
   ERROR_KINDS,
   errorKindOf,
+  fileArray,
   MASK_KINDS,
   maskKindOf,
   NO_ARRAYS,
   slotName,
   slotTitle,
+  withPlane,
   type Arrays,
   type FileArray,
   type Item,
@@ -42,11 +45,12 @@ type Path = (string | number)[];
 type Sources = Pick<FileSource, 'fromWorkspace' | 'fromComputer'>;
 
 // The data of an item, as its companions see them: their file, its
-// arrays, and their own
+// arrays, and their own, with its plane (see FileArray)
 interface OfData {
   file: string | undefined;
   arrays: ArrayInfo[];
   array: ArrayInfo | undefined;
+  plane: number | undefined;
 }
 
 export function Files({
@@ -124,13 +128,14 @@ function ItemRows({
     const reset = role === 'data' ? { unit: '' } : role === 'error' ? { errorKind: null, errorValue: null } : { maskKind: null };
     onChange?.({ ...item, files: file ? { ...others, [role]: file } : others, ...reset });
   };
+  const setPlane = (role: Role, plane: number) => onChange?.(withPlane(item, arrays, role, plane));
   // (one value of errors replaces their file)
   const setErrorValue = (value: string) => {
     const { error: _gone, ...others } = item.files;
     onChange?.({ ...item, files: others, errorKind: null, errorValue: value });
   };
   const data = arrays.found.data;
-  const ofData: OfData = { file: item.files.data?.file, arrays: arrays.inFile.data ?? [], array: data };
+  const ofData: OfData = { file: item.files.data?.file, arrays: arrays.inFile.data ?? [], array: data, plane: item.files.data?.plane };
   const errorKind = errorKindOf(item, arrays);
   const knownKind = ERROR_KINDS.find((k) => k.kind === errorKind);
   const maskKind = maskKindOf(item, arrays);
@@ -154,7 +159,8 @@ function ItemRows({
             unit={item.unit}
             headerUnit={data?.unit ?? undefined}
             sources={sources}
-            onArray={(array) => setFile('data', { file: item.files.data!.file, array: arrayRef(arrays.inFile.data!, array) })}
+            onArray={(array) => setFile('data', fileArray(item.files.data!.file, arrays.inFile.data!, array, ofData))}
+            onPlane={(plane) => setPlane('data', plane)}
             onUnit={(unit) => onChange?.({ ...item, unit })}
           />
         )}
@@ -179,6 +185,7 @@ function ItemRows({
             found={arrays.found.error}
             sources={sources}
             onFile={(file) => setFile('error', file)}
+            onPlane={(plane) => setPlane('error', plane)}
             onValue={setErrorValue}
             rms={data?.rms}
             unit={data?.unit}
@@ -214,6 +221,7 @@ function ItemRows({
             found={arrays.found.mask}
             sources={sources}
             onFile={(file) => setFile('mask', file)}
+            onPlane={(plane) => setPlane('mask', plane)}
             fact={MASK_KINDS.find((k) => k.kind === maskKind)?.fact}
             readingLabel="≠ 0"
             reading={
@@ -238,7 +246,8 @@ function FootprintRow({ project, resolved, onFile }: { project: string; resolved
   const { slots, draft, arrays, footprint } = resolved;
   const first = slots[0];
   const of = first ? (arrays[first.key] ?? NO_ARRAYS) : NO_ARRAYS;
-  const ofData: OfData = { file: first ? draft.items[first.key].files.data?.file : undefined, arrays: of.inFile.data ?? [], array: of.found.data };
+  const data = first ? draft.items[first.key].files.data : undefined;
+  const ofData: OfData = { file: data?.file, arrays: of.inFile.data ?? [], array: of.found.data, plane: data?.plane };
   return (
     <Row
       title="Footprint"
@@ -257,6 +266,7 @@ function FootprintRow({ project, resolved, onFile }: { project: string; resolved
           found={footprint.found}
           sources={sources}
           onFile={(file) => onFile?.(file)}
+          onPlane={(plane) => draft.footprint && onFile?.({ ...draft.footprint, plane })}
         />
       )}
     </Row>
@@ -314,6 +324,7 @@ function DataLines({
   headerUnit,
   sources,
   onArray,
+  onPlane,
   onUnit,
 }: {
   path: Path;
@@ -325,9 +336,11 @@ function DataLines({
   headerUnit: string | undefined;
   sources: Sources | null;
   onArray: (array: ArrayInfo) => void;
+  onPlane: (plane: number) => void;
   onUnit: (unit: string) => void;
 }) {
   const ofFile = useProblemsAt(path, true);
+  const ofPlane = useProblemsAt([...path, 'plane']);
   const ofUnit = useProblemsAt(unitPath);
   if (sources === null) {
     return chosen ? (
@@ -337,14 +350,16 @@ function DataLines({
     );
   }
   const several = inFile !== undefined && inFile.length > 1;
+  const images = imagesOf(found).length > 0;
   return (
     <>
       <FileLine>
         <SourceButton file={chosen?.file} text="+ Add" label="Where the data come from" entries={sourceEntries(sources)} marked={several ? null : ofFile} />
       </FileLine>
-      {chosen && several && (
+      {chosen && (several || images) && (
         <FileLine>
-          <ArrayButton arrays={inFile} current={found} label="The array of the data" marked={ofFile} onChoose={onArray} />
+          {several && <ArrayButton arrays={inFile} current={found} label="The array of the data" marked={ofFile ?? (images ? null : ofPlane)} onChoose={onArray} />}
+          <PlaneButton array={found} plane={chosen.plane} label="The plane of the data" marked={ofPlane} onChoose={onPlane} />
         </FileLine>
       )}
       {chosen && (unit !== '' || ofUnit !== null) && (
@@ -375,6 +390,7 @@ function CompanionLines({
   found,
   sources,
   onFile,
+  onPlane,
   onValue,
   rms,
   unit,
@@ -395,6 +411,7 @@ function CompanionLines({
   found: ArrayInfo | undefined;
   sources: Sources | null;
   onFile: (file: FileArray) => void;
+  onPlane: (plane: number) => void;
   onValue?: (value: string) => void;
   // What the header of the data says of their noise, and their unit (of
   // one value of errors)
@@ -408,6 +425,7 @@ function CompanionLines({
   reading?: ReactNode;
 }) {
   const ofFile = useProblemsAt(path, true);
+  const ofPlane = useProblemsAt([...path, 'plane']);
   const ofReading = useProblemsAt(readingPath ?? null);
   if (sources === null) {
     if (value != null) return <ValueSummary path={path} value={value} unit={unit} />;
@@ -436,7 +454,7 @@ function CompanionLines({
     ...(fromData
       ? [
           { section: 'Arrays of the file of the data' },
-          ...arrayEntries(ofData.arrays, chosen?.file === ofData.file ? found : undefined, (array) => onFile({ file: ofData.file!, array: arrayRef(ofData.arrays, array) }), taken),
+          ...arrayEntries(ofData.arrays, chosen?.file === ofData.file ? found : undefined, (array) => onFile(fileArray(ofData.file!, ofData.arrays, array, ofData)), taken),
         ]
       : []),
   ];
@@ -469,7 +487,7 @@ function CompanionLines({
       <FileLine>
         <SourceButton file={chosen.file} label={label} entries={entries} marked={several ? null : ofFile} />
       </FileLine>
-      {(several || reading) && (
+      {(several || reading || imagesOf(found).length > 0) && (
         <FileLine>
           {several && (
             <ArrayButton
@@ -478,9 +496,10 @@ function CompanionLines({
               label={`The array of the ${name}`}
               taken={chosen.file === ofData.file ? taken : undefined}
               marked={ofFile}
-              onChoose={(array) => onFile({ file: chosen.file, array: arrayRef(inFile, array) })}
+              onChoose={(array) => onFile(fileArray(chosen.file, inFile, array, ofData))}
             />
           )}
+          <PlaneButton array={found} plane={chosen.plane} label={`The plane of the ${name}`} marked={ofPlane} onChoose={onPlane} />
           {reading && (
             <FilePair label={readingLabel} marked={ofReading}>
               {reading}
@@ -498,12 +517,12 @@ function CompanionLines({
 }
 
 // What a row of a file reads: its file, its array, if it is one of
-// several, and how it is read; the file (its array, if shown) marked by
-// the problems of the row's own path (e.g. of the wrong shape), how it is
-// read by those of its option (factPath, e.g. [key, 'unit']). While that
-// option has a problem and nothing is said of it, what the header says is
-// shown in its place (e.g. a unit that is not one), or else it is asked
-// for (e.g. 'unit?')
+// several (and its plane, of an array of several images), and how it is
+// read; the file (its array, if shown) marked by the problems of the row's
+// own path (e.g. of the wrong shape), how it is read by those of its
+// option (factPath, e.g. [key, 'unit']). While that option has a problem
+// and nothing is said of it, what the header says is shown in its place
+// (e.g. a unit that is not one), or else it is asked for (e.g. 'unit?')
 function RowSummary({
   path,
   chosen,
@@ -525,7 +544,9 @@ function RowSummary({
 }) {
   const ofFile = useProblemsAt(path, true);
   const ofReading = useProblemsAt(factPath ?? null);
-  const array = inFile !== undefined && inFile.length > 1 && found ? arrayLabel(found) : undefined;
+  const several = inFile !== undefined && inFile.length > 1;
+  const plane = chosen.plane === undefined ? undefined : imagesOf(found)[chosen.plane];
+  const array = [several && found && arrayLabel(found), plane].filter(Boolean).join(' · ') || undefined;
   return (
     <FileSummary
       path={chosen.file}

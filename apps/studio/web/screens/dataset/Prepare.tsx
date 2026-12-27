@@ -13,8 +13,10 @@ import { Check, NumberField } from '../../components/ui/inputs';
 import { ValueRange } from '../../components/ui/sliders';
 import {
   clampRange,
+  dataMap,
   keptValues,
   NO_VALUE_EDITS,
+  planeToChoose,
   rangeOf,
   slotName,
   type Edits,
@@ -239,7 +241,8 @@ function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: numb
 // The range of the values of each map of a dataset of maps (by key), for
 // the sliders of the values kept
 function useMapRanges({ kind, slots, draft, arrays }: Resolved): Record<string, [number, number] | null> {
-  const keys = kind === 'cube' ? [] : slots.filter((slot) => arrays[slot.key]?.found.data).map((slot) => slot.key);
-  const values = useMaps(keys.map((key) => ({ path: draft.items[key].files.data!.file, hdu: arrays[key].found.data!.index })));
+  const found = slots.map((slot) => slot.key).filter((key) => arrays[key]?.found.data !== undefined);
+  const keys = kind === 'cube' ? [] : found.filter((key) => !planeToChoose(draft.items[key].files.data, arrays[key].found.data));
+  const values = useMaps(keys.map((key) => dataMap(draft.items[key], arrays[key])));
   return Object.fromEntries(keys.map((key, i) => [key, valueRange(values[i])]));
 }

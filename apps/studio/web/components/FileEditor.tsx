@@ -6,11 +6,12 @@
 // reading a row needs and has not is asked in its place (e.g. 'unit?').
 // Editing, each fact is set where it is said, as quiet text with ▾ that
 // opens its menu (SourceButton: where it comes from, e.g. a file of the
-// workspace or of this computer; ArrayButton: the array of the file), or
-// a small control in the line (e.g. what the errors are).
+// workspace or of this computer; ArrayButton: the array of the file;
+// PlaneButton: the image, of an array of several), or a small control in
+// the line (e.g. what the errors are).
 import type { ReactNode } from 'react';
 import type { ArrayInfo } from '../api/client';
-import { arrayLabel, kept } from './arrays';
+import { arrayLabel, imagesOf, kept } from './arrays';
 import type { FileSource } from './FileSources';
 import type { Severity } from './Problems';
 import { MiddleCut } from './ui/cut';
@@ -75,9 +76,12 @@ export function arrayEntries(
   });
 }
 
-// The shape of an array, as a menu says it
+// The shape of an array, as a menu says it (and how many images it has, of
+// one of several)
 function shapeOf(array: ArrayInfo): string {
-  return kept(array).join(' × ') || 'one value';
+  const shape = kept(array).join(' × ') || 'one value';
+  const images = imagesOf(array).length;
+  return images > 0 ? `${shape} · ${images} planes` : shape;
 }
 
 // Where what a row reads comes from, as quiet text with ▾ (a name of a
@@ -143,6 +147,43 @@ export function ArrayButton({
       target={
         <button type="button" className="file-q" data-small data-severity={marked ?? undefined}>
           <MiddleCut text={current ? arrayLabel(current) : 'Choose'} className="file-q-text" />
+          <span className="file-q-tri" aria-hidden>
+            ▾
+          </span>
+        </button>
+      }
+    />
+  );
+}
+
+// The image of an array of several (see imagesOf; of an array of one,
+// nothing), as the array of a file: its menu has every one by its name in
+// the header, with its number
+export function PlaneButton({
+  array,
+  plane,
+  label,
+  marked,
+  onChoose,
+}: {
+  array: ArrayInfo | undefined;
+  // The one in use (none: to be chosen)
+  plane: number | undefined;
+  // What the menu is (e.g. 'The plane of the errors')
+  label: string;
+  marked?: Severity | null;
+  onChoose: (plane: number) => void;
+}) {
+  const images = imagesOf(array);
+  if (array === undefined || images.length === 0) return null;
+  return (
+    <DropMenu
+      label={label}
+      width={240}
+      entries={images.map((label, i) => ({ label, description: array.planes[i] && `plane ${i}`, current: i === plane, onClick: () => onChoose(i) }))}
+      target={
+        <button type="button" className="file-q" data-small data-severity={marked ?? undefined} title="Its plane, of an array of several">
+          <MiddleCut text={plane === undefined ? 'Plane?' : (images[plane] ?? String(plane))} className="file-q-text" />
           <span className="file-q-tri" aria-hidden>
             ▾
           </span>

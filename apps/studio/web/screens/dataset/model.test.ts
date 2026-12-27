@@ -9,8 +9,10 @@ import {
   catalogueLineOf,
   catalogueRests,
   datasetOptions,
+  draftOfDataset,
   draftOfPreparation,
   EMPTY_ITEM,
+  fileArray,
   headerProblems,
   isReading,
   kindInfo,
@@ -22,13 +24,14 @@ import {
   prepRequest,
   problemsOf,
   savedAgain,
+  withPlane,
   type Draft,
   type Kind,
   type Resolved,
 } from './model';
 
 function array(index: number, name: string, shape: number[], axes = ['RA---TAN', 'DEC--TAN', 'VRAD']): ArrayInfo {
-  return { index, name, shape, axes: axes.slice(0, shape.length), axis_units: axes.slice(0, shape.length).map(() => ''), unit: 'Jy/beam', step: null, beam: null, rms: null, ambiguous_velocity: false, problems: [] };
+  return { index, name, shape, axes: axes.slice(0, shape.length), axis_units: axes.slice(0, shape.length).map(() => ''), unit: 'Jy/beam', step: null, beam: null, rms: null, ambiguous_velocity: false, problems: [], planes: [] };
 }
 
 // (the library's schema of datasets, in short: one of moments, of three
@@ -177,6 +180,61 @@ describe('the array of a file of several', () => {
     resolved.draft.footprint = { file: 'muse.fits' };
     expect(isReading(resolved)).toBe(false);
     expect(problemsOf(resolved)).toEqual([{ severity: 'error', path: ['footprint'], message: 'footprint array not chosen' }]);
+  });
+});
+
+describe('the plane of an array of several images', () => {
+  const lines = { planes: ['OII-3727', 'Hb-4862', 'Ha-6564'] };
+  const maps = {
+    'maps.fits': [
+      { ...array(1, 'GVEL', [8, 7]), ...lines },
+      { ...array(2, 'GVEL_IVAR', [8, 7]), ...lines, holds: 'inverse_variance' as const },
+      { ...array(3, 'GVEL_MASK', [8, 7]), ...lines, marks: 'invalid' as const },
+      { ...array(4, 'SPECINDEX', [8, 7]), planes: ['D4000', 'Fe'] },
+      array(5, 'SNR', [8, 7]),
+    ],
+  };
+  const [velocity, ivar, , index] = maps['maps.fits'];
+  const of = (plane?: number) => (name: string) => ({ file: 'maps.fits', array: name, ...(plane === undefined ? {} : { plane }) });
+  const files = (plane?: number) => ({ data: of(plane)('GVEL'), error: of(plane)('GVEL_IVAR'), mask: of(plane)('GVEL_MASK') });
+  const draft = (chosen: Draft['items'][string]['files']): Draft => ({ items: { moment1: { ...EMPTY_ITEM, files: chosen } }, spectral: NO_SPECTRAL, edits: NO_EDITS });
+  const moments = (chosen: Draft['items'][string]['files']) => resolve('moments', draft(chosen), maps);
+
+  it('is asked for, of the data, their errors and their mask', () => {
+    expect(problemsOf(moments(files()))).toEqual([
+      { severity: 'error', path: ['moment1', 'data', 'plane'], message: 'plane not chosen · one of 3' },
+      { severity: 'error', path: ['moment1', 'error', 'plane'], message: 'errors plane not chosen' },
+      { severity: 'error', path: ['moment1', 'mask', 'plane'], message: 'mask plane not chosen' },
+    ]);
+    expect(problemsOf(moments(files(2)))).toEqual([]);
+    // (an array of one image has none)
+    expect(moments({ data: { file: 'maps.fits' } }).arrays.moment1.found.data?.name).toBe('SNR');
+    expect(problemsOf(moments({ data: { file: 'maps.fits' } }))).toEqual([]);
+  });
+
+  it('is in the options of the dataset, and in those of prep, and read again of them', () => {
+    const resolved = moments(files(2));
+    const map = (hdu: string) => ({ file: 'maps.fits', hdu, plane: 2 });
+    const options = datasetOptions(resolved, '.');
+    expect(options).toMatchObject({ moment1: { data: map('GVEL'), error: map('GVEL_IVAR'), mask: map('GVEL_MASK') } });
+    expect(draftOfDataset(KIND.moments, options, '.').items.moment1.files).toEqual(files(2));
+    expect(prepRequest(resolved, '.').options).toMatchObject({ file_d: [map('GVEL')], file_e: [map('GVEL_IVAR')], file_m: [map('GVEL_MASK')] });
+  });
+
+  it('of the errors starts at that of the data, of the same images', () => {
+    const like = { array: velocity, plane: 2 };
+    expect(fileArray('maps.fits', maps['maps.fits'], ivar, like)).toEqual(of(2)('GVEL_IVAR'));
+    expect(fileArray('maps.fits', maps['maps.fits'], index, like)).toEqual(of()('SPECINDEX'));
+  });
+
+  it('of the data takes the errors and the mask with it, unless they are on another', () => {
+    const chosen = (now: Draft['items'][string]['files'], role: 'data' | 'error', plane: number) =>
+      withPlane(draft(now).items.moment1, moments(now).arrays.moment1, role, plane).files;
+    expect(chosen(files(), 'data', 2)).toEqual(files(2));
+    expect(chosen(files(2), 'data', 1)).toEqual(files(1));
+    const apart = { ...files(2), error: of(0)('GVEL_IVAR') };
+    expect(chosen(files(2), 'error', 0)).toEqual(apart);
+    expect(chosen(apart, 'data', 1)).toEqual({ ...files(1), error: of(0)('GVEL_IVAR') });
   });
 });
 

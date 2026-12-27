@@ -678,23 +678,25 @@ class Workspace:
     def describe(
             self, relative: str,
             spectral: gbkfit.io.SpectralReading = gbkfit.io.SpectralReading(),
-            unit: str | None = None, stated: Sequence[str] = ()
+            unit: str | None = None, stated: Sequence[str] = (),
+            plane: int | None = None
     ) -> list[dict[str, Any]]:
         """
         Describe a file of data from its headers
         (see gbkfit.io.describe_fits), with its spectral axis read as
         given where its headers do not say (see SpectralReading), the
-        unit of its values, which replaces BUNIT, and the options of the
-        grid that a dataset of it states (stated, e.g. 'rpix'), if
-        given: each of its arrays (its
-        index, name, shape and axes, in the order of the model, unit,
-        the size of its pixels in that order (only the spatial ones
-        while its spectral axis cannot be read: velocities of no
-        convention, or wavelengths without a rest), beam, the noise its
-        header states, whether its velocities are ambiguous, problems,
-        the rest of its spectral axis as text, if any, the velocities of
-        its channels, and what the values of that axis are,
-        see gbkfit.io.spectral_quantity).
+        unit of its values, which replaces BUNIT, the options of the
+        grid that a dataset of it states (stated, e.g. 'rpix'), and the
+        image to describe of its arrays of several (plane), if given:
+        each of its arrays (its index, name, shape and axes, in the
+        order of the model, unit, the names of its images, of an array
+        of several, see gbkfit.io.HDUDescription.planes, the size of its
+        pixels in that order (only the spatial ones while its spectral
+        axis cannot be read: velocities of no convention, or wavelengths
+        without a rest), beam, the noise its header states, whether its
+        velocities are ambiguous, problems, the rest of its spectral
+        axis as text, if any, the velocities of its channels, and what
+        the values of that axis are, see gbkfit.io.spectral_quantity).
 
         Raises
         ------
@@ -711,7 +713,8 @@ class Workspace:
                 f"FITS ({', '.join(_DATA_FILES)})")
         try:
             hdus = gbkfit.io.describe_fits(
-                path, spectral=spectral, unit=unit, stated=stated)
+                path, spectral=spectral, unit=unit, stated=stated,
+                plane=plane)
         except OSError as e:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e
@@ -720,7 +723,7 @@ class Workspace:
         return [
             dict(index=hdu.index, name=hdu.name, shape=list(hdu.shape),
                  axes=list(hdu.axes), axis_units=list(hdu.axis_units),
-                 unit=_readable_unit(hdu.unit),
+                 unit=_readable_unit(hdu.unit), planes=list(hdu.planes),
                  # Of all axes, or of those on the sky alone while
                  # the spectral one cannot be read
                  step=None if hdu.sky_step is None
