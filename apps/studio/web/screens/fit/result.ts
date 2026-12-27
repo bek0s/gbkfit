@@ -2,7 +2,7 @@
 // run) as numbers: the estimates of its free parameters, with their errors,
 // the limits that they ended at, and what is said of them in words.
 import { significant } from '../../components/format';
-import { keyName } from '../../components/params';
+import { elementAt, keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
 
 export interface Solution {
@@ -98,6 +98,30 @@ function listed(texts: string[]): string {
   return rest > 0 ? `${texts.slice(0, LIMITS_CAP).join(', ')} and ${rest} more` : texts.join(', ');
 }
 
+// The value that a free parameter of a result started from (null: it had
+// none, or its fitter, a sampler, does not start from it)
+export function startOf(result: FitResult, name: string): number | null {
+  if (result.posterior !== null) return null;
+  const property = propertyOf(result.params.properties ?? {}, name);
+  return isObject(property) && typeof property.value === 'number' ? property.value : null;
+}
+
+// The free parameters of a result that stayed at their starts, while
+// others moved (a fit that starts at its best values moves none): nearer
+// to them than 1/10 of their errors, and than 1/1000 of their ranges (or,
+// without one, of the start)
+export function unmovedOf(result: FitResult): Set<string> {
+  const names = Object.keys(result.solutions[0].free);
+  const unmoved = names.filter((name) => {
+    const start = startOf(result, name);
+    if (start === null) return false;
+    const range = rangeOf(result, name);
+    const { value, below } = estimateOf(result, name);
+    return Math.abs(value - start) <= Math.min((range ? range[1] - range[0] : Math.abs(start)) / 1000, (below ?? Infinity) / 10);
+  });
+  return new Set(unmoved.length < names.length ? unmoved : []);
+}
+
 // The errors of an estimate as text: ± one error, or, of the samples of a
 // sampler, one below and one above
 export function errorsText({ below, above }: Estimate): string {
@@ -107,12 +131,13 @@ export function errorsText({ below, above }: Estimate): string {
 
 // The properties of an element of a parameter of a result (e.g.
 // 'vt[3]'): its own, else those of its parameter (as the library keys
-// them), of a list of one each, its own
+// them), of one with its own for each, its own
 export function propertyOf(properties: Record<string, unknown>, name: string): unknown {
   if (name in properties) return properties[name];
   const property = properties[keyName(name)];
   const index = Number(name.slice(name.indexOf('[') + 1, -1));
-  return Array.isArray(property) && Number.isInteger(index) ? property[index] : property;
+  if (!Number.isInteger(index)) return property;
+  return Array.isArray(property) ? property[index] : isObject(property) ? elementAt(property, index) : property;
 }
 
 // The unit of an element of a parameter of a result (e.g. 'vt[3]'): that

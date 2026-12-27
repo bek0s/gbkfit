@@ -18,7 +18,7 @@ import { coloursOf, partsOf } from '../galaxy/colours';
 import { FitBoard, observationType } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
-import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, unitOf, type FitResult, type Solution } from './result';
+import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
 
 interface Product {
   kind: string;
@@ -182,8 +182,13 @@ function errorsNote(result: FitResult, stopped: boolean): string | null {
   return notes.length ? upperFirst(`${notes.join('; ')}.`) : null;
 }
 
-// The free parameters with their errors (see estimateOf), where each sits
-// in its range (one at a bound flagged), and the range; under them, what
+// What to do of a value that did not move
+const UNMOVED_NOTE =
+  'It stayed at its start. If it is an edge (e.g. an inner or outer radius, the width of a bar), the model changes with it in jumps: give it a larger step of the differences (in its row of the recipe, e.g. 0.05), or use a sampler';
+
+// The free parameters with their errors (see estimateOf), where each
+// started and sits in its range (one that did not move, or at a bound,
+// flagged), and the range; under them, what
 // to know of the errors (stopped: whether its bootstrap was), and those
 // tied to others and the fixed ones. A systemic velocity has it as the data measure it too, on
 // their axis (measured: how much more than the parameter of this name),
@@ -193,6 +198,8 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
   const sampled = result.posterior !== null && result.bootstrap === null;
   const note = errorsNote(result, stopped);
   const names = Object.keys(best.free);
+  const unmoved = unmovedOf(result);
+  const placeIn = ([min, max]: [number, number], value: number) => `${Math.min(100, Math.max(0, (100 * (value - min)) / (max - min)))}%`;
   const others = Object.keys(best.elements).filter((name) => !(name in best.free));
   // (by an expression of others, each with its element, e.g. 'b_vsys = a_vsys')
   const tied = others.filter((name) => typeof propertyOf(properties, name) === 'string');
@@ -209,6 +216,7 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
           <tr>
             <th>Parameter</th>
             <th className="fx-num">{sampled ? 'Median' : 'Best fit'}</th>
+            {!sampled && <th className="fx-num">Start</th>}
             <th>In its range</th>
             <th className="fx-num">Range</th>
           </tr>
@@ -218,12 +226,12 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
             const estimate = estimateOf(result, name);
             const value = estimate.value;
             const range = rangeOf(result, name);
-            const span = range && (value - range[0]) / (range[1] - range[0]);
+            const start = startOf(result, name);
             const bound = limitOf(result, name);
             const unconstrained = estimate.below === null && best.covariance?.unconstrained?.includes(name);
             const unit = unitText(unitOf(result.units, name) ?? null);
             return (
-              <tr key={name} data-bound={bound || undefined}>
+              <tr key={name} data-flagged={bound !== null || unmoved.has(name) || undefined}>
                 <td className="fx-name">{name}</td>
                 <td className="fx-num" title={sampled ? `${significant(best.free[name], 4)} at the best fit` : undefined}>
                   {significant(value, 4)}
@@ -241,14 +249,24 @@ function BestParams({ result, best, measured, stopped }: { result: FitResult; be
                     </small>
                   )}
                 </td>
+                {!sampled && <td className="fx-num fx-faint">{start === null ? '—' : significant(start, 4)}</td>}
                 <td>
-                  {range !== null && span !== null ? (
-                    <span className="fx-range" title={`${range[0]} to ${range[1]}`}>
-                      <i style={{ left: `${Math.min(100, Math.max(0, span * 100))}%` }} />
-                      {bound && <em>at its {bound}</em>}
+                  {range !== null ? (
+                    <span className="fx-range" title={`${range[0]} to ${range[1]}${start === null ? '' : `; the faint mark: its start, ${significant(start, 4)}`}`}>
+                      {start !== null && <i className="fx-range-start" style={{ left: placeIn(range, start) }} />}
+                      <i style={{ left: placeIn(range, value) }} />
                     </span>
                   ) : (
                     <span className="fx-faint fx-small">no range</span>
+                  )}
+                  {bound !== null ? (
+                    <em className="fx-flag">at its {bound}</em>
+                  ) : (
+                    unmoved.has(name) && (
+                      <em className="fx-flag" title={UNMOVED_NOTE}>
+                        did not move
+                      </em>
+                    )
                   )}
                 </td>
                 <td className="fx-num fx-faint">{range && `${significant(range[0], 4)} … ${significant(range[1], 4)}`}</td>

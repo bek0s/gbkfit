@@ -496,6 +496,21 @@ def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
     assert solves['b_flux_scale'] is None
 
 
+def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(
+        client, setup):
+    # The value, or 1% of its range where that is larger
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content['params'].append(dict(properties=dict(
+        incl=dict(value=50, min=20, max=80),
+        posa=dict(value=0, min=-90, max=90), xpos=1)))
+    info = client.post('/api/v1/setups/describe', json=dict(
+        path=setup, setup=content)).json()
+    scales = {p['name']: p['step_scale'] for p in info['parameters']}
+    assert scales['incl'] == 50
+    assert scales['posa'] == pytest.approx(1.8)
+    assert scales['xpos'] is None
+
+
 def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
     # A fit without data was a warning alone, and Run started a job
     # that failed: no fitter, then no data, then it can be fitted

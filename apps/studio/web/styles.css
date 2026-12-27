@@ -1651,10 +1651,11 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-best th.fx-num, .fx-best td.fx-num { text-align: right; }
 .fx-best td { padding: 4px 6px; font: var(--text-data-small); color: var(--fg2); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .fx-best .fx-measured { display: block; font: var(--text-caption); color: var(--faint); }
-.fx-best tr[data-bound] td { background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.fx-best tr[data-flagged] td { background: color-mix(in srgb, var(--warn) 7%, transparent); }
 .fx-range { position: relative; display: inline-block; width: 140px; height: 10px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
 .fx-range i { position: absolute; bottom: -1px; width: 3px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
-.fx-range em { position: absolute; left: 148px; top: -3px; font: var(--text-caption); font-style: normal; color: var(--warn); white-space: nowrap; }
+.fx-range i.fx-range-start { background: var(--faint); opacity: .7; height: 6px; }
+.fx-flag { margin-left: 8px; font: var(--text-caption); font-style: normal; color: var(--warn); }
 .fx-fixed-list { margin: 4px 14px 12px; color: var(--faint); font: var(--text-caption); }
 /* (a run as it runs) */
 .fx-live-two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -1769,6 +1770,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fp-wall { position: absolute; top: 0; width: 16px; height: 18px; margin-left: -8px; cursor: ew-resize; touch-action: none; }
 .fp-wall::before { content: ""; position: absolute; top: 1px; left: 7px; width: 3px; height: 16px; border-radius: 1px; background: var(--accent); }
 .fp-options[data-off] { opacity: .4; }
+.fp-comes-to { grid-column: 3 / -1; font: var(--text-data-small); color: var(--muted); }
 .fp-label { grid-column: 1; font: var(--text-caption); color: var(--muted); }
 .fp-options .sh-num, .fp-more .gm-choice { height: 22px; padding: 0 6px; font: var(--text-data-small); }
 .fp-more .gm-choice { font: var(--text-caption); }

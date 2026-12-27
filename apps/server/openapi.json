@@ -7965,6 +7965,17 @@
               }
             ],
             "title": "Solve"
+          },
+          "step_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Scale"
           }
         },
         "type": "object",
@@ -7981,10 +7992,11 @@
           "item",
           "properties",
           "source",
-          "solve"
+          "solve",
+          "step_scale"
         ],
         "title": "SetupParamInfo",
-        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, the file of the layer that gives them (source; relative to\nthe project), and the solve that takes it from the data (e.g. {type:\ngauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a\nflux scale that the fit can solve; else null."
+        "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, the file of the layer that gives them (source; relative to\nthe project); the solve that takes it from the data (e.g. {type:\ngauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a\nflux scale that the fit can solve; else null; and what the relative\nstep of the finite differences of least squares is a fraction of, in\nits unit, of a free one (null: not one for all its elements)."
       },
       "SetupRequest": {
         "properties": {

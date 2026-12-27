@@ -300,7 +300,7 @@ export function FitParams({
               <ProblemField key={p.name} path={pathOf(p)} label={p.title ?? p.name}>
                 <div id={`fp-${p.name}`} data-name={p.name}>
                   <FitRow
-                    param={{ ...asParam(p), solve: p.solve }}
+                    param={{ ...asParam(p), solve: p.solve, step_scale: p.step_scale }}
                     setting={settings.get(p.name)!}
                     property={properties[p.name]}
                     path={pathOf(p)}

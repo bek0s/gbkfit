@@ -13,12 +13,14 @@
 // set all of them at once; opened, a table sets each (see ValuesTable), in
 // place of the slider. A tie shows its expression; one solved from the
 // data (a flux scale) says so, and opened, its prior.
+import type { ReactNode } from 'react';
 import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
 import { placeIn, TieBox, TitleOf, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
 import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, titleOf, typesOf, type Defs, type Options, type Path } from '../../components/schema';
 import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '../../components/ui/rows';
+import { unitText } from '../../components/units';
 import { isValid } from '../../components/values';
 import { PasteColumns, ValuesTable } from '../../components/ValuesTable';
 import { PASTE_NOTE } from '../../components/pasted';
@@ -29,7 +31,8 @@ const CHARS = { value: 8, limit: 7, option: 8 };
 
 export interface FitRowProps {
   // (solve: how the data give it, if they can: of a flux scale)
-  param: Param & { solve: Options | null };
+  // (step_scale: what a relative step of it is a fraction of)
+  param: Param & { solve: Options | null; step_scale: number | null };
   setting: Setting;
   property: unknown;
   // The path of its property in the setup, of its problems
@@ -341,10 +344,17 @@ function FreeLines({ param, property, path, takes, defs, free, onSet, setting }:
         </div>
       )}
       {takes.numbers.map(({ key, title, about, given, unset }) => (
-        <OwnNumber key={key} path={[...path, key]} title={title} about={given === null && unset ? `${about}\nWithout one: ${unset}` : about} given={given} label={`${title}: ${name}`} value={freeOption(property, key)} disabled={!free} onChange={(v) => onSet(withFreeOption(property, key, v))} />
+        <OwnNumber key={key} path={[...path, key]} title={title} about={given === null && unset ? `${about}\nWithout one: ${unset}` : about} given={given} label={`${title}: ${name}`} value={freeOption(property, key)} disabled={!free} onChange={(v) => onSet(withFreeOption(property, key, v))}>
+          {key === 'step' && stepText(freeOption(property, key) ?? given, param)}
+        </OwnNumber>
       ))}
     </div>
   );
+}
+
+// A step of the differences, a fraction, in the unit of its parameter
+function stepText(step: unknown, { step_scale, unit }: FitRowProps['param']): string | null {
+  return typeof step === 'number' && step_scale !== null ? `= ${significant(step * step_scale, 3)}${unitText(unit) ? ` ${unitText(unit)}` : ''}` : null;
 }
 
 // The options of a type of prior, if each is a number (none: it is set in
@@ -375,8 +385,9 @@ function PriorNumber({ path, node, name, value, label, onChange }: { path: Path;
   );
 }
 
-// A number that the fitter takes of a free parameter, on a line of its own
-function OwnNumber({ path, title, about, given, label, value, disabled, onChange }: { path: Path; title: string; about: string; given: number | null; label: string; value: unknown; disabled: boolean; onChange: (value: number | undefined) => void }) {
+// A number that the fitter takes of a free parameter, on a line of its
+// own, and what it comes to
+function OwnNumber({ path, title, about, given, label, value, disabled, onChange, children }: { path: Path; title: string; about: string; given: number | null; label: string; value: unknown; disabled: boolean; onChange: (value: number | undefined) => void; children: ReactNode }) {
   const bad = useProblemsAt(path) === 'error';
   return (
     <>
@@ -394,6 +405,7 @@ function OwnNumber({ path, title, about, given, label, value, disabled, onChange
         onChange={onChange}
         onClear={() => value !== undefined && onChange(undefined)}
       />
+      {children && <span className="fp-comes-to">{children}</span>}
     </>
   );
 }

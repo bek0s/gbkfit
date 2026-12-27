@@ -3386,9 +3386,11 @@ export interface components {
          *     setup that makes it): the item it is of (item; '' for one galaxy
          *     without a name), the properties the layers of the setup give it, by
          *     key, the file of the layer that gives them (source; relative to
-         *     the project), and the solve that takes it from the data (e.g. {type:
+         *     the project); the solve that takes it from the data (e.g. {type:
          *     gauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a
-         *     flux scale that the fit can solve; else null.
+         *     flux scale that the fit can solve; else null; and what the relative
+         *     step of the finite differences of least squares is a fraction of, in
+         *     its unit, of a free one (null: not one for all its elements).
          */
         SetupParamInfo: {
             /** Name */
@@ -3420,6 +3422,8 @@ export interface components {
             solve: {
                 [key: string]: unknown;
             } | null;
+            /** Step Scale */
+            step_scale: number | null;
         };
         /**
          * SetupRequest

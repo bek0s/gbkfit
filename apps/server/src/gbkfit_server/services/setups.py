@@ -10,6 +10,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 import ruamel.yaml
 
 import gbkfit.migration
@@ -17,9 +18,11 @@ import gbkfit.objective
 import gbkfit.outputs
 import gbkfit.setup
 from gbkfit.config import ConfigError, config_text
+from gbkfit.fitting.fitparams import FitParamBounded
+from gbkfit.fitting.uncertainty import finite_difference_steps
 from gbkfit.objective import Likelihoods
 from gbkfit.observation import FluxScale, ObservationGroup
-from gbkfit.params import SolveGauss, solve_parser
+from gbkfit.params import ParamSpace, SolveGauss, solve_parser
 
 from .changes import Change, recipe_changes
 from .galaxies import param_info
@@ -67,17 +70,18 @@ class SetupDescription:
     lens; [] when it is not known); their properties as its layers merge
     them, if any; the file of the layer that gives them, relative to the
     project, if any: e.g. the params piece of a galaxy, or the setup
-    itself; and the solve that takes it from the data, as a property
-    has it, of a flux scale that its fit can solve; else None), in the
-    order of the library; its problems (their
-    severities, paths in the setup and messages); and the sampling of
-    each of its observations as a fit makes it (the data win: e.g. the
-    grid of its data; see Sampling), in their order, if the library
-    could make them; why it cannot be fitted, if it cannot (see
-    Description.fit_refusal); and the errors of the data of each of its
-    observations (see DataErrors), in their order, if the library could
-    read them: None for one without data, and for all of a setup of
-    mock data, whose fits compare its mock data.
+    itself; the solve that takes it from the data, as a property has it,
+    of a flux scale that its fit can solve; else None; and of a free
+    one, what the relative step of its finite differences is a fraction
+    of, see _step_scales), in the order of the library; its problems
+    (their severities, paths in the setup and messages); and the
+    sampling of each of its observations as a fit makes it (the data
+    win: e.g. the grid of its data; see Sampling), in their order, if
+    the library could make them; why it cannot be fitted, if it cannot
+    (see Description.fit_refusal); and the errors of the data of each of
+    its observations (see DataErrors), in their order, if the library
+    could read them: None for one without data, and for all of a setup
+    of mock data, whose fits compare its mock data.
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
@@ -126,6 +130,7 @@ class Setups:
         options = _options(group) if group is not None else {}
         solvable = _solvable_scales(group, description.likelihoods) \
             if group is not None else set()
+        scales = {} if space is None else _step_scales(space)
         parameters = []
         for name, desc in pdescs.items():
             # The keys of its properties: its name, or with elements
@@ -139,7 +144,8 @@ class Setups:
                 source=next(
                     (sources[key] for key in keys if key in sources), None),
                 solve=solve_parser.dump(FLUX_SCALE_SOLVE)
-                if name in solvable else None))
+                if name in solvable else None,
+                step_scale=scales.get(name)))
         observations = [] if group is None else [
             Sampling(field_of(o), channels_of(o))
             for o in group.observations()]
@@ -195,6 +201,28 @@ def _solvable_scales(
         return scales
     forms = gbkfit.objective.solvable(group, likelihoods)
     return {name for name in scales if isinstance(forms[name], FluxScale)}
+
+
+def _step_scales(space: ParamSpace) -> dict[str, float]:
+    """
+    Return what the relative step of the finite differences of least
+    squares is a fraction of (the value, or its typical scale if that is
+    larger; see finite_difference_steps), of each parameter with free
+    elements that have it alike.
+    """
+    scales: dict[str, set[float]] = {}
+    for name, element in space.free_elements().items():
+        try:
+            param = FitParamBounded.of(element, {})
+        except ValueError:
+            # (e.g. without a value: its fitter says so)
+            continue
+        [scale] = finite_difference_steps(
+            np.array([param.value()]), np.array([param.scale()]), 1)
+        scales.setdefault(name.split('[', 1)[0], set()).add(float(scale))
+    return {
+        name: next(iter(each)) for name, each in scales.items()
+        if len(each) == 1}
 
 
 def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
