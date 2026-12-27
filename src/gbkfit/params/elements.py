@@ -70,8 +70,8 @@ class FreeElement(Serializable):
         The number of values of a grid, evenly spaced from the minimum
         to the maximum.
     step : float, optional
-        The relative step of the finite differences of least squares
-        (see FitParamLeastSquares).
+        The relative step of the finite differences of least squares, a
+        fraction of the value (see FitParamLeastSquares).
 
     Raises
     ------

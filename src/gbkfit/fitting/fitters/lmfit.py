@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
-from annotated_types import Gt
+from annotated_types import Gt, Le
 from pydantic import PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options
@@ -71,7 +71,8 @@ class FitterLMFitLeastSquares(Fitter):
     Raises
     ------
     ValueError
-        If max_nfev or a tolerance or the step is not positive.
+        If max_nfev or a tolerance or the step is not positive, or the
+        step is over 1.
 
     References
     ----------
@@ -131,7 +132,7 @@ class FitterLMFitLeastSquares(Fitter):
             ftol: Annotated[float, Gt(0)] | None = None,
             xtol: Annotated[float, Gt(0)] | None = None,
             gtol: Annotated[float, Gt(0)] | None = None,
-            step: Annotated[float, Gt(0)] | None = None,
+            step: Annotated[float, Gt(0), Le(1)] | None = None,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None
     ):

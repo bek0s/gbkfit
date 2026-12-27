@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import scipy.optimize
-from annotated_types import Gt
+from annotated_types import Gt, Le
 from pydantic import PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options, config_path
@@ -90,7 +90,8 @@ class FitterScipyLeastSquares(Fitter):
     Raises
     ------
     ValueError
-        If a number is not positive, or 'lm' is given a robust loss.
+        If a number is not positive, the step is over 1, or 'lm' is
+        given a robust loss.
 
     References
     ----------
@@ -158,7 +159,7 @@ class FitterScipyLeastSquares(Fitter):
             ftol: Annotated[float, Gt(0)] = 1e-8,
             xtol: Annotated[float, Gt(0)] = 1e-8,
             gtol: Annotated[float, Gt(0)] = 1e-8,
-            step: Annotated[float, Gt(0)] | None = None,
+            step: Annotated[float, Gt(0), Le(1)] | None = None,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None
     ):

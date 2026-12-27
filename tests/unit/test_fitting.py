@@ -245,6 +245,10 @@ def test_the_tuning_of_an_element_or_else_of_its_fitter():
     assert FitParamLeastSquares.of(element, {}).step() is None
     with pytest.raises(ValueError, match="'step' must be finite and pos"):
         FreeElement.load(dict(value=1, step=0))
+    # (typed in the unit of the value)
+    with pytest.raises(ValueError, match="'step' is a fraction of the val"):
+        FitParamLeastSquares.of(
+            FreeElement.load(dict(value=300, step=10)), {})
     # A property of another fitter is known; a typo is not
     with pytest.raises(
             ConfigError, match=r"'sigmaa' \(did you mean 'sigma'\?\)"):

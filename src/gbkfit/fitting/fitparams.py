@@ -188,17 +188,18 @@ class FitParamLeastSquares(FitParamBounded):
     prior : Prior, optional
         The prior.
     step : float, optional
-        The relative step of its finite differences
-        (see finite_difference_steps; by default, that of the fitter,
-        if any, or else the best for the precision of the models). A
-        value that changes the model by little more than its rounding
+        The relative step of its finite differences, a fraction of the
+        value (see finite_difference_steps; by default, that of the
+        fitter, if any, or else the best for the precision of the
+        models). A value that changes the model by little more than its
+        rounding, or in jumps (e.g. a radius where the light ends),
         needs a larger one.
 
     Raises
     ------
     InputError
         As FitParamBounded, or if the prior has no residual, or the step
-        is not finite and positive.
+        is not above 0 and at most 1.
     """
 
     properties = FitParamBounded.properties + ('step',)
@@ -227,10 +228,10 @@ class FitParamLeastSquares(FitParamBounded):
                 f"'{prior.type()}' (it has no residual); use a Gaussian or "
                 f"a uniform prior, or another optimizer", ['prior'])
         super().__init__(value, minimum, maximum, prior)
-        if step is not None and not (math.isfinite(step) and step > 0):
+        if step is not None and not 0 < step <= 1:
             raise InputError(
-                f"option 'step' must be finite and positive; it is {step}",
-                ['step'])
+                f"option 'step' is a fraction of the value, above 0 and at "
+                f"most 1; it is {step}", ['step'])
         self._step = step
 
     def step(self) -> float | None:
