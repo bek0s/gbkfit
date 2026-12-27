@@ -106,7 +106,7 @@ export function ObservationScreen({ name }: { name: string }) {
   const ctx: RowsContext | null = defs ? { defs, project, blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }), units: channelUnit ? [channelUnit] : [] } : null;
   const noise = options?.noise == null ? null : isObject(options.noise) ? noiseOf(options.noise, title) : noisePiece ? `${options.noise}: ${noiseOf(noisePiece, title)}` : String(options.noise);
   const datasets = blocks.datasets ?? [];
-  const psf = instrument.psf == null ? null : psfEllipse(psfView.data?.axes as [number, number, number | null] | undefined);
+  const psf = instrument.psf == null ? null : psfEllipse(psfView.data?.axes);
   const lsfFwhm = instrument.lsf == null ? null : (lsfView.data?.fwhm ?? null);
   // (the observation in the picture: without the parts hidden; without a
   // PSF, without its unit too, of light per beam, which needs one)

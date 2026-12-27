@@ -12,13 +12,14 @@
 // only, as moment maps measured alike from the data and each model
 // (Moments); moment maps and images as their maps, the spectra of a slit
 // along it, and those of regions as plots (see BoardViews). The
-// residuals are in σ on one scale for the whole board, −5 to +5σ, shown
-// once in its bar; the data and the models share the colours of the data,
-// their bar under the grid. One cursor goes on every map of a view, and
-// the readout says what is there: the data (± σ), each model and what it
-// leaves. Display shows the residuals so, or the data minus the model, and
-// each map in its own colours; Export saves the view as a picture (see
-// boardExport), or the models as the observation records them (FITS).
+// residuals are in σ on one scale for the whole board, −5 to +5σ, shown in
+// its bar; the data and the models share the colours of the data; their
+// bar and that of the residuals are under the grid. One cursor goes on
+// every map of a view, and the readout says what is there: the data (± σ),
+// each model and what it leaves. Display shows the residuals so, or the
+// data minus the model, and each map in its own colours; Export saves the
+// view as a figure on white (see boardExport), or the models as the
+// observation records them (FITS).
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { api, data } from '../../api/client';
 import { useSchema, useSetupObserved, type SetupObserved } from '../../api/queries';

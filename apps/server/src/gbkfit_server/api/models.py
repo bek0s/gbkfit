@@ -735,16 +735,20 @@ class ObservedInfo(BaseModel):
     item, and the data and errors of the data, if it has them), the
     warnings of the library as it set them up, the lines of the galaxy
     in its cube, by name, if they are known, which the moments can be
-    about (see /views/moments), where the galaxy is for it (of a setup,
-    its first galaxy the observation sees; null without one), and
-    of a setup, the rotation of that galaxy along its major axis (null
-    if it has none) and its merits (null without data); and the
+    about (see /views/moments), the rotation of its pixels on the sky
+    (the position angle of their y axis; degrees), the axes of its PSF
+    (see PSFViewInfo; null without one), where the galaxy is for it (of
+    a setup, its first galaxy the observation sees; null without one),
+    and of a setup, the rotation of that galaxy along its major axis
+    (null if it has none) and its merits (null without data); and the
     velocities of its channels (km/s; null without a spectral axis).
     """
     type: str
     arrays: list[ObservedArrayInfo]
     notes: list[str]
     lines: list[str]
+    rota: float
+    psf: tuple[float, float, float | None] | None = None
     placement: PlacementInfo | None = None
     rotation: RotationInfo | None = None
     merits: MeritsInfo | None = None

@@ -2,8 +2,8 @@
 // light, velocity or dispersion, of all its components or of one, as
 // seen, face-on (its motions in its plane as arrows) or edge-on. The map
 // is in a map panel (see MapPanel: as every map of the Studio), rendered at
-// about its size on the screen, about the galaxy. Light can be shown on a linear, square-root or logarithmic
-// scale.
+// about its size on the screen, about the galaxy. Light can be shown on a
+// linear, square-root or logarithmic scale.
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo, useRef, useState } from 'react';
 import { useGalaxyRender, type GalaxyRender } from '../../api/queries';

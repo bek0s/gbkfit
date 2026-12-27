@@ -906,9 +906,9 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
             observed.rotation, from_attributes=True)
     return ObservedInfo(
         type=observed.type, arrays=arrays, notes=observed.notes,
-        lines=[line.name for line in observed.lines],
-        placement=placement, rotation=rotation, merits=merits,
-        velocities=velocities)
+        lines=[line.name for line in observed.lines], rota=observed.rota,
+        psf=observed.psf, placement=placement, rotation=rotation,
+        merits=merits, velocities=velocities)
 
 
 def _finite(value: float) -> float | None:

@@ -51,6 +51,7 @@ from gbkfit.params import ParamSpace
 from .errors import Invalid
 from .galaxies import param_values
 from .observations import channels_of, field_of
+from .responses import psf_axes
 from .views import Cube, CubeLine
 from .workspace import Workspace
 
@@ -326,11 +327,12 @@ class Observed:
     warnings of the library as it set them up (e.g. a PSF narrower
     than the pixels), and its pixels on the sky: their size (x, y;
     arcsec) and the pixel (x, y; 0-based) that the model measures
-    positions from; and where the galaxy is for it (see Placement; of a
-    setup, its first galaxy that the observation sees; None without
-    one), and of a setup, the rotation of that galaxy along its major
-    axis (see Rotation; None if it has none) and its merits (see Merits;
-    None without data).
+    positions from, and their rotation (degrees; see Coords); the axes
+    of its PSF (see psf_axes; None without one); and where the galaxy is
+    for it (see Placement; of a setup, its first galaxy that the
+    observation sees; None without one), and of a setup, the rotation of
+    that galaxy along its major axis (see Rotation; None if it has none)
+    and its merits (see Merits; None without data).
     """
     type: str
     arrays: list[ObservedArray]
@@ -338,6 +340,8 @@ class Observed:
     notes: list[str]
     step: tuple[float, float]
     rpix: tuple[float, float]
+    rota: float
+    psf: tuple[float, float, float | None] | None
     lines: tuple[CubeLine, ...] = ()
     placement: Placement | None = None
     rotation: Rotation | None = None
@@ -1204,8 +1208,8 @@ def _observed(
     Return what an observation sees of an evaluation
     (see Renders.observed): the model, data and errors of its items
     among the outputs (of the observation of the label, if given; else
-    all of them), the velocities of its channels, the notes, and its
-    pixels.
+    all of them), the velocities of its channels, the notes, its
+    pixels, its rotation, and its PSF.
     """
     light = observation.data_unit()
     arrays = []
@@ -1230,9 +1234,11 @@ def _observed(
         else spectral.rval() + spectral.step() * (
             np.arange(spectral.size()) - spectral.rpix())
     step, rpix = observation.step(), observation.rpix()
+    psf = observation.instrument().psf()
     return Observed(
         observation.type(), arrays, velocities, notes,
-        (float(step[0]), float(step[1])), (float(rpix[0]), float(rpix[1])))
+        (float(step[0]), float(step[1])), (float(rpix[0]), float(rpix[1])),
+        float(observation.rota()), None if psf is None else psf_axes(psf))
 
 
 def _galaxy_values(

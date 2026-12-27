@@ -30,7 +30,8 @@ from .workspace import Workspace
 __all__ = [
     'LSFView',
     'PSFView',
-    'Responses'
+    'Responses',
+    'psf_axes'
 ]
 
 
@@ -66,7 +67,7 @@ class PSFView:
     beam (arcsec; none for a point), and its full widths at half maximum
     along its major and minor axes (arcsec) and the position angle of
     the major axis (degrees, from north through east; none if it is
-    round), as measured (see _axes; none for a point).
+    round), as measured (see psf_axes; none for a point).
     """
     values: np.ndarray
     step: tuple[float, float]
@@ -150,7 +151,7 @@ class Responses:
             fwhm = float(np.sqrt(beam.bmaj * beam.bmin))
         return PSFView(
             np.asarray(values, dtype=np.float32), tuple(step), beam_area,
-            fwhm, None if beam_area is None else _axes(psf, own))
+            fwhm, psf_axes(psf))
 
     def lsf(
             self,
@@ -280,7 +281,7 @@ class Responses:
 
 
 # How many times finer than its own scale a PSF is drawn to measure its
-# widths (see _axes)
+# widths (see psf_axes)
 _FINER = 3
 
 
@@ -326,17 +327,22 @@ def _own_step(psf: Any) -> float:
     return step
 
 
-def _axes(psf: Any, own: float) -> tuple[float, float, float | None]:
+def psf_axes(psf: PSF) -> tuple[float, float, float | None] | None:
     """
     Return the full widths at half maximum of a PSF along its major and
     minor axes (arcsec), and the position angle of its major axis
     (degrees, from north through east, in [0, 180); none if it is round
     to 1%): those of the ellipse of the second moments of the region
     above half its peak, drawn on pixels _FINER times finer than those
-    of its own scale (own; see _own_step) (for a filled ellipse, the
-    variance along an axis is a quarter of the square of its semi-axis).
+    of its own scale (see _own_step) (for a filled ellipse, the variance
+    along an axis is a quarter of the square of its semi-axis). A point,
+    or a PSF that varies along the spectral axis, has none.
     """
-    step = own / _FINER
+    try:
+        psf.beam_area()
+    except ValueError:
+        return None
+    step = _own_step(psf) / _FINER
     values = psf.asarray((step, step), _size_at_most(psf, (step, step)))
     y, x = np.mgrid[:values.shape[0], :values.shape[1]]
     half = values >= values.max() / 2

@@ -209,8 +209,8 @@ export interface Ellipse {
 }
 
 // The ellipse of a PSF as the server measures it (see PSFViewInfo.axes)
-export function psfEllipse(axes: [number, number, number | null] | null | undefined): Ellipse | null {
-  return axes ? { major: axes[0], minor: axes[1], angle: axes[2] ?? 0 } : null;
+export function psfEllipse(axes: (number | null)[] | null | undefined): Ellipse | null {
+  return axes ? { major: axes[0]!, minor: axes[1]!, angle: axes[2] ?? 0 } : null;
 }
 
 // A number in a few digits (e.g. of a FWHM)

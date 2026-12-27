@@ -2522,6 +2522,23 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
         np.testing.assert_allclose(away, origin, rtol=2e-3, atol=2e-2)
 
 
+def test_an_observation_gives_its_psf_and_its_rotation(client):
+    # The full widths at half maximum of its PSF, and the angle of the
+    # major one
+    stars = dict(components=RENDERED['components'][1:])
+    beam = dict(type='gauss', bmaj=6, bmin=3, bpa=30)
+    for instrument, axes in (
+            (dict(psf=beam), pytest.approx([6, 3, 30], rel=0.01)),
+            ({}, None)):
+        response = client.post('/api/v1/views/observed', json=dict(
+            project='study', galaxy=stars, observation=dict(
+                type='pixel_brightness', size=[16, 16], step=2, rota=20,
+                instrument=instrument)))
+        assert response.status_code == 200, response.text
+        assert response.json()['psf'] == axes
+        assert response.json()['rota'] == 20
+
+
 def test_a_render_gives_the_systemic_velocity(client):
     # Of the gas: stars alone, of no velocities, have none
     header, _ = render(client, RENDERED, properties=dict(gas_vsys=30))

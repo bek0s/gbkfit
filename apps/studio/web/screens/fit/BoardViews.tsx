@@ -8,7 +8,7 @@
 // its model and its residuals (over the noise, or the data minus the
 // model), in its colour; columns where they are compared.
 import { useElementSize } from '@mantine/hooks';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useChannelsOf, useMaps, useMomentsOf, useProfilesOf, usePVs, useSpectra, type PVDiagram } from '../../api/queries';
 import { ColourBar } from '../../components/ColourBar';
 import { contourPath } from '../../components/contour';
@@ -22,14 +22,18 @@ import { Segments } from '../../components/ui/inputs';
 import { StepSlider } from '../../components/ui/sliders';
 import {
   AXES,
+  BARE_AXES,
   CELL,
   Cell,
   CutEnds,
   FootAxis,
   mapSize,
   modelColour,
+  onSky,
+  OverLine,
   ReadValue,
   Readout,
+  RESIDUAL_SIGMAS,
   residualOf,
   residualRange,
   RowLabel,
@@ -42,6 +46,7 @@ import {
   type ItemArrays,
   type Line,
   type ObservedArray,
+  type OnSky,
   type Pixel,
   type ResidualMode,
   type ViewProps,
@@ -61,7 +66,7 @@ const MOST_REGIONS = 12;
 
 // The width of the labels of the rows (px), and the size of the maps
 // beside the plots (where the cuts go, where the spectra are pinned)
-const LABELS = 136;
+const LABELS = 126;
 const LOCATOR = 200;
 
 // The most spectra pinned (the next takes the place of the first), and how
@@ -221,10 +226,24 @@ function ownColours(own: boolean, row: Row['kind'], colours: Colours = 'sequenti
   return row === 'residual' ? 'zero' : colours;
 }
 
+// The ends of an axis of evenly spaced values, of a step: the edges of
+// its first and last
+function edgesOf(values: number[], step = 1): [number, number] {
+  const half = values.length > 1 ? (values[1] - values[0]) / 2 : 0.5;
+  return [(values[0] - half) * step, (values[values.length - 1] + half) * step];
+}
+
+// The ends of an axis (0: x, 1: y) of n pixels of a frame: how far they
+// are from where the model measures positions (arcsec; without a frame,
+// the pixels)
+function skyEdges(n: number, frame: SkyFrame | null, axis: 0 | 1): [number, number] {
+  const pixels = Array.from({ length: n }, (_, i) => i - (frame?.rpix[axis] ?? 0));
+  return edgesOf(pixels, frame?.step[axis]);
+}
+
 // The colour bars under a grid, from the left of its maps (px): after the
-// labels of its rows, or their axes too
+// labels of its rows
 const AFTER_LABELS = LABELS + 8;
-const AFTER_AXES = AFTER_LABELS + AXES.side + 8;
 
 function Bars({ children, indent = AFTER_LABELS }: { children: ReactNode; indent?: number }) {
   return (
@@ -241,6 +260,16 @@ function Bar({ title, range, diverging = false, grey = false, unit }: { title: s
       <ColourBar range={range} diverging={diverging} unit={unit} horizontal />
     </div>
   );
+}
+
+// The colour bar of residuals over the noise, and of those shown so,
+// beside that of the data (of a range and a unit)
+function SigmaBar() {
+  return <Bar title="Residuals" range={[-RESIDUAL_SIGMAS, RESIDUAL_SIGMAS]} diverging unit="σ" />;
+}
+
+function ResidualBar({ mode, data, unit }: { mode: ResidualMode; data: [number, number]; unit: string }) {
+  return mode === 'sigma' ? <SigmaBar /> : <Bar title="Data − model" range={residualRange(mode, data)} diverging unit={unit} />;
 }
 
 // The label of a row of a grid (the residuals named as shown; of a model,
@@ -316,7 +345,12 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   const velocityOf = (c: number) => (velocities ? `${short(velocities[c])} km/s` : `channel ${c}`);
   const [width, height] = mapSize(CELL[size] * (layout === 'side' ? 1 : 1.3), [nx, ny], frame);
   const rows = rowsOf(models, residuals, (m) => residualOf(cubes[m], mode) !== undefined);
+  const residualRows = rows.some((row) => row.kind === 'residual');
   const shape: [number, number] = [ny, nx];
+  const sky = onSky(observed, first.model);
+  const axisUnit = frame ? '″' : ' px';
+  const side = <SideAxis range={skyEdges(ny, frame, 1)} height={height} label="y on the sky" unit={axisUnit} />;
+  const foot = <FootAxis range={skyEdges(nx, frame, 0)} width={width} label="x on the sky" unit={axisUnit} />;
   const planeOf = (row: Row, k: number) => (row.kind === 'data' ? data[k] : row.kind === 'model' ? model[row.model][k] : residual[row.model][k])?.plane.values;
   // (what is under the cursor: its channel, by its cell)
   const k = cursor ? Number(cursor.cell.split(':')[1]) : null;
@@ -371,34 +405,43 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
         <div className="fx-bd-body">
           <ContourKey models={models} errors={first.error !== undefined} />
           <div className="fx-bd-scroll">
-            <div className="fx-bd-flow" style={{ gridTemplateColumns: columnsOf(SIDE_CHANNELS, width) }}>
+            <div className="fx-bd-flow" style={{ gridTemplateColumns: `${BARE_AXES.side}px ${columnsOf(SIDE_CHANNELS, width)}` }}>
               {channels.map((c, i) => (
-                <div key={i}>
-                  <span className="fx-bd-head-cell">{velocityOf(c)}</span>
-                  <Cell
-                    id={`data:${i}`}
-                    group="sky"
-                    values={data[i]?.plane.values}
-                    shape={shape}
-                    range={range}
-                    own={ownColours(own, 'data')}
-                    grey
-                    width={width}
-                    height={height}
-                    lines={models.map((m, n) =>
-                      modelContours(model[n][i]?.plane.values, error[i]?.plane.values, shape, peaks[n]).map((d, l) => <path key={`${n}-${l}`} className="fx-bd-contour" style={modelColour(m.colour)} d={d} />),
-                    )}
-                    cursor={cursor}
-                    linked={linked}
-                    onCursor={setCursor}
-                    label={`The data, ${velocityOf(c)}, with the contours of the models`}
-                  />
-                </div>
+                <Fragment key={i}>
+                  {i % SIDE_CHANNELS === 0 && side}
+                  <div>
+                    <span className="fx-bd-head-cell">{velocityOf(c)}</span>
+                    <Cell
+                      id={`data:${i}`}
+                      group="sky"
+                      values={data[i]?.plane.values}
+                      shape={shape}
+                      range={range}
+                      own={ownColours(own, 'data')}
+                      grey
+                      width={width}
+                      height={height}
+                      lines={models.map((m, n) =>
+                        modelContours(model[n][i]?.plane.values, error[i]?.plane.values, shape, peaks[n]).map((d, l) => <path key={`${n}-${l}`} className="fx-bd-contour" style={modelColour(m.colour)} d={d} />),
+                      )}
+                      sky={i === 0 ? sky : null}
+                      cursor={cursor}
+                      linked={linked}
+                      onCursor={setCursor}
+                      label={`The data, ${velocityOf(c)}, with the contours of the models`}
+                    />
+                  </div>
+                </Fragment>
+              ))}
+              {/* (under the last row, whose maps can be fewer) */}
+              <span style={{ gridColumn: 1 }} />
+              {channels.slice(0, SIDE_CHANNELS).map((c) => (
+                <Fragment key={c}>{foot}</Fragment>
               ))}
             </div>
           </div>
           {!own && (
-            <Bars indent={0}>
+            <Bars indent={BARE_AXES.side + 8}>
               <Bar title="Data" range={range} grey unit={unit} />
             </Bars>
           )}
@@ -408,13 +451,14 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   }
   return (
     <>
-      <ViewBar switcher={switcher} legend={residuals && rows.some((row) => row.kind === 'residual') && !own ? mode : null}>
+      <ViewBar switcher={switcher} legend={residualRows && !own ? mode : null}>
         {options}
       </ViewBar>
       <Readout hint={mapHint(models)}>{readout}</Readout>
       <div className="fx-bd-body">
         <div className="fx-bd-scroll">
-          <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px ${columnsOf(channels.length, width)}` }}>
+          <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px ${BARE_AXES.side}px ${columnsOf(channels.length, width)}` }}>
+            <span />
             <span />
             {channels.map((c, i) => (
               <span key={i} className="fx-bd-head-cell">
@@ -424,6 +468,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
             ))}
             {rows.map((row) => (
               <GridRow key={cellKey(row, 'row')} row={row} models={models} data={dataName} mode={mode} note={rowNote(row, models, row.kind === 'residual' ? residual[row.model].map((p) => p?.plane.values) : [], mode, unit)}>
+                {side}
                 {channels.map((c, i) => (
                   <Cell
                     key={i}
@@ -436,6 +481,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
                     diverging={row.kind === 'residual'}
                     width={width}
                     height={height}
+                    sky={row.kind === 'data' && i === 0 ? sky : null}
                     cursor={cursor}
                     linked={linked}
                     onCursor={setCursor}
@@ -444,12 +490,17 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
                 ))}
               </GridRow>
             ))}
+            <span />
+            <span />
+            {channels.map((c) => (
+              <Fragment key={c}>{foot}</Fragment>
+            ))}
           </div>
         </div>
         {!own && (
-          <Bars>
+          <Bars indent={AFTER_LABELS + BARE_AXES.side + 8}>
             <Bar title={models.length > 1 ? 'Data and models' : 'Data and model'} range={range} unit={unit} />
-            {mode === 'difference' && rows.some((row) => row.kind === 'residual') && <Bar title="Data − model" range={residualRange(mode, range)} diverging unit={unit} />}
+            {residualRows && <ResidualBar mode={mode} data={range} unit={unit} />}
           </Bars>
         )}
       </div>
@@ -639,6 +690,7 @@ export function PVView(props: ViewProps) {
       locator={
         <Locator
           cube={first}
+          sky={onSky(models[0].observed, first.model)}
           lines={
             how === 'axes' ? (
               <>
@@ -685,13 +737,6 @@ export function SlitView(props: ViewProps) {
   );
 }
 
-// The ends of an axis of evenly spaced values, of a step: the edges of
-// its first and last
-function edgesOf(values: number[], step = 1): [number, number] {
-  const half = values.length > 1 ? (values[1] - values[0]) / 2 : 0.5;
-  return [(values[0] - half) * step, (values[values.length - 1] + half) * step];
-}
-
 // Cuts, of the data and of the models: their diagrams (offset across,
 // velocity up) side by side, or the models as contours on the data; with
 // where they go, if given (see Locator), beside them
@@ -733,6 +778,7 @@ function CutsGrid({
   const width = Math.round(CELL[size] * 1.8);
   const height = Math.round(width * 0.78);
   const rows = rowsOf(models, residuals, (m) => residualOf(items[m], mode) !== undefined);
+  const residualRows = rows.some((row) => row.kind === 'residual');
   const placeOf = ({ step }: ShownCut, pv: PVDiagram, x: number, y: number) =>
     `${step ? `${short(pv.positions[x] * step)}″` : `${short(pv.positions[x])} px`} along · ${pv.unit ? `${short(pv.spectral[y])} ${pv.unit}` : `channel ${y}`}`;
   const diagramOf = (row: Row, cut: CutArrays) => (row.kind === 'data' ? cut.data : row.kind === 'model' ? cut.models[row.model]?.model : cut.models[row.model]?.residual);
@@ -830,7 +876,7 @@ function CutsGrid({
   }
   return (
     <>
-      <ViewBar switcher={switcher} legend={residuals && rows.some((row) => row.kind === 'residual') && !own ? mode : null}>
+      <ViewBar switcher={switcher} legend={residualRows && !own ? mode : null}>
         {options}
       </ViewBar>
       <Readout hint={mapHint(models)}>{readout}</Readout>
@@ -884,9 +930,9 @@ function CutsGrid({
             </div>
           </div>
           {!own && (
-            <Bars indent={AFTER_AXES}>
+            <Bars indent={AFTER_LABELS + AXES.side + 8}>
               <Bar title={models.length > 1 ? 'Data and models' : 'Data and model'} range={range} unit={unit} />
-              {mode === 'difference' && rows.some((row) => row.kind === 'residual') && <Bar title="Data − model" range={residualRange(mode, range)} diverging unit={unit} />}
+              {residualRows && <ResidualBar mode={mode} data={range} unit={unit} />}
             </Bars>
           )}
         </div>
@@ -938,16 +984,17 @@ function AxisLine({ shape: [nx, ny], frame, centre, pa, dashed }: { shape: numbe
   const reach = Math.hypot(nx, ny);
   const [dx, dy] = directionOf(pa, frame);
   const [x0, y0, x1, y1] = [centre[0] - reach * dx, centre[1] - reach * dy, centre[0] + reach * dx, centre[1] + reach * dy];
-  return <line className="fx-bd-axis" data-dashed={dashed || undefined} x1={x0 + 0.5} y1={ny - y0 - 0.5} x2={x1 + 0.5} y2={ny - y1 - 0.5} />;
+  return <OverLine dashed={dashed} x1={x0 + 0.5} y1={ny - y0 - 0.5} x2={x1 + 0.5} y2={ny - y1 - 0.5} />;
 }
 
 // A map beside the plots of a view (where its cuts go, where its spectra
 // are pinned): the light of the data (of the model, without data), with
-// lines over it, a cut whose ends a drag moves, or pins a click puts and
-// takes off, and what it says under it (what it shows, or what to do with
-// it, which its pictures leave out)
+// its marks of the sky, lines over it, a cut whose ends a drag moves, or
+// pins a click puts and takes off, and what it says under it (what it
+// shows, or what to do with it, which its pictures leave out)
 function Locator({
   cube,
+  sky,
   lines,
   ends,
   pins,
@@ -955,6 +1002,7 @@ function Locator({
   instruction = false,
 }: {
   cube: ItemArrays;
+  sky: OnSky | null;
   lines?: ReactNode;
   ends?: { line: Line; onChange: (line: Line) => void };
   pins?: { pixels: Pixel[]; onChange: (pixels: Pixel[]) => void };
@@ -991,6 +1039,7 @@ function Locator({
             {pins && <path className="fx-bd-pins" d={pins.pixels.map(([x, y]) => `M${x + 0.5} ${ny - y - 0.5}h0`).join('')} />}
           </>
         }
+        sky={sky}
         cursor={null}
         linked={false}
         onCursor={() => {}}
@@ -1095,6 +1144,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
       <div className="fx-bd-body fx-bd-split">
         <Locator
           cube={first}
+          sky={onSky(models[0].observed, first.model)}
           pins={{ pixels: pins, onChange: (pixels) => onMarks((m) => ({ ...m, pins: pixels })) }}
           text={`Click the map to pin a spectrum (up to ${MOST_PINS}); click a pin to take it off.`}
           instruction
@@ -1652,6 +1702,7 @@ function MapGrid({
     const base = column.data ?? column.models[0]?.model;
     return base ? robustRange(base, colours[i]) : ([0, 1] as [number, number]);
   });
+  const sky = onSky(models[0].observed, cube.model);
   const mapOf = (row: Row, column: MapColumn) => (row.kind === 'data' ? column.data : row.kind === 'model' ? column.models[row.model]?.model : residualMap(column.models[row.model]));
   const hovered = cursor ? columns.findIndex((column) => cursor.cell.endsWith(`:${column.key}`)) : -1;
   const readout =
@@ -1721,6 +1772,7 @@ function MapGrid({
                         diverging={row.kind === 'residual' || column.velocity}
                         width={width}
                         height={height}
+                        sky={row.kind === 'data' && i === 0 ? sky : null}
                         cursor={cursor}
                         linked={linked}
                         onCursor={setCursor}
@@ -1738,6 +1790,7 @@ function MapGrid({
                 {columns.map((column, i) => (
                   <Bar key={column.key} title={column.title} range={ranges[i]} diverging={column.velocity} unit={column.unit} />
                 ))}
+                {shown === 'sigma' && residualRows && <SigmaBar />}
                 {shown === 'difference' && residualRows && (
                   <>
                     {/* (the bars of the differences on a line of their own) */}

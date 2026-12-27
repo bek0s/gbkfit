@@ -5,11 +5,13 @@
 // the fonts of the page, so that the figure is the same wherever it is
 // opened); a PNG of it (twice as fine as the page), and a PDF (vector: its
 // lines and text stay sharp at any size, its maps are pictures); and a
-// file the browser saves. What a view does not show of itself (the
-// cursor, the ends of cuts to drag, its controls) is left out, and so is
-// whatever is marked data-export="skip".
+// file the browser saves. A figure is for paper: on white, in the colours
+// of the light scheme, whatever the page is in. What a view does not show
+// of itself (the cursor, the ends of cuts to drag, its controls) is left
+// out, and so is whatever is marked data-export="skip".
 import { jsPDF } from 'jspdf';
 import { parse, type Font, type Path } from 'opentype.js';
+import { flushSync } from 'react-dom';
 import { svg2pdf } from 'svg2pdf.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -24,6 +26,9 @@ const MOST_PIXELS = 2048;
 
 // What a figure leaves out
 const LEFT_OUT = '[data-export="skip"], .fx-bd-cross, .fx-bd-end-handle';
+
+// What marks the page with its scheme (see useScheme)
+const SCHEME = 'data-mantine-color-scheme';
 
 // The presentation of the lines and shapes of the SVG of a view, as its
 // styles give them, that a figure keeps on each (it has no style sheet)
@@ -85,11 +90,46 @@ export function save(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-// The figure of a view: each of its parts where it is on the page (from
-// the top left of the view), in a box that holds them all with a margin,
-// on the background of the view
+// The figure of a view (its fonts read first)
 async function figureOf(view: HTMLElement): Promise<Figure> {
   const fonts = await pageFonts(view);
+  return onPaper(view, () => drawn(view, fonts));
+}
+
+// What is made of a view while the page is in its light scheme, the ground
+// of the view white. The page is as it was again before the next frame, so
+// that none of it is seen: nothing here waits for more than the end of what
+// runs (a mutation is told then, first to what follows the scheme, whose
+// changes are drawn at once)
+async function onPaper<T>(view: HTMLElement, make: () => T): Promise<T> {
+  const root = document.documentElement;
+  const scheme = root.getAttribute(SCHEME) ?? 'dark';
+  const paper = document.createElement('style');
+  paper.textContent = '* { transition: none !important; }';
+  document.head.append(paper);
+  view.style.setProperty('--bg', '#fff');
+  try {
+    await new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        flushSync(() => {});
+        resolve();
+      });
+      observer.observe(root, { attributes: true, attributeFilter: [SCHEME] });
+      root.setAttribute(SCHEME, 'light');
+    });
+    return make();
+  } finally {
+    root.setAttribute(SCHEME, scheme);
+    view.style.removeProperty('--bg');
+    paper.remove();
+  }
+}
+
+// The figure of a view as it is on the page: each of its parts where it is
+// (from the top left of the view), in a box that holds them all with a
+// margin, on white
+function drawn(view: HTMLElement, fonts: PageFonts): Figure {
   const origin = view.getBoundingClientRect();
   const parts: SVGElement[] = [];
   const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
@@ -124,8 +164,11 @@ async function figureOf(view: HTMLElement): Promise<Figure> {
     }
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+        // (its shadow, if it has one, as a halo)
+        const shadow = style.textShadow.match(/rgba?\([^)]*\)/)?.[0];
         for (const line of textLines(node as Text)) {
-          parts.push(glyphs(line.text, line.box.left - origin.left, baseline(line.box, style, fonts) - origin.top, style, fonts));
+          const outline = glyphs(line.text, line.box.left - origin.left, baseline(line.box, style, fonts) - origin.top, style, fonts);
+          parts.push(...(shadow ? [haloOf(outline, shadow, 3)] : []), outline);
           place(line.box);
         }
       } else if (node instanceof Element) {
@@ -141,7 +184,7 @@ async function figureOf(view: HTMLElement): Promise<Figure> {
   svg.setAttribute('width', String(width));
   svg.setAttribute('height', String(height));
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.appendChild(shape('rect', { x: 0, y: 0, width, height, fill: backgroundOf(view) }));
+  svg.appendChild(shape('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
   const content = shape('g', { transform: `translate(${MARGIN - bounds.left} ${MARGIN - bounds.top})` });
   content.append(...parts);
   svg.appendChild(content);
@@ -153,16 +196,6 @@ function shape(name: string, attributes: Record<string, string | number>): SVGEl
   const element = document.createElementNS(SVG, name);
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
   return element;
-}
-
-// The colour behind a view: of it, or else of the first of its parents
-// that has one
-function backgroundOf(element: Element | null): string {
-  for (let at = element; at; at = at.parentElement) {
-    const colour = getComputedStyle(at).backgroundColor;
-    if (!transparent(colour)) return colour;
-  }
-  return '#ffffff';
 }
 
 function transparent(colour: string): boolean {
@@ -261,6 +294,7 @@ function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: numbe
         const anchor = style.textAnchor === 'middle' ? width / 2 : style.textAnchor === 'end' ? width : 0;
         const outline = glyphs(text.textContent ?? '', Number(text.getAttribute('x') ?? 0) - anchor, Number(text.getAttribute('y') ?? 0), style, fonts, { size, fill: style.fill });
         if (text.getAttribute('transform')) outline.setAttribute('transform', text.getAttribute('transform')!);
+        if (style.stroke !== 'none') into.appendChild(haloOf(outline, style.stroke, parseFloat(style.strokeWidth)));
         into.appendChild(outline);
         continue;
       }
@@ -505,6 +539,16 @@ function glyphs(
     start = end;
   }
   return shape('path', { d: paths.join(' '), fill });
+}
+
+// The halo of a text (its outlines), which goes under it: of a colour, and
+// of a width (px) about its glyphs
+function haloOf(outline: SVGElement, colour: string, width: number): SVGElement {
+  const halo = outline.cloneNode() as SVGElement;
+  halo.setAttribute('stroke', colour);
+  halo.setAttribute('stroke-width', String(width));
+  halo.setAttribute('stroke-linejoin', 'round');
+  return halo;
 }
 
 // The data of an SVG path of the outlines of glyphs (to a hundredth of a

@@ -5914,6 +5914,41 @@
             "type": "array",
             "title": "Lines"
           },
+          "rota": {
+            "type": "number",
+            "title": "Rota"
+          },
+          "psf": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                ],
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Psf"
+          },
           "placement": {
             "anyOf": [
               {
@@ -5964,10 +5999,11 @@
           "type",
           "arrays",
           "notes",
-          "lines"
+          "lines",
+          "rota"
         ],
         "title": "ObservedInfo",
-        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, the lines of the galaxy\nin its cube, by name, if they are known, which the moments can be\nabout (see /views/moments), where the galaxy is for it (of a setup,\nits first galaxy the observation sees; null without one), and\nof a setup, the rotation of that galaxy along its major axis (null\nif it has none) and its merits (null without data); and the\nvelocities of its channels (km/s; null without a spectral axis)."
+        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, the lines of the galaxy\nin its cube, by name, if they are known, which the moments can be\nabout (see /views/moments), the rotation of its pixels on the sky\n(the position angle of their y axis; degrees), the axes of its PSF\n(see PSFViewInfo; null without one), where the galaxy is for it (of\na setup, its first galaxy the observation sees; null without one),\nand of a setup, the rotation of that galaxy along its major axis\n(null if it has none) and its merits (null without data); and the\nvelocities of its channels (km/s; null without a spectral axis)."
       },
       "ObservedRequest": {
         "properties": {

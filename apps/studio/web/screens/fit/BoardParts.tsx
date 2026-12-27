@@ -1,15 +1,17 @@
 // The parts of the board of a fit (see Board) that its views share: the
 // scale of its residuals, the sizes of its maps, what a view is given and
 // what it marks (pins, cuts), a map of the board (with the cursor of its
-// view, and a cut with ends to drag), the labels of its rows, its bar, its
-// readout, and how it writes numbers.
+// view, its marks of the sky, and a cut with ends to drag), its axes, the
+// labels of its rows, its bar, its readout, and how it writes numbers.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SetupObserved } from '../../api/queries';
 import { rampGradient, useScheme } from '../../components/colours';
 import { significant, ticks } from '../../components/format';
 import { robustRange, type Colours } from '../../components/MapPanel';
 import { MapView } from '../../components/MapView';
-import { pixelRatio, type SkyFrame } from '../../components/sky';
+import { frameOf, pixelRatio, type SkyFrame } from '../../components/sky';
+import { barLength } from '../../components/SkyMarks';
+import { psfEllipse, type Ellipse } from '../observation/model';
 
 // The residuals over the noise: the colours span this many σ about 0
 export const RESIDUAL_SIGMAS = 5;
@@ -146,13 +148,77 @@ export interface Cursor {
   y: number;
 }
 
+// Where the maps of an observation are on the sky, for their marks: the
+// frame of their pixels, the position angle of their y axis (degrees), and
+// the PSF (none without one)
+export interface OnSky {
+  frame: SkyFrame;
+  rota: number;
+  psf: Ellipse | null;
+}
+
+// Where the maps of an array of an observation are (none: not known)
+export function onSky(observed: SetupObserved, array: ObservedArray): OnSky | null {
+  const frame = frameOf(array.step, array.rpix);
+  return frame && { frame, rota: observed.rota, psf: psfEllipse(observed.psf) };
+}
+
+// The marks of a map of the sky of a size (px), nx pixels across: north
+// and east in its upper right corner, the PSF at its half maximum in its
+// lower left one, and a scale bar in its lower right one, off its foot by
+// so many px
+function MapMarks({ sky: { frame, rota, psf }, nx, width, height, lift }: { sky: OnSky; nx: number; width: number; height: number; lift: number }) {
+  // (px to the arcsec)
+  const scale = width / (nx * Math.abs(frame.step[0]));
+  const bar = barLength(width / scale / 2);
+  const foot = height - 7 - lift;
+  // (a length along a position angle, down the page from the corner)
+  const along = (pa: number, length: number) => {
+    const angle = ((pa - rota) * Math.PI) / 180;
+    return [-Math.sin(angle) * length, -Math.cos(angle) * length];
+  };
+  const letters = [
+    { text: 'N', at: along(0, 21) },
+    { text: 'E', at: along(90, 21) },
+  ];
+  const corner = [width - 9 - Math.max(0, ...letters.map(({ at }) => at[0])), 9 - Math.min(0, ...letters.map(({ at }) => at[1]))];
+  const [north, east] = [along(0, 13), along(90, 13)].map(([x, y]) => `${corner[0] + x} ${corner[1] + y}`);
+  const [major, minor] = psf ? [psf.major * scale, psf.minor * scale] : [0, 0];
+  const beam = [6 + major / 2, foot - major / 2];
+  const lines = (
+    <>
+      <path d={`M${north}L${corner.join(' ')}L${east}`} />
+      <path d={`M${width - 7 - bar * scale} ${foot}H${width - 7}`} />
+      {psf && <ellipse cx={beam[0]} cy={beam[1]} rx={minor / 2} ry={major / 2} transform={`rotate(${rota - psf.angle} ${beam.join(' ')})`} />}
+    </>
+  );
+  return (
+    <svg className="fx-bd-over fx-bd-marks" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`North, east, ${psf ? 'the PSF, ' : ''}and a bar of ${significant(bar, 3)}″`}>
+      <g className="fx-bd-marks-halo">{lines}</g>
+      {lines}
+      {letters.map(({ text, at }) => (
+        <text key={text} x={corner[0] + at[0]} y={corner[1] + at[1] + 3.5} textAnchor="middle">
+          {text}
+        </text>
+      ))}
+      <text x={width - 7} y={foot - 5} textAnchor="end">
+        {significant(bar, 3)}″
+      </text>
+    </svg>
+  );
+}
+
+// The room the caption of a map takes at its foot (px)
+const CAPTION = 18;
+
 // A map of the board: its values (ny by nx; none yet: a wait) in a box of
 // a size, coloured over a range (or, if given how, its own, which its
 // caption says; diverging about its middle; grey under contours), with
 // lines over it (in its pixels, x to the right and y down from its top
-// row, as of contourPath), what goes over it (e.g. the ends of a cut),
-// and the cursor of its view, which it moves (the cursor of another map of
-// its group, if linked); a click picks a pixel, if asked
+// row, as of contourPath), what goes over it (e.g. the ends of a cut), its
+// marks, if given where it is on the sky (the first map of a view), and
+// the cursor of its view, which it moves (the cursor of another map of its
+// group, if linked); a click picks a pixel, if asked
 export function Cell({
   id,
   group,
@@ -165,6 +231,7 @@ export function Cell({
   width,
   height,
   lines,
+  sky,
   cursor,
   linked,
   onCursor,
@@ -183,6 +250,7 @@ export function Cell({
   width: number;
   height: number;
   lines?: ReactNode;
+  sky?: OnSky | null;
   cursor: Cursor | null;
   linked: boolean;
   onCursor: (cursor: Cursor | null) => void;
@@ -218,6 +286,7 @@ export function Cell({
           </g>
         )}
       </svg>
+      {sky && <MapMarks sky={sky} nx={nx} width={width} height={height} lift={ownRange ? CAPTION : 0} />}
       {children}
       {ownRange && (
         <span className="fx-bd-caption">
@@ -225,6 +294,17 @@ export function Cell({
         </span>
       )}
     </div>
+  );
+}
+
+// A line over a map, on a halo: seen on its dark parts and on its light
+// ones
+export function OverLine({ dashed, ...ends }: { dashed: boolean; x1: number; y1: number; x2: number; y2: number }) {
+  return (
+    <>
+      <line className="fx-bd-line-halo" {...ends} />
+      <line className="fx-bd-line" data-dashed={dashed || undefined} {...ends} />
+    </>
   );
 }
 
@@ -273,7 +353,7 @@ export function CutEnds({ shape: [ny, nx], line, onChange, label }: { shape: [nu
   return (
     <>
       <svg className="fx-bd-over" viewBox={`0 0 ${nx} ${ny}`} preserveAspectRatio="none" aria-hidden="true">
-        <line className="fx-bd-cut-line" x1={a[0] + 0.5} y1={ny - a[1] - 0.5} x2={b[0] + 0.5} y2={ny - b[1] - 0.5} />
+        <OverLine dashed x1={a[0] + 0.5} y1={ny - a[1] - 0.5} x2={b[0] + 0.5} y2={ny - b[1] - 0.5} />
       </svg>
       {end(0, a)}
       {end(1, b)}
@@ -281,24 +361,31 @@ export function CutEnds({ shape: [ny, nx], line, onChange, label }: { shape: [nu
   );
 }
 
-// The room of the axes of a map (px): at its side, and at its foot
+// The room of the axes of a map (px): at its side, and at its foot, with
+// their labels; and of those whose numbers say their unit, without
 export const AXES = { side: 52, foot: 34 };
+export const BARE_AXES = { side: 36, foot: 19 };
 
 // The numbers of an axis from one end of a map to the other (the edges of
-// its first and last pixels), about so many, each with where it is along
-// it (a fraction)
-function axisTicks([from, to]: [number, number], count: number): { text: string; at: number }[] {
-  return ticks(Math.min(from, to), Math.max(from, to), count).map((t) => ({ text: short(t), at: (t - from) / (to - from) }));
+// its first and last pixels), about so many (at least two: one gives no
+// scale), each with its unit, if given, and where it is along it (a
+// fraction)
+function axisTicks([from, to]: [number, number], count: number, unit: string): { text: string; at: number }[] {
+  const [low, high] = [Math.min(from, to), Math.max(from, to)];
+  const few = ticks(low, high, count);
+  const values = few.length > 1 ? few : ticks(low, high, 2 * count);
+  return values.map((t) => ({ text: `${short(t)}${unit}`, at: (t - from) / (to - from) }));
 }
 
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 // The axis at the foot of a map of a width (px), from its left to its
-// right edge
-export function FootAxis({ range, width, label }: { range: [number, number]; width: number; label: string }) {
+// right edge: with its label, or its unit after each number
+export function FootAxis({ range, width, label, unit = '' }: { range: [number, number]; width: number; label: string; unit?: string }) {
+  const { foot } = unit ? BARE_AXES : AXES;
   return (
-    <svg className="fx-bd-axes fx-bd-foot" width={width} height={AXES.foot} viewBox={`0 0 ${width} ${AXES.foot}`} role="img" aria-label={label}>
-      {axisTicks(range, Math.max(2, Math.floor(width / 50))).map(({ text, at }) => (
+    <svg className="fx-bd-axes fx-bd-foot" width={width} height={foot} viewBox={`0 0 ${width} ${foot}`} role="img" aria-label={label}>
+      {axisTicks(range, Math.max(2, Math.floor(width / 50)), unit).map(({ text, at }) => (
         <g key={text}>
           <line x1={at * width} x2={at * width} y1={0} y2={4} />
           <text x={within(at * width, 4 * text.length, width - 4 * text.length)} y={15} textAnchor="middle">
@@ -306,20 +393,22 @@ export function FootAxis({ range, width, label }: { range: [number, number]; wid
           </text>
         </g>
       ))}
-      <text x={width / 2} y={30} textAnchor="middle">
-        {label}
-      </text>
+      {!unit && (
+        <text x={width / 2} y={30} textAnchor="middle">
+          {label}
+        </text>
+      )}
     </svg>
   );
 }
 
 // The axis at the side of a map of a height (px), from its bottom to its
-// top edge
-export function SideAxis({ range, height, label }: { range: [number, number]; height: number; label: string }) {
-  const { side } = AXES;
+// top edge, so too
+export function SideAxis({ range, height, label, unit = '' }: { range: [number, number]; height: number; label: string; unit?: string }) {
+  const { side } = unit ? BARE_AXES : AXES;
   return (
     <svg className="fx-bd-axes fx-bd-side" width={side} height={height} viewBox={`0 0 ${side} ${height}`} role="img" aria-label={label}>
-      {axisTicks(range, Math.max(2, Math.floor(height / 36))).map(({ text, at }) => (
+      {axisTicks(range, Math.max(2, Math.floor(height / 36)), unit).map(({ text, at }) => (
         <g key={text}>
           <line x1={side - 4} x2={side} y1={(1 - at) * height} y2={(1 - at) * height} />
           <text x={side - 7} y={within((1 - at) * height + 4, 10, height - 2)} textAnchor="end">
@@ -327,9 +416,11 @@ export function SideAxis({ range, height, label }: { range: [number, number]; he
           </text>
         </g>
       ))}
-      <text x={10} y={height / 2} transform={`rotate(-90 10 ${height / 2})`} textAnchor="middle">
-        {label}
-      </text>
+      {!unit && (
+        <text x={10} y={height / 2} transform={`rotate(-90 10 ${height / 2})`} textAnchor="middle">
+          {label}
+        </text>
+      )}
     </svg>
   );
 }
