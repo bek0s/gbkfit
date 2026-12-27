@@ -60,9 +60,12 @@ interface ViewsData {
   rings: number[] | null;
   // Whether a component dims the light of the others
   dusty: boolean;
+  // Whether it is all in a plane: a line, seen edge-on
+  flat: boolean;
   // The render of the galaxy as seen, small: its curves, and the list of
-  // the extra outputs of its evaluation
+  // the extra outputs of its evaluation; and why there is none
   render: GalaxyRender | undefined;
+  error: Error | null;
 }
 
 const ViewsContext = createContext<ViewsData | null>(null);
@@ -80,12 +83,13 @@ const LAYOUT_KEY = 'galaxy-views';
 const isLayout = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
 // The views of a preset of a number of them: what sees the galaxy (or its
-// velocity as seen), its profiles, edge-on, slices of its light in 3d
-function presetKinds(seen: boolean): ViewKind[] {
+// velocity as seen), its profiles, edge-on (not of a flat one, a line),
+// slices of its light in 3d
+function presetKinds(seen: boolean, flat: boolean): ViewKind[] {
   return [
     seen ? { kind: 'seen' } : { kind: 'map', orientation: 'sky', quantity: 'velocity' },
     { kind: 'profiles', quantity: 'speed' },
-    { kind: 'map', orientation: 'edge-on', quantity: 'light' },
+    ...(flat ? [] : [{ kind: 'map', orientation: 'edge-on', quantity: 'light' } as const]),
     { kind: 'slices' },
   ];
 }
@@ -96,9 +100,10 @@ function panelId(): string {
   return `view-${Date.now().toString(36)}-${panelCount}`;
 }
 
-// The views as a preset: 1, 2 side by side, or 4 in a square
-function applyPreset(api: DockviewApi, count: 1 | 2 | 4, seen: boolean) {
-  const kinds = presetKinds(seen);
+// The views as a preset: 1, 2 side by side, or 4 in a square (3, of a
+// flat galaxy)
+function applyPreset(api: DockviewApi, count: 1 | 2 | 4, seen: boolean, flat: boolean) {
+  const kinds = presetKinds(seen, flat);
   api.clear();
   const add = (kind: ViewKind, position?: { referencePanel: string; direction: 'right' | 'below' }) => {
     const id = panelId();
@@ -110,20 +115,21 @@ function applyPreset(api: DockviewApi, count: 1 | 2 | 4, seen: boolean) {
   const second = add(kinds[1], { referencePanel: first, direction: 'right' });
   if (count === 2) return;
   add(kinds[2], { referencePanel: first, direction: 'below' });
-  add(kinds[3], { referencePanel: second, direction: 'below' });
+  if (kinds.length > 3) add(kinds[3], { referencePanel: second, direction: 'below' });
 }
 
-export interface ViewsProps extends Omit<ViewsData, 'dusty' | 'render'> {
+export interface ViewsProps extends Omit<ViewsData, 'dusty' | 'flat' | 'render' | 'error'> {
   onSeenBy: (observation: string | null) => void;
 }
 
 export function Views(props: ViewsProps) {
   const { project, galaxy, properties, seenBy, observations, onSeenBy } = props;
   const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
-  const render = useGalaxyRender(project, galaxy, properties, 'sky', 64).data;
+  const { data: render, error } = useGalaxyRender(project, galaxy, properties, 'sky', 64);
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const dusty = componentsOf(galaxy ?? {}).some((c) => types?.[String(c.type)]?.role === 'dust');
-  const data: ViewsData = { ...props, seenBy: seen, dusty, render };
+  const flat = galaxy !== undefined && !hasHeight(galaxy);
+  const data: ViewsData = { ...props, seenBy: seen, dusty, flat, render, error };
   const api = useRef<DockviewApi | null>(null);
   const fetching = useIsFetching({ queryKey: ['view'] });
   const onReady = (event: DockviewReadyEvent) => {
@@ -131,11 +137,11 @@ export function Views(props: ViewsProps) {
     const saved = preference<object | null>(LAYOUT_KEY, isLayout, null);
     try {
       if (saved) event.api.fromJSON(saved as Parameters<DockviewApi['fromJSON']>[0]);
-      else applyPreset(event.api, 4, seen !== null);
+      else applyPreset(event.api, 4, seen !== null, flat);
     } catch {
-      applyPreset(event.api, 4, seen !== null);
+      applyPreset(event.api, 4, seen !== null, flat);
     }
-    if (event.api.panels.length === 0) applyPreset(event.api, 4, seen !== null);
+    if (event.api.panels.length === 0) applyPreset(event.api, 4, seen !== null, flat);
     // (kept as it settles: a drag changes it many times)
     let timer: ReturnType<typeof setTimeout> | undefined;
     event.api.onDidLayoutChange(() => {
@@ -150,7 +156,7 @@ export function Views(props: ViewsProps) {
           <span className="gv-lab">Views</span>
           <div className="gv-mini" role="group" aria-label="A preset of views">
             {([1, 2, 4] as const).map((n) => (
-              <button key={n} onClick={() => api.current && applyPreset(api.current, n, seen !== null)} title={`${n} ${n === 1 ? 'view' : 'views'}`}>
+              <button key={n} onClick={() => api.current && applyPreset(api.current, n, seen !== null, flat)} title={`${n} ${n === 1 ? 'view' : 'views'}`}>
                 {n}
               </button>
             ))}
@@ -216,6 +222,9 @@ function EmptyNote({ why }: { why: 'empty' | 'problems' }) {
   );
 }
 
+// Why a flat galaxy is not drawn edge-on
+const FLAT = 'Its disks are thin: edge-on, a line';
+
 // The title of a view, and what it is under it: what sees it, of a view
 // through an observation, and that its light in 3d is that before its
 // dust dims it, if it has any (the others show the galaxy itself, and
@@ -253,7 +262,6 @@ function viewEntries(current: ViewKind, data: ViewsData, choose: (kind: ViewKind
     disabled,
     onClick: () => choose(kind),
   });
-  const flat = data.galaxy !== undefined && !hasHeight(data.galaxy);
   const extras = (data.render?.extras ?? []).filter((x) => x.ndim >= 1 && x.ndim <= 3);
   return [
     { section: data.seenBy ? `Through ${data.seenBy}` : 'Through an observation' },
@@ -261,7 +269,7 @@ function viewEntries(current: ViewKind, data: ViewsData, choose: (kind: ViewKind
     { section: 'The galaxy itself' },
     entry('As seen', 'Light, velocity and dispersion, at the orientation of its parameters', { kind: 'map', orientation: 'sky', quantity: 'light' }),
     entry('Face-on', 'Light, velocity (its motions in its plane) and dispersion', { kind: 'map', orientation: 'face-on', quantity: 'light' }),
-    entry('Edge-on', flat ? 'Its disks are thin: edge-on, a line' : 'Light, velocity and dispersion', { kind: 'map', orientation: 'edge-on', quantity: 'light' }, flat),
+    entry('Edge-on', data.flat ? FLAT : 'Light, velocity and dispersion', { kind: 'map', orientation: 'edge-on', quantity: 'light' }, data.flat),
     entry('Profiles', 'Every trait along the radius: speeds, dispersion, density, orientation', { kind: 'profiles', quantity: 'speed' }),
     entry('Mass model', 'The circular speeds of its mass and of each part', { kind: 'mass' }),
     entry('Slices of the light', 'Its light in 3d, at heights above its plane', { kind: 'slices' }),
@@ -373,10 +381,13 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
         <p className="note gv-note">Nothing sees the galaxy: an observation can, chosen in the bar above.</p>
       );
     case 'map':
+      if (kind.orientation === 'edge-on' && data.flat) return <p className="note gv-note">{FLAT}.</p>;
       return <RenderMap project={data.project} galaxy={galaxy} properties={data.properties} orientation={kind.orientation} quantity={kind.quantity} isolated={data.isolated} />;
     case 'profiles':
+      if (data.error) return <p className="gx-error gv-note">{data.error.message}</p>;
       return <Profiles render={data.render} quantity={kind.quantity} options={galaxy} colours={colours} massColours={massColours} rings={data.rings} />;
     case 'mass':
+      if (data.error) return <p className="gx-error gv-note">{data.error.message}</p>;
       return data.render ? (
         <CurvePlot curves={massCurves(data.render, colours, massColours)} radius={data.render.curves.radius ?? []} rings={data.rings} unit="km/s" empty="No circular speeds: the galaxy has no mass." />
       ) : (

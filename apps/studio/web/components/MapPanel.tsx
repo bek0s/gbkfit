@@ -259,16 +259,29 @@ export function useFitted(nx: number, ny: number, side = SIDE, under = 0) {
   return { stage, size: [Math.floor(nx * scale), Math.floor(ny * scale)] as [number, number] };
 }
 
+// How the colours of a map span its values: from the low to the high
+// ones, or diverging about their median, about 0, or about a value (e.g.
+// the systemic velocity of a galaxy)
+export type Colours = 'sequential' | 'median' | 'zero' | number;
+
 // The range of the colours of a map: from the 1st to the 99th percentile
-// of its values; for one diverging, about its median or 0, as wide on
-// each side
-export function robustRange(values: Float32Array, colours: 'sequential' | 'median' | 'zero'): [number, number] {
+// of its values; for one diverging, as wide on each side of its middle
+export function robustRange(values: Float32Array, colours: Colours): [number, number] {
   const sorted = Array.from(values.filter(Number.isFinite)).sort((a, b) => a - b);
   if (sorted.length === 0) return [0, 1];
   const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
   const [low, high] = [at(0.01), at(0.99)];
   if (colours === 'sequential') return [low, high];
-  const middle = colours === 'median' ? at(0.5) : 0;
+  const middle = colours === 'median' ? at(0.5) : colours === 'zero' ? 0 : colours;
   const half = Math.max(middle - low, high - middle) || 1;
+  return [middle - half, middle + half];
+}
+
+// A range of velocities, of at least 1 km/s on each side of its middle: of
+// values all but equal, what little they differ by would take all the
+// colours
+export function velocityRange([low, high]: [number, number]): [number, number] {
+  const middle = (low + high) / 2;
+  const half = Math.max(high - middle, 1);
   return [middle - half, middle + half];
 }

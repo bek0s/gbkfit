@@ -7,7 +7,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SetupObserved } from '../../api/queries';
 import { rampGradient, useScheme } from '../../components/colours';
 import { significant, ticks } from '../../components/format';
-import { robustRange } from '../../components/MapPanel';
+import { robustRange, type Colours } from '../../components/MapPanel';
 import { MapView } from '../../components/MapView';
 import { pixelRatio, type SkyFrame } from '../../components/sky';
 
@@ -145,11 +145,6 @@ export interface Cursor {
   x: number;
   y: number;
 }
-
-// How the colours of a map of its own span its values: from its low to
-// its high values, about their median (e.g. a velocity), or about 0 (e.g.
-// residuals; see robustRange)
-export type Colours = 'sequential' | 'median' | 'zero';
 
 // A map of the board: its values (ny by nx; none yet: a wait) in a box of
 // a size, coloured over a range (or, if given how, its own, which its

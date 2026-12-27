@@ -2365,7 +2365,7 @@
     "/api/v1/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
-        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its curves (by name, with\n'radius'; null where not defined) and the problems of those that\ncould not be drawn. The render is cancelled if the client goes away\n(see RenderPool).",
+        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined) and the problems of those that could not be\ndrawn. The render is cancelled if the client goes away\n(see RenderPool).",
         "operationId": "view_galaxy_api_v1_views_galaxy_post",
         "requestBody": {
           "content": {

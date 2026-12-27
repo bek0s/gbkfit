@@ -15,7 +15,7 @@ import { contourPath } from '../../components/contour';
 import { mapUnit, SNR } from '../../components/CubeViewer';
 import { LinePick, lineShown } from '../../components/LinePick';
 import { significant, ticks } from '../../components/format';
-import { robustRange } from '../../components/MapPanel';
+import { robustRange, type Colours } from '../../components/MapPanel';
 import { directionOf, frameOf, skyAlong, type SkyFrame } from '../../components/sky';
 import { IconButton } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
@@ -38,7 +38,6 @@ import {
   SideAxis,
   ViewBar,
   type BoardModel,
-  type Colours,
   type Cursor,
   type ItemArrays,
   type Line,
@@ -215,11 +214,11 @@ function ContourKey({ models, errors, extra }: { models: BoardModel[]; errors: b
   );
 }
 
-// The colours of a map of its own, by its row and whether its values
-// diverge about their median (none: colours shared)
-function ownColours(own: boolean, row: Row['kind'], median = false): Colours | undefined {
+// The colours of a map of its own, by its row and those of the data
+// (none: colours shared)
+function ownColours(own: boolean, row: Row['kind'], colours: Colours = 'sequential'): Colours | undefined {
   if (!own) return undefined;
-  return row === 'residual' ? 'zero' : median ? 'median' : 'sequential';
+  return row === 'residual' ? 'zero' : colours;
 }
 
 // The colour bars under a grid, from the left of its maps (px): after the
@@ -1397,25 +1396,35 @@ interface ModelMaps {
   difference?: Float32Array;
 }
 
-// A column of maps: its title, its unit, its colours (diverging about the
-// median, e.g. a velocity), the data and their errors, and the maps of
-// each model
+// A column of maps: its title, its unit, whether it is of velocities (its
+// colours then diverge about the systemic one, see middleOf), the data and
+// their errors, and the maps of each model
 interface MapColumn {
   key: string;
   title: string;
   unit: string;
-  median: boolean;
+  velocity: boolean;
   data?: Float32Array;
   error?: Float32Array;
   models: ModelMaps[];
 }
 
+// The colours of a map of velocities: about the systemic velocity of a
+// model, or, if they are not about it (e.g. at starts far from the data),
+// about their median
+function middleOf(values: Float32Array, model: BoardModel): Colours {
+  const vsys = model.observed.placement?.velocity ?? null;
+  const [low, high] = robustRange(values, 'sequential');
+  const width = high - low;
+  return vsys !== null && vsys > low - width && vsys < high + width ? vsys : 'median';
+}
+
 // The moments of a cube, for the eye only: measured alike from the data
 // and each model (in the mask of the signal of the data)
 const MOMENTS = [
-  { key: 'flux', title: 'Intensity', median: false },
-  { key: 'velocity', title: 'Velocity', median: true },
-  { key: 'dispersion', title: 'Dispersion', median: false },
+  { key: 'flux', title: 'Intensity' },
+  { key: 'velocity', title: 'Velocity' },
+  { key: 'dispersion', title: 'Dispersion' },
 ] as const;
 
 export function MomentsView(props: ViewProps) {
@@ -1436,12 +1445,12 @@ export function MomentsView(props: ViewProps) {
     ],
     line,
   );
-  const columns = MOMENTS.map(({ key, title, median }): MapColumn => {
+  const columns = MOMENTS.map(({ key, title }): MapColumn => {
     const d = data.data?.find((array) => array.info.name === key)?.values;
     return {
       key,
       title,
-      median,
+      velocity: key === 'velocity',
       unit: mapUnit(key, first.model.unit || null),
       data: d,
       models: models.map((model) => {
@@ -1502,7 +1511,7 @@ export function MapsView(props: ViewProps) {
       key: item.item,
       title: MAP_TITLES[item.item] ?? item.item,
       unit: item.model.unit,
-      median: item.item === 'moment1',
+      velocity: item.item === 'moment1',
       data: of(item.data),
       error: of(item.error),
       models: itemsOf.map((items) => {
@@ -1548,7 +1557,7 @@ function alongCut([nx, ny]: number[], [[x0, y0], [x1, y1]]: Line): { t: number; 
 function CutCard({ columns, models, shape: [nx, ny], frame, line, residuals }: { columns: MapColumn[]; models: BoardModel[]; shape: number[]; frame: SkyFrame | null; line: Line; residuals: boolean }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const column = columns.find((c) => c.key === chosen) ?? columns.find((c) => c.median) ?? columns[0];
+  const column = columns.find((c) => c.key === chosen) ?? columns.find((c) => c.velocity) ?? columns[0];
   const points = alongCut([nx, ny], line);
   const step = skyAlong(directionOf(angleOf(line), null), frame);
   const offsets = points.map(({ t }) => t * step);
@@ -1635,9 +1644,13 @@ function MapGrid({
   const shown: ResidualMode = mode === 'sigma' && columns.some((column) => column.models.some((maps) => maps.residual)) ? 'sigma' : 'difference';
   const residualMap = (maps: ModelMaps | undefined) => (shown === 'sigma' ? maps?.residual : maps?.difference);
   const rows = rowsOf(models, residuals, (m) => columns.some((column) => residualMap(column.models[m])));
-  const ranges = columns.map((column) => {
+  const colours = columns.map((column): Colours => {
     const base = column.data ?? column.models[0]?.model;
-    return base ? robustRange(base, column.median ? 'median' : 'sequential') : ([0, 1] as [number, number]);
+    return !column.velocity ? 'sequential' : base ? middleOf(base, models[0]) : 'median';
+  });
+  const ranges = columns.map((column, i) => {
+    const base = column.data ?? column.models[0]?.model;
+    return base ? robustRange(base, colours[i]) : ([0, 1] as [number, number]);
   });
   const mapOf = (row: Row, column: MapColumn) => (row.kind === 'data' ? column.data : row.kind === 'model' ? column.models[row.model]?.model : residualMap(column.models[row.model]));
   const hovered = cursor ? columns.findIndex((column) => cursor.cell.endsWith(`:${column.key}`)) : -1;
@@ -1704,8 +1717,8 @@ function MapGrid({
                         values={mapOf(row, column)}
                         shape={[ny, nx]}
                         range={row.kind === 'residual' ? residualRange(shown, ranges[i]) : ranges[i]}
-                        own={ownColours(own, row.kind, column.median)}
-                        diverging={row.kind === 'residual' || column.median}
+                        own={ownColours(own, row.kind, colours[i])}
+                        diverging={row.kind === 'residual' || column.velocity}
                         width={width}
                         height={height}
                         cursor={cursor}
@@ -1723,7 +1736,7 @@ function MapGrid({
             {!own && (
               <Bars>
                 {columns.map((column, i) => (
-                  <Bar key={column.key} title={column.title} range={ranges[i]} diverging={column.median} unit={column.unit} />
+                  <Bar key={column.key} title={column.title} range={ranges[i]} diverging={column.velocity} unit={column.unit} />
                 ))}
                 {shown === 'difference' && residualRows && (
                   <>

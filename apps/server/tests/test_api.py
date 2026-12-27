@@ -2522,6 +2522,32 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
         np.testing.assert_allclose(away, origin, rtol=2e-3, atol=2e-2)
 
 
+def test_a_render_gives_the_systemic_velocity(client):
+    # Of the gas: stars alone, of no velocities, have none
+    header, _ = render(client, RENDERED, properties=dict(gas_vsys=30))
+    assert header['vsys'] == 30
+    header, _ = render(client, dict(components=RENDERED['components'][1:]))
+    assert header['vsys'] is None
+
+
+def test_moment_maps_have_the_units_of_their_items(client, root):
+    # That of the intensity map as its data give it: they are integrated
+    # over the velocities already
+    write_data(root)
+    info = client.post('/api/v1/views/observed', json=dict(
+        project='study', galaxy=RENDERED,
+        observation=dict(type='pixel_moments', spectral=dict(
+            size=40, step=20, convention='radio')),
+        dataset=dict(
+            type='pixel_moments',
+            moment0=dict(data='data/map.fits', unit='Jy km / s', error=0.1),
+            moment1=dict(data='data/map.fits', unit='km/s', error=1)),
+        properties=dict(gas_vpt_vt=200))).json()
+    units = {
+        x['item']: x['unit'] for x in info['arrays'] if x['kind'] == 'model'}
+    assert units == dict(moment0='Jy km / s', moment1='km/s')
+
+
 def test_an_observation_with_offsets_is_drawn_without_them(client):
     # They place it among the others of a fit: alone, its frame places
     # the galaxy

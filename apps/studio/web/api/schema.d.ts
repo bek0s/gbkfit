@@ -803,9 +803,10 @@ export interface paths {
          *     (ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and
          *     '{component}/{map}'; NaN where there is no light), whose header has
          *     the size of the pixels (step, arcsec), the pixels across (size), the
-         *     centre of its maps (x, y; arcsec), its curves (by name, with
-         *     'radius'; null where not defined) and the problems of those that
-         *     could not be drawn. The render is cancelled if the client goes away
+         *     centre of its maps (x, y; arcsec), its systemic velocity (vsys;
+         *     km/s, null without one), its curves (by name, with 'radius'; null
+         *     where not defined) and the problems of those that could not be
+         *     drawn. The render is cancelled if the client goes away
          *     (see RenderPool).
          */
         post: operations["view_galaxy_api_v1_views_galaxy_post"];

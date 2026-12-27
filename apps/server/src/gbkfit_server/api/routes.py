@@ -685,9 +685,10 @@ async def view_galaxy(
     (ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and
     '{component}/{map}'; NaN where there is no light), whose header has
     the size of the pixels (step, arcsec), the pixels across (size), the
-    centre of its maps (x, y; arcsec), its curves (by name, with
-    'radius'; null where not defined) and the problems of those that
-    could not be drawn. The render is cancelled if the client goes away
+    centre of its maps (x, y; arcsec), its systemic velocity (vsys;
+    km/s, null without one), its curves (by name, with 'radius'; null
+    where not defined) and the problems of those that could not be
+    drawn. The render is cancelled if the client goes away
     (see RenderPool).
     """
     render = await server.renders.render('galaxy', dict(
@@ -698,7 +699,8 @@ async def view_galaxy(
         connection.is_disconnected)
     header = dict(
         step=render.step, size=render.size, centre=render.centre,
-        curves=render.curves, problems=render.problems, extras=render.extras)
+        vsys=render.vsys, curves=render.curves, problems=render.problems,
+        extras=render.extras)
     arrays = [(dict(name=name), data) for name, data in render.maps.items()]
     return Response(
         frames.array_frame(header, arrays),

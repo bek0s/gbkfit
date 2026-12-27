@@ -7,7 +7,7 @@
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo, useRef, useState } from 'react';
 import { useGalaxyRender, type GalaxyRender } from '../../api/queries';
-import { MapPanel } from '../../components/MapPanel';
+import { MapPanel, velocityRange } from '../../components/MapPanel';
 import type { Region } from '../../components/MapView';
 import type { Options } from '../../components/schema';
 import { frameAbout } from '../../components/sky';
@@ -197,15 +197,14 @@ function mapOf(render: GalaxyRender, quantity: Shown, component: string | null, 
   const range = finiteRange(values);
   if (range === null) return { shown: values, range: [0, 1], values, bar: [0, 1], any: false };
   if (quantity === 'velocity') {
-    // (diverging about the middle of the velocities: their systemic one)
-    const middle = (range[0] + range[1]) / 2;
-    // (at least 1 km/s either way: a galaxy seen face-on, or not moving)
-    const half = Math.max(range[1] - middle, 1);
-    const bar: [number, number] = [middle - half, middle + half];
+    // (diverging about the systemic velocity)
+    const middle = render.vsys ?? (range[0] + range[1]) / 2;
+    const half = Math.max(range[1] - middle, middle - range[0]);
+    const bar = velocityRange([middle - half, middle + half]);
     return { shown: values, range: bar, values, bar, any: true };
   }
   if (quantity === 'dispersion' || quantity === 'speed') {
-    const bar: [number, number] = range[0] === range[1] ? [range[0] - 1, range[1] + 1] : range;
+    const bar = velocityRange(range);
     return { shown: values, range: bar, values, bar, any: true };
   }
   // (light: from none to its peak, on its scale; the log over 4 decades)

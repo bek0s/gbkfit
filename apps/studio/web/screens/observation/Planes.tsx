@@ -10,7 +10,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rampColour, rampGradient, rampStops, useColourMap, useScheme } from '../../components/colours';
 import { significant } from '../../components/format';
-import { robustRange } from '../../components/MapPanel';
+import { robustRange, velocityRange, type Colours } from '../../components/MapPanel';
 import { Track } from '../../components/ui/rows';
 import { snap } from '../../components/values';
 import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
@@ -18,17 +18,17 @@ import { short, type Ellipse } from './model';
 
 // A map of the sky: its values (ny rows of nx, the first row at the bottom),
 // the size of its pixels (x, y; arcsec), the pixel at the centre of what is
-// shown (x, y; fractional, 0-based), whether its colours diverge (e.g. a
-// velocity), whether they start at 0 (e.g. of light, which is not
-// negative), and its unit
+// shown (x, y; fractional, 0-based), how its colours span its values,
+// whether they start at 0 (e.g. of light, which is not negative; the
+// others are of velocities), and its unit
 export interface SkyMap {
   values: Float32Array;
   nx: number;
   ny: number;
   step: [number, number];
   centre: [number, number];
-  diverging: boolean;
-  zero?: boolean;
+  colours: Colours;
+  zero: boolean;
   unit: string;
 }
 
@@ -90,8 +90,8 @@ export function SkyPlane({
   // (the map in colours, a pixel of an image for each of its pixels)
   const image = useMemo(() => {
     if (!map) return null;
-    const { values, nx, ny, diverging } = map;
-    const stops = rampStops(diverging);
+    const { values, nx, ny } = map;
+    const stops = rampStops(map.colours !== 'sequential');
     const offscreen = document.createElement('canvas');
     offscreen.width = nx;
     offscreen.height = ny;
@@ -239,12 +239,11 @@ function PsfMark({ psf, width }: { psf: Ellipse; width: number }) {
 }
 
 // The range of the colours of a map: the robust range of its values (see
-// robustRange; about their median, of one that diverges), from 0 for one
-// that starts at 0
+// robustRange), from 0 for one that starts at 0
 export function mapRange(map: SkyMap | undefined): [number, number] | null {
   if (!map) return null;
-  const range = robustRange(map.values, map.diverging ? 'median' : 'sequential');
-  return range && map.zero ? [0, Math.max(range[1], 0)] : range;
+  const range = robustRange(map.values, map.colours);
+  return map.zero ? [0, Math.max(range[1], 0)] : velocityRange(range);
 }
 
 // The colour bar of a map, under it: its low end, its ramp, its high end
@@ -257,7 +256,7 @@ export function MapBar({ map }: { map: SkyMap | undefined }) {
   return (
     <div className="ob-bar" data-off={range === null || undefined}>
       <span>{low}</span>
-      <i style={{ background: rampGradient(map?.diverging ?? false, 'to right') }} />
+      <i style={{ background: rampGradient(map !== undefined && map.colours !== 'sequential', 'to right') }} />
       <span>{high}</span>
       <span className="ob-bar-unit">{map?.unit ?? ''}</span>
     </div>

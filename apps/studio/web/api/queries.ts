@@ -1034,6 +1034,8 @@ export interface GalaxyRender {
   step: number;
   // (the centre of its maps on the sky, x and y, arcsec)
   centre: [number, number];
+  // (its systemic velocity, km/s; null without one)
+  vsys: number | null;
   curves: Record<string, (number | null)[]>;
   problems: string[];
   // The extra outputs of its evaluation (see the library's Extras)
@@ -1204,9 +1206,9 @@ export function useGalaxyRender(
           }),
         ),
       );
-      const header = frame.header as { size: number; step: number; centre: [number, number]; curves: GalaxyRender['curves']; problems: string[]; extras?: GalaxyExtraInfo[] };
+      const header = frame.header as { size: number; step: number; centre: [number, number]; vsys: number | null; curves: GalaxyRender['curves']; problems: string[]; extras?: GalaxyExtraInfo[] };
       const maps = Object.fromEntries(frame.arrays.map((a) => [String(a.info.name), a.values]));
-      return { maps, size: header.size, step: header.step, centre: header.centre, curves: header.curves, problems: header.problems, extras: header.extras ?? [] };
+      return { maps, size: header.size, step: header.step, centre: header.centre, vsys: header.vsys, curves: header.curves, problems: header.problems, extras: header.extras ?? [] };
     },
   });
 }

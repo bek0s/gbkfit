@@ -108,13 +108,14 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
         noiseless
         frame={frame}
         lines={observed.lines}
+        vsys={observed.placement?.velocity}
       />
     );
   }
   const maps: MapItem[] = models.map((model) => ({
     key: model.item,
     title: itemTitle(model.item),
-    colours: model.item === 'moment1' ? 'median' : /^(moment[3-9]|h[34])$/.test(model.item) ? 'zero' : 'sequential',
+    colours: model.item === 'moment1' ? (observed.placement?.velocity ?? 'median') : /^(moment[3-9]|h[34])$/.test(model.item) ? 'zero' : 'sequential',
     layers: [{ key: 'data', title: 'Model', path: model.path, hdu: 0, unit: model.unit || null }],
   }));
   const [nx, ny] = model.shape;

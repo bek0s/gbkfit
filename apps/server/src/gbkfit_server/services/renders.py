@@ -140,7 +140,8 @@ class GalaxyRender:
     """
     A galaxy rendered: the size of its pixels (arcsec) and their number
     across, the centre of its maps on the sky (x, y; arcsec, as the
-    model measures positions), its maps by name (ny, nx; 'light',
+    model measures positions), its systemic velocity (km/s; None without
+    one), its maps by name (ny, nx; 'light',
     'velocity', 'vx', 'vy' and 'dispersion' of all its components, and
     '{component}/{map}' of each that has the map, by its name, or its
     position if it has none, e.g. 'component0/light'; NaN where there is
@@ -157,6 +158,7 @@ class GalaxyRender:
     step: float
     size: int
     centre: tuple[float, float]
+    vsys: float | None
     maps: dict[str, np.ndarray]
     curves: dict[str, list[float]]
     problems: list[str]
@@ -398,7 +400,8 @@ class Renders:
                  ndim=int(np.ndim(_extra_values(x.value))))
             for x in seen.extras if _extra_values(x.value) is not None]
         return GalaxyRender(
-            seen.step, size, seen.centre, maps, curves, problems, listed)
+            seen.step, size, seen.centre, _vsys(seen.galaxy, seen.values),
+            maps, curves, problems, listed)
 
     def _unlit(
             self,
@@ -429,7 +432,8 @@ class Renders:
         curves, problems = _curves(
             galaxy, values, radius if galaxy.components() else None)
         return GalaxyRender(
-            step, size, _centre(galaxy, values), {}, curves, problems, [])
+            step, size, _centre(galaxy, values), _vsys(galaxy, values),
+            {}, curves, problems, [])
 
     def volume(
             self,
@@ -926,15 +930,13 @@ class _noted:
 def _item_unit(item: str, light: Any) -> str:
     """
     Return the unit of an item of an observation, of the unit of its
-    light (None: unknown): of a cube or an image, that; of a moment map,
-    the light times km/s (moment 0), or km/s (moments 1 and 2), or none.
+    light (None: unknown): km/s, of moments 1 and 2, else that (of
+    moment maps, that of moment 0).
     """
     if item in ('moment1', 'moment2'):
         return 'km/s'
     unit = getattr(light, 'unit', light)
-    if unit is None or str(unit) == '':
-        return ''
-    return f'{unit} km/s' if item == 'moment0' else str(unit)
+    return '' if unit is None else str(unit)
 
 
 def _radius(galaxy: Galaxy) -> float:
@@ -1253,16 +1255,10 @@ def _placement(
     parameters (see Placement).
     """
     frame = _placing_frame(galaxy)
-
-    def first(name: str | None) -> float | None:
-        # The value of a parameter, the first of a vector
-        if name is None:
-            return None
-        return float(np.ravel(np.asarray(values[name], dtype=float))[0])
-    x, y = (None, None) if frame is None else (first(frame.x), first(frame.y))
+    x, y, posa = (None, None, None) if frame is None else (
+        _first(values, name) for name in (frame.x, frame.y, frame.posa))
     centre = None if x is None or y is None else (x, y)
-    posa = None if frame is None else first(frame.posa)
-    vsys = None if frame is None else first(frame.vsys)
+    vsys = _vsys(galaxy, values)
     lines = _moving_lines(galaxy)
     velocity = None if vsys is None or not lines else float(
         _cube_axis(galaxy.redshift(), lines).on_channels(vsys))
@@ -1315,9 +1311,9 @@ def _cube_lines(
     all of them ('a + b'), at the first of them.
     """
     channels = channels_of(observation)
-    frame = _placing_frame(galaxy)
+    vsys = _vsys(galaxy, values)
     if observation.type() != 'pixel_spectra' or channels is None \
-            or frame is None or frame.vsys is None:
+            or vsys is None:
         return ()
     factors = _line_factors(observation, galaxy)
     if not factors:
@@ -1325,7 +1321,6 @@ def _cube_lines(
     names = list(factors)
     placement = LinePlacement(
         np.array(list(factors.values())), observation.grid().spectral())
-    vsys = float(np.ravel(np.asarray(values[frame.vsys], dtype=float))[0])
     offsets, scales = placement(vsys).T
     centres = placement.centres(vsys)
     # The rest of the channels is that of a line as emitted, or as
@@ -1547,12 +1542,28 @@ def _centre(
     a centre.
     """
     frame = _placing_frame(galaxy)
-    if frame is None or frame.x is None or frame.y is None:
+    if frame is None:
         return 0.0, 0.0
-    x, y = (
-        float(np.ravel(np.asarray(values[name], dtype=float))[0])
-        for name in (frame.x, frame.y))
-    return x, y
+    x, y = _first(values, frame.x), _first(values, frame.y)
+    return (0.0, 0.0) if x is None or y is None else (x, y)
+
+
+def _vsys(galaxy: Galaxy, values: Mapping[str, Any]) -> float | None:
+    """
+    Return the systemic velocity of a galaxy (km/s; see _placing_frame),
+    if it has one.
+    """
+    frame = _placing_frame(galaxy)
+    return None if frame is None else _first(values, frame.vsys)
+
+
+def _first(values: Mapping[str, Any], name: str | None) -> float | None:
+    """
+    Return the value of a parameter, the first of a vector (None: none).
+    """
+    if name is None:
+        return None
+    return float(np.ravel(np.asarray(values[name], dtype=float))[0])
 
 
 def _turned(

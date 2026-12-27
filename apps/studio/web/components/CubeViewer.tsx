@@ -23,7 +23,7 @@ import { useChannel, useMoments, useSpectrum, type Reading } from '../api/querie
 import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
-import { MapPanel, robustRange } from './MapPanel';
+import { MapPanel, robustRange, type Colours } from './MapPanel';
 import type { Region } from './MapView';
 import { SpectrumPlot, valueRange } from './SpectrumPlot';
 import type { SkyFrame } from './sky';
@@ -50,7 +50,7 @@ export type View = 'channel' | Moment;
 // and how they are measured: as moments, or by a Gauss-Hermite series
 // fitted to each spectrum (h3, h4)
 type Method = 'moments' | 'gauss_hermite';
-const MOMENTS: { view: Moment; title: string; text: string; colours: 'sequential' | 'median' | 'zero'; method?: Method }[] = [
+const MOMENTS: { view: Moment; title: string; text: string; colours: Colours; method?: Method }[] = [
   {
     view: 'flux',
     title: 'Intensity',
@@ -95,6 +95,7 @@ export function CubeViewer({
   moments: which = 'all',
   reading = null,
   lines = [],
+  vsys = null,
 }: {
   layers: Layer[];
   // Its shape in the order of the model (x, y, then its channels)
@@ -127,6 +128,9 @@ export function CubeViewer({
   // The lines in it, if they are known, which its moments are about, one
   // at a time
   lines?: string[];
+  // The systemic velocity of its galaxy, if known (km/s): the middle of the
+  // colours of its velocities
+  vsys?: number | null;
 }) {
   const [nx, ny, nchannels] = shape;
   const [layerKey, setLayerKey] = useState<Layer['key']>('data');
@@ -214,7 +218,7 @@ export function CubeViewer({
     const [low, high] = limits.map((text) => (text.trim() === '' ? NaN : Number(text)));
     return Number.isFinite(low) && Number.isFinite(high) && high > low ? [low, high] : null;
   })();
-  const colours = MOMENTS.find((m) => m.view === shown)?.colours ?? 'sequential';
+  const colours = (shown === 'velocity' ? vsys : null) ?? MOMENTS.find((m) => m.view === shown)?.colours ?? 'sequential';
   const map: FrameArray | undefined =
     shown === 'channel' ? plane.data?.plane : moments.data?.find((array) => array.info.name === shown);
   // (the mask, 0 to 1; the other cubes over the range of their values)

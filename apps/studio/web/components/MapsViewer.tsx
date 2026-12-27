@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { useChannel } from '../api/queries';
 import type { Layer } from './CubeViewer';
-import { MapPanel, robustRange } from './MapPanel';
+import { MapPanel, robustRange, type Colours } from './MapPanel';
 import type { Region } from './MapView';
 import type { SkyFrame } from './sky';
 import { MiddleCut } from './ui/cut';
@@ -18,7 +18,7 @@ import { Choice, Segments } from './ui/inputs';
 export interface MapItem {
   key: string;
   title: string;
-  colours: 'sequential' | 'median' | 'zero';
+  colours: Colours;
   layers: Layer[];
 }
 
