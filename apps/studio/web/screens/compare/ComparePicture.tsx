@@ -161,7 +161,7 @@ function CompareBoard({ known, name }: { known: Known[]; name: string }) {
           {shown.length === 0 ? 'Every result is hidden.' : `${models.length} of ${known.length} results on the board${known.length > shown.length ? `, ${known.length - shown.length} hidden` : ''}`}
           {waiting.length > 0 && ` · evaluating ${waiting.map((k) => k.result.title).join(', ')}…`}
         </span>
-        <BoardTools display={display} models={models} name={name} view={models[0]?.items.some((item) => item.model.shape[2] > 1) ? view : 'maps'} />
+        <BoardTools display={display} models={models} name={name} view={view} />
       </div>
       {failed.map(([k, why]) => (
         <p key={k.result.run} className="fx-bd-error">

@@ -10,7 +10,8 @@
 // models' contours on the data), along its major and minor axes (PV),
 // as global profiles and spectra of pixels (Spectra) and, for the eye
 // only, as moment maps measured alike from the data and each model
-// (Moments); moment maps and images as their maps (see BoardViews). The
+// (Moments); moment maps and images as their maps, the spectra of a slit
+// along it, and those of regions as plots (see BoardViews). The
 // residuals are in σ on one scale for the whole board, −5 to +5σ, shown
 // once in its bar; the data and the models share the colours of the data,
 // their bar under the grid. One cursor goes on every map of a view, and
@@ -26,7 +27,7 @@ import { DropMenu } from '../../components/ui/overlays';
 import { Segments } from '../../components/ui/inputs';
 import { titled, type Defs } from '../../components/schema';
 import { NO_MARKS, type BoardModel, type ItemArrays, type Marks, type ResidualMode, type Size, type ViewProps } from './BoardParts';
-import { ChannelsView, MapsView, MomentsView, PVView, SpectraView } from './BoardViews';
+import { ChannelsView, MapsView, MomentsView, PVView, RegionsView, SlitView, SpectraView } from './BoardViews';
 import type { Options } from './recipe';
 
 // The views of a cube
@@ -38,6 +39,24 @@ const CUBE_VIEWS: { value: CubeView; label: string }[] = [
   { value: 'spectra', label: 'Spectra' },
   { value: 'moments', label: 'Moments' },
 ];
+
+// What the models of a board are compared in: a cube, the spectra of
+// regions or of a slit, or maps
+type Kind = 'cube' | 'regions' | 'slit' | 'maps';
+
+function kindOfModels(models: BoardModel[]): Kind {
+  const { observed, items } = models[0];
+  if (observed.type === 'region_spectra') return 'regions';
+  if (observed.type === 'slit_spectra') return 'slit';
+  return items.some((item) => item.model.shape[2] > 1) ? 'cube' : 'maps';
+}
+
+// (what the bar of a view of each says, where a cube has its views)
+const SHOWN: Record<Exclude<Kind, 'cube'>, string> = {
+  regions: 'The spectrum of each region, with its errors.',
+  slit: 'The spectra along the slit.',
+  maps: 'Its maps, with their errors.',
+};
 
 // What a board shows, as its tools set it: the size of its maps, whether
 // its residuals and how, whether each map has colours of its own, and
@@ -73,7 +92,7 @@ export function useBoardDisplay(): BoardDisplay {
 // The tools of a board: Linked cursor, Display, and Export, of its view
 // shown and of its models (the files saved named after the board, and
 // each model, if several, and the view)
-export function BoardTools({ display, models, name, view }: { display: BoardDisplay; models: BoardModel[]; name: string; view: string }) {
+export function BoardTools({ display, models, name, view }: { display: BoardDisplay; models: BoardModel[]; name: string; view: CubeView }) {
   const { size, setSize, residuals, setResiduals, mode, setMode, own, setOwn, linked, setLinked, setFailed } = display;
   const fileName = (...parts: (string | null)[]) => [name, ...parts].filter(Boolean).join('-').replace(/[^\w.-]+/g, '_');
   const saving = async (what: () => Promise<void>) => {
@@ -88,8 +107,9 @@ export function BoardTools({ display, models, name, view }: { display: BoardDisp
   // of the export is read as it is first wanted)
   const picture = (format: 'png' | 'pdf') => async () => {
     const body = display.view.current?.querySelector<HTMLElement>('.fx-bd-body');
+    const kind = kindOfModels(models);
     const { savePdf, savePng } = await import('./boardExport');
-    if (body) await (format === 'png' ? savePng : savePdf)(body, fileName(view));
+    if (body) await (format === 'png' ? savePng : savePdf)(body, fileName(kind === 'cube' ? view : kind));
   };
   // (the model of each item of each model, as the observation records it)
   const saveModels = async () => {
@@ -143,7 +163,7 @@ export function BoardTools({ display, models, name, view }: { display: BoardDisp
 }
 
 // The body of a board: the view chosen of its models (of a cube, one of
-// CUBE_VIEWS; of maps, its maps), what the library noted of them, and what
+// CUBE_VIEWS; of others, theirs), what the library noted of them, and what
 // failed to be saved; the data are those of the first model's evaluation
 // (the same data for all)
 export function BoardBody({
@@ -164,8 +184,8 @@ export function BoardBody({
   marks: Marks;
   onMarks: (change: (marks: Marks) => Marks) => void;
 }) {
-  const cube = models[0].items.some((item) => item.model.shape[2] > 1);
-  const switcher = cube ? <Segments label="The view" value={view} onChange={onView} items={CUBE_VIEWS} /> : <span className="fx-faint fx-small">Its maps, with their errors.</span>;
+  const kind = kindOfModels(models);
+  const switcher = kind === 'cube' ? <Segments label="The view" value={view} onChange={onView} items={CUBE_VIEWS} /> : <span className="fx-faint fx-small">{SHOWN[kind]}</span>;
   const props: ViewProps = {
     models,
     data: dataName,
@@ -178,11 +198,12 @@ export function BoardBody({
     marks,
     onMarks,
   };
+  const View = kind === 'cube' ? { channels: ChannelsView, pv: PVView, spectra: SpectraView, moments: MomentsView }[view] : { regions: RegionsView, slit: SlitView, maps: MapsView }[kind];
   const notes = [...new Set(models.flatMap((model) => model.observed.notes))];
   return (
     <div ref={display.view}>
       {display.failed && <p className="fx-bd-error">Not saved: {display.failed}</p>}
-      {!cube ? <MapsView {...props} /> : view === 'pv' ? <PVView {...props} /> : view === 'spectra' ? <SpectraView {...props} /> : view === 'moments' ? <MomentsView {...props} /> : <ChannelsView {...props} />}
+      <View {...props} />
       {notes.length > 0 && (
         <ul className="fx-notes fx-bd-notes">
           {notes.map((note, i) => (
@@ -266,7 +287,7 @@ export function FitBoard({
             <small>{[type(i) !== null ? kindOf(defs, type(i)!) : null, chi2(i) !== null ? `χ²ᵣ ${significant(chi2(i)!, 4)}` : null].filter(Boolean).join(' · ')}</small>
           </button>
         ))}
-        <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={models[0]?.items.some((item) => item.model.shape[2] > 1) ? view : 'maps'} />
+        <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={view} />
       </div>
       {missed && (
         <div className="fx-alert fx-bd-alert">

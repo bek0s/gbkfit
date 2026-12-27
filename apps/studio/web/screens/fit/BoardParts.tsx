@@ -6,7 +6,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SetupObserved } from '../../api/queries';
 import { rampGradient, useScheme } from '../../components/colours';
-import { significant } from '../../components/format';
+import { significant, ticks } from '../../components/format';
 import { robustRange } from '../../components/MapPanel';
 import { MapView } from '../../components/MapView';
 import { pixelRatio, type SkyFrame } from '../../components/sky';
@@ -283,6 +283,59 @@ export function CutEnds({ shape: [ny, nx], line, onChange, label }: { shape: [nu
       {end(0, a)}
       {end(1, b)}
     </>
+  );
+}
+
+// The room of the axes of a map (px): at its side, and at its foot
+export const AXES = { side: 52, foot: 34 };
+
+// The numbers of an axis from one end of a map to the other (the edges of
+// its first and last pixels), about so many, each with where it is along
+// it (a fraction)
+function axisTicks([from, to]: [number, number], count: number): { text: string; at: number }[] {
+  return ticks(Math.min(from, to), Math.max(from, to), count).map((t) => ({ text: short(t), at: (t - from) / (to - from) }));
+}
+
+const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+// The axis at the foot of a map of a width (px), from its left to its
+// right edge
+export function FootAxis({ range, width, label }: { range: [number, number]; width: number; label: string }) {
+  return (
+    <svg className="fx-bd-axes fx-bd-foot" width={width} height={AXES.foot} viewBox={`0 0 ${width} ${AXES.foot}`} role="img" aria-label={label}>
+      {axisTicks(range, Math.max(2, Math.floor(width / 50))).map(({ text, at }) => (
+        <g key={text}>
+          <line x1={at * width} x2={at * width} y1={0} y2={4} />
+          <text x={within(at * width, 4 * text.length, width - 4 * text.length)} y={15} textAnchor="middle">
+            {text}
+          </text>
+        </g>
+      ))}
+      <text x={width / 2} y={30} textAnchor="middle">
+        {label}
+      </text>
+    </svg>
+  );
+}
+
+// The axis at the side of a map of a height (px), from its bottom to its
+// top edge
+export function SideAxis({ range, height, label }: { range: [number, number]; height: number; label: string }) {
+  const { side } = AXES;
+  return (
+    <svg className="fx-bd-axes fx-bd-side" width={side} height={height} viewBox={`0 0 ${side} ${height}`} role="img" aria-label={label}>
+      {axisTicks(range, Math.max(2, Math.floor(height / 36))).map(({ text, at }) => (
+        <g key={text}>
+          <line x1={side - 4} x2={side} y1={(1 - at) * height} y2={(1 - at) * height} />
+          <text x={side - 7} y={within((1 - at) * height + 4, 10, height - 2)} textAnchor="end">
+            {text}
+          </text>
+        </g>
+      ))}
+      <text x={10} y={height / 2} transform={`rotate(-90 10 ${height / 2})`} textAnchor="middle">
+        {label}
+      </text>
+    </svg>
   );
 }
 

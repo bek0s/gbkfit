@@ -2,7 +2,8 @@
 // one observation: of a cube, its channels, cuts through it (PV: along the
 // major and minor axes of the first model, or drawn), its global profile
 // and the spectra of pixels pinned (Spectra) and its moments; of moment
-// maps or an image, its maps, and a cut across them. Each has its bar (its
+// maps or an image, its maps, and a cut across them; of the spectra of a
+// slit, one cut; of those of regions, a plot of each. Each has its bar (its
 // options), its readout and its grid: rows the data, then of each model
 // its model and its residuals (over the noise, or the data minus the
 // model), in its colour; columns where they are compared.
@@ -20,9 +21,11 @@ import { IconButton } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { StepSlider } from '../../components/ui/sliders';
 import {
+  AXES,
   CELL,
   Cell,
   CutEnds,
+  FootAxis,
   mapSize,
   modelColour,
   ReadValue,
@@ -32,6 +35,7 @@ import {
   RowLabel,
   rmsText,
   short,
+  SideAxis,
   ViewBar,
   type BoardModel,
   type Colours,
@@ -52,6 +56,9 @@ const PEAK_LEVELS = [1 / 16, 1 / 8, 1 / 4, 1 / 2];
 // The channels side by side, and as contours (two rows of them)
 const SIDE_CHANNELS = 6;
 const CONTOUR_CHANNELS = 12;
+
+// The most plots of the spectra of regions at once
+const MOST_REGIONS = 12;
 
 // The width of the labels of the rows (px), and the size of the maps
 // beside the plots (where the cuts go, where the spectra are pinned)
@@ -215,10 +222,14 @@ function ownColours(own: boolean, row: Row['kind'], median = false): Colours | u
   return row === 'residual' ? 'zero' : median ? 'median' : 'sequential';
 }
 
-// The colour bars under a grid (from the left of its maps)
-function Bars({ children, indent = true }: { children: ReactNode; indent?: boolean }) {
+// The colour bars under a grid, from the left of its maps (px): after the
+// labels of its rows, or their axes too
+const AFTER_LABELS = LABELS + 8;
+const AFTER_AXES = AFTER_LABELS + AXES.side + 8;
+
+function Bars({ children, indent = AFTER_LABELS }: { children: ReactNode; indent?: number }) {
   return (
-    <div className="fx-bd-bars" style={{ marginLeft: indent ? LABELS + 8 : 0 }}>
+    <div className="fx-bd-bars" style={{ marginLeft: indent }}>
       {children}
     </div>
   );
@@ -345,20 +356,9 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
         <Segments label="Every how many channels" value={every} onChange={setEvery} items={(['1', '3', '5'] as const).map((value) => ({ value, label: value }))} />
         channel
       </span>
-      <span className="fx-bd-option fx-bd-channels">
-        <IconButton label="Earlier channels" disabled={start <= 0} onClick={() => setChosen(Math.max(0, start - count * step))}>
-          ‹
-        </IconButton>
-        <span className="fx-bd-slider">
-          <StepSlider min={0} max={last} value={start} onChange={setChosen} label="The first channel shown" />
-        </span>
-        <IconButton label="Later channels" disabled={start >= last} onClick={() => setChosen(Math.min(last, start + count * step))}>
-          ›
-        </IconButton>
-        <span className="fx-faint fx-small">
-          {velocityOf(channels[0])} … {velocityOf(channels[channels.length - 1])}
-        </span>
-      </span>
+      <Pager what="channel" start={start} last={last} page={count * step} onStart={setChosen}>
+        {velocityOf(channels[0])} … {velocityOf(channels[channels.length - 1])}
+      </Pager>
     </>
   );
   if (layout === 'contours') {
@@ -399,7 +399,7 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
             </div>
           </div>
           {!own && (
-            <Bars indent={false}>
+            <Bars indent={0}>
               <Bar title="Data" range={range} grey unit={unit} />
             </Bars>
           )}
@@ -458,6 +458,25 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   );
 }
 
+// What goes through many (e.g. the channels of a cube) a page at a time:
+// from the first shown, up to the last it can be; what it says is shown
+function Pager({ what, start, last, page, onStart, children }: { what: string; start: number; last: number; page: number; onStart: (start: number) => void; children: ReactNode }) {
+  return (
+    <span className="fx-bd-option">
+      <IconButton label={`Earlier ${what}s`} disabled={start <= 0} onClick={() => onStart(Math.max(0, start - page))}>
+        ‹
+      </IconButton>
+      <span className="fx-bd-slider">
+        <StepSlider min={0} max={last} value={start} onChange={onStart} label={`The first ${what} shown`} />
+      </span>
+      <IconButton label={`Later ${what}s`} disabled={start >= last} onClick={() => onStart(Math.min(last, start + page))}>
+        ›
+      </IconButton>
+      <span className="fx-faint fx-small">{children}</span>
+    </span>
+  );
+}
+
 // A row of a grid: its head, then its cells
 function GridRow({ row, models, data, mode, note, children }: { row: Row; models: BoardModel[]; data: string; mode: ResidualMode; note?: string; children: ReactNode }) {
   return (
@@ -479,19 +498,23 @@ function nearest(velocities: number[] | null, velocity: number | null): number |
 // ---------------------------------------------------------------------------
 // PV
 
-// A cut through a cube: its key and title, the slit (through a pixel, at
-// an angle on the pixels, see angleOf), the size of a step of a pixel
-// along it on the sky (arcsec; none: not known), how far along it it
-// reaches either way (pixels; none: to the edges of the cube), and
-// whether the rotation of the models goes over it (along the major axis)
-interface Cut {
+// A cut as shown: its key and title, the size of a step of a pixel along
+// it on the sky (arcsec; none: not known), and whether the rotation of
+// the models goes over it (along the major axis)
+interface ShownCut {
   key: string;
   title: string;
-  pa: number;
   step: number | null;
+  rotation: boolean;
+}
+
+// A cut through a cube: the slit (through a pixel, at an angle on the
+// pixels, see angleOf), and how far along it it reaches either way
+// (pixels; none: to the edges of the cube)
+interface Cut extends ShownCut {
+  pa: number;
   centre: [number, number];
   half: number | null;
-  rotation: boolean;
 }
 
 // The diagrams of a cut: of the data and their errors, and of each model,
@@ -555,7 +578,8 @@ function cropped(pv: PVDiagram, [start, end]: [number, number]): PVDiagram {
   return kept.get(key)!;
 }
 
-export function PVView({ models, data: dataName, size, residuals, mode, own, linked, switcher, marks, onMarks }: ViewProps) {
+export function PVView(props: ViewProps) {
+  const { models, mode, marks, onMarks } = props;
   const first = cubeOf(models[0].items);
   const cubes = models.map((model) => cubeOf(model.items));
   const frame = frameOf(first.model.step, first.model.rpix);
@@ -571,7 +595,6 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
   const drawn = marks.drawn ?? cutThrough(first.model.shape, frame, centre, pa, 1 / 3);
   const alongLine = (line: Line) => ({ pa: angleOf(line), step: frame && skyAlong(directionOf(angleOf(line), null), frame) });
   const alongAxis = (angle: number) => alongLine([[0, 0], directionOf(angle, frame)]);
-  const [layout, setLayout] = useState<'side' | 'contours'>('side');
   const cuts: Cut[] =
     how === 'axes'
       ? [
@@ -589,6 +612,107 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
           },
         ];
   const arrays = useCuts(first, cubes, cuts, mode);
+  return (
+    <CutsGrid
+      {...props}
+      items={cubes}
+      cuts={cuts}
+      arrays={arrays}
+      options={
+        <span className="fx-bd-option">
+          Cut
+          <Segments
+            label="The cuts"
+            value={how}
+            onChange={(cut) => onMarks((m) => ({ ...m, cut }))}
+            items={[
+              {
+                value: 'axes',
+                label: 'Major and minor axes',
+                disabled: drawnOnly,
+                title: offField ? 'The centre of the model is off the field' : drawnOnly ? 'The model has no centre and position angle' : undefined,
+              },
+              { value: 'drawn', label: 'A drawn cut' },
+            ]}
+          />
+        </span>
+      }
+      locator={
+        <Locator
+          cube={first}
+          lines={
+            how === 'axes' ? (
+              <>
+                <AxisLine shape={first.model.shape} frame={frame} centre={centre!} pa={pa!} dashed={false} />
+                <AxisLine shape={first.model.shape} frame={frame} centre={centre!} pa={pa! + 90} dashed />
+              </>
+            ) : undefined
+          }
+          ends={how === 'drawn' ? { line: drawn, onChange: (line: Line) => onMarks((m) => ({ ...m, drawn: line })) } : undefined}
+          text={how === 'axes' ? `Through the centre of ${models.length > 1 ? `${models[0].name}, at its` : 'the model, at its'} position angle (${angleText(pa!)}); the minor axis dashed.` : 'Drag the ends of the cut.'}
+          instruction={how === 'drawn'}
+        />
+      }
+    />
+  );
+}
+
+// The spectra of a slit: the data and each model along it, as a cut
+export function SlitView(props: ViewProps) {
+  const { models, mode } = props;
+  const items = models.map((model) => model.items[0]);
+  const [first] = items;
+  const [positions, channels] = first.model.shape;
+  const velocities = models[0].observed.velocities ?? null;
+  const read = useArrays([first.data, first.error, ...items.flatMap((item) => [item.model, residualOf(item, mode)])]);
+  const [data, error, ...rest] = read.map((values): PVDiagram | undefined =>
+    values && {
+      values,
+      positions: Array.from({ length: positions }, (_, i) => i - first.model.rpix[0]),
+      spectral: velocities ?? Array.from({ length: channels }, (_, c) => c),
+      unit: velocities && 'km/s',
+      step: first.model.step[0],
+    },
+  );
+  return (
+    <CutsGrid
+      {...props}
+      items={items}
+      cuts={[{ key: 'slit', title: 'Along the slit', step: first.model.step[0], rotation: false }]}
+      arrays={[{ data, error, models: items.map((_, m) => ({ model: rest[2 * m], residual: rest[2 * m + 1] })) }]}
+      options={null}
+      locator={null}
+    />
+  );
+}
+
+// The ends of an axis of evenly spaced values, of a step: the edges of
+// its first and last
+function edgesOf(values: number[], step = 1): [number, number] {
+  const half = values.length > 1 ? (values[1] - values[0]) / 2 : 0.5;
+  return [(values[0] - half) * step, (values[values.length - 1] + half) * step];
+}
+
+// Cuts, of the data and of the models: their diagrams (offset across,
+// velocity up) side by side, or the models as contours on the data; with
+// where they go, if given (see Locator), beside them
+function CutsGrid({
+  models,
+  data: dataName,
+  size,
+  residuals,
+  mode,
+  own,
+  linked,
+  switcher,
+  items,
+  cuts,
+  arrays,
+  options: chooser,
+  locator,
+}: ViewProps & { items: ItemArrays[]; cuts: ShownCut[]; arrays: CutArrays[]; options: ReactNode; locator: ReactNode }) {
+  const [first] = items;
+  const [layout, setLayout] = useState<'side' | 'contours'>('side');
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const options = (
     <>
@@ -601,23 +725,7 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
           ...(first.data ? [{ value: 'contours' as const, label: 'Contours on the data' }] : []),
         ]}
       />
-      <span className="fx-bd-option">
-        Cut
-        <Segments
-          label="The cuts"
-          value={how}
-          onChange={(cut) => onMarks((m) => ({ ...m, cut }))}
-          items={[
-            {
-              value: 'axes',
-              label: 'Major and minor axes',
-              disabled: drawnOnly,
-              title: offField ? 'The centre of the model is off the field' : drawnOnly ? 'The model has no centre and position angle' : undefined,
-            },
-            { value: 'drawn', label: 'A drawn cut' },
-          ]}
-        />
-      </span>
+      {chooser}
     </>
   );
   const base = first.data ? arrays[0]?.data : arrays[0]?.models[0]?.model;
@@ -625,8 +733,8 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
   const unit = first.model.unit;
   const width = Math.round(CELL[size] * 1.8);
   const height = Math.round(width * 0.78);
-  const rows = rowsOf(models, residuals, (m) => residualOf(cubes[m], mode) !== undefined);
-  const placeOf = ({ step }: Cut, pv: PVDiagram, x: number, y: number) =>
+  const rows = rowsOf(models, residuals, (m) => residualOf(items[m], mode) !== undefined);
+  const placeOf = ({ step }: ShownCut, pv: PVDiagram, x: number, y: number) =>
     `${step ? `${short(pv.positions[x] * step)}″` : `${short(pv.positions[x])} px`} along · ${pv.unit ? `${short(pv.spectral[y])} ${pv.unit}` : `channel ${y}`}`;
   const diagramOf = (row: Row, cut: CutArrays) => (row.kind === 'data' ? cut.data : row.kind === 'model' ? cut.models[row.model]?.model : cut.models[row.model]?.residual);
   const hovered = cursor ? cuts.findIndex((cut) => cursor.group === cut.key) : -1;
@@ -648,29 +756,21 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
   const shapeOf = (pv: PVDiagram | undefined): [number, number] => (pv ? [pv.spectral.length, pv.positions.length] : [1, 1]);
   // (the rotation of each model, projected, as dots over a cut along the
   // major axis, in its colour)
-  const rotationOver = (cut: Cut, pv: PVDiagram | undefined) =>
+  const rotationOver = (cut: ShownCut, pv: PVDiagram | undefined) =>
     cut.rotation && pv && cut.step
       ? models.map((m) => (m.observed.rotation ? <RotationDots key={m.key} pv={pv} rotation={m.observed.rotation} step={cut.step!} colour={m.colour} /> : null))
       : null;
-  const locator = (
-    <Locator
-      cube={first}
-      lines={
-        how === 'axes' ? (
-          <>
-            <AxisLine shape={first.model.shape} frame={frame} centre={centre!} pa={pa!} dashed={false} />
-            <AxisLine shape={first.model.shape} frame={frame} centre={centre!} pa={pa! + 90} dashed />
-          </>
-        ) : undefined
-      }
-      ends={how === 'drawn' ? { line: drawn, onChange: (line: Line) => onMarks((m) => ({ ...m, drawn: line })) } : undefined}
-      text={how === 'axes' ? `Through the centre of ${models.length > 1 ? `${models[0].name}, at its` : 'the model, at its'} position angle (${angleText(pa!)}); the minor axis dashed.` : 'Drag the ends of the cut.'}
-      instruction={how === 'drawn'}
-    />
-  );
-  const key = how === 'axes' && models.some((m) => m.observed.rotation) ? <span className="fx-faint fx-small">Dots: the rotation of {models.length > 1 ? 'each model' : 'the model'}, projected.</span> : null;
+  // (the axes: of the cuts, offsets, each its own; of their channels, the
+  // same for all)
+  const foot = (cut: ShownCut, i: number, across: number) => {
+    const pv = arrays[i]?.data ?? arrays[i]?.models[0]?.model;
+    return pv ? <FootAxis key={cut.key} range={edgesOf(pv.positions, cut.step ?? 1)} width={across} label={`offset (${cut.step ? '″' : 'px'})`} /> : <span key={cut.key} />;
+  };
+  const side = (up: number) => (base ? <SideAxis range={edgesOf(base.spectral)} height={up} label={base.unit ? `velocity (${base.unit})` : 'channel'} /> : <span />);
+  const key = cuts.some((cut) => cut.rotation) && models.some((m) => m.observed.rotation) ? <span className="fx-faint fx-small">Dots: the rotation of {models.length > 1 ? 'each model' : 'the model'}, projected.</span> : null;
   if (layout === 'contours') {
     const big = Math.round(width * 1.3);
+    const high = Math.round(big * 0.78);
     const peaks = models.map((_, m) => Math.max(0, ...arrays.map((a) => (a.models[m]?.model ? pvRange(a.models[m].model!)[1] : 0))));
     return (
       <>
@@ -683,7 +783,8 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
           <div className="fx-bd-main">
             <ContourKey models={models} errors={first.error !== undefined} extra={key} />
             <div className="fx-bd-scroll">
-              <div className="fx-bd-flow" style={{ gridTemplateColumns: `repeat(${cuts.length}, ${big}px)` }}>
+              <div className="fx-bd-flow" style={{ gridTemplateColumns: `${AXES.side}px repeat(${cuts.length}, ${big}px)` }}>
+                {side(high)}
                 {cuts.map((cut, i) => (
                   <div key={cut.key}>
                     <span className="fx-bd-head-cell">{cut.title}</span>
@@ -696,7 +797,7 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
                       own={ownColours(own, 'data')}
                       grey
                       width={big}
-                      height={Math.round(big * 0.78)}
+                      height={high}
                       lines={
                         <>
                           {models.map((m, n) =>
@@ -710,14 +811,16 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
                       cursor={cursor}
                       linked={linked}
                       onCursor={setCursor}
-                      label={`The data along the ${cut.title.toLowerCase()}, with the contours of the models`}
+                      label={`The data, ${cut.title.toLowerCase()}, with the contours of the models`}
                     />
                   </div>
                 ))}
+                <span />
+                {cuts.map((cut, i) => foot(cut, i, big))}
               </div>
             </div>
             {!own && (
-              <Bars indent={false}>
+              <Bars indent={AXES.side + 8}>
                 <Bar title="Data" range={range} grey unit={unit} />
               </Bars>
             )}
@@ -737,12 +840,12 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
         <div className="fx-bd-main">
           {key && <p className="fx-bd-key">{key}</p>}
           <div className="fx-bd-scroll">
-            <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px repeat(${cuts.length}, ${width}px)` }}>
+            <div className="fx-bd-grid" style={{ gridTemplateColumns: `${LABELS}px ${AXES.side}px repeat(${cuts.length}, ${width}px)` }}>
+              <span />
               <span />
               {cuts.map((cut) => (
                 <span key={cut.key} className="fx-bd-head-cell">
                   {cut.title}
-                  <small>offset × velocity</small>
                 </span>
               ))}
               {rows.map((row) => (
@@ -754,6 +857,7 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
                   mode={mode}
                   note={rowNote(row, models, row.kind === 'residual' ? arrays.map((a) => a.models[row.model]?.residual?.values) : [], mode, unit)}
                 >
+                  {side(height)}
                   {cuts.map((cut, i) => (
                     <Cell
                       key={cut.key}
@@ -770,15 +874,18 @@ export function PVView({ models, data: dataName, size, residuals, mode, own, lin
                       cursor={cursor}
                       linked={linked}
                       onCursor={setCursor}
-                      label={`${rowWord(row, models)} along the ${cut.title.toLowerCase()}`}
+                      label={`${rowWord(row, models)}, ${cut.title.toLowerCase()}`}
                     />
                   ))}
                 </GridRow>
               ))}
+              <span />
+              <span />
+              {cuts.map((cut, i) => foot(cut, i, width))}
             </div>
           </div>
           {!own && (
-            <Bars>
+            <Bars indent={AFTER_AXES}>
               <Bar title={models.length > 1 ? 'Data and models' : 'Data and model'} range={range} unit={unit} />
               {mode === 'difference' && rows.some((row) => row.kind === 'residual') && <Bar title="Data − model" range={residualRange(mode, range)} diverging unit={unit} />}
             </Bars>
@@ -937,8 +1044,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
   // (of each pin: the spectra of the data, their errors, and each model)
   const per = 2 + cubes.length;
   const spectra = useSpectra(pins.flatMap((pin) => [first.data, first.error, ...cubes.map((cube) => cube.model)].map((array) => ({ path: array?.path, pixel: pin }))));
-  // (the channel under the pointer, of a plot: the whole galaxy, or a pin)
-  const [hover, setHover] = useState<{ plot: number | 'whole'; channel: number } | null>(null);
+  const [hover, setHover] = useState<PlotHover | null>(null);
   if (!first.data) {
     return (
       <>
@@ -952,7 +1058,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
   const spectral = whole?.spectral ?? models[0].observed.velocities ?? null;
   const spectralUnit = whole?.unit ?? 'km/s';
   const unit = first.model.unit;
-  const plots: { key: number | 'whole'; title: string; note: string; data: (number | null)[]; error: (number | null)[] | null; models: { values: (number | null)[]; colour: string | null }[]; unit: string }[] = [];
+  const plots: Plot[] = [];
   if (whole && profiles.every((profile) => profile.data)) {
     plots.push({
       key: 'whole',
@@ -962,35 +1068,31 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
       error: whole.error,
       models: profiles.map((profile, m) => ({ values: profile.data!.model, colour: models[m].colour })),
       unit: `${unit}, summed`,
+      axis: unit ? `sum (${unit})` : 'sum',
     });
   }
   pins.forEach(([x, y], i) => {
     const [data, error, ...rest] = spectra.slice(i * per, (i + 1) * per);
     if (data && rest.every(Boolean)) {
-      plots.push({ key: i, title: `Pin ${i + 1}`, note: placeText(frame, x, y), data: data.values, error: error?.values ?? null, models: rest.map((s, m) => ({ values: s!.values, colour: models[m].colour })), unit });
+      plots.push({
+        key: `pin ${i}`,
+        title: `Pin ${i + 1}`,
+        note: placeText(frame, x, y),
+        data: data.values,
+        error: error?.values ?? null,
+        models: rest.map((s, m) => ({ values: s!.values, colour: models[m].colour })),
+        unit,
+        axis: unit,
+      });
     }
   });
-  const hovered = hover ? plots.find((plot) => plot.key === hover.plot) : undefined;
-  const readout =
-    hover && hovered ? (
-      <>
-        <span>
-          {hovered.title} · {spectral ? `${short(spectral[hover.channel])} ${spectralUnit}` : `channel ${hover.channel}`}
-        </span>
-        {readValues({
-          data: hovered.data[hover.channel] ?? undefined,
-          error: hovered.error?.[hover.channel] ?? undefined,
-          models: hovered.models.map((model, m) => ({ name: models[m].name, colour: models[m].colour, value: model.values[hover.channel] ?? undefined })),
-          unit: hovered.unit,
-        })}
-      </>
-    ) : null;
+  const axis = { values: spectral, unit: spectralUnit };
   return (
     <>
       <ViewBar switcher={switcher} legend={null}>
         <span className="fx-faint fx-small">The global profile, and the spectra at the pins.</span>
       </ViewBar>
-      <Readout hint="Hover a plot: the data and the models in a channel, and what they leave.">{readout}</Readout>
+      <Readout hint={PLOT_HINT}>{plotValues(plots, models, axis, hover)}</Readout>
       <div className="fx-bd-body fx-bd-split">
         <Locator
           cube={first}
@@ -1007,30 +1109,134 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
           ) : plots.length === 0 ? (
             <div className="gx-map-wait fx-bd-plot-wait" />
           ) : (
-            <div className="fx-bd-plots">
-              {plots.map((plot) => (
-                <div key={plot.key} className="fx-bd-plotcard">
-                  <h3>
-                    {plot.title} <small>{plot.note}</small>
-                  </h3>
-                  <ProfilePlot
-                    x={spectral ?? plot.data.map((_, i) => i)}
-                    data={plot.data}
-                    error={plot.error}
-                    models={plot.models}
-                    residuals={residuals}
-                    xLabel={spectral ? `velocity (${spectralUnit})` : 'channel'}
-                    yLabel={plot.key === 'whole' ? `sum (${unit})` : unit}
-                    hover={hover?.plot === plot.key ? hover.channel : null}
-                    onHover={(channel) => setHover(channel === null ? null : { plot: plot.key, channel })}
-                  />
-                </div>
-              ))}
-            </div>
+            <Plots plots={plots} axis={axis} residuals={residuals} hover={hover} onHover={setHover} />
           )}
         </div>
       </div>
     </>
+  );
+}
+
+// The spectra of the regions of an observation: a plot of each, some at a
+// time if they are many
+export function RegionsView({ models, residuals, switcher }: ViewProps) {
+  const items = models.map((model) => model.items[0]);
+  const [first] = items;
+  const [nregions, nchannels] = first.model.shape;
+  const unit = first.model.unit;
+  const read = useArrays([first.data, first.error, ...items.map((item) => item.model)]);
+  const [hover, setHover] = useState<PlotHover | null>(null);
+  const [chosen, setChosen] = useState(0);
+  const last = Math.max(0, nregions - MOST_REGIONS);
+  const start = Math.min(last, chosen);
+  const shown = Array.from({ length: Math.min(nregions, MOST_REGIONS) }, (_, k) => start + k);
+  const spectrumOf = (values: Float32Array | undefined, region: number) =>
+    Array.from({ length: nchannels }, (_, c) => at(values, nregions, region, c) ?? NaN).map((value) => (Number.isFinite(value) ? value : null));
+  const plots = shown.map((region): Plot => {
+    const [data, error, ...rest] = read.map((values) => spectrumOf(values, region));
+    return {
+      key: `region ${region}`,
+      title: `Region ${region + 1}`,
+      note: '',
+      data,
+      error: first.error ? error : null,
+      models: rest.map((values, m) => ({ values, colour: models[m].colour })),
+      unit,
+      axis: unit,
+    };
+  });
+  const axis = { values: models[0].observed.velocities ?? null, unit: 'km/s' };
+  return (
+    <>
+      <ViewBar switcher={switcher} legend={null}>
+        {last > 0 && (
+          <Pager what="region" start={start} last={last} page={MOST_REGIONS} onStart={setChosen}>
+            {shown[0] + 1} … {shown[shown.length - 1] + 1} of {nregions}
+          </Pager>
+        )}
+      </ViewBar>
+      <Readout hint={PLOT_HINT}>{plotValues(plots, models, axis, hover)}</Readout>
+      <div className="fx-bd-body">
+        <p className="fx-bd-key">
+          <ProfileKey models={models} errors={first.error !== undefined} />
+        </p>
+        <Plots plots={plots} axis={axis} residuals={residuals} hover={hover} onHover={setHover} />
+      </div>
+    </>
+  );
+}
+
+// A plot of spectra (see ProfilePlot): its key, its title and a note after
+// it, the data, their errors and each model in every channel, their unit
+// as the readout says it, and what its axis says
+interface Plot {
+  key: string;
+  title: string;
+  note: string;
+  data: (number | null)[];
+  error: (number | null)[] | null;
+  models: { values: (number | null)[]; colour: string | null }[];
+  unit: string;
+  axis: string;
+}
+
+// The channels of plots: their velocities (none: not known), in a unit
+interface PlotAxis {
+  values: number[] | null;
+  unit: string;
+}
+
+// The channel under the pointer, and the plot it is of
+interface PlotHover {
+  plot: string;
+  channel: number;
+}
+
+const PLOT_HINT = 'Hover a plot: the data and the models in a channel, and what they leave.';
+
+// The readout of the channel under the pointer
+function plotValues(plots: Plot[], models: BoardModel[], axis: PlotAxis, hover: PlotHover | null): ReactNode | null {
+  const plot = plots.find(({ key }) => key === hover?.plot);
+  if (!hover || !plot) return null;
+  const { channel } = hover;
+  return (
+    <>
+      <span>
+        {plot.title} · {axis.values ? `${short(axis.values[channel])} ${axis.unit}` : `channel ${channel}`}
+      </span>
+      {readValues({
+        data: plot.data[channel] ?? undefined,
+        error: plot.error?.[channel] ?? undefined,
+        models: plot.models.map((model, m) => ({ name: models[m].name, colour: models[m].colour, value: model.values[channel] ?? undefined })),
+        unit: plot.unit,
+      })}
+    </>
+  );
+}
+
+// Plots of spectra, each in its card
+function Plots({ plots, axis, residuals, hover, onHover }: { plots: Plot[]; axis: PlotAxis; residuals: boolean; hover: PlotHover | null; onHover: (hover: PlotHover | null) => void }) {
+  return (
+    <div className="fx-bd-plots">
+      {plots.map((plot) => (
+        <div key={plot.key} className="fx-bd-plotcard">
+          <h3>
+            {plot.title} <small>{plot.note}</small>
+          </h3>
+          <ProfilePlot
+            x={axis.values ?? plot.data.map((_, i) => i)}
+            data={plot.data}
+            error={plot.error}
+            models={plot.models}
+            residuals={residuals}
+            xLabel={axis.values ? `velocity (${axis.unit})` : 'channel'}
+            yLabel={plot.axis}
+            hover={hover?.plot === plot.key ? hover.channel : null}
+            onHover={(channel) => onHover(channel === null ? null : { plot: plot.key, channel })}
+          />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1274,6 +1480,14 @@ function differenceOf(data: Float32Array, model: Float32Array): Float32Array | u
   return kept.get(model);
 }
 
+// The values of arrays of one channel, in their order (undefined until
+// read, and of none)
+function useArrays(arrays: (ObservedArray | undefined)[]): (Float32Array | undefined)[] {
+  const given = arrays.filter((array) => array !== undefined);
+  const values = useMaps(given.map(({ path }) => ({ path, hdu: 0 })));
+  return arrays.map((array) => array && values[given.indexOf(array)]);
+}
+
 export function MapsView(props: ViewProps) {
   const { models, marks, onMarks } = props;
   const first = models[0];
@@ -1281,10 +1495,8 @@ export function MapsView(props: ViewProps) {
   // (the items of each model, by their names)
   const itemsOf = models.map((model) => new Map(model.items.map((item) => [item.item, item])));
   const arrays = maps.flatMap((item) => [item.data, item.error, ...itemsOf.flatMap((items) => [items.get(item.item)?.model, items.get(item.item)?.residual, items.get(item.item)?.difference])]);
-  const paths = arrays.map((array) => array?.path).filter((path): path is string => path !== undefined);
-  const values = useMaps(paths.map((path) => ({ path, hdu: 0 })));
-  const read = new Map(paths.map((path, i) => [path, values[i]] as const));
-  const of = (array: ObservedArray | undefined) => (array ? read.get(array.path) : undefined);
+  const values = useArrays(arrays);
+  const of = (array: ObservedArray | undefined) => values[arrays.indexOf(array)];
   const columns = maps.map(
     (item): MapColumn => ({
       key: item.item,
