@@ -6,6 +6,8 @@ Tests for the runs of GBKFIT: their manifest, writer and reader
 import datetime
 import json
 import pathlib
+import subprocess
+import sys
 import time
 
 import astropy.io.fits as fits
@@ -143,6 +145,31 @@ def test_a_run_whose_manifest_is_stale_is_interrupted():
             - datetime.timedelta(seconds=age)
         info = manifest | dict(status=status, updated=updated.isoformat())
         assert outputs.Run('run', info).state == state
+
+
+def test_a_run_whose_process_died_is_interrupted_at_once():
+    # Killed, as by the system for want of memory: it says nothing
+    script = (
+        "import os, signal; from gbkfit import outputs; "
+        "run = outputs.create('run', 'fit'); print(flush=True); "
+        "input(); os.kill(os.getpid(), signal.SIGKILL)")
+    with subprocess.Popen(
+            [sys.executable, '-c', script], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE) as process:
+        process.stdout.readline()
+        assert outputs.open('run').state == 'running'
+        process.communicate(b'\n')
+    run = outputs.open('run')
+    assert (run.status, run.state) == ('running', 'interrupted')
+    outputs.reopen('run').close()
+    # Of another machine, it is not known, nor of an older manifest
+    path = pathlib.Path('run', outputs.MANIFEST)
+    manifest = json.loads(path.read_text(encoding='utf-8'))
+    manifest['status'] = 'running'
+    manifest['process']['machine'] = 'elsewhere'
+    assert outputs.Run('run', manifest).state == 'running'
+    del manifest['process']
+    assert outputs.Run('run', manifest).state == 'running'
 
 
 def test_files_of_other_code_are_recorded():

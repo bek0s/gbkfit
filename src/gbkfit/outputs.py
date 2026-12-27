@@ -19,6 +19,7 @@ import datetime
 import json
 import math
 import os
+import platform
 import threading
 import typing
 from collections.abc import Callable, Iterable, Mapping
@@ -89,8 +90,9 @@ _FIGURES = ('png', 'pdf', 'svg')
 _PLAIN = (type(None), bool, int, float, str, list, tuple, dict, np.generic)
 
 # How often an open run rewrites its manifest (s), and how long after
-# that a run that says it is running is taken as interrupted (s): its
-# process died without a word (see Run.state)
+# that a run that says it is running is taken as interrupted (s), where
+# its process cannot be looked up: it died without a word
+# (see Run.state)
 _HEARTBEAT = 60.0
 _STALE = 600.0
 
@@ -254,17 +256,20 @@ class Run:
         self.gbkfit_version: str = manifest['gbkfit_version']
         self.created: str = manifest['created']
         self.updated: str = manifest['updated']
+        self._process: dict[str, Any] | None = manifest.get('process')
         self._products = [Product.load(p) for p in manifest['products']]
 
     @property
     def state(self) -> Status:
         """
         Its status as far as it is known: that of its manifest, but
-        'interrupted' for one that says it is running and has not been
-        rewritten for a while (its process died without a word, e.g.
-        killed by the system for want of memory; see RunWriter).
+        'interrupted' for one that says it is running, whose process
+        died without a word (e.g. killed by the system for want of
+        memory): it is no longer there, or, of a run of another machine,
+        has not rewritten the manifest for a while (see RunWriter).
         """
-        if self.status == 'running' and _age(self.updated) > _STALE:
+        if self.status == 'running' and (
+                _is_gone(self._process) or _age(self.updated) > _STALE):
             return 'interrupted'
         return self.status
 
@@ -665,6 +670,7 @@ class RunWriter:
             options=self._options, status=self._status,
             gbkfit_version=__version__, created=self._created,
             updated=_now(),
+            process=dict(machine=platform.node(), id=os.getpid()),
             products=[p.dump() for p in self._products.values()])
         text = config_text(_strict(manifest), 'json')
         pathutils.write_atomic(
@@ -780,9 +786,9 @@ def reopen(path: str) -> RunWriter:
     run = open(path)
     if run.state == 'running':
         raise ValueError(
-            f"run {run.path} is still running (one whose process died "
-            f"reads 'interrupted' {_STALE / 60:.0f} minutes after it was "
-            f"last updated)")
+            f"run {run.path} is still running (one whose process died on "
+            f"another machine reads 'interrupted' {_STALE / 60:.0f} minutes "
+            f"after it was last updated)")
     return RunWriter(
         run.path, run.task, run.options, run.created, run.products())
 
@@ -1024,6 +1030,26 @@ def _age(time: str) -> float:
     """Return how long ago a time of _now was (s)."""
     now = datetime.datetime.now(datetime.timezone.utc)
     return (now - datetime.datetime.fromisoformat(time)).total_seconds()
+
+
+def _is_gone(process: Mapping[str, Any] | None) -> bool:
+    """
+    Return whether the process that writes a run, as its manifest has it
+    (its machine and its id), is known to be gone: it was of this
+    machine, and is not there. None (of an older manifest), or one of
+    another machine, is not known.
+    """
+    # On Windows, os.kill cannot ask for a process without ending it
+    if (process is None or os.name != 'posix'
+            or process['machine'] != platform.node()):
+        return False
+    try:
+        os.kill(process['id'], 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:  # Of another user
+        return False
+    return False
 
 
 def _unit_text(unit: gbkfit.units.AnyUnit | None) -> str | None:

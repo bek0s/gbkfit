@@ -1,9 +1,10 @@
 // What concerns every screen, on lines under the bar: that the server is
 // gone (see api/events.ts), and that the project was made with an older
 // GBKFIT, whose format this one updates: nothing is saved in it before.
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Connection } from '../api/events.worker';
 import { useMigrateProject, useProject } from '../api/queries';
+import { whenBriefly } from '../components/format';
 import { ProblemSign, type Severity } from '../components/Problems';
 import { Button } from '../components/ui/basics';
 import { Dialog } from '../components/ui/overlays';
@@ -22,9 +23,11 @@ export function Notices({ connection }: { connection: Connection | null }) {
   const { project } = useStudio();
   const older = useOlder();
   const [updating, setUpdating] = useState(false);
+  // (what the page shows, e.g. a run that runs, is of when it was lost)
+  const since = useMemo(() => (connection === 'disconnected' ? whenBriefly(new Date().toISOString()) : null), [connection]);
   return (
     <div className="app-notices">
-      {connection === 'disconnected' && <Notice>Not connected to the server: nothing can be saved or run until it is back.</Notice>}
+      {since !== null && <Notice>No connection to the server since {since}: the page shows what was known then, and nothing can be saved or run until it is back.</Notice>}
       {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints.</Notice>}
       {older && (
         <Notice severity="warning">

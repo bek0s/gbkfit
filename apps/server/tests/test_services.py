@@ -7,6 +7,7 @@ the user.
 import asyncio
 import datetime
 import pathlib
+import signal
 
 import numpy as np
 import pytest
@@ -144,6 +145,35 @@ class HeldProcess:
 
     def result(self):
         return None
+
+
+class KilledProcess(HeldProcess):
+    """A process of a task that the system kills."""
+
+    async def wait(self):
+        return -signal.SIGKILL
+
+    def output(self):
+        return 'fitting'
+
+
+def test_a_job_whose_process_is_killed_says_so(root, setup):
+    class Executor:
+        capacity = 1
+
+        async def start(self, task, options, cwd):
+            return KilledProcess()
+
+    async def run():
+        server = Server(root, Executor())
+        job = await ended(server.jobs.submit('fit', dict(config=setup)))
+        await server.close()
+        return job
+
+    job = asyncio.run(run())
+    assert job.state == 'failed'
+    assert job.output == (
+        "fitting\nkilled by the system (SIGKILL): most often, out of memory")
 
 
 class HeldExecutor:

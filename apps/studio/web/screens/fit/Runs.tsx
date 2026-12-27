@@ -110,10 +110,12 @@ export function useChangeTexts(path: string | null, since: string | null, versio
 }
 
 // The state of a run, as a word and a sign (never colour alone): of its
-// job while it waits or runs, else of its manifest; of one that is done
-// with something wrong, what (warning: all of it, in lines)
+// job while it waits or runs, or if it failed before its end, which its
+// manifest cannot say if it was killed; else of its manifest; of one that
+// is done with something wrong, what (warning: all of it, in lines)
 export function runState(entry: RunEntry, status: string | undefined, result: FitResultGlance | null): { word: string; sign: string; state: string; warning: string | null } {
-  const state = entry.job && (entry.job.state === 'queued' || entry.job.state === 'running') ? entry.job.state : (status ?? entry.job?.state ?? 'unknown');
+  const ofJob = entry.job?.state;
+  const state = ofJob === 'queued' || ofJob === 'running' || (ofJob === 'failed' && status !== 'complete') ? ofJob : (status ?? ofJob ?? 'unknown');
   const signs: Record<string, [string, string]> = {
     queued: ['Waiting', '◌'],
     running: ['Running', '●'],

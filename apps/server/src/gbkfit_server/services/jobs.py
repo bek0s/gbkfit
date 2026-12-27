@@ -12,6 +12,7 @@ import datetime
 import json
 import os
 import shutil
+import signal
 import uuid
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -321,6 +322,8 @@ class Jobs:
         job.output = process.output()
         job.state = 'stopped' if job.id in self._stopping \
             else 'complete' if job.status == 0 else 'failed'
+        if job.state == 'failed' and job.status < 0:
+            job.output = f'{job.output}\n{_killed(-job.status)}'.lstrip()
         if job.task in _PREPARE:
             self._keep_prepared(job, options, process.result())
         job.ended = _now()
@@ -522,6 +525,17 @@ def _setup_runs(config: str) -> str:
             f"{Path(config).name} is not a setup of a project (in its folder "
             f"setups): give the folder of the run (output_dir)")
     return project.make_run_directory(name)
+
+
+def _killed(number: int) -> str:
+    """
+    Return what a job says whose process a signal of a number ended,
+    which itself says nothing.
+    """
+    name = signal.Signals(number).name
+    if name == 'SIGKILL':
+        return f"killed by the system ({name}): most often, out of memory"
+    return f"ended by the system ({name})"
 
 
 def _now() -> str:

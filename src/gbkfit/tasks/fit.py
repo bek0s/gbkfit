@@ -243,8 +243,8 @@ def _products_of_fit(output_dir: str, action: str, *kinds: str) -> list[str]:
         # Two processes would write one run
         if run.state == 'running':
             raise ValueError(
-                "it is still running (one killed reads 'interrupted' ten "
-                "minutes after it stopped)")
+                "it is still running (one killed on another machine reads "
+                "'interrupted' ten minutes after it stopped)")
         files = [run.filename(run.product(kind)) for kind in kinds]
     except (ValueError, LookupError) as e:
         raise ConfigError(
