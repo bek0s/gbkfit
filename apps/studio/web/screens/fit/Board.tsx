@@ -22,7 +22,7 @@
 // data minus the model, and each map in its own colours; Export saves the
 // view as a figure on white (see boardExport), or the models as the
 // observation records them (FITS).
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { api, data } from '../../api/client';
 import { useSchema, useSetupObserved, type SetupObserved } from '../../api/queries';
 import { significant } from '../../components/format';
@@ -245,6 +245,22 @@ function PartMenu({ parts, part, onPart }: { parts: string[]; part: string | nul
 // The colour of a part alone, apart from that of the model
 const PART_COLOUR = 'var(--cat6)';
 
+// What the boards of a fit show, the same at its starts and of each of its
+// runs, which are compared by going from one to the other: the observation
+// chosen, and the view, the part and the marks of each
+interface Shown {
+  chosen: number;
+  views: Record<number, CubeView>;
+  parts: Record<number, string | null>;
+  marks: Record<number, Marks>;
+}
+
+const FitBoards = createContext<[Shown, Dispatch<SetStateAction<Shown>>] | null>(null);
+
+export function FitBoardsProvider({ children }: { children: ReactNode }) {
+  return <FitBoards.Provider value={useState<Shown>({ chosen: 0, views: {}, parts: {}, marks: {} })}>{children}</FitBoards.Provider>;
+}
+
 // The board of a fit: its one model through each of its observations, a
 // tab each, and a part of it alone, if chosen
 export function FitBoard({
@@ -271,13 +287,10 @@ export function FitBoard({
   // What goes after the merits in the head (e.g. those of the last run)
   head?: ReactNode;
 }) {
-  const [chosen, setChosen] = useState(0);
   const display = useBoardDisplay();
-  // (the view, the part and the marks of each observation, kept as it
-  // changes)
-  const [views, setViews] = useState<Record<number, CubeView>>({});
-  const [parts, setParts] = useState<Record<number, string | null>>({});
-  const [marks, setMarks] = useState<Record<number, Marks>>({});
+  const boards = useContext(FitBoards);
+  if (boards === null) throw new Error('the board of a fit is out of a FitBoardsProvider');
+  const [{ chosen, views, parts, marks }, set] = boards;
   const count = Math.max(1, observations.length);
   const index = Math.min(chosen, count - 1);
   const observed = useSetupObserved(path, setup, index);
@@ -320,13 +333,13 @@ export function FitBoard({
       </div>
       <div className="fx-bd-tabs" role="tablist" aria-label="The observations">
         {Array.from({ length: count }, (_, i) => (
-          <button key={i} role="tab" className="fx-bd-tab" aria-selected={i === index} onClick={() => setChosen(i)}>
+          <button key={i} role="tab" className="fx-bd-tab" aria-selected={i === index} onClick={() => set((s) => ({ ...s, chosen: i }))}>
             {label(i)}
             <small>{[type(i) !== null ? kindOf(defs, type(i)!) : null, chi2(i) !== null ? `χ²ᵣ ${significant(chi2(i)!, 4)}` : null].filter(Boolean).join(' · ')}</small>
           </button>
         ))}
         <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={view}>
-          {(shown?.parts?.length ?? 0) > 1 && <PartMenu parts={shown!.parts!} part={part} onPart={(next) => setParts({ ...parts, [index]: next })} />}
+          {(shown?.parts?.length ?? 0) > 1 && <PartMenu parts={shown!.parts!} part={part} onPart={(next) => set((s) => ({ ...s, parts: { ...s.parts, [index]: next } }))} />}
         </BoardTools>
       </div>
       {missed && (
@@ -348,9 +361,9 @@ export function FitBoard({
           data="Data"
           display={display}
           view={view}
-          onView={(next) => setViews({ ...views, [index]: next })}
+          onView={(next) => set((s) => ({ ...s, views: { ...s.views, [index]: next } }))}
           marks={marks[index] ?? NO_MARKS}
-          onMarks={(change) => setMarks((all) => ({ ...all, [index]: change(all[index] ?? NO_MARKS) }))}
+          onMarks={(change) => set((s) => ({ ...s, marks: { ...s.marks, [index]: change(s.marks[index] ?? NO_MARKS) } }))}
         />
       )}
     </section>

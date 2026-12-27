@@ -47,6 +47,7 @@ import {
   type Cursor,
   type ItemArrays,
   type Line,
+  type Marks,
   type ObservedArray,
   type OnSky,
   type Pixel,
@@ -314,7 +315,7 @@ function cellKey(row: Row, column: string | number): string {
 // ---------------------------------------------------------------------------
 // Channels
 
-export function ChannelsView({ models, data: dataName, size, residuals, mode, own, linked, switcher }: ViewProps) {
+export function ChannelsView({ models, data: dataName, size, residuals, mode, own, linked, switcher, marks, onMarks }: ViewProps) {
   const first = cubeOf(models[0].items);
   const cubes = models.map((model) => cubeOf(model.items));
   const [nx, ny, nchannels] = first.model.shape;
@@ -322,15 +323,14 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
   const velocities = observed.velocities ?? null;
   const frame = frameIn(models[0].observed, first.model);
   const [layout, setLayout] = useState<'side' | 'contours'>('side');
-  const [every, setEvery] = useState<'1' | '3' | '5'>('3');
-  const step = Number(every);
+  const { every: step } = marks;
   const count = layout === 'side' ? SIDE_CHANNELS : CONTOUR_CHANNELS;
   const last = Math.max(0, nchannels - 1 - (count - 1) * step);
-  // (at first, the channels about those where the lines of the galaxy
-  // land, or about the middle of the cube)
-  const [chosen, setChosen] = useState<number | null>(null);
-  const middle = nearest(velocities, subjectOf(models).observed.placement?.velocity ?? null) ?? Math.floor(nchannels / 2);
-  const start = Math.min(last, Math.max(0, chosen ?? Math.round(middle - ((count - 1) * step) / 2)));
+  // (at first, the channels about the middle of the light of the data, the
+  // same of every run of a fit; without data, about those where the lines
+  // of the galaxy land, or about the middle of the cube)
+  const middle = observed.middle ?? nearest(velocities, subjectOf(models).observed.placement?.velocity ?? null) ?? Math.floor(nchannels / 2);
+  const start = Math.min(last, Math.max(0, marks.first ?? Math.round(middle - ((count - 1) * step) / 2)));
   const channels = Array.from({ length: count }, (_, k) => start + k * step).filter((c) => c < nchannels);
   // (the data and their errors, of the first model's evaluation; of each
   // model, its model and its residuals shown)
@@ -387,10 +387,10 @@ export function ChannelsView({ models, data: dataName, size, residuals, mode, ow
       />
       <span className="fx-bd-option">
         Every
-        <Segments label="Every how many channels" value={every} onChange={setEvery} items={(['1', '3', '5'] as const).map((value) => ({ value, label: value }))} />
+        <Segments label="Every how many channels" value={String(step)} onChange={(every) => onMarks((m) => ({ ...m, every: Number(every) as Marks['every'] }))} items={['1', '3', '5'].map((value) => ({ value, label: value }))} />
         channel
       </span>
-      <Pager what="channel" start={start} last={last} page={count * step} onStart={setChosen}>
+      <Pager what="channel" start={start} last={last} page={count * step} onStart={(first) => onMarks((m) => ({ ...m, first }))}>
         {velocityOf(channels[0])} … {velocityOf(channels[channels.length - 1])}
       </Pager>
     </>

@@ -27,6 +27,7 @@ from gbkfit_server.api import create_app, openapi
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid
 from gbkfit_server.services.executors import LocalExecutor
+from gbkfit_server.services.renders import ObservedArray, _middle_channel
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.views import model_moments_of
 from gbkfit_server.services.workspace import Workspace
@@ -3203,6 +3204,23 @@ def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
     cube['spectral'] |= dict(rest='3727.09 Angstrom')
     assert client.post('/api/v1/views/observed', json=ids).json()[
         'lines'] == ['oii3726 + oii3729']
+
+
+def test_the_middle_of_the_light_of_data_is_of_their_line():
+    # A line of 20 in channels 6 to 8 of 11, with noise of 1, and
+    # without errors, of data cut to their light
+    values = np.random.default_rng(3).normal(0, 1, (11, 12, 12))
+    values[6:9, 4:8, 4:8] += 20
+
+    def middle(data, **arrays):
+        return _middle_channel([
+            ObservedArray(kind, 'spectra', array, '', None)
+            for kind, array in dict(data=data, **arrays).items()])
+    assert middle(values, error=np.ones_like(values)) == 7
+    assert middle(np.where(values > 5, values, np.nan)) == 7
+    # No light, or no cube
+    assert middle(np.zeros((11, 4, 4))) is None
+    assert middle(np.ones((4, 4))) is None
 
 
 @pytest.mark.parametrize('posa, middle, ends', [

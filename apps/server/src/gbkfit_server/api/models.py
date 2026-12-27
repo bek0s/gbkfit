@@ -919,7 +919,9 @@ class ObservedInfo(BaseModel):
     (null if it has none), its merits (null without data) and the names
     of the parts of its model that can be seen alone (its galaxies and
     their components, if several; see SetupObservedRequest); and the
-    velocities of its channels (km/s; null without a spectral axis).
+    velocities of its channels (km/s; null without a spectral axis), and
+    the channel in the middle of the light of its data (null without a
+    cube of data).
     """
     type: str
     arrays: list[ObservedArrayInfo]
@@ -932,6 +934,7 @@ class ObservedInfo(BaseModel):
     merits: MeritsInfo | None = None
     parts: list[str] = []
     velocities: list[float] | None = None
+    middle: int | None = None
 
 
 class FittedDatasetInfo(BaseModel):

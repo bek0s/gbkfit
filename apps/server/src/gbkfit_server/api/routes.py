@@ -1048,7 +1048,8 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
         type=observed.type, arrays=arrays, notes=observed.notes,
         lines=[line.name for line in observed.lines], rota=observed.rota,
         psf=observed.psf, placement=placement, rotation=rotation,
-        merits=merits, parts=observed.parts, velocities=velocities)
+        merits=merits, parts=observed.parts, velocities=velocities,
+        middle=observed.middle)
 
 
 def _finite(value: float) -> float | None:

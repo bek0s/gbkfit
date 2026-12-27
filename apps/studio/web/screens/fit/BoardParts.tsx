@@ -64,9 +64,12 @@ export interface Marks {
   drawn: Line | null;
   across: Line | null;
   line: string | null;
+  // The channels shown: the first (null: none chosen), and every how many
+  first: number | null;
+  every: 1 | 3 | 5;
 }
 
-export const NO_MARKS: Marks = { pins: [], cut: 'axes', drawn: null, across: null, line: null };
+export const NO_MARKS: Marks = { pins: [], cut: 'axes', drawn: null, across: null, line: null, first: null, every: 3 };
 
 // A model on the board: its key, its name (of its rows), its colour (CSS;
 // none: the colour of the model of the board), the reduced χ² of its data

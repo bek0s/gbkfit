@@ -26,6 +26,7 @@ import { DeviceMenu, deviceRefusal } from './DeviceMenu';
 import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';
 import { currentProperties, itemsOf, needsSolve, withOwnProperty, withSolves, type Options } from './recipe';
+import { FitBoardsProvider } from './Board';
 import { DeleteRunDialog, RunCard, RunPage, useFitRuns, type RunEntry } from './Runs';
 import { StartView } from './Start';
 
@@ -208,7 +209,7 @@ function FitPicture({
           </button>
         </li>
       </ol>
-      {current ? <RunPage key={current.key} project={project} entry={current} before={entries[entries.indexOf(current) - 1] ?? null} onStarts={onStarts} /> : children}
+      <FitBoardsProvider>{current ? <RunPage key={current.key} project={project} entry={current} before={entries[entries.indexOf(current) - 1] ?? null} onStarts={onStarts} /> : children}</FitBoardsProvider>
       {deleting && (
         <DeleteRunDialog
           project={project}

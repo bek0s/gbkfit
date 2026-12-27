@@ -20,7 +20,7 @@ import logging
 import math
 import os
 import threading
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any, Literal
 
 import astropy.units
@@ -362,17 +362,19 @@ class Observed:
     of the observation (e.g. 'pixel_spectra'), its arrays (the model of
     each item, and the data and errors of the data, if it has them), the
     velocities of its channels (km/s; None without a spectral axis), the
-    lines of the galaxy in its cube, if known (see _cube_lines), and the
-    warnings of the library as it set them up (e.g. a PSF narrower
-    than the pixels), and its pixels on the sky: their size (x, y;
-    arcsec) and the pixel (x, y; 0-based) that the model measures
-    positions from, and their rotation (degrees; see Coords); the axes
-    of its PSF (see psf_axes; None without one); and where the galaxy is
-    for it (see Placement; of a setup, its first galaxy that the
-    observation sees; None without one), and of a setup, the rotation of
-    that galaxy along its major axis (see Rotation; None if it has
-    none), its merits (see Merits; None without data) and the names of
-    the parts of its model that can be seen alone (see parts.parts_of).
+    channel in the middle of the light of its data (see _middle_channel;
+    None without a cube of data), the lines of the galaxy in its cube,
+    if known (see _cube_lines), and the warnings of the library as it
+    set them up (e.g. a PSF narrower than the pixels), and its pixels on
+    the sky: their size (x, y; arcsec) and the pixel (x, y; 0-based)
+    that the model measures positions from, and their rotation (degrees;
+    see Coords); the axes of its PSF (see psf_axes; None without one);
+    and where the galaxy is for it (see Placement; of a setup, its first
+    galaxy that the observation sees; None without one), and of a setup,
+    the rotation of that galaxy along its major axis (see Rotation; None
+    if it has none), its merits (see Merits; None without data) and the
+    names of the parts of its model that can be seen alone
+    (see parts.parts_of).
     """
     type: str
     arrays: list[ObservedArray]
@@ -382,6 +384,7 @@ class Observed:
     rpix: tuple[float, float]
     rota: float
     psf: tuple[float, float, float | None] | None
+    middle: int | None = None
     lines: tuple[CubeLine, ...] = ()
     placement: Placement | None = None
     rotation: Rotation | None = None
@@ -1420,7 +1423,29 @@ def _observed(
     return Observed(
         observation.type(), arrays, velocities, notes,
         (float(step[0]), float(step[1])), (float(rpix[0]), float(rpix[1])),
-        float(observation.rota()), None if psf is None else psf_axes(psf))
+        float(observation.rota()), None if psf is None else psf_axes(psf),
+        _middle_channel(arrays))
+
+
+def _middle_channel(arrays: Sequence[ObservedArray]) -> int | None:
+    """
+    Return the channel in the middle of the light of the cube of data
+    among the arrays of an observation: that with half of the light in
+    the voxels brighter than 3 times their errors, if it has them, or
+    than 0, on each side; None without a cube, or without light.
+    """
+    cubes = {array.kind: array.values for array in arrays
+             if array.values.ndim == 3}
+    data = cubes.get('data')
+    if data is None:
+        return None
+    errors = cubes.get('error')
+    light = np.sum(
+        data, axis=(1, 2), dtype=float,
+        where=data > (0 if errors is None else 3 * errors))
+    if not light.sum() > 0:
+        return None
+    return int(np.searchsorted(np.cumsum(light), light.sum() / 2))
 
 
 def _cube_lines(

@@ -2916,7 +2916,9 @@ export interface components {
          *     (null if it has none), its merits (null without data) and the names
          *     of the parts of its model that can be seen alone (its galaxies and
          *     their components, if several; see SetupObservedRequest); and the
-         *     velocities of its channels (km/s; null without a spectral axis).
+         *     velocities of its channels (km/s; null without a spectral axis), and
+         *     the channel in the middle of the light of its data (null without a
+         *     cube of data).
          */
         ObservedInfo: {
             /** Type */
@@ -2945,6 +2947,8 @@ export interface components {
             parts: string[];
             /** Velocities */
             velocities?: number[] | null;
+            /** Middle */
+            middle?: number | null;
         };
         /**
          * ObservedRequest
