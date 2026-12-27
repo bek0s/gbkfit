@@ -318,6 +318,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset Map
+         * @description Return a map of a dataset of a project as a fit has it (see
+         *     Datasets.map): a frame of one array, by the name of its item (ny,
+         *     nx; NaN where a value is left out), whose header has its unit.
+         */
+        post: operations["dataset_map_api_v1_datasets_map_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/moments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset Moments
+         * @description Return the quick moment maps of a dataset of a cube of a project, as
+         *     a fit has it (see Datasets.moments), as a frame of arrays (ny, nx)
+         *     named so (as /views/moments), whose header says whether they are of
+         *     all the voxels the dataset keeps, whatever the signal-to-noise
+         *     ratio, as these are its signal alone (is_signal_alone; e.g. by the
+         *     mask of its light).
+         */
+        post: operations["dataset_moments_api_v1_datasets_moments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/header/{path}": {
         parameters: {
             query?: never;
@@ -427,8 +474,10 @@ export interface paths {
          *     given (e.g. of the data, the moments of a model measured alike;
          *     see Views.moments): measured as moments, its flux, velocity,
          *     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
-         *     fitted to each spectrum, its h3 and h4. Its spectral axis is read so
-         *     (see _reading): its channels must be velocities. Of a cube of an
+         *     fitted to each spectrum, its h3 and h4. The noise is that of the
+         *     cube at the path error, if given, else measured. Its spectral axis
+         *     is read so (see _reading): its channels must be velocities; all of
+         *     them, or from c0 to c1 (inclusive), if given. Of a cube of an
          *     observation, they are about one of its lines, by name, if given (see
          *     ObservedInfo).
          */
@@ -1986,6 +2035,55 @@ export interface components {
             };
             /** Type */
             type?: string | null;
+        };
+        /**
+         * DatasetMapRequest
+         * @description A map of a dataset of a project to look at (see Datasets.map): the
+         *     project, the dataset (a piece of the project by name, or its
+         *     options) and the name of its item (e.g. 'moment1').
+         */
+        DatasetMapRequest: {
+            /** Project */
+            project: string;
+            /** Dataset */
+            dataset: string | {
+                [key: string]: unknown;
+            };
+            /** Item */
+            item: string;
+        };
+        /**
+         * DatasetMomentsRequest
+         * @description A dataset of a cube of a project to measure the quick moment maps of
+         *     (see Datasets.moments): the project, the dataset (a piece of the
+         *     project by name, or its options), the signal-to-noise ratio of the
+         *     seeds of the mask of its signal (0: all its voxels), the method, and
+         *     the range of its channels (the first and the last, inclusive; null:
+         *     all).
+         */
+        DatasetMomentsRequest: {
+            /** Project */
+            project: string;
+            /** Dataset */
+            dataset: string | {
+                [key: string]: unknown;
+            };
+            /**
+             * Snr
+             * @default 5
+             */
+            snr: number;
+            /**
+             * Method
+             * @default moments
+             * @enum {string}
+             */
+            method: "moments" | "gauss_hermite";
+            /** Channels */
+            channels?: [
+                number,
+                number
+            ] | null;
         };
         /**
          * DatasetPictureInfo
@@ -4297,6 +4395,72 @@ export interface operations {
             };
         };
     };
+    dataset_map_api_v1_datasets_map_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetMapRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dataset_moments_api_v1_datasets_moments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetMomentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     header_api_v1_header__path__get: {
         parameters: {
             query?: {
@@ -4458,6 +4622,9 @@ export interface operations {
                 method?: "moments" | "gauss_hermite";
                 mask?: string | null;
                 line?: string | null;
+                error?: string | null;
+                c0?: number | null;
+                c1?: number | null;
                 spectral_rest?: string | null;
                 spectral_convention?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;

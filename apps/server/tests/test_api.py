@@ -2270,12 +2270,101 @@ def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):
     np.testing.assert_allclose(velocity[block], 50, atol=1)
 
 
+def moments_of_dataset(client, dataset, **options):
+    """Return the quick moment maps of a dataset, and their header."""
+    response = client.post('/api/v1/datasets/moments', json=dict(
+        project='study', dataset=dataset) | options)
+    assert response.status_code == 200, response.text
+    header, data = frames.decode(response.content)
+    names = [array['name'] for array in header['arrays']]
+    return dict(zip(names, frames.arrays(header, data))), header
+
+
+def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
+        client, root):
+    # Noise of 1; an artefact of 30 at 10 km/s in a block of pixels; and
+    # a galaxy of 2, too faint for seeds of 5, in another, that turns
+    # about 50 km/s: from 30 to 70 km/s
+    values = np.random.default_rng(1).normal(0, 1, (11, 12, 12))
+    artefact, galaxy = np.zeros((2, 12, 12), bool)
+    artefact[1:4, 1:4] = galaxy[6:11, 6:11] = True
+    values[0:3, artefact] += 30
+    mask = np.zeros(values.shape)
+    for x in range(6, 11):
+        mask[x - 4:x - 1, 6:11, x] = 1
+    values += 2 * mask
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+        CDELT2=1 / 3600, CTYPE3='VRAD', CRVAL3=0, CDELT3=10000, CRPIX3=1,
+        CUNIT3='m/s') | SKY_REFERENCES)
+    cut = np.where(values > 10, values, np.nan)
+    for name, cube in dict(cube=values, mask=mask, cut=cut).items():
+        fits.writeto(
+            pathlib.Path(root, f'study/data/{name}.fits'),
+            cube.astype(np.float32), header)
+    cube = dict(type='pixel_spectra', data='data/cube.fits', error=1)
+    # The signal is the artefact; that of the mask of the light, the
+    # galaxy, whatever its signal-to-noise ratio
+    maps, header = moments_of_dataset(client, cube)
+    assert not header['is_signal_alone']
+    np.testing.assert_array_equal(np.isfinite(maps['flux']), artefact)
+    maps, header = moments_of_dataset(
+        client, cube | dict(mask='data/mask.fits'))
+    assert header['is_signal_alone']
+    np.testing.assert_array_equal(np.isfinite(maps['flux']), galaxy)
+    assert np.nanmedian(maps['velocity']) == pytest.approx(50, abs=3)
+    # The noise is that of its errors: of 10, nothing is above 5
+    maps, _ = moments_of_dataset(client, cube | dict(error=10))
+    assert np.isnan(maps['flux']).all()
+    # Of values cut to the brightest, none is negative to measure the
+    # noise from: those kept are the signal
+    maps, header = moments_of_dataset(
+        client, dict(type='pixel_spectra', data='data/cut.fits'))
+    assert header['is_signal_alone']
+    np.testing.assert_array_equal(np.isfinite(maps['flux']), artefact)
+    # Of the channels chosen, without those of the artefact
+    maps, _ = moments_of_dataset(client, cube, snr=0, channels=[4, 6])
+    assert np.nanmedian(maps['velocity'][galaxy]) == pytest.approx(50, abs=3)
+    assert client.post('/api/v1/datasets/moments', json=dict(
+        project='study', dataset=cube, channels=[4, 11])).status_code == 400
+
+
+def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
+        client, root):
+    # Masked, or of an error of 0
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
+        CDELT2=1 / 3600) | SKY_REFERENCES)
+    mask, error = np.ones((2, 3, 4))
+    mask[0, 1] = error[2, 3] = 0
+    for name, values in dict(
+            v=np.zeros((3, 4)), vmask=mask, verror=error).items():
+        fits.writeto(
+            pathlib.Path(root, f'study/data/{name}.fits'),
+            values.astype(np.float32), header)
+    request = dict(project='study', dataset=dict(
+        type='pixel_moments', moment1=dict(
+            data='data/v.fits', mask='data/vmask.fits',
+            error='data/verror.fits', unit='m/s')))
+    header, data = frames.decode(client.post(
+        '/api/v1/datasets/map', json=request | dict(item='moment1')).content)
+    [velocity] = frames.arrays(header, data)
+    left_out = np.zeros((3, 4), bool)
+    left_out[0, 1] = left_out[2, 3] = True
+    np.testing.assert_array_equal(np.isnan(velocity), left_out)
+    # In the unit the fit has them in, not in that of their file
+    assert header['unit'] == 'km s-1'
+    assert client.post(
+        '/api/v1/datasets/map',
+        json=request | dict(item='moment0')).status_code == 400
+
+
 def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     # Data: noise of 1, and a line of 20 at 50 km/s in the spectra of a
     # block of 4 x 4 pixels, in 11 channels of 10 km/s (from 0); a
     # model: the line alone, and light off the block where the data have
     # none; errors of 1
-    values = np.random.default_rng(1).normal(0, 1, (11, 12, 12))
+    values = np.random.default_rng(3).normal(0, 1, (11, 12, 12))
     values[4:7, 4:8, 4:8] += 20
     model = np.zeros((11, 12, 12))
     model[4:7, 4:8, 4:8] = 20
@@ -2298,6 +2387,15 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
         params=dict(hdu=0, snr=5, mask=data)).content)
     flux, *_ = frames.arrays(header, arrays)
     assert np.isnan(flux[0, 0]) and np.isfinite(flux[4:8, 4:8]).all()
+    # The noise of errors 10 times larger: no signal
+    fits.writeto(
+        pathlib.Path(root, 'study/data/large.fits'),
+        np.full((11, 12, 12), 10, np.float32), fits.getheader(
+            pathlib.Path(root, 'study/data/error.fits')))
+    head, arrays = frames.decode(client.get(
+        f'/api/v1/views/moments/{data}',
+        params=dict(hdu=0, snr=5, error='study/data/large.fits')).content)
+    assert np.isnan(frames.arrays(head, arrays)[0]).all()
     # The profiles over the 16 pixels of the block, the error of 16
     # values of 1 in each channel
     profiles = client.get('/api/v1/views/profiles', params=dict(

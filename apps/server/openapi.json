@@ -907,6 +907,76 @@
         }
       }
     },
+    "/api/v1/datasets/map": {
+      "post": {
+        "summary": "Dataset Map",
+        "description": "Return a map of a dataset of a project as a fit has it (see\nDatasets.map): a frame of one array, by the name of its item (ny,\nnx; NaN where a value is left out), whose header has its unit.",
+        "operationId": "dataset_map_api_v1_datasets_map_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetMapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/datasets/moments": {
+      "post": {
+        "summary": "Dataset Moments",
+        "description": "Return the quick moment maps of a dataset of a cube of a project, as\na fit has it (see Datasets.moments), as a frame of arrays (ny, nx)\nnamed so (as /views/moments), whose header says whether they are of\nall the voxels the dataset keeps, whatever the signal-to-noise\nratio, as these are its signal alone (is_signal_alone; e.g. by the\nmask of its light).",
+        "operationId": "dataset_moments_api_v1_datasets_moments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetMomentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/header/{path}": {
       "get": {
         "summary": "Header",
@@ -1433,7 +1503,7 @@
     "/api/v1/views/moments/{path}": {
       "get": {
         "summary": "View Moments",
-        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike;\nsee Views.moments): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. Its spectral axis is read so\n(see _reading): its channels must be velocities. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
+        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike;\nsee Views.moments): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. The noise is that of the\ncube at the path error, if given, else measured. Its spectral axis\nis read so (see _reading): its channels must be velocities; all of\nthem, or from c0 to c1 (inclusive), if given. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
         "operationId": "view_moments_api_v1_views_moments__path__get",
         "parameters": [
           {
@@ -1508,6 +1578,54 @@
                 }
               ],
               "title": "Line"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          },
+          {
+            "name": "c0",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "C0"
+            }
+          },
+          {
+            "name": "c1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "C1"
             }
           },
           {
@@ -4793,6 +4911,100 @@
         ],
         "title": "DatasetGivesRequest",
         "description": "A dataset to copy into an observation of a type\n(see Observations.of_dataset): the project, the dataset (a piece of\nthe project by name, or its options), and the type of the\nobservation (null for that of such data)."
+      },
+      "DatasetMapRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "dataset",
+          "item"
+        ],
+        "title": "DatasetMapRequest",
+        "description": "A map of a dataset of a project to look at (see Datasets.map): the\nproject, the dataset (a piece of the project by name, or its\noptions) and the name of its item (e.g. 'moment1')."
+      },
+      "DatasetMomentsRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "snr": {
+            "type": "number",
+            "title": "Snr",
+            "default": 5
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "moments",
+              "gauss_hermite"
+            ],
+            "title": "Method",
+            "default": "moments"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "dataset"
+        ],
+        "title": "DatasetMomentsRequest",
+        "description": "A dataset of a cube of a project to measure the quick moment maps of\n(see Datasets.moments): the project, the dataset (a piece of the\nproject by name, or its options), the signal-to-noise ratio of the\nseeds of the mask of its signal (0: all its voxels), the method, and\nthe range of its channels (the first and the last, inclusive; null:\nall)."
       },
       "DatasetPictureInfo": {
         "properties": {

@@ -823,6 +823,12 @@ def test_the_mask_of_signal_keeps_a_line_and_leaves_the_noise():
     mask = prep.signal_mask(cube, 5, 2.5, 0.1)
     assert mask[8:12, 10:20, 10:20].all()
     assert mask.sum() < 1.1 * 400
+    # Cut to its positive values, its noise cannot be measured: given
+    positive = np.where(cube > 0, cube, np.nan)
+    assert not prep.signal_mask(positive, 5, 2.5, 0.1).any()
+    np.testing.assert_array_equal(prep.signal_mask(
+        positive, 5, 2.5, 0.1, np.ones_like(cube)), prep.signal_mask(
+            cube, 5, 2.5, 0.1, np.ones_like(cube)))
 
 
 def test_datasets_dumped_together_need_a_prefix_each(tmp_path):

@@ -195,7 +195,13 @@ export function Dataset({ name }: { name: string }) {
           width={380}
           picture={
             <div className="ds-view">
-              <DatasetViewer resolved={resolved} edits={null} selection={selection} onSelection={setSelection} />
+              <DatasetViewer
+                resolved={resolved}
+                dataset={hasErrors(datasetProblems) || isReading(resolved) ? null : { project: root, options }}
+                edits={null}
+                selection={selection}
+                onSelection={setSelection}
+              />
             </div>
           }
           sheet={
@@ -412,6 +418,8 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
       onChange={setShowing}
     />
   );
+  const isShownRead = view === 'prepared' ? !isReading(shown) : !editor.reading && !hasErrors(editor.problems);
+  const datasetShown = isShownRead ? { project, options: datasetOptions(shown, project) } : null;
   const keys = resolved.slots.map((slot) => slot.key);
   const cropToSelection =
     selection.region === null && selection.band === null
@@ -434,6 +442,7 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
           <DatasetViewer
             key={view}
             resolved={shown}
+            dataset={datasetShown}
             edits={view === 'original' ? draft.edits : null}
             selection={selections[view]}
             onSelection={(next) => setSelections({ ...selections, [view]: next })}

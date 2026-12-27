@@ -1012,7 +1012,7 @@ function Locator({
   instruction?: boolean;
 }) {
   const source = cube.data ?? cube.model;
-  const [moments] = useMomentsOf([{ path: source.path, snr: cube.data ? SNR : 0, mask: null }]);
+  const [moments] = useMomentsOf([{ path: source.path, snr: cube.data ? SNR : 0, mask: null, error: cube.error?.path ?? null }]);
   const flux = moments.data?.find((array) => array.info.name === 'flux');
   const [nx, ny] = source.shape;
   const range = flux ? robustRange(flux.values, 'sequential') : ([0, 1] as [number, number]);
@@ -1113,7 +1113,7 @@ export function SpectraView({ models, residuals, switcher, marks, onMarks }: Vie
     plots.push({
       key: 'whole',
       title: 'Whole galaxy',
-      note: `over the ${whole.npixels} pixels of the data's signal`,
+      note: whole.npixels === 0 ? `no signal above ${SNR}σ in the data` : `over the ${whole.npixels} pixels of the data's signal`,
       data: whole.data,
       error: whole.error,
       models: profiles.map((profile, m) => ({ model: models[m], values: profile.data!.model })),
@@ -1496,11 +1496,12 @@ export function MomentsView(props: ViewProps) {
   const first = cubeOf(lined.items);
   const [data, ...models] = useMomentsOf(
     [
-      { path: first.data?.path, snr: SNR, mask: null },
+      { path: first.data?.path, snr: SNR, mask: null, error: first.error?.path ?? null },
       ...props.models.map((model) => ({
         path: line === null || model.observed.lines.includes(line) ? cubeOf(model.items).model.path : undefined,
         snr: first.data ? SNR : 0,
         mask: first.data?.path ?? null,
+        error: first.error?.path ?? null,
       })),
     ],
     line,

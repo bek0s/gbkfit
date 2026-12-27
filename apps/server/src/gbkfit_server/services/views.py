@@ -43,7 +43,11 @@ __all__ = [
     'CubeLine',
     'Profiles',
     'Reading',
-    'Views'
+    'Views',
+    'channel_range',
+    'is_signal_alone',
+    'moments_of',
+    'signal_of'
 ]
 
 
@@ -73,6 +77,12 @@ _SPECTRAL_UNITS = dict(
 # of the mask kept, as a fraction of the largest (see prep.signal_mask)
 _GROW = 0.5
 _REGIONS = 0.1
+
+# The most of the voxels of the pixels and channels of data that a mask
+# of their light leaves (e.g. that of SoFiA), as a fraction; one that
+# leaves more (e.g. of bad pixels, or without outliers) is not one
+# (see is_signal_alone)
+_LIGHT_FRACTION = 0.5
 
 # The values sampled for the range of the colours of a cube, and the
 # percentiles of the range: from the median (of the noise, in a cube of
@@ -189,11 +199,12 @@ class Views:
         self._cubes: collections.OrderedDict[tuple, Cube] = \
             collections.OrderedDict()
         # The moment maps of the cubes kept, by their signal-to-noise
-        # ratios, methods, the cubes of their masks and their lines; and
-        # the masks of their signal, by their signal-to-noise ratios
+        # ratios, methods, the cubes of their masks and of the errors of
+        # these, their lines and channels; and the masks of their
+        # signal, by their signal-to-noise ratios and errors
         self._moments: dict[
             tuple, dict[tuple, dict[str, np.ndarray]]] = {}
-        self._masks: dict[tuple, dict[float, np.ndarray]] = {}
+        self._masks: dict[tuple, dict[tuple, np.ndarray]] = {}
         self._lock = threading.Lock()
         # The cubes made here, by their paths, and how many were made
         self._made: collections.OrderedDict[str, Cube] = \
@@ -349,59 +360,65 @@ class Views:
 
     def signal(
             self, path: str, hdu: int, snr: float,
-            reading: Reading = Reading()
+            reading: Reading = Reading(), error: str | None = None
     ) -> np.ndarray:
         """
-        Return the mask of the signal of a cube (True where kept): its
-        voxels grown from seeds of a signal-to-noise ratio
-        (see prep.signal_mask), of its channels as read so (see cube).
+        Return the mask of the signal of a cube (True where kept;
+        see signal_of), of its channels as read so (see cube), of the
+        errors of the cube at the path error, if given (its array 0).
 
         Raises
         ------
         Invalid
-            As cube.
+            If the cube of the errors is not of its shape (or as cube).
         """
         cube = self.cube(path, hdu, reading)
+        errors = None if error is None else self.cube(error, 0).values
+        if errors is not None and errors.shape != cube.values.shape:
+            raise Invalid(
+                f"the cube of the errors, {error}, is of the shape "
+                f"{errors.shape}, not that of '{path}', "
+                f"{cube.values.shape}")
         key = self._key(path, hdu, reading)
         with self._lock:
-            if snr in self._masks.get(key, {}):
-                return self._masks[key][snr]
-        mask = prep.signal_mask(cube.values, snr, _GROW * snr, _REGIONS)
+            if (snr, error) in self._masks.get(key, {}):
+                return self._masks[key][snr, error]
+        mask = signal_of(cube.values, snr, errors)
         with self._lock:
             if self._kept(key):
-                self._masks.setdefault(key, {})[snr] = mask
+                self._masks.setdefault(key, {})[snr, error] = mask
         return mask
 
     def moments(
             self, path: str, hdu: int, snr: float,
             method: Literal['moments', 'gauss_hermite'] = 'moments',
             reading: Reading = Reading(), mask: str | None = None,
-            line: str | None = None
+            line: str | None = None, error: str | None = None,
+            channels: tuple[int, int] | None = None
     ) -> dict[str, np.ndarray]:
         """
-        Return the quick moment maps of a cube, by name, of the voxels
-        of the mask of its signal grown from seeds of a signal-to-noise
-        ratio (see signal; 0: of all of them), or of that of the signal
-        of another cube of its shape, at the path mask, if given (its
-        array 0, as read so: e.g. of the data, the moments of a model
-        measured alike): measured as moments, its flux, velocity,
-        dispersion, skewness and kurtosis; or of a Gauss-Hermite series
-        fitted to each spectrum (slower), its h3 and h4
-        (see gbkfit.moments.moment_maps); of its channels as read so
-        (see cube: those of wavelengths or frequencies are velocities of
-        the rest given); of all of them, or of those of one of its lines
-        (see CubeLine), by its name, if given.
+        Return the quick moment maps of a cube, by name (see
+        moments_of), of the voxels of the mask of its signal of a
+        signal-to-noise ratio (see signal; 0: of all of them), or of
+        that of the signal of another cube of its shape, at the path
+        mask, if given (its array 0, as read so: e.g. of the data, the
+        moments of a model measured alike), of the errors of the cube at
+        the path error, if given; of its channels as read so (see cube:
+        those of wavelengths or frequencies are velocities of the rest
+        given): of all of them, of a range (the first and the last,
+        inclusive), or of those of one of its lines (see CubeLine), by
+        its name, if given.
 
         Raises
         ------
         Invalid
             If its channels are not of velocities, as read so, or the
             cube of the mask is not of its shape, or it has no such line
-            (or as cube).
+            or channels (or as cube).
         """
         cube = self.cube(path, hdu, reading)
         key = self._key(path, hdu, reading)
-        kept = (snr, method, mask, line)
+        kept = (snr, method, mask, line, error, channels)
         with self._lock:
             if kept in self._moments.get(key, {}):
                 return self._moments[key][kept]
@@ -411,38 +428,24 @@ class Views:
                 f"the channels of '{path}' are not of velocities: its "
                 f"moments need them (of wavelengths or frequencies, the "
                 f"rest of a line)")
-        channels = slice(None)
+        part = channel_range(cube.values.shape[0], channels)
+        velocities = velocities[part]
         if line is not None:
             about = next((x for x in cube.lines if x.name == line), None)
             if about is None:
                 raise Invalid(f"the cube '{path}' has no line {line}")
-            channels, velocities = about.channels, about.velocities
-        values, blank = cube.values[channels], None
+            part, velocities = about.channels, about.velocities
+        signal = None
         if snr != 0:
-            signal = self.signal(mask or path, 0 if mask else hdu, snr,
-                                 reading)
+            signal = self.signal(
+                mask or path, 0 if mask else hdu, snr, reading, error)
             if signal.shape != cube.values.shape:
                 raise Invalid(
                     f"the cube of the mask, {mask}, is of the shape "
                     f"{signal.shape}, not that of '{path}', "
                     f"{cube.values.shape}")
-            # A voxel left out has no flux: a missing value (NaN) would
-            # mask the moments of its whole spectrum; see moment_maps;
-            # the pixels with none kept have no moments
-            signal = signal[channels]
-            values = np.where(signal, values, 0)
-            blank = ~signal.any(axis=0)
-        maps = gbkfit.moments.moment_maps(
-            values, velocities, orders=(0, 1, 2, 3, 4), method=method)
-        result = dict(
-            flux=maps.data['moment0'], velocity=maps.data['moment1'],
-            dispersion=maps.data['moment2'], skewness=maps.skewness(),
-            kurtosis=maps.kurtosis()) if method == 'moments' \
-            else dict(h3=maps.data['h3'], h4=maps.data['h4'])
-        if blank is not None:
-            result = {
-                name: np.where(blank, np.nan, values)
-                for name, values in result.items()}
+            signal = signal[part]
+        result = moments_of(cube.values[part], velocities, signal, method)
         with self._lock:
             if self._kept(key):
                 self._moments.setdefault(key, {})[kept] = result
@@ -469,7 +472,7 @@ class Views:
             raise Invalid(
                 f"the cubes are not of one shape: "
                 f"{[c.values.shape for c in cubes]}")
-        footprint = self.signal(data, 0, snr).any(axis=0)
+        footprint = self.signal(data, 0, snr, error=error).any(axis=0)
         sums = [
             np.nansum(c.values[:, footprint], axis=1)
             for c in cubes[:2]]
@@ -517,6 +520,91 @@ class Views:
             return path, hdu, 0
         filename = self._workspace.file(path)
         return filename, hdu, os.stat(filename).st_mtime_ns, reading
+
+
+def signal_of(
+        values: np.ndarray, snr: float, errors: np.ndarray | None = None
+) -> np.ndarray:
+    """
+    Return the mask of the signal of a cube of values (True where kept):
+    of values of its signal alone (see is_signal_alone), all of them;
+    else the voxels grown from seeds of a signal-to-noise ratio
+    (see prep.signal_mask), of their errors, if given, or else of the
+    noise measured from them.
+    """
+    if is_signal_alone(values, errors):
+        return np.isfinite(values)
+    return prep.signal_mask(values, snr, _GROW * snr, _REGIONS, errors)
+
+
+def is_signal_alone(
+        values: np.ndarray, errors: np.ndarray | None = None
+) -> bool:
+    """
+    Check whether a cube of values (NaN where left out) has its signal
+    alone: its mask is that of its light, voxel by voxel (e.g. of
+    SoFiA), as it leaves out most of the voxels of the pixels and
+    channels that have any left; or, without errors, no value is
+    negative, of which the noise would be measured (e.g. cut to the
+    brightest, or a simulation without noise).
+    """
+    left = np.isfinite(values)
+    if errors is None and not (values < 0).any():
+        return True
+    box = np.count_nonzero(left.any(axis=0)) \
+        * np.count_nonzero(left.any(axis=(1, 2)))
+    return bool(np.count_nonzero(left) < _LIGHT_FRACTION * box)
+
+
+def moments_of(
+        values: np.ndarray,
+        velocities: np.ndarray,
+        signal: np.ndarray | None,
+        method: Literal['moments', 'gauss_hermite'] = 'moments'
+) -> dict[str, np.ndarray]:
+    """
+    Return the moment maps of a cube of values at velocities (km/s), by
+    name, of the voxels of a mask (None: of all of them): measured as
+    moments, its flux, velocity, dispersion, skewness and kurtosis; or
+    of a Gauss-Hermite series fitted to each spectrum (slower), its h3
+    and h4 (see gbkfit.moments.moment_maps); NaN in the pixels with no
+    voxel of the mask.
+    """
+    if signal is not None:
+        # A voxel left out has no flux: a missing value (NaN) would mask
+        # the moments of its whole spectrum
+        values = np.where(signal, values, 0)
+    maps = gbkfit.moments.moment_maps(
+        values, velocities, orders=(0, 1, 2, 3, 4), method=method)
+    result = dict(
+        flux=maps.data['moment0'], velocity=maps.data['moment1'],
+        dispersion=maps.data['moment2'], skewness=maps.skewness(),
+        kurtosis=maps.kurtosis()) if method == 'moments' \
+        else dict(h3=maps.data['h3'], h4=maps.data['h4'])
+    if signal is None:
+        return result
+    blank = ~signal.any(axis=0)
+    return {
+        name: np.where(blank, np.nan, map_) for name, map_ in result.items()}
+
+
+def channel_range(
+        nchannels: int, channels: tuple[int, int] | None
+) -> slice:
+    """
+    Return the slice of a range of the channels of a cube (the first and
+    the last, inclusive; None: of all of them).
+
+    Raises
+    ------
+    Invalid
+        If the cube has no such channels.
+    """
+    first, last = channels or (0, nchannels - 1)
+    if not 0 <= first <= last < nchannels:
+        raise Invalid(
+            f"the cube has {nchannels} channels; not {first} to {last}")
+    return slice(first, last + 1)
 
 
 def _read(filename: str, hdu: int, reading: Reading) -> Cube:

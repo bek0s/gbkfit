@@ -178,13 +178,13 @@ def signal_mask(
         cube: np.ndarray,
         seed: float,
         grow: float,
-        min_ratio: float | None = None
+        min_ratio: float | None = None,
+        noise: np.ndarray | None = None
 ) -> np.ndarray:
     """
     Return the mask (True where kept) of the signal of a cube: the
     values whose signal-to-noise ratio reaches grow, connected to one
-    that reaches seed (see grown_mask), the noise of each channel from
-    its negative values (see noise_errors), in the regions at least
+    that reaches seed (see grown_mask), in the regions at least
     min_ratio times the largest, if given (see largest_regions_mask).
     NaN values are not kept.
 
@@ -199,6 +199,10 @@ def signal_mask(
     min_ratio : float, optional
         The size of the smallest region kept, as a fraction of the size
         of the largest.
+    noise : np.ndarray, optional
+        The errors of the values, of the shape of the cube; by default,
+        those of the noise of each channel, from its negative values
+        (see noise_errors), of which a cube cut to its light has none.
 
     Returns
     -------
@@ -210,7 +214,8 @@ def signal_mask(
     ValueError
         If seed is below grow.
     """
-    noise = noise_errors(cube)
+    if noise is None:
+        noise = noise_errors(cube)
     with np.errstate(divide='ignore', invalid='ignore'):
         mask = grown_mask(cube / noise, seed, grow)
     if min_ratio is not None:

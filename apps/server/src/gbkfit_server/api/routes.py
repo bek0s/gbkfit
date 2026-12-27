@@ -43,9 +43,10 @@ from gbkfit_server.services.workspace import rest_text
 from .models import (
     ArrayInfo, CatalogueLine, ChangeInfo, ChangesRequest, CheckRequest,
     CheckResult, ComponentPartInfo, ComponentType, CopyRequest, CubeRenderInfo,
-    DatasetGivesInfo, DatasetGivesRequest, DatasetPictureInfo,
-    DatasetPictureRequest, DatasetRequest, DeviceInfo, FitCostInfo,
-    FittedRunInfo, FitterKindInfo, FitterRequest, FluxesInfo, FolderInfo,
+    DatasetGivesInfo, DatasetGivesRequest, DatasetMapRequest,
+    DatasetMomentsRequest, DatasetPictureInfo, DatasetPictureRequest,
+    DatasetRequest, DeviceInfo, FitCostInfo, FittedRunInfo,
+    FitterKindInfo, FitterRequest, FluxesInfo, FolderInfo,
     GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
     GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
     JobInfo, JobRequest, LSFRequest, LSFViewInfo, LensInfo, LensRequest,
@@ -102,6 +103,9 @@ def _reading(
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
+
+# The responses of frames of arrays
+_FRAME = {200: {'content': {'application/octet-stream': {}}}}
 
 
 @router.get('/projects')
@@ -326,6 +330,44 @@ def dataset_picture(
         from_attributes=True)
 
 
+@router.post(
+    '/datasets/map', response_class=Response, responses=_FRAME)
+def dataset_map(server: ServerDep, request: DatasetMapRequest) -> Response:
+    """
+    Return a map of a dataset of a project as a fit has it (see
+    Datasets.map): a frame of one array, by the name of its item (ny,
+    nx; NaN where a value is left out), whose header has its unit.
+    """
+    values, unit = server.datasets.map(
+        request.project, request.dataset, request.item)
+    return Response(
+        frames.array_frame(
+            dict(unit=unit), [(dict(name=request.item), values)]),
+        media_type='application/octet-stream')
+
+
+@router.post(
+    '/datasets/moments', response_class=Response, responses=_FRAME)
+def dataset_moments(
+        server: ServerDep, request: DatasetMomentsRequest) -> Response:
+    """
+    Return the quick moment maps of a dataset of a cube of a project, as
+    a fit has it (see Datasets.moments), as a frame of arrays (ny, nx)
+    named so (as /views/moments), whose header says whether they are of
+    all the voxels the dataset keeps, whatever the signal-to-noise
+    ratio, as these are its signal alone (is_signal_alone; e.g. by the
+    mask of its light).
+    """
+    moments = server.datasets.moments(
+        request.project, request.dataset, request.snr, request.method,
+        request.channels)
+    return Response(
+        frames.array_frame(
+            dict(is_signal_alone=moments.is_signal_alone),
+            [(dict(name=name), data) for name, data in moments.maps.items()]),
+        media_type='application/octet-stream')
+
+
 @router.get('/header/{path:path}')
 def header(
         server: ServerDep, path: str, hdu: int | str | None = None
@@ -347,9 +389,6 @@ def piece_text(request: PieceContent) -> str:
     """
     return gbkfit.config.config_text(request.content)
 
-
-# The responses of frames of arrays
-_FRAME = {200: {'content': {'application/octet-stream': {}}}}
 
 
 @router.get(
@@ -408,7 +447,9 @@ def view_moments(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         snr: float = 5,
         method: Literal['moments', 'gauss_hermite'] = 'moments',
-        mask: str | None = None, line: str | None = None
+        mask: str | None = None, line: str | None = None,
+        error: str | None = None,
+        c0: int | None = None, c1: int | None = None
 ) -> Response:
     """
     Return the quick moment maps of a cube (NaN where they are not
@@ -418,13 +459,16 @@ def view_moments(
     given (e.g. of the data, the moments of a model measured alike;
     see Views.moments): measured as moments, its flux, velocity,
     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
-    fitted to each spectrum, its h3 and h4. Its spectral axis is read so
-    (see _reading): its channels must be velocities. Of a cube of an
+    fitted to each spectrum, its h3 and h4. The noise is that of the
+    cube at the path error, if given, else measured. Its spectral axis
+    is read so (see _reading): its channels must be velocities; all of
+    them, or from c0 to c1 (inclusive), if given. Of a cube of an
     observation, they are about one of its lines, by name, if given (see
     ObservedInfo).
     """
+    channels = None if c0 is None or c1 is None else (c0, c1)
     maps = server.views.moments(
-        path, hdu, snr, method, reading, mask, line)
+        path, hdu, snr, method, reading, mask, line, error, channels)
     arrays = [(dict(name=name), data) for name, data in maps.items()]
     return Response(
         frames.array_frame(dict(path=path, hdu=hdu), arrays),

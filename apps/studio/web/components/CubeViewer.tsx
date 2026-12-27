@@ -9,8 +9,10 @@
 // spectrum is of it, and the spectrum zooms to the band; it is never kept.
 // A crop (an edit of the dataset, set from the selection; see Edits) is
 // outlined. Under the map, the channel shown, or the mask of the moments
-// (grown by prep's tools from seeds above a number of times the noise), in
-// a row of one height, so that the map keeps its size; and the spectrum of
+// (all those of a dataset of its signal alone, or else those grown by
+// prep's tools from seeds above a number of times the noise) and their
+// channels, in a row of one height, so that the map keeps its size; and
+// the spectrum of
 // the pixel under the pointer, or of the one picked (a click), or else the
 // total of the selection (or of the cube), with the channel marked (a
 // click on the spectrum shows its channel; a drag selects a band). What
@@ -19,7 +21,7 @@
 // data.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FrameArray } from '../api/frames';
-import { useChannel, useMoments, useSpectrum, type MapSource, type Reading } from '../api/queries';
+import { useChannel, useDatasetMoments, useMoments, useSpectrum, type DatasetOf, type MapSource, type Reading } from '../api/queries';
 import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
@@ -93,6 +95,7 @@ export function CubeViewer({
   noiseless = false,
   moments: which = 'all',
   reading = null,
+  dataset = null,
   lines = [],
   vsys = null,
 }: {
@@ -124,6 +127,9 @@ export function CubeViewer({
   // How its spectral axis is read, by every view of it (e.g. as velocities
   // of the rest of its dataset; none: as its file says)
   reading?: Reading | null;
+  // The dataset it is of, whose moments are of its values as a fit has them
+  // (none: of the cube as it is in its file)
+  dataset?: DatasetOf | null;
   // The lines in it, if they are known, which its moments are about, one
   // at a time
   lines?: string[];
@@ -179,7 +185,13 @@ export function CubeViewer({
   const more = MORE_MOMENTS.find((m) => m.view === shown);
   const plane = useChannel(layer.path, layer.hdu, channel, reading);
   const method = MOMENTS.find((m) => m.view === shown)?.method ?? 'moments';
-  const moments = useMoments(data.path, data.hdu, snr, shown !== 'channel', method, reading, null, lineShown(lines, line));
+  // (the moments of the channels selected, or else of those of the crop)
+  const channels = band ?? cropChannels;
+  const ofFile = useMoments(data.path, data.hdu, snr, shown !== 'channel' && dataset === null, method, reading, lineShown(lines, line), channels);
+  const ofDataset = useDatasetMoments(shown !== 'channel' ? dataset : null, snr, method, channels);
+  const moments = dataset ? ofDataset : ofFile;
+  const momentMaps = dataset ? ofDataset.data?.arrays : ofFile.data;
+  const isSignalAlone = dataset !== null && ofDataset.data?.isSignalAlone === true;
   const spectrum = useSpectrum(layer.path, layer.hdu, shownPixel, selection, reading);
   // (a model without noise starts at the brightest channel of its total
   // spectrum, as its middle one may hold none of its light, e.g. between
@@ -218,8 +230,11 @@ export function CubeViewer({
     return Number.isFinite(low) && Number.isFinite(high) && high > low ? [low, high] : null;
   })();
   const colours = (shown === 'velocity' ? vsys : null) ?? MOMENTS.find((m) => m.view === shown)?.colours ?? 'sequential';
-  const map: FrameArray | undefined =
-    shown === 'channel' ? plane.data?.plane : moments.data?.find((array) => array.info.name === shown);
+  const measured: FrameArray | undefined =
+    shown === 'channel' ? plane.data?.plane : momentMaps?.find((array) => array.info.name === shown);
+  // (moments of no voxel: no map, but why)
+  const isEmpty = shown !== 'channel' && measured !== undefined && measured.values.every(Number.isNaN);
+  const map = isEmpty ? undefined : measured;
   // (the mask, 0 to 1; the other cubes over the range of their values)
   const range: [number, number] =
     (shown !== 'channel' ? map && robustRange(map.values, colours) : layer.key === 'mask' ? [0, 1] : plane.data?.range) ?? [0, 1];
@@ -330,6 +345,8 @@ export function CubeViewer({
             note={
               error ? (
                 <p className="error">{error.message}</p>
+              ) : isEmpty ? (
+                <p className="note">{snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}</p>
               ) : shown !== 'channel' && moments.isPending ? (
                 <p className="note">{method === 'gauss_hermite' ? 'Fitting a Gauss-Hermite series to each spectrum…' : 'Measuring the moments of the cube…'}</p>
               ) : null
@@ -356,18 +373,27 @@ export function CubeViewer({
             // the colour bar at the end)
             <div
               className="viewer-controls viewer-controls-row"
-              title="The moments are of the voxels connected to those above this many times the noise, down to half of it, in the larger regions (0: all of them)"
+              title={
+                isSignalAlone
+                  ? 'The dataset keeps its signal alone (e.g. by the mask of its light, or without noise): the moments are of all its voxels'
+                  : 'The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)'
+              }
             >
-              <span className="control-text">{snr === 0 ? 'moments of all the voxels' : `moments of the signal from ${snr}σ`}</span>
-              <StepSlider
-                min={0}
-                max={6}
-                step={0.5}
-                value={snr}
-                format={(x) => (x === 0 ? 'All' : `${x}σ`)}
-                label="The signal-to-noise ratio of the mask of the moments"
-                onChange={setSnr}
-              />
+              <span className="control-text">
+                {isSignalAlone ? 'moments of all the voxels kept' : snr === 0 ? 'moments of all the voxels' : `moments of the signal from ${snr}σ`}
+                {channels !== null && ` · ${bandText(channels)}`}
+              </span>
+              {!isSignalAlone && (
+                <StepSlider
+                  min={0}
+                  max={6}
+                  step={0.5}
+                  value={snr}
+                  format={(x) => (x === 0 ? 'All' : `${x}σ`)}
+                  label="The signal-to-noise ratio of the mask of the moments"
+                  onChange={setSnr}
+                />
+              )}
             </div>
           )}
           <div className="spectrum-head">

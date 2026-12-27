@@ -424,7 +424,7 @@ function useObservedMaps(observed: Observed | undefined, quantity: Quantity, lin
   const models = observed?.arrays.filter((a) => a.kind === 'model') ?? [];
   const type = observed?.type;
   const cube = type === 'pixel_spectra' ? models.find((a) => a.item === 'spectra') : undefined;
-  const moments = useMoments(cube?.path ?? '', 0, 0, cube !== undefined, 'moments', null, null, lineShown(observed?.lines ?? [], line));
+  const moments = useMoments(cube?.path ?? '', 0, 0, cube !== undefined, 'moments', null, lineShown(observed?.lines ?? [], line));
   const item = type === 'pixel_moments' ? models.find((a) => a.item === ITEM_MAPS[quantity]) : type === 'pixel_brightness' && quantity === 'intensity' ? models.find((a) => a.item === 'brightness') : undefined;
   const light = type === 'pixel_moments' ? models.find((a) => a.item === 'moment0') : undefined;
   const [itemValues, lightValues] = useMaps([...(item ? [{ path: item.path, hdu: 0 }] : []), ...(light && light !== item ? [{ path: light.path, hdu: 0 }] : [])]);

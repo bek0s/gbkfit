@@ -27,6 +27,8 @@ __all__ = [
     'DataErrorsInfo',
     'DatasetGivesInfo',
     'DatasetGivesRequest',
+    'DatasetMapRequest',
+    'DatasetMomentsRequest',
     'DatasetPictureInfo',
     'DatasetPictureRequest',
     'DatasetRequest',
@@ -958,6 +960,33 @@ class DatasetPictureRequest(BaseModel):
     project: str
     dataset: str | dict[str, Any]
     size: int = Field(64, ge=2, le=256)
+
+
+class DatasetMapRequest(BaseModel):
+    """
+    A map of a dataset of a project to look at (see Datasets.map): the
+    project, the dataset (a piece of the project by name, or its
+    options) and the name of its item (e.g. 'moment1').
+    """
+    project: str
+    dataset: str | dict[str, Any]
+    item: str
+
+
+class DatasetMomentsRequest(BaseModel):
+    """
+    A dataset of a cube of a project to measure the quick moment maps of
+    (see Datasets.moments): the project, the dataset (a piece of the
+    project by name, or its options), the signal-to-noise ratio of the
+    seeds of the mask of its signal (0: all its voxels), the method, and
+    the range of its channels (the first and the last, inclusive; null:
+    all).
+    """
+    project: str
+    dataset: str | dict[str, Any]
+    snr: float = 5
+    method: Literal['moments', 'gauss_hermite'] = 'moments'
+    channels: tuple[int, int] | None = None
 
 
 class DatasetPictureInfo(BaseModel):

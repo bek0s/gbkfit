@@ -5,7 +5,7 @@
 // a new dataset show over its data: the crop outlined, and the values
 // left out blank.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { useMaps } from '../../api/queries';
+import { useMaps, type DatasetOf } from '../../api/queries';
 import { arrayLabel, imagesOf, kept } from '../../components/arrays';
 import { CubeViewer, type Layer } from '../../components/CubeViewer';
 import type { Region } from '../../components/MapView';
@@ -37,12 +37,16 @@ export interface Selection {
 
 export function DatasetViewer({
   resolved,
+  dataset,
   edits,
   selection,
   onSelection,
   actions: more,
 }: {
   resolved: Resolved;
+  // The dataset as it stands, whose maps are of its values as a fit has
+  // them (null: it has an error, or is being read; of its files, then)
+  dataset: DatasetOf | null;
   // The edits to show over the data (none: the data as they are)
   edits: Edits | null;
   selection: Selection;
@@ -104,6 +108,7 @@ export function DatasetViewer({
         kept={edits ? keptValues(edits, key) : null}
         actions={actions}
         reading={resolved.reading}
+        dataset={dataset}
       />
     );
   }
@@ -123,6 +128,7 @@ export function DatasetViewer({
       onSelection={(region) => onSelection({ ...selection, region })}
       crop={edits && cropRegion(edits, shape)}
       out={out}
+      dataset={dataset}
       actions={actions}
     />
   );

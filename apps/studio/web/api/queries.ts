@@ -344,8 +344,9 @@ function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null
 // moments of a model measured alike): measured as moments, its flux,
 // velocity, dispersion, skewness and kurtosis; or of a Gauss-Hermite
 // series fitted to each spectrum, its h3 and h4; its spectral axis read
-// so (its channels must be velocities); of a cube of an observation, about
-// one of its lines, if given (see Observed)
+// so (its channels must be velocities), of a range of its channels, if
+// given (the first and the last, inclusive); of a cube of an observation,
+// about one of its lines, if given (see Observed)
 export function useMoments(
   path: string,
   hdu: number,
@@ -353,25 +354,38 @@ export function useMoments(
   enabled: boolean,
   method: 'moments' | 'gauss_hermite' = 'moments',
   reading: Reading | null = null,
-  mask: string | null = null,
   line: string | null = null,
+  channels: [number, number] | null = null,
 ) {
-  return useQuery(momentsQuery(path, hdu, snr, enabled, method, reading, mask, line));
+  return useQuery(momentsQuery(path, hdu, snr, enabled, method, reading, null, line, null, channels));
 }
 
 // The quick moment maps of several cubes (as useMoments: each its cube, of
-// array 0, as measured, and the cube of its mask; none: none), in their
-// order; about a line of theirs, if given
-export function useMomentsOf(cubes: { path: string | undefined; snr: number; mask: string | null }[], line: string | null = null) {
+// array 0, as measured, the cube of its mask, and that of the errors of
+// this or of its own; none: none), in their order; about a line of theirs,
+// if given
+export function useMomentsOf(cubes: { path: string | undefined; snr: number; mask: string | null; error: string | null }[], line: string | null = null) {
   return useQueries({
-    queries: cubes.map(({ path, snr, mask }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, mask, line)),
+    queries: cubes.map(({ path, snr, mask, error }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, mask, line, error, null)),
   });
 }
 
-function momentsQuery(path: string, hdu: number, snr: number, enabled: boolean, method: 'moments' | 'gauss_hermite', reading: Reading | null, mask: string | null, line: string | null) {
-  const query = { hdu, snr, method, ...readingQuery(reading), ...(mask ? { mask } : {}), ...(line ? { line } : {}) };
+function momentsQuery(
+  path: string,
+  hdu: number,
+  snr: number,
+  enabled: boolean,
+  method: 'moments' | 'gauss_hermite',
+  reading: Reading | null,
+  mask: string | null,
+  line: string | null,
+  error: string | null,
+  channels: [number, number] | null,
+) {
+  const range = channels ? { c0: channels[0], c1: channels[1] } : {};
+  const query = { hdu, snr, method, ...readingQuery(reading), ...(mask ? { mask } : {}), ...(line ? { line } : {}), ...(error ? { error } : {}), ...range };
   return {
-    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), mask ?? '', line ?? ''),
+    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), mask ?? '', line ?? '', error ?? '', channels?.join() ?? ''),
     enabled,
     placeholderData: keepPreviousData,
     queryFn: async () =>
@@ -998,6 +1012,48 @@ export function useDatasetValuesCheck(project: string, dataset: Record<string, u
     enabled: dataset !== undefined,
     retry: false,
     queryFn: ({ signal }) => data(api.POST('/api/v1/datasets/check-values', { signal, body: { project, dataset: dataset ?? {} } })),
+  });
+}
+
+// A dataset of a project to look at as a fit has it: its options, its files
+// relative to the project
+export interface DatasetOf {
+  project: string;
+  options: Record<string, unknown>;
+}
+
+// The quick moment maps of a dataset of a cube (as useMoments, but of its
+// values as a fit has them, in its mask, over its errors; see the server's
+// dataset_moments), and whether they are of all the voxels it keeps,
+// whatever the signal-to-noise ratio, as these are its signal alone (e.g.
+// by the mask of its light); none without a dataset
+export function useDatasetMoments(dataset: DatasetOf | null, snr: number, method: 'moments' | 'gauss_hermite', channels: [number, number] | null) {
+  return useQuery({
+    queryKey: keys.view('dataset-moments', dataset?.project ?? '', JSON.stringify(dataset?.options ?? null), snr, method, channels?.join() ?? ''),
+    enabled: dataset !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const body = { project: dataset!.project, dataset: dataset!.options, snr, method, channels };
+      const frame = decodeFrame(await data(api.POST('/api/v1/datasets/moments', { signal, body, parseAs: 'arrayBuffer' })));
+      return { arrays: frame.arrays, isSignalAlone: (frame.header as { is_signal_alone: boolean }).is_signal_alone };
+    },
+  });
+}
+
+// A map of a dataset as a fit has it (see the server's dataset_map): NaN
+// where a value is left out, and its unit there; none without a dataset
+export function useDatasetMap(dataset: DatasetOf | null, item: string) {
+  return useQuery({
+    queryKey: keys.view('dataset-map', dataset?.project ?? '', JSON.stringify(dataset?.options ?? null), item),
+    enabled: dataset !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const body = { project: dataset!.project, dataset: dataset!.options, item };
+      const frame = decodeFrame(await data(api.POST('/api/v1/datasets/map', { signal, body, parseAs: 'arrayBuffer' })));
+      return { values: frame.arrays[0].values, unit: (frame.header as { unit: string | null }).unit };
+    },
   });
 }
 

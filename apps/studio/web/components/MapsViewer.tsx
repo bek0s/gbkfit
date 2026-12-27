@@ -5,7 +5,7 @@
 // the pixels the edits leave out are blank on the data. Over its corner,
 // its file.
 import { useState, type ReactNode } from 'react';
-import { useMap } from '../api/queries';
+import { useDatasetMap, useMap, type DatasetOf } from '../api/queries';
 import type { Layer } from './CubeViewer';
 import { MapPanel, robustRange, type Colours } from './MapPanel';
 import type { Region } from './MapView';
@@ -31,6 +31,7 @@ export function MapsViewer({
   out = null,
   actions,
   frame = null,
+  dataset = null,
 }: {
   maps: MapItem[];
   // The shape of the maps (x, y)
@@ -43,6 +44,9 @@ export function MapsViewer({
   actions?: ReactNode;
   // The pixels of the maps on the sky (none: not known)
   frame?: SkyFrame | null;
+  // The dataset they are of, whose data show as a fit has them: blank where
+  // it leaves them out (none: as they are in their files)
+  dataset?: DatasetOf | null;
 }) {
   const [nx, ny] = shape;
   const [mapKey, setMapKey] = useState(maps[0]?.key);
@@ -51,11 +55,15 @@ export function MapsViewer({
   const map = maps.find((m) => m.key === mapKey) ?? maps[0];
   const layer = map.layers.find((l) => l.key === layerKey) ?? map.layers[0];
   const plane = useMap(layer);
-  const values = plane.data?.plane;
+  const isData = layer.key === 'data';
+  const fitted = useDatasetMap(isData ? dataset : null, map.key).data;
+  const isFitted = isData && dataset !== null && fitted !== undefined;
+  const values = isFitted ? fitted.values : plane.data?.plane.values;
+  const counted = isFitted ? fitted.values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0) : null;
   // (the mask, 0 to 1; the data and the errors over the range of their
   // values, as the map's colours run)
   const colours = layer.key === 'data' ? map.colours : 'sequential';
-  const range: [number, number] = values ? (layer.key === 'mask' ? [0, 1] : robustRange(values.values, colours)) : [0, 1];
+  const range: [number, number] = values ? (layer.key === 'mask' ? [0, 1] : robustRange(values, colours)) : [0, 1];
   return (
     <div className="viewer">
       <div className="viewer-head">
@@ -75,11 +83,11 @@ export function MapsViewer({
       <div className="viewer-body">
         <div className="viewer-main">
           <MapPanel
-            values={values?.values ?? null}
+            values={values ?? null}
             shape={[ny, nx]}
             range={range}
             diverging={colours !== 'sequential'}
-            unit={layer.unit ?? ''}
+            unit={(isFitted ? fitted.unit : layer.unit) ?? ''}
             stretchKey={`${map.key}/${layer.key}`}
             frame={frame}
             selection={selection}
@@ -88,6 +96,7 @@ export function MapsViewer({
             outline={crop}
             label={`The ${layer.title.toLowerCase()} of ${map.title}`}
             note={plane.error ? <p className="error">{plane.error.message}</p> : null}
+            about={counted !== null && values && counted < values.length ? `${counted} of ${values.length} pixels are fitted` : undefined}
             tags={
               <span className="map-source">
                 <MiddleCut text={layer.path.split('/').pop()!} title={layer.path} />

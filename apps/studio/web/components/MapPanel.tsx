@@ -73,6 +73,9 @@ export interface MapPanelProps {
   // its top left corner (e.g. its file), and what is drawn over it (of the
   // size of the map on the screen, and the pixels shown)
   note?: ReactNode;
+  // What is said of the map after its size (e.g. how many of its pixels a
+  // fit counts)
+  about?: string;
   tags?: ReactNode;
   over?: (size: [number, number], shown: Region) => ReactNode;
 }
@@ -101,6 +104,7 @@ export function MapPanel({
   smooth = false,
   label,
   note,
+  about,
   tags,
   over,
 }: MapPanelProps) {
@@ -195,7 +199,7 @@ export function MapPanel({
                   <b>{hovered(hover)}</b>
                 </>
               ) : (
-                <span>{sizeText(w, h, frame, pixels)}</span>
+                <span>{[sizeText(w, h, frame, pixels), about].filter(Boolean).join(' · ')}</span>
               )}
             </span>
             <span className="map-status-selection">

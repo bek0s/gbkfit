@@ -1,8 +1,10 @@
 """
 The datasets of the projects of a workspace, as the library reads them
 (see gbkfit.dataset): loaded (a piece of a project by name, or the
-options of one), and drawn small, as a picture of what they are (e.g. in
-the recipe of a fit, beside what is compared with them).
+options of one), and drawn: small, as a picture of what they are
+(e.g. in the recipe of a fit, beside what is compared with them), and as
+the maps a fit has of them: a map without the values it leaves out, or
+the quick moment maps of a cube.
 """
 
 import dataclasses
@@ -19,12 +21,15 @@ from gbkfit.config import ConfigError, error_message, paths_relative_to
 from gbkfit.dataset import (
     Dataset, DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra,
     dataset_parser)
+from gbkfit.units import format_unit
 
 from .errors import Invalid
+from .views import channel_range, is_signal_alone, moments_of, signal_of
 from .workspace import Workspace
 
 
 __all__ = [
+    'DatasetMoments',
     'DatasetPicture',
     'Datasets',
     'load_dataset'
@@ -52,6 +57,18 @@ class DatasetPicture:
     height: int
     pixel_ratio: float
     values: list[float | None]
+
+
+@dataclasses.dataclass
+class DatasetMoments:
+    """
+    The quick moment maps of the cube of a dataset (see
+    Datasets.moments), by name, and whether they are of all the voxels
+    it keeps, whatever the signal-to-noise ratio, as these are its
+    signal alone (see views.is_signal_alone).
+    """
+    maps: dict[str, np.ndarray]
+    is_signal_alone: bool
 
 
 class Datasets:
@@ -107,6 +124,65 @@ class Datasets:
             key, kind, small.shape[1], small.shape[0], ratio,
             [None if not math.isfinite(v) else float(v)
              for v in small.ravel()])
+
+
+    def map(
+            self, project: str, dataset: str | Mapping[str, Any], key: str
+    ) -> tuple[np.ndarray, str | None]:
+        """
+        Return a map of a dataset of a project, by the name of its item
+        (e.g. 'moment1'), as a fit has it: NaN where a value is left out
+        (missing, masked, or of an error that is not one); and its unit
+        there, if known (e.g. km/s of velocities of a file in m/s).
+
+        Raises
+        ------
+        Invalid
+            If the dataset cannot be read, or has no such map.
+        """
+        data = load_dataset(self._workspace.path(project), dataset)
+        if key not in data.keys() or data[key].data().ndim != 2:
+            raise Invalid(f"the dataset has no map {key!r}")
+        unit = data[key].unit()
+        return data[key].data(), None if unit is None else format_unit(unit)
+
+    def moments(
+            self,
+            project: str,
+            dataset: str | Mapping[str, Any],
+            snr: float,
+            method: Literal['moments', 'gauss_hermite'] = 'moments',
+            channels: tuple[int, int] | None = None
+    ) -> DatasetMoments:
+        """
+        Return the quick moment maps of a dataset of a cube of a project
+        (see views.moments_of), of its values as a fit has them, of the
+        voxels of the mask of their signal of a signal-to-noise ratio,
+        of their errors, if it has them (see views.signal_of; 0: of all
+        of them): of all its channels, or of a range (the first and the
+        last, inclusive).
+
+        Raises
+        ------
+        Invalid
+            If the dataset cannot be read, is not of a cube, or has no
+            such channels.
+        """
+        data = load_dataset(self._workspace.path(project), dataset)
+        if not isinstance(data, DatasetPixelSpectra):
+            raise Invalid("the dataset is not of a cube")
+        spectra, grid = data['spectra'], data.grid()
+        values, errors = spectra.data(), spectra.error()
+        part = channel_range(values.shape[0], channels)
+        values = values[part]
+        errors = None if errors is None else errors[part]
+        signal = np.isfinite(values) if snr == 0 \
+            else signal_of(values, snr, errors)
+        return DatasetMoments(
+            moments_of(
+                values, grid.centres(grid.spectral_axis)[part], signal,
+                method),
+            is_signal_alone(values, errors))
 
 
 def load_dataset(root: str, dataset: str | Mapping[str, Any]) -> Dataset:
