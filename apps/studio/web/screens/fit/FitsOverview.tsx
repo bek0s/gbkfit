@@ -19,7 +19,7 @@ import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
-import { hasError, problemText, type Severity } from '../../components/Problems';
+import { hasError, type Problem } from '../../components/Problems';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Cut } from '../../components/ui/cut';
@@ -112,7 +112,7 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
   const piece = usePiece(path).data;
   const setup = isObject(piece) ? piece : undefined;
   const described = useSetupDescription(path, setup);
-  const problems = (described.data?.problems ?? []) as { severity: Severity; message: string }[];
+  const problems = (described.data?.problems ?? []) as Problem[];
   const entries = useFitRuns(project, name, path);
   const latest = entries.at(-1) ?? null;
   const manifest = useRun(latest?.run ?? null).data;
@@ -173,7 +173,7 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
     );
   };
   return (
-    <BlockRow project={project} folder="setups" name={name} focus={focus} problems={problems.map((p) => ({ ...p, message: problemText(p.message) }))}>
+    <BlockRow project={project} folder="setups" name={name} focus={focus} problems={problems}>
       <td className="fx-small">{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : <span className="ov-faint">—</span>}</td>
       <td className="fx-small">{data ? <Cut max={LIST_CAP} title={data} /> : <span className="ov-faint">—</span>}</td>
       <td className="fx-small">
@@ -339,7 +339,7 @@ function FitterRow({
   const piece = usePiece(path).data;
   const options = isObject(piece) ? piece : undefined;
   const described = useFitterProblems(project, options);
-  const problems = problemsOf(described).map((p) => ({ ...p, message: problemText(p.message) }));
+  const problems = problemsOf(described);
   const uses = useReferences(path).data?.filter((r) => r.folder === 'setups').length ?? null;
   const type = typeof options?.type === 'string' ? options.type : null;
   const typeTitle = type ? titleOf(defs, 'fitter', type) : null;

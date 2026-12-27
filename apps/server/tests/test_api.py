@@ -1209,7 +1209,7 @@ def test_the_parameters_of_a_galaxy_are_described(client):
         galaxy=dict(components=[dict(disk, rnodes=[1, 2, 4])])
     )).json()
     assert info['parameters'] == []
-    assert info['problems'][0]['path'] == ['components', 0]
+    assert info['problems'][0]['path'] == ['components', 0, 'rnodes']
 
 
 def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
@@ -3031,7 +3031,7 @@ def test_the_parameters_of_a_lens_are_described(client):
     info = client.post('/api/v1/lenses/describe', json=dict(
         project='study', lens=LENS | dict(source_redshift=None))).json()
     assert info['parameters'] == []
-    assert 'source_redshift' in info['problems'][0]['message']
+    assert info['problems'][0]['path'] == ['source_redshift']
     # Each problem at its path, of several at once too
     lens = {key: value for key, value in LENS.items()
             if key not in ('name', 'redshift')}

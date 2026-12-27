@@ -55,7 +55,7 @@ def diagnose(path: str, text: str) -> list[dict[str, Any]]:
     piece = None if project is None else project.piece_ref(path)
     if piece is None or piece.folder == 'setups':
         return [
-            _diagnostic(_line(document, p.path), p.severity, _text(p))
+            _diagnostic(_line(document, p.path), p.severity, str(p))
             for p in describe(path, {path: text}).problems]
     diagnostics = {}
     for setup, prefixes in project.uses(*piece).items():
@@ -66,8 +66,8 @@ def diagnose(path: str, text: str) -> list[dict[str, Any]]:
                 if problem.path[:len(prefix)] == prefix:
                     diagnostic = _diagnostic(
                         _line(document, problem.path[len(prefix):]),
-                        problem.severity, f"{_text(problem)} (in {via})")
-                    diagnostics[diagnostic['line'], _text(problem)] = \
+                        problem.severity, f"{problem} (in {via})")
+                    diagnostics[diagnostic['line'], str(problem)] = \
                         diagnostic
     return list(diagnostics.values())
 
@@ -88,14 +88,6 @@ def _line(document: Any, path: list[str | int]) -> int:
             break
         node = node[segment]
     return line
-
-
-def _text(problem: Any) -> str:
-    """Return the message of a problem with its path."""
-    path = ''.join(
-        f'[{s}]' if isinstance(s, int) else f'.{s}' for s in problem.path)
-    path = path.lstrip('.')
-    return f"{path}: {problem.message}" if path else problem.message
 
 
 def _diagnostic(line: int, severity: str, message: str) -> dict[str, Any]:

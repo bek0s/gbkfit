@@ -1586,6 +1586,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-checks li[data-sign="warn"] .fx-sign { color: var(--warn); }
 .fx-checks li[data-sign="error"] .fx-sign, .fx-checks li[data-sign="error"] { color: var(--err); }
 .fx-checks li[data-sign="info"] .fx-sign { color: var(--faint); }
+.fx-checks li button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.fx-checks li button:hover .fx-place { text-decoration: underline; }
+.fx-place { font-weight: 600; }
 .fx-wait-card { padding: 14px; color: var(--muted); font: var(--text-body); }
 .fx-triptych { margin: 0; padding: 10px 12px 8px; }
 .fx-triptych figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 0 2px 8px; font: var(--text-heading); color: var(--fg2); }
@@ -1944,12 +1947,12 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .problem-counter:disabled { opacity: 1; cursor: default; }
 .problem-counter:not(:disabled):hover { border-color: var(--muted); }
 .problem-list { max-height: 60vh; overflow: auto; padding: 4px !important; }
-.problem-list-item { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px; border: 0; border-radius: 4px; background: none; text-align: left; }
+.problem-list-item { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 8px; border: 0; border-radius: 4px; background: none; text-align: left; }
 .problem-list-item:hover { background: var(--panel2); }
 .problem-list-item[data-severity="error"] .problem-sign { color: var(--err); }
 .problem-list-item[data-severity="warning"] .problem-sign { color: var(--warn); }
 .problem-list-text { font: var(--text-data-small); color: var(--fg); overflow-wrap: anywhere; }
-.problem-list-label { font: var(--text-caption); color: var(--faint); white-space: nowrap; }
+.problem-list-place { display: block; font: var(--text-label); color: var(--fg2); }
 .ds-name-field { min-width: 0; }
 /* (the header of the data, in the room of the viewer) */
 .ds-header-file { font: var(--text-data-small); color: var(--faint); }

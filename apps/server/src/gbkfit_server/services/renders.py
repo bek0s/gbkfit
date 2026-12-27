@@ -809,7 +809,7 @@ class Renders:
                 errors = [
                     p for p in description.problems if p.severity == 'error']
                 if errors:
-                    raise Invalid(errors[0].message)
+                    raise Invalid(str(errors[0]))
                 group, space = description.group, description.params
                 if group is None or space is None:
                     raise Invalid("the setup has no galaxies and observations")
@@ -921,7 +921,7 @@ class Renders:
             errors = [
                 p for p in description.problems if p.severity == 'error']
             if errors:
-                raise Invalid(errors[0].message)
+                raise Invalid(str(errors[0]))
             group, space = description.group, description.params
             if group is None or space is None:
                 raise Invalid("the run has no galaxies and observations")

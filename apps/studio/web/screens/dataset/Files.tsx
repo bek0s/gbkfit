@@ -84,6 +84,7 @@ export function Files({
           )}
           <ItemRows
             itemKey={slot.key}
+            name={kind === 'moments' ? slotName(slot) : undefined}
             project={project}
             item={draft.items[slot.key]}
             arrays={arrays[slot.key] ?? NO_ARRAYS}
@@ -109,12 +110,15 @@ export function Files({
 
 function ItemRows({
   itemKey,
+  name,
   project,
   item,
   arrays,
   onChange,
 }: {
   itemKey: string;
+  // The name of its map, among those of a dataset of maps
+  name?: string;
   project: string;
   item: Item;
   arrays: Arrays;
@@ -143,6 +147,7 @@ function ItemRows({
     <div className="ds-rows">
       <Row
         title="Data"
+        of={name}
         path={[itemKey, 'data']}
         catches={[itemKey]}
         project={project}
@@ -167,6 +172,7 @@ function ItemRows({
       </Row>
       <Row
         title="Errors"
+        of={name}
         path={[itemKey, 'error']}
         catches={[itemKey, 'error_kind']}
         project={project}
@@ -205,6 +211,7 @@ function ItemRows({
       </Row>
       <Row
         title="Mask"
+        of={name}
         path={[itemKey, 'mask']}
         project={project}
         onFile={onChange && ((file) => setFile('mask', { file }))}
@@ -280,6 +287,7 @@ function FootprintRow({ project, resolved, onFile }: { project: string; resolved
 // and the progress of its copy is said under it.
 function Row({
   title,
+  of,
   path,
   catches,
   project,
@@ -288,6 +296,8 @@ function Row({
   children,
 }: {
   title: string;
+  // The map it is of, of several: its problems name it
+  of?: string;
   path: Path;
   catches?: Path;
   project: string;
@@ -298,7 +308,7 @@ function Row({
 }) {
   const source = useFileSource(project, (file) => onFile?.(file));
   return (
-    <ProblemField path={path} catches={catches} label={title} className="ds-row">
+    <ProblemField path={path} catches={catches} label={of ? `${of} › ${title}` : title} className="ds-row">
       <div className="ds-row-line">
         <span className="ds-row-label">{title}</span>
         <div className="file-lines">{children(onFile ? source : null)}</div>

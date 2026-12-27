@@ -11,7 +11,7 @@
 import { useMemo } from 'react';
 import { useBlockPath, useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
-import type { Severity } from '../../components/Problems';
+import type { Problem } from '../../components/Problems';
 import { asList, isObject, titled, type Defs, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf } from './options';
@@ -115,7 +115,7 @@ function GalaxyRow({
   const description = useGalaxyParameters(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;
-  const problems = described ? (description.data.problems as unknown as { severity: Severity; message: string }[]) : [];
+  const problems = described ? (description.data.problems as Problem[]) : [];
   const reading = options === undefined;
   const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
   // (of what the library says: while it is to come; none if it failed)

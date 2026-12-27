@@ -54,7 +54,13 @@ export function FitScreen({ name }: { name: string }) {
   const problems = useMemo(() => (pending ? [] : (description.data?.problems ?? [])), [description.data, pending]);
   const params = useLast(parameters?.length === 0 && hasError(problems) ? undefined : parameters) ?? NO_PARAMS;
   // (each at the field that fixes it, see components/Problems)
-  const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);
+  // (a fit without galaxies has no parameters: that it needs them says
+  // nothing more)
+  const bare = settled !== undefined && itemsOf(settled, 'galaxies').length === 0;
+  const shownProblems = useMemo<FieldProblem[]>(
+    () => problems.filter((p) => !(bare && p.path.length === 1 && p.path[0] === 'params')).map((p) => ({ ...p, message: problemText(p.message) })),
+    [problems, bare],
+  );
   const samplings = description.data?.observations ?? [];
   const dataErrors = description.data?.errors ?? [];
   // (the run waited for, by the id of its job, once it is queued: it has no

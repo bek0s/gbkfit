@@ -18,7 +18,7 @@ import { itemsOf, type Options } from './recipe';
 import { useFitRuns } from './Runs';
 import { SetupMap } from './SetupMap';
 import { costText } from './time';
-import { hasError, problemText, type Problem } from '../../components/Problems';
+import { hasError, useProblemList, type Problem } from '../../components/Problems';
 
 export function StartView({ path, setup, params, problems, refusal, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
   const ready = setup !== undefined && !pending && failed === null && !hasError(problems) && params.length > 0;
@@ -72,9 +72,10 @@ function Checks({ path, setup, params, problems, refusal, pending, failed }: { p
   // (a model is timed once the board has its first one, which comes first)
   const evaluated = useSetupStartChi2(path, setup) !== null;
   const cost = useSetupCost(path, setup, countsText(params), evaluated && refusal === null && !hasError(problems));
-  const lines: { sign: 'ok' | 'warn' | 'error' | 'info'; text: string }[] = [];
+  const lines: { sign: 'ok' | 'warn' | 'error' | 'info'; text: string; place?: string; lead?: () => void }[] = [];
   if (failed) lines.push({ sign: 'error', text: failed });
-  for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${problemText(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
+  // (each with its field, which a click shows)
+  for (const { problem, place, lead } of useProblemList()) lines.push({ sign: problem.severity === 'error' ? 'error' : 'warn', text: problem.message, place, lead });
   if (setup && !pending && !failed && !hasError(problems) && params.length > 0) {
     lines.unshift({ sign: 'ok', text: `The library sets the fit up. Parameters: ${countsText(params)}.` });
     if (cost.data) lines.push({ sign: 'info', text: costText(cost.data, typeof setup.workers === 'number' ? setup.workers : 1) });
@@ -97,7 +98,13 @@ function Checks({ path, setup, params, problems, refusal, pending, failed }: { p
         {lines.map((line, i) => (
           <li key={i} data-sign={line.sign}>
             <span className="fx-sign">{signs[line.sign]}</span>
-            <span>{line.text}</span>
+            {line.place ? (
+              <button type="button" title="Show it" onClick={line.lead}>
+                <span className="fx-place">{line.place}</span>: {line.text}
+              </button>
+            ) : (
+              <span>{line.text}</span>
+            )}
           </li>
         ))}
         {lines.length === 0 && <li data-sign="info">{pending ? 'Checking the recipe…' : 'Nothing to check yet.'}</li>}

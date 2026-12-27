@@ -15,11 +15,11 @@
 // tab of their own (see FitParams): the list can be long. The words of the
 // setups (of:, use:) stay in the file (see recipe.ts).
 import { useQueries } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api, data, type SetupParamInfo } from '../../api/client';
 import { blockPath, keys, useDescribeObservation, useFitterKinds, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
-import { ProblemField } from '../../components/Problems';
+import { ProblemField, useProblemReveal } from '../../components/Problems';
 import { unitText } from '../../components/units';
 import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
@@ -73,6 +73,8 @@ export function FitSheet({
   described: boolean;
 }) {
   const [tab, setTab] = useRemembered<'recipe' | 'params'>('fit-sheet-tab', 'recipe');
+  // (a problem of one parameter is at its row, the others in the recipe)
+  useProblemReveal(useCallback((at) => setTab(at[0] === 'params' && at.length > 2 ? 'params' : 'recipe'), [setTab]));
   const pieces = useProject(project).data?.pieces;
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   // (the pieces that have values, params/<piece>, by the Studio's

@@ -7,9 +7,10 @@
 // side in the colour of its worst problem, and says its problems in a
 // tooltip: fields keep their height, so nothing moves as problems come
 // and go. The counter in the head of the screen counts them
-// and lists them, each leading to its field: the field is shown (the folds
-// around it opened, brought into view, marked, its tooltip open, focused)
-// until the next click or key. A fold (see ui/fold) can say the worst of
+// and lists them, each with the name of its field, and leading to it: the
+// field is shown (the tab and the folds around it opened, brought into
+// view, marked, its tooltip open, focused) until the next click or key. A
+// fold (see ui/fold) can say the worst of
 // the problems inside it, e.g. on the head of a folded section.
 import { Popover, Tooltip } from '@mantine/core';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -58,9 +59,14 @@ interface Registry {
   homes: Map<Problem, string | null>;
   register: (key: string, home: Home) => () => void;
   lookup: (key: string) => Home | undefined;
-  // The home shown (its key; null: none), and how one is
+  // Where a problem is, as people read it (see placeText)
+  placeOf: (problem: Problem) => string;
+  // Shows the field of a problem, once what holds it is opened
+  // (see useProblemReveal)
+  lead: (problem: Problem) => void;
+  reveal: { current: ((path: Path) => void) | null };
+  // The home shown (its key; null: none)
   shown: string | null;
-  show: (key: string) => void;
 }
 
 const Context = createContext<Registry | null>(null);
@@ -80,6 +86,20 @@ export function homeOf(path: Path, homes: readonly Pick<Home, 'path' | 'catches'
   return best;
 }
 
+// Where a problem is, in the names of a screen: that of its field, and
+// what it is in that field, if the field holds more (e.g. "The parameters
+// › disk_incl", "The galaxy ngc › components #2 › rnodes")
+export function placeText(path: Path, home: { path: Path; label: string } | null): string {
+  const inside = home === null ? path : startsWith(path, home.path) ? path.slice(home.path.length) : [];
+  const parts: string[] = home === null ? [] : [home.label];
+  inside.forEach((part, i) => {
+    // (a place in a list goes with the name of the list)
+    if (typeof part === 'number') parts.push(`${i > 0 ? `${parts.pop()} ` : ''}#${part + 1}`);
+    else if (part !== 'properties') parts.push(part);
+  });
+  return parts.join(' › ');
+}
+
 // Errors first, then warnings, each in the order given
 function bySeverity(problems: readonly Problem[]): Problem[] {
   return [...problems].sort((a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'));
@@ -89,9 +109,12 @@ export function ProblemsProvider({ problems, children }: { problems: readonly Pr
   // (the fields registered, by the key of their path; as they mount and
   // go, the problems find their homes again)
   const fields = useRef(new Map<string, Home>());
+  // (and those that were, e.g. of another tab, for their names)
+  const known = useRef(new Map<string, Home>());
   const [version, setVersion] = useState(0);
   const register = useCallback((key: string, home: Home) => {
     fields.current.set(key, home);
+    known.current.set(key, home);
     setVersion((v) => v + 1);
     return () => {
       if (fields.current.get(key) === home) fields.current.delete(key);
@@ -112,6 +135,19 @@ export function ProblemsProvider({ problems, children }: { problems: readonly Pr
     home.element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (home.element) firstControl(home.element)?.focus({ preventScroll: true });
   }, []);
+  const reveal = useRef<((path: Path) => void) | null>(null);
+  const lead = useCallback(
+    (problem: Problem) => {
+      flushSync(() => reveal.current?.(problem.path));
+      const home = homeOf(problem.path, [...fields.current.values()]);
+      if (home) show(keyOf(home));
+    },
+    [show],
+  );
+  const placeOf = useCallback((problem: Problem) => {
+    const home = homeOf(problem.path, [...known.current.values()]);
+    return placeText(problem.path, home && (known.current.get(keyOf(home)) ?? null));
+  }, []);
   useEffect(() => {
     if (shown === null) return;
     const hide = () => setShown(null);
@@ -131,7 +167,7 @@ export function ProblemsProvider({ problems, children }: { problems: readonly Pr
       }),
     );
   }, [problems, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const value = useMemo(() => ({ problems, homes, register, lookup, shown, show }), [problems, homes, register, lookup, shown, show]);
+  const value = useMemo(() => ({ problems, homes, register, lookup, placeOf, lead, reveal, shown }), [problems, homes, register, lookup, placeOf, lead, shown]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -139,6 +175,18 @@ function useRegistry(): Registry {
   const registry = useContext(Context);
   if (registry === null) throw new Error('problems are shown out of a ProblemsProvider');
   return registry;
+}
+
+// Opens what holds the field of a problem, by its path, before it is shown
+// (e.g. the tab of the parameters)
+export function useProblemReveal(open: (path: Path) => void) {
+  const { reveal } = useRegistry();
+  useLayoutEffect(() => {
+    reveal.current = open;
+    return () => {
+      reveal.current = null;
+    };
+  }, [reveal, open]);
 }
 
 // The first control of an element that can take the focus, if any
@@ -241,29 +289,25 @@ export function ProblemSign({ severity }: { severity: Severity }) {
   );
 }
 
-// The count of the errors and of the warnings, of a fixed width; a click
-// lists them all, each leading to its field
 // The problems, worst first, each with the label of its field (empty if
-// none is shown) and what leads to it (as the list of ProblemCounter): e.g.
-// what a picture that cannot be drawn names
-export function useProblemList(): { problem: Problem; label: string; lead: () => void }[] {
-  const { problems, homes, lookup, show } = useRegistry();
+// none is shown), where it is (see placeText) and what leads to it (as the
+// list of ProblemCounter): e.g. what a picture that cannot be drawn names
+export function useProblemList(): { problem: Problem; label: string; place: string; lead: () => void }[] {
+  const { problems, homes, lookup, placeOf, lead } = useRegistry();
   return bySeverity(problems).map((problem) => {
     const key = homes.get(problem);
-    return { problem, label: (key && lookup(key)?.label) ?? '', lead: () => key && show(key) };
+    return { problem, label: (key && lookup(key)?.label) ?? '', place: placeOf(problem), lead: () => lead(problem) };
   });
 }
 
+// The count of the errors and of the warnings, of a fixed width; a click
+// lists them all, each leading to its field
 export function ProblemCounter() {
-  const { problems, homes, lookup, show } = useRegistry();
+  const { problems } = useRegistry();
+  const list = useProblemList();
   const [open, setOpen] = useState(false);
   const errors = problems.filter((problem) => problem.severity === 'error').length;
   const warnings = problems.length - errors;
-  const lead = (problem: Problem) => {
-    setOpen(false);
-    const key = homes.get(problem);
-    if (key) show(key);
-  };
   return (
     <Popover opened={open} onChange={setOpen} position="bottom-end" offset={6} shadow="md" width={420}>
       <Popover.Target>
@@ -271,7 +315,7 @@ export function ProblemCounter() {
           type="button"
           className="problem-counter"
           disabled={problems.length === 0}
-          aria-label={`${errors} errors, ${warnings} warnings`}
+          aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
           onClick={() => setOpen((was) => !was)}
         >
           <span data-severity="error" data-none={errors === 0 || undefined}>
@@ -285,16 +329,24 @@ export function ProblemCounter() {
         </button>
       </Popover.Target>
       <Popover.Dropdown className="problem-list">
-        {bySeverity(problems).map((problem, i) => {
-          const key = homes.get(problem);
-          return (
-            <button key={i} type="button" className="problem-list-item" data-severity={problem.severity} onClick={() => lead(problem)}>
-              <ProblemSign severity={problem.severity} />
-              <span className="problem-list-text">{problem.message}</span>
-              <span className="problem-list-label">{(key && lookup(key)?.label) ?? ''}</span>
-            </button>
-          );
-        })}
+        {list.map(({ problem, place, lead }, i) => (
+          <button
+            key={i}
+            type="button"
+            className="problem-list-item"
+            data-severity={problem.severity}
+            onClick={() => {
+              setOpen(false);
+              lead();
+            }}
+          >
+            <ProblemSign severity={problem.severity} />
+            <span className="problem-list-text">
+              {place && <span className="problem-list-place">{place}</span>}
+              {problem.message}
+            </span>
+          </button>
+        ))}
       </Popover.Dropdown>
     </Popover>
   );

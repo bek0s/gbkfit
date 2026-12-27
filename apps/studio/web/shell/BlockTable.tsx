@@ -6,7 +6,7 @@
 // them only as each row tells it.
 import { Tooltip } from '@mantine/core';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ProblemSign, type Severity } from '../components/Problems';
+import { placeText, ProblemSign, problemText, type Problem } from '../components/Problems';
 import { Cut } from '../components/ui/cut';
 import { useItemMenu } from '../components/ui/itemMenu';
 import { rowKeys, SortHead, type RowFocus, type Sort, type SortValue } from '../components/ui/table';
@@ -95,7 +95,7 @@ export function BlockRow({
   name: string;
   // How the keyboard reaches it (see useRowFocus)
   focus: RowFocus;
-  problems: readonly { severity: Severity; message: string }[];
+  problems: readonly Problem[];
   children: ReactNode;
 }) {
   const { go } = useStudio();
@@ -124,7 +124,7 @@ export function BlockRow({
         <span className="ov-name-box">
           <span className="ov-sign">
             {worst && (
-              <Tooltip label={problems.map((problem) => problem.message).join('\n')} multiline maw={360} position="top-start" openDelay={120} classNames={{ tooltip: 'problem-tip' }}>
+              <Tooltip label={problems.map(({ path, message }) => [placeText(path, null), problemText(message)].filter(Boolean).join(': ')).join('\n')} multiline maw={360} position="top-start" openDelay={120} classNames={{ tooltip: 'problem-tip' }}>
                 <span>
                   <ProblemSign severity={worst} />
                 </span>
@@ -147,8 +147,8 @@ export function BlockRow({
 
 // The problems of a row that the library finds, once it has said them
 // (none while it is to say them, or if it cannot)
-export function problemsOf(described: { data?: { severity: Severity; message: string }[]; isSuccess: boolean; isPlaceholderData: boolean }): readonly { severity: Severity; message: string }[] {
+export function problemsOf(described: { data?: Problem[]; isSuccess: boolean; isPlaceholderData: boolean }): readonly Problem[] {
   return described.isSuccess && !described.isPlaceholderData ? (described.data ?? NO_PROBLEMS) : NO_PROBLEMS;
 }
 
-const NO_PROBLEMS: readonly { severity: Severity; message: string }[] = [];
+const NO_PROBLEMS: readonly Problem[] = [];
