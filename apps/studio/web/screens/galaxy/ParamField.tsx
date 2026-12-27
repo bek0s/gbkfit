@@ -1,16 +1,19 @@
 // A parameter of a galaxy, to set, in what opens from its row (see
 // Numbers): one of several values (e.g. one per ring) has its profile,
-// whose points are dragged (or drawn across, as with a pen), and a slider
-// that sets all its values at once. One tied to an expression shows it;
-// one set otherwise in its params block (e.g. by element) is left as it
-// is.
+// whose points are dragged (or drawn across, as with a pen), a slider and
+// a box that set all its values at once, and a table of them, each typed,
+// or a column of them pasted. One tied to an expression shows it; one set
+// otherwise in its params block (e.g. by element) is left as it is.
 import { useElementSize } from '@mantine/hooks';
 import { useRef, useState } from 'react';
 import { significant } from '../../components/format';
 import { unitText } from '../../components/units';
-import { rangeText, settled } from '../../components/values';
+import { useSpan } from '../../components/ParamRow';
+import { isValid, rangeText, settled, snap, snapStep } from '../../components/values';
+import { NumberInput } from '../../components/ui/rows';
 import { StepSlider } from '../../components/ui/sliders';
-import { elementValues, sliderReach, type Param, type Setting } from '../../components/params';
+import { elementValues, naturalSpan, sliderReach, type Param, type Setting } from '../../components/params';
+import { PasteColumns, ValuesTable } from '../../components/ValuesTable';
 
 export interface ParamFieldProps {
   param: Param;
@@ -26,7 +29,7 @@ export interface ParamFieldProps {
   onUntie: () => void;
 }
 
-// (profiles of more values than this have only the slider of all)
+// (more values than this have no profile)
 const MOST_POINTS = 64;
 
 export function ParamField(props: ParamFieldProps) {
@@ -71,85 +74,86 @@ export function ParamField(props: ParamFieldProps) {
   return (
     <div className="gx-param" data-kind={setting.kind}>
       {head}
-      {param.size <= MOST_POINTS ? <Profile {...props} setting={setting} unit={unit} /> : <Single {...props} setting={setting} unit={unit} />}
+      <Values {...props} setting={setting} unit={unit} />
     </div>
   );
 }
 
-// A value as typed (set as it is entered or left; Escape: as it was),
-// settled (see settled: e.g. kept in its valid range)
-function ValueField({ value, onCommit, param, unit }: { value: number | undefined; onCommit: (value: number) => void; param: Param; unit: string }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    if (text === null) return;
-    const number = Number(text.replace('−', '-'));
-    const kept = text.trim() !== '' && Number.isFinite(number) ? settled(number, param) : null;
-    if (kept !== null) onCommit(kept);
-    setText(null);
+// The values, to set: their profile (of not too many), all of them at
+// once, and each in a table. The profile and the slider reach as far as
+// the values do, or as the slider of one value would (see naturalSpan).
+function Values({ param, setting, field, rings, onValues, unit }: ParamFieldProps & { setting: Extract<Setting, { values: number[] }>; unit: string }) {
+  const values = elementValues(setting.values.length ? setting.values : [param.default ?? sliderReach(param, field).min], param.size);
+  const largest = values.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
+  const { span, again } = useSpan(largest, () => naturalSpan(param, largest, field), param.name);
+  const reach: [number, number] = [Math.min(span[0], ...values), Math.max(span[1], ...values)];
+  const radii = rings?.length === param.size ? rings : null;
+  const setAll = (value: number) => onValues(Array(param.size).fill(value), param.name);
+  const [first] = values;
+  const uniform = values.every((v) => v === first);
+  const box = { valid: (v: number) => isValid(v, param), allowed: rangeText(param.range), settled: true };
+  const take = (_: number, pasted: (number | undefined)[]) => {
+    const wrong = pasted.find((v) => v !== undefined && !isValid(v, param));
+    if (wrong !== undefined) return `${significant(wrong, 5)}: it can be ${box.allowed}`;
+    onValues(
+      values.map((v, i) => pasted[i] ?? v),
+      `${param.name}/pasted`,
+    );
+    return null;
   };
   return (
-    <label className="gx-value">
-      <input
-        value={text ?? (value === undefined ? '' : significant(value, 5))}
-        onChange={(event) => setText(event.currentTarget.value)}
-        onFocus={(event) => event.currentTarget.select()}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-          if (event.key === 'Escape') {
-            setText(null);
-            event.currentTarget.blur();
-          }
-        }}
-        aria-label={`The value of ${param.name}`}
-        inputMode="decimal"
-      />
-      {unit && <span>{unit}</span>}
-    </label>
-  );
-}
-
-// All the values at once
-function Single({ param, setting, field, onValues, unit }: ParamFieldProps & { setting: Extract<Setting, { values: number[] }>; unit: string }) {
-  const reach = sliderReach(param, field);
-  const value = setting.values[0] ?? param.default ?? reach.min;
-  const set = (v: number) => onValues(Array(param.size).fill(v), param.name);
-  return (
-    <div className="gx-single">
-      <div className="gx-slider">
-        <StepSlider min={reach.min} max={reach.max} step={reach.step} value={value} onChange={set} format={(v) => significant(v, 4)} label={param.name} />
+    <PasteColumns size={param.size} radii={radii} onPaste={take}>
+      <div className="gx-values">
+        {param.size <= MOST_POINTS && <Profile param={param} values={values} radii={radii} reach={reach} unit={unit} onValues={(next) => onValues(next, `${param.name}/profile`)} />}
+        <div className="gx-single" data-line={0}>
+          <div className="gx-slider">
+            <StepSlider
+              min={reach[0]}
+              max={reach[1]}
+              step={snapStep(reach)}
+              value={values.reduce((a, b) => a + b, 0) / values.length}
+              onChange={(v) => isValid(v, param) && setAll(v)}
+              format={(v) => `all ${significant(v, 4)}`}
+              label={`${param.name}: every value`}
+            />
+          </div>
+          <NumberInput {...box} value={uniform ? first : undefined} placeholder="all" label={`${param.name}: every value`} onChange={(v) => setAll(settled(v, param) ?? v)} onDone={again} />
+          <span className="sh-unit">{unit}</span>
+          {param.default !== null && !(uniform && first === param.default) && (
+            <button className="gx-reset" title={`Back to its default, ${significant(param.default, 4)}`} onClick={() => setAll(param.default as number)}>
+              ↺
+            </button>
+          )}
+        </div>
+        <ValuesTable
+          size={param.size}
+          radii={radii}
+          cells={(i) => <NumberInput {...box} value={values[i]} label={`${param.name}: ${radii ? `at ${radii[i]}″` : `value ${i + 1}`}`} onChange={(v) => onValues(values.with(i, settled(v, param) ?? v), `${param.name}/${i}`)} />}
+        />
       </div>
-      <ValueField value={value} onCommit={set} param={param} unit={unit} />
-      {param.default !== null && value !== param.default && (
-        <button className="gx-reset" title={`Back to its default, ${significant(param.default, 4)}`} onClick={() => set(param.default as number)}>
-          ↺
-        </button>
-      )}
-    </div>
+    </PasteColumns>
   );
 }
 
-// The profile of a parameter of several values (one per ring: at their
-// radii; else in their order): a point per value, dragged up and down; a
-// drag across draws them. Its slider sets them all.
-function Profile({ param, setting, field, rings, onValues, unit }: ParamFieldProps & { setting: Extract<Setting, { values: number[] }>; unit: string }) {
+// The profile of the values (at the radii of their rings; else in their
+// order), over the values that it reaches: a point per value, dragged up
+// and down; a drag across draws them.
+function Profile({ param, values, radii, reach: [lowest, highest], unit, onValues }: { param: Param; values: number[]; radii: number[] | null; reach: [number, number]; unit: string; onValues: (values: number[]) => void }) {
   const { ref, width } = useElementSize();
-  const reach = sliderReach(param, field);
-  const values = elementValues(setting.values.length ? setting.values : [param.default ?? reach.min], param.size);
-  const places = rings && rings.length === param.size ? rings : values.map((_, i) => i);
+  const places = radii ?? values.map((_, i) => i);
   const [hover, setHover] = useState<number | null>(null);
   const drawing = useRef<{ last: number; values: number[] } | null>(null);
   const height = 96;
   const pad = { left: 6, right: 6, top: 8, bottom: 8 };
-  const lowest = Math.min(reach.min, ...values);
-  const highest = Math.max(reach.max, ...values);
   const span = places[places.length - 1] - places[0] || 1;
   const x = (p: number) => pad.left + ((p - places[0]) / span) * (width - pad.left - pad.right);
   const y = (v: number) => pad.top + ((highest - v) / (highest - lowest || 1)) * (height - pad.top - pad.bottom);
-  const valueAt = (py: number) => {
-    const v = highest - ((py - pad.top) / (height - pad.top - pad.bottom)) * (highest - lowest);
-    const stepped = Math.round(v / reach.step) * reach.step;
-    return Math.min(reach.max, Math.max(reach.min, Number(stepped.toPrecision(12))));
+  // (one that the parameter cannot take, e.g. an end that its range leaves
+  // out: the value stays)
+  const valueAt = (py: number, value: number) => {
+    const at = Math.max(0, Math.min(1, (py - pad.top) / (height - pad.top - pad.bottom)));
+    const dragged = snap(highest - at * (highest - lowest), [lowest, highest]);
+    return isValid(dragged, param) ? dragged : value;
   };
   const nearestAt = (px: number) => {
     let best = 0;
@@ -160,8 +164,6 @@ function Profile({ param, setting, field, rings, onValues, unit }: ParamFieldPro
     const box = event.currentTarget.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top] as const;
   };
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const uniform = values.every((v) => v === values[0]);
   const path = places.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)},${y(values[i]).toFixed(1)}`).join('');
   return (
     <div className="gx-profile">
@@ -175,9 +177,9 @@ function Profile({ param, setting, field, rings, onValues, unit }: ParamFieldPro
               const [px, py] = pointer(event);
               const i = nearestAt(px);
               const next = [...values];
-              next[i] = valueAt(py);
+              next[i] = valueAt(py, next[i]);
               drawing.current = { last: i, values: next };
-              onValues(next, `${param.name}/profile`);
+              onValues(next);
             }}
             onPointerMove={(event) => {
               const [px, py] = pointer(event);
@@ -186,13 +188,13 @@ function Profile({ param, setting, field, rings, onValues, unit }: ParamFieldPro
               const draw = drawing.current;
               if (!draw) return;
               const next = [...draw.values];
-              const v = valueAt(py);
+              const v = valueAt(py, next[i]);
               // (the rings passed over since the last move: on the line
               // from the last to this one)
               const [a, va] = [draw.last, next[draw.last]];
               for (let j = Math.min(a, i); j <= Math.max(a, i); j++) next[j] = a === i ? v : va + ((v - va) * (j - a)) / (i - a);
               drawing.current = { last: i, values: next };
-              onValues(next, `${param.name}/profile`);
+              onValues(next);
             }}
             onPointerUp={() => (drawing.current = null)}
             onPointerCancel={() => (drawing.current = null)}
@@ -208,23 +210,9 @@ function Profile({ param, setting, field, rings, onValues, unit }: ParamFieldPro
       </div>
       <span className="gx-profile-read">
         {hover !== null
-          ? `${rings && rings.length === param.size ? `ring at ${significant(places[hover], 3)}″` : `value ${hover + 1}`} · ${significant(values[hover], 4)} ${unit}`
+          ? `${radii ? `ring at ${significant(places[hover], 3)}″` : `value ${hover + 1}`} · ${significant(values[hover], 4)} ${unit}`
           : 'drag a point, or draw across them'}
       </span>
-      <div className="gx-single">
-        <div className="gx-slider">
-          <StepSlider
-            min={reach.min}
-            max={reach.max}
-            step={reach.step}
-            value={mean}
-            onChange={(v) => onValues(Array(param.size).fill(v), param.name)}
-            format={(v) => `all ${significant(v, 4)}`}
-            label={`${param.name}: every value`}
-          />
-        </div>
-        <ValueField value={uniform ? values[0] : mean} onCommit={(v) => onValues(Array(param.size).fill(v), param.name)} param={param} unit={unit} />
-      </div>
     </div>
   );
 }

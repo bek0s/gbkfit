@@ -23,7 +23,7 @@ import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
-import { componentName, componentsOf } from '../galaxy/options';
+import { componentName, componentsOf, ringRadii } from '../galaxy/options';
 import { settingOf, withFreedom, withValues, type Param, type Setting } from '../../components/params';
 import { useFreeOptions } from './fitter';
 import { FitRow, settingText } from './FitRow';
@@ -187,8 +187,8 @@ export function FitParams({
     const [p, setting, property] = [asParam(param), settings.get(param.name)!, properties[param.name]];
     if (setting.kind !== 'fixed' && setting.kind !== 'free') return;
     if (!free) fixed.current.set(param.name, property);
-    const before = free ? fixed.current.get(param.name) : undefined;
-    set(param.name, before === undefined ? withFreedom(p, setting.values, free) : withValues(before, p, setting.values));
+    const before = setting.kind === 'fixed' ? fixed.current.get(param.name) : undefined;
+    set(param.name, before === undefined ? withFreedom(property, p, free) : withValues(before, p, setting.values));
   };
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -213,7 +213,8 @@ export function FitParams({
       setOpened(opened === current ? null : current);
     } else if (event.key === 'f' || event.key === 'F') {
       event.preventDefault();
-      setFree(params.find((p) => p.name === current)!, settings.get(current)!.kind !== 'free');
+      const setting = settings.get(current)!;
+      setFree(params.find((p) => p.name === current)!, setting.kind !== 'free' || setting.held > 0);
     } else if (/^[0-9.-]$/.test(event.key)) {
       list.current?.querySelector<HTMLInputElement>(`[data-name="${current}"] input.fp-value`)?.focus();
     } else if (event.key === 'Escape') setOpened(null);
@@ -278,6 +279,7 @@ export function FitParams({
                     property={properties[p.name]}
                     path={pathOf(p)}
                     field={FIELD}
+                    radii={radiiOf(p, galaxies)}
                     takes={takes}
                     defs={defs}
                     from={p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)}
@@ -352,10 +354,10 @@ function pathOf(param: SetupParam): Path {
 // free ones their values too, all of which are fitted, if some have
 // several (e.g. one per ring)
 export function countsText(params: SetupParam[], settings: Setting[] = params.map(settingOfParam)): string {
-  const of = (kind: Setting['kind']) => params.filter((_, i) => settings[i].kind === kind);
-  const [free, fixed, tied] = [of('free'), of('fixed').length, of('tied').length];
-  const values = free.reduce((sum, param) => sum + param.size, 0);
-  const freed = values === free.length ? `${values} free` : `${values} free values (${free.length} parameter${free.length === 1 ? '' : 's'})`;
+  const count = (kind: Setting['kind']) => settings.filter((setting) => setting.kind === kind).length;
+  const [free, fixed, tied] = [count('free'), count('fixed'), count('tied')];
+  const values = settings.reduce((sum, setting, i) => sum + (setting.kind === 'free' ? params[i].size - setting.held : 0), 0);
+  const freed = values === free ? `${values} free` : `${values} free values (${free} parameter${free === 1 ? '' : 's'})`;
   return [freed, `${fixed} fixed`, tied && `${tied} tied`].filter(Boolean).join(' · ');
 }
 
@@ -368,6 +370,15 @@ function settingOfParam(param: SetupParam): Setting {
 // galaxy that makes it), for the parts of the galaxy's rows
 export function asParam(param: SetupParam): Param {
   return { ...param, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
+}
+
+// The radii of the rings that the values of a parameter are of: those of
+// its component, if it has one value for each (null: it has not)
+function radiiOf(param: SetupParam, galaxies: (Options | null)[]): number[] | null {
+  const [section, index, part, at] = param.owner;
+  const options = section === 'galaxies' && part === 'components' ? galaxies[Number(index)] : null;
+  const radii = options ? ringRadii(componentsOf(options)[Number(at)]?.rnodes) : [];
+  return param.size > 1 && radii.length === param.size ? radii : null;
 }
 
 // The group of a parameter: the component of a galaxy that makes it (its

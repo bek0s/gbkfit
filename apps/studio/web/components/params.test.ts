@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Path } from './schema';
-import { forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, resample, settingOf, SEVERAL, shortName, sliderReach, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValues, type Param } from './params';
+import { elementsOf, forRender, freeOption, keyName, limitedSpan, limitsOf, naturalSpan, propertyOf, resample, settingOf, SEVERAL, shortName, sliderReach, transition, validRange, withDefaults, withFreedom, withFreeOption, withPartsBefore, withValue, withValues, type Param } from './params';
 
 const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
 const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
@@ -26,9 +26,11 @@ test('a property is a setting of the values of its parameter', () => {
   expect(settingOf({}, p)).toEqual({ kind: 'fixed', values: [1] });
   expect(settingOf({ a: 2 }, p)).toEqual({ kind: 'fixed', values: [2] });
   expect(settingOf({ a: [1, 2, 3] }, p)).toEqual({ kind: 'fixed', values: [1, 2, 3] });
-  expect(settingOf({ a: { value: 2, min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [2] });
-  expect(settingOf({ a: { min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [] });
-  expect(settingOf({ a: { '*value': [1, 2, 3], min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [1, 2, 3] });
+  expect(settingOf({ a: { value: 2, min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [2], held: 0 });
+  expect(settingOf({ a: { min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [], held: 0 });
+  expect(settingOf({ a: { '*value': [1, 2, 3], min: 0, max: 5 } }, p)).toEqual({ kind: 'free', values: [1, 2, 3], held: 0 });
+  expect(settingOf({ a: [1, { value: 2, min: 0 }, 3] }, p)).toEqual({ kind: 'free', values: [1, 2, 3], held: 2 });
+  expect(settingOf({ a: [1, 'b', 3] }, p)).toEqual({ kind: 'other' });
   expect(settingOf({ a: 'b * 2' }, p)).toEqual({ kind: 'tied', expression: 'b * 2' });
   expect(settingOf({ 'a[0]': 2 }, p)).toEqual({ kind: 'other' });
   expect(settingOf({ a: { solve: 'b' } }, p)).toEqual({ kind: 'other' });
@@ -49,12 +51,35 @@ test('values are written in the form of their property', () => {
   expect(withValues({ value: 120, min: 100, max: 160 }, param('b', []), [1])).toEqual({ value: 1, min: 100, max: 160 });
 });
 
+test('the elements of a property, and the property of elements', () => {
+  const p = param('a', [], 3);
+  expect(elementsOf(undefined, p)).toEqual([1, 1, 1]);
+  expect(elementsOf({ '*value': [1, 2, 3], min: 0 }, p)).toEqual([{ value: 1, min: 0 }, { value: 2, min: 0 }, { value: 3, min: 0 }]);
+  expect(elementsOf([1, { value: 2 }, 3], p)).toEqual([1, { value: 2 }, 3]);
+  expect(elementsOf('b', p)).toBeNull();
+  expect(elementsOf({ solve: { type: 'gauss' } }, p)).toBeNull();
+  // (in short: once what they share)
+  expect(propertyOf([2, 2, 2])).toBe(2);
+  expect(propertyOf([1, 2, 3])).toEqual([1, 2, 3]);
+  expect(propertyOf([{ value: 1, min: 0 }, { value: 2, min: 0 }])).toEqual({ '*value': [1, 2], min: 0 });
+  expect(propertyOf([{ value: 1, min: 0 }, { value: 2 }])).toEqual([{ value: 1, min: 0 }, { value: 2 }]);
+  expect(propertyOf([1, { value: 2 }])).toEqual([1, { value: 2 }]);
+  expect(withValue({ value: 1, min: 0 }, 5)).toEqual({ value: 5, min: 0 });
+  expect(withValues([1, { value: 2, min: 0 }, 3], p, [4, 5, 6])).toEqual([4, { value: 5, min: 0 }, 6]);
+});
+
 test('a parameter is freed at its values, without limits of its own', () => {
-  expect(withFreedom(param('b', []), [2], true)).toEqual({ value: 2 });
-  expect(withFreedom(param('b', []), [2], false)).toBe(2);
-  expect(withFreedom(param('b', []), [], false)).toBe(1);
-  expect(withFreedom(param('a', [], 3), [1, 2, 3], true)).toEqual({ '*value': [1, 2, 3] });
-  expect(withFreedom(param('a', [], 3), [1, 2, 3], false)).toEqual([1, 2, 3]);
+  const [a, b] = [param('a', [], 3), param('b', [])];
+  expect(withFreedom(2, b, true)).toEqual({ value: 2 });
+  expect(withFreedom({ value: 2, min: 0 }, b, false)).toBe(2);
+  expect(withFreedom(undefined, b, false)).toBe(1);
+  expect(withFreedom([1, 2, 3], a, true)).toEqual({ '*value': [1, 2, 3] });
+  expect(withFreedom({ '*value': [1, 2, 3], min: 0 }, a, false)).toEqual([1, 2, 3]);
+  // (one element: freed, it takes what the free ones share)
+  const some = [{ value: 1, min: 0, max: 5 }, { value: 2, min: 0, max: 6 }, 3];
+  expect(withFreedom([1, 2, 3], a, true, 1)).toEqual([1, { value: 2 }, 3]);
+  expect(withFreedom(some, a, true, 2)).toEqual([...some.slice(0, 2), { min: 0, value: 3 }]);
+  expect(withFreedom({ '*value': [1, 2, 3], min: 0 }, a, false, 0)).toEqual([1, { value: 2, min: 0 }, { value: 3, min: 0 }]);
 });
 
 test('an option of free elements is one for all of them, or several', () => {
@@ -65,6 +90,8 @@ test('an option of free elements is one for all of them, or several', () => {
   expect(freeOption({ value: 1, '*min': [0, 1] }, 'min')).toBe(SEVERAL);
   expect(freeOption({ value: 1, '*min': [1, 1] }, 'min')).toBe(1);
   expect(freeOption(each, 'min')).toBe(SEVERAL);
+  // (the fixed ones have none)
+  expect(freeOption([3, { value: 1, min: 0 }], 'min')).toBe(0);
   expect(withFreeOption({ value: 1, '*min': [0, 1] }, 'min', 3)).toEqual({ value: 1, min: 3 });
   expect(withFreeOption({ value: 1, min: 0 }, 'min', undefined)).toEqual({ value: 1 });
   expect(withFreeOption(each, 'min', 0)).toEqual([{ value: 1, min: 0 }, { value: 2, min: 0 }]);

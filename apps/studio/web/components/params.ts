@@ -30,11 +30,12 @@ export function keyName(key: string): string {
 // --- What a property sets ----------------------------------------------
 
 // How a property sets a parameter, as the screen edits it: fixed or free
-// values (one per element, or one for all), tied to an expression, or
-// otherwise (e.g. solved, or left to a transform; kept as it is)
+// values (one per element, or one for all; held: how many of them are
+// fixed among free ones), tied to an expression, or otherwise (e.g.
+// solved, or left to a transform; kept as it is)
 export type Setting =
   | { kind: 'fixed'; values: number[] }
-  | { kind: 'free'; values: number[] }
+  | { kind: 'free'; values: number[]; held: number }
   | { kind: 'tied'; expression: string }
   | { kind: 'other' };
 
@@ -49,16 +50,14 @@ export function settingOf(properties: Properties, param: Pick<Param, 'name' | 'd
   if (typeof property === 'number') return { kind: 'fixed', values: [property] };
   if (typeof property === 'string') return { kind: 'tied', expression: property };
   if (Array.isArray(property)) {
-    if (property.every((v) => typeof v === 'number')) return { kind: 'fixed', values: property as number[] };
-    // (free elements, each its own dict, or a mix: free if every one is)
-    if (property.every((v) => isObject(v) && typeof v.value === 'number')) {
-      return { kind: 'free', values: (property as Options[]).map((v) => v.value as number) };
-    }
-    return { kind: 'other' };
+    const values = property.map((v) => (isObject(v) ? v.value : v));
+    if (!values.every((v) => typeof v === 'number')) return { kind: 'other' };
+    const held = property.filter((v) => typeof v === 'number').length;
+    return held === property.length ? { kind: 'fixed', values } : { kind: 'free', values, held };
   }
   if (isObject(property) && !('solve' in property)) {
     const values = Array.isArray(property['*value']) ? (property['*value'] as unknown[]) : [property.value].filter((v) => v !== undefined && v !== null);
-    if (values.every((v) => typeof v === 'number')) return { kind: 'free', values: values as number[] };
+    if (values.every((v) => typeof v === 'number')) return { kind: 'free', values: values as number[], held: 0 };
   }
   return { kind: 'other' };
 }
@@ -94,19 +93,71 @@ export function withValues(property: unknown, param: Param, values: number[]): u
     const { value: _, '*value': __, ...rest } = property;
     return scalar ? { ...rest, value: values[0] } : { ...rest, '*value': values };
   }
-  if (Array.isArray(property) && property.every(isObject)) {
-    // (free elements of their own: each given its value)
-    return elementValues(values, param.size).map((v, i) => ({ ...(property[i] as Options | undefined ?? property[0]), value: v }));
+  if (Array.isArray(property) && property.some(isObject)) {
+    // (free elements of their own, some fixed: each given its value)
+    const each = elementValues(values, param.size);
+    return propertyOf(each.map((v, i) => withValue((property[i] ?? property[0]) as Element, v)));
   }
   return scalar ? values[0] : values;
 }
 
-// The property of a parameter freed, or fixed, at its values: freed, it
-// has no limits of its own (a fit then takes those of its description)
-export function withFreedom(param: Param, values: number[], free: boolean): unknown {
-  const kept = values.length ? values : [param.default ?? 0];
-  if (kept.length === 1) return free ? { value: kept[0] } : kept[0];
-  return free ? { '*value': kept } : kept;
+// --- Its elements ------------------------------------------------------
+
+// An element of a parameter (e.g. its value of a ring) as its property
+// sets it: fixed to a number, or free, by its options ({value, min, ...})
+export type Element = number | Options;
+
+// Every element of a parameter by its property (its default, without
+// one); null of one set otherwise (e.g. tied, solved)
+export function elementsOf(property: unknown, param: Pick<Param, 'size' | 'default'>): Element[] | null {
+  const given = resized(property ?? param.default ?? 0, param.size);
+  const each = Array.from({ length: param.size }, (_, i) => (Array.isArray(given) ? given[i] : isObject(given) ? elementAt(given, i) : given));
+  return each.every((element) => typeof element === 'number' || (isObject(element) && !('solve' in element))) ? (each as Element[]) : null;
+}
+
+// The options of element i of free elements ('*' lists: one item each)
+function elementAt(property: Options, i: number): Options {
+  return Object.fromEntries(Object.entries(property).map(([key, option]) => (key.startsWith('*') && Array.isArray(option) ? [key.slice(1), option[i]] : [key, option])));
+}
+
+// The property of a parameter of its elements, in short, as the library
+// writes it: one for all if they are alike, the options that free ones
+// share once, and those that differ in '*' lists; else a list of them
+export function propertyOf(elements: Element[]): unknown {
+  const text = elements.map((element) => JSON.stringify(element));
+  if (text.every((t) => t === text[0])) return elements[0];
+  if (!elements.every(isObject)) return elements;
+  const keys = Object.keys(elements[0]);
+  if (elements.some((element) => Object.keys(element).length !== keys.length || !keys.every((key) => key in element))) return elements;
+  return Object.fromEntries(
+    keys.map((key) => {
+      const options = elements.map((element) => element[key]);
+      return options.every((option) => JSON.stringify(option) === JSON.stringify(options[0])) ? [key, options[0]] : [`*${key}`, options];
+    }),
+  );
+}
+
+// An element at another value, as free or fixed as it was
+export function withValue(element: Element, value: number): Element {
+  return isObject(element) ? { ...element, value } : value;
+}
+
+// The property of a parameter with its elements (or one: at) freed, or
+// fixed, at their values: one freed takes the options that the free ones
+// share (none free: none; a fit then takes the limits of its description)
+export function withFreedom(property: unknown, param: Pick<Param, 'size' | 'default'>, free: boolean, at?: number): unknown {
+  const elements = elementsOf(property, param);
+  if (elements === null) return property;
+  const others = elements.filter(isObject);
+  const shared = others.length ? Object.keys(others[0]).filter((key) => key !== 'value' && freeOption(others, key) !== SEVERAL) : [];
+  const freed = (value: number) => ({ ...Object.fromEntries(shared.map((key) => [key, others[0][key]])), value });
+  return propertyOf(
+    elements.map((element, i) => {
+      if (at !== undefined && i !== at) return element;
+      if (isObject(element)) return free ? element : typeof element.value === 'number' ? element.value : (param.default ?? 0);
+      return free ? freed(element) : element;
+    }),
+  );
 }
 
 // What an option of free elements is when they do not share it
@@ -116,7 +167,7 @@ export const SEVERAL = 'several';
 // library's FreeElement): the one they all have (undefined: none), or
 // SEVERAL
 export function freeOption(property: unknown, key: string): unknown {
-  const each = Array.isArray(property) ? property.map((item) => freeOption(item, key)) : isObject(property) ? (Array.isArray(property[`*${key}`]) ? (property[`*${key}`] as unknown[]) : [property[key] ?? undefined]) : [];
+  const each = Array.isArray(property) ? property.filter(isObject).map((item) => freeOption(item, key)) : isObject(property) ? (Array.isArray(property[`*${key}`]) ? (property[`*${key}`] as unknown[]) : [property[key] ?? undefined]) : [];
   return each.every((option) => JSON.stringify(option) === JSON.stringify(each[0])) ? each[0] : SEVERAL;
 }
 

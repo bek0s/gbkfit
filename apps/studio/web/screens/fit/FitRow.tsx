@@ -9,16 +9,18 @@
 // finds wrong with an option marks the box of that option (see Problems),
 // which stays as typed.
 //
-// One of several values (e.g. one per ring) has the same row, its limits
-// and options one for all of them, but its values, which its galaxy sets;
-// of a tie, its expression.
-import { freeOption, limitedSpan, limitsOf, naturalSpan, SEVERAL, withFreeOption, withValues, type Param, type Setting } from '../../components/params';
+// One of several values (e.g. one per ring) has the same row, whose boxes
+// set all of them at once; opened, a table sets each (see ValuesTable), in
+// place of the slider. A tie shows its expression.
+import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
 import { placeIn, TitleOf, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
 import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, titleOf, typesOf, type Defs, type Options, type Path } from '../../components/schema';
 import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '../../components/ui/rows';
 import { isValid } from '../../components/values';
+import { PasteColumns, ValuesTable } from '../../components/ValuesTable';
+import { PASTE_NOTE } from '../../components/pasted';
 import type { FreeOptions } from './fitter';
 
 // The characters that the boxes of a row show, at most
@@ -32,6 +34,8 @@ export interface FitRowProps {
   path: Path;
   // The half-width of the field (arcsec), for the span of its slider
   field: number;
+  // The radii of the rings that its values are of (null: not of rings)
+  radii: number[] | null;
   takes: FreeOptions;
   defs: Defs | undefined;
   // What gives it its properties (null: its default), and what takes the
@@ -49,18 +53,19 @@ export interface FitRowProps {
 }
 
 export function FitRow(props: FitRowProps) {
-  const { param, setting, property, path, open, onOpen, current, onFree, onSet } = props;
+  const { param, setting, property, path, radii, open, onOpen, current, onFree, onSet } = props;
   const free = setting.kind === 'free';
   const badValue = useProblemsAt(free ? [...path, 'value'] : path, true) === 'error';
   const name = param.title ?? param.name;
   const several = param.size > 1;
-  return (
+  const row = (
     <div
       className="sh-row sh-opens fp-row"
       data-open={open || undefined}
       data-current={current || undefined}
+      data-line={several ? 0 : undefined}
       onClick={(event) => {
-        if (!(event.target as HTMLElement).closest('input, button, .sh-track, .fp-name')) onOpen();
+        if (!(event.target as HTMLElement).closest('input, button, .sh-track, .fp-name, .vt')) onOpen();
       }}
     >
       <div className="sh-title">
@@ -75,28 +80,20 @@ export function FitRow(props: FitRowProps) {
         </span>
       ) : (
         <>
-          {several ? (
-            <span className="sh-num ob-ro fp-value" title={`${param.size} values (e.g. one per ring), which its galaxy sets`}>
-              {settingText(setting)}
-            </span>
-          ) : (
-            <NumberInput
-              className="fp-value"
-              value={setting.values[0]}
-              label={name}
-              placeholder={badValue ? 'needed' : 'none'}
-              chars={CHARS.value}
-              bad={badValue}
-              onChange={(v) => onSet(withValues(property, param, [v]))}
-            />
-          )}
+          <NumberInput
+            className="fp-value"
+            value={property !== undefined && setting.values.every((v) => v === setting.values[0]) ? setting.values[0] : undefined}
+            label={several ? `${name}: every value` : name}
+            placeholder={setting.values.length > 1 ? endsText(setting.values) : unsetText(param, property, badValue)}
+            title={several ? `Sets all ${param.size} values at once: open the row for each\n${PASTE_NOTE}` : undefined}
+            chars={CHARS.value}
+            settled={several}
+            bad={badValue}
+            onChange={(v) => onSet(withValues(property, param, [v]))}
+          />
           <LimitBox {...props} end="min" />
           <LimitBox {...props} end="max" />
-          <button type="button" className="fp-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={free ? 'Free: click to fix it at its value' : 'Fixed: click to free it'} onClick={() => onFree(!free)}>
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M2.5 6.5 5 9l4.5-6" />
-            </svg>
-          </button>
+          <FreeBox name={name} free={!free ? false : setting.held ? 'mixed' : true} onFree={onFree} />
         </>
       )}
       {open && (
@@ -105,11 +102,96 @@ export function FitRow(props: FitRowProps) {
             {param.name}
           </span>
           {!several && (setting.kind === 'fixed' || setting.kind === 'free') && setting.values.length > 0 && <LimitTrack {...props} value={setting.values[0]} free={free} />}
+          {several && (setting.kind === 'fixed' || setting.kind === 'free') && <EachValue {...props} />}
           {(setting.kind === 'fixed' || setting.kind === 'free') && <FreeLines {...props} free={free} />}
           <From {...props} />
         </div>
       )}
     </div>
+  );
+  if (!several) return row;
+  return (
+    <PasteColumns size={param.size} radii={radii} onPaste={(column, pasted) => paste(props, COLUMNS[column], pasted)}>
+      {row}
+    </PasteColumns>
+  );
+}
+
+// What the boxes of a line set, in their order
+const COLUMNS = ['value', 'min', 'max'] as const;
+
+// A column pasted (see PasteColumns): the values, or the limits of the
+// free ones
+function paste({ param, property, onSet }: FitRowProps, key: (typeof COLUMNS)[number], pasted: (number | undefined)[]): string | null {
+  const elements = elementsOf(property, param);
+  if (elements === null) return null;
+  if (key !== 'value' && elements.some((element, i) => pasted[i] !== undefined && !isObject(element))) return `Some of them are fixed: they have no ${key}`;
+  onSet(
+    propertyOf(
+      elements.map((element, i) => {
+        const number = pasted[i];
+        return number === undefined ? element : key === 'value' ? withValue(element, number) : { ...(element as Options), [key]: number };
+      }),
+    ),
+  );
+  return null;
+}
+
+// Each value of a parameter of several, its limits, and whether the fit
+// frees it. A problem of the library is of an option of all of them: the
+// boxes marked are those that it can be about.
+function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
+  const elements = elementsOf(property, param);
+  const badFixed = useProblemsAt(path, true) === 'error';
+  const bad = { value: useProblemsAt([...path, 'value']) === 'error', min: useProblemsAt([...path, 'min']) === 'error', max: useProblemsAt([...path, 'max']) === 'error' };
+  if (elements === null) return null;
+  const set = (i: number, element: Element) => onSet(propertyOf(elements.with(i, element)));
+  return (
+    <ValuesTable
+      size={param.size}
+      radii={radii}
+      cells={(i) => {
+        const element = elements[i];
+        const name = `${param.title ?? param.name} ${radii ? `at ${significant(radii[i], 4)}″` : i + 1}`;
+        const value = property === undefined ? undefined : isObject(element) ? (numberOf(element.value) ?? undefined) : element;
+        const wrong = isObject(element) ? (bad.value && refused(param, element, 'value')) : badFixed && !isValid(element, param);
+        return (
+          <>
+            <NumberInput value={value} label={name} placeholder={unsetText(param, property, wrong)} chars={CHARS.value} settled bad={wrong} onChange={(v) => set(i, withValue(element, v))} />
+            {(['min', 'max'] as const).map((end) =>
+              isObject(element) ? (
+                <LimitInput key={end} param={param} own={element[end]} name={name} end={end} bad={bad[end] && refused(param, element, end)} onChange={(v) => set(i, withFreeOption(element, end, v) as Element)} />
+              ) : (
+                <span key={end} />
+              ),
+            )}
+            <FreeBox name={name} free={isObject(element)} onFree={(free) => onSet(withFreedom(property, param, free, i))} />
+          </>
+        );
+      }}
+    />
+  );
+}
+
+// Whether a problem of an option of the free values can be about that of
+// one of them: a value out of its limits, or none; a limit needed, or on
+// the wrong side of the other
+function refused(param: Param, element: Options, key: (typeof COLUMNS)[number]): boolean {
+  const [min, max] = limitsOf(param, [numberOf(element.min), numberOf(element.max)]);
+  const value = numberOf(element.value);
+  if (key === 'value') return value === null || !isValid(value, param) || value < (min ?? value) || value > (max ?? value);
+  return (key === 'min' ? min : max) === null || (min !== null && max !== null && min >= max);
+}
+
+// Whether the fit frees a parameter, or a value of it (some of them: mixed)
+function FreeBox({ name, free, onFree }: { name: string; free: boolean | 'mixed'; onFree: (free: boolean) => void }) {
+  const title = free === 'mixed' ? 'Some are free: click to free them all' : free ? 'Free: click to fix it at its value' : 'Fixed: click to free it';
+  return (
+    <button type="button" className="fp-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={title} onClick={() => onFree(free !== true)}>
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        <path d={free === 'mixed' ? 'M2.5 6h7' : 'M2.5 6.5 5 9l4.5-6'} />
+      </svg>
+    </button>
   );
 }
 
@@ -118,6 +200,12 @@ function endsText(values: number[]): string {
   if (values.length === 0) return 'none';
   const [first, last] = [values[0], values[values.length - 1]];
   return values.every((v) => v === first) ? significant(first, 4) : `${significant(first, 3)}…${significant(last, 3)}`;
+}
+
+// What a box says of a value that is not set: the default of its
+// parameter, which the library does not take by itself, or none
+function unsetText(param: Param, property: unknown, bad: boolean): string {
+  return bad ? 'needed' : property === undefined && param.default !== null ? String(param.default) : 'none';
 }
 
 // What a setting gives a parameter, as text
@@ -134,26 +222,30 @@ function limits({ param, property }: Pick<FitRowProps, 'param' | 'property'>): [
   return limitsOf(param, [numberOf(freeOption(property, 'min')), numberOf(freeOption(property, 'max'))]);
 }
 
-// The min or the max of a free parameter, typed, or cleared (then that of
-// its description, if any); the room of it, of a fixed one
+// The min or the max of a free parameter (of several values: of all the
+// free ones); the room of it, of a fixed one
 function LimitBox({ param, setting, property, path, end, onSet }: FitRowProps & { end: 'min' | 'max' }) {
   const bad = useProblemsAt([...path, end]) === 'error';
   if (setting.kind !== 'free') return <span />;
-  const own = freeOption(property, end);
+  return <LimitInput param={param} own={freeOption(property, end)} name={param.title ?? param.name} end={end} bad={bad} onChange={(v) => onSet(withFreeOption(property, end, v))} />;
+}
+
+// A min or a max, typed, or cleared (then that of the description of its
+// parameter, if any)
+function LimitInput({ param, own, name, end, bad, onChange }: { param: Param; own: unknown; name: string; end: 'min' | 'max'; bad: boolean; onChange: (value: number | undefined) => void }) {
   const given = limitsOf(param, [null, null])[end === 'min' ? 0 : 1];
-  const set = (v: number | undefined) => onSet(withFreeOption(property, end, v));
   return (
     <NumberInput
       className="fp-limit"
       value={numberOf(own) ?? undefined}
-      label={`${end === 'min' ? 'Min' : 'Max'} of ${param.title ?? param.name}`}
+      label={`${end === 'min' ? 'Min' : 'Max'} of ${name}`}
       placeholder={own === SEVERAL ? SEVERAL : given !== null ? String(given) : bad ? 'needed' : 'none'}
       title={own === undefined && !bad ? (given !== null ? `The ${end} of its description: type another to change it` : `No ${end}: type one to set it`) : undefined}
       chars={CHARS.limit}
       settled
       bad={bad}
-      onChange={set}
-      onClear={() => own !== undefined && set(undefined)}
+      onChange={onChange}
+      onClear={() => own !== undefined && onChange(undefined)}
     />
   );
 }
