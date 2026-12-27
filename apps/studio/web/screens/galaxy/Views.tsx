@@ -82,12 +82,17 @@ const LAST_PICTURE = 'The last picture: the galaxy has an error (see the head)';
 const LAYOUT_KEY = 'galaxy-views';
 const isLayout = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
-// The views of a preset of a number of them: what sees the galaxy (or its
-// velocity as seen), its profiles, edge-on (not of a flat one, a line),
-// slices of its light in 3d
-function presetKinds(seen: boolean, flat: boolean): ViewKind[] {
+// What a view through an observation shows while none is chosen: the
+// galaxy itself, on the sky
+function shownKind(kind: ViewKind, seenBy: string | null): ViewKind {
+  return kind.kind === 'seen' && seenBy === null ? { kind: 'map', orientation: 'sky', quantity: 'velocity' } : kind;
+}
+
+// The views of a preset of a number of them: the galaxy as observed, its
+// profiles, edge-on (not of a flat one, a line), slices of its light in 3d
+function presetKinds(flat: boolean): ViewKind[] {
   return [
-    seen ? { kind: 'seen' } : { kind: 'map', orientation: 'sky', quantity: 'velocity' },
+    { kind: 'seen' },
     { kind: 'profiles', quantity: 'speed' },
     ...(flat ? [] : [{ kind: 'map', orientation: 'edge-on', quantity: 'light' } as const]),
     { kind: 'slices' },
@@ -102,8 +107,8 @@ function panelId(): string {
 
 // The views as a preset: 1, 2 side by side, or 4 in a square (3, of a
 // flat galaxy)
-function applyPreset(api: DockviewApi, count: 1 | 2 | 4, seen: boolean, flat: boolean) {
-  const kinds = presetKinds(seen, flat);
+function applyPreset(api: DockviewApi, count: 1 | 2 | 4, flat: boolean) {
+  const kinds = presetKinds(flat);
   api.clear();
   const add = (kind: ViewKind, position?: { referencePanel: string; direction: 'right' | 'below' }) => {
     const id = panelId();
@@ -132,16 +137,26 @@ export function Views(props: ViewsProps) {
   const data: ViewsData = { ...props, seenBy: seen, dusty, flat, render, error };
   const api = useRef<DockviewApi | null>(null);
   const fetching = useIsFetching({ queryKey: ['view'] });
+  // (the galaxy is shown through the observation chosen: by the views that
+  // are, or else by the first of it on the sky)
+  const pick = (observation: string | null) => {
+    const panels = (api.current?.panels ?? []).map((panel) => ({ panel, view: panel.params?.view as ViewKind }));
+    if (observation !== null && !panels.some(({ view }) => view.kind === 'seen')) {
+      const sky = panels.find(({ view }) => view.kind === 'map' && view.orientation === 'sky')?.panel;
+      sky?.api.updateParameters({ view: { kind: 'seen' } });
+    }
+    onSeenBy(observation);
+  };
   const onReady = (event: DockviewReadyEvent) => {
     api.current = event.api;
     const saved = preference<object | null>(LAYOUT_KEY, isLayout, null);
     try {
       if (saved) event.api.fromJSON(saved as Parameters<DockviewApi['fromJSON']>[0]);
-      else applyPreset(event.api, 4, seen !== null, flat);
+      else applyPreset(event.api, 4, flat);
     } catch {
-      applyPreset(event.api, 4, seen !== null, flat);
+      applyPreset(event.api, 4, flat);
     }
-    if (event.api.panels.length === 0) applyPreset(event.api, 4, seen !== null, flat);
+    if (event.api.panels.length === 0) applyPreset(event.api, 4, flat);
     // (kept as it settles: a drag changes it many times)
     let timer: ReturnType<typeof setTimeout> | undefined;
     event.api.onDidLayoutChange(() => {
@@ -156,7 +171,7 @@ export function Views(props: ViewsProps) {
           <span className="gv-lab">Views</span>
           <div className="gv-mini" role="group" aria-label="A preset of views">
             {([1, 2, 4] as const).map((n) => (
-              <button key={n} onClick={() => api.current && applyPreset(api.current, n, seen !== null, flat)} title={`${n} ${n === 1 ? 'view' : 'views'}`}>
+              <button key={n} onClick={() => api.current && applyPreset(api.current, n, flat)} title={`${n} ${n === 1 ? 'view' : 'views'}`}>
                 {n}
               </button>
             ))}
@@ -174,12 +189,12 @@ export function Views(props: ViewsProps) {
           >
             + view
           </button>
-          <span className="gv-lab">seen by</span>
+          <span className="gv-lab">observed by</span>
           <div className="gv-seen">
             <Choice
               items={[{ value: '', label: 'no observation' }, ...observations.map((name) => ({ value: name, label: name }))]}
               value={seen ?? ''}
-              onChange={(next) => onSeenBy(next === '' ? null : next)}
+              onChange={(next) => pick(next === '' ? null : next)}
               label="The observation that the views of what it sees take"
             />
           </div>
@@ -233,9 +248,9 @@ function titleOf(kind: ViewKind, seenBy: string | null = null, dusty = false): {
   const undimmed = dusty ? 'without its dust' : '';
   switch (kind.kind) {
     case 'seen':
-      return { title: 'As observed', small: seenBy ? `by ${seenBy}` : 'by no observation' };
+      return { title: 'As observed', small: seenBy ? `by ${seenBy}` : '' };
     case 'map':
-      return { title: kind.orientation === 'sky' ? 'As seen' : kind.orientation === 'face-on' ? 'Face-on' : 'Edge-on', small: '' };
+      return { title: kind.orientation === 'sky' ? 'On the sky' : kind.orientation === 'face-on' ? 'Face-on' : 'Edge-on', small: '' };
     case 'profiles':
       return { title: 'Profiles', small: '' };
     case 'mass':
@@ -267,7 +282,7 @@ function viewEntries(current: ViewKind, data: ViewsData, choose: (kind: ViewKind
     { section: data.seenBy ? `Through ${data.seenBy}` : 'Through an observation' },
     entry('As observed', data.seenBy ? 'Its cube or maps, as the observation records them: channels, spectra, moments' : 'Choose what sees the galaxy, in the bar above', { kind: 'seen' }, !data.seenBy),
     { section: 'The galaxy itself' },
-    entry('As seen', 'Light, velocity and dispersion, at the orientation of its parameters', { kind: 'map', orientation: 'sky', quantity: 'light' }),
+    entry('On the sky', 'Light, velocity and dispersion, at the orientation of its parameters', { kind: 'map', orientation: 'sky', quantity: 'light' }),
     entry('Face-on', 'Light, velocity (its motions in its plane) and dispersion', { kind: 'map', orientation: 'face-on', quantity: 'light' }),
     entry('Edge-on', data.flat ? FLAT : 'Light, velocity and dispersion', { kind: 'map', orientation: 'edge-on', quantity: 'light' }, data.flat),
     entry('Profiles', 'Every trait along the radius: speeds, dispersion, density, orientation', { kind: 'profiles', quantity: 'speed' }),
@@ -291,7 +306,7 @@ function extraLabel(extra: GalaxyExtraInfo): string {
 // them) and, as it is pointed at, what maximises and closes it
 function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
   const data = useViews();
-  const kind = props.params.view;
+  const kind = shownKind(props.params.view, data.seenBy);
   const choose = (next: ViewKind) => {
     props.api.updateParameters({ view: next });
     props.api.setTitle(titleOf(next).title);
@@ -354,7 +369,7 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
 // The body of a view: what it shows
 function ViewBody(props: IDockviewPanelProps<{ view: ViewKind }>) {
   const data = useViews();
-  const kind = props.params.view;
+  const kind = shownKind(props.params.view, data.seenBy);
   return <div className="gv-body">{data.galaxy && <ViewContent kind={kind} data={data} galaxy={data.galaxy} />}</div>;
 }
 
@@ -375,11 +390,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
   }
   switch (kind.kind) {
     case 'seen':
-      return data.seenBy ? (
-        <SeenView project={data.project} galaxy={galaxy} properties={data.properties} observation={data.seenBy} render={data.render} />
-      ) : (
-        <p className="note gv-note">Nothing sees the galaxy: an observation can, chosen in the bar above.</p>
-      );
+      return data.seenBy && <SeenView project={data.project} galaxy={galaxy} properties={data.properties} observation={data.seenBy} render={data.render} />;
     case 'map':
       if (kind.orientation === 'edge-on' && data.flat) return <p className="note gv-note">{FLAT}.</p>;
       return <RenderMap project={data.project} galaxy={galaxy} properties={data.properties} orientation={kind.orientation} quantity={kind.quantity} isolated={data.isolated} />;
