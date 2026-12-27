@@ -515,7 +515,8 @@ def test_the_mass_in_the_layer_of_a_thick_disk_takes_its_sheet():
      FOLLOWED, "give it no zmax"),
     ({key: value for key, value in THIN.items()
       if key != 'pressure_support'} | dict(vptraits=dict(
-          type='arctan', direction='tan')), {}, "give it pressure_support"),
+          type='arctan', direction='tan')), {},
+     "pressure_support: .* give it this support"),
     (THIN | dict(rhtraits=dict(type='gauss', zmax=2)), {},
      "a thin disk takes one density height trait"),
     (THIN, dict(mass=[dict(type='point', name='bh')],

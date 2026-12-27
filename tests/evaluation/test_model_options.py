@@ -9,12 +9,13 @@ import logging
 import re
 
 import pytest
-from gbkfit.config import ConfigError, config_path, strict_mode
+from gbkfit.config import (
+    ConfigError, config_path, error_message, strict_mode)
 from gbkfit.grid import Coords, Grid
 from gbkfit.model import Nodes, SceneEvaluation, galaxy_parser
 from gbkfit.model.components._nodal import parse_component_rnode_args
 from gbkfit.observation import Depth
-from modelutils import config_group, config_group_plan, located_message
+from modelutils import config_group, config_group_plan
 
 
 EXPONENTIAL = dict(type='exponential')
@@ -101,7 +102,7 @@ def load_error(info):
     """
     with pytest.raises((ConfigError, ValueError, TypeError)) as error:
         config_group_plan(info)
-    return located_message(error.value)
+    return error_message(error.value)
 
 
 def galaxy_error(info):
@@ -112,7 +113,7 @@ def galaxy_error(info):
     """
     with pytest.raises((ConfigError, ValueError, TypeError)) as error:
         galaxy_parser.load(info)
-    return located_message(error.value)
+    return error_message(error.value)
 
 
 @pytest.mark.parametrize('kind', OBSERVATIONS)
@@ -345,7 +346,7 @@ def test_radial_nodes_start_at_the_centre():
 
 
 @pytest.mark.parametrize('rnodes, message', [
-    (None, "rnodes must be given"),
+    (None, "rnodes: give the nodes"),
     (dict(max=4), "it has none of them"),
     # One form only: the other would be ignored silently
     (dict(max=4, sep=1, len=3), "it has those of several"),

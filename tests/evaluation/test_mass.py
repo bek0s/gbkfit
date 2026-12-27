@@ -411,7 +411,7 @@ def test_pdfs_of_no_mass_are_errors():
 
 @pytest.mark.parametrize('nodes, message', [
     ([1], "a list of at least 2 values"),
-    ([0, 2, 1], "the nodes of a nodewise surface density must be increasing"),
+    ([0, 2, 1], "nodes: the radii must be increasing"),
     ([-1, 1], r"item \[0\] must be at least 0"),
     ([0, np.inf], r"item \[1\] must be finite")])
 def test_nodes_of_nodewise_disks_are_checked(nodes, message):
@@ -620,7 +620,7 @@ def test_mass_disks_follow_one_component_or_two():
     h2 = TracedDisk('h2', 'co', vertical=VerticalComponent('hi'))
     assert h2.followed_components() == dict(
         co=('component',), hi=('vertical', 'component'))
-    with pytest.raises(ValueError, match="leave vertical out"):
+    with pytest.raises(ValueError, match="vertical: .* leave this out"):
         TracedDisk('gas', 'hi', vertical=VerticalComponent('hi'))
 
 
@@ -960,7 +960,7 @@ def test_nodewise_halos_are_power_laws_between_their_nodes():
     assert loaded.pdescs()['log_rho'].size() == 4
     for nodes, message in (
             ([0, 1], r"item \[0\] must be greater than 0"),
-            ([2, 1], "the nodes of a nodewise halo must be increasing"),
+            ([2, 1], "nodes: the radii must be increasing"),
             ([1], "a list of at least 2 values")):
         with pytest.raises(ValueError, match=message):
             ProfileNodewiseHalo(nodes)
@@ -1050,8 +1050,8 @@ def test_nodewise_spheroids_load_and_check_their_nodes():
         == info['profile'] | dict(interp='linear')
     assert spheroid.pdescs()['log_sigma'].size() == 4
     for nodes, message in (
-            ([0.5, 1], "the nodes of a nodewise profile must be from 0"),
-            ([0, 2, 1], "the nodes of a nodewise profile must be from 0"),
+            ([0.5, 1], "nodes: the radii must be from 0, increasing"),
+            ([0, 2, 1], "nodes: the radii must be from 0, increasing"),
             ([0], "a list of at least 2 values")):
         with pytest.raises(ValueError, match=message):
             ProfileNodewise(nodes)

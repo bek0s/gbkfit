@@ -8,7 +8,7 @@ import inspect
 
 import numpy as np
 import pytest
-from gbkfit.config import ConfigError, strict_mode
+from gbkfit.config import ConfigError, error_message, strict_mode
 from gbkfit.grid import Coords, Grid
 from gbkfit.model import (
     ContinuumTracer, LinesTracer, View, component_parser, galaxy_parser)
@@ -16,7 +16,6 @@ from gbkfit.model.components.plan import PIXEL_CENTRES, SceneTarget
 from gbkfit.model.components._nodal import HEIGHT_KINDS, TRAIT_OPTIONS
 from gbkfit.model._opacity import opacity_cubes
 from gbkfit.observation import Depth
-from modelutils import located_message
 
 
 EXPONENTIAL = dict(type='exponential')
@@ -96,7 +95,7 @@ def load_error(component):
     """
     with pytest.raises((ConfigError, ValueError, TypeError)) as error:
         galaxy_parser.load(dict(components=[component]))
-    return located_message(error.value)
+    return error_message(error.value)
 
 
 def component_error(name, **options):
@@ -149,15 +148,15 @@ def test_required_traits_cannot_be_null(name, key):
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
 def test_required_traits_cannot_be_empty(name, key):
     message = component_error(name, **{key: []})
-    assert f"at least one of {key} is required" in message
+    assert f"{key}: give at least one trait" in message
 
 
 @pytest.mark.parametrize('key', ['vptraits', 'dptraits'])
 @pytest.mark.parametrize('name', LINE_COMPONENTS)
 def test_a_disk_that_moves_takes_velocity_and_dispersion_traits(name, key):
     message = component_error(name, **{key: ...})
-    assert "takes both its velocity traits (vptraits) and its dispersion " \
-        "traits (dptraits; of a thick disk, or its equilibrium)" in message
+    assert f"{key}: a component that moves takes both its velocity traits " \
+        "and its dispersion traits" in message
 
 
 @pytest.mark.parametrize('rhtraits', [[], [SECH2, SECH2, SECH2]])
@@ -166,7 +165,7 @@ def test_height_traits_are_one_shared_or_one_for_each(name, rhtraits):
     message = component_error(
         name, rptraits=[EXPONENTIAL, EXPONENTIAL], rhtraits=rhtraits)
     assert (
-        f"rhtraits takes one trait, which every one of the rptraits shares, "
+        f"rhtraits: give one trait, which every one of the rptraits shares, "
         f"or one for each of them (2); {len(rhtraits)} were given") \
         in message
 
@@ -332,7 +331,7 @@ def test_at_most_max_traits_of_a_kind():
     from gbkfit.model.components._nodal import MAX_TRAITS
     message = component_error(
         'band_smdisk_thin', rptraits=[EXPONENTIAL] * (MAX_TRAITS + 1))
-    assert f"at most {MAX_TRAITS} rptraits" in message
+    assert f"rptraits: at most {MAX_TRAITS} traits are supported" in message
 
 
 @pytest.mark.parametrize('trait, message', [

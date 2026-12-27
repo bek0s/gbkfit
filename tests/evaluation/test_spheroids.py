@@ -303,9 +303,9 @@ def test_a_nodewise_spheroid_has_one_set_of_nodes(evaluate_cases):
     (dict(type='continuum_spheroid', profile=dict(type='nodewise'),
           rnodes=[0, 2, 5]), "go to its rmax (10) at least"),
     (dict(type='continuum_spheroid', profile=dict(type='nodewise'),
-          rnodes=[1, 5, 10]), "rnodes must start at 0"),
+          rnodes=[1, 5, 10]), "rnodes: the radii must start at 0"),
     (dict(type='continuum_spheroid', profile=dict(type='sersic'),
-          rstep=0.5), "rstep is the step of the traits"),
+          rstep=0.5), "rstep: this is the step of the traits"),
 ])
 def test_the_nodes_of_a_spheroid_are_checked(options, message):
     spheroid = dict(rmax=10) | options
@@ -1206,7 +1206,8 @@ def test_an_isotropic_jeans_cube_is_that_of_both_alignments(
 @pytest.mark.parametrize('changes, message', [
     (dict(alignment='cylindrical',
           anisotropy=dict(type='formula', expr='beta')),
-     "anisotropy is that of a velocity ellipsoid aligned with spheres"),
+     "anisotropy: this is the anisotropy of a velocity ellipsoid aligned "
+     "with spheres"),
     (dict(anisotropy=dict(type='formula', expr='1 - (')),
      "the anisotropy formula '1 - \\(' is not valid"),
     (dict(anisotropy=dict(type='formula', expr='np.load(r)')),
