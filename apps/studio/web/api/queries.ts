@@ -339,14 +339,12 @@ function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null
 }
 
 // The quick moment maps of a cube, by name, of the voxels where the cube,
-// smoothed, is above a signal-to-noise ratio (0: all of them), or where
-// another cube of its shape is (mask: its path; e.g. of the data, the
-// moments of a model measured alike): measured as moments, its flux,
-// velocity, dispersion, skewness and kurtosis; or of a Gauss-Hermite
-// series fitted to each spectrum, its h3 and h4; its spectral axis read
-// so (its channels must be velocities), of a range of its channels, if
-// given (the first and the last, inclusive); of a cube of an observation,
-// about one of its lines, if given (see Observed)
+// smoothed, is above a signal-to-noise ratio (0: all of them): measured
+// as moments, its flux, velocity, dispersion, skewness and kurtosis; or
+// of a Gauss-Hermite series fitted to each spectrum, its h3 and h4; its
+// spectral axis read so (its channels must be velocities), of a range of
+// its channels, if given (the first and the last, inclusive); of a cube
+// of an observation, about one of its lines, if given (see Observed)
 export function useMoments(
   path: string,
   hdu: number,
@@ -361,12 +359,12 @@ export function useMoments(
 }
 
 // The quick moment maps of several cubes (as useMoments: each its cube, of
-// array 0, as measured, the cube of its mask, and that of the errors of
-// this or of its own; none: none), in their order; about a line of theirs,
-// if given
-export function useMomentsOf(cubes: { path: string | undefined; snr: number; mask: string | null; error: string | null }[], line: string | null = null) {
+// array 0, as measured, the cube of the data that it is a model of, and
+// that of the errors of these or of its own; none: none), in their order;
+// about a line of theirs, if given
+export function useMomentsOf(cubes: { path: string | undefined; snr: number; data: string | null; error: string | null }[], line: string | null = null) {
   return useQueries({
-    queries: cubes.map(({ path, snr, mask, error }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, mask, line, error, null)),
+    queries: cubes.map(({ path, snr, data, error }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, data, line, error, null)),
   });
 }
 
@@ -377,15 +375,15 @@ function momentsQuery(
   enabled: boolean,
   method: 'moments' | 'gauss_hermite',
   reading: Reading | null,
-  mask: string | null,
+  dataPath: string | null,
   line: string | null,
   error: string | null,
   channels: [number, number] | null,
 ) {
   const range = channels ? { c0: channels[0], c1: channels[1] } : {};
-  const query = { hdu, snr, method, ...readingQuery(reading), ...(mask ? { mask } : {}), ...(line ? { line } : {}), ...(error ? { error } : {}), ...range };
+  const query = { hdu, snr, method, ...readingQuery(reading), ...(dataPath ? { data: dataPath } : {}), ...(line ? { line } : {}), ...(error ? { error } : {}), ...range };
   return {
-    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), mask ?? '', line ?? '', error ?? '', channels?.join() ?? ''),
+    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), dataPath ?? '', line ?? '', error ?? '', channels?.join() ?? ''),
     enabled,
     placeholderData: keepPreviousData,
     queryFn: async () =>

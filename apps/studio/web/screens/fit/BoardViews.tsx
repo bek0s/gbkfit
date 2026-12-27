@@ -1012,7 +1012,7 @@ function Locator({
   instruction?: boolean;
 }) {
   const source = cube.data ?? cube.model;
-  const [moments] = useMomentsOf([{ path: source.path, snr: cube.data ? SNR : 0, mask: null, error: cube.error?.path ?? null }]);
+  const [moments] = useMomentsOf([{ path: source.path, snr: cube.data ? SNR : 0, data: null, error: cube.error?.path ?? null }]);
   const flux = moments.data?.find((array) => array.info.name === 'flux');
   const [nx, ny] = source.shape;
   const range = flux ? robustRange(flux.values, 'sequential') : ([0, 1] as [number, number]);
@@ -1479,8 +1479,9 @@ function middleOf(values: Float32Array, model: BoardModel): Colours {
   return vsys !== null && vsys > low - width && vsys < high + width ? vsys : 'median';
 }
 
-// The moments of a cube, for the eye only: measured alike from the data
-// and each model (in the mask of the signal of the data)
+// The moments of a cube, for the eye only: of the data, of their signal,
+// and of each model, where the data or it has signal (see
+// model_moments_of of the server)
 const MOMENTS = [
   { key: 'flux', title: 'Intensity' },
   { key: 'velocity', title: 'Velocity' },
@@ -1496,11 +1497,11 @@ export function MomentsView(props: ViewProps) {
   const first = cubeOf(lined.items);
   const [data, ...models] = useMomentsOf(
     [
-      { path: first.data?.path, snr: SNR, mask: null, error: first.error?.path ?? null },
+      { path: first.data?.path, snr: SNR, data: null, error: first.error?.path ?? null },
       ...props.models.map((model) => ({
         path: line === null || model.observed.lines.includes(line) ? cubeOf(model.items).model.path : undefined,
         snr: first.data ? SNR : 0,
-        mask: first.data?.path ?? null,
+        data: first.data?.path ?? null,
         error: first.error?.path ?? null,
       })),
     ],
@@ -1530,7 +1531,7 @@ export function MomentsView(props: ViewProps) {
       options={
         <>
           <LinePick lines={lines} chosen={line} onChoose={(chosen) => props.onMarks((m) => ({ ...m, line: chosen }))} />
-          <span className="fx-faint fx-small">Measured alike from the cubes, in the mask of the data's signal.</span>
+          <span className="fx-faint fx-small">Where the data or the model has signal. Blank: the model is fainter than the noise.</span>
         </>
       }
       note={`For the eye: the fit compares the cube, channel by channel. Their residuals are the data minus the model${props.models.filter((model) => !model.part).length > 1 ? 's' : ''}.`}

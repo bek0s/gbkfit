@@ -46,6 +46,7 @@ __all__ = [
     'Views',
     'channel_range',
     'is_signal_alone',
+    'model_moments_of',
     'moments_of',
     'signal_of'
 ]
@@ -392,33 +393,33 @@ class Views:
     def moments(
             self, path: str, hdu: int, snr: float,
             method: Literal['moments', 'gauss_hermite'] = 'moments',
-            reading: Reading = Reading(), mask: str | None = None,
+            reading: Reading = Reading(), data: str | None = None,
             line: str | None = None, error: str | None = None,
             channels: tuple[int, int] | None = None
     ) -> dict[str, np.ndarray]:
         """
         Return the quick moment maps of a cube, by name (see
         moments_of), of the voxels of the mask of its signal of a
-        signal-to-noise ratio (see signal; 0: of all of them), or of
-        that of the signal of another cube of its shape, at the path
-        mask, if given (its array 0, as read so: e.g. of the data, the
-        moments of a model measured alike), of the errors of the cube at
-        the path error, if given; of its channels as read so (see cube:
-        those of wavelengths or frequencies are velocities of the rest
-        given): of all of them, of a range (the first and the last,
-        inclusive), or of those of one of its lines (see CubeLine), by
-        its name, if given.
+        signal-to-noise ratio (see signal; 0: of all of them); or, of
+        the model of data (the cube of its shape at the path data, its
+        array 0, as read so), measured as they are (see
+        model_moments_of); of the errors of the cube at the path error,
+        if given; of its channels as read so (see cube: those of
+        wavelengths or frequencies are velocities of the rest given): of
+        all of them, of a range (the first and the last, inclusive), or
+        of those of one of its lines (see CubeLine), by its name, if
+        given.
 
         Raises
         ------
         Invalid
             If its channels are not of velocities, as read so, or the
-            cube of the mask is not of its shape, or it has no such line
+            cube of the data is not of its shape, or it has no such line
             or channels (or as cube).
         """
         cube = self.cube(path, hdu, reading)
         key = self._key(path, hdu, reading)
-        kept = (snr, method, mask, line, error, channels)
+        kept = (snr, method, data, line, error, channels)
         with self._lock:
             if kept in self._moments.get(key, {}):
                 return self._moments[key][kept]
@@ -435,17 +436,23 @@ class Views:
             if about is None:
                 raise Invalid(f"the cube '{path}' has no line {line}")
             part, velocities = about.channels, about.velocities
-        signal = None
-        if snr != 0:
-            signal = self.signal(
-                mask or path, 0 if mask else hdu, snr, reading, error)
+        values = cube.values[part]
+        if snr == 0:
+            result = moments_of(values, velocities, None, method)
+        elif data is None:
+            signal = self.signal(path, hdu, snr, reading, error)
+            result = moments_of(values, velocities, signal[part], method)
+        else:
+            signal = self.signal(data, 0, snr, reading, error)
             if signal.shape != cube.values.shape:
                 raise Invalid(
-                    f"the cube of the mask, {mask}, is of the shape "
+                    f"the cube of the data, {data}, is of the shape "
                     f"{signal.shape}, not that of '{path}', "
                     f"{cube.values.shape}")
-            signal = signal[part]
-        result = moments_of(cube.values[part], velocities, signal, method)
+            noise = prep.noise_errors(self.cube(data, 0, reading).values) \
+                if error is None else self.cube(error, 0).values
+            result = model_moments_of(
+                values, velocities, signal[part], noise[part], method)
         with self._lock:
             if self._kept(key):
                 self._moments.setdefault(key, {})[kept] = result
@@ -586,6 +593,36 @@ def moments_of(
     blank = ~signal.any(axis=0)
     return {
         name: np.where(blank, np.nan, map_) for name, map_ in result.items()}
+
+
+def model_moments_of(
+        values: np.ndarray,
+        velocities: np.ndarray,
+        signal: np.ndarray,
+        noise: np.ndarray,
+        method: Literal['moments', 'gauss_hermite'] = 'moments'
+) -> dict[str, np.ndarray]:
+    """
+    Return the moment maps of a cube of values of a model (see
+    moments_of), to compare with those of its data: in the pixels where
+    the data have signal, of its voxels (the mask signal), and of those
+    where the model is brighter than the noise of the data (NaN where it
+    is not known). In the mask of the data alone, the light of a wrong
+    model would be cut to where that of the data is, and look like it.
+    Where the model has less light than the noise of these voxels, its
+    maps other than its flux are NaN: they would be those of the mask.
+    """
+    known = noise[np.isfinite(noise)]
+    if known.size:
+        # (that of the voxels left out of the data is not known)
+        noise = np.where(np.isfinite(noise), noise, np.median(known))
+    seen = signal.any(axis=0) & (signal | (values > noise))
+    maps = moments_of(values, velocities, seen, method)
+    light = np.sum(values, axis=0, where=seen)
+    faint = light < np.sqrt(np.sum(np.square(noise), axis=0, where=seen))
+    return {
+        name: map_ if name == 'flux' else np.where(faint, np.nan, map_)
+        for name, map_ in maps.items()}
 
 
 def channel_range(

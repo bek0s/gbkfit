@@ -447,7 +447,7 @@ def view_moments(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         snr: float = 5,
         method: Literal['moments', 'gauss_hermite'] = 'moments',
-        mask: str | None = None, line: str | None = None,
+        data: str | None = None, line: str | None = None,
         error: str | None = None,
         c0: int | None = None, c1: int | None = None
 ) -> Response:
@@ -455,9 +455,9 @@ def view_moments(
     Return the quick moment maps of a cube (NaN where they are not
     defined) as a frame of arrays (ny, nx), named so, of the voxels of
     the mask of its signal grown from seeds of signal-to-noise ratio snr
-    (0: of all of them), or of that of the cube at the path mask, if
-    given (e.g. of the data, the moments of a model measured alike;
-    see Views.moments): measured as moments, its flux, velocity,
+    (0: of all of them), or, of the model of the data of the cube at the
+    path data, if given, where the data or the model has signal
+    (see model_moments_of): measured as moments, its flux, velocity,
     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
     fitted to each spectrum, its h3 and h4. The noise is that of the
     cube at the path error, if given, else measured. Its spectral axis
@@ -468,7 +468,7 @@ def view_moments(
     """
     channels = None if c0 is None or c1 is None else (c0, c1)
     maps = server.views.moments(
-        path, hdu, snr, method, reading, mask, line, error, channels)
+        path, hdu, snr, method, reading, data, line, error, channels)
     arrays = [(dict(name=name), data) for name, data in maps.items()]
     return Response(
         frames.array_frame(dict(path=path, hdu=hdu), arrays),

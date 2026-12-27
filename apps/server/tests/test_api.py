@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 import gbkfit.model
 import gbkfit.outputs
+from gbkfit import prep
 from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model.distance import KPC_PER_ARCSEC_MPC
@@ -27,6 +28,7 @@ from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid
 from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.server import Server
+from gbkfit_server.services.views import model_moments_of
 from gbkfit_server.services.workspace import Workspace
 
 
@@ -2380,11 +2382,11 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
             cube.astype(np.float32), header)
     data, model_path, error = (
         f'study/data/{name}.fits' for name in ('line', 'model', 'error'))
-    # The moments of the model in the mask of the data: none off the
-    # block, its light there left out
+    # The moments of the model in the pixels of the signal of the data:
+    # none off the block, its light there left out
     header, arrays = frames.decode(client.get(
         f'/api/v1/views/moments/{model_path}',
-        params=dict(hdu=0, snr=5, mask=data)).content)
+        params=dict(hdu=0, snr=5, data=data)).content)
     flux, *_ = frames.arrays(header, arrays)
     assert np.isnan(flux[0, 0]) and np.isfinite(flux[4:8, 4:8]).all()
     # The noise of errors 10 times larger: no signal
@@ -2409,6 +2411,31 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     write_data(root)
     assert client.get('/api/v1/views/profiles', params=dict(
         data=data, model='study/data/map.fits')).status_code == 400
+
+
+@pytest.mark.parametrize('errors', [True, False])
+def test_the_maps_of_a_wrong_model_do_not_look_like_the_data(errors):
+    # Data of a line of 20 at 20 km/s, with noise of 1, in three pixels.
+    # A model with the line there, at 70 km/s, and with next to none: in
+    # the mask of the data, all three were at 20 km/s
+    velocities = np.arange(0.0, 110, 10)
+    values = np.random.default_rng(3).normal(0, 1, (11, 12, 12))
+    values[1:4, 0, :3] += 20
+    model = np.full((11, 12, 12), 1e-3)
+    model[1:4, 0, 0] = model[6:9, 0, 1] = 20
+    noise = np.ones_like(values) if errors else prep.noise_errors(values)
+    # (of voxels left out of the data, the errors are not known)
+    noise[5:, :, :] = np.nan
+    signal = np.zeros(values.shape, bool)
+    signal[1:4, 0, :3] = True
+    maps = model_moments_of(model, velocities, signal, noise)
+    np.testing.assert_allclose(
+        maps['velocity'][0, :3], [20, 70, np.nan], atol=0.1)
+    np.testing.assert_allclose(
+        maps['dispersion'][0, :2], [8.2, 8.2], atol=0.1)
+    # Its flux says how faint it is; off the pixels of the data, nothing
+    assert maps['flux'][0, 2] < 0.1
+    assert np.isnan(maps['flux'][1:]).all()
 
 
 @pytest.mark.parametrize('ctype, cdelt, rest', [
