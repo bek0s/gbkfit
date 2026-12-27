@@ -19,6 +19,8 @@ export interface ResultValue extends Estimate {
   // The radius (arcsec) of the ring it is of (null: of none)
   radius: number | null;
   unit: string | null;
+  // What its value repeats after (e.g. 360 of an angle; null: never)
+  period: number | null;
   // The limits of the range it was fitted in (null: none), and that of
   // them that it ended at
   min: number | null;
@@ -52,6 +54,7 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
       title,
       radius: radii?.[indexOf(element)] ?? null,
       unit: unitOf(result.units, element) ?? null,
+      period: result.periods?.[element] ?? null,
       ...(free ? estimateOf(result, element) : { value, below: null, above: null }),
       min: free ? limitIn(property, 'min') : null,
       max: free ? limitIn(property, 'max') : null,
@@ -61,13 +64,22 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
   });
 }
 
+// Whether two values differ by more than their errors, those towards each
+// other (without errors: not known, so no); of angles, the short way round
+export function apart(a: ResultValue, b: ResultValue): boolean {
+  const turns = a.period === null ? 0 : Math.round((a.value - b.value) / a.period) * a.period;
+  const away = b.value + turns - a.value;
+  const [towardsB, towardsA] = away > 0 ? [a.above, b.below] : [a.below, b.above];
+  return towardsA !== null && towardsB !== null && Math.abs(away) > Math.hypot(towardsA, towardsB);
+}
+
 // The scales of a component of the mass of a result as values of it, named
 // as the derived values of a fit call them, after their galaxy (e.g.
 // 'west.dark'), if the component is given by one
 export function massValuesOf({ label, scales }: { label: string; scales: MassScale[] }): ResultValue[] {
   return scales.flatMap(({ component, name, unit, value, within, below, above }) => {
     const element = `${label.slice(0, -component.length)}${name}`;
-    return value === null ? [] : [{ element, param: element, title: null, radius: within, unit, value, below, above, min: null, max: null, limit: null, state: 'derived' as const }];
+    return value === null ? [] : [{ element, param: element, title: null, radius: within, unit, period: null, value, below, above, min: null, max: null, limit: null, state: 'derived' as const }];
   });
 }
 

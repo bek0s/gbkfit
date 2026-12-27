@@ -21,11 +21,13 @@ import scipy.stats
 
 from gbkfit.config import ConfigError, InputErrors
 from gbkfit.control import StopControl, Stopped
-from gbkfit.dataset import Data, DatasetPixelBrightness
+from gbkfit.dataset import (
+    Data, DatasetPixelBrightness, DatasetPixelSpectra)
 from gbkfit.driver import DriverHost
 from gbkfit.fitting import (
     EvaluationLog, FitParamBounded, FitParamPrior, FitProblem, SubFitLog,
     UncertaintyOptions, read_chain, read_evaluations)
+from gbkfit.grid import SpectralAxis
 from gbkfit.instrument import ImageInstrument, PSFGauss
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import (
@@ -1411,6 +1413,105 @@ def test_a_covariance_tells_how_far_from_a_minimum_it_is():
     bound = lower.copy()
     bound[i] = held[i]
     assert improvable(held, bound) < improvable(held)
+
+
+def fitted_orientation(properties):
+    """
+    The best values of a fit of the mock image from START, without
+    bounds, but for the given properties, and its result.
+    """
+    from gbkfit.fitting import fitter_parser
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(objective.pdescs(), {
+        name: dict(value=value) for name, (value, _, _) in START.items()
+    } | properties)
+    result = fitter_parser.load(dict(type='scipy.least_squares')).fit(
+        objective, params)
+    return result.best().values, result
+
+
+@pytest.mark.parametrize('posa, incl', [
+    # The disk of 40 and 55, from the other sides: of -55 and 220; of
+    # -125 (its near side for its far one), a turn less; and of 415
+    (210, -45), (210, -140), (210, -500), (30, 400)])
+def test_the_inclination_of_a_fit_is_from_0_to_180(posa, incl):
+    # It ended at -111.5 or -471.7, given as good answers
+    values, result = fitted_orientation(dict(
+        posa=dict(value=posa), incl=dict(value=incl)))
+    assert values['posa'] % 360 == pytest.approx(40, abs=1)
+    assert 0 <= values['posa'] < 360 or posa == 30
+    assert values['incl'] == pytest.approx(55, abs=1)
+    best = result.best()
+    assert best.free['incl'] == values['incl'] and best.reduced_chi2 < 1.2
+    assert best.covariance.improvable < 1e-3
+
+
+def turned(galaxy, properties, observed, orders=None):
+    """
+    The free values that in_range gives at the starts of the properties
+    of a galaxy, whose data are its own model there, without noise.
+    """
+    from gbkfit.fitting._orientations import in_range
+    from gbkfit.observation import observation_parser
+    group = ObservationGroup(
+        galaxy_parser.load(galaxy), observation_parser.load(observed))
+    params = ParamSpace.from_properties(group.pdescs(), properties)
+    x = np.array(list(params.free_reference().values()))
+    (model,) = group.plan(DriverHost()).model_h(params.evaluate(x))
+    (item,) = model
+    cube = model[item].data
+    data = Data(cube, error=np.full(cube.shape, 0.01 * cube.max()))
+    dataset = DatasetPixelBrightness(data) if item == 'brightness' \
+        else DatasetPixelSpectra(data, spectral=SpectralAxis(
+            step=20, rval=-100, convention='relativistic'))
+    plan = ObservationGroup(
+        group.galaxies()[0],
+        type(group.observations()[0]).from_data(dataset)).plan(DriverHost())
+    objective = Objective(plan, Likelihoods(plan.group(), [dataset]))
+    problem = FitProblem(objective, params, [None] * len(x))
+    return in_range(
+        problem, x, np.full(len(x), -90.0), np.full(len(x), 360.0))
+
+
+def test_tied_orientations_turn_with_theirs_and_rings_together():
+    # Two disks of one orientation, by ties, and a disk of rings
+    ring = GALAXY['components'][0]
+    size = len(ring['rnodes'])
+    flat = dict(xpos=0, ypos=0, rpt_a=1, rpt_s=4)
+    image = dict(type='pixel_brightness', size=[32, 32])
+    two = dict(components=[ring | dict(name='a'), ring | dict(name='b')])
+    np.testing.assert_allclose(turned(
+        two, {f'{c}_{k}': v for c in 'ab' for k, v in flat.items()} | dict(
+            a_posa=dict(value=210), a_incl=dict(value=-55),
+            b_posa='a_posa', b_incl='a_incl'), image), [30, 55])
+    tilted = dict(components=[ring | dict(tilted=True)])
+    np.testing.assert_allclose(turned(
+        tilted, flat | dict(
+            posa=[dict(value=350)] * size,
+            incl=[dict(value=-55)] * (size - 1) + [dict(value=-60)]), image),
+        [170] * size + [55] * (size - 1) + [60])
+
+
+@pytest.mark.parametrize('posa, incl, expected', [
+    # Its rotation tells the disk of 30 and 50 from that of 210; not its
+    # near side from its far one (230: -130, a turn more)
+    (dict(value=210), -50, [30, 50]), (dict(value=210), 230, [30, 50]),
+    # Held by a position angle that is not free: nothing is the same
+    (210, -50, [-50])])
+def test_an_inclination_turns_only_to_that_of_the_same_model(
+        posa, incl, expected):
+    disk = dict(components=[dict(
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(10)), rptraits=dict(type='exponential'),
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'))])
+    np.testing.assert_allclose(turned(
+        disk, dict(
+            xpos=0, ypos=0, vsys=0, rpt_a=1, rpt_s=3, vpt_rt=1, vpt_vt=80,
+            dpt_a=15, posa=posa, incl=dict(value=incl)),
+        dict(type='pixel_spectra', size=[16, 16], spectral=dict(
+            size=11, step=20, rval=-100, convention='relativistic'))),
+        expected)
 
 
 def test_unconstrained_elements_have_infinite_errors(tmp_path):

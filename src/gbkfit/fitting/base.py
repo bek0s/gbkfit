@@ -21,6 +21,7 @@ from gbkfit.config import (
     config_path, raise_all)
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting._judgement import fit_warnings
+from gbkfit.fitting._orientations import in_range
 from gbkfit.fitting.evaluation_log import EvaluationLog
 from gbkfit.fitting.fitparams import FitParam, FitParamClass
 from gbkfit.fitting.problem import FitProblem, Merit
@@ -562,6 +563,10 @@ class Fitter(TypedSerializable, abc.ABC):
         uncertainty_nevals = 0
         problems = []
         for x in run.solutions:
+            if run.samples is None:
+                x = in_range(
+                    problem, np.asarray(x, dtype=float), bounds.lower,
+                    bounds.upper)
             solution, nevals, solution_problems = self._solution(
                 problem, x, bounds, rng, uncertainty)
             solutions.append(solution)

@@ -30,6 +30,8 @@ export interface FitWarning {
 export interface FitResult {
   params: { properties?: Record<string, unknown> };
   units: Record<string, string>;
+  // (what each element that repeats does so after, e.g. 360 of an angle)
+  periods?: Record<string, number>;
   nevals: number;
   time: number;
   success: boolean;

@@ -2,7 +2,7 @@
 // of several results side by side.
 import { expect, test } from 'vitest';
 import type { FitResult } from './result';
-import { comparedValues, valuesOf, type ParamFacts } from './resultValues';
+import { apart, comparedValues, valuesOf, type ParamFacts } from './resultValues';
 
 // A result of a rotation speed for each ring, a tied and a fixed value
 function resultOf(vt: number[], units: Record<string, string> = { vt: 'km s-1' }): FitResult {
@@ -44,6 +44,17 @@ test('the values of a result say their ring, errors, range and what set them', (
   expect(outer).toMatchObject({ radius: 10, value: 200, limit: 'max' });
   expect(incl).toMatchObject({ title: null, radius: null, unit: null, value: 55, below: null, min: null, state: 'fixed' });
   expect(posa.state).toBe('tied');
+});
+
+test('values are apart by more than their errors, angles the short way round', () => {
+  const [value] = valuesOf(resultOf([80]), new Map());
+  const at = (angle: number, period: number | null = 360) => ({ ...value, value: angle, period });
+  expect(apart(at(100), at(102))).toBe(false);
+  expect(apart(at(100), at(103))).toBe(true);
+  expect(apart(at(359), at(1))).toBe(false);
+  expect(apart(at(1), at(355))).toBe(true);
+  expect(apart(at(359, null), at(1, null))).toBe(true);
+  expect(apart(at(100), { ...at(200), below: null })).toBe(false);
 });
 
 test('the rings of results are side by side by their radii', () => {

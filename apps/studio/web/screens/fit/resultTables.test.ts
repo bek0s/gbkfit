@@ -3,8 +3,8 @@ import { expect, test } from 'vitest';
 import { comparedTable, curvesTable, valuesTable } from './resultTables';
 import { comparedValues, type ResultValue } from './resultValues';
 
-const vt: ResultValue = { element: 'vt[1]', param: 'vt', title: 'Rotation speed', radius: 10, unit: 'km s-1', value: 120, below: 2, above: 3, min: 0, max: 200, limit: null, state: 'free' };
-const incl: ResultValue = { element: 'incl', param: 'incl', title: null, radius: null, unit: 'deg', value: 55, below: null, above: null, min: null, max: null, limit: null, state: 'fixed' };
+const vt: ResultValue = { element: 'vt[1]', param: 'vt', title: 'Rotation speed', radius: 10, unit: 'km s-1', period: null, value: 120, below: 2, above: 3, min: 0, max: 200, limit: null, state: 'free' };
+const incl: ResultValue = { element: 'incl', param: 'incl', title: null, radius: null, unit: 'deg', period: null, value: 55, below: null, above: null, min: null, max: null, limit: null, state: 'fixed' };
 
 test('the values of a result are a row each', () => {
   const [titles, ...rows] = valuesTable([vt, incl]);

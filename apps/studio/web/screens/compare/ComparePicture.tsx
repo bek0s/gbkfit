@@ -22,9 +22,9 @@ import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
 import { fittedConfig, withBands, type RunCurves } from '../fit/Results';
-import { errorsText, evidenceText, warnedText, warningsOf, type Estimate, type FitResult } from '../fit/result';
+import { errorsText, evidenceText, warnedText, warningsOf, type FitResult } from '../fit/result';
 import { comparedTable, curvesTable } from '../fit/resultTables';
-import { comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
+import { apart, comparedValues, useParamFacts, valuesOf, type ComparedValue } from '../fit/resultValues';
 import { unitText } from '../../components/units';
 
 export interface CompareResult {
@@ -311,13 +311,6 @@ function ResultName({ result }: { result: CompareResult }) {
 
 // ---------------------------------------------------------------------------
 // The values
-
-// Whether two estimates differ by more than their errors, those towards
-// each other (without errors: not known, so no)
-function apart(a: Estimate, b: Estimate): boolean {
-  const [lower, upper] = a.value < b.value ? [a, b] : [b, a];
-  return lower.above !== null && upper.below !== null && upper.value - lower.value > Math.hypot(lower.above, upper.below);
-}
 
 function Values({ known, several, name }: { known: Known[]; several: boolean; name: string }) {
   const facts = useParamFacts(known.map((k) => k.best));
