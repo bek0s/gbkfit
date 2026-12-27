@@ -45,14 +45,14 @@ from .models import (
     GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
     GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
     JobInfo, JobRequest, LSFRequest, LSFViewInfo, LensInfo, LensRequest,
-    LensViewInfo, LensViewRequest, MeritsInfo, ObservationMeritsInfo,
-    ObservationRequest, ObservedArrayInfo, ObservedInfo, ObservedRequest,
-    PSFRequest, PSFViewInfo, PartInfo, PartRequest, PieceContent, PieceFolder,
-    PieceReference, PieceRename, PieceRequest, PlacementInfo, PreferencesInfo,
-    PreparationInfo, Problem, ProfilesView, ProjectInfo, ProjectRename,
-    ProjectRequest, RenderInfo, RotationInfo, RunCurvesInfo, RunCurvesRequest,
-    RunInfo, SamplingInfo, SessionInfo, SessionRequest, SetupInfo,
-    SetupObservedRequest, SetupRequest, SpectrumView)
+    LensViewInfo, LensViewRequest, MeritsInfo, ObservationInfo,
+    ObservationMeritsInfo, ObservationRequest, ObservedArrayInfo, ObservedInfo,
+    ObservedRequest, PSFRequest, PSFViewInfo, PartInfo, PartRequest,
+    PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
+    PlacementInfo, PreferencesInfo, PreparationInfo, Problem, ProfilesView,
+    ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RotationInfo,
+    RunCurvesInfo, RunCurvesRequest, RunInfo, SamplingInfo, SessionInfo,
+    SessionRequest, SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView)
 
 
 __all__ = [
@@ -568,19 +568,18 @@ def lens_parameters(server: ServerDep, request: LensRequest) -> LensInfo:
 
 
 @router.post('/observations/describe')
-def observation_problems(
-        server: ServerDep, request: ObservationRequest) -> list[Problem]:
+def describe_observation(
+        server: ServerDep, request: ObservationRequest) -> ObservationInfo:
     """
-    Describe an observation of the options of a piece of a project
-    alone, without data, as the library does: its problems, each at the
-    path of its option (see gbkfit's describe_observation). Those of the
-    data it is paired with are of the setups that pair them
-    (see /setups/describe).
+    Describe an observation of a project alone, without data, as the
+    library does: its problems, each at the path of its option (see
+    gbkfit's describe_observation), and what it takes from the data of a
+    fit (see ObservationInfo). The problems of the data it is paired
+    with are of the setups that pair them (see /setups/describe).
     """
-    return [
-        Problem.model_validate(problem)
-        for problem in server.observations.describe(
-            request.project, request.observation)]
+    return ObservationInfo.model_validate(
+        server.observations.describe(request.project, request.observation),
+        from_attributes=True)
 
 
 @router.post('/observations/sampling')
@@ -602,14 +601,14 @@ def observation_sampling(
 def observation_of_dataset(
         server: ServerDep, request: DatasetGivesRequest) -> DatasetGivesInfo:
     """
-    Return what a dataset gives an observation of a type, to copy into
-    it (e.g. a mock observation like those data, without them): the
-    options of its sampling and the Gaussian of its beam
-    (see Observations.of_dataset).
+    Return what a dataset gives an observation of a type (by default
+    that of such data), to copy into it (e.g. a mock observation like
+    those data, without them): the options of its sampling and the
+    Gaussian of its beam (see Observations.of_dataset).
     """
     return DatasetGivesInfo.model_validate(
         server.observations.of_dataset(
-            request.project, request.type, request.dataset),
+            request.project, request.dataset, request.type),
         from_attributes=True)
 
 

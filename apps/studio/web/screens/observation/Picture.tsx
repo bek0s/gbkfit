@@ -64,6 +64,8 @@ export function ObservationPicture({
   project,
   options,
   canDraw,
+  pair,
+  unsampled,
   kindTitle,
   sampling,
   psf,
@@ -78,6 +80,10 @@ export function ObservationPicture({
   // the title of its kind
   options: Options;
   canDraw: boolean | null;
+  // Of one that takes its sampling from the data of a fit: the dataset it
+  // is drawn on, and the fit that pairs them; and why it has none, if so
+  pair: { setup: string; dataset: string } | null;
+  unsampled: string | null;
   kindTitle: string;
   sampling: ObservationSampling | undefined;
   // Its PSF, and its LSF on channels of its own width (km/s), as the
@@ -193,7 +199,7 @@ export function ObservationPicture({
   const stale = !couldDraw || failed !== null;
   const last = (text: string) => (mainMap ? `The last picture: ${text}` : text);
   const note: { text: string; bad: boolean } | null = !couldDraw
-    ? { text: last('the observation has a problem (see the head)'), bad: true }
+    ? { text: last(unsampled ?? 'the observation has a problem (see the head)'), bad: unsampled === null }
     : failed
       ? { text: last(failed), bad: true }
       : slow
@@ -207,6 +213,7 @@ export function ObservationPicture({
   const fresh = !stale && lastObserved?.label === asked.galaxy?.label;
   const step = lastObserved?.arrays[0]?.step[0] ?? null;
   const chips: Chip[] = [];
+  if (pair) chips.push({ kind: 'note', text: `on the sampling of ${pair.dataset}`, title: `The dataset that the fit ${pair.setup} pairs it with` });
   chips.push(psf ? { kind: 'note', text: step ? `PSF ${psfPixels(psf, step)} pixels across` : `PSF ${short(psf.major)}″`, title: 'The FWHM of the PSF in pixels' } : { kind: 'note', text: 'no PSF' });
   // (an LSF of more than one peak, e.g. a Hanning smoothing, has no FWHM)
   if (sampling?.channels) {
@@ -241,7 +248,7 @@ export function ObservationPicture({
       <div className="ob-view lp-view ob-picture ob-picture-none">
         <div className="ob-empty">
           <b>Nothing to draw yet</b>
-          {needed.length > 0 && <p className="sh-note">The observation needs these before it can see a galaxy:</p>}
+          {needed.length > 0 ? <p className="sh-note">The observation needs these before it can see a galaxy:</p> : unsampled && <p className="sh-note">{unsampled}</p>}
           <div className="ob-needs">
             {needed.map(({ label, lead }) => (
               <button key={label} type="button" onClick={lead}>

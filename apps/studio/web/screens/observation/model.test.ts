@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { kindLine, retypedObservation, withPath } from './model';
+import { kindLine, retypedObservation, withPath, withSampling } from './model';
 import { pairText } from '../../components/OptionRows';
 import { testGalaxy } from './testGalaxy';
 
@@ -50,4 +50,11 @@ test('a pair is one number if both are the same', () => {
   expect(pairText([114, 100])).toBe('114 × 100');
   expect(pairText([2, 2, 1])).toBe('2 × 2 × 1');
   expect(pairText(undefined)).toBe('');
+});
+
+test('the sampling of a dataset replaces that of an observation, and nothing else', () => {
+  // (the channels and the flux floor of the cube of maps are its own; the
+  // regions of the data come with them in a fit)
+  const maps = { type: 'pixel_moments', size: [48, 48], rota: 3, regions: { ids: [1] }, spectral: { step: 5, convention: 'optical' }, flux_floor: 1e-3 };
+  expect(withSampling(maps, { size: [6, 5], rota: 0, regions: null })).toEqual({ type: 'pixel_moments', size: [6, 5], rota: 0, spectral: { step: 5, convention: 'optical' }, flux_floor: 1e-3 });
 });

@@ -912,11 +912,12 @@ export function useLensDescription(project: string, lens: Record<string, unknown
   });
 }
 
-// The problems of an observation of options of a piece of a project
-// alone, without data, as the library finds them (see the server's
-// /observations/describe); of the pieces it names too (depends: what they
-// are, read by the caller, which its key takes)
-export function useObservationProblems(project: string, observation: Record<string, unknown> | undefined, depends: unknown = null) {
+// An observation of options of a piece of a project alone, without data,
+// as the library describes it (see the server's /observations/describe):
+// its problems, and the options it takes from the data of a fit; of the
+// pieces it names too (depends: what they are, read by the caller, which
+// its key takes)
+export function useObservationDescription(project: string, observation: Record<string, unknown> | undefined, depends: unknown = null) {
   return useQuery({
     queryKey: keys.view('observation-describe', project, JSON.stringify(observation ?? null), JSON.stringify(depends)),
     enabled: observation !== undefined,
@@ -1481,11 +1482,31 @@ export function useDatasetPicture(project: string, dataset: string | Record<stri
   });
 }
 
-// What a dataset of a project gives an observation of a type, to copy
-// into it (see the server's /observations/of-dataset): the options of its
-// sampling, and the Gaussian of its beam, if it has one
+// What a dataset of a project gives an observation of a type (none: of
+// that of such data), to copy into it (see the server's
+// /observations/of-dataset): that type, the options of its sampling, and
+// the Gaussian of its beam, if it has one
+interface DatasetGivesAsked {
+  project: string;
+  dataset: string;
+  type?: string;
+}
+
 export function useDatasetGives() {
   return useMutation({
-    mutationFn: ({ project, type, dataset }: { project: string; type: string; dataset: string }) => data(api.POST('/api/v1/observations/of-dataset', { body: { project, type, dataset } })),
+    mutationFn: ({ project, dataset, type }: DatasetGivesAsked) => data(api.POST('/api/v1/observations/of-dataset', { body: { project, dataset, type } })),
+  });
+}
+
+// The same, as a dataset is (read anew as it is saved, by its time, as its
+// project gives it; none: nothing)
+export function useGivenByDataset(project: string, dataset: string | null, type: string) {
+  const saved = useProject(project).data?.modified.datasets?.[dataset ?? ''] ?? '';
+  return useQuery({
+    queryKey: keys.view('dataset-gives', project, dataset ?? '', type, saved),
+    enabled: dataset !== null,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: ({ signal }) => data(api.POST('/api/v1/observations/of-dataset', { signal, body: { project, dataset: dataset ?? '', type } })),
   });
 }

@@ -1214,6 +1214,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-sheet .sh-row { grid-template-columns: minmax(0, 1fr) 160px var(--unit); }
 .ob-sheet .sh-pill-room { display: none; }
 .ob-sheet .sh-row > .sh-num { justify-self: end; width: 88px; }
+.ob-sheet .sh-row > .sh-num.ob-from-data { width: 100%; }
 .ob-sheet .sh-wide-box { grid-column: 2; }
 /* (a box across the row: to its end, not to the end of the four columns
    of other sheets, which would add a fifth of no width and its gap, and
@@ -1425,6 +1426,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-pair { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: center; min-width: 0; }
 .sh-pair > .sh-num { padding: 0 5px; }
 .sh-pair[data-count] { column-gap: 4px; }
+/* (of an option that the data of a fit give: one box, which says so) */
+.sh-pair[data-from] > :first-child { grid-column: 1 / -1; padding: 0 7px; }
+.sh-pair[data-from] > :not(:first-child) { display: none; }
 .sh-pair[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sh-pair[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .sh-link { width: 18px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; display: grid; place-items: center; color: var(--faint); cursor: pointer; }

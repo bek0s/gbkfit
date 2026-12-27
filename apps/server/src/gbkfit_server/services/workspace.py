@@ -91,11 +91,13 @@ class ProjectInfo:
     notes (its README.md), the file of each piece (YAML or JSON;
     relative to the workspace), the type of each piece that has one (its
     option 'type'), and when the file of each piece last changed (ISO
-    8601, UTC), by folder and name, and the status of the latest run of
-    each setup that has run ('running', 'complete', 'failed' or
-    'interrupted'; see gbkfit.outputs.Run.state), by name; and whether
-    it is of an older version of the format: nothing is written in it
-    before it is migrated (see Workspace.migrate_project).
+    8601, UTC), by folder and name; the observations paired with a
+    dataset in a setup, both by name ({setup, observation, dataset}; see
+    _pairs); the status of the latest run of each setup that has run
+    ('running', 'complete', 'failed' or 'interrupted'; see
+    gbkfit.outputs.Run.state), by name; and whether it is of an older
+    version of the format: nothing is written in it before it is
+    migrated (see Workspace.migrate_project).
     """
     path: str
     pieces: dict[str, list[str]]
@@ -107,6 +109,7 @@ class ProjectInfo:
     types: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
     modified: dict[str, dict[str, str]] = dataclasses.field(
         default_factory=dict)
+    pairs: list[dict[str, str]] = dataclasses.field(default_factory=list)
     latest: dict[str, str] = dataclasses.field(default_factory=dict)
     older: bool = False
 
@@ -221,6 +224,7 @@ class Workspace:
                 for folder, paths in files.items()},
             types=_types(files),
             modified=_modified(files),
+            pairs=_pairs(files.get('setups', {})),
             latest=_latest_runs(runs),
             older=target.version() < FORMAT_VERSION)
 
@@ -1339,6 +1343,34 @@ def _types(
                     and isinstance(kind := options.get('type'), str):
                 types.setdefault(folder, {})[name] = kind
     return types
+
+
+def _pairs(setups: dict[str, Path]) -> list[dict[str, str]]:
+    """
+    Return the observations that setups pair with a dataset, as they
+    pair them (by position), of the files of the setups by name: the
+    names of the pieces of both (no pair of one that is in place).
+    """
+    def pieces(options: dict[str, Any], section: str) -> list[str | None]:
+        items = options.get(section)
+        # A piece by name, or under a name of the setup ({name, use})
+        names = [
+            item.get('use') if isinstance(item, dict) else item
+            for item in (items if isinstance(items, list) else [items])]
+        return [name if isinstance(name, str) else None for name in names]
+
+    pairs = []
+    for setup, path in setups.items():
+        options = _read_yaml_quietly(path)
+        if not isinstance(options, dict):
+            continue
+        pairs.extend(
+            dict(setup=setup, observation=observation, dataset=dataset)
+            for observation, dataset in zip(
+                pieces(options, 'observations'), pieces(options, 'datasets'),
+                strict=False)
+            if observation is not None and dataset is not None)
+    return pairs
 
 
 def _modified(

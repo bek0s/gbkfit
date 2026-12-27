@@ -14,7 +14,7 @@ import type { ObservationSampling } from '../../api/queries';
 import { ProblemField, useSeverityWithin } from '../../components/Problems';
 import { formsOf, isObject, memberOf, propertiesOf, resolve, typesOf, withKey, type Options, type Schema } from '../../components/schema';
 import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, PLACE_KEYS, retypedObservation, samplingKeys, short, withPath } from './model';
-import { OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
+import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { FoldScope } from '../../components/ui/fold';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Row } from '../../components/ui/rows';
@@ -89,6 +89,7 @@ export function SamplingBlock({
   const set = (key: string, value: unknown) => onChange(withKey(options, key, value));
   const field = sampling?.field ?? null;
   const channels = sampling?.channels ?? null;
+  const fromData = (key: string) => ctx.fromData?.includes(key) ?? false;
   // (what the rows make: the field of the pixels, the velocities of the
   // channels)
   const across = field ? (Math.abs(field.size[0] - field.size[1]) < 1e-6 * field.size[0] ? `${short(field.size[0])}″ across` : `${short(field.size[0])}″ × ${short(field.size[1])}″`) : ' ';
@@ -116,7 +117,7 @@ export function SamplingBlock({
             ),
           )}
           {placed.length > 0 && (
-            <FoldItem id="ob-place" title="On the sky" summary={valuesText(options, placed)} count={givenCount(options, placed)}>
+            <FoldItem id="ob-place" title="On the sky" summary={valuesText(options, placed, placed.some(fromData))} count={givenCount(options, placed)}>
               <OptionRows ctx={ctx} node={member} keys={placed} value={options} path={[]} onChange={onChange} />
             </FoldItem>
           )}
@@ -137,7 +138,7 @@ function ChannelRows({ ctx, node, value, range, onChange }: { ctx: RowsContext; 
     <ProblemField path={['spectral']} label="Channels">
       <div className="sh-rows">
         <OptionRows ctx={ctx} node={axis} keys={CHANNEL_KEYS} value={value} path={['spectral']} subs={{ rval: range }} onChange={onChange} />
-        <FoldItem id="ob-channels-more" title="More of the channels" summary={valuesText(value, more)} count={givenCount(value, more)}>
+        <FoldItem id="ob-channels-more" title="More of the channels" summary={valuesText(value, more, ctx.fromData?.includes('spectral'))} count={givenCount(value, more)}>
           <OptionRows ctx={ctx} node={axis} keys={more} value={value} path={['spectral']} onChange={onChange} />
         </FoldItem>
       </div>
@@ -146,10 +147,11 @@ function ChannelRows({ ctx, node, value, range, onChange }: { ctx: RowsContext; 
 }
 
 // The summary of a fold of options: those of its keys given, each with
-// its value, or 'as by default'
-function valuesText(options: Options, keys: string[]): string {
+// its value, or 'as by default' (or from the data of a fit, if they give
+// them)
+function valuesText(options: Options, keys: string[], fromData = false): string {
   const given = keys.filter((key) => options[key] != null);
-  return given.length ? given.map((key) => `${key} ${textOf(options[key])}`).join(' · ') : 'as by default';
+  return given.length ? given.map((key) => `${key} ${textOf(options[key])}`).join(' · ') : fromData ? FROM_DATA : 'as by default';
 }
 
 function textOf(value: unknown): string {

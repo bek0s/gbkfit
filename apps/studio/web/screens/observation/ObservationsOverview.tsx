@@ -11,7 +11,7 @@
 // them (of an observation, alone), all of them on hover. A click on the
 // head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
-import { blockPath, useBlockPath, useLsfView, useObservationProblems, usePartDescription, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
+import { blockPath, useBlockPath, useLsfView, useObservationDescription, usePartDescription, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
 import { significant, when } from '../../components/format';
 import { LinkIcon } from '../../components/icons';
 import { isObject, titleOf, type Defs, type Options } from '../../components/schema';
@@ -21,6 +21,7 @@ import { useRemembered } from '../../components/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { kindOf, sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
+import { FROM_DATA } from '../../components/OptionRows';
 import { noiseOf, objectAt, pairOf, textAt } from './model';
 
 // The folders of the section, a tab each
@@ -178,7 +179,8 @@ function ObservationRow({
   const psfText = partText(instrument.psf, psfOptions, psf, (type) => title('psf', type), pathOf('psfs', instrument.psf) !== null);
   const lsfText = partText(instrument.lsf, lsfOptions, lsf, (type) => title('lsf', type), pathOf('lsfs', instrument.lsf) !== null);
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
-  const problems = problemsOf(useObservationProblems(project, options, [psfPiece, lsfPiece, noisePiece]));
+  const described = useObservationDescription(project, options, [psfPiece, lsfPiece, noisePiece]);
+  const problems = problemsOf({ ...described, data: described.data?.problems });
 
   // (what the row sorts by)
   const time = modified === null ? null : Date.parse(modified);
@@ -190,7 +192,7 @@ function ObservationRow({
   return (
     <BlockRow project={project} folder="observations" name={name} focus={focus} problems={problems}>
       <td>{kindTitle ?? dash}</td>
-      <td className="ov-num">{grid?.text ?? dash}</td>
+      <td className="ov-num">{grid?.text ?? (described.data?.from_data.length ? <span className="ov-faint">{FROM_DATA}</span> : dash)}</td>
       <PartCell folder="psfs" value={instrument.psf} exists={pathOf('psfs', instrument.psf) !== null} text={psfText ?? dash} tip={psf.error} />
       <PartCell folder="lsfs" value={instrument.lsf} exists={pathOf('lsfs', instrument.lsf) !== null} text={lsfText ?? dash} tip={lsf.error} />
       <PartCell

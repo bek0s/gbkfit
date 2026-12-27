@@ -1528,11 +1528,12 @@ def test_an_observation_is_described_alone_without_data(client):
     # sampling
     def problems(observation):
         return client.post('/api/v1/observations/describe', json=dict(
-            project='study', observation=observation)).json()
+            project='study', observation=observation)).json()['problems']
     assert problems(dict(type='pixel_brightness', size=[4, 5])) == []
-    # Each at its option
-    [problem] = problems(dict(type='pixel_brightness'))
-    assert problem['severity'] == 'error' and problem['path'] == ['size']
+    # Each at its option: here that of the channels, of a grid of its
+    # own pixels
+    [problem] = problems(dict(type='pixel_spectra', size=[4, 5]))
+    assert problem['severity'] == 'error' and problem['path'] == ['spectral']
     assert problem['message'].startswith("needed without data")
     [problem] = problems(dict(
         type='pixel_brightness', size=[4, 5], dataset='map'))
@@ -1543,6 +1544,43 @@ def test_an_observation_is_described_alone_without_data(client):
             severity='error', path=['instrument', 'psf'],
             message="the project has no piece 'nosuch' of psfs "
                     "(psfs/nosuch.yaml or .json)")]
+
+
+def test_an_observation_without_a_sampling_takes_that_of_the_data(client):
+    def described(observation):
+        return client.post('/api/v1/observations/describe', json=dict(
+            project='study', observation=observation)).json()
+    # Neither pixels nor channels, on purpose: no problem
+    cube = described(dict(type='pixel_spectra'))
+    assert cube['problems'] == []
+    assert set(cube['from_data']) == {
+        'size', 'step', 'rpix', 'rval', 'rota', 'spectral'}
+    # Its own problems stay
+    [problem] = described(dict(
+        type='pixel_spectra', instrument=dict(psf=dict(
+            type='gauss', sigma=-1))))['problems']
+    assert problem['path'] == ['instrument', 'psf', 'sigma']
+    # One with a sampling of its own takes nothing from the data
+    assert described(dict(
+        type='pixel_brightness', size=[4, 5]))['from_data'] == []
+    # A piece by name
+    assert described('image') == dict(
+        problems=[], from_data=[], missing_values=False)
+
+
+def test_an_observation_says_if_its_model_can_have_missing_values(client):
+    def missing(**options):
+        return client.post('/api/v1/observations/describe', json=dict(
+            project='study', observation=options)).json()['missing_values']
+    # The velocity of a pixel without light; with or without pixels
+    maps = dict(
+        type='pixel_moments', orders=[1],
+        spectral=dict(step=10, convention='radio'))
+    assert missing(**maps) is True
+    assert missing(**maps, size=[8, 8]) is True
+    assert missing(type='pixel_spectra') is False
+    # Unknown, of one that cannot be made
+    assert missing(type='pixel_moments', orders=[1]) is None
 
 
 def test_a_part_of_observations_is_described(client):
@@ -2566,6 +2604,18 @@ def test_the_sampling_of_an_observation_that_cannot_be_made(client):
     assert sampling['field']['centre'] == pytest.approx([0, 0])
 
 
+def test_a_project_gives_the_datasets_of_its_observations(client, root):
+    write_data(root)
+    setup = pathlib.Path(root, 'study/setups/pair.yaml')
+    setup.write_text(
+        'galaxies: disk\n'
+        'observations: [image, {name: b, use: image}, image]\n'
+        'datasets: [null, map, {type: pixel_brightness}]\n',
+        encoding='utf-8')
+    assert client.get('/api/v1/projects/study').json()['pairs'] == [
+        dict(setup='pair', observation='image', dataset='map')]
+
+
 def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
     write_data(root)
     given = client.post('/api/v1/observations/of-dataset', json=dict(
@@ -2573,6 +2623,10 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
     assert given['sampling']['size'] == [6, 5]
     assert given['sampling']['step'] == pytest.approx([1, 1])
     assert given['psf'] is None and 'no beam' in given['psf_note']
+    # The kind of observations of such data, by default
+    assert given == client.post('/api/v1/observations/of-dataset', json=dict(
+        project='study', dataset='map')).json()
+    assert given['type'] == 'pixel_brightness'
     # A beam in the header: the Gaussian of it
     with fits.open(pathlib.Path(root, 'study/data/map.fits'), 'update') \
             as hdus:

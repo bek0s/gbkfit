@@ -38,10 +38,19 @@ export interface RowsContext {
   // What a number left at none reads as (by default 'none'; e.g. 'auto'
   // of the options of a galaxy, which the library then works out)
   none?: string;
+  // The options of the piece (by name) that the data of a fit give while
+  // they are not: what is empty of them says so, not what it is by default
+  fromData?: string[];
   // The units a quantity starts in while none is given, before the first
   // it takes (e.g. that of the channels of the observation, km/s)
   units?: string[];
 }
+
+// What an option that the data of a fit give reads as (see RowsContext),
+// and the shapes whose box says it, as wide as its column (of the others,
+// the line under the title)
+export const FROM_DATA = 'from the data';
+const SAYS_FROM_DATA: Shape[] = ['choice', 'switch', 'integer', 'number', 'pair', 'values', 'numbers', 'quantity'];
 
 // The pairs of the sky whose x and y a row links (one value typed sets
 // both): the number and the size of pixels, a field of view; not those of
@@ -225,7 +234,8 @@ export function OptionRow({
   // (what is done without the option, where 'none' would not say it: see
   // the library's config_unset)
   const unset = typeof node.unset === 'string' ? node.unset : undefined;
-  const line = sub ?? (unset ? (value === undefined || value === null ? unset : ' ') : hold ? ' ' : undefined);
+  const from = (value === undefined || value === null) && ctx.fromData?.includes(String(path[0])) ? FROM_DATA : undefined;
+  const line = from ? (SAYS_FROM_DATA.includes(shape) ? undefined : from) : sub ?? (unset ? (value === undefined || value === null ? unset : ' ') : hold ? ' ' : undefined);
   const row = (box: ReactNode, extra: { unit?: ReactNode; wide?: boolean; wideBox?: boolean } = {}) => (
     <ProblemField path={path} label={label ?? heading}>
       <Row title={heading} titleProps={{ title: about }} sub={line} box={box} unit={extra.unit ?? shownUnit} wide={extra.wide} wideBox={extra.wideBox} />
@@ -244,7 +254,7 @@ export function OptionRow({
     const choices = choicesOf(all.length === 1 ? all[0] : { oneOf: all }) ?? [];
     const current = choices.find((c) => c.value === value);
     const byDefault = choices.find((c) => c.value === fallback);
-    const text = current ? current.title : value === undefined || value === null ? (byDefault ? byDefault.title : 'by default') : String(value);
+    const text = current ? current.title : value === undefined || value === null ? (from ?? (byDefault ? byDefault.title : 'by default')) : String(value);
     const long = choices.some((c) => c.title.length > 11);
     return row(
       <ChoiceBox
@@ -257,7 +267,7 @@ export function OptionRow({
           ...choices.map((c) => ({ label: c.title, current: c.value === value, onClick: () => onChange(c.value === fallback ? undefined : c.value) })),
         ]}
       />,
-      { wideBox: long },
+      { wideBox: long || from !== undefined },
     );
   }
   if (shape === 'switch') {
@@ -265,7 +275,7 @@ export function OptionRow({
     return row(
       <ChoiceBox
         label={heading}
-        text={<span data-default={value === undefined || value === null || undefined}>{on ? 'on' : 'off'}</span>}
+        text={<span data-default={value === undefined || value === null || undefined}>{from ?? (on ? 'on' : 'off')}</span>}
         title={about}
         width={160}
         entries={[
@@ -273,6 +283,7 @@ export function OptionRow({
           { label: 'On', current: on, onClick: () => onChange(fallback === true ? undefined : true) },
         ]}
       />,
+      { wideBox: from !== undefined },
     );
   }
   if (shape === 'integer' || shape === 'number') {
@@ -280,8 +291,9 @@ export function OptionRow({
       <NumberInput
         value={typeof value === 'number' ? value : Array.isArray(value) && typeof value[0] === 'number' ? value[0] : undefined}
         label={heading}
-        placeholder={typeof fallback === 'number' ? String(fallback) : required(node) ? 'required' : unset ? 'auto' : (ctx.none ?? 'none')}
+        placeholder={from ?? (typeof fallback === 'number' ? String(fallback) : required(node) ? 'required' : unset ? 'auto' : (ctx.none ?? 'none'))}
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
+        className={from && 'ob-from-data'}
         onChange={(v) => onChange(v === fallback ? undefined : v)}
         onClear={() => onChange(undefined)}
       />,
@@ -290,10 +302,10 @@ export function OptionRow({
   if (shape === 'pair' || shape === 'values' || shape === 'numbers') {
     const items = all.filter(isNumbers).map((n) => n.items as Schema);
     const valid = (v: number) => withinBounds(v, [...all.filter(isNumeric), ...items]);
-    if (shape === 'pair') return row(<AxesInput value={value} fallback={fallback} count={2} label={heading} linkable={LINKED_PAIRS.includes(name)} valid={valid} onChange={onChange} />);
-    if (shape === 'values') return row(<AxesInput value={value} fallback={fallback} count={lengthOf(all[0]) ?? 2} label={heading} linkable={false} valid={valid} onChange={onChange} />);
+    if (shape === 'pair') return row(<AxesInput value={value} fallback={fallback} from={from} count={2} label={heading} linkable={LINKED_PAIRS.includes(name)} valid={valid} onChange={onChange} />);
+    if (shape === 'values') return row(<AxesInput value={value} fallback={fallback} from={from} count={lengthOf(all[0]) ?? 2} label={heading} linkable={false} valid={valid} onChange={onChange} />);
     // (a list of long numbers, across the unit too)
-    return row(<ListInput value={value} label={heading} none={ctx.none} valid={valid} onChange={onChange} />, { wideBox: pairText(value).length > 11 });
+    return row(<ListInput value={value} label={heading} none={from ?? ctx.none} valid={valid} onChange={onChange} />, { wideBox: from !== undefined || pairText(value).length > 11 });
   }
   if (shape === 'names') {
     const names = Array.isArray(value) ? value.map(String) : [];
@@ -327,8 +339,9 @@ export function OptionRow({
       <NumberInput
         value={number === '' ? undefined : Number(number)}
         label={heading}
-        placeholder="none"
+        placeholder={from ?? 'none'}
         valid={Number.isFinite}
+        className={from && 'ob-from-data'}
         onChange={(v) => onChange(`${v} ${chosen}`.trim())}
         onClear={() => onChange(undefined)}
       />,
@@ -563,8 +576,10 @@ export function NamePicker({ label, node, names, value, none = 'None', empty = '
 // they come to differ (e.g. copied from a dataset); the link is not
 // saved. Each is set as it is left. A value typed while none is given is
 // that of every box; a box cleared takes its default, and clears the
-// option if it has none, or if all are then at theirs
-function AxesInput({ value, fallback, count, label, linkable, valid, onChange }: { value: unknown; fallback?: unknown; count: number; label: string; linkable: boolean; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
+// option if it has none, or if all are then at theirs. While what gives
+// it is not the option (from: e.g. the data of a fit), the first box
+// alone, which says so
+function AxesInput({ value, fallback, from, count, label, linkable, valid, onChange }: { value: unknown; fallback?: unknown; from?: string; count: number; label: string; linkable: boolean; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
   const values = Array.isArray(value) ? value : Array.from({ length: count }, () => value);
   const at = (k: number) => (typeof values[k] === 'number' ? (values[k] as number) : undefined);
   // (the default of each box, if the option has one: e.g. 1)
@@ -588,16 +603,16 @@ function AxesInput({ value, fallback, count, label, linkable, valid, onChange }:
     if (!linked && x !== undefined && at(1) !== x) onChange([x, x]);
   };
   const axis = (k: number) => (count === 2 ? ['x', 'y'][k] : `axis ${k + 1}`);
-  const box = (k: number) => <NumberInput key={k} value={at(k)} label={`${label}: ${axis(k)}`} placeholder={typeof byDefault(k) === 'number' ? significant(byDefault(k) as number, 6) : byDefault(k) !== undefined ? String(byDefault(k)) : 'none'} valid={valid} settled onChange={(v) => set(k, v)} onClear={() => clear(k)} />;
+  const box = (k: number) => <NumberInput key={k} value={at(k)} label={`${label}: ${axis(k)}`} placeholder={from ?? (typeof byDefault(k) === 'number' ? significant(byDefault(k) as number, 6) : byDefault(k) !== undefined ? String(byDefault(k)) : 'none')} valid={valid} settled onChange={(v) => set(k, v)} onClear={() => clear(k)} />;
   if (count !== 2) {
     return (
-      <span className="sh-pair" data-count={count}>
+      <span className="sh-pair" data-count={count} data-from={from}>
         {Array.from({ length: count }, (_, k) => box(k))}
       </span>
     );
   }
   return (
-    <span className="sh-pair">
+    <span className="sh-pair" data-from={from}>
       {box(0)}
       {linkable ? (
         <button

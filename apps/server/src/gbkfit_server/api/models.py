@@ -129,6 +129,15 @@ class PieceLink(BaseModel):
     missing: bool
 
 
+class SetupPair(BaseModel):
+    """
+    An observation that a setup pairs with a dataset, all by name.
+    """
+    setup: str
+    observation: str
+    dataset: str
+
+
 class PieceFolder(BaseModel):
     """
     A folder of the pieces (or the setups) of projects (see
@@ -158,8 +167,9 @@ class ProjectInfo(BaseModel):
     (see PieceLink). Also whether it has notes (its README.md), the file
     of each piece (YAML or JSON; relative to the workspace), the type
     of each piece that has one (its option 'type'), and when the file of
-    each piece last changed (ISO 8601, UTC), by folder and name, and the
-    status of the latest run of each setup that has run ('running',
+    each piece last changed (ISO 8601, UTC), by folder and name, the
+    observations paired with a dataset in a setup (see SetupPair), and
+    the status of the latest run of each setup that has run ('running',
     'complete', 'failed' or 'interrupted'), by name; and whether it was
     made with an older GBKFIT: nothing is written in it before it is
     migrated.
@@ -172,6 +182,7 @@ class ProjectInfo(BaseModel):
     files: dict[str, dict[str, str]] = {}
     types: dict[str, dict[str, str]] = {}
     modified: dict[str, dict[str, str]] = {}
+    pairs: list[SetupPair] = []
     latest: dict[str, str] = {}
     older: bool = False
 
@@ -355,24 +366,36 @@ class LensInfo(BaseModel):
 
 class ObservationRequest(BaseModel):
     """
-    An observation to describe, alone (without data): the project of its
-    piece, and its options (the pieces it names, of the project; its
-    files relative to it).
+    An observation to describe, alone (without data): its project, and
+    the observation (a piece of the project by name, or its options: the
+    pieces it names, of the project; its files relative to it).
     """
     project: str
-    observation: dict[str, Any]
+    observation: str | dict[str, Any]
+
+
+class ObservationInfo(BaseModel):
+    """
+    An observation alone, without data: its problems, the options that
+    it takes from the data of a fit ([] of one that gives its own
+    sampling), and whether its model can have missing values where the
+    data have some (null if it cannot be made).
+    """
+    problems: list[Problem]
+    from_data: list[str]
+    missing_values: bool | None
 
 
 class DatasetGivesRequest(BaseModel):
     """
     A dataset to copy into an observation of a type
-    (see Observations.of_dataset): the project, the type of the
-    observation, and the dataset (a piece of the project by name, or its
-    options).
+    (see Observations.of_dataset): the project, the dataset (a piece of
+    the project by name, or its options), and the type of the
+    observation (null for that of such data).
     """
     project: str
-    type: str
     dataset: str | dict[str, Any]
+    type: str | None = None
 
 
 class PartRequest(BaseModel):
@@ -865,10 +888,12 @@ class DatasetPictureInfo(BaseModel):
 class DatasetGivesInfo(BaseModel):
     """
     What a dataset gives an observation of a kind, to copy into it: the
-    options of its sampling, and its PSF (the Gaussian of the beam of
-    the data; null if they have none, or one for each channel, with why
-    in psf_note).
+    type of that kind, the options of its sampling (null for one that is
+    only taken from the data, e.g. their regions), and its PSF (the
+    Gaussian of the beam of the data; null if they have none, or one for
+    each channel, with why in psf_note).
     """
+    type: str
     sampling: dict[str, Any]
     psf: dict[str, Any] | None
     psf_note: str | None

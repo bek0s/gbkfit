@@ -2099,9 +2099,9 @@
     },
     "/api/v1/observations/describe": {
       "post": {
-        "summary": "Observation Problems",
-        "description": "Describe an observation of the options of a piece of a project\nalone, without data, as the library does: its problems, each at the\npath of its option (see gbkfit's describe_observation). Those of the\ndata it is paired with are of the setups that pair them\n(see /setups/describe).",
-        "operationId": "observation_problems_api_v1_observations_describe_post",
+        "summary": "Describe Observation",
+        "description": "Describe an observation of a project alone, without data, as the\nlibrary does: its problems, each at the path of its option (see\ngbkfit's describe_observation), and what it takes from the data of a\nfit (see ObservationInfo). The problems of the data it is paired\nwith are of the setups that pair them (see /setups/describe).",
+        "operationId": "describe_observation_api_v1_observations_describe_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2118,11 +2118,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Problem"
-                  },
-                  "type": "array",
-                  "title": "Response Observation Problems Api V1 Observations Describe Post"
+                  "$ref": "#/components/schemas/ObservationInfo"
                 }
               }
             }
@@ -2182,7 +2178,7 @@
     "/api/v1/observations/of-dataset": {
       "post": {
         "summary": "Observation Of Dataset",
-        "description": "Return what a dataset gives an observation of a type, to copy into\nit (e.g. a mock observation like those data, without them): the\noptions of its sampling and the Gaussian of its beam\n(see Observations.of_dataset).",
+        "description": "Return what a dataset gives an observation of a type (by default\nthat of such data), to copy into it (e.g. a mock observation like\nthose data, without them): the options of its sampling and the\nGaussian of its beam (see Observations.of_dataset).",
         "operationId": "observation_of_dataset_api_v1_observations_of_dataset_post",
         "requestBody": {
           "content": {
@@ -4486,6 +4482,10 @@
       },
       "DatasetGivesInfo": {
         "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
           "sampling": {
             "additionalProperties": true,
             "type": "object",
@@ -4517,22 +4517,19 @@
         },
         "type": "object",
         "required": [
+          "type",
           "sampling",
           "psf",
           "psf_note"
         ],
         "title": "DatasetGivesInfo",
-        "description": "What a dataset gives an observation of a kind, to copy into it: the\noptions of its sampling, and its PSF (the Gaussian of the beam of\nthe data; null if they have none, or one for each channel, with why\nin psf_note)."
+        "description": "What a dataset gives an observation of a kind, to copy into it: the\ntype of that kind, the options of its sampling (null for one that is\nonly taken from the data, e.g. their regions), and its PSF (the\nGaussian of the beam of the data; null if they have none, or one for\neach channel, with why in psf_note)."
       },
       "DatasetGivesRequest": {
         "properties": {
           "project": {
             "type": "string",
             "title": "Project"
-          },
-          "type": {
-            "type": "string",
-            "title": "Type"
           },
           "dataset": {
             "anyOf": [
@@ -4545,16 +4542,26 @@
               }
             ],
             "title": "Dataset"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           }
         },
         "type": "object",
         "required": [
           "project",
-          "type",
           "dataset"
         ],
         "title": "DatasetGivesRequest",
-        "description": "A dataset to copy into an observation of a type\n(see Observations.of_dataset): the project, the type of the\nobservation, and the dataset (a piece of the project by name, or its\noptions)."
+        "description": "A dataset to copy into an observation of a type\n(see Observations.of_dataset): the project, the dataset (a piece of\nthe project by name, or its options), and the type of the\nobservation (null for that of such data)."
       },
       "DatasetPictureInfo": {
         "properties": {
@@ -6043,6 +6050,43 @@
         "title": "MeritsInfo",
         "description": "The merits of a setup evaluated (see Merits): the reduced chi-square\nof the data of its observations with data, as a fit counts it (null\nwhere not defined), and those of each of its observations, in their\norder."
       },
+      "ObservationInfo": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "from_data": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "From Data"
+          },
+          "missing_values": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "from_data",
+          "missing_values"
+        ],
+        "title": "ObservationInfo",
+        "description": "An observation alone, without data: its problems, the options that\nit takes from the data of a fit ([] of one that gives its own\nsampling), and whether its model can have missing values where the\ndata have some (null if it cannot be made)."
+      },
       "ObservationMeritsInfo": {
         "properties": {
           "label": {
@@ -6076,8 +6120,15 @@
             "title": "Project"
           },
           "observation": {
-            "additionalProperties": true,
-            "type": "object",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            ],
             "title": "Observation"
           }
         },
@@ -6087,7 +6138,7 @@
           "observation"
         ],
         "title": "ObservationRequest",
-        "description": "An observation to describe, alone (without data): the project of its\npiece, and its options (the pieces it names, of the project; its\nfiles relative to it)."
+        "description": "An observation to describe, alone (without data): its project, and\nthe observation (a piece of the project by name, or its options: the\npieces it names, of the project; its files relative to it)."
       },
       "ObservedArrayInfo": {
         "properties": {
@@ -7129,6 +7180,14 @@
             "title": "Modified",
             "default": {}
           },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/SetupPair"
+            },
+            "type": "array",
+            "title": "Pairs",
+            "default": []
+          },
           "latest": {
             "additionalProperties": {
               "type": "string"
@@ -7151,7 +7210,7 @@
           "links"
         ],
         "title": "ProjectInfo",
-        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), its runs (see ProjectRun), and its links: each\npiece or setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name; and whether it was\nmade with an older GBKFIT: nothing is written in it before it is\nmigrated."
+        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), its runs (see ProjectRun), and its links: each\npiece or setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, the\nobservations paired with a dataset in a setup (see SetupPair), and\nthe status of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name; and whether it was\nmade with an older GBKFIT: nothing is written in it before it is\nmigrated."
       },
       "ProjectRename": {
         "properties": {
@@ -7675,6 +7734,30 @@
         ],
         "title": "SetupObservedRequest",
         "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its\nfit/restart.yaml), with the index of its observation that sees it."
+      },
+      "SetupPair": {
+        "properties": {
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "observation": {
+            "type": "string",
+            "title": "Observation"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "setup",
+          "observation",
+          "dataset"
+        ],
+        "title": "SetupPair",
+        "description": "An observation that a setup pairs with a dataset, all by name."
       },
       "SetupParamInfo": {
         "properties": {

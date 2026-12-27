@@ -55,6 +55,15 @@ export function samplingKeys(member: Schema | undefined): string[] {
   return member ? Object.keys(propertiesOf(member)).filter((key) => !GROUPED.has(key)) : [];
 }
 
+// An observation given the sampling of a dataset (see the server's
+// /observations/of-dataset): each option the data give, in place of its
+// own, or removed if they give it only in a fit (null: e.g. their
+// regions); its others stay (e.g. the channels of the cube that maps are
+// measured from)
+export function withSampling(options: Options, sampling: Options): Options {
+  return Object.entries(sampling).reduce((next, [key, value]) => withKey(next, key, value ?? undefined), options);
+}
+
 // Whether a kind has an option (by its schema)
 export function hasOption(member: Schema | undefined, key: string): boolean {
   return member !== undefined && key in propertiesOf(member);

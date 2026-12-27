@@ -638,14 +638,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Observation Problems
-         * @description Describe an observation of the options of a piece of a project
-         *     alone, without data, as the library does: its problems, each at the
-         *     path of its option (see gbkfit's describe_observation). Those of the
-         *     data it is paired with are of the setups that pair them
-         *     (see /setups/describe).
+         * Describe Observation
+         * @description Describe an observation of a project alone, without data, as the
+         *     library does: its problems, each at the path of its option (see
+         *     gbkfit's describe_observation), and what it takes from the data of a
+         *     fit (see ObservationInfo). The problems of the data it is paired
+         *     with are of the setups that pair them (see /setups/describe).
          */
-        post: operations["observation_problems_api_v1_observations_describe_post"];
+        post: operations["describe_observation_api_v1_observations_describe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -687,10 +687,10 @@ export interface paths {
         put?: never;
         /**
          * Observation Of Dataset
-         * @description Return what a dataset gives an observation of a type, to copy into
-         *     it (e.g. a mock observation like those data, without them): the
-         *     options of its sampling and the Gaussian of its beam
-         *     (see Observations.of_dataset).
+         * @description Return what a dataset gives an observation of a type (by default
+         *     that of such data), to copy into it (e.g. a mock observation like
+         *     those data, without them): the options of its sampling and the
+         *     Gaussian of its beam (see Observations.of_dataset).
          */
         post: operations["observation_of_dataset_api_v1_observations_of_dataset_post"];
         delete?: never;
@@ -1872,11 +1872,14 @@ export interface components {
         /**
          * DatasetGivesInfo
          * @description What a dataset gives an observation of a kind, to copy into it: the
-         *     options of its sampling, and its PSF (the Gaussian of the beam of
-         *     the data; null if they have none, or one for each channel, with why
-         *     in psf_note).
+         *     type of that kind, the options of its sampling (null for one that is
+         *     only taken from the data, e.g. their regions), and its PSF (the
+         *     Gaussian of the beam of the data; null if they have none, or one for
+         *     each channel, with why in psf_note).
          */
         DatasetGivesInfo: {
+            /** Type */
+            type: string;
             /** Sampling */
             sampling: {
                 [key: string]: unknown;
@@ -1891,19 +1894,19 @@ export interface components {
         /**
          * DatasetGivesRequest
          * @description A dataset to copy into an observation of a type
-         *     (see Observations.of_dataset): the project, the type of the
-         *     observation, and the dataset (a piece of the project by name, or its
-         *     options).
+         *     (see Observations.of_dataset): the project, the dataset (a piece of
+         *     the project by name, or its options), and the type of the
+         *     observation (null for that of such data).
          */
         DatasetGivesRequest: {
             /** Project */
             project: string;
-            /** Type */
-            type: string;
             /** Dataset */
             dataset: string | {
                 [key: string]: unknown;
             };
+            /** Type */
+            type?: string | null;
         };
         /**
          * DatasetPictureInfo
@@ -2602,6 +2605,21 @@ export interface components {
             observations: components["schemas"]["ObservationMeritsInfo"][];
         };
         /**
+         * ObservationInfo
+         * @description An observation alone, without data: its problems, the options that
+         *     it takes from the data of a fit ([] of one that gives its own
+         *     sampling), and whether its model can have missing values where the
+         *     data have some (null if it cannot be made).
+         */
+        ObservationInfo: {
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** From Data */
+            from_data: string[];
+            /** Missing Values */
+            missing_values: boolean | null;
+        };
+        /**
          * ObservationMeritsInfo
          * @description The merits of an observation of a setup evaluated: its label, and
          *     the reduced chi-square of its data (null without data).
@@ -2614,15 +2632,15 @@ export interface components {
         };
         /**
          * ObservationRequest
-         * @description An observation to describe, alone (without data): the project of its
-         *     piece, and its options (the pieces it names, of the project; its
-         *     files relative to it).
+         * @description An observation to describe, alone (without data): its project, and
+         *     the observation (a piece of the project by name, or its options: the
+         *     pieces it names, of the project; its files relative to it).
          */
         ObservationRequest: {
             /** Project */
             project: string;
             /** Observation */
-            observation: {
+            observation: string | {
                 [key: string]: unknown;
             };
         };
@@ -3021,8 +3039,9 @@ export interface components {
          *     (see PieceLink). Also whether it has notes (its README.md), the file
          *     of each piece (YAML or JSON; relative to the workspace), the type
          *     of each piece that has one (its option 'type'), and when the file of
-         *     each piece last changed (ISO 8601, UTC), by folder and name, and the
-         *     status of the latest run of each setup that has run ('running',
+         *     each piece last changed (ISO 8601, UTC), by folder and name, the
+         *     observations paired with a dataset in a setup (see SetupPair), and
+         *     the status of the latest run of each setup that has run ('running',
          *     'complete', 'failed' or 'interrupted'), by name; and whether it was
          *     made with an older GBKFIT: nothing is written in it before it is
          *     migrated.
@@ -3070,6 +3089,11 @@ export interface components {
                     [key: string]: string;
                 };
             };
+            /**
+             * Pairs
+             * @default []
+             */
+            pairs: components["schemas"]["SetupPair"][];
             /**
              * Latest
              * @default {}
@@ -3335,6 +3359,18 @@ export interface components {
              * @default 0
              */
             observation: number;
+        };
+        /**
+         * SetupPair
+         * @description An observation that a setup pairs with a dataset, all by name.
+         */
+        SetupPair: {
+            /** Setup */
+            setup: string;
+            /** Observation */
+            observation: string;
+            /** Dataset */
+            dataset: string;
         };
         /**
          * SetupParamInfo
@@ -4527,7 +4563,7 @@ export interface operations {
             };
         };
     };
-    observation_problems_api_v1_observations_describe_post: {
+    describe_observation_api_v1_observations_describe_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4546,7 +4582,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Problem"][];
+                    "application/json": components["schemas"]["ObservationInfo"];
                 };
             };
             /** @description Validation Error */
