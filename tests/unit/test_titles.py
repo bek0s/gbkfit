@@ -3,8 +3,10 @@ Tests that what configurations choose and what models fit is named for
 people: the type of each member of a family has a title
 (see TypedSerializable.type_title), every choice of an option has one
 (see Choices), every option of a galaxy, an observation, a fitter and a
-likelihood has one (see Serializable.config_titles), and every parameter
-that the library declares has a title and a description (see ParamDesc).
+likelihood has one (see Serializable.config_titles), what is said of an
+option left out is of one that can be (see Serializable.config_unset),
+and every parameter that the library declares has a title and a
+description (see ParamDesc).
 """
 
 import ast
@@ -21,7 +23,8 @@ import gbkfit.model
 import gbkfit.objective
 import gbkfit.observation
 from gbkfit import catalogue
-from gbkfit.config import Choices, option_titles, option_types
+from gbkfit.config import (
+    Choices, option_titles, option_types, option_unset)
 
 
 FAMILIES = catalogue()
@@ -217,3 +220,17 @@ def test_the_titles_of_the_options_of_a_class_are_those_of_its_bases_too():
     assert titles['vptraits'] == 'Velocity'
     assert option_titles(gbkfit.model.components.ThickDisk)['rnodes'] \
         == 'Rings'
+
+
+@pytest.mark.parametrize('name', FAMILIES)
+def test_what_is_said_of_an_option_left_out_is_of_one_that_can_be(name):
+    for member in FAMILIES[name].members:
+        unset = option_unset(member.cls)
+        schema = member.cls.schema()
+        if '$ref' in schema:
+            schema = schema['$defs'][schema['$ref'].split('/')[-1]]
+        for option, text in unset.items():
+            written = schema['properties'][option]
+            assert written['unset'] == text
+            assert written.get('default', 0) is None, (member.type, option)
+            assert text.isascii() and len(text) <= 50

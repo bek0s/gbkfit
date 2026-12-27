@@ -222,7 +222,10 @@ export function OptionRow({
   const unit = typeof node.unit === 'string' ? node.unit : (all.find((n) => typeof n.unit === 'string')?.unit as string | undefined);
   const shownUnit = unit ? unitText(unit) : '';
   const fallback = node.default ?? all.find((n) => n.default !== undefined)?.default;
-  const line = sub ?? (hold ? ' ' : undefined);
+  // (what is done without the option, where 'none' would not say it: see
+  // the library's config_unset)
+  const unset = typeof node.unset === 'string' ? node.unset : undefined;
+  const line = sub ?? (unset ? (value === undefined || value === null ? unset : ' ') : hold ? ' ' : undefined);
   const row = (box: ReactNode, extra: { unit?: ReactNode; wide?: boolean; wideBox?: boolean } = {}) => (
     <ProblemField path={path} label={label ?? heading}>
       <Row title={heading} titleProps={{ title: about }} sub={line} box={box} unit={extra.unit ?? shownUnit} wide={extra.wide} wideBox={extra.wideBox} />
@@ -277,7 +280,7 @@ export function OptionRow({
       <NumberInput
         value={typeof value === 'number' ? value : Array.isArray(value) && typeof value[0] === 'number' ? value[0] : undefined}
         label={heading}
-        placeholder={typeof fallback === 'number' ? String(fallback) : required(node) ? 'required' : (ctx.none ?? 'none')}
+        placeholder={typeof fallback === 'number' ? String(fallback) : required(node) ? 'required' : unset ? 'auto' : (ctx.none ?? 'none')}
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
         onChange={(v) => onChange(v === fallback ? undefined : v)}
         onClear={() => onChange(undefined)}

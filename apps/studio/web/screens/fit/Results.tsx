@@ -149,24 +149,35 @@ function useRunObservations(run: string, products: Product[], config: unknown): 
   }, [text.data, config]);
 }
 
+// What the evidence of a result depends on
+export const EVIDENCE_NOTE = 'The evidence: it depends on the priors too, so it compares only fits with the same ranges and priors of the parameters they share';
+
+// The evidence of a result as text (e.g. '−11406.2 ± 0.37')
+export function evidenceText({ log_z, log_z_error }: NonNullable<FitResult['evidence']>): string {
+  return `${significant(log_z, 6)}${log_z_error === null ? '' : ` ± ${significant(log_z_error, 2)}`}`;
+}
+
+// A merit: its label, its value, whether its label is a symbol, which
+// keeps its case, and what it is, if it is not plain
+type Merit = [string, string, boolean, string?];
+
 // The merits of the best fit, and what makes its values the starts of the
 // fit
 function Merits({ result, best, onStarts }: { result: FitResult; best: Solution; onStarts: (values: Record<string, number>) => void }) {
-  // (each its label, its value, and whether its label is a symbol, which
-  // keeps its case)
-  const cells: [string, string, boolean][] = [
+  const cells: Merit[] = [
     ['χ²ᵣ', best.reduced_chi2 === null || !Number.isFinite(best.reduced_chi2) ? '—' : significant(best.reduced_chi2, 4), true],
     ['χ²', best.chi2 === null ? '—' : grouped(best.chi2), true],
     ['AIC', best.aic === null ? '—' : grouped(best.aic), false],
     ['BIC', best.bic === null ? '—' : grouped(best.bic), false],
+    ...(result.evidence ? [['ln Z', evidenceText(result.evidence), true, EVIDENCE_NOTE] as Merit] : []),
     ['Data', best.nresiduals === null ? '—' : grouped(best.nresiduals), false],
     ['Evaluations', grouped(result.nevals), false],
     ['Time', duration(result.time), false],
   ];
   return (
     <div className="fx-card fx-merits">
-      {cells.map(([label, value, symbol]) => (
-        <div key={label}>
+      {cells.map(([label, value, symbol, about]) => (
+        <div key={label} title={about}>
           <span className="fx-overline" data-symbol={symbol || undefined}>
             {label}
           </span>

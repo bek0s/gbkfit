@@ -230,8 +230,8 @@ function FreeLines({ param, property, path, takes, defs, free, onSet, setting }:
           ))}
         </div>
       )}
-      {takes.numbers.map(({ key, title, about, given }) => (
-        <OwnNumber key={key} path={[...path, key]} title={title} about={about} given={given} label={`${title}: ${name}`} value={freeOption(property, key)} disabled={!free} onChange={(v) => onSet(withFreeOption(property, key, v))} />
+      {takes.numbers.map(({ key, title, about, given, unset }) => (
+        <OwnNumber key={key} path={[...path, key]} title={title} about={given === null && unset ? `${about}\nWithout one: ${unset}` : about} given={given} label={`${title}: ${name}`} value={freeOption(property, key)} disabled={!free} onChange={(v) => onSet(withFreeOption(property, key, v))} />
       ))}
     </div>
   );

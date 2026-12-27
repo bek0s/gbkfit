@@ -25,10 +25,11 @@ export function useFitterOptions(project: string, fitter: unknown): Options | nu
 // and its prior (see the library's FreeElement): numbers of its own (e.g.
 // the step of the differences of least squares), each with its title,
 // what it is, and the one that the fitter gives those without (null: it
-// finds one); and whether one without a prior has one all the same, the
+// does what 'unset' says, if it does; see the library's config_unset);
+// and whether one without a prior has one all the same, the
 // uniform one between its limits (of a sampler)
 export interface FreeOptions {
-  numbers: { key: string; title: string; about: string; given: number | null }[];
+  numbers: { key: string; title: string; about: string; given: number | null; unset: string | null }[];
   samples: boolean;
 }
 
@@ -48,7 +49,7 @@ export function useFreeOptions(project: string, fitter: unknown, defs: Defs | un
   const all = propertiesOf(defs?.FreeElement);
   const number = (value: unknown) => (typeof value === 'number' ? value : null);
   return {
-    numbers: (kind?.properties ?? []).filter((key) => !COMMON.includes(key)).map((key) => ({ key, title: optionTitle(all[key], key), about: optionAbout(all[key], key), given: number(options?.[key]) ?? number(own[key]?.default) })),
+    numbers: (kind?.properties ?? []).filter((key) => !COMMON.includes(key)).map((key) => ({ key, title: optionTitle(all[key], key), about: optionAbout(all[key], key), given: number(options?.[key]) ?? number(own[key]?.default), unset: typeof own[key]?.unset === 'string' ? own[key].unset : null })),
     samples: kind?.gives.includes('posterior') ?? false,
   };
 }

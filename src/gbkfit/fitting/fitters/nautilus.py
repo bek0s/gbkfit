@@ -96,6 +96,8 @@ class FitterNautilus(Fitter):
         timeout='Time limit',
         verbose='Print the progress')
 
+    config_unset = dict(n_batch='100')
+
     requires = {'nautilus': "pip install 'gbkfit[nautilus]'"}
 
     @staticmethod

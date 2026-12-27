@@ -115,6 +115,10 @@ class FitterScipyLeastSquares(Fitter):
         gtol='Tolerance of the gradient',
         step='Step of the differences')
 
+    config_unset = dict(
+        max_nfev='100 for each free value',
+        step='from the precision of the models')
+
     @staticmethod
     def type() -> str:
         return 'scipy.least_squares'

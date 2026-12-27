@@ -180,6 +180,8 @@ class FitterDynestyStatic(_FitterDynesty):
 
     config_titles = dict(dlogz='Evidence left to stop at')
 
+    config_unset = dict(dlogz='0.01 + 0.001 (live points - 1)')
+
     @staticmethod
     def type() -> str:
         return 'dynesty.static'
@@ -284,6 +286,10 @@ class FitterDynestyDynamic(_FitterDynesty):
     config_titles = dict(
         dlogz_init='Evidence left to end the first run',
         n_effective='Effective sample size')
+
+    config_unset = dict(
+        dlogz_init='0.01',
+        n_effective='(free values)^2, at least 10000')
 
     @staticmethod
     def type() -> str:

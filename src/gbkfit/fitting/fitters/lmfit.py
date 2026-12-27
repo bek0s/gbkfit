@@ -92,6 +92,13 @@ class FitterLMFitLeastSquares(Fitter):
         gtol='Tolerance of the gradient',
         step='Step of the differences')
 
+    config_unset = dict(
+        max_nfev='2000 (free values + 1)',
+        ftol='that of the method',
+        xtol='that of the method',
+        gtol='that of the method',
+        step='from the precision of the models')
+
     requires = {'lmfit': "pip install 'gbkfit[lmfit]'"}
 
     @staticmethod

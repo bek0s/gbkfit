@@ -26,6 +26,7 @@ __all__ = [
     'missing_modules',
     'option_names',
     'option_titles',
+    'option_unset',
     'start_config'
 ]
 
@@ -51,6 +52,12 @@ class Serializable(abc.ABC):
     # rnodes): sentence case, ASCII, at most 40 characters. Those of its
     # bases are its own too (see option_titles); its schema gives them
     config_titles: ClassVar[Mapping[str, str]] = {}
+
+    # What it does without an option (its default None), for people, by
+    # option, where 'none' would not say it (e.g. 'half of the steps'
+    # for the burn-in of a sampler): in few words, ASCII. Those of its
+    # bases are its own too (see option_unset); its schema gives them
+    config_unset: ClassVar[Mapping[str, str]] = {}
 
     # The options of its configurations that name other things of the
     # configuration that holds it, by option, with the option there
@@ -337,6 +344,25 @@ def option_titles(cls: type) -> dict[str, str]:
         The title of each option that has one, by option.
     """
     return _merged(cls, 'config_titles')
+
+
+def option_unset(cls: type) -> dict[str, str]:
+    """
+    Return what a class does without each of its options, for people, by
+    option: its config_unset and those of its bases, its own over theirs
+    (see Serializable.config_unset).
+
+    Parameters
+    ----------
+    cls : type
+        The class.
+
+    Returns
+    -------
+    dict of str to str
+        What it does without each option that says so, by option.
+    """
+    return _merged(cls, 'config_unset')
 
 
 def start_config(cls: type[Serializable]) -> dict[str, Any]:

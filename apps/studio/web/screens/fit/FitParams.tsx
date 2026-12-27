@@ -36,6 +36,9 @@ import { currentProperties, itemsOf, leftoverKeys, ownProperties, sourceOf, with
 // of a nearby galaxy
 const FIELD = 120;
 
+// What the limits are to a sampler
+const PRIOR_NOTE = 'The sampler takes every value between them as equally likely before the data, unless the parameter has a prior of its own';
+
 // A group of the list: what makes its parameters (e.g. a component of a
 // galaxy), by its title and what it is
 interface Group {
@@ -262,8 +265,8 @@ export function FitParams({
                 {g.sub && <span className="fx-ghead-sub">{g.sub}</span>}
               </span>
               <span>Value</span>
-              <span>Min</span>
-              <span>Max</span>
+              <span title={takes.samples ? PRIOR_NOTE : undefined}>{takes.samples ? 'Prior min' : 'Min'}</span>
+              <span title={takes.samples ? PRIOR_NOTE : undefined}>{takes.samples ? 'Prior max' : 'Max'}</span>
               <span>Free</span>
             </div>
             {g.params.map((p) => (

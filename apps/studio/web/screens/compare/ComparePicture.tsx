@@ -14,12 +14,11 @@
 // their bands of its posterior, see the server's /views/run-curves).
 import { useState, type ReactNode } from 'react';
 import { usePieces, useRunProductTexts, useRunCurves, useRuns, useSetupDescriptions, useSetupsObserved } from '../../api/queries';
-import { duration, significant } from '../../components/format';
+import { duration, grouped, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
-import { errorsText, estimateOf, fittedConfig, unitOf, withBands, type Estimate, type FitResult, type RunCurves } from '../fit/Results';
-import { grouped } from '../../components/format';
+import { errorsText, estimateOf, evidenceText, fittedConfig, unitOf, withBands, type Estimate, type FitResult, type RunCurves } from '../fit/Results';
 import { unitText } from '../../components/units';
 
 export interface CompareResult {
@@ -240,7 +239,7 @@ function Merits({ known, dataset }: { known: Known[]; dataset: string }) {
                       <td className="fx-num">{solution?.bic != null && bestBic !== null ? (k === best ? '0' : `+${grouped(solution.bic - bestBic)}`) : '—'}</td>
                     </>
                   )}
-                  <td className="fx-num">{evidence ? `${significant(evidence.log_z, 6)}${evidence.log_z_error != null ? ` ± ${significant(evidence.log_z_error, 2)}` : ''}` : <span className="fx-faint">—</span>}</td>
+                  <td className="fx-num">{evidence ? evidenceText(evidence) : <span className="fx-faint">—</span>}</td>
                   <td className="fx-num">{k.fit ? grouped(k.fit.nevals) : '—'}</td>
                   <td className="fx-num">{k.fit ? duration(k.fit.time) : '—'}</td>
                   <td title={k.fit && !k.fit.success ? k.fit.message : undefined}>{k.fit ? k.fit.success ? 'converged' : <span className="fx-cp-flag">▲ not converged</span> : '—'}</td>
@@ -250,7 +249,7 @@ function Merits({ known, dataset }: { known: Known[]; dataset: string }) {
           </tbody>
         </table>
       </div>
-      <p className="fx-cp-note">ΔBIC is against the best of the results that fitted {dataset} alone; ln Z is of nested samplers. χ²ᵣ is of {dataset} alone, for every result.</p>
+      <p className="fx-cp-note">ΔBIC is against the best of the results that fitted {dataset} alone; ln Z is of nested samplers, and depends on the ranges and priors of the parameters. χ²ᵣ is of {dataset} alone, for every result.</p>
     </div>
   );
 }

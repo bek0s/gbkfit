@@ -174,6 +174,10 @@ class FitterCMAES(Fitter):
         sigma='Sigma',
         verbose='Print the progress')
 
+    config_unset = dict(
+        popsize='4 + 3 ln(free values)',
+        sigma='a quarter of each range')
+
     requires = {'cma': "pip install 'gbkfit[cmaes]'"}
 
     @staticmethod

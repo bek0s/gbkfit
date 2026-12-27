@@ -4,8 +4,10 @@ the signatures of the constructors that configurations call
 (see Serializable.config_constructors): their parameters are the
 options, with the types, ranges and choices of their annotations, their
 units (Unit; the keyword 'unit'), their defaults, the descriptions of
-their docstrings and their titles (see Serializable.config_titles), and
-what they name if they name other things (the keyword 'references',
+their docstrings and their titles (see Serializable.config_titles),
+what is done without them where 'none' would not say it (the keyword
+'unset', see Serializable.config_unset), and what they name if they name
+other things (the keyword 'references',
 see Serializable.config_references). Each member of a family is
 described by the first paragraph of the docstring of its class, and
 named by the title of its type (see TypedSerializable.type_title), and
@@ -44,7 +46,7 @@ from .families import Family, Member, family_of, member_of
 from .files import DATA_FORMATS
 from .serializable import (
     Serializable, constructor_function, constructor_own_options,
-    option_titles, start_config)
+    option_titles, option_unset, start_config)
 from .validation import describe_type
 
 
@@ -84,7 +86,8 @@ _PLAIN = {
 
 # The keywords of the schema of a parameter that an option of the same
 # name of config_options keeps (see Serializable.config_options)
-_KEPT = ('title', 'references', 'description', 'default', 'unit')
+_KEPT = (
+    'title', 'unset', 'references', 'description', 'default', 'unit')
 
 # The marker of a default value that has no form in JSON
 _NO_JSON = object()
@@ -411,6 +414,7 @@ class SchemaWriter:
         hints = option_types(func)
         params = inspect.signature(func).parameters
         titles = option_titles(owner)
+        unset = option_unset(owner)
         references = getattr(owner, 'config_references', {})
         properties, required = {}, []
         others: Any = False
@@ -433,6 +437,8 @@ class SchemaWriter:
                 schema['unit'] = unit
             if name in titles:
                 schema['title'] = titles[name]
+            if name in unset:
+                schema['unset'] = unset[name]
             if name in references:
                 schema['references'] = references[name]
             if name in docs:

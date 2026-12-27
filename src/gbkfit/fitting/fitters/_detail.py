@@ -74,6 +74,11 @@ class FitterWalkers(Fitter):
         moves='Moves',
         width='Width of the starts')
 
+    config_unset = dict(
+        nwalkers='4 for each free value, at least 32',
+        burnin='half of the steps',
+        width='from all over the priors, not at the values')
+
     def __init__(
             self,
             nwalkers: int | None,
