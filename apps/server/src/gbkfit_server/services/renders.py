@@ -67,7 +67,7 @@ __all__ = [
     'GalaxyExtra',
     'GalaxyRender',
     'GalaxyVolume',
-    'HaloScale',
+    'MassScale',
     'Observed',
     'ObservedArray',
     'Renders',
@@ -128,9 +128,9 @@ _BAND = (0.1587, 0.8413)
 _V = gbkfit.model.Band('V', '0.55 um')
 
 # The products of a fit that have samples of its parameters, the best
-# first, and the most of the samples whose halos are evaluated
+# first, and the most of the samples whose masses are evaluated
 _SAMPLES = ('bootstrap', 'posterior', 'laplace')
-_NHALO = 1000
+_NMASS = 1000
 
 # The maps of each component, by the names of the extra outputs of its
 # plan (see Extras; the first of them it has): its light, after the
@@ -151,19 +151,23 @@ class _NoLight(Invalid):
 
 
 @dataclasses.dataclass
-class HaloScale:
+class MassScale:
     """
-    A scale of a halo of the mass of a galaxy, which its parameters give
-    (e.g. its mass M_200c, of one given by its velocity;
-    see GalaxyFunctions.halo_scales): the name of the halo, that of the
-    scale ('m200c_halo', as derived values call it), its unit and its
-    value (None if the halo has none), and of a fit, its errors below
+    A scale of a component of the mass of a galaxy, which its parameters
+    give: of a halo, those of its density (e.g. its mass M_200c, of one
+    given by its velocity; see GalaxyFunctions.halo_scales); of any
+    other, its mass within the largest radius of the galaxy. The name of
+    the component, that of the scale (as derived values call it:
+    'm200c_halo', or the function 'mass_gas'), its unit and its value
+    (None if the component has none); the radius that a mass is within
+    (arcsec; None: a scale of a halo); and of a fit, its errors below
     and above (None if it has none).
     """
-    halo: str
+    component: str
     name: str
     unit: str
     value: float | None
+    within: float | None = None
     below: float | None = None
     above: float | None = None
 
@@ -187,7 +191,7 @@ class GalaxyRender:
     curves that could not be drawn; the extra outputs of the evaluation
     (see gbkfit.model.Extras: of each, its name, ids, title,
     description, unit and number of dimensions; see Renders.extra); and
-    the scales of the halos of its mass.
+    the scales of the components of its mass.
     """
     step: float
     size: int
@@ -197,7 +201,7 @@ class GalaxyRender:
     curves: dict[str, list[float]]
     problems: list[str]
     extras: list[dict[str, Any]]
-    halos: list[HaloScale]
+    masses: list[MassScale]
 
 
 @dataclasses.dataclass
@@ -281,14 +285,14 @@ class RunCurves:
     posterior, the band of each curve (none of 'radius'): at each
     radius, the 16th and the 84th percentiles of its values at samples
     of the posterior (nsamples of them; 0, and no bands, without a
-    posterior); and the scales of its halos, with their errors.
+    posterior); and the scales of its mass, with their errors.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
     high: dict[str, list[float | None]]
     nsamples: int
     problems: list[str]
-    halos: list[HaloScale]
+    masses: list[MassScale]
 
 
 @dataclasses.dataclass
@@ -461,7 +465,7 @@ class Renders:
             seen.step, size, seen.centre,
             systemic_velocity(seen.galaxy, seen.values),
             maps, curves, problems, listed,
-            _halo_scales(seen.galaxy, seen.values))
+            _mass_scales(seen.galaxy, seen.values, seen.radius))
 
     def _unlit(
             self,
@@ -489,12 +493,12 @@ class Renders:
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
         tell('drawing the curves')
-        curves, problems = _curves(
-            galaxy, values, radius if galaxy.components() else None)
+        reach = radius if galaxy.components() else None
+        curves, problems = _curves(galaxy, values, reach)
         return GalaxyRender(
             step, size, _centre(galaxy, values),
             systemic_velocity(galaxy, values),
-            {}, curves, problems, [], _halo_scales(galaxy, values))
+            {}, curves, problems, [], _mass_scales(galaxy, values, reach))
 
     def volume(
             self,
@@ -996,7 +1000,7 @@ class Renders:
         at its starts, of an older version of the format in the current
         one; see _current_texts), and their bands of its posterior, if
         it has one, of at most the given number of its samples, evenly
-        spread in their weight, with the scales of its halos
+        spread in their weight, with the scales of its mass
         (see RunCurves); telling progress the stage it reaches, if
         given.
 
@@ -1038,12 +1042,12 @@ class Renders:
             low, high, count = _bands(
                 model, space, own, radius, functions, table, samples,
                 [name for name in curves if name != 'radius'])
-            halos = _fitted_halos(
-                model, space, own, functions, record)
+            masses = _fitted_masses(
+                model, space, own, radius, functions, record)
         except (ConfigError, ValueError, TypeError, RuntimeError,
                 KeyError, OSError) as e:
             raise Invalid(error_message(e)) from e
-        return RunCurves(curves, low, high, count, problems, halos)
+        return RunCurves(curves, low, high, count, problems, masses)
 
     def _load(
             self, project: str, options: Mapping[str, Any], view: View,
@@ -1823,44 +1827,65 @@ def _sampled_values(
         {name: float(table[name][row]) for name in solved})
 
 
-def _halo_scales(
-        galaxy: Galaxy, values: Mapping[str, Any],
+def _mass_scales(
+        galaxy: Galaxy, values: Mapping[str, Any], radius: float | None,
         functions: GalaxyFunctions | None = None
-) -> list[HaloScale]:
+) -> list[MassScale]:
     """
-    Return the scales of the halos of a galaxy (none, if its functions
-    cannot be evaluated: its curves say why); of its functions planned,
-    if given (else planned here).
+    Return the scales of the components of the mass of a galaxy, in
+    their order (none, if its functions cannot be evaluated: its curves
+    say why): those of its halos, and the masses of the others within a
+    radius (arcsec; None: see _reach), of those that give them, if it
+    has a distance; of its functions planned, if given (else planned
+    here).
     """
+    model = galaxy.mass_model()
+    if model is None:
+        return []
     try:
         functions = functions or galaxy.plan_functions()
         halos = functions.halo_scales()
-        bound = functions.bind(values) if halos else {}
+        bound = functions.bind(values)
+        kpc = bound.get('kpc_per_arcsec')
+        radius = _reach(kpc) if radius is None else radius
+        scales = []
+        for component in model.components():
+            name = component.name()
+            if name in halos:
+                scales += [
+                    MassScale(
+                        name, scale, gbkfit.units.format_unit(unit),
+                        *_listed([float(bound[scale])]))
+                    for scale, unit in halos[name].items()]
+            elif kpc is not None and f'mass_{name}' in bound:
+                mass = bound[f'mass_{name}'](np.array([radius * kpc]))
+                unit, _ = GalaxyFunctions.radial_units(f'mass_{name}')
+                scales.append(MassScale(
+                    name, f'mass_{name}', gbkfit.units.format_unit(unit),
+                    *_listed(mass), within=radius))
     except (ValueError, TypeError, RuntimeError):
         return []
-    return [
-        HaloScale(
-            halo, name, gbkfit.units.format_unit(unit),
-            *_listed([float(bound[name])]))
-        for halo, scales in halos.items() for name, unit in scales.items()]
+    return scales
 
 
-def _fitted_halos(
+def _fitted_masses(
         galaxy: Galaxy,
         space: ParamSpace,
         own: Callable[[Mapping[str, Any]], dict[str, Any]],
+        radius: float,
         functions: GalaxyFunctions,
         record: gbkfit.outputs.Run
-) -> list[HaloScale]:
+) -> list[MassScale]:
     """
-    Return the scales of the halos of a galaxy of a fit, as the page
-    gives its parameters: of a bootstrap or of a fit of one solution,
-    those of the best fit, with half their 16th to 84th percentiles over
-    its samples (the refits, or the Laplace samples) as their errors; of
-    a posterior, its median, with these percentiles as its errors; own:
-    the values of the galaxy, by its own names, of those of the space.
+    Return the scales of the mass of a galaxy of a fit
+    (see _mass_scales), as the page gives its parameters: of a bootstrap
+    or of a fit of one solution, those of the best fit, with half their
+    16th to 84th percentiles over its samples (the refits, or the
+    Laplace samples) as their errors; of a posterior, its median, with
+    these percentiles as its errors; own: the values of the galaxy, by
+    its own names, of those of the space.
     """
-    scales = _halo_scales(galaxy, own(space.reference()), functions)
+    scales = _mass_scales(galaxy, own(space.reference()), radius, functions)
     kind = next((k for k in _SAMPLES if record.products(k)), None)
     if not scales or kind is None:
         return scales
@@ -1868,12 +1893,12 @@ def _fitted_halos(
     if not _samples_space(table, space):
         return scales
     drawn: dict[str, list[float]] = {scale.name: [] for scale in scales}
-    for row, ntimes in zip(*_spread_rows(table, _NHALO)):
+    for row, ntimes in zip(*_spread_rows(table, _NMASS)):
         try:
             values = own(_sampled_values(table, space, row))
         except ParamEvaluationError:
             continue
-        for scale in _halo_scales(galaxy, values, functions):
+        for scale in _mass_scales(galaxy, values, radius, functions):
             if scale.value is not None:
                 drawn[scale.name].extend([scale.value] * ntimes)
     for scale in scales:
@@ -1893,16 +1918,23 @@ def _fitted_halos(
     return scales
 
 
+def _reach(kpc_per_arcsec: float | None) -> float:
+    """
+    Return the radius that the curves of a galaxy of mass alone reach
+    (arcsec): _MASS_REACH kpc, or _FIELD arcsec without a distance.
+    """
+    return _MASS_REACH / kpc_per_arcsec if kpc_per_arcsec else _FIELD
+
+
 def _curves(
         galaxy: Galaxy, values: Mapping[str, Any], radius: float | None,
         functions: GalaxyFunctions | None = None
 ) -> tuple[dict[str, list[float]], list[str]]:
     """
     Return the curves of a galaxy from just off its centre to its
-    largest radius (arcsec; None: _MASS_REACH kpc, of a galaxy of mass
-    alone, or _FIELD arcsec without a distance): 'radius', and each of
-    its functions of radii at them (e.g. the rotation of a disk; those
-    of its mass, of radii in kpc, at the same radii on the sky), with
+    largest radius (arcsec; None: see _reach): 'radius', and each of its
+    functions of radii at them (e.g. the rotation of a disk; those of
+    its mass, of radii in kpc, at the same radii on the sky), with
     the problems of those that failed: of a component, its speeds along
     each direction it has traits along (e.g. 'speed_gas:rad'), and its
     dispersion along each direction if it is not isotropic
@@ -1917,7 +1949,7 @@ def _curves(
         bound, problems = {}, [error_message(e)]
     kpc = bound.get('kpc_per_arcsec')
     if radius is None:
-        radius = _MASS_REACH / kpc if kpc else _FIELD
+        radius = _reach(kpc)
     radii = np.linspace(radius / _NCURVE, radius, _NCURVE)
     curves = dict(radius=radii.tolist())
     for name, function in bound.items():

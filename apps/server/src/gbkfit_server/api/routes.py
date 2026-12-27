@@ -733,8 +733,9 @@ async def view_galaxy(
     centre of its maps (x, y; arcsec), its systemic velocity (vsys;
     km/s, null without one), its curves (by name, with 'radius'; null
     where not defined), the problems of those that could not be drawn,
-    and the scales of the halos of its mass (halos, see HaloScale). The
-    render is cancelled if the client goes away (see RenderPool).
+    and the scales of the components of its mass (masses,
+    see MassScale). The render is cancelled if the client goes away
+    (see RenderPool).
     """
     render = await server.renders.render('galaxy', dict(
         project=request.project, options=request.galaxy,
@@ -746,7 +747,7 @@ async def view_galaxy(
         step=render.step, size=render.size, centre=render.centre,
         vsys=render.vsys, curves=render.curves, problems=render.problems,
         extras=render.extras,
-        halos=[dataclasses.asdict(scale) for scale in render.halos])
+        masses=[dataclasses.asdict(scale) for scale in render.masses])
     arrays = [(dict(name=name), data) for name, data in render.maps.items()]
     return Response(
         frames.array_frame(header, arrays),

@@ -1150,8 +1150,8 @@ export interface GalaxyRender {
   problems: string[];
   // The extra outputs of its evaluation (see the library's Extras)
   extras: GalaxyExtraInfo[];
-  // The scales of the halos of its mass
-  halos: components['schemas']['HaloScaleInfo'][];
+  // The scales of the components of its mass
+  masses: components['schemas']['MassScaleInfo'][];
 }
 
 // An extra output of the evaluation of a galaxy, as a render lists it
@@ -1318,15 +1318,15 @@ export function useGalaxyRender(
           }),
         ),
       );
-      const header = frame.header as { size: number; step: number; centre: [number, number]; vsys: number | null; curves: GalaxyRender['curves']; problems: string[]; extras: GalaxyExtraInfo[]; halos: GalaxyRender['halos'] };
+      const header = frame.header as { size: number; step: number; centre: [number, number]; vsys: number | null; curves: GalaxyRender['curves']; problems: string[]; extras: GalaxyExtraInfo[]; masses: GalaxyRender['masses'] };
       const maps = Object.fromEntries(frame.arrays.map((a) => [String(a.info.name), a.values]));
-      return { maps, size: header.size, step: header.step, centre: header.centre, vsys: header.vsys, curves: header.curves, problems: header.problems, extras: header.extras, halos: header.halos };
+      return { maps, size: header.size, step: header.step, centre: header.centre, vsys: header.vsys, curves: header.curves, problems: header.problems, extras: header.extras, masses: header.masses };
     },
   });
 }
 
 // A small render of a galaxy as seen: for its curves, its extra outputs
-// and the scales of its halos
+// and the scales of its mass
 export function useGalaxyCurves(project: string, galaxy: Record<string, unknown> | undefined, properties: Record<string, unknown>) {
   return useGalaxyRender(project, galaxy, properties, 'sky', 64);
 }

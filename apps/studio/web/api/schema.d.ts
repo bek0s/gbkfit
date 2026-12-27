@@ -855,8 +855,9 @@ export interface paths {
          *     centre of its maps (x, y; arcsec), its systemic velocity (vsys;
          *     km/s, null without one), its curves (by name, with 'radius'; null
          *     where not defined), the problems of those that could not be drawn,
-         *     and the scales of the halos of its mass (halos, see HaloScale). The
-         *     render is cancelled if the client goes away (see RenderPool).
+         *     and the scales of the components of its mass (masses,
+         *     see MassScale). The render is cancelled if the client goes away
+         *     (see RenderPool).
          */
         post: operations["view_galaxy_api_v1_views_galaxy_post"];
         delete?: never;
@@ -2526,27 +2527,6 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
-         * HaloScaleInfo
-         * @description A scale of a halo of the mass of a galaxy (see HaloScale): the name
-         *     of the halo, that of the scale ('m200c_halo'), its unit, its value
-         *     (none if the halo has none), and of a fit, its errors below and
-         *     above (none if it has none).
-         */
-        HaloScaleInfo: {
-            /** Halo */
-            halo: string;
-            /** Name */
-            name: string;
-            /** Unit */
-            unit: string;
-            /** Value */
-            value: number | null;
-            /** Below */
-            below: number | null;
-            /** Above */
-            above: number | null;
-        };
-        /**
          * HeaderInfo
          * @description The header of an array (an HDU) of a file of data, as it is in the
          *     file: its cards, as lines of text.
@@ -2804,6 +2784,30 @@ export interface components {
              * @default []
              */
             hidden: number[];
+        };
+        /**
+         * MassScaleInfo
+         * @description A scale of a component of the mass of a galaxy (see MassScale): the
+         *     name of the component, that of the scale ('m200c_halo', or
+         *     'mass_gas'), its unit, its value (none if the component has none),
+         *     the radius that a mass is within (arcsec; none: a scale of a halo),
+         *     and of a fit, its errors below and above (none if it has none).
+         */
+        MassScaleInfo: {
+            /** Component */
+            component: string;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
+            /** Within */
+            within: number | null;
+            /** Below */
+            below: number | null;
+            /** Above */
+            above: number | null;
         };
         /**
          * Medium
@@ -3460,7 +3464,7 @@ export interface components {
          *     name (none where not defined); the 16th and the 84th
          *     percentiles of each at its radii, of nsamples samples (none without
          *     a posterior); the problems of the curves that failed; and the scales
-         *     of the halos of its mass.
+         *     of the components of its mass.
          */
         RunCurvesInfo: {
             /** Curves */
@@ -3479,8 +3483,8 @@ export interface components {
             nsamples: number;
             /** Problems */
             problems: string[];
-            /** Halos */
-            halos: components["schemas"]["HaloScaleInfo"][];
+            /** Masses */
+            masses: components["schemas"]["MassScaleInfo"][];
         };
         /**
          * RunCurvesRequest

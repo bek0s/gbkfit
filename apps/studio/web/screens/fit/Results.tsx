@@ -13,7 +13,7 @@ import { useComponentTypes, useCurvesOfGalaxies, useFileText, usePiece, useRunCu
 import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CsvButton } from '../../components/CsvButton';
-import { HaloScales } from '../../components/HaloScales';
+import { MassScales } from '../../components/MassScales';
 import { CurvePlot, massCurves, type Curve } from '../../components/CurvePlot';
 import { Button } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
@@ -27,7 +27,7 @@ import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
 import { curvesTable, valuesTable } from './resultTables';
-import { haloValuesOf, useParamFacts, valuesOf, type ResultValue } from './resultValues';
+import { massValuesOf, useParamFacts, valuesOf, type ResultValue } from './resultValues';
 
 interface Product {
   kind: string;
@@ -272,13 +272,13 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
   const setBy = (state: ResultValue['state']) => values.filter((value) => value.state === state);
   // (each its element, a tied one with its expression, e.g. 'b_vsys = a_vsys')
   const listed = ({ element, value, state }: ResultValue) => [element, ...(state === 'tied' ? [String(propertyOf(properties, element))] : []), significant(value, 4)].join(' = ');
-  // (the halos of its galaxies, each with the name of its galaxy, if there
-  // are several: what their parameters give of them)
+  // (the components of the mass of its galaxies, each with the name of its
+  // galaxy, if there are several: what their parameters give of them)
   const galaxies = isObject(recipe) ? itemsOf(recipe, 'galaxies').map((item) => item.options ?? {}) : [];
-  const halos = useCurvesOfGalaxies(run, galaxies.length).flatMap(({ data }, i) => {
-    const scales = data?.halos ?? [];
+  const masses = useCurvesOfGalaxies(run, galaxies.length).flatMap(({ data }, i) => {
+    const scales = data?.masses ?? [];
     const galaxy = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
-    return [...new Set(scales.map((scale) => scale.halo))].map((halo) => ({ label: `${galaxy}${halo}`, scales: scales.filter((scale) => scale.halo === halo) }));
+    return [...new Set(scales.map((scale) => scale.component))].map((component) => ({ label: `${galaxy}${component}`, scales: scales.filter((scale) => scale.component === component) }));
   });
   return (
     <div className="fx-card">
@@ -286,7 +286,7 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
         <h2>Its values</h2>
         <span className="fx-faint fx-small">{errorsAre(result)}</span>
         <span className="fx-right">
-          <CsvButton name={`${name}-values`} table={() => valuesTable([...values, ...halos.flatMap(haloValuesOf)])} />
+          <CsvButton name={`${name}-values`} table={() => valuesTable([...values, ...masses.flatMap(massValuesOf)])} />
         </span>
       </div>
       <table className="fx-best">
@@ -359,8 +359,8 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
         </p>
       )}
       {setBy('tied').length > 0 && <p className="fx-fixed-list">Tied: {setBy('tied').map(listed).join(' · ')}</p>}
-      {halos.map(({ label, scales }) => (
-        <HaloScales key={label} label={label} scales={scales} errorsOf={errorsText} />
+      {masses.map(({ label, scales }) => (
+        <MassScales key={label} label={label} scales={scales} errorsOf={errorsText} />
       ))}
       {setBy('solved').length > 0 && <p className="fx-fixed-list">Solved from the data: {setBy('solved').map(listed).join(' · ')}</p>}
       {setBy('fixed').length > 0 && <p className="fx-fixed-list">Fixed: {setBy('fixed').map(listed).join(' · ')}</p>}

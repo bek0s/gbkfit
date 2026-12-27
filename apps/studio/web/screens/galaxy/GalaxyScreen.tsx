@@ -69,9 +69,9 @@ function GalaxyPage({ name }: { name: string }) {
   // its curves, as a rotation curve is fitted)
   const something = (galaxy: Options) => componentsOf(galaxy).length > 0 || asList(galaxy.mass).length > 0;
   const drawnProperties = useMemo(() => (drawn ? forRender(drawn.properties, drawn.params) : {}), [drawn]);
-  // (what the picture shows; and the scales of its halos, at its values)
+  // (what the picture shows; and the scales of its mass, at its values)
   const pictured = drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
-  const halos = useGalaxyCurves(project ?? '.', pictured, drawnProperties).data?.halos ?? [];
+  const masses = useGalaxyCurves(project ?? '.', pictured, drawnProperties).data?.masses ?? [];
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
@@ -134,7 +134,7 @@ function GalaxyPage({ name }: { name: string }) {
                     project={project}
                     galaxy={name}
                     field={field}
-                    halos={halos}
+                    masses={masses}
                     colours={colours}
                     massColours={parts.mass.map((part) => part.colour)}
                     open={open}
@@ -145,7 +145,7 @@ function GalaxyPage({ name }: { name: string }) {
                     onIsolate={setIsolated}
                   />
                 ) : (
-                  <Params draft={draft} field={field} halos={halos} colours={colours} types={types} defs={draft.defs} />
+                  <Params draft={draft} field={field} masses={masses} colours={colours} types={types} defs={draft.defs} />
                 )}
               </div>
             </section>

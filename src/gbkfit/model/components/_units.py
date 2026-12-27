@@ -180,20 +180,18 @@ def density_unit(light: Light | None) -> u.UnitBase | None:
     return u.dimensionless_unscaled if light is None else light.unit()
 
 
-def mass_ratio_unit(light: Light | None) -> u.UnitBase | None:
+def mass_ratio_unit(light: Light | None) -> u.UnitBase:
     """
     Return the unit of upsilon, the mass per unit of the density of a
     component of the given light that a mass component follows
-    (see mass_per_unit), if known: without light, Msun/kpc^2 (per unit
-    of the optical depth of its dust); with a unit of its light, none
-    for HI (a ratio of masses), else Msun/pc^2 per unit; without one,
-    none is known (Msun/kpc^2 per unit of the data).
+    (see mass_per_unit): without light, or without a unit of it,
+    Msun/kpc^2 (per 1 of the optical depth of its dust, or of its light,
+    in the units of the data); with a unit, none for HI (a ratio of
+    masses), else Msun/pc^2 per unit.
     """
-    if light is None:
-        return u.Msun / u.kpc ** 2
-    unit = light.unit()
+    unit = None if light is None else light.unit()
     if unit is None:
-        return None
+        return u.Msun / u.kpc ** 2
     if _emits_hi(light):
         return u.dimensionless_unscaled
     return u.Msun / u.pc ** 2 / unit

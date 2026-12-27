@@ -1051,7 +1051,7 @@ def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
     assert alone['nsamples'] == 0 and alone['low'] == {}
 
 
-def test_the_scales_of_the_halos_of_a_run_have_errors(client, root):
+def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):
     # Of a halo of 150 km/s and a concentration of 10 at the best fit:
     # of a posterior (whose first samples have next to no weight), the
     # median, and its 16th to 84th percentiles; of refits or of Laplace
@@ -1093,9 +1093,9 @@ def test_the_scales_of_the_halos_of_a_run_have_errors(client, root):
             writer.write(f'fit/{kind}.ecsv', kind, Table(columns))
         curves = client.post(
             '/api/v1/views/run-curves', json=dict(run=run)).json()
-        halos = curves['halos']
-        assert {scale['halo'] for scale in halos} == {'dark'}
-        given[kind] = {scale['name']: scale for scale in halos}
+        masses = curves['masses']
+        assert {scale['component'] for scale in masses} == {'dark'}
+        given[kind] = {scale['name']: scale for scale in masses}
     speed = {kind: given[kind]['v200c_dark'] for kind in given}
     assert speed['posterior']['unit'] == 'km s-1'
     for kind, value in dict(posterior=160, bootstrap=150, laplace=150).items():
@@ -2598,12 +2598,43 @@ def test_a_galaxy_gives_the_scales_of_its_halos(client):
             type='nfw', parameterisation='velocity_concentration'))])
     header, _ = render(client, galaxy, properties=dict(
         distance=10, mass_dark_v=150, mass_dark_c=10), size=64)
-    scales = {scale['name']: scale for scale in header['halos']}
+    scales = {scale['name']: scale for scale in header['masses']}
     assert scales['v200c_dark']['value'] == pytest.approx(150)
-    assert scales['v200c_dark']['halo'] == 'dark'
+    assert scales['v200c_dark']['component'] == 'dark'
+    assert scales['v200c_dark']['within'] is None
     assert scales['r200c_dark']['value'] \
         == pytest.approx(10 * scales['rs_dark']['value'])
     assert scales['m200c_dark']['unit'] == 'solMass'
+
+
+def test_a_galaxy_gives_the_masses_that_follow_its_components(client):
+    # Of gas of a density 5 exp(-R / 2) (R in arcsec, to 8) in the units
+    # of the data, 1e6 Msun/kpc^2 for each: within its last ring, its
+    # largest radius
+    galaxy = dict(
+        components=[dict(
+            type='line_thin_disk', name='gas', loose=False, tilted=False,
+            rnodes=dict(max=8, sep=0.05),
+            rptraits=dict(type='exponential'),
+            vptraits=dict(type='arctan', direction='tan'),
+            dptraits=dict(type='uniform'))],
+        distance=dict(type='parameter'),
+        mass=[dict(
+            type='traced_disk', name='hi', component='gas',
+            vertical=dict(type='thin'))])
+    gas = dict(
+        xpos=0, ypos=0, posa=0, incl=40, vsys=0, rpt_a=5, rpt_s=2, vpt_rt=1,
+        vpt_vt=100, dpt_a=10)
+    header, _ = render(client, galaxy, size=64, properties=dict(
+        distance=10, mass_hi_upsilon=1e6,
+        **{f'gas_{name}': value for name, value in gas.items()}))
+    (scale,) = header['masses']
+    assert (scale['component'], scale['name'], scale['within']) == (
+        'hi', 'mass_hi', 8)
+    kpc = 10e3 * np.radians(1 / 3600)
+    assert scale['unit'] == 'solMass'
+    assert scale['value'] == pytest.approx(
+        5e6 * 2 * np.pi * (2 * kpc) ** 2 * (1 - 5 * np.exp(-4)), rel=1e-3)
 
 
 def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):

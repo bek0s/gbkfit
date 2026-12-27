@@ -49,7 +49,6 @@ __all__ = [
     'GalaxyRequest',
     'GalaxyValuesRequest',
     'GalaxyVolumeRequest',
-    'HaloScaleInfo',
     'HeaderInfo',
     'ImportRequest',
     'JobInfo',
@@ -61,6 +60,7 @@ __all__ = [
     'LensRequest',
     'LensViewInfo',
     'LensViewRequest',
+    'MassScaleInfo',
     'MeritsInfo',
     'ObservationMeritsInfo',
     'ObservationRequest',
@@ -833,17 +833,19 @@ class RunCurvesRequest(BaseModel):
     samples: int = Field(100, ge=1, le=1000)
 
 
-class HaloScaleInfo(BaseModel):
+class MassScaleInfo(BaseModel):
     """
-    A scale of a halo of the mass of a galaxy (see HaloScale): the name
-    of the halo, that of the scale ('m200c_halo'), its unit, its value
-    (none if the halo has none), and of a fit, its errors below and
-    above (none if it has none).
+    A scale of a component of the mass of a galaxy (see MassScale): the
+    name of the component, that of the scale ('m200c_halo', or
+    'mass_gas'), its unit, its value (none if the component has none),
+    the radius that a mass is within (arcsec; none: a scale of a halo),
+    and of a fit, its errors below and above (none if it has none).
     """
-    halo: str
+    component: str
     name: str
     unit: str
     value: float | None
+    within: float | None
     below: float | None
     above: float | None
 
@@ -855,14 +857,14 @@ class RunCurvesInfo(BaseModel):
     name (none where not defined); the 16th and the 84th
     percentiles of each at its radii, of nsamples samples (none without
     a posterior); the problems of the curves that failed; and the scales
-    of the halos of its mass.
+    of the components of its mass.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
     high: dict[str, list[float | None]]
     nsamples: int
     problems: list[str]
-    halos: list[HaloScaleInfo]
+    masses: list[MassScaleInfo]
 
 
 class RotationInfo(BaseModel):

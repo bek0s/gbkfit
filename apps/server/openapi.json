@@ -2555,7 +2555,7 @@
     "/api/v1/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
-        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined), the problems of those that could not be drawn,\nand the scales of the halos of its mass (halos, see HaloScale). The\nrender is cancelled if the client goes away (see RenderPool).",
+        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined), the problems of those that could not be drawn,\nand the scales of the components of its mass (masses,\nsee MassScale). The render is cancelled if the client goes away\n(see RenderPool).",
         "operationId": "view_galaxy_api_v1_views_galaxy_post",
         "requestBody": {
           "content": {
@@ -5881,66 +5881,6 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "HaloScaleInfo": {
-        "properties": {
-          "halo": {
-            "type": "string",
-            "title": "Halo"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "unit": {
-            "type": "string",
-            "title": "Unit"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          },
-          "below": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Below"
-          },
-          "above": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Above"
-          }
-        },
-        "type": "object",
-        "required": [
-          "halo",
-          "name",
-          "unit",
-          "value",
-          "below",
-          "above"
-        ],
-        "title": "HaloScaleInfo",
-        "description": "A scale of a halo of the mass of a galaxy (see HaloScale): the name\nof the halo, that of the scale ('m200c_halo'), its unit, its value\n(none if the halo has none), and of a fit, its errors below and\nabove (none if it has none)."
-      },
       "HeaderInfo": {
         "properties": {
           "cards": {
@@ -6565,6 +6505,78 @@
         ],
         "title": "LensViewRequest",
         "description": "A lens to view (see Lenses.view): as LensRequest, with the\nproperties of its parameters (by the names of the lens), the number\nof points across the field, its half-width and its centre (x and y;\narcsec; by default, fitted to the lens), and the pieces hidden in it\n(by index)."
+      },
+      "MassScaleInfo": {
+        "properties": {
+          "component": {
+            "type": "string",
+            "title": "Component"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "within": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within"
+          },
+          "below": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "above": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Above"
+          }
+        },
+        "type": "object",
+        "required": [
+          "component",
+          "name",
+          "unit",
+          "value",
+          "within",
+          "below",
+          "above"
+        ],
+        "title": "MassScaleInfo",
+        "description": "A scale of a component of the mass of a galaxy (see MassScale): the\nname of the component, that of the scale ('m200c_halo', or\n'mass_gas'), its unit, its value (none if the component has none),\nthe radius that a mass is within (arcsec; none: a scale of a halo),\nand of a fit, its errors below and above (none if it has none)."
       },
       "Medium": {
         "type": "string",
@@ -8095,12 +8107,12 @@
             "type": "array",
             "title": "Problems"
           },
-          "halos": {
+          "masses": {
             "items": {
-              "$ref": "#/components/schemas/HaloScaleInfo"
+              "$ref": "#/components/schemas/MassScaleInfo"
             },
             "type": "array",
-            "title": "Halos"
+            "title": "Masses"
           }
         },
         "type": "object",
@@ -8110,10 +8122,10 @@
           "high",
           "nsamples",
           "problems",
-          "halos"
+          "masses"
         ],
         "title": "RunCurvesInfo",
-        "description": "The curves of a galaxy of a run at its best fit, and their bands of\nits posterior (see RunCurves): 'radius' (arcsec) and each curve, by\nname (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); the problems of the curves that failed; and the scales\nof the halos of its mass."
+        "description": "The curves of a galaxy of a run at its best fit, and their bands of\nits posterior (see RunCurves): 'radius' (arcsec) and each curve, by\nname (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); the problems of the curves that failed; and the scales\nof the components of its mass."
       },
       "RunCurvesRequest": {
         "properties": {

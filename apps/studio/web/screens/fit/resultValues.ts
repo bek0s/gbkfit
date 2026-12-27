@@ -4,7 +4,7 @@
 // what set it; of several, side by side, each row the same quantity in
 // all of them.
 import { usePieces, useSetupDescriptions } from '../../api/queries';
-import type { HaloScale } from '../../components/HaloScales';
+import type { MassScale } from '../../components/MassScales';
 import { keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
 import { componentsOf, ringRadii } from '../galaxy/options';
@@ -61,13 +61,13 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
   });
 }
 
-// The scales of a halo of a result as values of it, named as the derived
-// values of a fit call them, after their galaxy (e.g. 'west.dark'), if the
-// halo is given by one
-export function haloValuesOf({ label, scales }: { label: string; scales: HaloScale[] }): ResultValue[] {
-  return scales.flatMap(({ halo, name, unit, value, below, above }) => {
-    const element = `${label.slice(0, -halo.length)}${name}`;
-    return value === null ? [] : [{ element, param: element, title: null, radius: null, unit, value, below, above, min: null, max: null, limit: null, state: 'derived' as const }];
+// The scales of a component of the mass of a result as values of it, named
+// as the derived values of a fit call them, after their galaxy (e.g.
+// 'west.dark'), if the component is given by one
+export function massValuesOf({ label, scales }: { label: string; scales: MassScale[] }): ResultValue[] {
+  return scales.flatMap(({ component, name, unit, value, within, below, above }) => {
+    const element = `${label.slice(0, -component.length)}${name}`;
+    return value === null ? [] : [{ element, param: element, title: null, radius: within, unit, value, below, above, min: null, max: null, limit: null, state: 'derived' as const }];
   });
 }
 

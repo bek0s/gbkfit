@@ -103,18 +103,18 @@ GOLDEN_DIR = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
 # Golden configurations of most kinds of parameters, each with those of
 # its parameters that have no unit: the light of components whose
 # emission has none (in the units of the data: the amplitudes of their
-# density traits and light profiles, the flux of points), the mass per
-# unit of that light, and the jitter of a noise of data of no unit
+# density traits and light profiles, the flux of points), and the jitter
+# of a noise of data of no unit
 UNITLESS_PARAMS = dict(
     blobs_maps_selection={'rpt_a', 'rpt2_a', 'rpt3_a'},
     disk_cone_lines={'disk_rpt_a', 'cone_rpt_a'},
     dust_extinction_band=set(),
-    equilibrium_heights_mond={'gas_rpt_a', 'mass_gas_upsilon'},
+    equilibrium_heights_mond={'gas_rpt_a'},
     lens_foreground={'rpt_a'},
     points_particles_band={'nucleus_flux'},
     profile_table_mass=set(),
     spiral_bar_flows={'gas_rpt_a'},
-    stars_orbits={'stars_i0', 'mass_lum_upsilon'},
+    stars_orbits={'stars_i0'},
     upper_limits_fitted_noise={'rpt_a', 'halpha_noise_jitter_moment1'})
 
 
