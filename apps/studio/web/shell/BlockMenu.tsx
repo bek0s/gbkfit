@@ -17,7 +17,11 @@ import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 import { ExportRecipeDialog } from './ExportRecipe';
 import { UPDATE_FIRST, useOlder } from './Notices';
+import type { Saving } from './ScreenHead';
 import { kindOf } from './sections';
+
+// A block on its screen: whether it has edits, and what writes it as shown
+type Draft = Pick<Saving, 'dirty' | 'save'>;
 
 // The folders of the blocks that are duplicated
 const DUPLICATED = ['galaxies', 'lenses', 'observations', 'datasets', 'setups'];
@@ -26,8 +30,9 @@ const DUPLICATED = ['galaxies', 'lenses', 'observations', 'datasets', 'setups'];
 // title of its button, whether it is being renamed (its place then shows a
 // NameInput, or the title of BlockTitle), and the dialog that exports or
 // deletes it, while it is open (or that says why it was not duplicated);
-// unsaved: whether it has edits, which are not in its file yet
-export function useBlockActions(project: string, folder: string, name: string, unsaved = false) {
+// draft: it as its screen has it, if on it: with edits, it is exported
+// once they are saved, and without, as it is completed there
+export function useBlockActions(project: string, folder: string, name: string, draft?: Draft) {
   const { go } = useStudio();
   const [renaming, setRenaming] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -43,7 +48,7 @@ export function useBlockActions(project: string, folder: string, name: string, u
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
     ...(duplicated ? [{ label: 'Duplicate', onClick: duplicate }] : []),
-    ...(exported ? [{ label: 'Export the recipe…', onClick: () => setExporting(true), ...(unsaved ? { disabled: true, description: 'Save it first' } : {}) }] : []),
+    ...(exported ? [{ label: 'Export the recipe…', onClick: () => void (draft?.save() ?? Promise.resolve()).then(() => setExporting(true), () => undefined), ...(draft?.dirty ? { disabled: true, description: 'Save it first' } : {}) }] : []),
     { label: 'Delete…', onClick: () => setDeleting(true) },
   ].map((entry) => (older ? { ...entry, disabled: true, description: UPDATE_FIRST } : entry));
   const title = exported ? `Rename, duplicate, export or delete the ${what}` : duplicated ? `Rename, duplicate or delete the ${what}` : `Rename or delete the ${what}`;
@@ -59,8 +64,8 @@ export function useBlockActions(project: string, folder: string, name: string, u
   return { path, entries, title, renaming, setRenaming, dialog };
 }
 
-export function useBlockHead(project: string, folder: string, name: string, unsaved = false) {
-  const { path, entries, title: does, renaming, setRenaming, dialog } = useBlockActions(project, folder, name, unsaved);
+export function useBlockHead(project: string, folder: string, name: string, draft?: Draft) {
+  const { path, entries, title: does, renaming, setRenaming, dialog } = useBlockActions(project, folder, name, draft);
   const what = kindOf(folder).toLowerCase();
   const title = <BlockTitle key={name} project={project} folder={folder} name={name} path={path} renaming={renaming} onRenaming={setRenaming} />;
   const menu = (

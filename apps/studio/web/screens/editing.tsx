@@ -19,8 +19,9 @@ export interface EditedBlock extends Saving {
   set: (options: Options) => void;
   edit: (change: (options: Options) => Options) => void;
   // Complete them with what follows from them: saved with them, but not
-  // an edit (none to undo, and none lost as the screen is left)
+  // an edit (none to undo, nor to save)
   complete: (change: (options: Options) => Options) => void;
+  // Write them as they are shown (nothing, if the file has them so)
   save: () => Promise<void>;
   // The schema of the library, and the blocks of the project by folder
   defs: Defs | undefined;
@@ -36,8 +37,9 @@ export function useEditedBlock(project: string, folder: string, name: string): E
   const edits = useEdits(saved);
   const draft = edits.value;
   const saving = useSaveBlocks(project, [{ folder, name, saved }], draft !== null);
-  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
-  useUnsaved(dirty && (edits.canUndo || edits.canRedo));
+  const written = draft === null || JSON.stringify(draft) === JSON.stringify(saved);
+  const dirty = !written && JSON.stringify(draft) !== JSON.stringify(edits.completed);
+  useUnsaved(dirty);
   return {
     path,
     options: draft ?? saved,
@@ -47,7 +49,7 @@ export function useEditedBlock(project: string, folder: string, name: string): E
     edit: (change) => edits.set((current) => change(current ?? saved ?? {})),
     complete: edits.complete,
     save: async () => {
-      if (!dirty || draft === null) return;
+      if (written) return;
       await saving.mutateAsync([draft]);
       edits.settle(draft);
     },
