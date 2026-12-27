@@ -861,7 +861,7 @@ def doppler[T: (float, np.ndarray)](velocity: T) -> T:
 
 def light_speed_problem(
         velocities: npt.ArrayLike,
-        convention: DopplerConvention | None
+        convention: VelocityConvention
 ) -> tuple[Literal['error', 'warning'], str] | None:
     """
     Return the problem of velocities of an axis that reach the speed of
@@ -874,8 +874,8 @@ def light_speed_problem(
     ----------
     velocities : array_like
         The velocities (km/s).
-    convention : DopplerConvention or None
-        Their convention (see VelocityConvention).
+    convention : VelocityConvention
+        Their convention.
 
     Returns
     -------
@@ -887,7 +887,7 @@ def light_speed_problem(
     if abs(fastest) < C_KMS:
         return None
     with np.errstate(divide='ignore', invalid='ignore'):
-        factor = VelocityConvention(convention=convention).factor(fastest)
+        factor = convention.factor(fastest)
     severity = 'warning' if 0 < factor < np.inf else 'error'
     return severity, f"velocities to {fastest:.0f} km/s: faster than light"
 

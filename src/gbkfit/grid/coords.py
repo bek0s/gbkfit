@@ -15,8 +15,8 @@ import numpy as np
 import gbkfit.units
 from gbkfit.config import InputError
 from .spectral import (
-    DopplerConvention, Medium, RestFrame, SpectralAxis, light_speed_problem,
-    make_convention, make_frame, make_medium, make_rest)
+    DopplerConvention, Medium, RestFrame, SpectralAxis, VelocityConvention,
+    light_speed_problem, make_convention, make_frame, make_medium, make_rest)
 
 
 __all__ = [
@@ -455,7 +455,8 @@ def make_cube_grid(
         spectral.convention(), spectral.frame())
     first = grid.zero()[nsky]
     last = first + (grid.size[nsky] - 1) * grid.coords.step[nsky]
-    problem = light_speed_problem([first, last], spectral.convention())
+    problem = light_speed_problem(
+        [first, last], VelocityConvention.of(grid.coords.spectral))
     if problem is not None and problem[0] == 'error':
         raise InputError(problem[1], ['spectral', 'rval'])
     return grid

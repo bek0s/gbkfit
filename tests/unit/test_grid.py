@@ -328,11 +328,14 @@ def test_an_axis_of_velocities_that_no_light_has_is_refused(convention):
     assert error.value.config_path == ['spectral', 'rval']
 
 
-def test_an_axis_of_optical_velocities_goes_beyond_the_speed_of_light():
-    # Of a line at 1 + z > 2, from its rest at redshift 0
+@pytest.mark.parametrize('convention', ['optical', 'log', None])
+def test_an_axis_of_optical_velocities_goes_beyond_the_speed_of_light(
+        convention):
+    # Of a line at 1 + z > 2, from its rest at redshift 0; without a
+    # convention, those of a rest wavelength are optical
     from gbkfit.grid import SpectralAxis, make_cube_grid
     axis = SpectralAxis(
-        size=115, step=40, rpix=0, rval=660000, convention='optical',
+        size=115, step=40, rpix=0, rval=660000, convention=convention,
         rest='6562.8 Angstrom')
     grid = make_cube_grid((4, 3), None, None, None, None, axis)
     assert grid.coords.rval[2] == 660000

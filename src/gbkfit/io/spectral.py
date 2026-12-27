@@ -26,9 +26,9 @@ from gbkfit.config import ConfigProblem, InputError, warn
 from gbkfit.constants import C_KMS
 from gbkfit.grid import (
     Coords, DopplerConvention, Medium, Rest, RestFrame, SpectralCoords,
-    SpectralKind, air_refractive_index, light_speed_problem,
-    make_convention, make_medium, make_rest, rest_frequency, spectral_unit,
-    vacuum_wavelength)
+    SpectralKind, VelocityConvention, air_refractive_index,
+    light_speed_problem, make_convention, make_medium, make_rest,
+    rest_frequency, spectral_unit, vacuum_wavelength)
 from .headers import (
     CELESTIAL_PREFIXES, REST_KEYWORDS, TYPES_OF_A_REST, has_wcs,
     header_ctype, header_naxis, header_shape, ignoring_wcs_fixes, kept_axis,
@@ -406,7 +406,8 @@ def faster_than_light(
     channels = model.get(f'NAXIS{wcs.wcs.spec + 1}', 1)
     velocities = spectral_points(wcs, channels).to_value(_KM_S)
     convention = _CONVENTIONS_OF_TYPES[wcs.wcs.ctype[wcs.wcs.spec][:4]]
-    found = light_speed_problem(velocities, convention)
+    found = light_speed_problem(
+        velocities, VelocityConvention(convention=convention))
     if found is None:
         return None
     severity, message = found
