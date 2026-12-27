@@ -240,7 +240,7 @@ export function sliderReach(param: Param, field: number): { min: number; max: nu
   const reach: [number, number] = param.period
     ? [0, param.period]
     : param.unit === 'deg'
-      ? [low >= 0 ? 0 : -180, 90]
+      ? [0, 90]
       : param.unit === 'km / s'
         ? param.name.endsWith('vsys')
           ? [-500, 500]

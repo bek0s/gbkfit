@@ -104,6 +104,11 @@ test('the ranges of sliders stay within the valid ranges', () => {
   expect(validRange(param('a', []))).toEqual([-Infinity, Infinity]);
   const incl = sliderReach(param('incl', [], 1, { unit: 'deg', range: right }), 20);
   expect([incl.min, incl.max]).toEqual([0, 90]);
+  // (also without a valid range; beyond it at a value there, see naturalSpan)
+  const free = param('incl', [], 1, { unit: 'deg' });
+  expect(naturalSpan(free, 45, 20)).toEqual([0, 90]);
+  expect(naturalSpan(free, 120, 20)).toEqual([0, 240]);
+  expect(naturalSpan(free, -30, 20)).toEqual([-60, 90]);
   // (a period's, as values are wrapped into it)
   const posa = sliderReach(param('posa', [], 1, { unit: 'deg', period: 360 }), 20);
   expect([posa.min, posa.max]).toEqual([0, 360]);
