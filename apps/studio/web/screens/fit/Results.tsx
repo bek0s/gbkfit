@@ -27,7 +27,7 @@ import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
 import { errorsText, estimateOf, evidenceText, limitOf, propertyOf, rangeOf, startOf, unitOf, unmovedOf, type FitResult, type Solution } from './result';
 import { curvesTable, valuesTable } from './resultTables';
-import { haloValuesOf, useParamFacts, valuesOf } from './resultValues';
+import { haloValuesOf, useParamFacts, valuesOf, type ResultValue } from './resultValues';
 
 interface Product {
   kind: string;
@@ -255,10 +255,11 @@ const UNMOVED_NOTE =
 // started and sits in its range (one that did not move, or at a bound,
 // flagged), and the range; under them, what
 // to know of the errors (stopped: whether its bootstrap was), and those
-// tied to others and the fixed ones. A systemic velocity has it as the data measure it too, on
-// their axis (measured: how much more than the parameter of this name),
-// where that is another number for its error (e.g. radio velocities). They
-// are saved as a table (config: the best fit, which says their titles)
+// tied to others, those solved from the data, and the fixed ones. A
+// systemic velocity has it as the data measure it too, on their axis
+// (measured: how much more than the parameter of this name), where that is
+// another number for its error (e.g. radio velocities). They are saved as
+// a table (config: the best fit, which says their titles)
 function BestParams({ run, recipe, result, best, measured, config, name, stopped }: { run: string; recipe: unknown; result: FitResult; best: Solution; measured: { name: string; shift: number; by: string } | null; config: string | null; name: string; stopped: boolean }) {
   const [facts] = useParamFacts([config]);
   const properties = result.params.properties ?? {};
@@ -267,11 +268,10 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
   const names = Object.keys(best.free);
   const unmoved = unmovedOf(result);
   const placeIn = ([min, max]: [number, number], value: number) => `${Math.min(100, Math.max(0, (100 * (value - min)) / (max - min)))}%`;
-  const others = Object.keys(best.elements).filter((name) => !(name in best.free));
-  // (by an expression of others, each with its element, e.g. 'b_vsys = a_vsys')
-  const tied = others.filter((name) => typeof propertyOf(properties, name) === 'string');
-  const fixed = others.filter((name) => !tied.includes(name));
-  const valueOf = (name: string) => significant(best.elements[name], 4);
+  const values = valuesOf(result, facts);
+  const setBy = (state: ResultValue['state']) => values.filter((value) => value.state === state);
+  // (each its element, a tied one with its expression, e.g. 'b_vsys = a_vsys')
+  const listed = ({ element, value, state }: ResultValue) => [element, ...(state === 'tied' ? [String(propertyOf(properties, element))] : []), significant(value, 4)].join(' = ');
   // (the halos of its galaxies, each with the name of its galaxy, if there
   // are several: what their parameters give of them)
   const galaxies = isObject(recipe) ? itemsOf(recipe, 'galaxies').map((item) => item.options ?? {}) : [];
@@ -286,7 +286,7 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
         <h2>Its values</h2>
         <span className="fx-faint fx-small">{errorsAre(result)}</span>
         <span className="fx-right">
-          <CsvButton name={`${name}-values`} table={() => valuesTable([...valuesOf(result, facts), ...halos.flatMap(haloValuesOf)])} />
+          <CsvButton name={`${name}-values`} table={() => valuesTable([...values, ...halos.flatMap(haloValuesOf)])} />
         </span>
       </div>
       <table className="fx-best">
@@ -358,11 +358,12 @@ function BestParams({ run, recipe, result, best, measured, config, name, stopped
           {note}
         </p>
       )}
-      {tied.length > 0 && <p className="fx-fixed-list">Tied: {tied.map((name) => `${name} = ${String(propertyOf(properties, name))} = ${valueOf(name)}`).join(' · ')}</p>}
+      {setBy('tied').length > 0 && <p className="fx-fixed-list">Tied: {setBy('tied').map(listed).join(' · ')}</p>}
       {halos.map(({ label, scales }) => (
         <HaloScales key={label} label={label} scales={scales} errorsOf={errorsText} />
       ))}
-      {fixed.length > 0 && <p className="fx-fixed-list">Fixed: {fixed.map((name) => `${name} = ${valueOf(name)}`).join(' · ')}</p>}
+      {setBy('solved').length > 0 && <p className="fx-fixed-list">Solved from the data: {setBy('solved').map(listed).join(' · ')}</p>}
+      {setBy('fixed').length > 0 && <p className="fx-fixed-list">Fixed: {setBy('fixed').map(listed).join(' · ')}</p>}
     </div>
   );
 }
