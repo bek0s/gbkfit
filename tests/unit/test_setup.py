@@ -7,7 +7,7 @@ import pytest
 from astropy.io import fits
 
 import gbkfit
-from gbkfit.config import FORMAT_VERSION, ConfigError
+from gbkfit.config import FORMAT_VERSION, ConfigError, ConfigProblem
 import gbkfit.project
 from gbkfit import setup
 from gbkfit.setup import _config
@@ -43,9 +43,11 @@ def image(path):
 def imaged(name='image', **options):
     """
     The configuration of an observation of GALAXY of a name, without its
-    grid (that of the data it is paired with), with options.
+    grid (that of the data it is paired with) and with no PSF, with
+    options.
     """
-    return dict(type='pixel_brightness', name=name) | options
+    return dict(
+        type='pixel_brightness', name=name, instrument=None) | options
 
 
 def test_the_front_door_is_gbkfit_load():
@@ -97,6 +99,30 @@ def test_data_without_errors_are_warned_of_at_their_dataset(tmp_path):
     assert gbkfit.describe(fitted(jitter=True)).problems == (problem,)
     with_errors = config | dict(datasets=[data | dict(error=0.1)])
     assert not gbkfit.describe(with_errors).problems
+
+
+def test_a_psf_not_given_is_warned_of_at_its_option(tmp_path):
+    # A fit without one is of a perfect telescope, whose blur goes into
+    # the galaxy. One said to be none is no problem; nor is one of an
+    # observation without data, which has no blur to miss
+    data = image(tmp_path / 'image.fits') | dict(error=1)
+
+    def problems(**options):
+        observed = dict(type='pixel_brightness', name='image') | options
+        return gbkfit.describe(dict(
+            version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+            observations=[observed], datasets=[data],
+            params=PARAMS)).problems
+    for options in ({}, dict(instrument={})):
+        (problem,) = problems(**options)
+        assert problem == ConfigProblem(
+            'warning', ['observations', 0, 'instrument', 'psf'],
+            "PSF not given: taken as perfect; give it, or none (null)")
+    for none in (None, dict(psf=None), dict(psf=dict(type='gauss', fwhm=2))):
+        assert not problems(instrument=none)
+    assert not gbkfit.describe(dict(
+        version=VERSION, galaxies=[GALAXY], observations=[observation()],
+        params=PARAMS)).problems
 
 
 def test_a_zmax_that_cuts_a_disk_is_warned_of_at_its_option(tmp_path):

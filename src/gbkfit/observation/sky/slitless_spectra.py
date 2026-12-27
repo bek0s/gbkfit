@@ -391,6 +391,13 @@ class ObservationSlitlessSpectra(ObservationSky):
             units, 'spectra', abs(self.step()[0] * self.step()[1]), True,
             light)
 
+    def blurring_parts(self) -> tuple[str, ...]:
+        # Without a slit mask, the PSF along the trace is their LSF
+        parts = super().blurring_parts()
+        if self._slit_mask is None:
+            return tuple(part for part in parts if part != 'lsf')
+        return parts
+
     def linear_in_light(self) -> bool:
         # Its dispersed spectra of the light, through its instrument:
         # linear

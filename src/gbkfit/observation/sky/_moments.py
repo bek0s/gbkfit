@@ -113,6 +113,14 @@ class ObservationMoments(ObservationSky):
     def keys(self) -> tuple[str, ...]:
         return tuple(moment_item(i, self._method) for i in self._orders)
 
+    def blurring_parts(self) -> tuple[str, ...]:
+        # An LSF, symmetric, changes neither the flux nor the mean
+        # velocity of a spectrum
+        parts = super().blurring_parts()
+        if set(self.keys()) <= {'moment0', 'moment1'}:
+            return tuple(part for part in parts if part != 'lsf')
+        return parts
+
     def light_items(self) -> tuple[str, ...]:
         return ('moment0',) if 0 in self._orders else ()
 

@@ -29,14 +29,16 @@ export interface PartOf {
   what: string;
   folder: string | null;
   none: string;
-  noneEntry: string;
+  // What it is while it is not said, not even that there is none (none:
+  // it need not be)
+  unsaid?: string;
 }
 
 // The parts of an instrument
 const PARTS: PartOf[] = [
-  { key: 'primary_beam', title: 'Primary beam', what: 'primary beam', folder: null, none: 'no attenuation', noneEntry: 'None: no attenuation' },
-  { key: 'psf', title: 'PSF', what: 'PSF', folder: 'psfs', none: 'a perfect instrument', noneEntry: 'None: a perfect instrument' },
-  { key: 'lsf', title: 'LSF', what: 'LSF', folder: 'lsfs', none: 'a perfect spectrograph', noneEntry: 'None: a perfect spectrograph' },
+  { key: 'primary_beam', title: 'Primary beam', what: 'primary beam', folder: null, none: 'no attenuation' },
+  { key: 'psf', title: 'PSF', what: 'PSF', folder: 'psfs', none: 'a perfect instrument', unsaid: 'taken as a perfect instrument' },
+  { key: 'lsf', title: 'LSF', what: 'LSF', folder: 'lsfs', none: 'a perfect spectrograph', unsaid: 'taken as a perfect spectrograph' },
 ];
 
 type PartKey = string;
@@ -190,12 +192,14 @@ export function Part({
   const types = typesOf(defs, part.key);
   const typeTitle = (type: unknown) => types.find((t) => t.value === type)?.label ?? String(type);
   const sharedNames = part.folder ? (ctx.blocks[part.folder] ?? []) : [];
-  const text = named ? `${named} · shared` : own ? typeTitle(own.type) : 'None';
-  const summary = value == null ? part.none : named ? (shared ? `set in ${named}: ${optionsText(defs, part.key, shared)}` : `set in ${named}`) : optionsText(defs, part.key, own ?? {});
+  // (none, said so, or not: see PartOf)
+  const isUnsaid = value === undefined && part.unsaid !== undefined;
+  const text = named ? `${named} · shared` : own ? typeTitle(own.type) : isUnsaid ? 'Not given' : 'None';
+  const summary = isUnsaid ? part.unsaid! : value == null ? part.none : named ? (shared ? `set in ${named}: ${optionsText(defs, part.key, shared)}` : `set in ${named}`) : optionsText(defs, part.key, own ?? {});
   // (what it is, chosen as a component is added: none, of its own of a
   // type, shared, or the beam of a dataset; see DropMenu's search)
   const choices: MenuEntry[] = [
-    { label: 'None', description: part.none, current: value == null, onClick: () => onChange(undefined) },
+    { label: 'None', description: part.none, current: value == null && !isUnsaid, onClick: () => onChange(part.unsaid === undefined ? undefined : null) },
     { section: 'Of its own' },
     ...types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => onChange(retyped(defs, part.key, own ?? {}, t.value)) })),
     ...(sharedNames.length ? [{ section: 'Shared' }, ...sharedNames.map((n) => ({ label: n, current: n === named, onClick: () => onChange(n) }))] : []),

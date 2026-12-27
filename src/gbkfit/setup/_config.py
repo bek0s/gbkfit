@@ -33,7 +33,7 @@ import gbkfit.project
 from gbkfit.driver import Driver, DriverHost, driver_by_name, driver_parser
 from gbkfit.fitting import BootstrapOptions, Fitter, fitter_parser
 from gbkfit.objective import Likelihood, Likelihoods, check_solves
-from gbkfit.observation import DepthGroup, ObservationGroup
+from gbkfit.observation import DepthGroup, Observation, ObservationGroup
 from gbkfit.parallel import Workers, workers_parser
 from gbkfit.params import (
     EvaluationError, ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
@@ -789,6 +789,7 @@ def _load_observation_group(
         with config_path('observations'):
             observations = gbkfit.observation.observation_parser.load(
                 infos, dataset=datasets)
+    _warn_perfect_instruments(infos, observations, datasets)
     lenses = []
     if 'lenses' in cfg:
         with config_path('lenses'):
@@ -803,6 +804,30 @@ def _load_observation_group(
     group = gbkfit.observation.ObservationGroup(
         galaxies, observations, lenses, depth_order, cosmology, seen)
     return group, datasets
+
+
+def _warn_perfect_instruments(
+        infos: Sequence[dict[str, Any]],
+        observations: Sequence[Observation],
+        datasets: Sequence[Dataset | None]
+) -> None:
+    """
+    Warn, at their options, of the PSF and the LSF that the
+    configurations of observations with data do not give: the model is
+    then that of a perfect instrument, whose blur goes into the galaxy
+    (e.g. into its dispersion) with as good a fit. One given as null, or
+    an instrument, is none, as said.
+    """
+    for i, (info, observation, dataset) in enumerate(
+            zip(infos, observations, datasets)):
+        given = info.get('instrument', {})
+        if dataset is None or given is None:
+            continue
+        for part in observation.blurring_parts():
+            if part not in given:
+                with config_path('observations', i, 'instrument', part):
+                    warn(f"{part.upper()} not given: taken as perfect; "
+                         f"give it, or none (null)")
 
 
 def _load_seen(

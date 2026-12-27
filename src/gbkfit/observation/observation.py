@@ -310,6 +310,14 @@ class Observation(TypedSerializable, abc.ABC):
             The names of the options.
         """
 
+    def blurring_parts(self) -> tuple[str, ...]:
+        """
+        Return the names of the parts of its instrument that blur its
+        model, of which a fit without them has a perfect instrument
+        (e.g. 'psf'; see Instrument); none by default.
+        """
+        return ()
+
     @classmethod
     @abc.abstractmethod
     def _options_from_data(

@@ -374,6 +374,16 @@ class ObservationSky(Observation, abc.ABC):
         """
         return _option_classes(cls, 'instrument')[0]
 
+    def blurring_parts(self) -> tuple[str, ...]:
+        """
+        Return the names of the parts of its instrument that blur its
+        model (see Observation.blurring_parts): its PSF and its LSF, of
+        those its kind takes; kinds whose model one does not change
+        leave it out.
+        """
+        taken = self.instrument_type().parts()
+        return tuple(part for part in ('psf', 'lsf') if part in taken)
+
     @classmethod
     def options_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
         """

@@ -117,6 +117,26 @@ def test_a_model_that_can_have_missing_values_needs_their_residual():
         Likelihoods(group, likelihoods=LikelihoodGauss())
 
 
+SPECTRAL = dict(size=10, step=10, rest='4 um')
+
+
+@pytest.mark.parametrize('config, parts', [
+    (dict(type='pixel_brightness', size=[8, 8]), ('psf',)),
+    (dict(type='pixel_spectra', size=[8, 8], spectral=SPECTRAL),
+     ('psf', 'lsf')),
+    # An LSF changes neither the flux nor the mean velocity
+    (dict(type='pixel_moments', size=[8, 8], spectral=SPECTRAL,
+          orders=[0, 1]), ('psf',)),
+    (dict(type='pixel_moments', size=[8, 8], spectral=SPECTRAL,
+          orders=[0, 1, 2]), ('psf', 'lsf')),
+    # Without a slit mask, the PSF along the trace is the LSF
+    (dict(type='slitless_spectra', size=[8, 8], spectral=SPECTRAL,
+          trace=dict(type='polynomial', wave='4 um', dx=[0, 100])),
+     ('psf',))])
+def test_the_parts_that_blur_a_model_are_of_its_kind(config, parts):
+    assert observation_parser.load(config).blurring_parts() == parts
+
+
 def test_the_options_of_a_kind_are_checked():
     with pytest.raises(ValueError, match="flux_floor: must be at least 0 and less than 1"):
         ObservationPixelMoments(
