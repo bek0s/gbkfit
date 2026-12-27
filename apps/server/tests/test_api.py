@@ -772,6 +772,40 @@ def test_a_setup_with_data_is_observed_as_a_fit_evaluates_it(
         path=setup, setup=content, observation=0)).json()['merits'] is None
 
 
+def test_the_cost_of_a_fit_is_measured_before_it_runs(client, root, setup):
+    write_data(root)
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+
+    def cost(**options):
+        return client.post('/api/v1/setups/cost', json=dict(
+            path=setup, setup=content | options))
+    data = dict(datasets=['map'])
+    # Of a least-squares fit, the models of each of its steps are known
+    # (its step, and two for the derivatives of its free parameter), but
+    # not its number of steps; and the refits of its bootstrap
+    step = cost(
+        **data, fitter=dict(type='lmfit.least_squares'),
+        bootstrap=dict(nsamples=20)).json()
+    assert 0 < step.pop('seconds') < 1
+    assert step == dict(models=step['models'], unit='step', parts=None,
+                        refits=20)
+    assert step['models'] in (2, 3)
+    # Of a sampler of a fixed length, all of them; without a fitter, the
+    # time of a model only
+    walks = cost(**data, fitter=dict(
+        type='emcee', nwalkers=10, nsteps=50)).json()
+    assert walks['parts'] and walks['models'] * walks['parts'] >= 500
+    assert cost(**data).json()['models'] is None
+    # Nothing to time without data
+    assert cost().status_code == 400
+
+
+def test_the_devices_are_listed(client):
+    first = client.get('/api/v1/devices').json()[0]
+    assert first == dict(
+        driver=dict(type='host'), name='Processor', memory=None, free=None)
+
+
 def test_a_setup_of_a_cube_gives_its_rotation_and_its_model_as_fits(
         client, root, setup):
     # A disk of lines rotating at 100 km/s, seen at 30 degrees through

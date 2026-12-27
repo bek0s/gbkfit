@@ -11,7 +11,7 @@ import os
 import signal
 import sys
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any, Protocol
 
 
@@ -80,21 +80,15 @@ class OutputTail:
 
 class LocalProcess:
     """
-    The process of a task on this machine (see LocalExecutor), the file
-    it writes what the task returns to (removed as it ends), and a
-    function to call when it ends.
+    The process of a task on this machine (see LocalExecutor), and the
+    file it writes what the task returns to (removed as it ends).
     """
 
     def __init__(
-            self,
-            process: asyncio.subprocess.Process,
-            result_file: str,
-            on_end: Callable[[], None]
-    ):
+            self, process: asyncio.subprocess.Process, result_file: str):
         self._process = process
         self._result_file = result_file
         self._result: Any = None
-        self._on_end = on_end
         self._output = OutputTail()
         self._reading = asyncio.create_task(
             self._output.read(process.stderr))
@@ -109,7 +103,6 @@ class LocalProcess:
             os.remove(self._result_file)
         # Empty if the task failed
         self._result = json.loads(text) if text else None
-        self._on_end()
         return status
 
     def interrupt(self) -> None:
@@ -126,29 +119,17 @@ class LocalProcess:
 class LocalExecutor:
     """
     Run tasks on this machine (python -m gbkfit.tasks), a number of them
-    at once, each on a GPU of its own if there are GPUs.
+    at once, each on the devices that its configuration names
+    (see devices).
 
     Parameters
     ----------
     capacity : int
         The number of tasks at once.
-    gpus : Sequence of str, optional
-        The GPUs (as CUDA_VISIBLE_DEVICES names them), at least as many
-        as the tasks at once.
-
-    Raises
-    ------
-    ValueError
-        If there are fewer GPUs than tasks at once.
     """
 
-    def __init__(self, capacity: int = 1, gpus: Sequence[str] = ()):
-        if gpus and len(gpus) < capacity:
-            raise ValueError(
-                f"{capacity} tasks at once need as many GPUs; there are "
-                f"{len(gpus)}")
+    def __init__(self, capacity: int = 1):
         self._capacity = capacity
-        self._free_gpus = list(gpus)
 
     @property
     def capacity(self) -> int:
@@ -157,14 +138,6 @@ class LocalExecutor:
     async def start(
             self, task: str, options: Mapping[str, Any], cwd: str
     ) -> LocalProcess:
-        env = dict(os.environ)
-        gpu = self._free_gpus.pop(0) if self._free_gpus else None
-        if gpu is not None:
-            env['CUDA_VISIBLE_DEVICES'] = gpu
-
-        def release() -> None:
-            if gpu is not None:
-                self._free_gpus.append(gpu)
         # Where the task writes what it returns (see LocalProcess)
         fd, result_file = tempfile.mkstemp(
             prefix='gbkfit-task-', suffix='.json')
@@ -174,12 +147,11 @@ class LocalExecutor:
         try:
             process = await asyncio.create_subprocess_exec(
                 sys.executable, '-m', 'gbkfit.tasks', '--result',
-                result_file, task, json.dumps(options), cwd=cwd, env=env,
+                result_file, task, json.dumps(options), cwd=cwd,
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.PIPE, start_new_session=True)
         except OSError:
             os.remove(result_file)
-            release()
             raise
-        return LocalProcess(process, result_file, release)
+        return LocalProcess(process, result_file)

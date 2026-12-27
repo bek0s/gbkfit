@@ -2,7 +2,10 @@
 The server: its services, which the API serves (see gbkfit_server.api).
 """
 
+from typing import Any
+
 from .checks import Checks
+from .errors import Invalid
 from .events import Events
 from .comparisons import Comparisons
 from .datasets import Datasets
@@ -77,9 +80,24 @@ class Server:
         self.lenses = Lenses(self.workspace)
         self.observations = Observations(self.workspace)
         self.setups = Setups(self.workspace)
-        self.renders = RenderPool(self.workspace, self.events)
         self.preferences = preferences if preferences is not None \
             else Preferences()
+        self.renders = RenderPool(
+            self.workspace, self.events, self._pictures_driver)
+
+    def _pictures_driver(self) -> dict[str, Any] | None:
+        """
+        Return the driver of the renders that the user prefers (the
+        preference 'pictures', e.g. {type: cuda, device: 1}); None if
+        they prefer none, or their preferences cannot be read.
+        """
+        try:
+            driver = self.preferences.read().get('pictures')
+        except Invalid:
+            return None
+        known = isinstance(driver, dict) and driver.get('type') in (
+            'host', 'cuda')
+        return driver if known else None
 
     async def close(self) -> None:
         """Close the sessions, stop the jobs, and end the renders."""

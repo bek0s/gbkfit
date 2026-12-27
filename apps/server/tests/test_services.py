@@ -15,6 +15,7 @@ from astropy.io import fits
 
 import gbkfit.outputs
 from gbkfit_server.services import frames
+from gbkfit_server.services.devices import devices
 from gbkfit_server.services.errors import Invalid
 from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.preferences import Preferences, user_folder
@@ -105,6 +106,67 @@ def test_a_job_runs_a_setup_into_its_runs(root, setup):
     run = server.workspace.run(first.run)
     assert run['status'] == 'complete'
     assert 'setup' in {p['kind'] for p in run['products']}
+
+
+class HeldProcess:
+    """A process of a task that ends when it is interrupted."""
+
+    def __init__(self):
+        self._ended = asyncio.Event()
+
+    async def wait(self):
+        await self._ended.wait()
+        return 0
+
+    def interrupt(self):
+        self._ended.set()
+
+    def output(self):
+        return ''
+
+    def result(self):
+        return None
+
+
+class HeldExecutor:
+    """An executor of one task at once, whose processes are held."""
+
+    capacity = 1
+
+    async def start(self, task, options, cwd):
+        return HeldProcess()
+
+
+def test_data_are_prepared_beside_a_running_fit(root, setup):
+    async def run():
+        server = Server(root, HeldExecutor())
+        fit = dict(config=setup)
+        prep = dict(output_dir='study/data')
+        jobs = [
+            server.jobs.submit(task, options) for task, options in [
+                ('fit', fit), ('fit', fit), ('prep_pixel_brightness', prep),
+                ('prep_pixel_brightness', prep)]]
+        await asyncio.sleep(0.1)
+        before = [job.state for job in jobs]
+        # The next fit starts as the first ends, not as prep does
+        server.jobs.stop(jobs[2].id)
+        await asyncio.sleep(0.1)
+        after = [job.state for job in jobs]
+        await server.close()
+        return before, after
+
+    before, after = asyncio.run(run())
+    assert before == ['running', 'queued', 'running', 'queued']
+    assert after == ['running', 'queued', 'stopped', 'running']
+
+
+def test_the_devices_of_the_machine_start_with_its_processor():
+    first, *cards = devices()
+    assert (first.driver, first.name) == (dict(type='host'), 'Processor')
+    # Its cards that can be used, if any, as CUDA numbers them
+    assert [card.driver for card in cards] == [
+        dict(type='cuda', device=i) for i in range(len(cards))]
+    assert all(card.name and card.memory > 0 for card in cards)
 
 
 def test_a_job_of_a_configuration_out_of_the_setups_needs_a_folder(root):

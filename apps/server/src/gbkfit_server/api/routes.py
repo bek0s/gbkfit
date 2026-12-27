@@ -30,6 +30,7 @@ from gbkfit.grid import (
 from gbkfit.io import SpectralReading
 
 from gbkfit_server.services import frames
+from gbkfit_server.services.devices import devices as list_devices
 from gbkfit_server.services.errors import Failed, Invalid, NotFound
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
@@ -39,8 +40,8 @@ from .models import (
     ArrayInfo, CatalogueLine, CheckRequest, CheckResult, ComponentPartInfo,
     ComponentType, CopyRequest, CubeRenderInfo, DatasetGivesInfo,
     DatasetGivesRequest,
-    DatasetPictureInfo, DatasetPictureRequest, FittedRunInfo,
-    DatasetRequest, FitterKindInfo, FitterRequest, FolderInfo,
+    DatasetPictureInfo, DatasetPictureRequest, DatasetRequest, DeviceInfo,
+    FitCostInfo, FittedRunInfo, FitterKindInfo, FitterRequest, FolderInfo,
     GalaxyExtraRequest,
     GalaxyInfo, GalaxyRenderRequest, GalaxyRequest, GalaxyValuesRequest,
     GalaxyVolumeRequest,
@@ -853,6 +854,34 @@ def setup_changed(
     """
     return SetupChange(
         changed=server.setups.changed(request.path, request.run))
+
+
+@router.post('/setups/cost')
+async def setup_cost(
+        server: ServerDep, request: SetupRequest, connection: Request
+) -> FitCostInfo:
+    """
+    Measure what a fit of a setup of the given options costs, before it
+    runs (see Renders.fit_cost): the time of a model on the device that
+    the setup names, and how many models its fitter evaluates.
+    """
+    cost = await server.renders.render(
+        'fit_cost', dict(path=request.path, setup=request.setup),
+        f"the time of a model of {request.path.rsplit('/', 1)[-1]}",
+        connection.is_disconnected)
+    return FitCostInfo.model_validate(cost, from_attributes=True)
+
+
+@router.get('/devices')
+def devices(server: ServerDep) -> list[DeviceInfo]:
+    """
+    Return the devices of the machine that evaluate models: its
+    processor, then its graphics cards that can be used, with their free
+    memory now.
+    """
+    return [
+        DeviceInfo.model_validate(device, from_attributes=True)
+        for device in list_devices()]
 
 
 @router.post('/views/setup-observed')

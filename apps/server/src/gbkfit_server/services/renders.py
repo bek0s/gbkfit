@@ -321,6 +321,24 @@ class Merits:
 
 
 @dataclasses.dataclass
+class FitCost:
+    """
+    What a fit of a setup costs (see Renders.fit_cost): the time of a
+    model (of all its observations, compared with their data; seconds);
+    the models that its fitter evaluates, as far as they are known
+    before it runs, in parts of so many models each (of a unit,
+    e.g. 'step'; the number of parts, None if it stops at a tolerance;
+    see gbkfit.fitting.FitWork); and the refits of its bootstrap, None
+    without one.
+    """
+    seconds: float
+    models: int | None
+    unit: str | None
+    parts: int | None
+    refits: int | None
+
+
+@dataclasses.dataclass
 class Observed:
     """
     A galaxy as an observation sees it (see Renders.observed): the type
@@ -364,6 +382,23 @@ class Renders:
 
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
+        self._card: int | None = 0
+
+    def use(self, driver: Mapping[str, Any] | None) -> None:
+        """
+        Render on the driver of a configuration from now on: the host
+        ({type: host}) or a graphics card ({type: cuda, device: 1}); by
+        default (None), on the first card, on which renders of thick
+        components, and cubes as deep as they are wide, are many times
+        faster. Without the card, they are on the host.
+        """
+        driver = driver or dict(type='cuda')
+        self._card = \
+            driver.get('device', 0) if driver['type'] == 'cuda' else None
+
+    def _driver(self) -> Driver:
+        """Return the driver of the renders (see use)."""
+        return _driver(self._card)
 
     def galaxy(
             self,
@@ -576,7 +611,7 @@ class Renders:
             group = _stand_ins(galaxy, size, step, _rpix(size, step, centre))
             if group is None:
                 raise _NoLight("the galaxy has no component that emits light")
-            plan = group.plan(_driver())
+            plan = group.plan(self._driver())
             extras = Extras()
             tell('evaluating')
             plan.model_h(_oriented(galaxy, values, view), extras)
@@ -629,7 +664,7 @@ class Renders:
                 seen=[_names(galaxy, seen)])
             extras = Extras()
             tell('evaluating the maps')
-            group.plan(_driver()).model_h(values, extras)
+            group.plan(self._driver()).model_h(values, extras)
             axis = _cube_axis(galaxy.redshift(), seen)
             low, high = map(float, axis.on_channels(
                 _velocity_range(_maps(galaxy, extras))))
@@ -644,7 +679,7 @@ class Renders:
                     [_lines_cube(seen, size, step, rpix, spectral)]),
                 seen=[_names(galaxy, seen)])
             tell('evaluating the cube')
-            data = group.plan(_driver()).model_h(values)[0]
+            data = group.plan(self._driver()).model_h(values)[0]
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
         cube_values = np.array(data['spectra'].data, dtype=np.float32)
@@ -719,7 +754,7 @@ class Renders:
                     galaxy = galaxy_parser.load(dict(options))
                 group = ObservationGroup([galaxy], seen)
                 values = _shifted(galaxy, param_values(group, properties), shift)
-                plan = group.plan(_driver())
+                plan = group.plan(self._driver())
                 tell('evaluating')
                 outputs = (
                     gbkfit.setup.evaluation_outputs(
@@ -784,7 +819,7 @@ class Renders:
                 with paths_relative_to(description.root or os.getcwd()):
                     evaluated = gbkfit.setup.Setup(
                         group, space, description.likelihoods,
-                        driver=_driver())
+                        driver=self._driver())
                 with evaluated:
                     tell('evaluating')
                     evaluation = evaluated.evaluate(space.free_reference())
@@ -811,6 +846,49 @@ class Renders:
             observed.rotation = _major_rotation(
                 group.galaxies()[first], values, seen)
         return observed
+
+    def fit_cost(
+            self,
+            path: str,
+            setup: Mapping[str, Any],
+            progress: Callable[[str], None] | None = None
+    ) -> FitCost:
+        """
+        Return what a fit of a setup of the given options costs, as the
+        file of a path of a project (relative to the workspace; e.g. as
+        it is edited; see FitCost): the time of its models is measured
+        on the driver that the setup itself names, that of the fit
+        (see gbkfit.setup.model_seconds); telling progress the stage it
+        reaches, if given.
+
+        Raises
+        ------
+        Invalid
+            If the setup has an error, no data or no free parameter, or
+            its driver is not of this machine.
+        """
+        tell = progress or _quiet
+        tell('setting up')
+        filename = self._workspace.path(path)
+        try:
+            config = gbkfit.setup.read_config(
+                filename, texts={filename: config_text(setup)})
+            # The time is that of one model: workers evaluate several
+            config.config.pop('workers', None)
+            with gbkfit.setup.load(config) as loaded:
+                fitter, params = loaded.fitter(), loaded.params()
+                work = None if fitter is None else fitter.work(
+                    fitter.load_fit_params(params))
+                tell('timing')
+                seconds = gbkfit.setup.model_seconds(loaded)
+                bootstrap = loaded.bootstrap_options()
+        except (ConfigError, ValueError, TypeError, RuntimeError,
+                ImportError, OSError) as e:
+            raise Invalid(error_message(e)) from e
+        models, unit, parts = work or (None, None, None)
+        return FitCost(
+            seconds, models, unit, parts,
+            None if bootstrap is None else bootstrap.nsamples())
 
     def run_curves(
             self,
@@ -898,19 +976,19 @@ class Renders:
 
 
 @functools.cache
-def _driver() -> Driver:
+def _driver(card: int | None) -> Driver:
     """
-    Return the driver of the renders of this process: the first GPU, if
-    there is one that CUDA can use (renders of thick components, cubes
-    as deep as they are wide, are many times faster there), or else the
-    host.
+    Return the driver of a graphics card of this machine, as CUDA
+    numbers them, once made for this process; of the host for None, or
+    if CUDA cannot use the card.
     """
-    try:
-        from gbkfit.driver import DriverCuda
-        return DriverCuda()
-    except Exception as e:  # No CuPy, no GPU, or no CUDA module built
-        _log.info(f"renders on the host: no GPU ({e})")
-        return DriverHost()
+    if card is not None:
+        try:
+            from gbkfit.driver import DriverCuda
+            return DriverCuda(card)
+        except Exception as e:  # No CuPy, no GPU, or no CUDA module
+            _log.info(f"renders on the host: no GPU ({e})")
+    return DriverHost()
 
 
 def _quiet(stage: str) -> None:

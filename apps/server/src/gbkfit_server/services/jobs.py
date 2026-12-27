@@ -116,7 +116,7 @@ class Jobs:
         self._queue: collections.deque[Job] = collections.deque()
         self._processes: dict[str, Process] = {}
         self._stopping: set[str] = set()
-        self._running: set[asyncio.Task[None]] = set()
+        self._running: dict[asyncio.Task[None], Job] = {}
 
     def list(self) -> list[Job]:
         """Return the jobs, oldest first."""
@@ -278,15 +278,25 @@ class Jobs:
                 shutil.rmtree(self._prep_folder(job), ignore_errors=True)
 
     def _start_queued(self) -> None:
-        """Start the queued jobs that the executor has room for."""
-        while self._queue and len(self._running) < self._executor.capacity:
-            task = asyncio.create_task(self._run(self._queue.popleft()))
-            self._running.add(task)
-            task.add_done_callback(self._ended)
+        """
+        Start the queued jobs that there is room for: as many as the
+        executor runs at once and, beside them, one of prep, which is
+        short (data are prepared while a fit runs for hours).
+        """
+        for job in list(self._queue):
+            prepares = job.task in _PREPARE
+            running = sum(
+                (other.task in _PREPARE) == prepares
+                for other in self._running.values())
+            if running < (1 if prepares else self._executor.capacity):
+                self._queue.remove(job)
+                task = asyncio.create_task(self._run(job))
+                self._running[task] = job
+                task.add_done_callback(self._ended)
 
     def _ended(self, task: asyncio.Task[None]) -> None:
         """Start the next jobs when one ends."""
-        self._running.discard(task)
+        del self._running[task]
         self._start_queued()
 
     async def _run(self, job: Job) -> None:

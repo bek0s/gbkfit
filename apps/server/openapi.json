@@ -2662,6 +2662,68 @@
         }
       }
     },
+    "/api/v1/setups/cost": {
+      "post": {
+        "summary": "Setup Cost",
+        "description": "Measure what a fit of a setup of the given options costs, before it\nruns (see Renders.fit_cost): the time of a model on the device that\nthe setup names, and how many models its fitter evaluates.",
+        "operationId": "setup_cost_api_v1_setups_cost_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitCostInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "summary": "Devices",
+        "description": "Return the devices of the machine that evaluate models: its\nprocessor, then its graphics cards that can be used, with their free\nmemory now.",
+        "operationId": "devices_api_v1_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Devices Api V1 Devices Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/views/setup-observed": {
       "post": {
         "summary": "View Setup Observed",
@@ -4524,6 +4586,50 @@
         "title": "DatasetRequest",
         "description": "A dataset to check: the project of its piece, and its options (its\nfiles relative to the project)."
       },
+      "DeviceInfo": {
+        "properties": {
+          "driver": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Driver"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory"
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free"
+          }
+        },
+        "type": "object",
+        "required": [
+          "driver",
+          "name",
+          "memory",
+          "free"
+        ],
+        "title": "DeviceInfo",
+        "description": "A device of the machine of the server that evaluates models: the\nconfiguration of its driver (the section 'driver' of a setup that\nruns on it), its name, and of a graphics card, its memory and how\nmuch of it is free (bytes; null if not known)."
+      },
       "Diagnostic": {
         "properties": {
           "line": {
@@ -4660,6 +4766,73 @@
         ],
         "title": "FileEntry",
         "description": "A file of a folder: its name, its size (bytes), and whether it is a\nfile of data that GBKFIT reads (FITS)."
+      },
+      "FitCostInfo": {
+        "properties": {
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "models": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Models"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "step",
+                  "point",
+                  "save"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
+          "refits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seconds",
+          "models",
+          "unit",
+          "parts",
+          "refits"
+        ],
+        "title": "FitCostInfo",
+        "description": "What a fit of a setup costs: the time of a model on the device that\nthe setup names (seconds, measured), the models that its fitter\nevaluates, as far as they are known before it runs, in parts of so\nmany models each (of a unit, e.g. 'step'; and how many parts, if it\ndoes not stop at a tolerance), and the refits of its bootstrap, if\nit has one."
       },
       "FittedRunInfo": {
         "properties": {

@@ -984,6 +984,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/setups/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup Cost
+         * @description Measure what a fit of a setup of the given options costs, before it
+         *     runs (see Renders.fit_cost): the time of a model on the device that
+         *     the setup names, and how many models its fitter evaluates.
+         */
+        post: operations["setup_cost_api_v1_setups_cost_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices
+         * @description Return the devices of the machine that evaluate models: its
+         *     processor, then its graphics cards that can be used, with their free
+         *     memory now.
+         */
+        get: operations["devices_api_v1_devices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/setup-observed": {
         parameters: {
             query?: never;
@@ -1891,6 +1935,25 @@ export interface components {
             };
         };
         /**
+         * DeviceInfo
+         * @description A device of the machine of the server that evaluates models: the
+         *     configuration of its driver (the section 'driver' of a setup that
+         *     runs on it), its name, and of a graphics card, its memory and how
+         *     much of it is free (bytes; null if not known).
+         */
+        DeviceInfo: {
+            /** Driver */
+            driver: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /** Memory */
+            memory: number | null;
+            /** Free */
+            free: number | null;
+        };
+        /**
          * Diagnostic
          * @description A problem of a text: its line (from 1), severity and message.
          */
@@ -1955,6 +2018,27 @@ export interface components {
             size: number;
             /** Data */
             data: boolean;
+        };
+        /**
+         * FitCostInfo
+         * @description What a fit of a setup costs: the time of a model on the device that
+         *     the setup names (seconds, measured), the models that its fitter
+         *     evaluates, as far as they are known before it runs, in parts of so
+         *     many models each (of a unit, e.g. 'step'; and how many parts, if it
+         *     does not stop at a tolerance), and the refits of its bootstrap, if
+         *     it has one.
+         */
+        FitCostInfo: {
+            /** Seconds */
+            seconds: number;
+            /** Models */
+            models: number | null;
+            /** Unit */
+            unit: ("step" | "point" | "save") | null;
+            /** Parts */
+            parts: number | null;
+            /** Refits */
+            refits: number | null;
         };
         /**
          * FittedRunInfo
@@ -4906,6 +4990,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_cost_api_v1_setups_cost_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitCostInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    devices_api_v1_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceInfo"][];
                 };
             };
         };

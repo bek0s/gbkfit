@@ -512,6 +512,35 @@ class SetupObservedRequest(BaseModel):
     observation: int = 0
 
 
+class FitCostInfo(BaseModel):
+    """
+    What a fit of a setup costs: the time of a model on the device that
+    the setup names (seconds, measured), the models that its fitter
+    evaluates, as far as they are known before it runs, in parts of so
+    many models each (of a unit, e.g. 'step'; and how many parts, if it
+    does not stop at a tolerance), and the refits of its bootstrap, if
+    it has one.
+    """
+    seconds: float
+    models: int | None
+    unit: Literal['step', 'point', 'save'] | None
+    parts: int | None
+    refits: int | None
+
+
+class DeviceInfo(BaseModel):
+    """
+    A device of the machine of the server that evaluates models: the
+    configuration of its driver (the section 'driver' of a setup that
+    runs on it), its name, and of a graphics card, its memory and how
+    much of it is free (bytes; null if not known).
+    """
+    driver: dict[str, Any]
+    name: str
+    memory: int | None
+    free: int | None
+
+
 class LensViewRequest(BaseModel):
     """
     A lens to view (see Lenses.view): as LensRequest, with the

@@ -102,6 +102,10 @@ class RenderPool:
         The workspace, whose galaxies the workers render.
     events : Events
         The events of the server, where long renders are announced.
+    driver : Callable, optional
+        A function that gives the configuration of the driver of the
+        renders, asked at each render (e.g. a preference of the user);
+        None for the default (see Renders.use).
     size : int, optional
         The most workers at once (renders at once).
     moment : float, optional
@@ -113,11 +117,13 @@ class RenderPool:
             self,
             workspace: Workspace,
             events: Events,
+            driver: Callable[[], dict[str, Any] | None] = lambda: None,
             size: int = 2,
             moment: float = 1.0
     ):
         self._workspace = workspace
         self._events = events
+        self._driver = driver
         self._size = size
         self._moment = moment
         self._workers: set[_Worker] = set()
@@ -231,7 +237,7 @@ class RenderPool:
         self._spare()
         worker.process.stdin.write(frames.encode(dict(
             type='render', id=render.id, kind=render.kind,
-            args=render.args)))
+            args=render.args, driver=self._driver())))
         await worker.process.stdin.drain()
 
     async def _take(self) -> _Worker:

@@ -1,14 +1,12 @@
 """
 gbkfit-server: serve the projects of a folder (see gbkfit_server).
 
-    gbkfit-server [FOLDER] [--ip IP] [--port PORT] [--jobs N] [--gpus
-    LIST]
-                  [--open]
+    gbkfit-server [FOLDER] [--ip IP] [--port PORT] [--jobs N]
+                  [--gpus LIST] [--open]
 
 It prints the link to connect with, which has its token (and opens it
-with --open). It listens on
-this machine only by default; reach a remote one through an SSH tunnel
-(ssh -L 8765:localhost:8765 HOST).
+with --open). It listens on this machine only by default; reach a
+remote one through an SSH tunnel (ssh -L 8765:localhost:8765 HOST).
 """
 
 import argparse
@@ -44,12 +42,12 @@ def _make_parser() -> argparse.ArgumentParser:
         '--port', type=int, default=8765, help="the port; default: 8765")
     parser.add_argument(
         '--jobs', type=int,
-        help="the number of jobs that run at once; default: 1, or one per "
-             "GPU")
+        help="the number of fits that run at once; default: 1, or as many "
+             "as the GPUs given")
     parser.add_argument(
-        '--gpus', type=lambda text: text.split(','), default=[],
-        metavar='LIST',
-        help="the GPUs of the jobs (e.g. 0,1), one per job")
+        '--gpus', type=lambda text: text.split(','), metavar='LIST',
+        help="the GPUs to use (e.g. 0,1); default: all. Each fit says on "
+             "which it runs")
     parser.add_argument(
         '--token',
         help="the token of the clients; default: $GBKFIT_SERVER_TOKEN, or "
@@ -66,11 +64,13 @@ def main() -> None:
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
         parser.error("argument --jobs: must be at least 1")
+    if args.gpus is not None:
+        # Of this process, and of those it starts (jobs and pictures)
+        os.environ['CUDA_VISIBLE_DEVICES'] = ','.join(args.gpus)
     try:
-        executor = LocalExecutor(
-            args.jobs or max(1, len(args.gpus)), args.gpus)
-        server = Server(args.folder, executor)
-    except (ValueError, NotADirectoryError) as e:
+        server = Server(
+            args.folder, LocalExecutor(args.jobs or len(args.gpus or [0])))
+    except NotADirectoryError as e:
         parser.error(str(e))
     token = args.token or os.environ.get('GBKFIT_SERVER_TOKEN') \
         or secrets.token_urlsafe(32)
