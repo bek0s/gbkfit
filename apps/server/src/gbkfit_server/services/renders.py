@@ -917,7 +917,9 @@ class Renders:
         (see ParamSpace.reference), its solved values solved there (a
         file of an older version of the format, e.g. of an older run, in
         the current one; see _current_texts); adding the warnings of the
-        library to the notes, and telling the stage it reaches.
+        library to the notes, and telling the stage it reaches. The
+        fitter of the options is left out: the model needs none, and one
+        that is wrong (e.g. without the limits it needs) hides nothing.
 
         Raises
         ------
@@ -929,8 +931,10 @@ class Renders:
         filename = self._workspace.path(path)
         try:
             with _noted(notes):
-                texts = {filename: config_text(setup)} if setup is not None \
-                    else _current_texts(filename)
+                texts = _current_texts(filename) if setup is None \
+                    else {filename: config_text({
+                        key: options for key, options in setup.items()
+                        if key != 'fitter'})}
                 description = gbkfit.setup.describe(filename, texts)
                 errors = [
                     p for p in description.problems if p.severity == 'error']

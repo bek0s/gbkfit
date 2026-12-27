@@ -824,6 +824,20 @@ def test_a_setup_is_observed_at_its_starts(client, setup):
         path=setup, setup=content, observation=1)).status_code == 400
 
 
+def test_a_setup_is_observed_whatever_its_fitter_needs(client, setup):
+    options = client.get(f'/api/v1/pieces/{setup}').json()
+    # A fitter that needs both limits, of which a parameter has one
+    options['fitter'] = dict(type='cmaes')
+    options['params'] += [dict(properties=dict(rpt_s=dict(value=2, min=1)))]
+    info = client.post('/api/v1/setups/describe', json=dict(
+        path=setup, setup=options)).json()
+    assert 'error' in {p['severity'] for p in info['problems']}
+    response = client.post('/api/v1/views/setup-observed', json=dict(
+        path=setup, setup=options, observation=0))
+    assert response.status_code == 200
+    assert 'model' in {a['kind'] for a in response.json()['arrays']}
+
+
 def test_a_setup_is_observed_with_the_data_it_pairs(client, root, setup):
     # The data win: their grid replaces that of the observation, and
     # they come with the model

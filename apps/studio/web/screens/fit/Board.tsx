@@ -29,6 +29,7 @@ import { significant } from '../../components/format';
 import { DropMenu } from '../../components/ui/overlays';
 import { Segments } from '../../components/ui/inputs';
 import { titled, type Defs } from '../../components/schema';
+import { useLast } from '../../components/useLast';
 import { NO_MARKS, type BoardModel, type ItemArrays, type Marks, type ResidualMode, type Size, type ViewProps } from './BoardParts';
 import { ChannelsView, MapsView, MomentsView, PVView, RegionsView, SlitView, SpectraView } from './BoardViews';
 import type { Options } from './recipe';
@@ -297,7 +298,9 @@ export function FitBoard({
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   // (the observation as last observed stays while the setup changes, not
   // as another observation; the merits are of the whole setup)
-  const shown = observed.data?.observation === index ? observed.data : undefined;
+  // (and while the setup has a mistake, its last picture, said to be one)
+  const last = useLast(observed.data);
+  const shown = last?.observation === index && (last.path === path || !observed.error) ? last : undefined;
   const merits = observed.data?.merits ?? null;
   const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `observation ${i + 1}`;
   const type = (i: number) => (i === index && shown ? shown.type : (observations[i]?.type ?? null));
@@ -349,12 +352,17 @@ export function FitBoard({
         </div>
       )}
       {part !== null && alone.error && <p className="fx-bd-error">Not shown alone: {alone.error.message}</p>}
-      {observed.error ? (
-        <p className="fx-bd-error">No board: {observed.error.message}</p>
-      ) : models.length === 0 ? (
-        <div className="fx-bd-wait">
-          <div className="gx-map-wait" />
-        </div>
+      {observed.error && (
+        <p className="fx-bd-error">
+          {shown ? 'The last picture' : 'No board'}: {observed.error.message}
+        </p>
+      )}
+      {models.length === 0 ? (
+        !observed.error && (
+          <div className="fx-bd-wait">
+            <div className="gx-map-wait" />
+          </div>
+        )
       ) : (
         <BoardBody
           models={models}

@@ -21,7 +21,9 @@ import { costText } from './time';
 import { hasError, useProblemList, type Problem } from '../../components/Problems';
 
 export function StartView({ path, setup, params, problems, refusal, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; refusal: string | null; pending: boolean; failed: string | null }) {
-  const ready = setup !== undefined && !pending && failed === null && !hasError(problems) && params.length > 0;
+  // (also of a recipe with an error: the model may not need what is wrong,
+  // e.g. a limit for the fitter; else the board keeps its last picture)
+  const isDrawn = setup !== undefined && params.length > 0;
   // (the project of the setup, and its name: setups/<name>.yaml or .json)
   const [project, file] = path.split('/setups/');
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
@@ -32,7 +34,7 @@ export function StartView({ path, setup, params, problems, refusal, pending, fai
       <div className="fx-view-grid">
         {setup && <SetupMap project={project} setup={setup} defs={defs} />}
         <Checks path={path} setup={setup} params={params} problems={problems} refusal={refusal} pending={pending} failed={failed} />
-        {ready ? (
+        {isDrawn ? (
           <FitBoard
             title="At the starts"
             name={file?.replace(/\.(yaml|json)$/, '') ?? 'fit'}
@@ -43,7 +45,7 @@ export function StartView({ path, setup, params, problems, refusal, pending, fai
             head={last && <span className="fx-faint fx-small">· run {last.title} ended at {significant(last.chi2, 4)}</span>}
           />
         ) : (
-          <div className="fx-card fx-wait-card">The board shows the model at its starts once the recipe has no error.</div>
+          <div className="fx-card fx-wait-card">The board shows the model at its starts once the recipe has a galaxy and an observation.</div>
         )}
       </div>
     </div>

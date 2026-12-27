@@ -1452,9 +1452,9 @@ function setupObservedQuery(path: string, setup: Record<string, unknown> | null 
     placeholderData: keepPreviousData,
     retry: false,
     gcTime: 0,
-    // (with the index of the observation and the part it is of: e.g. the
-    // last kept while the next comes is of another)
-    queryFn: async ({ signal }: { signal: AbortSignal }) => ({ observation, part, ...(await data(api.POST('/api/v1/views/setup-observed', { signal, body: { path, setup: setup ?? null, observation, part } }))) }),
+    // (with the setup, the index of the observation and the part it is of:
+    // e.g. the last kept while the next comes is of another)
+    queryFn: async ({ signal }: { signal: AbortSignal }) => ({ path, observation, part, ...(await data(api.POST('/api/v1/views/setup-observed', { signal, body: { path, setup: setup ?? null, observation, part } }))) }),
   };
 }
 
