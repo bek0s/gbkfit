@@ -174,7 +174,7 @@ export function FitScreen({ name }: { name: string }) {
                       refusal: description.data?.fit_refusal ?? noDevice,
                       onRun: () => void start().catch(() => undefined),
                     }}
-                    onNewFit={() => make('setups', draft.options, name)}
+                    onNewFit={() => make('setups', draft.options, name, true)}
                   />
                 )
               }

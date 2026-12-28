@@ -43,8 +43,9 @@ export function NewMenu() {
 
 // What makes a new block of a folder and opens it, its name to be typed: of
 // the options given, or of what its folder starts with (see STARTS), under
-// a name like another (by default its kind) that none of them has. One that
-// cannot be made says so in a dialog.
+// a name like another (by default its kind) that none of them has;
+// takesEdits: the options have the edits of the screen, which is left
+// without asking. One that cannot be made says so in a dialog.
 export function useMake() {
   const { project, goToNew, setUnnamed, setAdding } = useStudio();
   const pieces = useProject(project).data?.pieces;
@@ -52,7 +53,7 @@ export function useMake() {
   const devices = useDevices().data;
   const driver = useLastFitDriver();
   return useCallback(
-    (folder: string, options?: Record<string, unknown>, like = kindOf(folder).toLowerCase()) =>
+    (folder: string, options?: Record<string, unknown>, like = kindOf(folder).toLowerCase(), takesEdits = false) =>
       goToNew(async () => {
         const name = freeName(like, pieces?.[folder] ?? []);
         const start = folder === 'setups' && driver !== null && deviceOf(devices ?? [], driver) ? { ...STARTS.setups, driver } : STARTS[folder];
@@ -64,7 +65,7 @@ export function useMake() {
         }
         setUnnamed({ folder, name });
         return { kind: 'block', folder, name };
-      }),
+      }, takesEdits),
     [goToNew, setUnnamed, setAdding, pieces, create, devices, driver],
   );
 }

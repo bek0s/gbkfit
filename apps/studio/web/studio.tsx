@@ -59,8 +59,9 @@ export interface Studio {
   // last (a block of it, or its overview), by section
   places: Partial<Record<SectionKey, Screen>>;
   // What is made (e.g. a new block) and then shown, once the user leaves the
-  // screen (if it cannot be made, the screen stays)
-  goToNew: (make: () => Promise<Screen>) => void;
+  // screen, or at once if it takes the edits of the screen with it (if it
+  // cannot be made, the screen stays)
+  goToNew: (make: () => Promise<Screen>, takesEdits?: boolean) => void;
   // The block just made, whose name its screen opens to be typed (null:
   // none)
   unnamed: { folder: string; name: string } | null;
@@ -223,13 +224,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const go = useCallback((next: Screen) => show(project, next), [project, show]);
   const goToNew = useCallback(
-    (make: () => Promise<Screen>) =>
-      leaving(() =>
+    (make: () => Promise<Screen>, takesEdits = false) => {
+      const show = () =>
         void make().then(
           (made) => open(project, made),
           () => undefined,
-        ),
-      ),
+        );
+      if (takesEdits && refusedNow().length === 0) show();
+      else leaving(show);
+    },
     [leaving, open, project],
   );
   const openProject = useCallback((path: string | null) => show(path, { kind: 'home' }), [show]);
