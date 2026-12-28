@@ -529,12 +529,24 @@ export function useJobs() {
   return useQuery({ queryKey: keys.jobs, queryFn: () => data(api.GET('/api/v1/jobs')) });
 }
 
-// Stop a job (that runs, or waits)
+// Stop a job (that runs, or waits), or pause the run of one that runs,
+// which a job that resumes it goes on with
 export function useStopJob() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => data(api.POST('/api/v1/jobs/{id_}/stop', { params: { path: { id_: id } } })),
+    mutationFn: ({ id, pause = false }: { id: string; pause?: boolean }) => data(api.POST('/api/v1/jobs/{id_}/stop', { params: { path: { id_: id }, query: { pause } } })),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
+  });
+}
+
+// End the pause of a run (its folder): it is then stopped
+export function useEndPause() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (run: string) => {
+      checked(await api.DELETE('/api/v1/pauses/{path}', { params: { path: { path: run } } }));
+    },
+    onSuccess: (_, run) => client.invalidateQueries({ queryKey: ['run', run] }),
   });
 }
 

@@ -199,10 +199,24 @@ export const PlayIcon = () => (
   </Icon>
 );
 
+// Pause (what runs, to go on later): two bars
+export const PauseIcon = () => (
+  <Icon>
+    <path d="M9 6v12M15 6v12" />
+  </Icon>
+);
+
 // Stop (what runs): a square
 export const StopIcon = () => (
   <Icon>
     <path d="M7 7h10v10H7z" />
+  </Icon>
+);
+
+// Edited (e.g. a fit, after its last run): a pen
+export const PenIcon = () => (
+  <Icon>
+    <path d="M5 19l1-4L16 5l3 3L9 18z" />
   </Icon>
 );
 

@@ -1321,12 +1321,21 @@ async def job(server: ServerDep, id_: str) -> JobInfo:
 
 
 @router.post('/jobs/{id_}/stop')
-async def stop_job(server: ServerDep, id_: str) -> JobInfo:
+async def stop_job(
+        server: ServerDep, id_: str, pause: bool = False) -> JobInfo:
     """
     Stop a job: cancel it if queued, or interrupt it if running, as
-    Ctrl-C does (e.g. a fit ends with its best so far).
+    Ctrl-C does (e.g. a fit ends with its best so far). With pause, the
+    run of one that runs is then paused (see RunInfo), until it is
+    resumed or its pause ends (DELETE /pauses/{run}).
     """
-    return JobInfo.model_validate(server.jobs.stop(id_).info())
+    return JobInfo.model_validate(server.jobs.stop(id_, pause).info())
+
+
+@router.delete('/pauses/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
+async def end_pause(server: ServerDep, path: str) -> None:
+    """End the pause of a run: it is then stopped."""
+    server.jobs.end_pause(path)
 
 
 @router.post('/jobs/{id_}/keep')

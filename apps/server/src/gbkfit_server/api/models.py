@@ -1256,7 +1256,9 @@ class RunInfo(BaseModel):
     """
     A run: its manifest (see gbkfit.outputs), and if it is a run of a
     setup of a project, the dataset of each observation it fitted, by
-    name (None: an observation without data, or with data in place).
+    name (None: an observation without data, or with data in place). The
+    status of an interrupted run that was paused, which is to go on, is
+    'paused'.
     """
     path: str
     task: str

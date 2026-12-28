@@ -74,7 +74,7 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
   const version = manifest?.updated ?? '';
   const state = entry && runState(entry, manifest?.status, glance);
   const isRunning = state?.state === 'running' || state?.state === 'queued';
-  const isStopped = state?.state === 'stopped' || state?.state === 'interrupted';
+  const isStopped = state !== null && ['stopped', 'interrupted', 'paused'].includes(state.state);
   const text = useFileText(isRunning ? null : pathOf('fit_result'), false, version);
   const result = useMemo(() => (text.data ? (JSON.parse(text.data) as FitResult) : null), [text.data]);
   const fitted = fittedConfig(products);

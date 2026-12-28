@@ -1,7 +1,7 @@
 """
 The folders of the runs of the setups of a project (runs/<setup>/<n>;
-see gbkfit.project.Project.runs): deleted, or moved as their setup is
-renamed.
+see gbkfit.project.Project.runs): deleted, moved as their setup is
+renamed, or marked as paused.
 """
 
 import contextlib
@@ -20,7 +20,9 @@ from .errors import Invalid
 __all__ = [
     'check_ended',
     'delete_runs',
-    'move_runs'
+    'move_runs',
+    'run_status',
+    'set_paused'
 ]
 
 
@@ -28,6 +30,10 @@ __all__ = [
 # own: the root of a configuration (YAML), and the project of the
 # sources of its setup (JSON)
 _ROOT = re.compile(r'^(root: |  "project": ")([^"\n]+)', re.MULTILINE)
+
+# The empty file that marks a run as paused, in its folder: it outlasts
+# the server, and goes with the run
+_PAUSED = 'paused'
 
 
 def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
@@ -97,6 +103,26 @@ def move_runs(
         _prune(run)
         moved.append(run._replace(setup=setup, path=target))
     return moved
+
+
+def set_paused(path: str, paused: bool) -> None:
+    """
+    Mark the run in a folder as paused, or no longer (see run_status).
+    """
+    mark = Path(path, _PAUSED)
+    if paused:
+        mark.touch()
+    else:
+        mark.unlink(missing_ok=True)
+
+
+def run_status(run: gbkfit.outputs.Run) -> str:
+    """
+    Return the state of a run (see Run.state), or 'paused' for an
+    interrupted one that is marked so (see set_paused): it is to go on.
+    """
+    paused = run.state == 'interrupted' and Path(run.path, _PAUSED).exists()
+    return 'paused' if paused else run.state
 
 
 def _lead_back(old: str, new: str) -> None:

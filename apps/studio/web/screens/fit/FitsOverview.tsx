@@ -2,14 +2,14 @@
 // tab of each, which the page remembers, each with how many there are. A
 // fit (a setup): what it fits (its galaxies and the data of its
 // observations) and with what (its fitter, a link to it if it is shared),
-// how many runs it has, its latest run (its sign, when it started, and
-// what is wrong with it, if something is; its state, how long it took and
-// all that is wrong on hover; while it runs, how far it is: a bar filled to
-// its fraction, of a fitter of a fixed length, else a moving one; whether
-// its recipe changed since, how on hover), the χ² reduced and the BIC of
-// its latest result (while a run runs, of the one before, marked as its),
-// with those of its best run, if it is another; what runs one, or stops the
-// run of one that runs. A fitter: its type and what kind of fitter that is,
+// how many runs it has, its latest run (when it started, then its state as
+// a sign, in words on hover, with how long it took; while it runs, how far
+// it is: a bar filled to its fraction, of a fitter of a fixed length, else
+// a moving one; and a pen if its recipe changed since, how on hover), the
+// χ² reduced and the BIC of its latest result (while a run runs, of the one
+// before, marked as its), with those of its best run, if it is another;
+// what runs one, and while it runs pauses it (if it can go on) or stops it.
+// A fitter: its type and what kind of fitter that is,
 // the options it gives, how many fits use it and when its file last
 // changed. A sign after a name says the worst of its problems, as the
 // library finds them, all of them on hover; a click on the head of a column
@@ -17,9 +17,9 @@
 // the page remembers. Each opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useBlockPath, useDevices, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
+import { useBlockPath, useDevices, useFitterKinds, useFitterProblems, useJobProgress, useEndPause, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
-import { PlayIcon, StopIcon } from '../../components/icons';
+import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '../../components/icons';
 import { hasError, type Problem } from '../../components/Problems';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { Cut } from '../../components/ui/cut';
@@ -30,7 +30,7 @@ import { useStudio } from '../../studio';
 import { deviceRefusal } from './DeviceMenu';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';
-import { RunSign, runState, useChangeTexts, useFitRuns, useResultGlances, useSharedChanges, type FitResultGlance, type RunEntry } from './Runs';
+import { RunSign, runState, useCanGoOn, useChangeTexts, useFitRuns, useResultGlances, useResume, useSharedChanges, type FitResultGlance, type RunEntry } from './Runs';
 
 // The folders of the section, a tab each
 type Folder = 'setups' | 'fitters';
@@ -118,6 +118,12 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const shared = useSharedChanges(project, path, entries);
   const submit = useSubmitJob();
   const stop = useStopJob();
+  const endPause = useEndPause();
+  // (a run that runs, if it can go on once it is paused, and one paused)
+  const products = manifest?.products ?? [];
+  const canPause = useCanGoOn(running ? (latest?.run ?? null) : null, products);
+  const paused = state?.state === 'paused' ? (latest?.run ?? null) : null;
+  const resume = useResume(paused, 'paused', products);
   const devices = useDevices().data;
 
   const options = setup ?? {};
@@ -140,7 +146,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const errors = hasError(problems);
   // (why it cannot run, e.g. no data; null if it can)
   const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
-  const failed = (submit.error ?? stop.error)?.message;
+  const failed = (submit.error ?? stop.error ?? resume?.error ?? endPause.error)?.message;
   // (the numbers of the run before, while one runs: marked as its)
   const of = running && resultEntry ? <span className="fits-of" title={`Of ${runName(resultEntry)}, the last that ended`}>{runName(resultEntry)}</span> : null;
   const number = (merit: 'chi2' | 'bic', text: (v: number) => string) => {
@@ -168,9 +174,25 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
       problems={problems}
       actions={
         running && latest?.job ? (
-          <ToolButton label={`Stop ${runName(latest)}`} onClick={() => stop.mutate(latest.job!.id)}>
-            <StopIcon />
-          </ToolButton>
+          <>
+            {canPause && latest.job.state === 'running' && (
+              <ToolButton label={`Pause ${runName(latest)}`} title={failed} disabled={stop.isPending || stop.variables?.id === latest.job.id} onClick={() => stop.mutate({ id: latest.job!.id, pause: true })}>
+                <PauseIcon />
+              </ToolButton>
+            )}
+            <ToolButton label={`Stop ${runName(latest)}`} title={failed} onClick={() => stop.mutate({ id: latest.job!.id })}>
+              <StopIcon />
+            </ToolButton>
+          </>
+        ) : latest && paused !== null && resume ? (
+          <>
+            <ToolButton label={`Resume ${runName(latest)}`} title={failed} disabled={resume.isPending} onClick={resume.onResume}>
+              <PlayIcon />
+            </ToolButton>
+            <ToolButton label={`Stop ${runName(latest)}`} title={failed} disabled={endPause.isPending} onClick={() => endPause.mutate(paused)}>
+              <StopIcon />
+            </ToolButton>
+          </>
         ) : (
           <ToolButton
             label={`Run ${name}`}
@@ -191,17 +213,11 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
       <td>
         {latest && state && isRead ? (
           <span className="run-state">
-            <RunSign {...state} />
-            {state.state === 'running' ? (
-              <Progress report={progress ?? null} />
-            ) : (
-              <span title={manifest ? `${state.word}, ${duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)}` : undefined}>
-                {[state.state !== 'complete' && state.word, created && when(created)].filter(Boolean).join(', ')}
-              </span>
-            )}
+            <span className="fits-when">{created && when(created)}</span>
+            {state.state === 'running' ? <Progress report={progress ?? null} /> : <RunSign {...state} note={manifest && duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)} />}
             {changes !== null && changes.all.length > 0 && (
-              <span className="fits-changed" title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}>
-                changed since
+              <span className="fits-changed" role="img" aria-label="Changed since" title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}>
+                <PenIcon />
               </span>
             )}
           </span>
@@ -233,32 +249,25 @@ function betterThan(results: (FitResultGlance | null | undefined)[], shown: FitR
 }
 
 // How far a running fit is: a bar filled to its fraction, of a fitter of a
-// fixed length (e.g. 31% · 6 240 of 20 000 steps), else a moving bar (of a
-// fitter that stops at a tolerance, and of the uncertainty after it); its
-// evaluations and its time so far
+// fixed length, else a moving bar (of a fitter that stops at a tolerance,
+// and of the uncertainty after it); in numbers on hover, with its time so
+// far
 function Progress({ report }: { report: FitReport | null }) {
-  if (report === null) return <span className="ov-faint">starting</span>;
-  const count = (n: number) => n.toLocaleString('en-GB').replace(/,/g, ' ');
-  const fixed = report.total !== null && report.done !== null && report.total > 0;
+  const fixed = report !== null && report.total !== null && report.done !== null && report.total > 0;
   const percent = fixed ? Math.floor((100 * report.done!) / report.total!) : 0;
+  const done = report === null ? 'Starting' : fixed ? `${percent}%, ${grouped(report.done!)} of ${grouped(report.total!)} ${report.unit}` : `${report.stage === 'uncertainty' ? 'Uncertainty, ' : ''}${grouped(report.nevals)} evaluations`;
   return (
-    <span className="fits-progress" title={`Stage: ${report.stage}`}>
-      <span className="fits-meter" data-moving={!fixed || undefined} role="progressbar" aria-valuenow={fixed ? percent : undefined} aria-valuemin={0} aria-valuemax={100} aria-label="How far the fit is">
-        <i style={fixed ? { width: `${percent}%` } : undefined} />
-      </span>
-      {fixed ? (
-        <>
-          <span>{percent}%</span>
-          <span className="ov-faint">
-            {count(report.done!)} of {count(report.total!)} {report.unit}, {duration(report.elapsed)}
-          </span>
-        </>
-      ) : (
-        <span className="ov-faint">
-          {report.stage === 'uncertainty' ? 'uncertainty, ' : ''}
-          {count(report.nevals)} evaluations, {duration(report.elapsed)}
-        </span>
-      )}
+    <span
+      className="fits-meter"
+      title={report === null ? done : `${done}, ${duration(report.elapsed)}`}
+      data-moving={!fixed || undefined}
+      role="progressbar"
+      aria-valuenow={fixed ? percent : undefined}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label="How far the fit is"
+    >
+      <i style={fixed ? { width: `${percent}%` } : undefined} />
     </span>
   );
 }

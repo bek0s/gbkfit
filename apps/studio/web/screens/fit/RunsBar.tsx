@@ -19,9 +19,6 @@ function roomOf(width: number): number {
   return width >= 1500 ? 5 : width >= 1180 ? 4 : width >= 1000 ? 3 : 2;
 }
 
-// What marks a run that is not done, or that has something wrong
-const SIGNS: Record<string, string> = { queued: '◌', running: '●', stopped: '■', interrupted: '■', failed: '✕', cancelled: '✕', warned: '!' };
-
 export function RunsBar({ project, entries, current, onShow }: { project: string; entries: RunEntry[]; current: RunEntry | null; onShow: (entry: RunEntry | null) => void }) {
   const { width } = useViewportSize();
   const folders = entries.map((entry) => entry.run ?? '');
@@ -64,9 +61,10 @@ export function RunsBar({ project, entries, current, onShow }: { project: string
       {runs.length === 0 && <span className="fit-none">No runs yet</span>}
       {shown.map(ofKey).map((run) => (
         <button key={run.key} type="button" className="fit-run" aria-pressed={run.key === current?.key} title={[run.state.word, run.created && when(run.created)].filter(Boolean).join(', ')} onClick={() => onShow(run.entry)}>
-          {SIGNS[run.state.state] && (
+          {/* (its sign, unless it is done with nothing wrong, or not read) */}
+          {!['complete', 'unknown'].includes(run.state.state) && (
             <i data-state={run.state.state} aria-hidden="true">
-              {SIGNS[run.state.state]}
+              {run.state.sign}
             </i>
           )}
           <b>{nameOf(run.entry)}</b>

@@ -3822,7 +3822,7 @@
     "/api/v1/jobs/{id_}/stop": {
       "post": {
         "summary": "Stop Job",
-        "description": "Stop a job: cancel it if queued, or interrupt it if running, as\nCtrl-C does (e.g. a fit ends with its best so far).",
+        "description": "Stop a job: cancel it if queued, or interrupt it if running, as\nCtrl-C does (e.g. a fit ends with its best so far). With pause, the\nrun of one that runs is then paused (see RunInfo), until it is\nresumed or its pause ends (DELETE /pauses/{run}).",
         "operationId": "stop_job_api_v1_jobs__id___stop_post",
         "parameters": [
           {
@@ -3832,6 +3832,16 @@
             "schema": {
               "type": "string",
               "title": "Id "
+            }
+          },
+          {
+            "name": "pause",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Pause"
             }
           }
         ],
@@ -3845,6 +3855,39 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pauses/{path}": {
+      "delete": {
+        "summary": "End Pause",
+        "description": "End the pause of a run: it is then stopped.",
+        "operationId": "end_pause_api_v1_pauses__path__delete",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -8252,7 +8295,7 @@
           "products"
         ],
         "title": "RunInfo",
-        "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place)."
+        "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place). The\nstatus of an interrupted run that was paused, which is to go on, is\n'paused'."
       },
       "SamplingInfo": {
         "properties": {

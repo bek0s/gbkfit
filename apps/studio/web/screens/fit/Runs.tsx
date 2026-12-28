@@ -150,6 +150,7 @@ export function runState(entry: RunEntry, status: string | undefined, result: Fi
     queued: ['Waiting', '◌'],
     running: ['Running', '●'],
     complete: ['Done', '✓'],
+    paused: ['Paused', '❚❚'],
     stopped: ['Stopped', '■'],
     interrupted: ['Stopped', '■'],
     failed: ['Failed', '✕'],
@@ -161,34 +162,44 @@ export function runState(entry: RunEntry, status: string | undefined, result: Fi
   return warned === null ? { word, sign, state, warning: null } : { word: upperFirst(warned), sign: '!', state: 'warned', warning: warnings.map(({ message }) => message).join('\n') };
 }
 
-// The sign of the state of a run, in its colour, with what it says on hover
-export function RunSign({ word, sign, state, warning }: ReturnType<typeof runState>) {
+// The sign of the state of a run, in its colour, with what it says on
+// hover: its word (or what is wrong with it) and what is said of it
+export function RunSign({ word, sign, state, warning, note }: ReturnType<typeof runState> & { note?: string | null }) {
   return (
-    <span className="run-state-sign" data-state={state} title={warning ?? word}>
+    <span className="run-state-sign" role="img" data-state={state} aria-label={word} title={[warning ?? word, note].filter(Boolean).join('\n')}>
       {sign}
     </span>
   );
 }
 
-// What resumes a run that stopped before its end, or failed (null: it
-// cannot, or is not one): it goes on from the log of its evaluations. That
-// of a least-squares fit cannot take the place of its evaluations, so it
-// resumes only its bootstrap.
-export function useResume(run: string | null, state: string, products: { kind?: unknown; path?: unknown }[]): { onResume: () => void; error: Error | null } | null {
-  const submit = useSubmitJob();
+type Products = { kind?: unknown; path?: unknown }[];
+
+// Whether a run (null: none) that ends before it is done can go on from
+// there, by the log of its evaluations. That of a least-squares fit cannot
+// take the place of its evaluations: only its bootstrap goes on.
+export function useCanGoOn(run: string | null, products: Products): boolean {
   const older = useOlder();
   const of = (kind: string) => products.find((p) => p.kind === kind);
-  const stopped = run !== null && !older && ['stopped', 'interrupted', 'failed'].includes(state) && of('evaluations') !== undefined;
+  const logged = run !== null && !older && of('evaluations') !== undefined;
   const config = of('config');
-  const recipe = usePiece(stopped && config ? `${run}/${String(config.path)}` : null).data;
+  const recipe = usePiece(logged && config ? `${run}/${String(config.path)}` : null).data;
   const kinds = useFitterKinds().data;
-  if (!stopped || kinds === undefined || !isObject(recipe) || !isObject(recipe.fitter)) return null;
+  if (!logged || kinds === undefined || !isObject(recipe) || !isObject(recipe.fitter)) return false;
   const { fitter } = recipe;
   // (of a fitter that runs another, that of the other)
   const types = [fitter.type, isObject(fitter.local) ? fitter.local.type : undefined];
   const residuals = kinds.some((kind) => types.includes(kind.type) && kind.needs.includes('residuals'));
-  if (residuals && of('bootstrap_log') === undefined) return null;
-  return { onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false }), error: submit.error };
+  return !residuals || of('bootstrap_log') !== undefined;
+}
+
+// What resumes a run that was paused, stopped before its end or failed
+// (null: it cannot, or is not one)
+export function useResume(run: string | null, state: string, products: Products): { onResume: () => void; isPending: boolean; error: Error | null } | null {
+  const submit = useSubmitJob();
+  const ended = ['paused', 'stopped', 'interrupted', 'failed'].includes(state);
+  const canGoOn = useCanGoOn(ended ? run : null, products);
+  if (!canGoOn || run === null) return null;
+  return { onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false }), isPending: submit.isPending, error: submit.error };
 }
 
 // What deletes a run, once it is confirmed: the comparisons that compare it

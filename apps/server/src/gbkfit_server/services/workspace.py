@@ -41,7 +41,7 @@ from gbkfit.tasks.prep import (
 import gbkfit.units
 
 from .errors import Invalid, NotFound
-from .runs import check_ended, delete_runs, move_runs
+from .runs import check_ended, delete_runs, move_runs, run_status
 
 
 __all__ = [
@@ -1107,7 +1107,7 @@ class Workspace:
             project = None
         return dict(
             path=self.relative(run.path), task=run.task, options=run.options,
-            status=run.state, gbkfit_version=run.gbkfit_version,
+            status=run_status(run), gbkfit_version=run.gbkfit_version,
             created=run.created, updated=run.updated,
             products=[p.dump() for p in run.products()],
             datasets=[] if project is None or sources is None

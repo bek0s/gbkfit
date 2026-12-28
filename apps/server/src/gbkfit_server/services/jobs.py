@@ -30,6 +30,7 @@ from gbkfit.tasks.prep import PreparedFiles
 from .errors import Invalid, NotFound
 from .events import Events
 from .executors import Executor, Process
+from .runs import set_paused
 from .workspace import Workspace
 
 
@@ -210,10 +211,13 @@ class Jobs:
             if job.state in ('queued', 'running')
             and any(inside(value) for value in paths([job.options, job.run]))]
 
-    def stop(self, id_: str) -> Job:
+    def stop(self, id_: str, pause: bool = False) -> Job:
         """
         Stop a job: cancel it if queued, or interrupt its process if
         running, as Ctrl-C does (e.g. a fit ends with its best so far).
+        With pause, the run of one that runs is then paused: it waits
+        for a job that resumes it, or for the end of its pause
+        (see end_pause).
 
         Raises
         ------
@@ -227,8 +231,27 @@ class Jobs:
             self._publish(job)
         elif job.id in self._processes:
             self._stopping.add(job.id)
+            if job.run is not None:
+                set_paused(self._workspace.path(job.run), pause)
             self._processes[job.id].interrupt()
         return job
+
+    def end_pause(self, run: str) -> None:
+        """
+        End the pause of a run (its folder, relative to the workspace),
+        which is then stopped.
+
+        Raises
+        ------
+        NotFound
+            If the folder is not a run.
+        """
+        run = self._workspace.run(run)['path']
+        set_paused(self._workspace.path(run), False)
+        info = self._workspace.run(run)
+        self._events.publish('run', dict(
+            job=None, run=run, status=info['status'],
+            updated=info['updated']))
 
     def keep(self, id_: str) -> Job:
         """
@@ -364,6 +387,7 @@ class Jobs:
         if job.task in _CONTINUE_RUN:
             options['output_dir'] = self._workspace.path(options['output_dir'])
             job.run = self._workspace.relative(options['output_dir'])
+            set_paused(options['output_dir'], False)
             return options
         config = self._workspace.path(options['config'])
         folder = options.get('output_dir')
@@ -491,7 +515,7 @@ class Jobs:
         manifest, and the new reports of its progress.
         """
         path = self._workspace.path(job.run)
-        updated, offset = None, 0
+        updated, offset = None, _progress_size(path)
         while True:
             await asyncio.sleep(_POLL)
             try:
@@ -510,8 +534,12 @@ class Jobs:
     def _publish_progress(self, job: Job, filename: str, offset: int) -> int:
         """
         Publish the reports of progress of a file (JSON lines) after an
-        offset; return the offset after the last whole line.
+        offset; return the offset after the last whole line. A run that
+        goes on writes its file anew: a shorter one is read from its
+        start.
         """
+        if os.path.getsize(filename) < offset:
+            offset = 0
         with open(filename, 'rb') as f:
             f.seek(offset)
             text = f.read()
@@ -524,6 +552,20 @@ class Jobs:
     def _publish(self, job: Job) -> None:
         """Publish the state of a job."""
         self._events.publish('job', job.info())
+
+
+def _progress_size(path: str) -> int:
+    """
+    Return the size of the reports of progress that the run in a folder
+    has (bytes): those of before, of a run that goes on; 0 of a new one.
+    """
+    try:
+        run = gbkfit.outputs.open(path)
+    except ValueError:
+        return 0
+    return max((
+        os.path.getsize(run.filename(product))
+        for product in run.products('progress')), default=0)
 
 
 def _setup_runs(config: str) -> str:

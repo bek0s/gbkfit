@@ -222,6 +222,64 @@ def test_data_are_prepared_beside_a_running_fit(root, setup):
     assert after == ['running', 'queued', 'stopped', 'running']
 
 
+def test_a_paused_run_goes_on_or_is_stopped(root, setup):
+    async def run():
+        server = Server(root, HeldExecutor())
+
+        async def interrupt(job, pause):
+            """Return the status of the run of a job once interrupted."""
+            await asyncio.sleep(0.05)
+            path = str(pathlib.Path(root, job.run))
+            # (the manifest that its task would write)
+            gbkfit.outputs.create(path, 'fit', if_exists='overwrite') \
+                .close('interrupted')
+            server.jobs.stop(job.id, pause)
+            await ended(job)
+            return server.workspace.run(job.run)['status']
+
+        fit = server.jobs.submit('fit', dict(config=setup))
+        statuses = [await interrupt(fit, pause=True)]
+        resume = 'resume', dict(output_dir=fit.run)
+        for pause in (False, True):
+            statuses.append(
+                await interrupt(server.jobs.submit(*resume), pause))
+        server.jobs.end_pause(fit.run)
+        statuses.append(server.workspace.run(fit.run)['status'])
+        await server.close()
+        return statuses
+
+    assert asyncio.run(run()) == [
+        'paused', 'interrupted', 'paused', 'interrupted']
+
+
+def test_a_run_that_goes_on_reports_its_new_progress_only(root, setup):
+    async def run():
+        server = Server(root, HeldExecutor())
+        reports = []
+
+        async def follow():
+            async for event in server.events.subscribe():
+                if event.kind == 'progress':
+                    reports.append(event.data['report'])
+        following = asyncio.create_task(follow())
+        path = pathlib.Path(root, 'study/runs/disk/1')
+        with gbkfit.outputs.create(str(path), 'fit') as writer:
+            writer.record('progress.jsonl', 'progress', 'jsonl')
+            progress = path / 'progress.jsonl'
+            progress.write_text('1\n2\n3\n')
+        server.jobs.submit('resume', dict(output_dir='study/runs/disk/1'))
+        await asyncio.sleep(0.7)
+        before = list(reports)
+        # Its file is written anew
+        progress.write_text('4\n')
+        await asyncio.sleep(0.7)
+        following.cancel()
+        await server.close()
+        return before, reports
+
+    assert asyncio.run(run()) == ([], [4])
+
+
 def test_a_job_that_waits_runs_what_it_was_submitted_with(root, setup):
     # Its setup and a piece of it are changed while another runs: its run
     # is of them as they were, and the next one as they are

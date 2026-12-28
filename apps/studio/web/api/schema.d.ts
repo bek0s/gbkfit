@@ -1545,10 +1545,32 @@ export interface paths {
         /**
          * Stop Job
          * @description Stop a job: cancel it if queued, or interrupt it if running, as
-         *     Ctrl-C does (e.g. a fit ends with its best so far).
+         *     Ctrl-C does (e.g. a fit ends with its best so far). With pause, the
+         *     run of one that runs is then paused (see RunInfo), until it is
+         *     resumed or its pause ends (DELETE /pauses/{run}).
          */
         post: operations["stop_job_api_v1_jobs__id___stop_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pauses/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Pause
+         * @description End the pause of a run: it is then stopped.
+         */
+        delete: operations["end_pause_api_v1_pauses__path__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3535,7 +3557,9 @@ export interface components {
          * RunInfo
          * @description A run: its manifest (see gbkfit.outputs), and if it is a run of a
          *     setup of a project, the dataset of each observation it fitted, by
-         *     name (None: an observation without data, or with data in place).
+         *     name (None: an observation without data, or with data in place). The
+         *     status of an interrupted run that was paused, which is to go on, is
+         *     'paused'.
          */
         RunInfo: {
             /** Path */
@@ -6222,7 +6246,9 @@ export interface operations {
     };
     stop_job_api_v1_jobs__id___stop_post: {
         parameters: {
-            query?: never;
+            query?: {
+                pause?: boolean;
+            };
             header?: never;
             path: {
                 id_: string;
@@ -6239,6 +6265,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobInfo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_pause_api_v1_pauses__path__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

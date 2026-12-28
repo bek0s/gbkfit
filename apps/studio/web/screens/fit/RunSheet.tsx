@@ -124,7 +124,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
       </div>
       <span className="fit-foot-end">
         {run.isRunning && entry.job && (
-          <Button disabled={stop.isPending} title="A fit keeps its best values so far" onClick={() => stop.mutate(entry.job!.id)}>
+          <Button disabled={stop.isPending} title="A fit keeps its best values so far" onClick={() => stop.mutate({ id: entry.job!.id })}>
             Stop
           </Button>
         )}

@@ -70,10 +70,10 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                   <ActivityLine key={render.id} name={`Render of ${render.what}`} when={`${render.stage}, ${duration(render.elapsed)}`} act="Cancel" onAct={() => cancel.mutate(render.id)} />
                 ))}
                 {running.map((job) => (
-                  <ActivityLine key={job.id} name={nameOf(job)} when={`since ${when(job.started!)}`} onOpen={open(job)} act="Stop" onAct={() => stop.mutate(job.id)} />
+                  <ActivityLine key={job.id} name={nameOf(job)} when={`since ${when(job.started!)}`} onOpen={open(job)} act="Stop" onAct={() => stop.mutate({ id: job.id })} />
                 ))}
                 {waiting.map((job) => (
-                  <ActivityLine key={job.id} name={nameOf(job)} when="waiting" onOpen={open(job)} act="Remove" onAct={() => stop.mutate(job.id)} />
+                  <ActivityLine key={job.id} name={nameOf(job)} when="waiting" onOpen={open(job)} act="Remove" onAct={() => stop.mutate({ id: job.id })} />
                 ))}
               </ActivityList>
               {ended.length > 0 && (
