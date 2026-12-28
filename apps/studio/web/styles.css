@@ -446,7 +446,7 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .fit-prior[data-bad] { stroke: var(--err); }
 /* (opened: what else is set of a parameter, a line each, in the columns of
    its value and its limits) */
-.fit-param > .fit-param-more { grid-row: 2; }
+.fit-param > .fit-param-more { grid-area: 2 / 1 / auto / -1; }
 .fit-param-more { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: 5px; cursor: default; }
 .fit-param > .fit-param-more { padding: 4px 0 16px; }
 .fit-param-more[data-off] { opacity: .4; }
