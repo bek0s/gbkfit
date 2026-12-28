@@ -28,9 +28,12 @@ export function ViewBar({ children }: { children: ReactNode }) {
   );
 }
 
-export function ToolBar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
+// (alone: the picture has one view, and no tabs over its tools; it then has
+// the button that folds the sheet)
+export function ToolBar({ alone, children, end }: { alone?: boolean; children?: ReactNode; end?: ReactNode }) {
   return (
     <div className="tool-bar">
+      {alone && <SheetFold />}
       {children}
       {end && <span className="tool-end">{end}</span>}
     </div>
@@ -261,5 +264,19 @@ export function FieldTool({ text, whole = 'Show all of the field', onWider, onNa
         <ZoomWholeIcon />
       </ToolButton>
     </span>
+  );
+}
+
+// What the lines of a plot are, under it, each of a colour (a CSS colour)
+export function PlotKey({ items }: { items: { label: string; colour: string }[] }) {
+  return (
+    <ul className="plot-key">
+      {items.map(({ label, colour }) => (
+        <li key={label}>
+          <i style={{ background: colour }} />
+          {label}
+        </li>
+      ))}
+    </ul>
   );
 }

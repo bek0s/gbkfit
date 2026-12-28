@@ -91,15 +91,6 @@ export function inSentence(name: string): string {
   return /^[A-Z]{2}/.test(name) || PEOPLE.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-// A name within a sentence after its article, as it is said: 'an' before
-// a vowel, or an acronym of a letter said with one (e.g. 'an LSF', 'a
-// PSF', 'an observation')
-export function withArticle(name: string): string {
-  const said = inSentence(name);
-  const vowel = /^[A-Z]{2}/.test(said) ? 'AEFHILMNORSX'.includes(said[0]) : 'aeiou'.includes(said[0]);
-  return `${vowel ? 'an' : 'a'} ${said}`;
-}
-
 // Round ticks from 0 (or a low below it) to a high: about count of them
 export function ticks(low: number, high: number, count: number): number[] {
   const span = high - low || 1;

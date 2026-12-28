@@ -3,10 +3,10 @@
 // project gives its own (in what its observation traces); a component
 // that emits in some bands only names them, from those of the images.
 import { blockPath, usePieces, useProject } from '../api/queries';
-import { OptionRow, TextBox, type RowsContext } from './OptionRows';
+import { OptionRow, type RowsContext } from './OptionRows';
 import { ProblemField } from './Problems';
 import { isObject, propertiesOf, resolve, type Schema } from './schema';
-import { Row } from './ui/rows';
+import { Row, TextBox } from './ui/rows';
 
 export interface Band {
   name: string;

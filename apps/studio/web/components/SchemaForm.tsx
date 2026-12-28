@@ -1,28 +1,30 @@
 // A form of options made from the JSON Schema of the configurations of
 // GBKFIT (see the server's /schema, written from the signatures of the
-// library): a field for each option, of its type, range, unit, default
-// and description. A family (e.g. a PSF: one of its members, chosen by
-// its option type) is a choice of the member and the fields of its
-// options; a list of a family (e.g. the PSFs of a sum) is a list of such
-// forms. A file is one of the project (imported or uploaded), and its
+// library), in the rows of the sheets (see ui/rows): a row for each
+// option, of its title, unit, type, range and default, its description in
+// its tooltip. A family (e.g. a PSF: one of its members, chosen by its
+// option type) is a choice of the member and the rows of its options; a
+// list of a family (e.g. the PSFs of a sum), a group of such rows for
+// each. A file is one of the project (imported or uploaded), and its
 // array, if it has several. What the form cannot edit (e.g. a table along
 // the spectral axis) is shown as it is, and kept.
-import { Slider } from '@mantine/core';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useDescription, usePieceFolders } from '../api/queries';
 import { arrayRef } from './arrays';
-import { niceBelow, significant, withArticle } from './format';
+import { niceBelow } from './format';
 import { ArrayButton, FileLine, SourceButton, sourceEntries } from './FileEditor';
 import { useFileSource } from './FileSources';
-import { Button, Close, TextField } from './ui/basics';
 import { joinPath } from './FilePicker';
-import { Choice, QuantityInput } from './ui/inputs';
-import { NumberInput } from './ui/rows';
-import { choicesOf, formLabel, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, withinBounds, type Defs, type Options, type Schema } from './schema';
+import { ProblemField } from './Problems';
+import { UnitMenu, useQuantity } from './Quantity';
+import { choicesOf, formLabel, isObject, memberOf, membersOf, optionAbout, optionTitle, propertiesOf, requiredOf, resolve, retypedAs, startOfMember, typeOf, withinBounds, withKey, type Defs, type Options, type Path, type Schema } from './schema';
+import { Button, Close } from './ui/basics';
+import type { MenuEntry } from './ui/overlays';
+import { ChoiceBox, ListInput, NumberInput, Row, TextBox, Track } from './ui/rows';
 import { unitText } from './units';
 import { rangeText } from './values';
 
-// What the fields share: the definitions of the schema, the project (the
+// What the rows share: the definitions of the schema, the project (the
 // files are its own, relative to it), and the type a new member of a
 // family starts as, by family (e.g. a Gaussian PSF added to a sum; its
 // options are the library's start of it, see newMember)
@@ -39,13 +41,15 @@ interface FormContext {
   openBlock?: (folder: string, name: string) => void;
   // Whether numbers have sliders too (see sliderOf)
   sliders: boolean;
+  // The title of the choice of a type (e.g. 'Shape', of a PSF)
+  typeTitle: string;
 }
 
 const Context = createContext<FormContext | null>(null);
 
 function useForm(): FormContext {
   const form = useContext(Context);
-  if (form === null) throw new Error('a field of a schema is used out of a SchemaForm');
+  if (form === null) throw new Error('a row of a schema is used out of a form');
   return form;
 }
 
@@ -55,40 +59,53 @@ function useBlockFolders(): Record<string, string> {
   return Object.fromEntries(folders.flatMap((folder) => (folder.family ? [[folder.family, folder.name]] : [])));
 }
 
-// The form of a definition of the schema (e.g. 'psf'), or of a node of it
-// (e.g. the density of a disk), of its options
-export function SchemaForm({
-  defs,
-  def,
-  node: given,
-  project,
-  value,
-  onChange,
-  firstTypes = {},
-  blocks = {},
-  openBlock,
-  sliders = false,
-}: {
-  defs: Defs;
-  def?: string;
-  node?: Schema;
-  project: string;
-  value: Options;
-  onChange: (value: Options) => void;
-  firstTypes?: Record<string, string>;
-  blocks?: Record<string, string[]>;
-  openBlock?: (folder: string, name: string) => void;
-  sliders?: boolean;
-}) {
+type FormProps = { defs: Defs; project: string } & Partial<Omit<FormContext, 'defs' | 'project' | 'blockFolders'>>;
+
+function FormProvider({ defs, project, firstTypes = {}, blocks = {}, openBlock, sliders = false, typeTitle = 'Type', children }: FormProps & { children: ReactNode }) {
   const blockFolders = useBlockFolders();
-  const node = given ?? (def === undefined ? undefined : defs[def]);
+  return <Context.Provider value={{ defs, project, firstTypes, blocks, blockFolders, openBlock, sliders, typeTitle }}>{children}</Context.Provider>;
+}
+
+// The rows of a definition of the schema (e.g. 'psf'), or of a node of it
+// (e.g. the density of a disk), of its options; each the home of the
+// problems of its path, if that of the options is given (see Problems)
+export function SchemaForm({ def, node: given, value, onChange, path, ...form }: FormProps & { def?: string; node?: Schema; value: Options; onChange: (value: Options) => void; path?: Path }) {
+  const node = given ?? (def === undefined ? undefined : form.defs[def]);
   if (node === undefined) return <p className="error">The schema has no {def}.</p>;
   return (
-    <Context.Provider value={{ defs, project, firstTypes, blocks, blockFolders, openBlock, sliders }}>
-      <div className="schema-form">
-        <Field node={node} family={def} value={value} onChange={(next) => onChange(next as Options)} />
+    <FormProvider {...form}>
+      <div className="sh-rows">
+        <FormRows node={node} family={def} value={value} path={path} onChange={onChange} />
       </div>
-    </Context.Provider>
+    </FormProvider>
+  );
+}
+
+function FormRows({ node, family, value, path, onChange }: { node: Schema; family?: string; value: Options; path?: Path; onChange: (value: Options) => void }) {
+  const form = useForm();
+  const reading = readingOf(node, value, form, family);
+  if (reading.kind === 'member') return <MemberRows reading={reading} title={form.typeTitle} value={value} path={path} onChange={(next) => onChange(next as Options)} />;
+  return <ObjectRows node={reading.node} value={value} path={path} onChange={onChange} />;
+}
+
+// One option of any form as a row of its title, and the rows it holds, if
+// it is one of options of its own
+export function SchemaOption({ name, node, title, sub, value, onChange, path, ...form }: FormProps & { name: string; node: Schema; title?: string; sub?: ReactNode; value: unknown; onChange: (value: unknown) => void; path?: Path }) {
+  return (
+    <FormProvider {...form}>
+      <OptionField name={name} node={node} title={title} sub={sub} value={value} path={path} onChange={onChange} />
+    </FormProvider>
+  );
+}
+
+// The home of the problems of a path, if it is known
+function Home({ path, label, children }: { path: Path | undefined; label: string; children: ReactNode }) {
+  return path === undefined ? (
+    children
+  ) : (
+    <ProblemField path={path} label={label}>
+      {children}
+    </ProblemField>
   );
 }
 
@@ -105,81 +122,228 @@ function definitionOf(node: Schema): string | undefined {
   return typeof ref === 'string' && ref.startsWith('#/$defs/') ? ref.slice(8) : undefined;
 }
 
-// The field of a node of the schema, of its value (undefined: none)
-function Field({
-  node,
-  value,
-  onChange,
-  family,
-  nullable = false,
-  slider,
-}: {
+// ---------------------------------------------------------------------
+// What a value of a node is
+
+type Kind = 'block' | 'member' | 'object' | 'list' | 'file' | 'quantity' | 'number' | 'numbers' | 'switch' | 'choice' | 'text' | 'kept';
+
+// How a value of a node of the schema is read: what it is, the node of it
+// (that of the alternative it is of), and of a member of a family, the
+// name of the family, and whether it can be none
+interface Reading {
+  kind: Kind;
   node: Schema;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  // The family it is (e.g. 'psf'), for the options its members start with
-  family?: string;
-  // Whether it can be none
-  nullable?: boolean;
-  // The slider of a number, if it has one
-  slider?: SliderSpec | null;
-}) {
-  const { defs, blockFolders } = useForm();
-  const resolved = resolve(node, defs);
-  const name = family ?? definitionOf(node);
-  if (typeof value === 'string' && name && blockFolders[name]) return <BlockField family={name} value={value} onChange={onChange} />;
-  if (membersOf(resolved, defs).length > 0 && resolved.oneOf) {
-    return <MemberField members={membersOf(resolved, defs)} family={name ?? ''} nullable={nullable} value={value} onChange={onChange} />;
-  }
-  const branches = resolved.anyOf as Schema[] | undefined;
-  if (branches) return <AnyField branches={branches} node={resolved} value={value} onChange={onChange} slider={slider} />;
-  return <PlainField node={resolved} value={value} onChange={onChange} slider={slider} />;
+  family: string;
+  nullable: boolean;
 }
 
-// A block of the project named in place of options (e.g. the PSF of an
-// instrument): its name, which can be another, or options in place
-// instead; it opens
-function BlockField({ family, value, onChange }: { family: string; value: string; onChange: (value: unknown) => void }) {
-  const { defs, blocks, blockFolders, firstTypes, openBlock } = useForm();
-  const folder = blockFolders[family];
-  const names = blocks[folder] ?? [];
+type Families = Pick<FormContext, 'defs' | 'blockFolders'>;
+
+// The value of a node (undefined: none), as it is read: of a choice of
+// schemas (anyOf), by the value: e.g. a number or a table along the
+// spectral axis; a filename or a filename and its HDU; a value or none
+// (null: its default)
+function readingOf(node: Schema, value: unknown, form: Families, family?: string, nullable = false): Reading {
+  const { defs, blockFolders } = form;
+  const resolved = resolve(node, defs);
+  const name = family ?? definitionOf(node) ?? '';
+  const as = (kind: Kind, of: Schema = resolved): Reading => ({ kind, node: of, family: name, nullable });
+  if (typeof value === 'string' && blockFolders[name]) return as('block');
+  if (resolved.oneOf && membersOf(resolved, defs).length > 0) return as('member');
+  const branches = resolved.anyOf as Schema[] | undefined;
+  if (!branches) return as(plainKindOf(resolved, value, defs));
+
+  const all = branches.map((branch) => ({ branch, node: resolve(branch, defs) }));
+  const some = all.filter((each) => each.node.type !== 'null');
+  const isNullable = some.length < all.length;
+  const find = (test: (node: Schema) => boolean) => some.find((each) => test(each.node));
+  const within = (each: { branch: Schema }) => readingOf(each.branch, value, form, undefined, isNullable);
+  const isNone = value === undefined || value === null;
+  if (all.some((each) => each.node.format === 'path')) return as('file');
+  const quantity = find((n) => n.format === 'quantity');
+  if (quantity && (value === undefined || typeof value === 'string')) return as('quantity', quantity.node);
+  if (typeof value === 'string') {
+    const block = some.map((each) => definitionOf(each.branch)).find((each) => each && blockFolders[each]);
+    if (block) return { ...as('block'), family: block };
+  }
+  // (the default of a choice of schemas is on the choice)
+  const own = (n: Schema) => ({ ...n, default: resolved.default });
+  if (typeof value === 'string' || value === undefined) {
+    const choice = find((n) => choicesOf(n) !== null && (value === undefined || choicesOf(n)!.some((c) => c.value === value)));
+    if (choice) return as('choice', own(choice.node));
+    const text = find((n) => n.type === 'string');
+    if (typeof value === 'string' && text) return as('text', text.node);
+  }
+  const number = find((n) => n.type === 'number' || n.type === 'integer');
+  if (number && (isNone || typeof value === 'number')) return as('number', own(number.node));
+  const flag = find((n) => n.type === 'boolean');
+  if (flag && (value === undefined || typeof value === 'boolean')) return as('switch', own(flag.node));
+  const numbers = find((n) => n.type === 'array' && resolve((n.items as Schema) ?? {}, defs).type === 'number');
+  if (numbers && (isNone || (Array.isArray(value) && value.every((v) => typeof v === 'number')))) return as('numbers', numbers.node);
+  const list = find((n) => n.type === 'array');
+  if (Array.isArray(value) && list) return within(list);
+  const options = find((n) => n.type !== 'array' && (n.oneOf !== undefined || n.type === 'object'));
+  if ((value === undefined || isObject(value)) && options) return within(options);
+  return some.length === 1 ? within(some[0]) : as('kept');
+}
+
+// What a value of a node of one type is
+function plainKindOf(node: Schema, value: unknown, defs: Defs): Kind {
+  if (node.type === 'number' || node.type === 'integer') return typeof value === 'number' || value === undefined ? 'number' : 'kept';
+  if (node.type === 'boolean') return 'switch';
+  if (choicesOf(node)) return 'choice';
+  if (node.type === 'string' && node.format === 'path') return 'file';
+  if (node.type === 'string' && node.format === 'quantity') return typeof value === 'string' || value === undefined ? 'quantity' : 'kept';
+  if (node.type === 'string') return 'text';
+  if (node.type === 'array') {
+    const items = resolve((node.items as Schema) ?? {}, defs);
+    if (items.type === 'number' || items.type === 'integer') return 'numbers';
+    if (membersOf(items, defs).length > 0) return 'list';
+  }
+  return node.type === 'object' && node.properties ? 'object' : 'kept';
+}
+
+// ---------------------------------------------------------------------
+// The rows
+
+// The rows of the options of an object (but its type)
+function ObjectRows({ node, value, path, onChange }: { node: Schema; value: Options; path?: Path; onChange: (value: Options) => void }) {
+  const properties = propertiesOf(node);
+  const required = requiredOf(node);
+  const set = (key: string, next: unknown) => onChange(withKey(value, key, next));
+  // (options it has that the schema has not: kept, and shown)
+  const unknown = Object.keys(value).filter((key) => key !== 'type' && !(key in properties));
   return (
-    <div className="schema-block">
-      <Choice
-        items={[
-          ...(names.includes(value) ? [] : [{ value, label: `${value} (missing)` }]),
-          ...names.map((name) => ({ value: name, label: name })),
-          { value: '\u0000', label: 'Options here instead…' },
-        ]}
-        value={value}
-        label={`The ${family} of the project`}
-        onChange={(next) => onChange(next === '\u0000' ? newMember(defs, family, firstTypes[family]) : next)}
-      />
-      {openBlock && names.includes(value) && (
-        <Button kind="small" title={`Open the ${family} ${value}`} onClick={() => openBlock(folder, value)}>
-          open →
-        </Button>
-      )}
-    </div>
+    <>
+      {Object.entries(properties)
+        .filter(([key]) => key !== 'type')
+        .map(([key, property]) => (
+          <Home key={key} path={path && [...path, key]} label={optionTitle(property, key)}>
+            <OptionField name={key} node={property} required={required.includes(key)} value={value[key]} path={path && [...path, key]} onChange={(next) => set(key, next)} />
+          </Home>
+        ))}
+      {unknown.map((key) => (
+        <Row
+          key={key}
+          title={key}
+          titleProps={{ title: 'An option this type does not take: the configuration is invalid with it' }}
+          box={<span className="error">{JSON.stringify(value[key])}</span>}
+          beside={<Close label={`Remove ${key}`} onClick={() => set(key, undefined)} />}
+        />
+      ))}
+    </>
   );
 }
 
-// A member of a family: the choice of its type, and the fields of its
-// options; a new type keeps the options of the old that it has too
-function MemberField({
-  members,
+// An option: its row, and under it, in a group, the rows it holds
+function OptionField({
+  name,
+  node,
+  title = optionTitle(node, name),
+  sub,
   family,
-  nullable,
+  required = false,
+  beside,
   value,
+  path,
   onChange,
 }: {
-  members: Schema[];
-  family: string;
-  nullable: boolean;
+  name: string;
+  node: Schema;
+  title?: string;
+  sub?: ReactNode;
+  // The family it is of, if its node does not say it
+  family?: string;
+  required?: boolean;
+  // (at the end of its row, e.g. what removes it from its list)
+  beside?: ReactNode;
   value: unknown;
+  path?: Path;
   onChange: (value: unknown) => void;
 }) {
-  const { blocks, blockFolders } = useForm();
+  const form = useForm();
+  const { defs } = form;
+  const reading = readingOf(node, value, form, family);
+  const about = optionAbout(node, name);
+  const slider = form.sliders ? sliderOf(name, node, defs, value) : null;
+  const row = (box: ReactNode, more: ReactNode = beside) => <Row title={title} titleProps={{ title: about }} unit={unitText(typeof node.unit === 'string' ? node.unit : null)} sub={sub} box={box} beside={more} />;
+  switch (reading.kind) {
+    case 'member':
+      return <MemberRows reading={reading} title={title} about={about} sub={sub} beside={beside} nested value={value} path={path} onChange={onChange} />;
+    case 'list':
+      return (
+        <>
+          {row(null)}
+          <ListRows node={reading.node.items as Schema} value={value} path={path} onChange={onChange} />
+        </>
+      );
+    case 'object':
+      // (options of their own, not given: added on demand, as their rows
+      // are many; given, they can go)
+      if (!required && value === undefined) {
+        return row(
+          <Button kind="small" onClick={() => onChange({})}>
+            + Set
+          </Button>,
+        );
+      }
+      return (
+        <>
+          {row(null, beside ?? (!required && <Close label={`Remove ${title.toLowerCase()}`} onClick={() => onChange(undefined)} />))}
+          <div className="ob-group">
+            <ObjectRows node={reading.node} value={isObject(value) ? value : {}} path={path} onChange={onChange} />
+          </div>
+        </>
+      );
+    case 'quantity':
+      return <QuantityRow title={title} about={about} sub={sub} node={reading.node} required={required} beside={beside} value={value as string | undefined} onChange={onChange} />;
+    case 'block':
+      return row(<BlockBox family={reading.family} value={value as string} onChange={onChange} />);
+    case 'file':
+      return row(<FileBox project={form.project} value={value} onChange={onChange} />);
+    case 'number':
+      return row(<NumberBox label={title} node={reading.node} required={required} slider={slider} value={typeof value === 'number' ? value : undefined} onChange={onChange} />);
+    case 'numbers': {
+      const items = resolve((reading.node.items as Schema) ?? {}, defs);
+      return row(<ListInput label={title} none={reading.nullable ? 'none' : 'e.g. 1, 1'} valid={(v) => withinBounds(v, [items])} value={value} onChange={onChange} />);
+    }
+    case 'switch':
+      return row(<SwitchBox label={title} fallback={reading.node.default} value={value} onChange={onChange} />);
+    case 'choice':
+      return row(<ValueBox label={title} node={reading.node} value={value} onChange={onChange} />);
+    case 'text':
+      return row(<TextBox label={title} value={typeof value === 'string' ? value : ''} placeholder={reading.node.default != null ? String(reading.node.default) : 'none'} onChange={(next) => onChange(next === '' ? undefined : next)} />);
+    case 'kept':
+      return row(<Kept value={value} onChange={onChange} />);
+  }
+}
+
+// A member of a family: the choice of its type, and the rows of its
+// options (in a group, of one that is an option itself); a new type keeps
+// the options of the old that it has too
+function MemberRows({
+  reading: { node, family, nullable },
+  title,
+  about,
+  sub,
+  beside,
+  nested = false,
+  value,
+  path,
+  onChange,
+}: {
+  reading: Reading;
+  title: string;
+  about?: string;
+  sub?: ReactNode;
+  beside?: ReactNode;
+  nested?: boolean;
+  value: unknown;
+  path?: Path;
+  onChange: (value: unknown) => void;
+}) {
+  const { defs, blocks, blockFolders } = useForm();
+  const members = membersOf(node, defs);
   // (a family of blocks of the project can name one instead)
   const named = blockFolders[family] ? (blocks[blockFolders[family]] ?? []) : [];
   const options = isObject(value) ? value : {};
@@ -192,58 +356,66 @@ function MemberField({
   const fit = ofType.filter((m) => Object.keys(options).every((key) => key === 'type' || key in propertiesOf(m)));
   const member = fit.includes(ofType[chosen]) ? ofType[chosen] : (fit[0] ?? ofType[0]);
   // (in the order of their texts, the common ones first; others after)
-  const order = TYPE_ORDER;
-  const rank = (t: string) => (order.includes(t) ? order.indexOf(t) : order.length);
+  const rank = (t: string) => (TYPE_ORDER.includes(t) ? TYPE_ORDER.indexOf(t) : TYPE_ORDER.length);
   const types = [...new Set(members.map((m) => typeOf(m)!))].sort((a, b) => rank(a) - rank(b));
-  // (a form chosen keeps the options it has too, and starts the others as
-  // the type does)
-  const chooseForm = (index: number) => {
-    const target = ofType[index];
-    setChosen(index);
-    const start = Object.entries(startOfMember(target)).filter(([key]) => key in propertiesOf(target));
-    const kept = Object.entries(options).filter(([key]) => key !== 'type' && key in propertiesOf(target));
-    onChange({ type, ...Object.fromEntries(start), ...Object.fromEntries(kept) });
+  const titled = (t: string) => {
+    const title = members.find((m) => typeOf(m) === t)?.title;
+    return typeof title === 'string' ? title : t;
   };
-  const choose = (next: string) => {
-    if (next === '') return onChange(undefined);
-    if (next.startsWith('block:')) return onChange(next.slice(6));
-    const target = members.find((m) => typeOf(m) === next);
-    const start = startOfMember(target);
-    const kept = Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'type' && target && key in propertiesOf(target)));
-    onChange({ type: next, ...start, ...kept });
-  };
-  return (
-    <div className="schema-member">
-      <div className="schema-row">
-        <span className="schema-label">Type</span>
-        <Choice
-          items={[
-            ...(nullable ? [{ value: '', label: 'None' }] : type === undefined ? [{ value: '', label: 'Choose…' }] : []),
-            ...(type !== undefined && !types.includes(type) ? [{ value: type, label: type }] : []),
-            ...types.map((t) => {
-              const of = members.find((m) => typeOf(m) === t);
-              return { value: t, label: typeof of?.title === 'string' ? of.title : t, description: of?.description as string | undefined };
-            }),
-            ...named.map((name) => ({ value: `block:${name}`, label: name, description: `A block of the project (its ${family})` })),
-          ]}
-          value={type ?? ''}
-          label={`The type of the ${family}`}
-          onChange={choose}
+  // (another member keeps the options it has too, and starts the others as
+  // the library does)
+  const startAs = (of: Schema[]) => onChange(retypedAs(of, options, { type: typeOf(of[0]), ...startOfMember(of[0]) }));
+  const rows = member && (
+    <>
+      {ofType.length > 1 && (
+        <Row
+          title="Given by"
+          box={
+            <ChoiceBox
+              label={`What ${title.toLowerCase()} is given by`}
+              text={formLabel(member, ofType)}
+              width={260}
+              entries={ofType.map((m, i) => ({
+                label: formLabel(m, ofType),
+                description: m.form as string | undefined,
+                current: m === member,
+                onClick: () => {
+                  setChosen(i);
+                  startAs([m]);
+                },
+              }))}
+            />
+          }
         />
-      </div>
-      {ofType.length > 1 && member && (
-        <div className="schema-row">
-          <span className="schema-label text">Given by</span>
-          <Choice
-            items={ofType.map((m, i) => ({ value: String(i), label: formLabel(m, ofType), description: m.form as string | undefined }))}
-            value={String(ofType.indexOf(member))}
-            label={`How the ${family} is given`}
-            onChange={(next) => chooseForm(Number(next))}
-          />
-        </div>
       )}
-      {member && <ObjectFields node={member} value={options} onChange={onChange} />}
-    </div>
+      <ObjectRows node={member} value={options} path={path} onChange={onChange} />
+    </>
+  );
+  return (
+    <>
+      <Row
+        title={title}
+        titleProps={{ title: about }}
+        sub={sub}
+        box={
+          <ChoiceBox
+            label={title}
+            text={type === undefined ? <span data-default>{nullable ? 'None' : 'Choose'}</span> : titled(type)}
+            width={300}
+            entries={[
+              ...(nullable ? [{ label: 'None', current: type === undefined, onClick: () => onChange(undefined) }] : []),
+              ...types.map((t) => {
+                const of = members.filter((m) => typeOf(m) === t);
+                return { label: titled(t), description: of[0].description as string | undefined, current: t === type, onClick: () => t !== type && startAs(of) };
+              }),
+              ...(named.length > 0 ? [{ section: 'Shared' }, ...named.map((name) => ({ label: name, onClick: () => onChange(name) }))] : []),
+            ]}
+          />
+        }
+        beside={beside}
+      />
+      {nested && rows ? <div className="ob-group">{rows}</div> : rows}
+    </>
   );
 }
 
@@ -252,220 +424,115 @@ function MemberField({
 // the library)
 const TYPE_ORDER = ['point', 'gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum', 'convolution'];
 
-// The fields of the options of an object (but its type), each in a row
-function ObjectFields({ node, value, onChange }: { node: Schema; value: Options; onChange: (value: Options) => void }) {
-  const required = (node.required as string[] | undefined) ?? [];
-  const properties = Object.entries(propertiesOf(node)).filter(([key]) => key !== 'type');
-  const set = (key: string, next: unknown) => {
-    const { [key]: _, ...rest } = value;
-    onChange(next === undefined ? rest : { ...rest, [key]: next });
-  };
-  // (options it has that the schema has not: kept, and shown)
-  const unknown = Object.keys(value).filter((key) => key !== 'type' && !(key in propertiesOf(node)));
-  const { defs, sliders } = useForm();
+// A list of members of a family (e.g. the PSFs of a sum), in a group: the
+// rows of each, which can go, and a button for another
+function ListRows({ node, value, path, onChange }: { node: Schema; value: unknown; path?: Path; onChange: (value: unknown) => void }) {
+  const { defs, firstTypes } = useForm();
+  const family = definitionOf(node) ?? '';
+  // (its name for people, as the library gives it: e.g. 'LSF')
+  const title = typeof defs[family]?.title === 'string' ? defs[family].title : family;
+  const items = Array.isArray(value) ? value : [];
   return (
-    <>
-      {properties.map(([key, property]) => {
-        const slider = sliders ? sliderOf(key, property, defs, value[key]) : null;
-        // (an optional object of options of its own, not given: added on
-        // demand, as its fields are many; given, it can go)
-        const optional = !required.includes(key) && isPlainObject(property, defs);
-        return (
-          <Row key={key} name={key} node={property} required={required.includes(key)}>
-            {optional && value[key] === undefined ? (
-              <Button kind="small" title={typeof property.description === 'string' ? property.description : undefined} onClick={() => set(key, {})}>
-                + Set
-              </Button>
-            ) : (
-              <Field node={property} value={value[key]} onChange={(next) => set(key, next)} slider={slider} />
-            )}
-            {optional && value[key] !== undefined && <Close label={`Remove ${key}`} onClick={() => set(key, undefined)} />}
-          </Row>
-        );
-      })}
-      {unknown.map((key) => (
-        <Row key={key} name={key} node={{ description: 'An option this type does not take: the configuration is invalid with it.' }} required={false}>
-          <span className="error">{JSON.stringify(value[key])}</span>
-          <Close label={`Remove ${key}`} onClick={() => set(key, undefined)} />
-        </Row>
+    <div className="ob-group">
+      {items.map((item, i) => (
+        <OptionField
+          key={i}
+          name={family}
+          node={node}
+          family={family}
+          title={`${title} ${i + 1}`}
+          beside={<Close label={`Remove ${title} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} />}
+          value={item}
+          path={path && [...path, i]}
+          onChange={(next) => onChange(items.map((old, j) => (j === i ? next : old)))}
+        />
       ))}
-    </>
-  );
-}
-
-// Whether a node is options of their own (an object of properties, not a
-// family), or none
-function isPlainObject(node: Schema, defs: Defs): boolean {
-  const resolved = resolve(node, defs);
-  const branches = ((resolved.anyOf as Schema[] | undefined) ?? [resolved]).map((b) => resolve(b, defs)).filter((b) => b.type !== 'null');
-  return branches.length === 1 && branches[0].type === 'object' && branches[0].properties !== undefined && branches[0].oneOf === undefined;
-}
-
-// A row of an option: its name (marked if it must be given), its field,
-// and its unit, with its description as the title
-function Row({ name, node, required, children }: { name: string; node: Schema; required: boolean; children: ReactNode }) {
-  const unit = typeof node.unit === 'string' ? node.unit : null;
-  const description = typeof node.description === 'string' ? node.description : undefined;
-  // (by its title, if it has one; its option in the description)
-  const title = typeof node.title === 'string' ? node.title : null;
-  return (
-    <div className="schema-row" title={title ? `${name}${description ? `: ${description}` : ''}` : description}>
-      <span className="schema-label">
-        {title ?? name}
-        {required && <span className="schema-required" title="It must be given">*</span>}
-      </span>
-      <div className="schema-field">
-        {children}
-        {/* (a column of units in every row, so that the fields line up) */}
-        <span className="schema-unit">{unitText(unit)}</span>
-      </div>
+      <button type="button" className="ob-add" onClick={() => onChange([...items, newMember(defs, family, firstTypes[family])])}>
+        + Add {title}
+      </button>
     </div>
   );
 }
 
-// A choice of schemas (anyOf), by the value: e.g. a number or a table
-// along the spectral axis; a filename or a filename and its HDU; a value
-// or none (null: its default)
-function AnyField({
-  branches,
-  node,
-  value,
-  onChange,
-  slider,
-}: {
-  branches: Schema[];
-  node: Schema;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  slider?: SliderSpec | null;
-}) {
-  const { defs, blockFolders } = useForm();
-  const resolved = branches.map((b) => resolve(b, defs));
-  const nullable = resolved.some((b) => b.type === 'null');
-  const kinds = resolved.map((_, i) => i).filter((i) => resolved[i].type !== 'null');
-  const find = (test: (b: Schema) => boolean) => kinds.find((i) => test(resolved[i]));
-  const field = (i: number) => <Field node={branches[i]} nullable={nullable} value={value} onChange={onChange} />;
-  // (a file: a path, or a path and its HDU)
-  if (resolved.some((b) => b.format === 'path')) return <FileField value={value} onChange={onChange} />;
-  // (a quantity, as its text: e.g. a width of the light, or a table of it)
-  const quantity = find((b) => b.format === 'quantity');
-  if (quantity !== undefined && (value === undefined || typeof value === 'string')) {
-    return <QuantityField node={resolved[quantity]} value={value} onChange={onChange} />;
-  }
-  // (a name: of a block of the project, or a choice)
-  if (typeof value === 'string' || value === undefined) {
-    const family = kinds.map((i) => definitionOf(branches[i])).find((f) => f && blockFolders[f]);
-    if (typeof value === 'string' && family) return <BlockField family={family} value={value} onChange={onChange} />;
-    const choice = find((b) => choicesOf(b) !== null && (value === undefined || choicesOf(b)!.some((c) => c.value === value)));
-    if (choice !== undefined) return <PlainField node={{ ...resolved[choice], default: node.default }} value={value} onChange={onChange} />;
-    const text = find((b) => b.type === 'string' && b.format !== 'path');
-    if (typeof value === 'string' && text !== undefined) return <PlainField node={resolved[text]} value={value} onChange={onChange} />;
-  }
-  const number = find((b) => b.type === 'number' || b.type === 'integer');
-  if (number !== undefined && (value === undefined || value === null || typeof value === 'number')) {
-    return <NumberValue node={{ ...resolved[number], default: node.default }} value={value as number | undefined} onChange={onChange} slider={slider} />;
-  }
-  const flag = find((b) => b.type === 'boolean');
-  if (flag !== undefined && (value === undefined || typeof value === 'boolean')) {
-    return <PlainField node={{ ...resolved[flag], default: node.default }} value={value} onChange={onChange} />;
-  }
-  const plain = find((b) => b.type === 'array' && resolve((b.items as Schema) ?? {}, defs).type === 'number');
-  if (plain !== undefined && (value === undefined || value === null || (Array.isArray(value) && value.every((v) => typeof v === 'number')))) {
-    return <NumbersField value={value as number[] | undefined} onChange={onChange} placeholder={nullable ? 'None' : undefined} />;
-  }
-  const list = find((b) => b.type === 'array');
-  if (Array.isArray(value) && list !== undefined) return field(list);
-  const options = find((b) => b.type !== 'array' && (b.oneOf !== undefined || b.type === 'object'));
-  if ((value === undefined || isObject(value)) && options !== undefined) return field(options);
-  if (kinds.length === 1) return field(kinds[0]);
-  return <Kept value={value} onChange={onChange} />;
-}
+// ---------------------------------------------------------------------
+// What the boxes hold
 
-// The field of a node of one type
-function PlainField({
-  node,
-  value,
-  onChange,
-  slider,
-}: {
-  node: Schema;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  slider?: SliderSpec | null;
-}) {
-  const { defs } = useForm();
-  if (node.type === 'number' || node.type === 'integer') {
-    return typeof value === 'number' || value === undefined ? (
-      <NumberValue node={node} value={value} onChange={onChange} slider={slider} />
-    ) : (
-      <Kept value={value} onChange={onChange} />
-    );
-  }
-  if (node.type === 'boolean') {
-    return (
-      <Choice
-        items={[
-          { value: '', label: node.default === undefined ? '—' : `default (${String(node.default)})` },
-          { value: 'true', label: 'Yes' },
-          { value: 'false', label: 'No' },
+// A block of the project named in place of options (e.g. the PSF of an
+// instrument): its name, which can be another, or options in place
+// instead; it opens
+function BlockBox({ family, value, onChange }: { family: string; value: string; onChange: (value: unknown) => void }) {
+  const { defs, blocks, blockFolders, firstTypes, openBlock } = useForm();
+  const folder = blockFolders[family];
+  const names = blocks[folder] ?? [];
+  const isMissing = !names.includes(value);
+  return (
+    <>
+      <ChoiceBox
+        label={`The ${family} of the project`}
+        text={isMissing ? `${value} (missing)` : value}
+        bad={isMissing}
+        entries={[
+          ...names.map((name) => ({ label: name, current: name === value, onClick: () => onChange(name) })),
+          { line: true },
+          { label: 'Options here instead', onClick: () => onChange(newMember(defs, family, firstTypes[family])) },
         ]}
-        value={value === undefined ? '' : String(value)}
-        label="yes or no"
-        onChange={(next) => onChange(next === '' ? undefined : next === 'true')}
       />
-    );
-  }
-  const choices = choicesOf(node);
-  if (choices) {
-    const titled = (v: unknown) => choices.find((c) => c.value === v)?.title ?? String(v);
-    return (
-      <Choice
-        items={[{ value: '', label: node.default === undefined ? '—' : `default (${titled(node.default)})` }, ...choices.map((c) => ({ value: String(c.value), label: c.title }))]}
-        value={value === undefined ? '' : String(value)}
-        label="a choice"
-        onChange={(next) => onChange(next === '' ? undefined : choices.find((c) => String(c.value) === next)?.value)}
-      />
-    );
-  }
-  if (node.type === 'string' && node.format === 'path') return <FileField value={value} onChange={onChange} />;
-  if (node.type === 'string' && node.format === 'quantity') {
-    return typeof value === 'string' || value === undefined ? (
-      <QuantityField node={node} value={value} onChange={onChange} />
-    ) : (
-      <Kept value={value} onChange={onChange} />
-    );
-  }
-  if (node.type === 'string') {
-    return <TextField value={typeof value === 'string' ? value : ''} placeholder={node.default != null ? String(node.default) : undefined} label="text" onChange={(next) => onChange(next === '' ? undefined : next)} />;
-  }
-  if (node.type === 'array') {
-    const items = resolve((node.items as Schema) ?? {}, defs);
-    if (items.type === 'number' || items.type === 'integer') {
-      return <NumbersField value={Array.isArray(value) ? (value as number[]) : undefined} onChange={onChange} />;
-    }
-    if (membersOf(items, defs).length > 0) return <ListField node={node.items as Schema} value={value} onChange={onChange} />;
-  }
-  if (node.type === 'object' && node.properties) {
-    return (
-      <div className="schema-object">
-        <ObjectFields node={node} value={isObject(value) ? value : {}} onChange={onChange} />
-      </div>
-    );
-  }
-  return <Kept value={value} onChange={onChange} />;
+      {openBlock && !isMissing && (
+        <Button kind="small" title={`Open the ${family} ${value}`} onClick={() => openBlock(folder, value)}>
+          Open
+        </Button>
+      )}
+    </>
+  );
 }
 
-// A quantity of one value, as its text (e.g. '2.5 Angstrom'; the library
-// reads it), the units of its kinds suggested (see QuantityInput)
-function QuantityField({ node, value, onChange }: { node: Schema; value: string | undefined; onChange: (value: unknown) => void }) {
+// One of a few values: its menu, the default said while none is given
+function ValuePick({ label, choices, fallback, value, onChange }: { label: string; choices: { value: unknown; title: string }[]; fallback: unknown; value: unknown; onChange: (value: unknown) => void }) {
+  const isGiven = value !== undefined && value !== null;
+  const byDefault = choices.find((c) => c.value === fallback)?.title;
+  const entries: MenuEntry[] = [
+    { label: byDefault ? `By default (${byDefault})` : 'By default', current: !isGiven, onClick: () => onChange(undefined) },
+    ...choices.map((c) => ({ label: c.title, current: isGiven && c.value === value, onClick: () => onChange(c.value) })),
+  ];
+  const text = isGiven ? (choices.find((c) => c.value === value)?.title ?? String(value)) : <span data-default>{byDefault ?? 'By default'}</span>;
+  return <ChoiceBox label={label} text={text} entries={entries} />;
+}
+
+function ValueBox({ label, node, value, onChange }: { label: string; node: Schema; value: unknown; onChange: (value: unknown) => void }) {
+  return <ValuePick label={label} choices={choicesOf(node) ?? []} fallback={node.default} value={value} onChange={onChange} />;
+}
+
+const SWITCH = [
+  { value: false, title: 'Off' },
+  { value: true, title: 'On' },
+];
+
+function SwitchBox({ label, fallback, value, onChange }: { label: string; fallback: unknown; value: unknown; onChange: (value: unknown) => void }) {
+  return <ValuePick label={label} choices={SWITCH} fallback={fallback} value={value} onChange={onChange} />;
+}
+
+// A quantity of one value (see Quantity), its text as the library reads it
+// (e.g. '2.5 Angstrom'), with a slider of one in velocity
+function QuantityRow({ title, about, sub, node, required, beside, value, onChange }: { title: string; about: string; sub?: ReactNode; node: Schema; required: boolean; beside?: ReactNode; value: string | undefined; onChange: (value: unknown) => void }) {
+  const { sliders } = useForm();
   const kinds = isObject(node.unitKinds) ? (node.unitKinds as Record<string, string[]>) : {};
-  return <QuantityInput value={value ?? ''} units={kinds} label="the quantity" onChange={(next) => onChange(next === '' ? undefined : next)} />;
+  const { number, unit, setNumber, setUnit } = useQuantity(value, kinds, onChange, [SPEED]);
+  return (
+    <Row
+      title={title}
+      titleProps={{ title: about }}
+      unit={<UnitMenu label={`The unit of ${title.toLowerCase()}`} unit={unit} kinds={kinds} onChange={setUnit} />}
+      sub={sub}
+      box={<NumberBox label={title} node={{ type: 'number' }} required={required} slider={sliders && unit === SPEED ? SPEEDS : null} value={number} onChange={setNumber} />}
+      beside={beside}
+    />
+  );
 }
 
 // The slider of a number: from min to max by step; or, logarithmic (of a
 // width, above 0 without an end), from min to max, each step the same
 // fraction of the value
-export interface SliderSpec {
+interface SliderSpec {
   min: number;
   max: number;
   step: number;
@@ -475,8 +542,9 @@ export interface SliderSpec {
 // The slider of an option, by its name, its range and its unit, if it has
 // one: a range of its own (e.g. an axis ratio, in (0, 1]), an angle (0 to
 // 180 degrees), the slope of a profile (beta), or a width above 0 (arcsec:
-// from a fine seeing to a radio beam; km/s); none for others, or a value that is not a number (e.g. a table)
-export function sliderOf(name: string, property: Schema, defs: Defs, value: unknown): SliderSpec | null {
+// from a fine seeing to a radio beam; see SPEEDS); none for others, or a
+// value that is not a number (e.g. a table)
+function sliderOf(name: string, property: Schema, defs: Defs, value: unknown): SliderSpec | null {
   if (value !== undefined && typeof value !== 'number') return null;
   const resolved = resolve(property, defs);
   const branches = ((resolved.anyOf as Schema[] | undefined) ?? [resolved]).map((b) => resolve(b, defs));
@@ -497,7 +565,7 @@ export function sliderOf(name: string, property: Schema, defs: Defs, value: unkn
   if (name === 'beta') return low === 1 ? { min: 1.05, max: 10, step: 0.05 } : { min: 0.2, max: 8, step: 0.05 };
   if (low !== 0) return null;
   if (unit === 'arcsec') return { min: 0.01, max: 100, step: LOG_STEP, log: true };
-  if (unit === 'km/s') return { min: 0.1, max: 1000, step: LOG_STEP, log: true };
+  if (unit === SPEED) return SPEEDS;
   return null;
 }
 
@@ -505,135 +573,49 @@ export function sliderOf(name: string, property: Schema, defs: Defs, value: unkn
 // 2% of the value; 400 steps over the 4 decades of its range)
 const LOG_STEP = 0.01;
 
+// The slider of a width in velocity (e.g. of an LSF), and its unit
+const SPEED = 'km/s';
+const SPEEDS: SliderSpec = { min: 0.1, max: 1000, step: LOG_STEP, log: true };
+
+
 // A number (blank: none, its default shown), with a slider beside it, if
 // it has one (see sliderOf)
-function NumberValue({
-  node,
-  value,
-  onChange,
-  slider,
-}: {
-  node: Schema;
-  value: number | undefined | null;
-  onChange: (value: unknown) => void;
-  slider?: SliderSpec | null;
-}) {
-  const at = typeof value === 'number' ? value : typeof node.default === 'number' ? node.default : null;
+function NumberBox({ label, node, required, slider, value, onChange }: { label: string; node: Schema; required: boolean; slider: SliderSpec | null; value: number | undefined; onChange: (value: number | undefined) => void }) {
+  const fallback = typeof node.default === 'number' ? node.default : undefined;
   const allowed = rangeText({
     min: (node.exclusiveMinimum ?? node.minimum ?? null) as number | null,
     max: (node.exclusiveMaximum ?? node.maximum ?? null) as number | null,
     min_exclusive: node.exclusiveMinimum !== undefined,
     max_exclusive: node.exclusiveMaximum !== undefined,
   });
-  const input = (
-    <NumberInput
-      value={typeof value === 'number' ? value : undefined}
-      label="a number"
-      placeholder={node.default != null ? String(node.default) : undefined}
-      valid={(v) => withinBounds(v, [node])}
-      allowed={allowed}
-      onChange={onChange}
-      onClear={() => onChange(undefined)}
-    />
-  );
-  if (!slider) return input;
-  // (a logarithmic slider moves along the logarithm of the value, and gives
-  // it to 3 significant digits; a value beyond its ends puts it at one. As
-  // it is dragged, the value has as many decimals as its step, or, of a
-  // logarithmic one, as its order of magnitude has, so that its digits
-  // stay still)
-  const log = slider.log === true;
-  const min = log ? Math.log10(slider.min) : slider.min;
-  const max = log ? Math.log10(slider.max) : slider.max;
-  const decimals = (step: number) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  const valueOf = (x: number) => {
-    if (!log) return x.toFixed(decimals(slider.step));
-    const v = Number((10 ** x).toPrecision(3));
-    return v.toFixed(Math.max(0, 2 - Math.floor(Math.log10(v) + 1e-9)));
-  };
-  const position = at === null || (log && !(at > 0)) ? min : log ? Math.log10(at) : at;
   return (
-    <div className="schema-slide">
-      <Slider
-        min={min}
-        max={max}
-        step={slider.step}
-        value={Math.min(max, Math.max(min, position))}
-        onChange={(x) => onChange(Number(valueOf(x)))}
-        label={valueOf}
-        thumbLabel="a number"
-        size="sm"
-        className="ui-slider schema-slider"
+    <>
+      <NumberInput
+        value={value}
+        label={label}
+        placeholder={fallback !== undefined ? String(fallback) : required ? 'required' : 'none'}
+        valid={(v) => withinBounds(v, [node])}
+        allowed={allowed}
+        onChange={onChange}
+        onClear={() => onChange(undefined)}
       />
-      {input}
-    </div>
+      {slider && <Slider spec={slider} label={label} value={value ?? fallback} onChange={onChange} />}
+    </>
   );
 }
 
-// Numbers, typed with commas between them (blank: none)
-function NumbersField({ value, onChange, placeholder }: { value: number[] | undefined | null; onChange: (value: unknown) => void; placeholder?: string }) {
-  const shown = (v: number[] | undefined | null) => (v ? v.map((x) => significant(x, 6)).join(', ') : '');
-  const [text, setText] = useState(shown(value));
-  useEffect(() => {
-    if ((value ?? []).join(',') !== parseNumbers(text)?.join(',')) setText(shown(value));
-  }, [value]);
-  return (
-    <TextField
-      mono
-      value={text}
-      placeholder={placeholder ?? 'e.g. 1, 1'}
-      label="numbers, with commas between them"
-      onChange={(typed) => {
-        setText(typed);
-        const numbers = parseNumbers(typed);
-        if (typed.trim() === '') onChange(undefined);
-        else if (numbers) onChange(numbers);
-      }}
-    />
-  );
-}
-
-function parseNumbers(text: string): number[] | null {
-  const parts = text.split(/[,\s]+/).filter(Boolean);
-  const numbers = parts.map(Number);
-  return parts.length > 0 && numbers.every(Number.isFinite) ? numbers : null;
-}
-
-// A list of members of a family (e.g. the PSFs of a sum): a form each,
-// which can go, and a button for another
-function ListField({ node, value, onChange }: { node: Schema; value: unknown; onChange: (value: unknown) => void }) {
-  const { defs, firstTypes } = useForm();
-  const family = definitionOf(node) ?? '';
-  // (its name for people, as the library gives it: e.g. 'LSF')
-  const title = typeof defs[family]?.title === 'string' ? defs[family].title : family;
-  const items = Array.isArray(value) ? value : [];
-  return (
-    <div className="schema-list">
-      {items.map((item, i) => (
-        <div key={i} className="schema-item">
-          <div className="schema-item-head">
-            <span className="group-name">
-              {title} {i + 1}
-            </span>
-            <Close label={`Remove ${title} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} />
-          </div>
-          <Field node={node} family={family} value={item} onChange={(next) => onChange(items.map((old, j) => (j === i ? next : old)))} />
-        </div>
-      ))}
-      <Button kind="small" onClick={() => onChange([...items, newMember(defs, family, firstTypes[family])])}>
-        + Add {withArticle(title)}
-      </Button>
-    </div>
-  );
-}
-
-// A file of the project (relative to it): imported or uploaded, and its
-// array, if it has several (by name, or by index); lines as the files of
-// a dataset have (see FileEditor): the file, whose menu gives another, and
-// its array, whose menu has all those of the file
-function FileField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
-  const { project } = useForm();
-  return <FileBox project={project} value={value} onChange={onChange} />;
+// The slider of a number. A logarithmic one moves along the logarithm of
+// the value, and gives it to 3 significant digits; a value beyond its ends
+// puts it at one
+function Slider({ spec, label, value, onChange }: { spec: SliderSpec; label: string; value: number | undefined; onChange: (value: number) => void }) {
+  const isLog = spec.log === true;
+  const [min, max] = isLog ? [Math.log10(spec.min), Math.log10(spec.max)] : [spec.min, spec.max];
+  const at = value === undefined || (isLog && !(value > 0)) ? min : isLog ? Math.log10(value) : value;
+  const set = (fraction: number) => {
+    const x = min + Math.round((fraction * (max - min)) / spec.step) * spec.step;
+    onChange(Number((isLog ? 10 ** x : Math.min(max, x)).toPrecision(isLog ? 3 : 6)));
+  };
+  return <Track label={label} at={Math.min(1, Math.max(0, (at - min) / (max - min)))} step={spec.step / (max - min)} onAt={set} />;
 }
 
 // A file of a project (a path relative to it), or a file and its array
@@ -675,9 +657,11 @@ export function FileBox({ project, value, onChange }: { project: string; value: 
 function Kept({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
   if (value === undefined) return <span className="note">Edit it in the file</span>;
   return (
-    <span className="schema-kept" title="The Studio cannot edit this yet; it is kept as it is">
-      <code>{JSON.stringify(value)}</code>
+    <>
+      <code className="schema-kept" title={`Not edited here: ${JSON.stringify(value)}`}>
+        {JSON.stringify(value)}
+      </code>
       <Close label="Remove it" onClick={() => onChange(undefined)} />
-    </span>
+    </>
   );
 }

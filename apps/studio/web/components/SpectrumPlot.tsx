@@ -1,17 +1,18 @@
 // A spectrum: its values against the coordinates of its channels along its
 // spectral axis (or their numbers, if unknown), as steps (each channel a
 // bin, to its edges halfway to its neighbours), with a line at the channel
-// shown. As wide and as tall as its place, the plot itself from edge to
-// edge, so that it lines up with the map over it: the round values of its
-// range (given, or else that of the values shown, with 0; see valueRange)
-// hang at its left, those of its axis under it, with their unit. It shows
-// a window of its channels (all of them by default; the range of its
-// values is that of the window), which the wheel asks to zoom about a
-// channel. A click picks the nearest channel, and a drag a band of
+// shown, if one is. As wide and as tall as its place, the plot itself from
+// edge to edge, so that it lines up with the map over it: the round values
+// of its range (given, or else that of the values shown, with 0; see
+// valueRange) hang at its left, those of its axis under it, with their
+// unit. It shows a window of its channels (all of them by default; the
+// range of its values is that of the window), which the wheel asks to zoom
+// about a channel. A click picks the nearest channel, and a drag a band of
 // channels (first and last, inclusive), which is shown with the channels
 // out of it dimmed. Another band (e.g. a crop) can be marked by its edges,
-// and its width at a level (e.g. at half its peak: its FWHM). A line marks
-// 0, unless it means nothing (e.g. on a log scale, where 0 is the peak).
+// its width at a level (e.g. at half its peak: its FWHM) and another curve
+// drawn over it (e.g. the LSF of its instrument). A line marks 0, unless
+// it means nothing (e.g. on a log scale, where 0 is the peak).
 // The line of the channel shown can have a grip, at its top, that a drag
 // moves along the channels shown (scrubs); the channel out of the window,
 // an arrow at the edge it is beyond points to it, and a click on it shows
@@ -45,6 +46,7 @@ export function SpectrumPlot({
   window = null,
   limits = null,
   width = null,
+  curve = null,
   zero = true,
   onPick,
   onBand,
@@ -57,7 +59,8 @@ export function SpectrumPlot({
   values: (number | null)[];
   spectral: number[] | null;
   unit: string | null;
-  channel: number;
+  // (the channel shown; null: none)
+  channel: number | null;
   band?: [number, number] | null;
   marked?: [number, number] | null;
   // The channels shown (first and last, inclusive; null: all), and how the
@@ -65,9 +68,12 @@ export function SpectrumPlot({
   window?: [number, number] | null;
   // The range of the values shown (low, high; null: that of the values)
   limits?: [number, number] | null;
-  width?: Width | null;
+  // The width at a level, and what is said of it at its end
+  width?: (Width & { label?: string }) | null;
+  // (its points: a coordinate of the axis, and a value)
+  curve?: [number, number][] | null;
   zero?: boolean;
-  onPick: (channel: number) => void;
+  onPick?: (channel: number) => void;
   onBand?: (band: [number, number]) => void;
   onZoom?: (channel: number, factor: number) => void;
   // How the grip of the channel shown moves it (none: no grip), and how the
@@ -141,8 +147,8 @@ export function SpectrumPlot({
     element?.addEventListener('wheel', listener, { passive: false });
     return () => element?.removeEventListener('wheel', listener);
   }, []);
-  const valueTicks = ticks(y0, y1, Math.max(2, Math.floor(plotHeight / 36)));
-  const axisTicks = ticks(x0, x1, Math.max(2, Math.floor(plotWidth / 90)));
+  const valueTicks = ticks(y0, y1, Math.min(6, Math.max(2, Math.floor(plotHeight / 36))));
+  const axisTicks = ticks(x0, x1, Math.max(2, Math.floor(plotWidth / 60)));
   const shown = dragged ?? band;
   const [left, right] = shown ? [Math.min(edge(shown[0], -1), edge(shown[1], 1)), Math.max(edge(shown[0], -1), edge(shown[1], 1))] : [0, 0];
   return (
@@ -153,6 +159,7 @@ export function SpectrumPlot({
         height={plotHeight}
         role="img"
         aria-label="The spectrum"
+        data-still={(!onPick && !onBand) || undefined}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -174,7 +181,7 @@ export function SpectrumPlot({
           // lag behind it)
           const now = channelAt(event.clientX);
           if (dragged !== null) onBand?.([Math.min(start.channel, now), Math.max(start.channel, now)]);
-          else onPick(now);
+          else onPick?.(now);
           setDragged(null);
         }}
         onPointerCancel={() => {
@@ -215,8 +222,15 @@ export function SpectrumPlot({
         <text x={plotWidth / 2} y={plotHeight + 30} textAnchor="middle">
           {spectral && unit ? unit : 'channel'}
         </text>
-        {width !== null && <line className="width" x1={X(xs[0] + width.from * step)} x2={X(xs[0] + width.to * step)} y1={Y(width.level)} y2={Y(width.level)} />}
-        {inWindow(channel) && <line className="now" x1={X(xs[channel])} x2={X(xs[channel])} y1={0} y2={plotHeight} />}
+        {width !== null && (
+          <>
+            <line className="width" x1={X(xs[0] + width.from * step)} x2={X(xs[0] + width.to * step)} y1={Y(width.level)} y2={Y(width.level)} />
+            <text x={X(xs[0] + width.to * step) + 10} y={Y(width.level) - 5}>
+              {width.label}
+            </text>
+          </>
+        )}
+        {channel !== null && inWindow(channel) && <line className="now" x1={X(xs[channel])} x2={X(xs[channel])} y1={0} y2={plotHeight} />}
         <clipPath id={clip}>
           <rect x={0} y={0} width={plotWidth} height={plotHeight} />
         </clipPath>
@@ -224,9 +238,11 @@ export function SpectrumPlot({
           {lines.map((points, i) => (
             <polyline key={i} points={points} />
           ))}
+          {curve && <polyline className="curve" points={curve.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ')} />}
         </g>
       </svg>
       {onScrub &&
+        channel !== null &&
         (inWindow(channel) ? (
           <span
             className="spectrum-grip"

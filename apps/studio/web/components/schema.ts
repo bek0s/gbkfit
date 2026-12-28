@@ -320,20 +320,26 @@ export function startOf(defs: Defs | undefined, family: string, type: string, na
   return start;
 }
 
-// An item given another type: it keeps the options of the old that the
-// new type has too, in any of its forms (e.g. the zmax and name of a
-// height trait), and starts those it requires that it does not have, as
-// the library starts it (see startOf), of the form of that start (e.g. a
-// Moffat PSF by its FWHM, not by its alpha)
+// An item given another type (one of the type already stays as it is): it
+// keeps the options of the old that the new type has too (e.g. the zmax
+// and name of a height trait), and starts those it requires that it does
+// not have as the library starts them (see startOf and retypedAs)
 export function retyped(defs: Defs | undefined, family: string, item: unknown, type: string): Options {
+  if (isObject(item) && item.type === type) return item;
   const forms = defs?.[family] ? membersOf(defs[family], defs).filter((m) => typeOf(m) === type) : [];
-  if (!defs || forms.length === 0) return { type };
-  const start = startOf(defs, family, type);
-  const known = new Set(forms.flatMap((m) => Object.keys(propertiesOf(m))));
-  const kept = isObject(item) ? Object.entries(item).filter(([key]) => key !== 'type' && known.has(key)) : [];
-  const form = forms.find((m) => requiredOf(m).every((key) => key in start)) ?? forms[0];
-  const required = requiredOf(form);
-  const begun = Object.entries(start).filter(([key]) => key === 'type' || required.includes(key));
+  return forms.length === 0 ? { type } : retypedAs(forms, isObject(item) ? item : {}, startOf(defs, family, type));
+}
+
+// The options of an item as it takes a type, of the forms of the type and
+// of what the library starts it with: of the form whose required options
+// the item all has (e.g. a Moffat PSF by its alpha), else of that which
+// the start is of (e.g. one by its FWHM); its own that the form has too,
+// and else, of those it requires, those of the start
+export function retypedAs(forms: Schema[], old: Options, start: Options): Options {
+  const needs = (form: Schema) => requiredOf(form).filter((key) => key !== 'type');
+  const form = forms.find((m) => needs(m).length > 0 && needs(m).every((key) => key in old)) ?? forms.find((m) => needs(m).every((key) => key in start)) ?? forms[0];
+  const begun = Object.entries(start).filter(([key]) => key === 'type' || needs(form).includes(key));
+  const kept = Object.entries(old).filter(([key]) => key !== 'type' && key in propertiesOf(form));
   return { ...Object.fromEntries(begun), ...Object.fromEntries(kept) };
 }
 

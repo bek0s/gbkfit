@@ -19,7 +19,7 @@ import { componentName, componentsOf, lineList, lineName, ringRadii, roundStep }
 import { useRemembered } from '../../components/remember';
 import { ownedBy, settingOf, type Param } from '../../components/params';
 import { SchemaForm } from '../../components/SchemaForm';
-import { NamePicker, OptionRow, OptionRows, TextBox, type RowsContext } from '../../components/OptionRows';
+import { NamePicker, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 import { inSentence, significant } from '../../components/format';
 import { useProjectBands } from '../../components/Bands';
@@ -29,7 +29,7 @@ import { lengthText } from '../../components/SkyMarks';
 import { Chip, Close, Tag } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '../../components/ui/pieces';
-import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
+import { ChoiceBox, NumberInput, Row, TextBox } from '../../components/ui/rows';
 import type { DescribedState, EditHow, GalaxyDraft } from './draft';
 import { DirectionMark } from './Marks';
 import { knownText, ParamLine, paramText, type NumbersContext } from './Numbers';

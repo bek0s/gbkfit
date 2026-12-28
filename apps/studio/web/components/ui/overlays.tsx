@@ -8,11 +8,14 @@
 // than SEARCHED) has a field at its top that finds them, and a list at
 // most MENU_MOST tall.
 import { Combobox, Menu, Modal, Popover, useCombobox, type PopoverProps } from '@mantine/core';
-import { cloneElement, Fragment, useEffect, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, Fragment, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 
 // The most a menu that finds is tall (px), and the most items a menu (or
 // a list, e.g. of a popover) has without a field to find them
 const MENU_MOST = 420;
+// The least room under its button of a menu that finds (px): with less, and
+// more over it, it opens over it
+const MENU_LEAST = 260;
 export const SEARCHED = 10;
 
 // (the menu on the side of its button with the more room, as tall as that
@@ -245,7 +248,9 @@ export function RemoveButton({ label, onRemove }: { label: string; onRemove: () 
 // A menu of many items, with a field at its top that finds them (by their
 // labels and what they are): typed in as it opens, the arrow keys move
 // over those found, and Enter chooses one; with filters, under the field a
-// chip of each of its sections, which shows that section alone
+// chip of each of its sections, which shows that section alone. It is on
+// the side of its button that it opened on until it closes, however many
+// items are found.
 function SearchMenu({
   target,
   entries,
@@ -264,6 +269,13 @@ function SearchMenu({
   const [query, setQuery] = useState('');
   // (the section shown alone, by its filter chip; null: all)
   const [only, setOnly] = useState<string | null>(null);
+  const [isAbove, setAbove] = useState(false);
+  const toggle = (event: MouseEvent<HTMLElement>) => {
+    const { top, bottom } = event.currentTarget.getBoundingClientRect();
+    const under = window.innerHeight - bottom;
+    setAbove(under < MENU_LEAST && top > under);
+    combobox.toggleDropdown();
+  };
   const combobox = useCombobox({
     onDropdownClose: () => {
       combobox.resetSelectedOption();
@@ -316,7 +328,7 @@ function SearchMenu({
   return (
     <Combobox
       store={combobox}
-      position={position}
+      position={isAbove && position !== 'left-start' ? (position === 'bottom-end' ? 'top-end' : 'top-start') : position}
       width={width}
       offset={4}
       middlewares={fittedList}
@@ -326,7 +338,7 @@ function SearchMenu({
         actions[Number(value)].onClick();
       }}
     >
-      <Combobox.Target withAriaAttributes={false}>{cloneElement(target as ReactElement<{ onClick?: () => void }>, { onClick: () => combobox.toggleDropdown() })}</Combobox.Target>
+      <Combobox.Target withAriaAttributes={false}>{cloneElement(target as ReactElement<{ onClick?: (event: MouseEvent<HTMLElement>) => void }>, { onClick: toggle })}</Combobox.Target>
       <Combobox.Dropdown aria-label={label}>
         <Combobox.Search
           value={query}

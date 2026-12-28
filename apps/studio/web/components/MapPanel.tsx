@@ -292,9 +292,14 @@ export function PictureName({ title, about, children }: { title: ReactNode; abou
   );
 }
 
-// (a pixel on the sky: arcsec from the reference pixel)
-function skyText(pixel: [number, number], frame: SkyFrame): string {
-  return `(${skyOf(pixel, frame).map((x) => `${signed(x)}″`).join(', ')})`;
+// A pixel on the sky, in words: arcsec from the reference pixel
+export function skyText(pixel: [number, number], frame: SkyFrame): string {
+  return offsetText(skyOf(pixel, frame));
+}
+
+// An offset on the sky, in words: arcsec to the west and to the north
+export function offsetText(offset: [number, number], digits = 3): string {
+  return `(${offset.map((x) => `${signed(x, digits)}″`).join(', ')})`;
 }
 
 // (the selection: its size, in pixels, or else on the sky; and the
@@ -305,8 +310,8 @@ function selectionText(box: Region, values: Float32Array | null | undefined, nx:
   return `${size}${values ? ` · ${statsText(regionStats(values, nx, box), unit, w * h)}` : ''}`;
 }
 
-function signed(value: number): string {
-  const text = significant(Math.abs(value), 3);
+function signed(value: number, digits = 3): string {
+  const text = significant(Math.abs(value), digits);
   return value < -1e-9 ? `−${text}` : text;
 }
 

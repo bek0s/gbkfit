@@ -6,22 +6,23 @@
 // of the sky (x and y side by side, linked or not), or a few values (a
 // box each, e.g. one for each axis; see AxesInput), a list of numbers
 // (typed, e.g. '2 × 2 × 1'), a quantity (its number in the box, its unit
-// a menu beside it), a text, a choice or a value of its own (e.g. an
+// a menu after the title), a text, a choice or a value of its own (e.g. an
 // extent that spans the galaxies, or a number), a group of options (e.g.
 // the depth axis: its rows, indented), a typed item (its type a menu, its
-// options rows under it) or a list of them, or, of any other form (e.g. a
-// file, regions, a table), a form of the schema across the row. Each row
+// options rows under it) or a list of them, or, of any other form (e.g.
+// regions, a table), the row that the form of the schema makes of it (see
+// SchemaForm). Each row
 // is the home of the problems of its path (see Problems), its title the
 // library's, and what it is in its tooltip. An option set to its default
 // is left out of the configuration.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from './Problems';
 import { choicesOf, formsOf, isObject, membersOf, optionAbout, optionTitle, propertiesOf, resolve, retyped, typeOf, typesOf, withinBounds, type Defs, type Options, type Schema } from './schema';
-import { FileBox, SchemaForm } from './SchemaForm';
+import { UnitMenu, useQuantity } from './Quantity';
+import { FileBox, SchemaOption } from './SchemaForm';
 import { Caret } from './ui/basics';
-import { splitQuantity } from './ui/inputs';
 import { DropMenu } from './ui/overlays';
-import { ChoiceBox, NumberInput, Row } from './ui/rows';
+import { ChoiceBox, ListInput, NumberInput, Row, TextBox } from './ui/rows';
 import { unitText } from './units';
 import { significant } from './format';
 
@@ -224,9 +225,6 @@ export function OptionRow({
   const { defs } = ctx;
   const shape = shapeOf(node, defs, value);
   const all = alternatives(node, defs);
-  // (of a quantity: the unit picked while it has no number, which the
-  // number typed next takes)
-  const [pickedUnit, setPickedUnit] = useState<string | null>(null);
   const heading = title ?? optionTitle(node, name);
   const about = optionAbout(node, name);
   const unit = typeof node.unit === 'string' ? node.unit : (all.find((n) => typeof n.unit === 'string')?.unit as string | undefined);
@@ -237,9 +235,9 @@ export function OptionRow({
   const unset = typeof node.unset === 'string' ? node.unset : undefined;
   const from = (value === undefined || value === null) && ctx.fromData?.includes(String(path[0])) ? FROM_DATA : undefined;
   const line = from ? (SAYS_FROM_DATA.includes(shape) ? undefined : from) : sub ?? (unset ? (value === undefined || value === null ? unset : ' ') : hold ? ' ' : undefined);
-  const row = (box: ReactNode, beside?: ReactNode) => (
+  const row = (box: ReactNode) => (
     <ProblemField path={path} label={label ?? heading}>
-      <Row title={heading} titleProps={{ title: about }} unit={shownUnit} sub={line} box={box} beside={beside} />
+      <Row title={heading} titleProps={{ title: about }} unit={shownUnit} sub={line} box={box} />
     </ProblemField>
   );
   // (a name of a block of the project, e.g. the galaxy whose mass a piece
@@ -324,37 +322,7 @@ export function OptionRow({
   }
   if (shape === 'quantity') {
     const kinds = all.find((n) => isObject(n.unitKinds))?.unitKinds as Record<string, string[]> | undefined;
-    const [number, valueUnit] = typeof value === 'string' ? splitQuantity(value) : ['', ''];
-    const units = Object.values(kinds ?? {}).flat();
-    const squash = (u: string) => u.replace(/\s+/g, '');
-    const preferred = units.find((u) => (ctx.units ?? []).some((p) => squash(p) === squash(u)));
-    const chosen = valueUnit || pickedUnit || preferred || units[0] || '';
-    return row(
-      <NumberInput
-        value={number === '' ? undefined : Number(number)}
-        label={heading}
-        placeholder={from ?? 'none'}
-        valid={Number.isFinite}
-        className={from && 'sh-text'}
-        onChange={(v) => onChange(`${v} ${chosen}`.trim())}
-        onClear={() => onChange(undefined)}
-      />,
-      kinds ? (
-          <DropMenu
-            label={`The unit of ${heading.toLowerCase()}`}
-            width={200}
-            entries={Object.entries(kinds).flatMap(([kind, list]) => [{ section: kind }, ...list.map((u) => ({ label: unitText(u), current: u === chosen, onClick: () => (number === '' ? setPickedUnit(u) : onChange(`${number} ${u}`)) }))])}
-            target={
-              <button type="button" className="ob-unit-pick" title="Its unit">
-                {unitText(chosen)}
-                <Caret />
-              </button>
-            }
-          />
-      ) : (
-        chosen
-      ),
-    );
+    return <QuantityRow text={typeof value === 'string' ? value : undefined} kinds={kinds ?? {}} preferred={ctx.units} heading={heading} about={about} line={line} from={from} label={label ?? heading} path={path} onChange={onChange} />;
   }
   if (shape === 'measure') {
     const given = isObject(value) ? value : {};
@@ -461,16 +429,50 @@ export function OptionRow({
   if (shape === 'text') {
     return row(<TextBox value={typeof value === 'string' ? value : ''} label={heading} placeholder={typeof fallback === 'string' ? fallback : 'none'} onChange={(text) => onChange(text === '' ? undefined : text)} />);
   }
-  // (any other form: the schema's own, across the row)
+  // (any other form: the schema's own)
   return (
     <ProblemField path={path} label={label ?? heading}>
-      <div className="ob-form-row">
-        <Row title={heading} titleProps={{ title: about }} unit={shownUnit} sub={line} />
-        <div className="gm-form">
-          {/* (the form of the option itself, its title the row's) */}
-          <SchemaForm defs={defs} node={node} project={ctx.project} value={value as Options} onChange={onChange} blocks={ctx.blocks} openBlock={ctx.openBlock} />
-        </div>
-      </div>
+      <SchemaOption defs={defs} name={name} node={node} title={heading} sub={line} project={ctx.project} value={value} onChange={onChange} blocks={ctx.blocks} openBlock={ctx.openBlock} />
+    </ProblemField>
+  );
+}
+
+// An option of a quantity (see Quantity): its number in the box, its unit
+// a menu after the title
+function QuantityRow({
+  text,
+  kinds,
+  preferred,
+  heading,
+  about,
+  line,
+  from,
+  label,
+  path,
+  onChange,
+}: {
+  text: string | undefined;
+  kinds: Record<string, string[]>;
+  preferred?: string[];
+  heading: string;
+  about?: string;
+  line?: ReactNode;
+  // (what gives it while it is not given, see FROM_DATA)
+  from?: string;
+  label: string;
+  path: (string | number)[];
+  onChange: (value: unknown) => void;
+}) {
+  const { number, unit, setNumber, setUnit } = useQuantity(text, kinds, onChange, preferred);
+  return (
+    <ProblemField path={path} label={label}>
+      <Row
+        title={heading}
+        titleProps={{ title: about }}
+        unit={<UnitMenu label={`The unit of ${heading.toLowerCase()}`} unit={unit} kinds={kinds} onChange={setUnit} />}
+        sub={line}
+        box={<NumberInput value={number} label={heading} placeholder={from ?? 'none'} valid={Number.isFinite} className={from && 'sh-text'} onChange={setNumber} onClear={() => setNumber(undefined)} />}
+      />
     </ProblemField>
   );
 }
@@ -649,7 +651,7 @@ function GroupHead({ heading, about, line }: { heading: string; about?: string; 
 // An option of a choice or a value of its own (e.g. an extent that spans
 // the galaxies, or a number): a menu of the choices and "A value of its
 // own" while it is a choice; its value in the box, the same menu beside
-// it (in the column of units), while it is a value
+// it, while it is a value
 function ChoiceValueRow({
   name,
   node,
@@ -714,8 +716,7 @@ function ChoiceValueRow({
       width={260}
       entries={entries}
       target={
-        <button type="button" className="ob-unit-pick" title="A choice, or a value of its own">
-          {unit}
+        <button type="button" className="sh-icon" title="A choice, or a value of its own" aria-label="A choice, or a value of its own">
           <Caret />
         </button>
       }
@@ -723,7 +724,7 @@ function ChoiceValueRow({
   );
   return (
     <ProblemField path={path} label={label}>
-      <Row title={heading} titleProps={{ title: about }} sub={line} box={box} beside={valued && menu} data-option={name} />
+      <Row title={heading} titleProps={{ title: about }} unit={valued && unit} sub={line} box={box} beside={valued && menu} data-option={name} />
     </ProblemField>
   );
 }
@@ -824,32 +825,6 @@ function RecordItem({ ctx, record, heading, label, path, value, onChange, onRemo
   );
 }
 
-// A list of numbers as typed (e.g. '2 × 2 × 1'): a click selects it, to
-// type another over it; set as it is typed once each of its numbers is
-// valid; none, what no numbers read as
-function ListInput({ value, label, none = 'none', valid, onChange }: { value: unknown; label: string; none?: string; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
-  const [typing, setTyping] = useState<string | null>(null);
-  return (
-    <input
-      className="sh-num sh-text"
-      aria-label={label}
-      value={typing ?? listText(value)}
-      placeholder={none}
-      onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => {
-        setTyping(event.target.value);
-        const text = event.target.value.trim();
-        if (text === '') return onChange(undefined);
-        const parts = text.split(/\s*(?:[×x*,]|\s)\s*/i).filter(Boolean).map(Number);
-        if (parts.length === 0 || !parts.every(valid)) return;
-        onChange(parts);
-      }}
-      onBlur={() => setTyping(null)}
-      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-    />
-  );
-}
-
 // A pair as written: one number, if both are the same (a list, of each)
 export function pairText(value: unknown): string {
   const show = (v: unknown) => (typeof v === 'number' ? significant(v, 6) : '?');
@@ -857,37 +832,10 @@ export function pairText(value: unknown): string {
   return value === undefined || value === null ? '' : show(value);
 }
 
-// A list of numbers as written, apart by commas (one: the number)
-function listText(value: unknown): string {
-  const show = (v: unknown) => (typeof v === 'number' ? significant(v, 6) : '?');
-  if (Array.isArray(value)) return value.map(show).join(', ');
-  return value === undefined || value === null ? '' : show(value);
-}
-
 // Names as typed, apart by commas or spaces (none: undefined)
 function namesOf(text: string): string[] | undefined {
   const names = text.split(/[\s,]+/).filter(Boolean);
   return names.length ? names : undefined;
-}
-
-// A text, as typed: set as it is left (or entered)
-export function TextBox({ value, label, placeholder, narrow = false, onChange }: { value: string; label: string; placeholder: string; narrow?: boolean; onChange: (text: string) => void }) {
-  const [typing, setTyping] = useState<string | null>(null);
-  return (
-    <input
-      className={narrow ? 'sh-num sh-text ob-unit-box' : 'sh-num sh-text'}
-      aria-label={label}
-      value={typing ?? value}
-      placeholder={placeholder}
-      spellCheck={false}
-      onChange={(event) => setTyping(event.target.value)}
-      onBlur={() => {
-        if (typing !== null && typing.trim() !== value) onChange(typing.trim());
-        setTyping(null);
-      }}
-      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-    />
-  );
 }
 
 function required(node: Schema): boolean {

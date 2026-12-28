@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { firstSentence, formsOf, memberOf, typesOf } from './schema';
+import { firstSentence, formsOf, memberOf, retyped, typesOf } from './schema';
 
 test('the first sentence ends at a period before a capital or a bracket', () => {
   expect(firstSentence('A disk of rings. It is evaluated at every pixel.')).toBe('A disk of rings.');
@@ -23,4 +23,14 @@ test('a family that no option takes whole has the members of its definitions', (
   expect(formsOf(defs, 'tracer', { type: 'lines' }).form?.title).toBe('Emission lines');
   expect(typesOf(defs, 'psf').map((t) => t.value)).toEqual(['gauss']);
   expect(typesOf(defs, 'lsf')).toEqual([]);
+});
+
+test('an item given another type is of one of its forms', () => {
+  const form = (type: string, required: string[], optional: string[], example?: object) => ({ properties: Object.fromEntries([['type', { const: type }], ...[...required, ...optional].map((key) => [key, {}])]), required: ['type', ...required], examples: example ? [example] : undefined });
+  const start = { type: 'moffat', fwhm: 1, beta: 3 };
+  const defs = { psf: { oneOf: [form('gauss', ['sigma'], ['ratio']), form('ggauss', ['alpha', 'beta'], ['ratio']), form('moffat', ['alpha', 'beta'], ['ratio'], start), form('moffat', ['fwhm', 'beta'], ['ratio'])] } };
+  // (by what the library starts it with, or by what the item has)
+  expect(retyped(defs, 'psf', { type: 'gauss', sigma: 2, ratio: 0.9 }, 'moffat')).toEqual({ type: 'moffat', fwhm: 1, beta: 3, ratio: 0.9 });
+  expect(retyped(defs, 'psf', { type: 'ggauss', alpha: 2, beta: 4 }, 'moffat')).toEqual({ type: 'moffat', alpha: 2, beta: 4 });
+  expect(retyped(defs, 'psf', { type: 'moffat', alpha: 2, beta: 4 }, 'moffat')).toEqual({ type: 'moffat', alpha: 2, beta: 4 });
 });

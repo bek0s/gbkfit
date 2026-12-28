@@ -1,21 +1,23 @@
 // The rows of the sheets of the screens, on one grid for all of them, so
 // that every value starts at one edge: what a row is (its title and unit,
 // and a note under it), and its value in a box; and what the rows hold:
-// numbers, typed or dragged, tracks and choices.
+// numbers, typed or dragged, tracks, choices, texts and lists of numbers.
 import { useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { fitted } from '../format';
+import { fitted, significant } from '../format';
 import { snap } from '../values';
 import { Caret } from './basics';
 import { DropMenu, type MenuEntry } from './overlays';
 import { useRefusal } from './refused';
 
-// A row: what it is (its title, its unit after it, and a line under it),
-// its box, and what is beside the box (e.g. a slider, a pill); what it
-// holds across the row under them. A box of a number is as wide as a
-// number; any other takes the room that what is beside it leaves. One that
-// opens (onOpen; a chevron before its title says so) is opened by a click
-// on it, but on what it holds that takes a click (its box, its slider).
+// A row: what it is (its title, its unit after it, or a menu of its units,
+// and a line under it), its box, and what is beside the box (e.g. a
+// slider, a pill); what it holds across the row under them. A box of a
+// number is as wide as a number; any other takes the room that what is
+// beside it leaves. One that opens (onOpen; a chevron before its title
+// says so) is opened by a click on it, but on what it holds that takes a
+// click (its box, its slider). A row that is a block of its sheet by
+// itself (heading) has the title of one.
 export function Row({
   title,
   titleProps,
@@ -23,6 +25,7 @@ export function Row({
   sub,
   box,
   beside,
+  heading,
   open,
   onOpen,
   current,
@@ -34,10 +37,11 @@ export function Row({
   title: ReactNode;
   // (of its title: e.g. what drags its value, a tooltip)
   titleProps?: HTMLAttributes<HTMLElement>;
-  unit?: string;
+  unit?: ReactNode;
   sub?: ReactNode;
   box?: ReactNode;
   beside?: ReactNode;
+  heading?: boolean;
   open?: boolean;
   onOpen?: () => void;
   // (the row the keys act on, in a list)
@@ -51,6 +55,7 @@ export function Row({
       {...rest}
       ref={ref}
       className={['sh-row', onOpen && 'sh-opens', className].filter(Boolean).join(' ')}
+      data-heading={heading || undefined}
       data-open={open || undefined}
       data-current={current || undefined}
       onClick={
@@ -81,6 +86,12 @@ export function Row({
       {children}
     </div>
   );
+}
+
+// A row that is only read: what it is, and its value as text, from the edge
+// of the boxes
+export function Fact({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
+  return <Row className="sh-fact" title={title} titleProps={{ title: about }} box={<span>{children}</span>} />;
 }
 
 // The characters a number box shows of its value, at most (see fitted)
@@ -277,11 +288,28 @@ export function dragsAlong(onAt: (at: number) => void, onEnd?: () => void) {
   };
 }
 
+// The way each arrow key moves the knob of a track
+const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+
 // A track, its knob at a fraction of it; a drag or a click moves it (then
-// let go: onEnd); what else is on it, under its knob
-export function Track({ at, label, onAt, onEnd, children }: { at: number; label?: string; onAt: (at: number) => void; onEnd?: () => void; children?: ReactNode }) {
+// let go: onEnd), and of one with a step (a fraction), the arrow keys too;
+// what else is on it, under its knob
+export function Track({ at, label, step, onAt, onEnd, children }: { at: number; label?: string; step?: number; onAt: (at: number) => void; onEnd?: () => void; children?: ReactNode }) {
   return (
-    <div className="sh-track" role="slider" aria-label={label} aria-valuenow={at} {...dragsAlong(onAt, onEnd)}>
+    <div
+      className="sh-track"
+      role="slider"
+      aria-label={label}
+      aria-valuenow={at}
+      tabIndex={step === undefined ? undefined : 0}
+      onKeyDown={(event) => {
+        const by = ARROWS[event.key];
+        if (step === undefined || by === undefined) return;
+        event.preventDefault();
+        onAt(Math.max(0, Math.min(1, at + by * step)));
+      }}
+      {...dragsAlong(onAt, onEnd)}
+    >
       <div className="sh-fill" style={{ width: trackPlace(at) }} />
       {children}
       <div className="sh-knob" style={{ left: trackPlace(at) }} />
@@ -291,11 +319,12 @@ export function Track({ at, label, onAt, onEnd, children }: { at: number; label?
 
 // A choice, in the box of a row: what is chosen (faint, e.g. of none),
 // and a menu of the choices
-export function ChoiceBox({ label, text, title, entries, width = 240, faint, bad, disabled }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; faint?: boolean; bad?: boolean; disabled?: boolean }) {
+export function ChoiceBox({ label, text, title, entries, width = 240, search, faint, bad, disabled }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; search?: boolean; faint?: boolean; bad?: boolean; disabled?: boolean }) {
   return (
     <DropMenu
       label={label}
       width={width}
+      search={search}
       entries={entries}
       target={
         <button type="button" className="sh-num sh-choice" data-faint={faint || undefined} data-bad={bad || undefined} disabled={disabled} title={title ?? (typeof text === 'string' ? text : undefined)}>
@@ -303,6 +332,59 @@ export function ChoiceBox({ label, text, title, entries, width = 240, faint, bad
           <Caret />
         </button>
       }
+    />
+  );
+}
+
+// A list of numbers as typed (e.g. '2 × 2 × 1'): a click selects it, to
+// type another over it; set as it is typed once each of its numbers is
+// valid; none, what no numbers read as
+export function ListInput({ value, label, none = 'none', valid, onChange }: { value: unknown; label: string; none?: string; valid: (value: number) => boolean; onChange: (value: unknown) => void }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <input
+      className="sh-num sh-text"
+      aria-label={label}
+      value={typing ?? listText(value)}
+      placeholder={none}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => {
+        setTyping(event.target.value);
+        const text = event.target.value.trim();
+        if (text === '') return onChange(undefined);
+        const parts = text.split(/\s*(?:[×x*,]|\s)\s*/i).filter(Boolean).map(Number);
+        if (parts.length === 0 || !parts.every(valid)) return;
+        onChange(parts);
+      }}
+      onBlur={() => setTyping(null)}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+    />
+  );
+}
+
+// A list of numbers as written, apart by commas (one: the number)
+function listText(value: unknown): string {
+  const show = (v: unknown) => (typeof v === 'number' ? significant(v, 6) : '?');
+  if (Array.isArray(value)) return value.map(show).join(', ');
+  return value === undefined || value === null ? '' : show(value);
+}
+
+// A text, as typed: set as it is left (or entered)
+export function TextBox({ value, label, placeholder, narrow = false, onChange }: { value: string; label: string; placeholder: string; narrow?: boolean; onChange: (text: string) => void }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <input
+      className={narrow ? 'sh-num sh-text ob-unit-box' : 'sh-num sh-text'}
+      aria-label={label}
+      value={typing ?? value}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(event) => setTyping(event.target.value)}
+      onBlur={() => {
+        if (typing !== null && typing.trim() !== value) onChange(typing.trim());
+        setTyping(null);
+      }}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
     />
   );
 }

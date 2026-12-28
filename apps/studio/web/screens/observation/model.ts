@@ -1,13 +1,13 @@
 // The model of an observation of the Studio, without React: its options
-// (those of the library: see gbkfit.observation), in the blocks of its
-// sheet (its kind, its sampling, its instrument, what it sees, the noise
-// of its mock data, and more), and what each is in a few words. An
+// (those of the library: see gbkfit.observation), in the sections of its
+// sheet (its kind, what its kind alone has, its sampling, its instrument,
+// its light and noise), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
 import { firstSentence, isObject, memberOf, membersOf, propertiesOf, resolve, startOfMember, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/schema';
 
-// The options of an observation by the block of the sheet that sets them
-// (which block shows an option; every rule of them is the library's):
+// The options of an observation by the section of the sheet that sets them
+// (which section shows an option; every rule of them is the library's):
 // what it sees; its instrument and the noise of its mock data; how its
 // model is matched to the data a fit pairs it with; and how accurately
 // and fast it is made. The others of its kind (e.g. its pixels, its
@@ -17,14 +17,24 @@ export const MATCHING_KEYS = ['unit', 'offsets', 'flux_scale', 'pixel_weights', 
 export const ACCURACY_KEYS = ['oversampling', 'subpixels', 'depth', 'source_grid', 'dtype', 'fft_dtype'];
 const GROUPED = new Set(['type', 'instrument', 'noise', ...SEES_KEYS, ...MATCHING_KEYS, ...ACCURACY_KEYS]);
 
-// The options of the sampling that place it on the sky (its reference
-// pixel and position there, its rotation): of a fold of their own, under
-// the others
-export const PLACE_KEYS = ['rpix', 'rval', 'rota', 'sky_rval', 'slit_pa'];
+// The options of the sampling that a kind of observation alone has (e.g.
+// the slit of a long slit), in sections of their own, by title
+export const OWN_SECTIONS: { id: string; title: string; keys: string[] }[] = [
+  { id: 'moments', title: 'Moments', keys: ['orders', 'method', 'flux_floor'] },
+  { id: 'regions', title: 'Regions', keys: ['regions'] },
+  { id: 'slit', title: 'Slit', keys: ['slit_pa', 'slit_width', 'sky_rval'] },
+  { id: 'grism', title: 'Grism', keys: ['trace', 'slit_mask', 'exposures', 'sky_sampling', 'resampled'] },
+  { id: 'interferometer', title: 'Interferometer', keys: ['fov', 'coverage', 'transform', 'eps'] },
+  { id: 'profiles', title: 'Profiles', keys: ['functions', 'radii', 'assumed_distance', 'inclination'] },
+];
 
-// The options of a spectral axis shown first (its channels: how many, how
-// wide, where, and the convention of their velocities); the others in a
-// fold
+// The options of the sampling that place it on the sky (its reference
+// pixel and position there, its rotation), shown as asked
+export const PLACE_KEYS = ['rpix', 'rval', 'rota'];
+
+// The options of a spectral axis always shown (its channels: how many, how
+// wide, where, and the convention of their velocities); the others as
+// asked
 export const CHANNEL_KEYS = ['size', 'step', 'rval', 'convention'];
 
 // The kinds of observations, in the order of the library: each its type,
@@ -49,8 +59,8 @@ export function kindLine(description: unknown): string {
   return clause.trim();
 }
 
-// The options of the sampling of a kind (see the module), in the order of
-// its schema
+// The options of the sampling of a kind (see the module; also those in
+// sections of their own), in the order of its schema
 export function samplingKeys(member: Schema | undefined): string[] {
   return member ? Object.keys(propertiesOf(member)).filter((key) => !GROUPED.has(key)) : [];
 }
@@ -197,7 +207,6 @@ export function pairOf(value: unknown): [number, number] {
   return [Number(a) || 1, Number(b ?? a) || 1];
 }
 
-
 // An option of an observation as an object (none: an empty one)
 export function objectAt(options: Options, key: string): Options {
   const value = options[key];
@@ -209,7 +218,6 @@ export function textAt(options: Options, key: string): string | null {
   const value = options[key];
   return typeof value === 'string' ? value : null;
 }
-
 
 // An option set or removed at a path of options (an object made on the
 // way, one left empty removed)

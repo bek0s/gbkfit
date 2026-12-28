@@ -236,11 +236,13 @@ export function Check({
   onChange,
   label,
   title,
+  disabled,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
   title?: string;
+  disabled?: boolean;
 }) {
   return (
     <Checkbox
@@ -248,6 +250,7 @@ export function Check({
       onChange={(event) => onChange(event.currentTarget.checked)}
       label={label}
       title={title}
+      disabled={disabled}
       size="xs"
       className="ui-check"
     />
