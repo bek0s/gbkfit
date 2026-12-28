@@ -1,11 +1,13 @@
 // The parts of a fitter that its own screen (see FitterScreen) and the
 // recipe of a fit (see Recipe) share: the menu of the fitters of the
 // library, by family (each with what it is), and the options of a fitter
-// of a type, a row each, by the schema of its type (see OptionRows).
+// of a type, a row each, by the schema of its type (see OptionRows), those
+// seldom set shown as asked.
 import { blockPath, useFitterKinds, usePiece, useProject } from '../../api/queries';
-import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, retyped, type Defs, type Options, type TypeChoice } from '../../components/schema';
+import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, retyped, withKey, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
+import { countText, MoreRows } from '../../components/ui/more';
 import type { MenuEntry } from '../../components/ui/overlays';
-import { OptionRows, type RowsContext } from '../../components/OptionRows';
+import { bareNode, OptionRows, type RowsContext } from '../../components/OptionRows';
 
 // A kind of fitter of the library, as the server says it (see /fitters)
 export type FitterKind = NonNullable<ReturnType<typeof useFitterKinds>['data']>[number];
@@ -75,20 +77,52 @@ export function fitterTypeEntries(kinds: FitterKind[], types: TypeChoice[], defs
   return entries;
 }
 
+// The options of the fitters seldom set (which are shown as asked; what
+// they are is the library's): what stops them, how they step and report,
+// and the numerics of their errors
+const SELDOM = new Set([
+  ...['ftol', 'xtol', 'gtol', 'tolfun', 'tolx', 'dlogz', 'dlogz_init', 'frac_remain', 'f_live', 'min_ess', 'timeout'],
+  ...['step', 'f_scale', 'bipop', 'thin', 'width', 'light_mode', 'n_batch', 'batch', 'max_points', 'discard_exploration'],
+  ...['new_level_interval', 'save_interval', 'thread_steps', 'backtracking', 'beta', 'min_rows'],
+  ...['laplace_samples', 'rcond', 'seed', 'verbose'],
+]);
+
 // The options of a fitter of the options given, a row each, in the order
-// of the schema of its type (its type aside); none of a type the library
-// has not
-export function FitterOptionRows({ ctx, options, path, onChange }: { ctx: RowsContext; options: Options; path: (string | number)[]; onChange: (options: Options) => void }) {
+// of the schema of its type (its type aside), and those of its errors
+// after them; those seldom set under a line that shows them; none of a
+// type the library has not
+export function FitterOptionRows({ ctx, options, path, onChange }: { ctx: RowsContext; options: Options; path: Path; onChange: (options: Options) => void }) {
   const member = memberOf(ctx.defs, 'fitter', options.type);
   if (!member) return null;
-  return <OptionRows ctx={ctx} node={member} keys={fitterOptionKeys(ctx.defs, options)} value={options} onChange={onChange} path={path} />;
-}
-
-// The keys of the options of a fitter of its type, in the order of its
-// schema, its type aside
-export function fitterOptionKeys(defs: Defs | undefined, options: Options): string[] {
-  const member = memberOf(defs, 'fitter', options.type);
-  return Object.keys(propertiesOf(member)).filter((key) => key !== 'type');
+  // (its options, and those of its groups, e.g. of its uncertainty, which
+  // is no more than a caption of a few of them)
+  const properties = propertiesOf(member);
+  const groupOf = (key: string): Schema | null => {
+    const node = bareNode(properties[key], ctx.defs);
+    return isObject(node.properties) ? node : null;
+  };
+  const keys = Object.keys(properties).filter((key) => key !== 'type');
+  const parts = [
+    { path, node: member, keys: keys.filter((key) => !groupOf(key)), value: options, set: onChange },
+    ...keys.flatMap((key) => {
+      const node = groupOf(key);
+      const value = isObject(options[key]) ? options[key] : {};
+      return node ? [{ path: [...path, key], node, keys: Object.keys(propertiesOf(node)), value, set: (next: Options) => onChange(withKey(options, key, Object.keys(next).length ? next : undefined)) }] : [];
+    }),
+  ];
+  const rows = (seldom: boolean) =>
+    parts.map((part) => <OptionRows key={part.path.join('.')} ctx={ctx} node={part.node} keys={part.keys.filter((key) => SELDOM.has(key) === seldom)} value={part.value} onChange={part.set} path={part.path} />);
+  const more = parts.flatMap((part) => part.keys.filter((key) => SELDOM.has(key)).map((key) => part.value[key]));
+  return (
+    <>
+      {rows(false)}
+      {more.length > 0 && (
+        <MoreRows id={`fitter-more-${path.join('-')}`} title="More options" summary={countText(more.filter((value) => value != null).length)}>
+          {rows(true)}
+        </MoreRows>
+      )}
+    </>
+  );
 }
 
 // The options a fitter gives, in a few words: each by its title, with its

@@ -1,10 +1,9 @@
 // Inputs (of Mantine; see theme.ts), with the conventions of the Studio:
 // a number field whose value is its text (blank: none), clamped to its
-// range as it is left; a quantity as its text, of a number and a unit; a
-// choice of a few (segments) or of a list (a field whose list drops as the
-// menus do), or of several of a list (a field of the same look); and a
-// check.
-import { Autocomplete, Checkbox, defaultOptionsFilter, Input, SegmentedControl, Select, type ComboboxItem, type ComboboxItemGroup, type OptionsFilter } from '@mantine/core';
+// range as it is left; the parts of the text of a quantity; a choice of a
+// few (segments) or of a list (a field whose list drops as the menus do),
+// or of several of a list (a field of the same look); and a check.
+import { Checkbox, Input, SegmentedControl, Select, type ComboboxItem, type ComboboxItemGroup } from '@mantine/core';
 import { useRef, useState, type ComponentProps } from 'react';
 import { Caret } from './basics';
 import { DropMenu } from './overlays';
@@ -139,56 +138,6 @@ export function Choice({
 // number box of every screen (see NumberInput)
 export function NumberField({ value, onChange, ...box }: { value: string; onChange: (value: string) => void } & Omit<ComponentProps<typeof NumberInput>, 'value' | 'onChange' | 'onClear'>) {
   return <NumberInput {...box} value={value.trim() === '' ? undefined : Number(value)} onChange={(next) => onChange(String(next))} onClear={() => onChange('')} />;
-}
-
-// A quantity as its text (e.g. '2.5 Angstrom', as the library reads it):
-// its number and its unit, the units of its kinds suggested (by kind,
-// e.g. wavelength: Angstrom, nm, ...; any other can be typed). The list of
-// units shows them all (as tall as they are) until what is typed differs
-// from the unit the field held as it opened, and then those that match
-// it. Its value is blank of none; off, it shows one it is given.
-export function QuantityInput({
-  value,
-  units,
-  onChange,
-  label,
-  placeholders = ['value', 'unit'],
-  disabled,
-}: {
-  value: string;
-  units: Record<string, string[]>;
-  onChange: (value: string) => void;
-  // (what it is, which its parts are labelled by)
-  label: string;
-  placeholders?: [string, string];
-  disabled?: boolean;
-}) {
-  const [number, unit] = splitQuantity(value);
-  // (the unit the field held as its list opened)
-  const [opened, setOpened] = useState<string | null>(null);
-  // (Mantine's own filter, of options of any value, keeps some of those
-  // given: of their type)
-  const filter: OptionsFilter = (input) => (input.search === opened ? input.options : (defaultOptionsFilter(input) as typeof input.options));
-  const join = (n: string, u: string) => `${n.trim()} ${u.trim()}`.trim();
-  return (
-    <div className="ui-quantity">
-      <NumberField value={number} disabled={disabled} placeholder={placeholders[0]} label={`${label}: its value`} onChange={(next) => onChange(join(next, unit))} />
-      <Autocomplete
-        className="ui-quantity-unit"
-        disabled={disabled}
-        size="xs"
-        value={unit}
-        data={Object.entries(units).map(([group, items]) => ({ group, items }))}
-        filter={filter}
-        maxDropdownHeight="none"
-        onDropdownOpen={() => setOpened(unit)}
-        placeholder={placeholders[1]}
-        aria-label={`${label}: its unit`}
-        comboboxProps={{ width: 'max-content', position: 'bottom-start' }}
-        onChange={(next) => onChange(join(number, next))}
-      />
-    </div>
-  );
 }
 
 // The number and the unit of the text of a quantity (e.g. '2.5 Angstrom');

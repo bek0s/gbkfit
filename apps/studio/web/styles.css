@@ -592,130 +592,53 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
   .step-actions { grid-column: 2; grid-auto-flow: column; justify-content: start; }
 }
 
-/* The forms of the schema of the library (see SchemaForm): a row of each
-   option, its name at the left, its field and unit at the right */
-.schema-form { display: grid; gap: 6px; }
-.schema-member { display: grid; gap: 6px; }
-.schema-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px; }
-.schema-label { font: var(--text-data); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-.schema-label.text { font: var(--text-label); }
-.schema-required { margin-left: 2px; color: var(--warn); }
-.schema-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.schema-field > * { min-width: 0; }
-.schema-field > .ui-text, .schema-field > .ui-choice { flex: 1; }
-.schema-slide { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: 10px; min-width: 0; }
-.schema-slider { padding: 0 4px; }
-.schema-unit { flex: none; width: 42px; font: var(--text-data-small); color: var(--faint); }
-.schema-note { margin: 0; font: var(--text-label); }
-.schema-list, .schema-object { display: grid; gap: 8px; width: 100%; }
-/* (a list of forms, e.g. the PSFs of a sum, is as wide as the form, its
-   name above it; the rows of its forms have narrower names) */
-.schema-row:has(> .schema-field > .schema-list) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.schema-row:has(> .schema-field > .schema-list) > .schema-field > .schema-unit { display: none; }
-.schema-item .schema-row { grid-template-columns: 64px minmax(0, 1fr); }
-.schema-item { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }
-.schema-item-head { display: flex; align-items: center; justify-content: space-between; }
-.schema-kept { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.schema-kept code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-data-small); color: var(--muted); }
-/* The drawn response of an instrument (see Response) */
-/* (its figure and its form side by side, each of a fixed size, centred:
-   a window too small for them scrolls, never squeezes them (safe: from
-   their left edge, which centring would push out of reach); one larger
-   leaves page either side of them, as wide as its scroll bar is at its
-   right, so that they keep the centre. Its head is of their width, its
-   name over the left edge of the figure, its actions at the right edge
-   of the form. The figure is not a card, so that it frames no empty
-   space; its controls level with the top of the cards of the form) */
-.response-screen { --map-size: 440px; --figure: calc(var(--map-size) + 94px); }
-.rs-view { min-width: 0; min-height: 0; overflow: auto; display: grid; justify-content: center; align-content: start; padding: 18px; }
-/* (a noise model: its rows, as those of an observation; what its type
-   adds, as the library says) */
-.nz-view { min-width: 0; min-height: 0; overflow: auto; padding: 18px 24px; }
-.nz-about { max-width: 64ch; display: grid; gap: 6px; font: var(--text-body); color: var(--fg2); }
-.nz-about b { font: var(--text-label); font-weight: 600; color: var(--fg); }
-.nz-about p { margin: 0; }
-.response > .response-body { padding: 0; }
-.response-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.response-tools-end { display: flex; align-items: center; gap: 8px; }
-/* (the scale, of two halves of one width, so that its chip does not
-   change width as it flips) */
-.response-tools .ui-segments { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-/* (what it is drawn on: one box of a fixed width, framed as an input, of
-   its label, its size (x and y, and the link that keeps them one, of a
-   PSF), its unit, where it comes from and the button of its menu: its
-   words and numbers on one baseline, as their fonts differ, the row of
-   them centred in it (as a line of a wrapping row, which a baseline row
-   is not: it sits at the top); its buttons centred) */
-.response-pixels { display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 6px; height: 30px; padding: 0 4px 0 10px; box-sizing: border-box; border: 1px solid var(--line2); border-radius: 4px; background: var(--raise); }
-.response-pixels[data-family='psf'] { width: 330px; }
-.response-pixels[data-family='lsf'] { width: 290px; }
-.response-pixels-label { font: var(--text-label); color: var(--faint); white-space: nowrap; }
-.response-pixels-cell { display: inline-flex; align-items: baseline; gap: 1px; padding: 2px 5px; border: 1px solid transparent; border-radius: 3px; background: var(--panel2); cursor: text; }
-.response-pixels-cell:hover { border-color: var(--line2); }
-.response-pixels-cell:focus-within { border-color: var(--accent); }
-.response-pixels-field { width: 46px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--fg); font: var(--text-data); text-align: right; outline: none; }
-.response-pixels-suffix { font: var(--text-data); color: var(--muted); }
-.response-pixels-link { align-self: center; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--faint); }
-.response-pixels-link[data-linked] { color: var(--accent-text); }
-.response-pixels-link:hover { background: var(--panel2); }
-.response-pixels-link .icon { width: 14px; height: 14px; }
-.response-pixels-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-caption); color: var(--faint); text-align: right; }
-.response-pixels-open { align-self: center; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; color: var(--muted); }
-.response-pixels-open:hover { background: var(--panel2); color: var(--fg); }
-.response-pixels-note { margin-left: 8px; font: var(--text-caption); color: var(--faint); }
-.ui-menu .response-pixels-hint { font: var(--text-caption); }
-.response-problem { margin: 0; }
-.response-body { display: grid; gap: 14px; padding: 0 14px 14px; }
-/* (the map of a PSF, its cut along y at its side and along x under it, as
-   tall and as wide as it, and its colour bar) */
-/* (the map --map-size wide, or narrower by its width over its height on
-   the sky, --aspect, for pixels that are not square) */
-.psf-grid { --map: calc(var(--map-size) * min(1, var(--aspect, 1))); display: grid; grid-template-columns: var(--map) 84px; grid-template-rows: auto 84px auto auto; gap: 8px 10px; }
-.psf-tools { grid-row: 1; grid-column: 1 / -1; }
-.psf-xcut { grid-row: 2; grid-column: 1; }
-.psf-map { grid-row: 3; grid-column: 1; }
-.psf-map .map { aspect-ratio: var(--aspect, 1); height: auto; }
-.psf-ycut { grid-row: 3; grid-column: 2; }
-.psf-bar { grid-row: 4; grid-column: 1; }
-/* (the pixel the cuts go through, in the corner between them: its digits
-   right-aligned and of one width, so that they keep still) */
-.psf-at { grid-row: 2; grid-column: 2; align-self: end; display: grid; grid-template-columns: auto 1fr; gap: 3px 6px; margin: 0; font: var(--text-data-small); font-variant-numeric: tabular-nums; }
-.psf-at dt { font: var(--text-caption); color: var(--faint); }
-/* (blank while the cuts go through the centre, the peak, which it would
-   only repeat; it keeps its place) */
-.psf-at[data-idle] { visibility: hidden; }
-.psf-at dd { margin: 0; text-align: right; color: var(--fg); white-space: nowrap; }
-.cut { position: relative; margin: 0; width: 100%; height: 100%; }
-.cut svg { display: block; width: 100%; height: 100%; background: var(--panel2); border-radius: 4px; }
-/* (its lines: through the peak, the strongest; through the pixel clicked,
+/* (a value that a form of the schema cannot edit, see SchemaForm) */
+.schema-kept { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-code); color: var(--muted); }
+/* The drawn response of an instrument (see Response): the size of what it
+   is drawn on, among the tools; and what is wrong with it, in its place */
+.rs-size > .sh-num { width: 62px; height: 28px; }
+.rs-undrawn { margin: auto; }
+/* (a PSF: its map, the cuts along x over it and along y at its side, the
+   offsets from its centre hung about it, and its colour bar) */
+.psf-place { flex: 1; min-height: 0; }
+.psf-grid { display: grid; gap: 9px; }
+.psf-map { position: relative; grid-column: 1; }
+.psf-map > :is(.psf-x, .psf-y) { position: absolute; font: var(--text-tick); color: var(--fg2); white-space: nowrap; }
+.psf-map > .psf-x { top: calc(100% + 6px); transform: translateX(-50%); }
+.psf-map > .psf-y { right: calc(100% + 6px); transform: translateY(50%); }
+.psf-grid > .colour-bar { margin-top: 11px; }
+/* (the cuts: through the peak, the strongest; through the pixel clicked,
    which stays, a neutral; through that under the pointer, which follows
    it, the faintest; their marks dashed, in their colours) */
-.cut polyline { fill: none; vector-effect: non-scaling-stroke; }
+.cut { display: block; overflow: visible; }
+.cut text { font: var(--text-tick); fill: var(--fg2); }
+.cut .axis { stroke: var(--line2); }
+.cut polyline { fill: none; }
 .cut polyline.peak { stroke: var(--accent); stroke-width: 1.5; }
 .cut polyline.pinned { stroke: var(--fg2); stroke-width: 1.25; }
-.cut polyline.hover { stroke: var(--muted); stroke-width: 1; opacity: .7; }
-.cut .mark { stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.cut polyline.hover { stroke: var(--muted); opacity: .7; }
+.cut .mark { stroke-dasharray: 3 3; }
 .cut .mark.pinned { stroke: var(--fg2); opacity: .6; }
 .cut .mark.hover { stroke: var(--faint); opacity: .7; }
-/* (the pixel clicked, on the map, in the colour of its cuts) */
-.psf-map .map-mark { stroke: var(--fg2); }
 /* (its FWHM: the contour at half its peak on the map, that level on the
-   cuts, and their key in the corner by the colour bar) */
-.map-contour { fill: none; stroke: var(--fg); stroke-width: 1; opacity: .75; vector-effect: non-scaling-stroke; }
-.cut .width { stroke: var(--fg); stroke-width: 1; opacity: .75; vector-effect: non-scaling-stroke; }
-/* (and of an LSF, that level on its plot, and its key over the plot, at
-   its top right) */
-.response .spectrum .width { stroke: var(--fg); stroke-width: 1; opacity: .75; vector-effect: non-scaling-stroke; }
-/* (the key of the FWHM, in the top right corner of the map or the plot,
-   on a chip, as the map under it may not be dark there) */
-.psf-map { position: relative; }
-.fwhm-key { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 3px; background: color-mix(in srgb, var(--bg) 70%, transparent); font: var(--text-caption); color: var(--muted); pointer-events: none; }
-.fwhm-key-line { width: 14px; border-top: 1px solid var(--fg); opacity: .75; }
-.spectrum .fwhm-key { top: 8px; }
-/* (of the size of the figure of a PSF: as wide as its map and y-cut, as
-   tall as its cuts, map and colour bar) */
-.response-profiles { display: grid; gap: 8px; width: var(--figure); }
-.response .spectrum { height: calc(var(--map-size) + 100px); }
+   cuts, and their key, on a chip, as the map under it may not be dark) */
+.map-contour { fill: none; stroke: var(--fg); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+.cut .width { stroke: var(--fg); stroke-width: 1.3; }
+.fwhm-key { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 6px; padding: 2px 7px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 85%, transparent); font: var(--text-caption); color: var(--fg2); }
+.fwhm-key i { width: 16px; height: 1.5px; background: var(--fg); }
+/* (an LSF, as tall as its place) */
+.picture-body > .spectrum { flex: 1; min-height: 160px; }
+/* (a noise model: an example of it, and the distribution of its values, as
+   tall, beside it, or under it in a narrow window) */
+.nz-body { --side: min(55cqw, 100cqh - 82px); flex-direction: row; gap: 66px; container-type: size; }
+.nz-body > .map-panel { flex: none; width: var(--side); height: calc(var(--side) + 60px); }
+.nz-values { flex: 1; min-width: 0; margin: 0; }
+.nz-values .spectrum { height: calc(var(--side) + 12px); }
+@container picture (max-width: 620px) {
+  .nz-body { --side: min(100cqw, 60cqh); flex-direction: column; gap: 14px; overflow: auto; }
+  .nz-values { flex: none; }
+  .nz-values .spectrum { height: 230px; }
+}
 /* The drafts of the screens of galaxies and observations (see Drafts) */
 .outline { padding: 8px; display: grid; gap: 1px; }
 @media (max-width: 1100px) {
@@ -1166,24 +1089,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-piece-head:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .sh-piece[data-selected] > .sh-piece-head, .sh-piece[data-selected] > .problem-field > .sh-piece-head { background: var(--sel); }
 .sh-piece[data-hidden] .sh-piece-text, .sh-piece[data-hidden] .sh-dot { opacity: .4; }
-.sh-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 /* (its chevron a button of its own, which folds and unfolds; larger than
-/* (a row that is only read, and the caption of a group of rows) */
-.sh-fact { min-height: 24px; }
-.sh-fact .sh-control > span { font: var(--text-data); color: var(--fg); overflow-wrap: anywhere; }
-.sh-caption { margin: 8px 0 2px; font: var(--text-caption); color: var(--faint); }
-/* (rows seldom set, under a line that shows them; marked by their problems
-   while they are hidden) */
-.more-head { width: calc(100% + 6px); display: flex; align-items: center; gap: 8px; min-height: 29px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 5px; background: none; text-align: left; }
-.more-head:hover { background: var(--panel2); }
-.more-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.more-head b { flex: none; font: var(--text-label); color: var(--fg); }
-.more-head span { min-width: 0; overflow: hidden; font: var(--text-label); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.more-rows[data-open] > .more-head .sh-chev { transform: rotate(90deg); }
-.more-rows[data-severity="error"] > .more-head { box-shadow: inset 2px 0 0 var(--err); }
-.more-rows[data-severity="warning"] > .more-head { box-shadow: inset 2px 0 0 var(--warn); }
-.more-body { margin-left: 20px; }
-.more-body[hidden] { display: none; }
    it to the pointer, by a padding its margins take back) */
 .sh-fold { display: grid; margin: 1px -4px -4px; padding: 4px; border: 0; border-radius: 4px; background: none; cursor: pointer; }
 .sh-fold:hover .sh-chev { stroke: var(--fg); }
@@ -1266,7 +1172,24 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-track { position: relative; height: 18px; cursor: pointer; touch-action: none; user-select: none; }
 .sh-track::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--line2); }
 .sh-fill { position: absolute; left: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--muted); }
+.sh-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 .sh-knob { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fg); }
+/* (a row that is only read, and the caption of a group of rows) */
+.sh-fact { min-height: 24px; }
+.sh-fact .sh-control > span { font: var(--text-data); color: var(--fg); overflow-wrap: anywhere; }
+.sh-caption { margin: 8px 0 2px; font: var(--text-caption); color: var(--faint); }
+/* (rows seldom set, under a line that shows them; marked by their problems
+   while they are hidden) */
+.more-head { width: calc(100% + 6px); display: flex; align-items: center; gap: 8px; min-height: 29px; margin-left: -6px; padding: 0 6px; border: 0; border-radius: 5px; background: none; text-align: left; }
+.more-head:hover { background: var(--panel2); }
+.more-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.more-head b { flex: none; font: var(--text-label); color: var(--fg); }
+.more-head span { min-width: 0; overflow: hidden; font: var(--text-label); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.more-rows[data-open] > .more-head .sh-chev { transform: rotate(90deg); }
+.more-rows[data-severity="error"] > .more-head { box-shadow: inset 2px 0 0 var(--err); }
+.more-rows[data-severity="warning"] > .more-head { box-shadow: inset 2px 0 0 var(--warn); }
+.more-body { margin-left: 20px; }
+.more-body[hidden] { display: none; }
 
 /* the lens screen (see screens/lens): the path of the light, in its sheet
    (see .sh-*); and its planes, the image plane as large a square as fits
@@ -1640,21 +1563,15 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-map-none, .fx-map-empty { color: var(--faint); font: var(--text-caption); }
 .fx-map-empty { margin: 0; padding: 4px 14px 14px; }
 
-/* the screen of a fitter (see screens/fit/FitterScreen): its sheet, the
-   rows of that of an observation; the fits that use it, links; and its
-   picture, the fitters of the library side by side, its own marked */
-.ft-uses { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.ft-use { width: 100%; padding: 4px 6px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: var(--text-data); text-align: left; cursor: pointer; }
-.ft-use:hover { background: var(--panel2); }
-.ft-use:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ft-picture { min-height: 0; overflow: auto; display: grid; align-content: start; gap: 8px; padding: 12px 18px 24px; }
-.ft-note { margin: 0 0 4px; color: var(--faint); font: var(--text-caption); }
-.ft-kinds td { vertical-align: top; }
-.ft-kinds td.ft-takes { font: var(--text-data-small); white-space: normal; }
-.ft-type { display: block; font: var(--text-data-small); color: var(--faint); }
-.ft-kind[aria-current] td { background: var(--sel); }
-.ft-kind[aria-current] td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
-.ft-yes { color: var(--ok); }
+/* the screen of a fitter (see screens/fit/FitterScreen): its picture, the
+   fitters of the library side by side, its own marked, each chosen by its
+   name */
+.ft-picture { flex: 1; min-height: 0; overflow: auto; padding: 12px 18px 24px var(--pic); }
+.ft-kinds :is(th, td):first-child { padding-left: 0; }
+.ft-name { padding: 0; border: 0; background: none; color: var(--fg); font: var(--text-heading); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; cursor: pointer; }
+.ft-name:hover { text-decoration-color: currentColor; }
+.ft-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.ft-kinds tr[aria-current] td { background: var(--sel); }
 .ft-no { color: var(--faint); }
 
 /* overviews: the screen of all the blocks of a section, a table of them.

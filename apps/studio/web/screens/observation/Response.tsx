@@ -5,27 +5,35 @@
 // its own scale, or on pixels (channels) of a size given or of a dataset of
 // the project (an LSF of widths of wavelength or frequency, at the rest of
 // a line), as a fraction of its peak, linear or logarithmic (its wings),
-// with what it amounts to (its widths along its axes, the solid angle of
-// its beam, its resolving power) and the blocks that name it. Its edits
-// are written to its file when saved (also Ctrl+S).
-import { Combobox, Menu, UnstyledButton } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+// as large as its place allows; with what it amounts to (its widths along
+// its axes, the solid angle of its beam, its resolving power) and the
+// blocks that name it. Its edits are written to its file when saved (also
+// Ctrl+S).
+import { useDebouncedValue, useElementSize } from '@mantine/hooks';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { blockPath, useDescription, useLsfView, useObservationSampling, usePartDescription, usePiece, useProject, usePsfView, useReferences, type LsfAt, type Medium, type Reading, type SpectralKindOption, type Velocity } from '../../api/queries';
 import { kept } from '../../components/arrays';
 import { ColourBar } from '../../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../../components/colours';
-import { significant } from '../../components/format';
+import { grouped, significant, ticks } from '../../components/format';
 import { CutPlot } from '../../components/CutPlot';
 import { contourPath, widthAt, type Width } from '../../components/contour';
 import { LinkIcon, UnlinkIcon } from '../../components/icons';
+import { PictureName } from '../../components/MapPanel';
 import { MapView } from '../../components/MapView';
 import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { UnitMenu, useQuantity } from '../../components/Quantity';
 import { SchemaForm } from '../../components/SchemaForm';
 import { unitKinds, type Options } from '../../components/schema';
 import { SpectrumPlot } from '../../components/SpectrumPlot';
-import { Choice, NumberField, QuantityInput, Segments, splitQuantity } from '../../components/ui/inputs';
+import { splitQuantity, Segments } from '../../components/ui/inputs';
+import type { MenuEntry } from '../../components/ui/overlays';
+import { InPlace } from '../../components/ui/places';
+import { ChoiceBox, Fact, NumberInput, Row } from '../../components/ui/rows';
 import { Section } from '../../components/ui/section';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
+import { Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
+import { unitText } from '../../components/units';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
 import { ScreenHead } from '../../shell/ScreenHead';
@@ -34,7 +42,6 @@ import { useEditedBlock } from '../editing';
 import { draftOfDataset, kindOfType } from '../dataset/model';
 import { useKindInfo } from '../dataset/hooks';
 import { objectAt, textAt } from './model';
-import { Sheet, SheetLayout } from '../../components/ui/sheet';
 
 export type Family = 'psf' | 'lsf';
 
@@ -42,9 +49,9 @@ export type Family = 'psf' | 'lsf';
 // options are the library's start of it)
 const FIRST_TYPES: Record<string, string> = { psf: 'gauss', lsf: 'gauss' };
 
-const UNITS: Record<Family, { step: string; what: string; of: string }> = {
-  psf: { step: 'arcsec', what: 'The size of the pixels', of: 'pixels' },
-  lsf: { step: 'km/s', what: 'The width of the channels', of: 'channels' },
+const UNITS: Record<Family, { what: string; of: string }> = {
+  psf: { what: 'Pixel size', of: 'pixels' },
+  lsf: { what: 'Channel width', of: 'channels' },
 };
 
 // The size of the pixels it is drawn on, along x and y (arcsec), of a PSF;
@@ -153,14 +160,14 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   const wanting =
     widths === null
       ? known && described.isSuccess
-        ? 'Not drawn: its options have problems (see them).'
+        ? 'Nothing to draw yet'
         : null
       : of === null
       ? own === null
-        ? `Its widths are in ${widths.filter((width) => width.kind !== PIXELS).map((width) => width.unit).join(' and ')}, which share no axis: draw it on an observation or a dataset.`
+        ? `Widths in ${widths.filter((width) => width.kind !== PIXELS).map((width) => unitText(width.unit)).join(' and ')} share no axis: choose an observation or a dataset`
         : null
       : byRest.length > 0 && rest === null && !onData.pending
-        ? `${of.name} gives no rest of a line, which its widths in ${byRest[0].unit} need to span km/s: give it one (its spectral rest).`
+        ? `${of.name} gives no rest of a line, which widths in ${unitText(byRest[0].unit)} need`
         : null;
   const lsf: LsfDrawing = {
     at: { step: widthOf(step), rest, unit: of === null && own !== 'km/s' ? own : null, channel: null },
@@ -187,7 +194,6 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
       {options !== undefined && shown !== undefined && (
         <SheetLayout
           picture={
-            <div className="rs-view">
             <Preview
               family={family}
               project={project}
@@ -195,16 +201,15 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
               step={step}
               lsf={lsf}
               pixels={<DrawnOn family={family} project={project} path={path} drawn={drawn} onDrawn={setDrawn} used={used} unit={lsf.at.unit ?? 'km/s'} />}
-              problem={of !== null && onData.problem && <p className="note response-problem">{onData.problem}</p>}
+              problem={of === null ? null : onData.problem}
             />
-            </div>
           }
           sheet={
             <Sheet label={`The ${family.toUpperCase()}`}>
-              <Section id={`${family}-options`} title="Options">
+              <Section id={`${family}-options`} title={family.toUpperCase()}>
                 {edited.defs ? (
                   <ProblemField path={[]} label="Options">
-                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={edited.set} firstTypes={FIRST_TYPES} sliders />
+                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={edited.set} path={[]} firstTypes={FIRST_TYPES} typeTitle="Shape" sliders />
                   </ProblemField>
                 ) : (
                   <p className="note">Reading the options of the library…</p>
@@ -225,14 +230,12 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   );
 }
 
-// What it is drawn on, a control of the view (not an option of the block,
+// What it is drawn on, a tool of the picture (not an option of the block,
 // which has no pixels of its own: an observation draws it on those of its
-// data): one box of a fixed width, which shows the size of the pixels (x
-// and y, linked unless they differ) or of the channels it is drawn on and
-// where it comes from, and takes one typed; its menu chooses fine ones (to
-// see its shape) or those of an observation (first those that use it) or
-// of a dataset of the project (to see it as the model draws it), each in a
-// submenu. Nothing appears or moves as it changes.
+// data): the size of the pixels (x and y, linked unless they differ) or of
+// the channels, as drawn or typed, and a menu of what gives it: fine ones
+// (to see its shape), or those of an observation (first those that use it)
+// or of a dataset of the project (to see it as the model draws it).
 function DrawnOn({
   family,
   project,
@@ -252,104 +255,69 @@ function DrawnOn({
   // (of an LSF, the unit of its channels)
   unit: string;
 }) {
-  const [opened, setOpened] = useState(false);
   // (x and y kept one, but where those chosen differ)
   const [linked, setLinked] = useState(true);
   const pieces = useProject(project).data?.pieces;
   const references = useReferences(path).data ?? [];
   const users = new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
   const observations = pieces?.observations ?? [];
-  const units = UNITS[family];
-  const psf = family === 'psf';
+  const { what, of } = UNITS[family];
+  const isPsf = family === 'psf';
   const [x, y] =
     drawn.source === 'typed' ? [drawn.x, drawn.y] : used === null ? ['', ''] : [significant(used[0], 3), significant(used[1] ?? used[0], 3)];
   useEffect(() => {
     if (drawn.source !== 'typed' && used !== null && used.length === 2 && used[0] !== used[1]) setLinked(false);
   }, [used?.join()]);
-  const source = drawn.source === 'own' ? 'Fine' : drawn.source === 'typed' ? '' : drawn.name;
-  const choose = (next: Drawn) => {
-    onDrawn(next);
-    setOpened(false);
-  };
-  // (the items of a submenu: those of the blocks given, the one in use
-  // marked; none, said)
-  const items = (kind: 'dataset' | 'observation', names: string[], note?: (name: string) => string | undefined) =>
-    names.length === 0 ? (
-      <Menu.Item disabled>None in the project</Menu.Item>
-    ) : (
-      names.map((name) => (
-        <Menu.Item
-          key={name}
-          onClick={() => choose({ source: kind, name })}
-          data-current={(drawn.source === kind && drawn.name === name) || undefined}
-          rightSection={note?.(name) && <small className="response-pixels-note">{note(name)}</small>}
-        >
-          {name}
-        </Menu.Item>
-      ))
-    );
-  const suffix = psf ? '″' : unit;
+  // (the entries of a submenu: those of the blocks given; none, said)
+  const entries = (source: 'dataset' | 'observation', names: string[]): MenuEntry[] =>
+    names.length === 0
+      ? [{ label: 'None in the project', disabled: true, onClick: () => {} }]
+      : names.map((name) => ({
+          label: name,
+          description: source === 'observation' && users.has(name) ? 'Uses it' : undefined,
+          current: drawn.source === source && drawn.name === name,
+          onClick: () => onDrawn({ source, name }),
+        }));
   return (
-    <Menu opened={opened} onChange={(next) => !next && setOpened(false)} position="bottom-end" offset={4} width="target" classNames={{ dropdown: 'ui-menu' }}>
-      <Menu.Target>
-        <div className="response-pixels" data-family={family}>
-          <span className="response-pixels-label">{psf ? 'Pixel size' : 'Channel width'}</span>
-          <SizeField value={x} unit={suffix} label={psf ? 'The size of the pixels along x' : units.what} onChange={(next) => onDrawn({ source: 'typed', x: next, y: linked || !psf ? next : y })} />
-          {psf && (
-            <>
-              <UnstyledButton
-                className="response-pixels-link"
-                aria-label={linked ? 'Let x and y differ' : 'Keep x and y one'}
-                title={linked ? 'x and y are one: click to let them differ' : 'x and y differ: click to keep them one'}
-                data-linked={linked || undefined}
-                onClick={() => {
-                  if (!linked && x !== y) onDrawn({ source: 'typed', x, y: x });
-                  setLinked(!linked);
-                }}
-              >
-                {linked ? <LinkIcon /> : <UnlinkIcon />}
-              </UnstyledButton>
-              <SizeField value={y} unit={suffix} label="The size of the pixels along y" onChange={(next) => onDrawn({ source: 'typed', x: linked ? next : x, y: next })} />
-            </>
-          )}
-          <span className="response-pixels-source" title={source}>
-            {source}
-          </span>
-          <UnstyledButton className="response-pixels-open" aria-label={`Choose the ${units.of} it is drawn on`} onClick={() => setOpened((o) => !o)}>
-            <Combobox.Chevron />
-          </UnstyledButton>
-        </div>
-      </Menu.Target>
-      <Menu.Dropdown>
-        <Menu.Item onClick={() => choose({ source: 'own' })} data-current={drawn.source === 'own' || undefined} rightSection={<small className="response-pixels-note">To see its shape</small>}>
-          Fine
-        </Menu.Item>
-        <Menu.Sub>
-          <Menu.Sub.Target>
-            <Menu.Sub.Item data-current={drawn.source === 'observation' || undefined}>From an observation</Menu.Sub.Item>
-          </Menu.Sub.Target>
-          <Menu.Sub.Dropdown className="ui-menu ui-menu-scroll">
-            {items('observation', [...observations.filter((o) => users.has(o)), ...observations.filter((o) => !users.has(o))], (o) => (users.has(o) ? 'Uses it' : undefined))}
-          </Menu.Sub.Dropdown>
-        </Menu.Sub>
-        <Menu.Sub>
-          <Menu.Sub.Target>
-            <Menu.Sub.Item data-current={drawn.source === 'dataset' || undefined}>From a dataset</Menu.Sub.Item>
-          </Menu.Sub.Target>
-          <Menu.Sub.Dropdown className="ui-menu ui-menu-scroll">{items('dataset', pieces?.datasets ?? [])}</Menu.Sub.Dropdown>
-        </Menu.Sub>
-        <Menu.Divider />
-        <Menu.Label className="response-pixels-hint">Or type a size in the box</Menu.Label>
-      </Menu.Dropdown>
-    </Menu>
+    <>
+      <span className="tool-value rs-size">
+        {what}
+        <SizeField value={x} label={isPsf ? `${what}, x` : what} onChange={(next) => onDrawn({ source: 'typed', x: next, y: linked || !isPsf ? next : y })} />
+        {isPsf && (
+          <>
+            <ToolButton
+              label={linked ? 'x and y are one: click to let them differ' : 'x and y differ: click to keep them one'}
+              pressed={linked}
+              onClick={() => {
+                if (!linked && x !== y) onDrawn({ source: 'typed', x, y: x });
+                setLinked(!linked);
+              }}
+            >
+              {linked ? <LinkIcon /> : <UnlinkIcon />}
+            </ToolButton>
+            <SizeField value={y} label={`${what}, y`} onChange={(next) => onDrawn({ source: 'typed', x: linked ? next : x, y: next })} />
+          </>
+        )}
+        {isPsf ? '″' : unitText(unit)}
+      </span>
+      <ToolMenu
+        label={`The ${of} it is drawn on`}
+        text={drawn.source === 'own' ? 'Fine' : drawn.source === 'typed' ? 'Typed' : drawn.name}
+        entries={[
+          { label: 'Fine', description: 'To see its shape', current: drawn.source === 'own', onClick: () => onDrawn({ source: 'own' }) },
+          { label: 'From an observation', entries: entries('observation', [...observations.filter((o) => users.has(o)), ...observations.filter((o) => !users.has(o))]) },
+          { label: 'From a dataset', entries: entries('dataset', pieces?.datasets ?? []) },
+        ]}
+      />
+    </>
   );
 }
 
-// A size in the box of what it is drawn on, with its unit: typed, or
-// stepped by the wheel over it or the arrow keys in it, each step about 5%
-// of it (as those of the sliders of widths), to 3 significant digits
-function SizeField({ value, unit, label, onChange }: { value: string; unit: string; label: string; onChange: (value: string) => void }) {
-  const cell = useRef<HTMLLabelElement>(null);
+// A size of what it is drawn on: typed, or stepped by the wheel over it or
+// the arrow keys in it, each step about 5% of it (as those of the sliders
+// of widths), to 3 significant digits
+function SizeField({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
+  const field = useRef<HTMLInputElement>(null);
   // (the value and how it changes as they are now, for the listener of the
   // wheel, added once)
   const latest = useRef({ value, onChange });
@@ -361,7 +329,7 @@ function SizeField({ value, unit, label, onChange }: { value: string; unit: stri
   // (the wheel moves the value, not the page: a listener that is not
   // passive, which React's is)
   useEffect(() => {
-    const element = cell.current;
+    const element = field.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
@@ -371,21 +339,21 @@ function SizeField({ value, unit, label, onChange }: { value: string; unit: stri
     return () => element.removeEventListener('wheel', onWheel);
   }, []);
   return (
-    <label ref={cell} className="response-pixels-cell" title={`${label}: type it, or turn the wheel over it`}>
-      <input
-        className="response-pixels-field"
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-          event.preventDefault();
-          step(event.key === 'ArrowUp' ? 1 : -1);
-        }}
-        inputMode="decimal"
-        aria-label={label}
-      />
-      <span className="response-pixels-suffix">{unit}</span>
-    </label>
+    <input
+      ref={field}
+      className="sh-num"
+      value={value}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => onChange(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        step(event.key === 'ArrowUp' ? 1 : -1);
+      }}
+      inputMode="decimal"
+      aria-label={label}
+      title={`${label} (the wheel over it changes it)`}
+    />
   );
 }
 
@@ -433,12 +401,12 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const pending = observation.isLoading || sampling.isLoading || datasetPiece.isLoading || arrays.isLoading;
   if (of === null) return { step: null, rest: null, pending: false, problem: null };
   if (pending) return { step: null, rest: null, pending, problem: `Reading ${name ?? of.name}…` };
-  if (of.source === 'observation' && options === undefined) return { step: null, rest: null, pending, problem: `Cannot read ${of.name}.` };
+  if (of.source === 'observation' && options === undefined) return { step: null, rest: null, pending, problem: `Cannot read ${of.name}` };
   // (of an observation, the pixels of its field or its channels)
   if (name === null) {
     const { field = null, channels = null } = sampling.data ?? {};
     const own: Step = family === 'psf' ? (field && [Math.abs(field.step[0]), Math.abs(field.step[1])]) : channels && [Math.abs(channels.step)];
-    const problem = own !== null ? null : sampling.error ? `${of.name}: ${problemText(sampling.error.message)}` : `${of.name} gives no ${UNITS[family].of}.`;
+    const problem = own !== null ? null : sampling.error ? `${of.name}: ${problemText(sampling.error.message)}` : `${of.name} gives no ${UNITS[family].of}`;
     return { step: own, rest: textAt(spectral, 'rest'), pending: false, problem };
   }
   // (of a PSF, its x and y; of an LSF, the width of its channels)
@@ -447,8 +415,8 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
     step !== null
       ? null
       : family === 'lsf' && array && kept(array).length < 3
-        ? `${name} has no spectral axis: an LSF is drawn on the channels of a cube.`
-        : `The header of ${name} does not give its ${UNITS[family].of}${array?.ambiguous_velocity ? ' (say whether its velocities are radio or optical)' : ''}.`;
+        ? `${name} has no spectral axis`
+        : `The header of ${name} gives no ${UNITS[family].of}${array?.ambiguous_velocity ? ' (its velocities: radio or optical?)' : ''}`;
   return { step, rest: array?.rest ?? given, pending: false, problem };
 }
 
@@ -480,7 +448,19 @@ function scaled(values: number[], peak: number, scale: Scale): number[] {
   return values.map((v) => (v > 0 ? Math.max(FLOOR, Math.log10(v / peak)) : FLOOR));
 }
 
-// The response drawn, of its options
+// How far a response is shown: out to the farthest pixel or channel above
+// this fraction of its peak (on a log scale, whose point is its faint
+// wings, another)
+const FAINTEST: Record<Scale, number> = { linear: 1e-3, log: 10 ** FLOOR };
+
+// The values of a scale with a number on it, what its values are, and the
+// half of the peak, at which the width of a response is its FWHM
+const NUMBERS: Record<Scale, number[]> = { linear: [0, 0.5, 1], log: [-4, -2, 0] };
+const VALUES: Record<Scale, string> = { linear: 'fraction of the peak', log: 'log₁₀ of the fraction of the peak' };
+const HALF: Record<Scale, number> = { linear: 0.5, log: Math.log10(0.5) };
+const LIMITS: Record<Scale, [number, number]> = { linear: [0, 1], log: [FLOOR, 0] };
+
+// The response drawn, of its options, under its tools
 function Preview({
   family,
   project,
@@ -498,45 +478,71 @@ function Preview({
   lsf: LsfDrawing;
   // (what it is drawn on, chosen; and why that is not known, if it is not)
   pixels: ReactNode;
-  problem: ReactNode;
+  problem: string | null;
 }) {
   const [scale, setScale] = useState<Scale>('linear');
-  // (its controls, in a row over the figure, as wide as it, so that they
-  // stay by it however wide the window is)
-  const tools = (
-    <div className="response-tools">
-      {pixels}
-      <div className="response-tools-end">
-        <Segments
-          items={[
-            { value: 'linear', label: 'Linear' },
-            { value: 'log', label: 'Log' },
-          ]}
-          value={scale}
-          label="The scale of its values"
-          onChange={setScale}
-        />
-      </div>
-    </div>
-  );
   return (
-    <div className="viewer response">
-      {family === 'psf' ? (
-        <PsfPreview project={project} options={options} step={step} scale={scale} tools={tools} problem={problem} />
-      ) : (
-        <LsfPreview project={project} options={options} step={step} lsf={lsf} scale={scale} tools={tools} problem={problem} />
-      )}
-    </div>
+    <Picture label={`The ${family.toUpperCase()} drawn`}>
+      <ToolBar
+        alone
+        end={
+          <Segments
+            items={[
+              { value: 'linear', label: 'Linear' },
+              { value: 'log', label: 'Logarithmic' },
+            ]}
+            value={scale}
+            label="The scale of its values"
+            onChange={setScale}
+          />
+        }
+      >
+        {pixels}
+      </ToolBar>
+      <div className="picture-body">
+        {family === 'psf' ? <PsfFigure project={project} options={options} step={step} scale={scale} problem={problem} /> : <LsfFigure project={project} options={options} lsf={lsf} scale={scale} problem={problem} />}
+      </div>
+    </Picture>
   );
 }
 
-// What a preview of each family is given: its options, what it is drawn
-// on, its scale, and its controls and why its pixels are not known, if
-// they are not, to lay out
-type PreviewProps = { project: string; options: Options; step: Step; scale: Scale; tools: ReactNode; problem: ReactNode };
+// The name of a figure, and what its values are, or else what is wrong with
+// what it is drawn on (problem), or why it is of the last drawing (error)
+function FigureName({ title, scale, problem, error }: { title: string; scale: Scale; problem: string | null; error: string | null }) {
+  const wrong = problem ?? error;
+  return (
+    <PictureName
+      title={title}
+      about={
+        wrong === null ? (
+          VALUES[scale]
+        ) : (
+          <span className="picture-about" data-warn={problem !== null || undefined} data-bad={problem === null || undefined} title={wrong}>
+            {wrong}
+          </span>
+        )
+      }
+    />
+  );
+}
 
-function PsfPreview({ project, options, step, scale, tools, problem }: PreviewProps) {
+// In the place of a figure that is not drawn: why
+function Undrawn({ error, text }: { error: string | null; text?: string | null }) {
+  return <p className={error ? 'error rs-undrawn' : 'note rs-undrawn'}>{error ?? text ?? 'Drawing…'}</p>;
+}
+
+// The room of a PSF about its map (px): the cuts at its sides, at least and
+// at most, the gap between them, and what is under it (the numbers of its
+// offsets, its colour bar)
+const CUTS = [52, 104];
+const GAP = 9;
+const UNDER = 50;
+
+// A PSF drawn: its map, as large as its place allows with its cuts along x,
+// over it, and y, at its side
+function PsfFigure({ project, options, step, scale, problem }: { project: string; options: Options; step: Step; scale: Scale; problem: string | null }) {
   const view = usePsfView(project, options, pairOf(step));
+  const place = useElementSize();
   // The pixel the cuts go through: under the pointer, or else that clicked
   // (none: the centre), which is kept as its place on the sky (its offset
   // from the centre, arcsec), so that it stays there on other pixels
@@ -553,39 +559,50 @@ function PsfPreview({ project, options, step, scale, tools, problem }: PreviewPr
     return () => document.removeEventListener('keydown', onKey);
   }, [pin]);
   const data = view.data;
-  if (data === undefined) return <Waiting error={view.error} tools={tools} problem={problem} />;
+  const error = view.error?.message ?? null;
+  const name = <FigureName title="On the sky" scale={scale} problem={problem} error={data ? error : null} />;
+  if (data === undefined) {
+    return (
+      <>
+        {name}
+        <Undrawn error={error} />
+      </>
+    );
+  }
   const ny = data.values.length;
   const nx = data.values[0]?.length ?? 0;
   const flat = data.values.flat();
   // (not Math.max(...flat): a large map would overflow the stack)
   const peak = flat.reduce((a, b) => Math.max(a, b), -Infinity);
-  const log = scale === 'log';
   const values = Float32Array.from(scaled(flat, peak, scale));
-  const range: [number, number] = log ? [FLOOR, 0] : [0, 1];
+  const range = LIMITS[scale];
   const cx = Math.floor(nx / 2);
   const cy = Math.floor(ny / 2);
   // (shown, a square about its centre, out to its farthest pixel in any
-  // direction (e.g. the tips of a thin one, tilted) above a thousandth of
-  // its peak, or a hundred thousandth on a log scale: its faint wings)
-  const floor = peak * (log ? 1e-5 : 1e-3);
-  // (a square on the sky, of as many pixels along x and along y as their
+  // direction (e.g. the tips of a thin one, tilted) that is not too faint:
+  // a square on the sky, of as many pixels along x and along y as their
   // sizes make it, for pixels that are not square)
+  const floor = peak * FAINTEST[scale];
   const [dx, dy] = [Math.abs(data.step[0]), Math.abs(data.step[1])];
   let reach = Math.max(dx, dy);
   data.values.forEach((row, j) => row.forEach((v, i) => v > floor && (reach = Math.max(reach, Math.abs(i - cx) * dx, Math.abs(j - cy) * dy))));
   const [hx, hy] = [Math.min(cx, Math.ceil(reach / dx) + 1), Math.min(cy, Math.ceil(reach / dy) + 1)];
   const window: [number, number, number, number] = [Math.max(0, cx - hx), Math.min(nx - 1, cx + hx), Math.max(0, cy - hy), Math.min(ny - 1, cy + hy)];
-  // (the map as wide and as tall as the window is on the sky)
-  const aspect = ((window[1] - window[0] + 1) * dx) / ((window[3] - window[2] + 1) * dy);
+  // (the map as wide and as tall as the window is on the sky, as large as
+  // the place leaves it)
+  const [skyWidth, skyHeight] = [(window[1] - window[0] + 1) * dx, (window[3] - window[2] + 1) * dy];
+  const cut = Math.round(Math.min(CUTS[1], Math.max(CUTS[0], 0.16 * place.height)));
+  const perArcsec = Math.max(0, Math.min((place.width - cut - GAP) / skyWidth, (place.height - cut - GAP - UNDER) / skyHeight));
+  const [w, h] = [Math.floor(skyWidth * perArcsec), Math.floor(skyHeight * perArcsec)];
   const inside = (p: [number, number] | null) => p !== null && p[0] < nx && p[1] < ny;
   // (the pixel of the place clicked, on these pixels: the nearest)
   const clamp = (i: number, n: number) => Math.min(n - 1, Math.max(0, i));
   const pinned: [number, number] | null = pin === null ? null : [clamp(cx + Math.round(pin[0] / dx), nx), clamp(cy + Math.round(pin[1] / dy), ny)];
   // (the cuts: through the peak always, through the pixel clicked, which
-  // stays, and through that under the pointer, which follows it; the
-  // readout is of the latter, or else of the former)
+  // stays, and through that under the pointer, which follows it; what is
+  // read is of the latter, or else of the former)
   const shownHover = inside(hover) ? hover : null;
-  const [x, y] = shownHover ?? pinned ?? [cx, cy];
+  const read = shownHover ?? pinned;
   const rowOf = (j: number) => scaled(data.values[j] ?? [], peak, scale);
   const columnOf = (i: number) =>
     scaled(
@@ -595,287 +612,254 @@ function PsfPreview({ project, options, step, scale, tools, problem }: PreviewPr
     );
   const through = (p: [number, number] | null, kind: string) => (p === null ? [] : [{ p, kind }]);
   const cuts = [{ p: [cx, cy] as [number, number], kind: 'peak' }, ...through(pinned, 'pinned'), ...through(shownHover, 'hover')];
-  const linesX = cuts.map(({ p, kind }) => ({ values: rowOf(p[1]), kind }));
-  const linesY = cuts.map(({ p, kind }) => ({ values: columnOf(p[0]), kind }));
-  const marksX = cuts.filter(({ kind }) => kind !== 'peak').map(({ p, kind }) => ({ at: p[0], kind }));
-  const marksY = cuts.filter(({ kind }) => kind !== 'peak').map(({ p, kind }) => ({ at: p[1], kind }));
-  // (the offset of a pixel from the centre, arcsec, and its value, in the
-  // units of the colour bar: each to a fixed number of decimals, so that
-  // they keep still as the pointer moves; a 0 has a blank for its sign)
+  const marks = (axis: 0 | 1) => cuts.filter(({ kind }) => kind !== 'peak').map(({ p, kind }) => ({ at: p[axis], kind }));
+  // (the offset of a pixel from the centre, arcsec, to a fixed number of
+  // decimals)
   const offset = (i: number, c: number, d: number) => {
     const v = (i - c) * d;
-    const decimals = Math.max(0, 1 - Math.floor(Math.log10(Math.abs(d)) + 1e-9));
-    return `${v > 0 ? '+' : v < 0 ? '−' : '\u2007'}${Math.abs(v).toFixed(decimals)}″`;
+    return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.max(0, 1 - Math.floor(Math.log10(Math.abs(d)) + 1e-9)))}″`;
   };
-  const fraction = peak > 0 ? (data.values[y]?.[x] ?? 0) / peak : 0;
   // (the contour at half the peak, on the map, and the width at that level
   // of the cuts through the peak, in their units: its FWHM)
   const half = contourPath(data.values, peak / 2);
-  const level = log ? Math.log10(0.5) : 0.5;
-  const widthOn = (values: number[]): Width | null => {
-    const at = widthAt(values, peak / 2);
-    return at && { level, from: at[0], to: at[1] };
+  const widthOn = (along: number[]): Width | null => {
+    const at = widthAt(along, peak / 2);
+    return at && { level: HALF[scale], from: at[0], to: at[1] };
   };
-  const shown = log ? (fraction > 10 ** FLOOR ? Math.log10(fraction).toFixed(2).replace('-', '−') : `<${FLOOR}`.replace('-', '−')) : fraction.toFixed(3);
+  // (round offsets from the centre along an axis of the map, each at its
+  // place, a fraction of it; not at its end, where the values of the cut
+  // beside it begin)
+  const offsets = (first: number, last: number, c: number, d: number, length: number) =>
+    ticks((first - 0.5 - c) * d, (last + 0.5 - c) * d, Math.max(2, Math.floor(length / 55)))
+      .map((v) => ({ v, at: (v / d + c + 0.5 - first) / (last - first + 1) }))
+      .filter(({ at }) => (1 - at) * length > 12);
   return (
-    <div className="response-body">
-      {view.error && <p className="error">{view.error.message}</p>}
-      {problem}
-      <div className="psf-grid" style={{ '--aspect': aspect } as CSSProperties}>
-        <div className="psf-tools">{tools}</div>
-        <dl className="psf-at" data-idle={(!inside(hover) && pinned === null) || undefined} title="The pixel under the pointer, or else the one clicked (click it again, or Esc, to let it go)">
-          <dt>x</dt>
-          <dd>{offset(x, cx, data.step[0])}</dd>
-          <dt>y</dt>
-          <dd>{offset(y, cy, data.step[1])}</dd>
-          <dt>Value</dt>
-          <dd>{shown}</dd>
-        </dl>
-        <div className="psf-xcut">
-          <CutPlot lines={linesX} window={[window[0], window[1]]} limits={range} marks={marksX} width={widthOn(data.values[cy] ?? [])} label="The cuts along x" />
-        </div>
-        <div className="psf-map">
-          <MapView
-            values={values}
-            shape={[ny, nx]}
-            range={range}
-            window={nx > 1 ? window : null}
-            mark={pinned ?? undefined}
-            contour={half}
-            stretch={stretch}
-            onStretch={setStretch}
-            onHover={setHover}
-            onPick={(px, py) => setPin(pinned && pinned[0] === px && pinned[1] === py ? null : [(px - cx) * dx, (py - cy) * dy])}
-            label="The PSF"
-          />
-          {half && <FwhmKey title="The contour at half the peak, and the widths at half the peak of the cuts through it: its FWHM" />}
-        </div>
-        <div className="psf-ycut">
-          <CutPlot lines={linesY} window={[window[2], window[3]]} limits={range} marks={marksY} width={widthOn(data.values.map((row) => row[cx]))} vertical label="The cuts along y" />
-        </div>
-        <div className="psf-bar">
-          <ColourBar
-            range={range}
-            diverging={false}
-            unit={log ? 'Log₁₀ of the fraction of the peak' : 'Fraction of the peak'}
-            stretch={stretch}
-            onReset={() => setStretch(UNSTRETCHED)}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// The key of the FWHM drawn on a preview, in a corner of it
-function FwhmKey({ title }: { title: string }) {
-  return (
-    <div className="fwhm-key" title={title}>
-      <span className="fwhm-key-line" />
-      FWHM
-    </div>
-  );
-}
-
-// The resolution of a PSF: its widths along its axes, and the area of its
-// beam (what each is, on its label)
-function PsfProperties({ project, options, step }: { project: string; options: Options; step: Step }) {
-  const data = usePsfView(project, options, pairOf(step)).data;
-  // (none from a server older than its measure: that of its beam)
-  const axes = data === undefined ? null : ((data.axes ?? (data.fwhm === null ? null : [data.fwhm, data.fwhm, null])) as [number, number, number | null] | null);
-  return (
-    <Section id="psf-resolution" title="Resolution">
-      {data === undefined ? (
-        <p className="note">Measuring…</p>
-      ) : (
-        <dl className="facts">
-            <dt title="The full width at half maximum, along the major and the minor axes">FWHM</dt>
-            <dd>
-              {axes === null ? (
-                <span className="word">None (a point)</span>
-              ) : axes[2] === null ? (
-                <>
-                  {significant(axes[0], 3)}″<span className="word">, round</span>
-                </>
-              ) : (
-                `${significant(axes[0], 3)}″ × ${significant(axes[1], 3)}″`
+    <>
+      {name}
+      <div className="psf-place" ref={place.ref}>
+        {w > 0 && h > 0 && (
+          <div className="psf-grid" style={{ gridTemplateColumns: `${w}px ${cut}px`, gridTemplateRows: `${cut}px ${h}px` }}>
+            <CutPlot lines={cuts.map(({ p, kind }) => ({ values: rowOf(p[1]), kind }))} window={[window[0], window[1]]} limits={range} size={[w, cut]} numbers={NUMBERS[scale]} marks={marks(0)} width={widthOn(data.values[cy] ?? [])} label="The cuts along x" />
+            <div className="psf-map" title="A click keeps the cuts through a pixel; another, or Esc, lets it go">
+              <MapView
+                values={values}
+                shape={[ny, nx]}
+                range={range}
+                window={nx > 1 ? window : null}
+                mark={pinned ?? undefined}
+                contour={half}
+                stretch={stretch}
+                onStretch={setStretch}
+                onHover={setHover}
+                onPick={(px, py) => setPin(pinned && pinned[0] === px && pinned[1] === py ? null : [(px - cx) * dx, (py - cy) * dy])}
+                label="The PSF"
+              />
+              {half && (
+                <span className="fwhm-key" title="The contour at half the peak, and the widths at half the peak of the cuts through it">
+                  <i />
+                  FWHM
+                </span>
               )}
-            </dd>
-            {axes && axes[2] !== null && (
-              <>
-                <dt title="The position angle of the major axis">Major axis</dt>
-                <dd>
-                  {significant(axes[2], 3)}° <span className="word">(east of north)</span>
-                </dd>
-              </>
-            )}
-            <dt title="The area under the PSF when its peak is 1 (its solid angle): it converts data in Jy/beam, as radio data are, to flux per arcsec²">Beam area</dt>
-            <dd>{data.beam_area === null ? 'None' : `${significant(data.beam_area, 4)} arcsec²`}</dd>
-          </dl>
-      )}
-    </Section>
-  );
-}
-
-// (an LSF not drawn says why where it would be)
-type LsfPreviewProps = PreviewProps & { lsf: LsfDrawing };
-
-// (its controls stay where they are whether it is drawn or not, so that
-// what is typed in them keeps its focus as it comes and goes)
-function LsfPreview({ project, options, lsf, scale, tools, problem }: LsfPreviewProps) {
-  const view = useLsfView(project, options, lsf.at, lsf.drawable);
-  const data = lsf.drawable || lsf.pending ? view.data : undefined;
-  const error = lsf.drawable ? view.error : null;
-  return (
-    <div className="response-body">
-      {error && data !== undefined && <p className="error">{error.message}</p>}
-      {problem}
-      <div className="response-profiles">
-        {tools}
-        {data !== undefined ? (
-          <LsfPlot values={data.values} step={data.step} fwhm={data.fwhm} unit={data.unit} scale={scale} />
-        ) : error ? (
-          <p className="error">{error.message}</p>
-        ) : (
-          <p className="note">{lsf.wanting ?? 'Drawing…'}</p>
+              {offsets(window[0], window[1], cx, data.step[0], w).map(({ v, at }) => (
+                <span key={v} className="psf-x" style={{ left: `${at * 100}%` }}>
+                  {significant(v, 3)}″
+                </span>
+              ))}
+              {offsets(window[2], window[3], cy, data.step[1], h).map(({ v, at }) => (
+                <span key={v} className="psf-y" style={{ bottom: `${at * 100}%` }}>
+                  {significant(v, 3)}″
+                </span>
+              ))}
+            </div>
+            <CutPlot lines={cuts.map(({ p, kind }) => ({ values: columnOf(p[0]), kind }))} window={[window[2], window[3]]} limits={range} size={[cut, h]} numbers={NUMBERS[scale]} marks={marks(1)} width={widthOn(data.values.map((row) => row[cx]))} vertical label="The cuts along y" />
+            <ColourBar range={range} diverging={false} unit="" stretch={stretch} onReset={() => setStretch(UNSTRETCHED)} />
+          </div>
+        )}
+        {read !== null && (
+          <InPlace name="readout">
+            x {offset(read[0], cx, data.step[0])} · y {offset(read[1], cy, data.step[1])} · {fractionText(data.values[read[1]]?.[read[0]] ?? 0, peak, scale)}
+          </InPlace>
         )}
       </div>
-    </div>
+    </>
   );
+}
+
+// A value of a response in words, of its peak, on a scale
+function fractionText(value: number, peak: number, scale: Scale): string {
+  const fraction = peak > 0 ? value / peak : 0;
+  if (scale === 'linear') return `${fraction.toFixed(4)} of the peak`;
+  return fraction > 10 ** FLOOR ? `10^${Math.log10(fraction).toFixed(2)} of the peak` : `below 10^${FLOOR} of the peak`;
 }
 
 // The fewest channels an LSF is shown across: one of fewer (e.g. narrower
 // than a channel, all its light in one) amid empty ones, as the spike it is
 const FEWEST = 11;
 
-// An LSF drawn, on a scale, about its centre, with its width at half its
-// peak (its FWHM), where it was measured (none: narrower than a channel),
-// on channels of a width in a unit
+// An LSF drawn, about its centre, on channels of a width in a unit, with
+// its width at half its peak (its FWHM), where it was measured (none:
+// narrower than a channel); not drawn, why, where it would be
+function LsfFigure({ project, options, lsf, scale, problem }: { project: string; options: Options; lsf: LsfDrawing; scale: Scale; problem: string | null }) {
+  const view = useLsfView(project, options, lsf.at, lsf.drawable);
+  const data = lsf.drawable || lsf.pending ? view.data : undefined;
+  const error = (lsf.drawable && view.error?.message) || null;
+  return (
+    <>
+      <FigureName title="Along the spectrum" scale={scale} problem={problem} error={data ? error : null} />
+      {data ? <LsfPlot {...data} scale={scale} /> : <Undrawn error={error} text={lsf.wanting} />}
+    </>
+  );
+}
+
 function LsfPlot({ values: drawn, step, fwhm, unit, scale }: { values: number[]; step: number; fwhm: number | null; unit: string; scale: Scale }) {
   const empty = Array<number>(Math.max(0, Math.ceil((FEWEST - drawn.length) / 2))).fill(0);
   const values = [...empty, ...drawn, ...empty];
   const centre = Math.floor(values.length / 2);
   const peak = Math.max(...values);
-  const log = scale === 'log';
+  // (shown out to its farthest channel that is not too faint)
+  const reach = values.reduce((most, v, i) => (v > peak * FAINTEST[scale] ? Math.max(most, Math.abs(i - centre)) : most), Math.floor(FEWEST / 2));
   const width = fwhm === null ? null : widthAt(values, peak / 2);
   return (
     <SpectrumPlot
       values={scaled(values, peak, scale)}
       spectral={values.map((_, i) => (i - centre) * step)}
-      unit={unit}
-      channel={centre}
-      limits={log ? [FLOOR, 0] : null}
-      zero={!log}
-      width={width && { level: log ? Math.log10(0.5) : 0.5, from: width[0], to: width[1] }}
-      onPick={() => {}}
-    >
-      {width && <FwhmKey title="The width at half the peak: its FWHM" />}
-    </SpectrumPlot>
+      unit={unitText(unit)}
+      channel={null}
+      window={[Math.max(0, centre - reach - 1), Math.min(values.length - 1, centre + reach + 1)]}
+      limits={LIMITS[scale]}
+      zero={scale === 'linear'}
+      width={fwhm !== null && width ? { level: HALF[scale], from: width[0], to: width[1], label: `FWHM ${significant(fwhm, 3)} ${unitText(unit)}` } : null}
+    />
   );
 }
 
-// The resolution of an LSF, of it alone (not as it is drawn above): its
-// widths as given, exactly, in their unit (but of a Hanning smoothing or
-// widths in pixels on an axis not of channels, of the channels of the
-// data); and in velocity, where they are not in km/s or are of channels
-// (see InVelocity). Of a width in km/s of no channels, the one group.
+// ---------------------------------------------------------------------
+// What it amounts to
+
+// The resolution of a PSF: its widths along its axes, and the area of its
+// beam
+function PsfProperties({ project, options, step }: { project: string; options: Options; step: Step }) {
+  const data = usePsfView(project, options, pairOf(step)).data;
+  // (none from a server older than its measure: that of its beam)
+  const [major, minor, angle] = (data?.axes ?? (data?.fwhm == null ? [] : [data.fwhm, data.fwhm, null])) as [number?, number?, (number | null)?];
+  const isRound = angle == null;
+  return (
+    <Section id="psf-resolution" title="Resolution">
+      <Fact title="FWHM" about="The full width at half maximum, along the major and the minor axes">
+        {data === undefined ? '—' : major === undefined || minor === undefined ? 'none (a point)' : isRound ? `${significant(major, 3)}″, round` : `${significant(major, 3)}″ × ${significant(minor, 3)}″`}
+      </Fact>
+      {!isRound && <Fact title="Major axis" about="The position angle of the major axis">{`${significant(angle, 3)}°, east of north`}</Fact>}
+      <Fact title="Beam area" about="The area under the PSF when its peak is 1 (its solid angle): it converts data in Jy/beam, as radio data are, to flux per arcsec²">
+        {data === undefined ? '—' : data.beam_area === null ? 'none' : `${significant(data.beam_area, 4)} arcsec²`}
+      </Fact>
+    </Section>
+  );
+}
+
+// The resolution of an LSF, of it alone (not as it is drawn): its widths
+// as given, exactly, in their unit (but of a Hanning smoothing or widths in
+// pixels on an axis not of channels, of the channels of the data); and in
+// velocity, where they are not in km/s or are of channels (see InVelocity).
+// Of a width in km/s of no channels (or one not known yet), the one group.
 function LsfProperties({ project, path, options, units }: { project: string; path: string; options: Options; units: LsfUnits }) {
   const asGiven = units.own !== null && (!units.channels || units.own === 'pix');
-  const inVelocity = units.own !== 'km/s' || units.channels;
+  const inVelocity = units.rest !== null || units.channels;
   const given = useLsfView(project, options, { step: null, rest: null, unit: units.own === 'km/s' ? null : units.own, channel: null }, asGiven && units.known).data;
   const both = asGiven && inVelocity;
   return (
     <Section id="lsf-resolution" title="Resolution">
-      <dl className="facts">
-        {both && <dt className="group">As given</dt>}
-        {asGiven && <Widths view={given} resolving={units.own === 'km/s'} />}
-        {both && <dt className="group">In velocity</dt>}
-        {inVelocity && <InVelocity project={project} path={path} options={options} units={units} />}
-      </dl>
+      {both && <h3 className="sh-caption">As given</h3>}
+      {(asGiven || !inVelocity) && <Widths view={asGiven ? given : undefined} resolving={!inVelocity} />}
+      {both && <h3 className="sh-caption">In velocity</h3>}
+      {inVelocity && <InVelocity project={project} path={path} options={options} units={units} />}
     </Section>
   );
 }
 
 // The widths of an LSF in km/s, as data take them, and the resolving power
 // there, at what an observation or a dataset of the project gives (as it
-// draws it, see useGridOf) or one typed (custom): the rest of a line, for
-// widths of wavelength or frequency, and the width of the channels, for
-// those of channels; of what it needs not given, none. A calculator, which
-// changes nothing else; rows of a list of facts.
+// draws it, see useGridOf) or what is typed: the rest of a line, for widths
+// of wavelength or frequency, and the width of the channels, for those of
+// channels; of what it needs not given, none. A calculator, which changes
+// nothing else.
 function InVelocity({ project, path, options, units }: { project: string; path: string; options: Options; units: LsfUnits }) {
-  // (custom, or an observation or a dataset: 'observation:<name>')
-  const [source, setSource] = useState('custom');
-  const [typedRest, setTypedRest] = useState('');
-  const [typedChannel, setTypedChannel] = useState('');
+  // (what gives them; none: they are typed)
+  const [of, setOf] = useState<Of | null>(null);
+  const [typedRest, setTypedRest] = useState<string | undefined>(undefined);
+  const [typedChannel, setTypedChannel] = useState<number | undefined>(undefined);
+  const typing = useQuantity(typedRest, units.rest?.kinds ?? {}, setTypedRest, units.rest ? [units.rest.unit] : []);
   const pieces = useProject(project).data?.pieces;
   const references = useReferences(path).data ?? [];
   const users = new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
   const observations = pieces?.observations ?? [];
-  const items = [
-    { value: 'custom', label: 'Custom' },
-    ...observations.filter((o) => users.has(o)).map((name) => ({ value: `observation:${name}`, label: name, group: 'Observations that use it' })),
-    ...observations.filter((o) => !users.has(o)).map((name) => ({ value: `observation:${name}`, label: name, group: 'Other observations' })),
-    ...(pieces?.datasets ?? []).map((name) => ({ value: `dataset:${name}`, label: name, group: 'Datasets' })),
-  ];
-  const [kind, ...named] = source.split(':');
-  const of: Of | null = kind === 'observation' || kind === 'dataset' ? { source: kind, name: named.join(':') } : null;
+  const entries = (section: string, source: Of['source'], names: string[]): MenuEntry[] =>
+    names.length === 0 ? [] : [{ section }, ...names.map((name) => ({ label: name, current: of?.source === source && of.name === name, onClick: () => setOf({ source, name }) }))];
   const grid = useGridOf(project, 'lsf', of);
-  // (typed, as it settles; a rest of a number alone in the unit of the
-  // widths)
+  // (typed, as it settles)
   const [settledRest] = useDebouncedValue(typedRest, 120);
   const [settledChannel] = useDebouncedValue(typedChannel, 120);
-  const [number, unit] = splitQuantity(settledRest);
-  const rest = units.rest === null ? null : of !== null ? grid.rest : number === '' ? null : `${number} ${unit || units.rest.unit}`;
-  const channel = !units.channels ? null : of !== null ? widthOf(grid.step) : Number(settledChannel) > 0 ? Number(settledChannel) : null;
+  const rest = units.rest === null ? null : of !== null ? grid.rest : (settledRest ?? null);
+  const channel = !units.channels ? null : of !== null ? widthOf(grid.step) : (settledChannel ?? null);
   const ready = (units.rest === null || rest !== null) && (!units.channels || channel !== null);
   const view = useLsfView(project, options, { step: null, rest, unit: null, channel }, ready && units.known);
   // (what the observation or the dataset does not give, said in place of
   // its widths, as an error is)
   const lacks = of === null || grid.pending ? [] : [...(units.rest !== null && rest === null ? ['no rest of a line'] : []), ...(units.channels && channel === null ? ['no channels'] : [])];
   const why = lacks.length > 0 ? `${of?.name} gives ${lacks.join(' and ')}` : ready ? (view.error?.message ?? null) : null;
+  const [givenRest, givenUnit] = splitQuantity(of !== null ? (rest ?? '') : '');
   return (
     <>
-      <dt className="field">At</dt>
-      <dd>
-        <Choice items={items} value={source} label="What gives what its widths need to be in km/s" onChange={setSource} />
-      </dd>
+      <Row
+        title="At"
+        titleProps={{ title: 'What gives what its widths need to be in km/s' }}
+        box={
+          <ChoiceBox
+            label="What gives what its widths need to be in km/s"
+            text={of?.name ?? 'Custom'}
+            entries={[
+              { label: 'Custom', current: of === null, onClick: () => setOf(null) },
+              ...entries('Observations that use it', 'observation', observations.filter((o) => users.has(o))),
+              ...entries(users.size > 0 ? 'Other observations' : 'Observations', 'observation', observations.filter((o) => !users.has(o))),
+              ...entries('Datasets', 'dataset', pieces?.datasets ?? []),
+            ]}
+          />
+        }
+      />
       {units.rest !== null && (
-        <>
-          <dt className="field" title="The rest of a line: its widths of wavelength or frequency span km/s by it">
-            Rest
-          </dt>
-          <dd>
-            <QuantityInput
-              value={of === null ? typedRest : (rest ?? '')}
-              units={units.rest.kinds}
+        <Row
+          title="Rest"
+          titleProps={{ title: 'The rest of a line: its widths of wavelength or frequency span km/s by it' }}
+          unit={of === null ? <UnitMenu label="The unit of the rest" unit={typing.unit} kinds={units.rest.kinds} onChange={typing.setUnit} /> : unitText(givenUnit)}
+          box={
+            <NumberInput
+              value={of === null ? typing.number : givenRest === '' ? undefined : Number(givenRest)}
               label="The rest of a line"
-              placeholders={of === null ? ['value', units.rest.unit] : ['none', '']}
-              onChange={setTypedRest}
+              placeholder={of === null ? 'value' : 'none'}
               disabled={of !== null}
+              onChange={typing.setNumber}
+              onClear={() => typing.setNumber(undefined)}
             />
-          </dd>
-        </>
+          }
+        />
       )}
       {units.channels && (
-        <>
-          <dt className="field" title="The width of the channels of the data: its widths in pixels and its Hanning smoothing are of them">
-            Channels
-          </dt>
-          <dd>
-            <div className="ui-quantity">
-              <NumberField
-                value={of === null ? typedChannel : channel === null ? '' : String(significant(channel, 3))}
-                valid={(width) => width > 0}
-                allowed="above 0"
-                placeholder={of === null ? 'width' : 'none'}
-                label="The width of the channels of the data (km/s)"
-                onChange={setTypedChannel}
-                disabled={of !== null}
-              />
-              <span className="facts-unit">km/s</span>
-            </div>
-          </dd>
-        </>
+        <Row
+          title="Channel width"
+          titleProps={{ title: 'The width of the channels of the data: its widths in pixels and its Hanning smoothing are of them' }}
+          unit="km/s"
+          box={
+            <NumberInput
+              value={of === null ? typedChannel : (channel ?? undefined)}
+              label="The width of the channels of the data"
+              placeholder={of === null ? 'value' : 'none'}
+              valid={(width) => width > 0}
+              allowed="above 0"
+              disabled={of !== null}
+              onChange={setTypedChannel}
+              onClear={() => setTypedChannel(undefined)}
+            />
+          }
+        />
       )}
       <Widths view={ready && !view.error ? view.data : undefined} resolving why={why} />
     </>
@@ -884,43 +868,25 @@ function InVelocity({ project, path, options, units }: { project: string; path: 
 
 // The widths of an LSF drawn: its FWHM and the σ of a Gaussian of it, in
 // the unit it is drawn in, and the resolving power of a spectrograph of
-// it, of widths in km/s (resolving; what each is, on its label). Each row
-// is there whether its value is known or not (—), so that nothing moves as
-// they come; why they cannot be, if given, in place of the FWHM.
+// it, of widths in km/s (resolving). Each row is there whether its value is
+// known or not (—), so that nothing moves as they come; why they cannot
+// be, if given, in place of the FWHM.
 function Widths({ view, resolving, why }: { view: { fwhm: number | null; unit: string } | undefined; resolving: boolean; why?: string | null }) {
-  const fwhm = view?.fwhm ?? null;
+  const fwhm = why ? null : (view?.fwhm ?? null);
+  const unit = unitText(view?.unit);
   return (
     <>
-      <dt title="The full width at half maximum">FWHM</dt>
-      <dd>
-        {why ? (
-          <span className="word">{why}</span>
-        ) : view === undefined ? (
-          '—'
-        ) : fwhm === null ? (
-          <span className="word">Narrower than a channel</span>
-        ) : (
-          `${significant(fwhm, 3)} ${view.unit}`
-        )}
-      </dd>
-      <dt title="The σ of a Gaussian of the same FWHM">σ</dt>
-      <dd>{fwhm === null || why ? '—' : `${significant(fwhm / (2 * Math.sqrt(2 * Math.log(2))), 3)} ${view?.unit}`}</dd>
+      <Fact title="FWHM" about="The full width at half maximum">
+        {why ?? (view === undefined ? '—' : fwhm === null ? 'narrower than a channel' : `${significant(fwhm, 3)} ${unit}`)}
+      </Fact>
+      <Fact title="σ" about="The σ of a Gaussian of the same FWHM">
+        {fwhm === null ? '—' : `${significant(fwhm / (2 * Math.sqrt(2 * Math.log(2))), 3)} ${unit}`}
+      </Fact>
       {resolving && (
-        <>
-          <dt title="The resolving power of a spectrograph of this LSF: λ/Δλ = c/FWHM">R</dt>
-          <dd>{fwhm === null || why ? '—' : Math.round(LIGHT / fwhm).toLocaleString('en')}</dd>
-        </>
+        <Fact title="R" about="The resolving power of a spectrograph of this LSF: λ/Δλ = c/FWHM">
+          {fwhm === null ? '—' : grouped(LIGHT / fwhm)}
+        </Fact>
       )}
     </>
-  );
-}
-
-function Waiting({ error, tools, problem }: { error: Error | null; tools: ReactNode; problem: ReactNode }) {
-  return (
-    <div className="response-body">
-      {problem}
-      {tools}
-      {error ? <p className="error">{error.message}</p> : <p className="note">Drawing…</p>}
-    </div>
   );
 }
