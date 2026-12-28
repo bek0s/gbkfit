@@ -95,8 +95,10 @@ export function currentProperties(setup: Options, params: { properties: Options 
 }
 
 // The keys of the fit's own layer that are of none of the parameters
-// (e.g. of a component since taken out of a galaxy)
+// (e.g. of a component since taken out of a galaxy); none without any
+// parameters (the library could not tell them)
 export function leftoverKeys(setup: Options, params: { name: string }[]): string[] {
+  if (params.length === 0) return [];
   const names = new Set(params.map((p) => p.name));
   return Object.keys(ownProperties(setup)).filter((key) => !names.has(keyName(key)));
 }
@@ -122,10 +124,8 @@ export function withOwnProperty(setup: Options, key: string, property: unknown):
 // The setup with the flux scales of its observations that nothing gives a
 // value solved from the data, each by its solve (see the server's
 // SetupParamInfo), written in the fit's own layer; and without the solves
-// of the scales it no longer has. Given its parameters, as it is (none:
-// the library could not tell them).
+// of the scales it no longer has. Given its parameters, as it is.
 export function withSolves(setup: Options, params: { name: string; properties: Options; solve: Options | null }[]): Options {
-  if (params.length === 0) return setup;
   const own = ownProperties(setup);
   const unset = params.filter((p) => needsSolve(p) && !(p.name in own));
   const gone = leftoverKeys(setup, params).filter((key) => key.endsWith('_flux_scale') && isObject(own[key]) && 'solve' in own[key]);
@@ -152,6 +152,13 @@ export function withItems(setup: Options, section: Section, items: Item[], value
   const laid = pieceItems(next).filter((item) => !without.includes(item.piece!)).map(itemLayer);
   const kept = layersOf(setup).filter((_, i) => !before.some(({ layer }) => layer === layers[i]));
   return withLayers(next, [...laid, ...kept]);
+}
+
+// The pieces of a setup whose values it takes: those with their layer (one
+// written by hand can leave it out, and give all the values itself)
+export function layeredPieces(setup: Options): Set<string> {
+  const layers = layersOf(setup).map((layer) => JSON.stringify(layer));
+  return new Set(pieceItems(setup).flatMap((item) => (layers.includes(JSON.stringify(itemLayer(item))) ? [item.piece!] : [])));
 }
 
 // The setup with an item of a section renamed (or named, from none), and
@@ -183,7 +190,7 @@ export function withoutItem(setup: Options, section: Section, index: number, par
   const old = items[index].name;
   let next = withItems(setup, section, items.filter((_, i) => i !== index), valued);
   for (const key of Object.keys(ownProperties(next))) {
-    if (parameters.includes(key.split('[', 1)[0].trim())) next = withOwnProperty(next, key, undefined);
+    if (parameters.includes(keyName(key))) next = withOwnProperty(next, key, undefined);
   }
   if (section === 'galaxies' && old !== null) {
     const others = (names: string[]) => names.filter((entry) => entry.split('.', 1)[0] !== old);

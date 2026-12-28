@@ -10,7 +10,7 @@ import { duration, grouped, significant, when } from '../../components/format';
 import { isObject, titleOf, type Defs } from '../../components/schema';
 import { FluxTable } from './Light';
 import { meritOf, progressText } from './Live';
-import { evidenceText, warningsOf, type FitResult } from './result';
+import { beamPixelsOf, evidenceText, warningsOf, type FitResult } from './result';
 import type { FitRun } from './run';
 
 // What the evidence of a result depends on
@@ -93,7 +93,7 @@ function errorsFrom(result: FitResult): string | null {
 // posterior, and of a run of an older version); and that its bootstrap was
 // stopped
 function errorsNote(result: FitResult, isStopped: boolean): string | null {
-  const pixels = Math.max(0, ...(result.beam_pixels ?? []).map((n) => n ?? 0));
+  const pixels = beamPixelsOf(result);
   const isCounted = result.bootstrap !== null || (result.posterior === null && result.solutions[0]?.covariance?.raw_std !== undefined);
   const notes = [
     ...(isStopped ? ['its bootstrap was stopped'] : []),

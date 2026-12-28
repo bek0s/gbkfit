@@ -2,9 +2,8 @@
 // /setups/changes) as short texts, e.g. 'halo profile: Burkert → NFW',
 // 'disk_posa: fixed → free', '+ wind (Cone of lines)': the pieces by their
 // names, the options and the types by their titles in the schema.
-import { lowerFirst } from '@mantine/hooks';
 import type { components } from '../../api/schema';
-import { significant } from '../../components/format';
+import { inSentence, significant } from '../../components/format';
 import { choicesOf, isObject, membersOf, optionTitle, propertiesOf, resolve, typeOf, type Defs, type Schema } from '../../components/schema';
 
 export type Change = components['schemas']['ChangeInfo'];
@@ -154,9 +153,4 @@ const LIST_CAP = 3;
 
 function fromTo(before: string | null, after: string | null): string {
   return before === null || after === null || before === after ? 'changed' : `${before} → ${after}`;
-}
-
-// A title inside a sentence (e.g. 'velocity', but 'PSF')
-function inSentence(title: string): string {
-  return /^[A-Z][a-z]/.test(title) ? lowerFirst(title) : title;
 }

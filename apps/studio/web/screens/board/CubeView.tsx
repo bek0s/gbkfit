@@ -14,8 +14,8 @@ import { Stepper } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useStepKeys } from '../../components/useStepKeys';
 import { OVER, spectrumHeight } from './layout';
-import { contoursOf, cubeOf, nearest, placeText, residualOf, residualRange, short, subjectOf, type Pixel } from './model';
-import { Bar, BoardBar, BoardBody, BoardMap, BoardReadout, ContoursTool, layoutIn, onSky, Pictures, ResidualBar, shownMode, slotAbout, slotLabel, slotName, slotsOf, useBoardColours, valueAt, type Contour, type ViewProps } from './parts';
+import { contoursOf, cubeOf, nearest, picturedOf, placeText, residualOf, residualRange, short, subjectOf, type Pixel } from './model';
+import { Bar, BoardBar, BoardBody, BoardMap, BoardReadout, captionOf, ContoursTool, layoutIn, onSky, Pictures, ResidualBar, shownMode, slotAbout, slotLabel, slotName, slotsOf, useBoardColours, valueAt, type Contour, type ViewProps } from './parts';
 import { linesOf, ProfilePlot } from './ProfilePlot';
 
 export function CubeView({ models, several, state, onState, marks, onMarks, field }: ViewProps) {
@@ -25,7 +25,8 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
   const [nx, ny, nchannels] = first.model.shape;
   const shape: [number, number] = [ny, nx];
   const velocities = observed.velocities ?? null;
-  const { pixel } = marks;
+  // (one off the grid, e.g. of data since cropped, is not picked)
+  const pixel = marks.pixel && marks.pixel[0] < shape[1] && marks.pixel[1] < shape[0] ? marks.pixel : null;
   // (at first, the middle of the light of the data; without data, where
   // the lines of the galaxy land, or the middle of the cube)
   const middle = observed.middle ?? nearest(velocities, subjectOf(models).observed.placement?.velocity ?? null) ?? Math.floor(nchannels / 2);
@@ -39,6 +40,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
     [first.data?.path ?? null, first.error?.path ?? null, ...cubes.map((cube) => cube.model.path), ...cubes.map((cube) => residualOf(cube, mode)?.path ?? null)],
     0,
     [channel],
+    picturedOf(models, mode),
   ).map(([plane]) => plane);
   const modelPlanes = planes.slice(0, cubes.length);
   const residualPlanes = planes.slice(cubes.length);
@@ -65,7 +67,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
           onAfter={channel < nchannels - 1 ? () => setChannel(channel + 1) : undefined}
         />
       </BoardBar>
-      <BoardBody>
+      <BoardBody caption={captionOf(models, several, state.contours, first.error !== undefined)}>
         {(room) => {
           const { side, layout } = layoutIn(room, slots, several);
           return (
@@ -129,18 +131,18 @@ function Spectrum({
   const [first] = cubes;
   const paths = cubes.map((cube) => cube.model.path);
   const ofGalaxy = pixel === null && first.data !== undefined;
-  const profiles = useProfilesOf(ofGalaxy ? first.data?.path : undefined, paths, first.error?.path, SNR);
-  const spectra = useSpectra(ofGalaxy ? [] : [first.data?.path, first.error?.path, ...paths], pixel);
+  const { profiles, error: noProfiles } = useProfilesOf(ofGalaxy ? first.data?.path : undefined, paths, first.error?.path, SNR, picturedOf(models));
+  const { spectra, error: noSpectra } = useSpectra(ofGalaxy ? [] : [first.data?.path, first.error?.path, ...paths], pixel, picturedOf(models));
   const [hover, setHover] = useState<number | null>(null);
   const unit = unitText(first.model.unit);
   const velocities = models[0].observed.velocities ?? null;
   const [profile] = profiles;
-  const failed = ofGalaxy ? profiles.find((each) => each.error)?.error?.message : undefined;
-  const data = ofGalaxy ? profile?.data?.data : spectra[0]?.values;
-  const error = ofGalaxy ? profile?.data?.error : spectra[1]?.values;
-  const of = (m: number) => (ofGalaxy ? profiles[m]?.data?.model : spectra[2 + m]?.values);
+  const failed = (noProfiles ?? noSpectra)?.message;
+  const data = ofGalaxy ? profile?.data : spectra[0]?.values;
+  const error = ofGalaxy ? profile?.error : spectra[1]?.values;
+  const of = (m: number) => (ofGalaxy ? profiles[m]?.model : spectra[2 + m]?.values);
   const isRead = models.every((_, m) => of(m)) && (data || !first.data);
-  const count = profile?.data?.npixels;
+  const count = profile?.npixels;
   const [title, about] = pixel
     ? [placeText(null, pixel), [placeText(frame, pixel).split(' · ')[1], unit].filter(Boolean).join(', ')]
     : [ofGalaxy ? 'Whole galaxy' : 'Whole field', count === 0 ? `no signal above ${SNR}σ` : ['sum', unit].filter(Boolean).join(', ')];

@@ -246,6 +246,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .tool-button { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--fg); }
 .tool-button:hover:not(:disabled) { background: var(--panel2); }
 .tool-button[aria-pressed="true"] { background: var(--sel); color: var(--accent-text); }
+:is(.tool-button, .fit-run)[data-bad] { color: var(--err); }
 .tool-button:disabled { color: var(--faint); opacity: .6; }
 .tool-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tool-button .icon { width: 17px; height: 17px; }
@@ -295,9 +296,11 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .board-alert { flex: none; margin: 0; padding: 8px 18px 8px var(--pic); border-bottom: 1px solid var(--line); color: var(--warn); font: var(--text-body); overflow-wrap: anywhere; }
 .board-text { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 14px var(--pic); }
 .board-empty { flex: 1; min-height: 0; display: grid; place-content: center; padding: 24px; color: var(--muted); font: var(--text-body); text-align: center; overflow-wrap: anywhere; }
+.fit-progress { margin-left: 42px; }
 .board-body { position: relative; flex: 1; min-height: 0; padding: 12px 18px 12px var(--pic); overflow: hidden; }
 .board-room { position: absolute; inset: 12px 18px 12px var(--pic); visibility: hidden; }
 .board-body[data-rolls] { overflow-y: auto; }
+.board-caption { display: none; margin: 0; color: var(--muted); font: var(--text-label); }
 .board-pictures { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .board-head { display: flex; align-items: center; gap: 10px; height: 30px; min-width: 0; padding-bottom: 6px; color: var(--muted); font: var(--text-body); white-space: nowrap; }
 .board-head h2 { font: var(--text-subtitle); color: var(--fg); }
@@ -305,7 +308,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .board-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 .board-grid { display: grid; align-items: start; justify-content: start; }
 .board-figure { min-width: 0; margin: 0; display: flex; flex-direction: column; }
-.board-map { position: relative; }
+.board-map { position: relative; background: var(--panel); }
 .board-bar { height: 36px; }
 .board-bar .colour-bar { padding-top: 10px; }
 .board-unit { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
@@ -1130,6 +1133,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gm-ring-line i { position: absolute; bottom: -1px; width: 1.5px; height: 8px; transform: translateX(-50%); background: var(--accent); }
 .gm-form { margin: 0 0 6px 6px; padding-left: 10px; border-left: 2px solid var(--line2); }
 /* (the lines or the bands of a component, in the place of a box) */
+.gm-none { margin-right: 4px; color: var(--muted); }
 .gm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 26px; }
 /* (the mark of a direction, see Marks.tsx) */
 .gm-dmark { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -1377,6 +1381,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-eye-room { width: 24px; }
 .sh-name { width: 140px; height: 22px; padding: 0 7px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data); outline: none; }
 .sh-name:focus { border-color: var(--accent); }
+.sh-name[aria-invalid] { border-color: var(--err); color: var(--err); }
 .sh-piece-body { display: grid; padding: 2px var(--in) 12px calc(var(--in) + 20px); }
 /* (a row: what it is, and at the edge that every row shares its box, and
    what is beside it) */

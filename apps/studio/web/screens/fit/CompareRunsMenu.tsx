@@ -1,6 +1,7 @@
 // What compares the runs of a fit (see RunsBar): a menu of a new
 // comparison, of all of them or of the one shown, and of the comparisons
 // of the project, which take that run in; each opens.
+import { useMutation } from '@tanstack/react-query';
 import { useFittedRuns, useReadBlocks, useUpdateBlock } from '../../api/queries';
 import { comparedRuns, comparisonOf, datasetNames, runInProject, useComparisons } from '../../components/comparison';
 import { joinPath } from '../../components/FilePicker';
@@ -23,6 +24,15 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
     const datasets = datasetNames(fitted.filter((f) => compared.some((each) => f.run === joinPath(project, each))));
     return `${compared.length} ${compared.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
   };
+  // (to its runs as they are now, which may have changed elsewhere)
+  const add = useMutation({
+    mutationFn: async ({ name, folder }: { name: string; folder: string }) => {
+      const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
+      const now = comparedRuns(content);
+      if (!now.includes(folder)) await update.mutateAsync({ path, content: comparisonOf([...now, folder]) });
+      go({ kind: 'block', folder: 'comparisons', name });
+    },
+  });
   const compare = (entries: RunEntry[]) => () => make('comparisons', comparisonOf(entries.map(folderOf)), runs[0].setup);
   const entries: MenuEntry[] = [
     { section: 'New comparison' },
@@ -34,13 +44,7 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
           ...comparisons.map(({ name, runs: compared }) => ({
             label: name,
             description: compared.includes(folderOf(run)) ? 'It is in it' : about(compared),
-            onClick: async () => {
-              // (to its runs as they are now, which may have changed elsewhere)
-              const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
-              const now = comparedRuns(content);
-              if (!now.includes(folderOf(run))) await update.mutateAsync({ path, content: comparisonOf([...now, folderOf(run)]) });
-              go({ kind: 'block', folder: 'comparisons', name });
-            },
+            onClick: () => add.mutate({ name, folder: folderOf(run) }),
           })),
         ]
       : []),
@@ -52,7 +56,7 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
       width={280}
       entries={entries}
       target={
-        <button type="button" className="fit-run" title="Compare runs">
+        <button type="button" className="fit-run" title={add.error ? `Not added: ${add.error.message}` : 'Compare runs'} data-bad={add.error !== null || undefined}>
           <CompareIcon />
           <span className="fit-compare">Compare runs</span>
         </button>

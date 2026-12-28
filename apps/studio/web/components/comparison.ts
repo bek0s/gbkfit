@@ -82,8 +82,9 @@ export function datasetNames(runs: FittedRun[]): string[] {
   return [...new Set(runs.flatMap((run) => datasetsOf(run).map(({ name }) => name)))];
 }
 
-// The colour of the result at an index of a comparison: one each, in the
-// order of the categorical colours of the palette
+// The colour of the result at an index of a comparison, in the order of the
+// categorical colours of the palette (of more results than these, some
+// have the same one)
 export function resultColour(index: number): string {
   return `var(--cat${(index % 6) + 1})`;
 }

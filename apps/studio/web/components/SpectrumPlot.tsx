@@ -21,7 +21,7 @@
 import { useElementSize } from '@mantine/hooks';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Width } from './contour';
-import { channelCoordinate, significant, ticks } from './format';
+import { channelCoordinate, significant, tickText, ticks } from './format';
 import { PointMenu, type MenuEntry } from './ui/overlays';
 
 // The room under the plot, of the values of its axis and their unit (px)
@@ -208,7 +208,7 @@ export function SpectrumPlot({
           <g key={value}>
             <line className={zero && value === 0 ? 'zero' : 'grid'} x1={0} x2={plotWidth} y1={Y(value)} y2={Y(value)} />
             <text x={-6} y={Y(value) + 4} textAnchor="end">
-              {significant(value, 3)}
+              {tickText(value, valueTicks)}
             </text>
           </g>
         ))}

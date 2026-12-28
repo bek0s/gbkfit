@@ -39,6 +39,8 @@ export interface FitRowProps {
   param: Param & { solve: Options | null; step_scale: number | null };
   setting: Setting;
   property: unknown;
+  // Whether its value is set only as it is left, not as it is typed
+  settled: boolean;
   // The path of its property in the setup, of its problems
   path: Path;
   // The half-width of the field (arcsec), for the span of its slider
@@ -123,7 +125,7 @@ export function FitRow(props: FitRowProps) {
             placeholder={setting.values.length > 1 ? endsText(setting.values) : unsetText(param, property, badValue)}
             title={several ? `Sets all ${param.size} values at once: open the row for each\n${PASTE_NOTE}` : undefined}
             chars={CHARS.value}
-            settled={several}
+            settled={several || props.settled}
             bad={badValue}
             onChange={(v) => onSet(withValues(property, param, [v]))}
             onText={onTie}

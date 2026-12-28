@@ -13,9 +13,9 @@ import { NumberInput } from '../../components/ui/rows';
 import { TextTool } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { BAR, GAP, OVER, type Room } from './layout';
-import { angleOf, contoursOf, cubeOf, cutThrough, edgesOf, middleOfLine, pixelAngleOf, pixelAt, residualOf, residualRange, short, subjectOf, turned, type BoardModel, type ItemArrays, type Line, type Pixel, type ResidualMode } from './model';
+import { angleOf, contoursOf, cubeOf, cutThrough, edgesOf, middleOfLine, picturedOf, pixelAt, residualOf, residualRange, short, subjectOf, turned, type BoardModel, type ItemArrays, type Line, type Pixel, type ResidualMode } from './model';
 import { MapBlock, useArrays, useMomentKinds } from './MapViews';
-import { Bar, BlockHead, BoardBar, BoardBody, BoardMap, BoardReadout, ContoursTool, CUT_FOOT, CutAxes, CutEnds, CutLine, HEAD, layoutIn, onSky, Pictures, ResidualBar, shownMode, slotAbout, slotLabel, slotName, slotsOf, useBoardColours, type Contour, type ViewProps } from './parts';
+import { Bar, BlockHead, BoardBar, BoardBody, BoardMap, BoardReadout, captionOf, ContoursTool, CUT_FOOT, CutAxes, CutEnds, CutLine, HEAD, layoutIn, onSky, Pictures, ResidualBar, shownMode, slotAbout, slotLabel, slotName, slotsOf, useBoardColours, type Contour, type ViewProps } from './parts';
 
 // The least height of a cut (px)
 const LEAST = 150;
@@ -33,7 +33,7 @@ interface ShownCut {
 }
 
 // A cut through a cube: the slit (through a pixel, at an angle on the
-// pixels, see pixelAngleOf), and how far along it it reaches either way
+// pixels, see angleOf), and how far along it it reaches either way
 // (pixels; none: to the edges of the cube)
 interface Cut extends ShownCut {
   pa: number;
@@ -69,7 +69,7 @@ export function PVView(props: ViewProps) {
   const how = axes ? marks.cut : 'drawn';
   const drawn = marks.drawn ?? cutThrough(shape, frame, centre, pa, 1 / 3);
   const setDrawn = (line: Line) => onMarks({ drawn: line });
-  const along = (line: Line) => ({ pa: pixelAngleOf(line), step: frame && skyAlong(directionOf(pixelAngleOf(line), null), frame) });
+  const along = (line: Line) => ({ pa: angleOf(line, null), step: frame && skyAlong(directionOf(angleOf(line, null), null), frame) });
   const axisCut = (key: string, title: string, angle: number): Cut => ({
     key,
     title,
@@ -85,7 +85,7 @@ export function PVView(props: ViewProps) {
       ? [axisCut('major', 'Major axis', axes!.pa), axisCut('minor', 'Minor axis', axes!.pa + 90)]
       : [{ key: 'drawn', title: 'Drawn cut', ...along(drawn), centre: middleOfLine(drawn), half: Math.hypot(drawn[1][0] - drawn[0][0], drawn[1][1] - drawn[0][1]) / 2, rotation: false }];
   const mode = shownMode(first, state.mode);
-  const arrays = useCuts(first, cubes, cuts, mode);
+  const { arrays, failed } = useCuts(first, cubes, cuts, mode, picturedOf(models, mode));
   return (
     <>
       <BoardBar field={how === 'drawn' ? field : undefined}>
@@ -114,11 +114,11 @@ export function PVView(props: ViewProps) {
           </>
         )}
       </BoardBar>
-      <BoardBody rolls>
+      <BoardBody rolls caption={captionOf(models, several, state.contours, first.error !== undefined)}>
         {(room) => (
           <>
             {how === 'drawn' && <LightMaps {...props} room={room} line={drawn} zoom={zoom} onLine={setDrawn} />}
-            <CutBlocks {...props} items={cubes} cuts={cuts} arrays={arrays} mode={mode} room={room} under={how === 'drawn'} />
+            {failed ? <p className="error">{failed}</p> : <CutBlocks {...props} items={cubes} cuts={cuts} arrays={arrays} mode={mode} room={room} under={how === 'drawn'} />}
           </>
         )}
       </BoardBody>
@@ -147,15 +147,18 @@ function angleText(angle: number): string {
 // their errors (of the first model's evaluation), and of every model, each
 // cropped to its reach (or to the positions on the cube: the slit reaches
 // its farthest corner both ways)
-function useCuts(first: ItemArrays, cubes: ItemArrays[], cuts: Cut[], mode: ResidualMode): CutArrays[] {
+function useCuts(first: ItemArrays, cubes: ItemArrays[], cuts: Cut[], mode: ResidualMode, of: string): { arrays: CutArrays[]; failed: string | null } {
   const arrays = [first.data, first.error, ...cubes.flatMap((cube) => [cube.model, residualOf(cube, mode)])];
-  const diagrams = usePVs(cuts.flatMap((cut) => arrays.map((array) => ({ path: array?.path, pa: cut.pa, centre: cut.centre }))));
-  return cuts.map((cut, c) => {
-    const [data, error, ...rest] = diagrams.slice(c * arrays.length, (c + 1) * arrays.length);
+  const { diagrams, error } = usePVs(
+    cuts.flatMap((cut) => arrays.map((array) => ({ path: array?.path, pa: cut.pa, centre: cut.centre }))),
+    of,
+  );
+  const cropsOf = (cut: Cut, [data, errors, ...rest]: typeof diagrams): CutArrays => {
     const span = cut.half !== null && rest[0] ? within(rest[0], cut.half) : onCube(rest[0]);
     const crop = (pv: PVDiagram | undefined) => (pv && span ? cropped(pv, span) : pv);
-    return { data: crop(data), error: crop(error), models: cubes.map((_, m) => ({ model: crop(rest[2 * m]), residual: crop(rest[2 * m + 1]) })) };
-  });
+    return { data: crop(data), error: crop(errors), models: cubes.map((_, m) => ({ model: crop(rest[2 * m]), residual: crop(rest[2 * m + 1]) })) };
+  };
+  return { arrays: cuts.map((cut, c) => cropsOf(cut, diagrams.slice(c * arrays.length, (c + 1) * arrays.length))), failed: error?.message ?? null };
 }
 
 // The positions of a cut on the cube (first and last; none if none is):
@@ -206,7 +209,7 @@ export function SlitView(props: ViewProps) {
   const [positions, channels] = first.model.shape;
   const velocities = models[0].observed.velocities ?? null;
   const mode = shownMode(first, state.mode);
-  const read = useArrays([first.data, first.error, ...items.flatMap((item) => [item.model, residualOf(item, mode)])]);
+  const read = useArrays([first.data, first.error, ...items.flatMap((item) => [item.model, residualOf(item, mode)])], picturedOf(models, mode));
   const [data, error, ...rest] = read.map((values): PVDiagram | undefined =>
     values && {
       values,
@@ -221,7 +224,7 @@ export function SlitView(props: ViewProps) {
       <BoardBar>
         <ContoursTool state={state} onState={onState} errors={first.error !== undefined} />
       </BoardBar>
-      <BoardBody rolls>
+      <BoardBody rolls caption={captionOf(models, props.several, state.contours, first.error !== undefined)}>
         {(room) => (
           <CutBlocks
             {...props}

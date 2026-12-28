@@ -21,13 +21,14 @@ import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
 import { Button, Caret } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
+import { isShortcut } from '../../components/useStepKeys';
 import type { EditedBlock } from '../editing';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits, type EditsTo } from './edits';
 import { FitRow, priorText, settingText } from './FitRow';
 import { useFreeOptions } from './fitter';
 import { asParam, groupsOf } from './groups';
 import type { SetupParam } from './Recipe';
-import { leftoverKeys, ownProperties, sourceOf, withOwnProperty, type Options } from './recipe';
+import { layeredPieces, leftoverKeys, ownProperties, sourceOf, withOwnProperty, type Options } from './recipe';
 import { radiiOf } from './resultValues';
 
 // The reach of the sliders of the lengths and positions of a fit that have
@@ -71,7 +72,7 @@ export function FitParams({
   defs: Defs | undefined;
 }) {
   const [to, setTo] = useState<EditsTo>('fit');
-  const edits = useParamEdits({ project, setup, draft, params, isDescribed, valued, to });
+  const edits = useParamEdits({ project, setup, draft, params, isDescribed, to });
   const { properties, settings } = edits;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -83,7 +84,8 @@ export function FitParams({
   const own = ownProperties(setup);
   const takes = useFreeOptions(project, setup.fitter, defs);
   const pieces = piecesOf(setup);
-  const before = useValuesBefore(project, pieces.filter((piece) => valued.has(piece)));
+  const layered = layeredPieces(setup);
+  const before = useValuesBefore(project, pieces.filter((piece) => valued.has(piece) && layered.has(piece)));
 
   // (as the last description of the setup as it is has them)
   const leftover = useRef<string[]>([]);
@@ -123,6 +125,7 @@ export function FitParams({
       if ((event.key === 'Enter' || event.key === 'Escape') && (event.target as HTMLElement).matches('input.sh-num')) requestAnimationFrame(() => list.current?.focus());
       return;
     }
+    if (isShortcut(event)) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     const key = event.key.toLowerCase();
     if (step !== undefined) {
@@ -186,6 +189,7 @@ export function FitParams({
                       param={{ ...asParam(p), solve: p.solve, step_scale: p.step_scale }}
                       setting={settings.get(p.name)!}
                       property={properties[p.name]}
+                      settled={edits.isWritten(p)}
                       path={pathOf(p)}
                       field={FIELD}
                       radii={radiiOf(p, galaxies)}

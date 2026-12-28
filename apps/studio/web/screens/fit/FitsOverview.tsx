@@ -17,7 +17,7 @@
 // the page remembers. Each opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
+import { useBlockPath, useDevices, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
 import { PlayIcon, StopIcon } from '../../components/icons';
 import { hasError, type Problem } from '../../components/Problems';
@@ -27,6 +27,7 @@ import { Tabs, ToolButton, ViewBar } from '../../components/ui/views';
 import { BlockLink, BlockRow, BlockTable, NoValue, problemsOf, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
 import { overviewOf } from '../../shell/navigation';
 import { useStudio } from '../../studio';
+import { deviceRefusal } from './DeviceMenu';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';
 import { RunSign, runState, useChangeTexts, useFitRuns, useResultGlances, useSharedChanges, type FitResultGlance, type RunEntry } from './Runs';
@@ -114,6 +115,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const shared = useSharedChanges(project, path, entries);
   const submit = useSubmitJob();
   const stop = useStopJob();
+  const devices = useDevices().data;
 
   const options = setup ?? {};
   const galaxies = itemsOf(options, 'galaxies').map((item) => item.name ?? item.piece ?? 'in place').join(', ');
@@ -134,7 +136,8 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   useReportRow(name, row, onValues);
   const errors = hasError(problems);
   // (why it cannot run, e.g. no data; null if it can)
-  const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? null);
+  const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
+  const failed = (submit.error ?? stop.error)?.message;
   // (the numbers of the run before, while one runs: marked as its)
   const of = running && resultEntry ? <span className="fits-of" title={`Of ${runName(resultEntry)}, the last that ended`}>{runName(resultEntry)}</span> : null;
   const number = (merit: 'chi2' | 'bic', text: (v: number) => string) => {
@@ -168,7 +171,8 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
         ) : (
           <ToolButton
             label={`Run ${name}`}
-            title={errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Run it on the server'}
+            title={failed ?? (errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Run it on the server')}
+            data-bad={failed !== undefined || undefined}
             disabled={errors || refusal !== null || described.isPending || submit.isPending}
             onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
           >

@@ -9,7 +9,7 @@ import { symbolOf, type MassScale } from '../../components/MassScales';
 import { Finder } from '../../components/ParamList';
 import { unitText } from '../../components/units';
 import { limitPlace, UNMOVED_NOTE } from './limits';
-import { errorsText, propertyOf, rawErrorOf, startOf, unmovedOf, valueText, type FitResult } from './result';
+import { beamPixelsOf, errorsText, propertyOf, rawErrorOf, startOf, unmovedOf, valueText, type FitResult } from './result';
 import type { ResultValue } from './resultValues';
 import type { FitRun } from './run';
 import type { RunResult } from './RunSheet';
@@ -151,5 +151,7 @@ function errorsAre(result: FitResult): string {
   if (result.bootstrap) return `The spread over ${result.bootstrap.nsamples} refits (bootstrap)`;
   if (result.posterior) return 'The range of 68% of the samples';
   const covariance = result.solutions[0]?.covariance;
-  return covariance ? `Of the covariance${covariance.scaled ? ', times the square root of χ²ᵣ' : ''}` : 'None: the fitter gives none';
+  if (!covariance) return 'None: the fitter gives none';
+  const pixels = beamPixelsOf(result);
+  return ['Of the covariance', covariance.raw_std && pixels >= 2 && `counting the ${Math.round(pixels)} pixels of a beam`, covariance.scaled && 'times the square root of χ²ᵣ'].filter(Boolean).join(', ');
 }

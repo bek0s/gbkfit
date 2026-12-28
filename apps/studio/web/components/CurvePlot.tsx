@@ -10,7 +10,7 @@
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import type { GalaxyRender } from '../api/queries';
-import { significant, ticks } from './format';
+import { significant, tickText, ticks } from './format';
 
 const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
 // (a unit of fewer characters ends where the numbers under it do)
@@ -182,7 +182,7 @@ export function CurvePlot({
                 <g key={t}>
                   <line className={t === 0 || (log && t === yTicks[0]) ? 'gx-axis' : 'gx-grid'} x1={PAD.left} x2={PAD.left + plotW} y1={y(t)} y2={y(t)} />
                   <text className="gx-tick" x={PAD.left - 6} y={y(t) + 4} textAnchor="end">
-                    {significant(t, 3)}
+                    {tickText(t, yTicks)}
                   </text>
                 </g>
               ))}

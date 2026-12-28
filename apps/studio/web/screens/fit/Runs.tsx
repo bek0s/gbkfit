@@ -167,7 +167,7 @@ export function RunSign({ word, sign, state, warning }: ReturnType<typeof runSta
 // cannot, or is not one): it goes on from the log of its evaluations. That
 // of a least-squares fit cannot take the place of its evaluations, so it
 // resumes only its bootstrap.
-export function useResume(run: string | null, state: string, products: { kind?: unknown; path?: unknown }[]): (() => void) | null {
+export function useResume(run: string | null, state: string, products: { kind?: unknown; path?: unknown }[]): { onResume: () => void; error: Error | null } | null {
   const submit = useSubmitJob();
   const older = useOlder();
   const of = (kind: string) => products.find((p) => p.kind === kind);
@@ -181,7 +181,7 @@ export function useResume(run: string | null, state: string, products: { kind?: 
   const types = [fitter.type, isObject(fitter.local) ? fitter.local.type : undefined];
   const residuals = kinds.some((kind) => types.includes(kind.type) && kind.needs.includes('residuals'));
   if (residuals && of('bootstrap_log') === undefined) return null;
-  return () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false });
+  return { onResume: () => submit.mutate({ task: 'resume', options: { output_dir: run }, preview: false }), error: submit.error };
 }
 
 // What deletes a run, once it is confirmed: the comparisons that compare it

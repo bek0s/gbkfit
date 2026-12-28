@@ -14,7 +14,7 @@ import { useElementSize } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { LensFrame, LensView } from '../../api/queries';
 import { ColourBar, type Scale } from '../../components/ColourBar';
-import { rampColour, rampStops, useColourMap, useScheme } from '../../components/colours';
+import { rampColour, rampStops, signedLog, useColourMap, useScheme } from '../../components/colours';
 import { KeyLine } from '../../components/CurvePlot';
 import { fmt, significant, ticks } from '../../components/format';
 import { PictureName } from '../../components/MapPanel';
@@ -44,11 +44,11 @@ const MODES: ViewItem<Mode>[] = [
 
 // The values that the colours of the image plane run over: the light of the
 // images (that of the centre of the source: 1), the convergence, and the
-// magnification, whatever its sign
-const COLOURS: Record<Mode, { range: [number, number]; scale: Scale }> = {
-  images: { range: [0, 1], scale: 'linear' },
-  kappa: { range: [0, 2], scale: 'linear' },
-  mu: { range: [1, 100], scale: 'log' },
+// magnification, with its sign (negative where the image is mirrored)
+const COLOURS: Record<Mode, { range: [number, number]; scale: Scale; diverging: boolean }> = {
+  images: { range: [0, 1], scale: 'linear', diverging: false },
+  kappa: { range: [0, 2], scale: 'linear', diverging: false },
+  mu: { range: [-100, 100], scale: 'signedLog', diverging: true },
 };
 
 // The colours of the curves (tokens)
@@ -140,7 +140,7 @@ export function LensPicture({
               )}
             </PictureName>
             <ImagePlane view={view} source={source} mode={mode} curves={curves} handles={shown} dots={showHandles ? dots : []} onPick={onPick} onHandle={onHandle} />
-            <ColourBar {...COLOURS[mode]} diverging={false} unit="" />
+            <ColourBar {...COLOURS[mode]} unit="" />
           </figure>
           <div className="ln-side">
             <figure>
@@ -266,6 +266,7 @@ function Plane({
   view,
   half,
   map,
+  diverging = false,
   read,
   label,
   title,
@@ -274,7 +275,9 @@ function Plane({
 }: {
   view: LensView;
   half: number;
+  // (where on the ramp of its colours a point is, 0 to 1)
   map: (x: number, y: number) => number;
+  diverging?: boolean;
   read?: (x: number, y: number) => string;
   label: string;
   title?: string;
@@ -293,7 +296,7 @@ function Plane({
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
-    const stops = rampStops(false);
+    const stops = rampStops(diverging);
     const colours = Array.from({ length: 256 }, (_, i) => rampColour(stops, i / 255));
     const image = context.createImageData(PIXELS, PIXELS);
     const step = (2 * half) / PIXELS;
@@ -305,7 +308,7 @@ function Plane({
       }
     }
     context.putImageData(image, 0, 0);
-  }, [map, half, cx, cy, scheme, chosen]);
+  }, [map, diverging, half, cx, cy, scheme, chosen]);
   const place: Place = {
     width,
     x: (x) => ((x - cx + half) / (2 * half)) * width,
@@ -392,7 +395,7 @@ function ImagePlane({
 }) {
   const fields = useMemo(() => lensFields(view), [view]);
   // (what the map has at a point: its light, its convergence, or its
-  // magnification, negative where the image is mirrored)
+  // magnification)
   const valueAt = useCallback(
     (x: number, y: number) => {
       if (mode === 'images') return lightOf(source, ...raysOf(view)(x, y));
@@ -403,16 +406,16 @@ function ImagePlane({
   );
   const map = useCallback(
     (x: number, y: number) => {
-      const value = valueAt(x, y);
-      const [low, high] = COLOURS[mode].range;
-      return mode === 'mu' ? Math.log(Math.abs(value) / low) / Math.log(high / low) : (value - low) / (high - low);
+      const on = mode === 'mu' ? signedLog : (value: number) => value;
+      const [low, high] = COLOURS[mode].range.map(on);
+      return (on(valueAt(x, y)) - low) / (high - low);
     },
     [valueAt, mode],
   );
   // (the light to a thousandth of that of the centre of the source)
   const read = (x: number, y: number) => (mode === 'images' ? `light ${Number(valueAt(x, y).toFixed(3))}` : `${mode === 'mu' ? 'μ' : 'κ'} ${significant(valueAt(x, y), 3)}`);
   return (
-    <Plane view={view} half={view.half} map={map} read={read} label="What the lens makes of the source">
+    <Plane view={view} half={view.half} map={map} diverging={COLOURS[mode].diverging} read={read} label="What the lens makes of the source">
       {(place) => (
         <>
           {curves && <path className="ln-curve" d={curvePath(view.critical, place)} style={{ stroke: `var(--${CRITICAL})` }} />}

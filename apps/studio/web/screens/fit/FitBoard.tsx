@@ -12,7 +12,7 @@ import { significant } from '../../components/format';
 import { save } from '../../components/save';
 import { titled, type Defs } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
-import { problemText } from '../../components/Problems';
+import { problemText, useProblemList } from '../../components/Problems';
 import type { PictureText } from '../../components/ui/views';
 import { useLast } from '../../components/useLast';
 import { Board, type OwnView } from '../board/Board';
@@ -78,7 +78,7 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
   // as another observation or another run)
   const last = useLast(observed.data);
   const shown = path !== null && last?.observation === index && last.path === path ? last : undefined;
-  const merits = observed.data?.merits ?? null;
+  const merits = (observed.data?.path === path && observed.data?.merits) || null;
   const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
   const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
   // (the part chosen, while the model has it)
@@ -127,6 +127,8 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
       exports={exports}
       alerts={[
         ...(missed ? [missed] : []),
+        // (of a new run they are among its warnings)
+        ...(setup === null ? (shown?.notes ?? []).map(problemText) : []),
         ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
       ]}
       isBusy={observed.isFetching || alone.isFetching}
@@ -212,6 +214,13 @@ export interface RunShown {
   table: () => Parameters<typeof csvText>[0];
 }
 
+// What shows of a recipe that the library cannot make a model of: why, as
+// the list of its problems says it
+function Unmade() {
+  const error = useProblemList().find(({ problem }) => problem.severity === 'error');
+  return error ? <p className="error">{[error.place, error.problem.message].filter(Boolean).join(': ')}</p> : 'No data or model yet';
+}
+
 export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftShown; shown: RunShown | null }) {
   if (shown === null) {
     const { path, setup, observations, galaxies, name, isDrawn, texts } = draft;
@@ -226,34 +235,38 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
         name={name}
         own={isDrawn && setup ? [{ value: 'curves', label: 'Curves', content: <DraftCurves look={look} path={path} setup={setup} galaxies={galaxies} name={name} /> }] : []}
         texts={texts}
-        empty="No data or model yet"
+        empty={galaxies.length > 0 ? <Unmade /> : 'No data or model yet'}
       />
     );
   }
   const { run, galaxies, name, texts, table } = shown;
   const isDone = run.result !== null && run.bestPath !== null && !run.isRunning;
+  // (its observations: until they are read, those of the fit, which its
+  // runs share, so that the views stay as the runs are looked through)
+  const observations = isDone || run.isReading ? (run.observations.length ? run.observations : draft.observations) : [];
+  const isKnown = !run.isReading || observations.some(({ type }) => type !== null);
   const posterior = run.pathOf('posterior');
   return (
     <ObservedBoard
       look={look}
       path={isDone ? run.bestPath : null}
       setup={null}
-      observations={isDone ? run.observations : []}
+      observations={observations}
       model="Best fit"
       name={name}
       own={
         run.isRunning
           ? [{ value: 'progress', label: 'Progress', content: <ProgressView reports={run.reports} isQueued={run.state.state === 'queued'} /> }]
-          : isDone
+          : (isDone || run.isReading) && isKnown
             ? [
-                { value: 'curves', label: 'Curves', content: <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} /> },
-                ...(posterior ? [{ value: 'posterior' as const, label: 'Posterior', content: <PosteriorView path={posterior} free={Object.keys(run.result!.solutions[0]?.free ?? {})} /> }] : []),
+                { value: 'curves', label: 'Curves', content: isDone ? <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} /> : <div className="board-empty">Reading the run…</div> },
+                ...(posterior ? [{ value: 'posterior' as const, label: 'Posterior', content: <PosteriorView path={posterior} free={Object.keys(run.result?.solutions[0]?.free ?? {})} /> }] : []),
               ]
             : []
       }
-      texts={texts}
+      texts={isKnown ? texts : []}
       exports={isDone ? [{ label: 'Values as CSV', onClick: () => save(new Blob([csvText(table())], { type: 'text/csv' }), `${name}-values.csv`) }] : []}
-      empty={run.failed ? <p className="error">{run.failed}</p> : 'No result'}
+      empty={run.failed ? <p className="error">{run.failed}</p> : run.isReading ? 'Reading the run…' : 'No result'}
     />
   );
 }

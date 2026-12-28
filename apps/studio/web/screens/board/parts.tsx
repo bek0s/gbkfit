@@ -9,7 +9,8 @@ import { ColourBar } from '../../components/ColourBar';
 import { UNSTRETCHED, useStretches, type Stretch } from '../../components/colours';
 import { MapField, PictureName } from '../../components/MapPanel';
 import { MapView, type useZoom, type ZoomView } from '../../components/MapView';
-import { significant, ticks } from '../../components/format';
+import { upperFirst } from '@mantine/hooks';
+import { significant, tickText, ticks } from '../../components/format';
 import { Compass, SkyMarks, type Beam } from '../../components/SkyMarks';
 import type { SkyFrame } from '../../components/sky';
 import { Caret } from '../../components/ui/basics';
@@ -145,7 +146,7 @@ export function Alerts({ lines }: { lines: string[] }) {
 // the data have errors, which their levels are of)
 export function ContoursTool({ state, onState, errors }: Pick<ViewProps, 'state' | 'onState'> & { errors: boolean }) {
   return (
-    <span title={levelsText(errors)}>
+    <span title={upperFirst(levelsText(errors))}>
       <Check label="Model contours" checked={state.contours} onChange={(contours) => onState({ contours })} />
     </span>
   );
@@ -155,8 +156,9 @@ export function ContoursTool({ state, onState, errors }: Pick<ViewProps, 'state'
 // Its room
 
 // The room of the pictures of a view, which are given its size; rolls: they
-// can be taller than it
-export function BoardBody({ rolls = false, children }: { rolls?: boolean; children: (room: Room) => ReactNode }) {
+// can be taller than it; caption: what only its figures say (see export),
+// as the page has it elsewhere
+export function BoardBody({ rolls = false, caption = [], children }: { rolls?: boolean; caption?: string[]; children: (room: Room) => ReactNode }) {
   const { ref, width, height } = useElementSize();
   const { body } = useBoardTools();
   return (
@@ -164,9 +166,17 @@ export function BoardBody({ rolls = false, children }: { rolls?: boolean; childr
       <div className="board-room" ref={ref} aria-hidden="true" />
       <div className="board-pictures" ref={body}>
         {width > 0 && children({ width, height })}
+        {caption.length > 0 && <p className="board-caption">{caption.join(' · ')}</p>}
       </div>
     </div>
   );
+}
+
+// What a figure of the models says of them: the reduced χ² of one (those of
+// several are beside their names), and the levels of the contours, if any
+export function captionOf(models: BoardModel[], several: boolean, contours: boolean, errors: boolean): string[] {
+  const { chi2 } = models[0];
+  return [...(!several && chi2 !== null ? [`χ²ᵣ ${significant(chi2, 4)}`] : []), ...(contours ? [`contours of the model ${levelsText(errors)}`] : [])];
 }
 
 // The name of a block of pictures (e.g. of a cut), over it, what is said of
@@ -211,10 +221,10 @@ export function slotName({ kind, model }: Slot, models: BoardModel[], several: b
 
 // What is said of a picture beside its name: of a model, what it is (e.g.
 // at the start values), or of several, the reduced χ² of the data; of
-// residuals over the noise (their values), their rms
+// residuals (their values), their rms
 export function slotAbout({ kind, model }: Slot, models: BoardModel[], several: boolean, mode: ResidualMode, values: Float32Array | undefined): string | undefined {
   if (kind === 'data') return undefined;
-  if (kind === 'residual') return mode === 'sigma' ? rmsText(values) : undefined;
+  if (kind === 'residual') return rmsText(values, mode);
   const { chi2, about } = models[model];
   return about ?? (several && chi2 !== null ? `χ²ᵣ ${significant(chi2, 4)}` : undefined);
 }
@@ -476,9 +486,9 @@ export function CutAxes({ size: [width, height], across, up, unit, upUnit }: { s
         );
       })}
       {up &&
-        marks(up, Math.max(2, Math.floor(height / 45))).map((value) => (
+        marks(up, Math.max(2, Math.floor(height / 45))).map((value, _, all) => (
           <text key={value} x={-6} y={-at(value, up) * height + 4} textAnchor="end">
-            {short(value)}
+            {tickText(value, all)}
           </text>
         ))}
       {up && (
@@ -549,8 +559,9 @@ export function CutEnds({ shape: [ny, nx], zoom, line, onChange }: { shape: [num
 // What is under the pointer
 
 // The data and the models at a point of a view, in the bar at the foot of
-// the page: where it is, the data (± their error), each model and, of one
-// model, its residual (in σ, or in the unit of the data)
+// the page: where it is, the data (± their error), and each model with its
+// residual (that of a part of it alone says nothing): in σ, if they are
+// shown so, and of one model also in the unit of the data
 export function BoardReadout({
   place,
   data,
@@ -565,14 +576,18 @@ export function BoardReadout({
   unit: string;
 }) {
   const known = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value);
-  const [whole] = models.filter(({ model }) => !model.part);
   const several = models.filter(({ model }) => !model.part).length > 1;
-  const residual = several || !whole ? null : known(whole.sigma) ? `residual ${short(whole.sigma)}σ` : known(data) && known(whole.value) ? `residual ${short(data - whole.value)}` : null;
   const texts = [
     ...place,
     ...(data === undefined ? [] : [known(data) ? `data ${short(data)}${known(error) ? ` ± ${short(error)}` : ''}` : 'no data']),
-    ...models.map(({ model, value }) => `${several ? model.name : model.name.toLowerCase()} ${known(value) ? short(value) : 'none'}`),
-    ...(residual ? [residual] : []),
+    ...models.flatMap(({ model, value, sigma }) => {
+      const name = several ? model.name : model.name.toLowerCase();
+      if (!known(value)) return [`${name} none`];
+      if (model.part || !known(data)) return [`${name} ${short(value)}`];
+      const left = short(data - value);
+      const over = known(sigma) ? `${short(sigma)}σ` : null;
+      return several ? [`${name} ${short(value)} (residual ${over ?? left})`] : [`${name} ${short(value)}`, `residual ${left}${over ? ` (${over})` : ''}`];
+    }),
     ...(unit ? [unit] : []),
   ];
   return <InPlace name="readout">{texts.join(' · ')}</InPlace>;

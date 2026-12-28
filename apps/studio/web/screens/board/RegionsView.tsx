@@ -5,8 +5,8 @@ import { PictureName } from '../../components/MapPanel';
 import { Stepper } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useArrays } from './MapViews';
-import { short } from './model';
-import { BoardBar, BoardBody, BoardReadout, type ViewProps } from './parts';
+import { picturedOf, short } from './model';
+import { BoardBar, BoardBody, BoardReadout, captionOf, type ViewProps } from './parts';
 import { linesOf, ProfilePlot } from './ProfilePlot';
 
 // The most plots at once, the least width of one and its height with its
@@ -15,13 +15,13 @@ const MOST = 12;
 const LEAST = 340;
 const HEIGHT = 250;
 
-export function RegionsView({ models, marks, onMarks }: ViewProps) {
+export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
   const items = models.map((model) => model.items[0]);
   const [first] = items;
   const [nregions, nchannels] = first.model.shape;
   const unit = unitText(first.model.unit);
   const velocities = models[0].observed.velocities ?? null;
-  const [data, error, ...values] = useArrays([first.data, first.error, ...items.map((item) => item.model)]);
+  const [data, error, ...values] = useArrays([first.data, first.error, ...items.map((item) => item.model)], picturedOf(models));
   const [hover, setHover] = useState<{ region: number; channel: number } | null>(null);
   const start = Math.min(marks.region, Math.floor((nregions - 1) / MOST) * MOST);
   const shown = Array.from({ length: Math.min(nregions - start, MOST) }, (_, k) => start + k);
@@ -41,7 +41,7 @@ export function RegionsView({ models, marks, onMarks }: ViewProps) {
           />
         )}
       </BoardBar>
-      <BoardBody rolls>
+      <BoardBody rolls caption={captionOf(models, several, false, false)}>
         {() => (
           <div className="board-regions" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${LEAST}px), 1fr))` }}>
             {shown.map((region) => (

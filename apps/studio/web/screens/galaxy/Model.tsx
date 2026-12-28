@@ -1739,9 +1739,10 @@ function SelfAbsorption({
 
 // The lines or the bands of a component, in their row: the names of those
 // it has, each with what removes it, and what adds one
-function NameChips({ names, titleOf, what, onRemove, children }: { names: string[]; titleOf: (i: number) => string; what: string; onRemove: (i: number) => void; children: ReactNode }) {
+function NameChips({ names, none, titleOf, what, onRemove, children }: { names: string[]; none: string; titleOf: (i: number) => string; what: string; onRemove: (i: number) => void; children: ReactNode }) {
   return (
     <div className="gm-chips">
+      {names.length === 0 && <span className="gm-none">{none}</span>}
       {names.map((name, i) => (
         <Chip key={name} title={titleOf(i)} onRemove={() => onRemove(i)} removeLabel={`Remove the ${what} ${name}`}>
           {name}
@@ -1765,9 +1766,9 @@ function BandsLine({ project, bands: value, onChange }: { project: string; bands
   const named = bands.map(lineName);
   const known = useProjectBands(project).filter((band) => !named.includes(band.name));
   const add = (band: unknown) => onChange(asGiven([...bands, band]));
-  const title = 'Name a band: one of the images of the project, or of a setup (none named: every band)';
+  const title = 'Name a band: one of the images of the project, or of a setup';
   return (
-    <NameChips names={named} what="band" titleOf={(i) => (i === 0 ? 'Its flux from the density' : 'A ratio of flux to the first')} onRemove={(i) => onChange(asGiven(bands.toSpliced(i, 1)))}>
+    <NameChips names={named} none="Every band" what="band" titleOf={(i) => (i === 0 ? 'Its flux from the density' : 'A ratio of flux to the first')} onRemove={(i) => onChange(asGiven(bands.toSpliced(i, 1)))}>
       {naming ? (
         <NameText
           value=""
@@ -1802,12 +1803,12 @@ function LinesLine({ lines: value, onChange }: { lines: unknown; onChange: (line
   const named = lines.map(lineName);
   const restOfLine = (name: string) => catalogue.find((line) => line.name === name)?.rest ?? 'A line of the configuration';
   return (
-    <NameChips names={named} what="line" titleOf={(i) => `${restOfLine(named[i])}${i === 0 ? ' · its flux from the density' : ' · a ratio of flux to the first'}`} onRemove={(i) => onChange(asGiven(lines.toSpliced(i, 1)))}>
+    <NameChips names={named} none="Any line" what="line" titleOf={(i) => `${restOfLine(named[i])}${i === 0 ? ' · its flux from the density' : ' · a ratio of flux to the first'}`} onRemove={(i) => onChange(asGiven(lines.toSpliced(i, 1)))}>
       <DropMenu
         label="Add a line"
         width={260}
         entries={catalogue.filter((line) => !named.includes(line.name)).map((line) => ({ label: line.name, description: line.rest, onClick: () => onChange(asGiven([...lines, line.name])) }))}
-        target={<AddButton title="Name a line of the catalogue (none named: one line, that of the data, whatever it is)" />}
+        target={<AddButton title="Name a line of the catalogue (without one: the line of the data)" />}
       />
     </NameChips>
   );

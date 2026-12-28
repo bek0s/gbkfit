@@ -6,22 +6,24 @@
 // swatch), and inverts it (see useColourMap).
 import { useElementSize } from '@mantine/hooks';
 import type { ReactNode } from 'react';
-import { COLOUR_MAPS, isStretched, mapGradient, rampGradient, setColourMap, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
-import { readable, ticks } from './format';
+import { COLOUR_MAPS, isStretched, mapGradient, rampGradient, setColourMap, signedLog, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
+import { tickText, ticks } from './format';
 import { DropMenu, type MenuEntry } from './ui/overlays';
 
 // How the colours run over the range of a map: evenly with its values, or
 // (of a light, whose faint parts matter) with their square root or
-// logarithm
-export type Scale = 'linear' | 'sqrt' | 'log';
+// logarithm; or of values of both signs, with the logarithm of their size
+// (see signedLog)
+export type Scale = 'linear' | 'sqrt' | 'log' | 'signedLog';
 
-const ON: Record<Scale, (value: number) => number> = { linear: (value) => value, sqrt: (value) => Math.sqrt(Math.max(0, value)), log: Math.log10 };
+const ON: Record<Scale, (value: number) => number> = { linear: (value) => value, sqrt: (value) => Math.sqrt(Math.max(0, value)), log: Math.log10, signedLog };
 
 // The room of a value under the bar (px)
 const ROOM = 64;
 
 // The round values under a bar (of a logarithm, the powers of ten)
 function marksOf([low, high]: [number, number], scale: Scale, most: number): number[] {
+  if (scale === 'signedLog') return [...marksOf([10, -low], 'log', most).map((value) => -value), 1, ...marksOf([10, high], 'log', most)];
   if (scale !== 'log') return ticks(low, high, most);
   const first = Math.ceil(Math.log10(low) - 1e-9);
   return Array.from({ length: Math.floor(Math.log10(high) + 1e-9) - first + 1 }, (_, i) => 10 ** (first + i));
@@ -76,9 +78,9 @@ export function ColourBar({
         ) : (
           <DropMenu label="Colours" entries={entries} target={<button type="button" className="colour-ramp" style={{ background }} title={diverging ? 'Reset the stretch' : 'Choose the colour map'} aria-label="Colours" />} />
         )}
-        {marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value) => (
+        {marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value, _, all) => (
           <span key={value} style={{ left: `${at(value) * 100}%` }}>
-            {readable(value, 3)}
+            {scale === 'signedLog' && value === 1 ? '±1' : tickText(value, all)}
           </span>
         ))}
       </div>

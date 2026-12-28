@@ -120,9 +120,9 @@ export function residualRange(mode: ResidualMode, data: [number, number]): [numb
   return [-half, half];
 }
 
-// The rms of residuals over the noise, as their name says it (e.g. 'rms
-// 4.9σ'; none until they are read, nor of none)
-export function rmsText(values: Float32Array | undefined): string | undefined {
+// The rms of residuals, as their name says it: over the noise (e.g. 'rms
+// 4.9σ'), or in the unit of the data; none until they are read, nor of none
+export function rmsText(values: Float32Array | undefined, mode: ResidualMode): string | undefined {
   let sum = 0;
   let count = 0;
   for (const v of values ?? []) {
@@ -130,7 +130,7 @@ export function rmsText(values: Float32Array | undefined): string | undefined {
     sum += v * v;
     count++;
   }
-  return count ? `rms ${significant(Math.sqrt(sum / count), 2)}σ` : undefined;
+  return count ? `rms ${significant(Math.sqrt(sum / count), 2)}${mode === 'sigma' ? 'σ' : ''}` : undefined;
 }
 
 // The data minus a model, of maps of one size (none of others), kept with
@@ -165,7 +165,7 @@ const PEAK_LEVELS = [1 / 16, 1 / 8, 1 / 4, 1 / 2];
 
 // (said as what they are drawn at, e.g. in a tooltip)
 export function levelsText(errors: boolean): string {
-  return errors ? `At ${SIGMA_LEVELS.join(', ')}σ of the data` : `At ${PEAK_LEVELS.map((level) => `1/${1 / level}`).join(', ')} of its brightest`;
+  return errors ? `at ${SIGMA_LEVELS.join(', ')}σ of the data` : `at ${PEAK_LEVELS.map((level) => `1/${1 / level}`).join(', ')} of its brightest`;
 }
 
 // The contours of a map (ny by nx) of a model, a path in its pixels (see
@@ -215,17 +215,12 @@ export function placeText(frame: SkyFrame | null, [x, y]: Pixel): string {
 }
 
 // The position angle on the sky of the direction from a pixel to another
-// (degrees, from north to east: 0 to 360)
+// (degrees, from north to east: 0 to 360); without a frame, on the pixels
+// (from +y towards -x, as the server cuts a cube along it)
 export function angleOf([[x0, y0], [x1, y1]]: Line, frame: SkyFrame | null): number {
   const [sx, sy] = frame?.step ?? [1, 1];
   const angle = (Math.atan2(-(x1 - x0) * sx, (y1 - y0) * sy) * 180) / Math.PI + (frame?.rota ?? 0);
   return ((angle % 360) + 360) % 360;
-}
-
-// The angle of the same direction on the pixels (degrees, from +y towards
-// -x), as the server cuts a cube along it
-export function pixelAngleOf([[x0, y0], [x1, y1]]: Line): number {
-  return (Math.atan2(-(x1 - x0), y1 - y0) * 180) / Math.PI;
 }
 
 // The cut across a map of a shape (nx, ny) and a frame at a position angle,
@@ -297,4 +292,11 @@ export function nearest(velocities: number[] | null, velocity: number | null): n
 export function short(value: number): string {
   const size = Math.abs(value);
   return size >= 1000 && size < 1e6 ? value.toFixed(0) : readable(value, 3);
+}
+
+// What the arrays of a picture are of: its models, on their grid, and how
+// their residuals are shown (while these stay, the arrays before stay as
+// the next come)
+export function picturedOf(models: BoardModel[], mode?: ResidualMode): string {
+  return JSON.stringify([models.map(({ key, items }) => [key, items[0].model.shape]), mode]);
 }

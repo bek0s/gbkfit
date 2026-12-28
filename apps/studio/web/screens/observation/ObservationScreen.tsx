@@ -128,7 +128,7 @@ export function ObservationScreen({ name }: { name: string }) {
   const psf = instrument.psf == null ? null : psfEllipse(psfView.data?.axes);
   const widths = {
     psf: psfText(psf, sampling.data?.field?.step[0] ?? null),
-    lsf: instrument.lsf == null ? null : lsfText(lsfView.data?.fwhm ?? null, channel === null ? null : Math.abs(channel)),
+    lsf: instrument.lsf == null ? null : lsfView.data ? lsfText(lsfView.data.fwhm, channel === null ? null : Math.abs(channel)) : null,
   };
   // (the observation in the picture: without the parts hidden; without a
   // PSF, without its unit too, of light per beam, which needs one)

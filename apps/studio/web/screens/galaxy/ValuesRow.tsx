@@ -83,7 +83,7 @@ export function ValuesRow({
         onOpen={onOpen}
         current={current}
         box={boxOfAll}
-        beside={<SmallCurve values={values} places={radii} reach={reach} title={`${param.size} ${radii ? 'rings' : 'values'}`} />}
+        beside={<SmallCurve values={values} places={radii} reach={reach} title={`${param.size} ${radii ? 'rings' : 'values'}, ${significant(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`} />}
       />
       {open && (
         <PasteColumns size={param.size} radii={radii} onPaste={paste}>

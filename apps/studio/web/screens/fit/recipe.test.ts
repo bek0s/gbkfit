@@ -36,6 +36,8 @@ test('the properties of a fit are its own as they are, over those described', ()
 test('the values of what a galaxy no longer has are left over', () => {
   const setup = { params: ['ngc', { properties: { disk_incl: 40, 'disk_vt[0]': 3, 'halo_vt[1]': 5, halo_log_m: { value: 11 } } }] };
   expect(leftoverKeys(setup, [{ name: 'disk_incl' }, { name: 'disk_vt' }])).toEqual(['halo_vt[1]', 'halo_log_m']);
+  // (the library could not tell the parameters)
+  expect(leftoverKeys(setup, [])).toEqual([]);
 });
 
 test('the one layer of a fit written by hand stays one, not a list', () => {

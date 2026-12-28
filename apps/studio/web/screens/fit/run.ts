@@ -23,6 +23,8 @@ export interface FitRun {
   run: string | null;
   state: ReturnType<typeof runState>;
   isRunning: boolean;
+  // (its files on their way, so that what it has is not known yet)
+  isReading: boolean;
   created: string | null;
   updated: string | null;
   // (changes as its files do)
@@ -87,6 +89,7 @@ export function useFitRun(entry: RunEntry | null): FitRun | null {
     run,
     state,
     isRunning,
+    isReading: !isRunning && run !== null && (manifest === undefined || text.isLoading || (bestPath !== null && best === undefined)),
     created: manifest?.created ?? entry.job?.created ?? null,
     updated: manifest?.updated ?? null,
     version,

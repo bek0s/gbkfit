@@ -5,7 +5,7 @@
 // end, what compares them.
 import { useViewportSize } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
-import { useRuns } from '../../api/queries';
+import { useJobProgress, useRuns } from '../../api/queries';
 import { significant, when, whenBriefly } from '../../components/format';
 import { PlusIcon } from '../../components/icons';
 import { Caret } from '../../components/ui/basics';
@@ -69,7 +69,10 @@ export function RunsBar({ project, entries, current, onShow }: { project: string
             </i>
           )}
           <b>{nameOf(run.entry)}</b>
-          <span>{textOf(run)}</span>
+          <span>
+            {textOf(run)}
+            {run.state.state === 'running' && run.entry.job && <Progress job={run.entry.job.id} />}
+          </span>
           {isLowestSaid && run.key === lowest && <small>lowest</small>}
         </button>
       ))}
@@ -98,4 +101,10 @@ export function RunsBar({ project, entries, current, onShow }: { project: string
       )}
     </nav>
   );
+}
+
+// How far a running run is, once its length is known (e.g. ', 40%')
+function Progress({ job }: { job: string }) {
+  const report = useJobProgress(job).data;
+  return report?.total ? `, ${Math.floor((100 * (report.done ?? 0)) / report.total)}%` : null;
 }

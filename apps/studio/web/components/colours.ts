@@ -129,3 +129,9 @@ export function rampGradient(diverging: boolean, direction: string, stretch: Str
     : stops.map((colour) => `rgb(${colour.join(', ')})`);
   return `linear-gradient(${direction}, ${colours.join(', ')})`;
 }
+
+// The place on a logarithmic scale of a value of either sign: the logarithm
+// of its size, with its sign, those smaller than 1 all in the middle
+export function signedLog(value: number): number {
+  return Math.sign(value) * Math.max(0, Math.log10(Math.abs(value)));
+}

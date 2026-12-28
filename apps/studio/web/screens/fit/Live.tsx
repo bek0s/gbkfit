@@ -66,7 +66,7 @@ export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueue
   const at = hover === null ? undefined : points[hover];
   return (
     <div className="board-body">
-      <figure className="board-figure" style={{ height: '100%' }}>
+      <figure className="board-figure fit-progress" style={{ height: '100%' }}>
         <PictureName title={`Lowest ${merit} so far`} about="against the evaluations" />
         <div className="board-plot">
           <ProfilePlot x={points.map((r) => r.nevals)} unit="evaluations" data={null} lines={[{ key: 'best', name: '', colour: 'var(--cat1)', values: points.map((r) => r.best_chi2) }]} isFromZero={false} onHover={setHover} label={`The lowest ${merit} against the evaluations`} />

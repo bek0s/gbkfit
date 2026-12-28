@@ -132,7 +132,7 @@ export function SamplingSections({
         );
       })}
       {keys.length > 0 && (
-        <Section id="ob-sampling" title="Sampling" note={keys.some((key) => ctx.fromData?.includes(key)) ? FROM_DATA.toLowerCase() : samplingText(sampling)} actions={copy}>
+        <Section id="ob-sampling" title="Sampling" note={samplingText(sampling, keys.some((key) => ctx.fromData?.includes(key)))} actions={copy}>
           {home(
             <>
               {shown.map((key) =>
@@ -156,9 +156,10 @@ export function SamplingSections({
 }
 
 // The field and the velocities of a sampling (e.g. '684″, 200 to 656
-// km/s')
-function samplingText(sampling: ObservationSampling | undefined): string {
+// km/s'); of one from the data, its channels, which no row has
+function samplingText(sampling: ObservationSampling | undefined, isFromData: boolean): string {
   const { field = null, channels = null } = sampling ?? {};
+  if (isFromData) return [FROM_DATA.toLowerCase(), channels && `${channels.size} channels of ${short(Math.abs(channels.step))} km/s`].filter(Boolean).join(', ');
   const [w, h] = field?.size ?? [0, 0];
   const across = field && (Math.abs(w - h) < 1e-6 * w ? `${short(w)}″` : `${short(w)}″ × ${short(h)}″`);
   return [across, channels && `${short(channels.first, 4)} to ${short(channels.last, 4)} km/s`].filter(Boolean).join(', ');

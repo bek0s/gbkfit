@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { useRunCurves } from '../../api/queries';
 import type { Curve } from '../../components/CurvePlot';
+import { problemText } from '../../components/Problems';
 import { Board, type OwnView } from '../board/Board';
 import { changes, CurvesView, type CurvePlotted } from '../board/CurvesView';
 import { itemArrays, kindOfType, type BoardModel } from '../board/model';
@@ -63,6 +64,7 @@ export function CompareBoard({ name, datasets, results }: { name: string; datase
       alerts={[
         ...shown.flatMap((k) => (k.observed.error ? [`${k.result.short}: ${k.observed.error.message}`] : k.best === null && k.fit !== null ? [`${k.result.short}: its run has no best fit`] : [])),
         ...ready.filter((k) => !drawn.includes(k)).map((k) => `${k.result.short}: its grid is not that of the others`),
+        ...drawn.flatMap((k) => k.observed.data!.notes.map((note) => `${k.result.short}: ${problemText(note)}`)),
       ]}
       isBusy={isBusy}
       empty={shown.length === 0 && every.length > 0 ? 'Every result is hidden' : isBusy ? 'Evaluating the models…' : 'No picture'}

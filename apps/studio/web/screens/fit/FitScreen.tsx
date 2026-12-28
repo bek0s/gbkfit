@@ -24,6 +24,7 @@ import { useEditedBlock } from '../editing';
 import { deviceRefusal } from './DeviceMenu';
 import { DraftSheet } from './DraftSheet';
 import { useFitterOptions } from './fitter';
+import { withBestOf } from './edits';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, needsSolve, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
@@ -87,13 +88,14 @@ export function FitScreen({ name }: { name: string }) {
   const isDrawn = settled !== undefined && params.length > 0;
   // (and what it notes as it evaluates the observation shown, warnings)
   const look = useFitLook();
-  const notes = useSetupObserved(path, isDrawn && run === null ? settled : undefined, look.observation).data?.notes;
+  const seen = Math.min(look.observation, Math.max(0, itemsOf(settled ?? {}, 'observations').length - 1));
+  const notes = useSetupObserved(path, isDrawn && run === null ? settled : undefined, seen).data?.notes;
   const shownProblems = useMemo<FieldProblem[]>(
     () => [
       ...problems.filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params')).map((p) => ({ ...p, message: problemText(p.message) })),
-      ...(notes ?? []).map((note) => ({ severity: 'warning' as const, path: ['observations', look.observation], message: problemText(note) })),
+      ...(notes ?? []).map((note) => ({ severity: 'warning' as const, path: ['observations', seen], message: problemText(note) })),
     ],
-    [problems, isBare, notes, look.observation],
+    [problems, isBare, notes, seen],
   );
   // (the machine: null if it has the device that the recipe names)
   const noDevice = deviceRefusal(draft.options ?? {}, useDevices().data);
@@ -105,16 +107,17 @@ export function FitScreen({ name }: { name: string }) {
     setAwaited(job.id);
     showRun(null);
   };
-  // (with what a run had, at its best values or those that it started from)
-  const startFrom = (recipe: Options) => {
-    draft.edit((s) => withFitterOf(withValuesOf(s, params.map((p) => p.name), recipe), recipe, sharedFitter));
+  // (with the best values of a run alone, or with all that it had: at its
+  // best values, or at those that it started from)
+  const startFrom = (run: { best: Record<string, number> } | { recipe: Options }) => {
+    draft.edit((s) => ('best' in run ? withBestOf(s, params, run.best) : withFitterOf(withValuesOf(s, params.map((p) => p.name), run.recipe), run.recipe, sharedFitter)));
     show(null);
   };
   const sharedFitter = useFitterOptions(root, draft.options?.fitter);
   const shared = useSharedChanges(root, path, entries);
   const make = useMake();
 
-  const result = useRunResult(run);
+  const result = useRunResult(run, params);
   const galaxies = useItemOptions(root, settled ?? {}, 'galaxies');
   const observations = useItemOptions(root, settled ?? {}, 'observations');
   if (project === null) return null;

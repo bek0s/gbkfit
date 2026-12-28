@@ -15,6 +15,7 @@ import { Sheet } from '../../components/ui/sheet';
 import { Tabs } from '../../components/ui/views';
 import { groupsOf, type Group } from './groups';
 import { progressText } from './Live';
+import type { SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import type { FitRun } from './run';
 import { massValuesOf, useParamFacts, valuesOf, valuesSoFar, type ResultValue } from './resultValues';
@@ -31,14 +32,15 @@ export interface RunResult {
 }
 
 // (of its best fit; while it runs, of the best model so far, as the recipe
-// that it runs has the parameters)
-export function useRunResult(run: FitRun | null): RunResult {
+// that it runs has the parameters; those of the fit, which its runs share,
+// until the library has described it)
+export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult {
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   const recipe = run?.isRunning ? run.config : (run?.best ?? null);
   const path = (run?.isRunning ? run.pathOf('config') : run?.bestPath) ?? null;
   const [facts] = useParamFacts([path]);
   const [description] = useSetupDescriptions([{ path: path ?? '', setup: recipe ?? undefined }]);
-  const params = description?.parameters ?? [];
+  const params = description?.parameters ?? ofFit;
   const galaxies = galaxiesOf(recipe);
   const result = run?.isRunning ? null : (run?.result ?? null);
   const curves = useCurvesOfGalaxies(run?.run ?? '', result && run?.bestPath ? galaxies.length : 0);
@@ -66,10 +68,16 @@ export function tabled({ values, masses }: RunResult): ResultValue[] {
   return [...values, ...masses.flatMap(massValuesOf)];
 }
 
-export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: (recipe: Options) => void }) {
+// (onUse: takes the best values of the run, or all that a recipe of it has,
+// to a new run)
+type OnUse = (run: { best: Record<string, number> } | { recipe: Options }) => void;
+
+export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: OnUse }) {
   const [tab, setTab] = useRemembered<'values' | 'statistics'>('fit-run-tab', 'values');
   const [query, setQuery] = useState('');
-  const seen = useSetupObserved(run.bestPath ?? '', run.result && run.bestPath && !run.isRunning ? null : undefined, 0).data;
+  const { data } = useSetupObserved(run.bestPath ?? '', run.result && run.bestPath && !run.isRunning ? null : undefined, 0);
+  // (not of the run shown before, while this one is evaluated)
+  const seen = data?.path === run.bestPath ? data : undefined;
   return (
     <Sheet
       label="The run"
@@ -91,13 +99,14 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
   );
 }
 
-function RunFoot({ run, onUse }: { run: FitRun; onUse: (recipe: Options) => void }) {
+function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
   const stop = useStopJob();
   const resume = useResume(run.run, run.state.state, run.products);
   const { state } = run;
   const progress = run.isRunning ? progressText(run.reports) : null;
   const { config, best, result, entry } = run;
   const first = state.state === 'queued' ? 'Waiting for a free place' : progress ? upperFirst(progress.doing) : state.state === 'complete' ? 'Converged' : state.word;
+  const failed = (stop.error ?? resume?.error)?.message;
   const second = progress ? [progress.models, progress.left].filter(Boolean).join(', ') : result ? `${grouped(result.nevals)} evaluations, ${duration(result.time)}` : null;
   return (
     <>
@@ -105,7 +114,13 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: (recipe: Options) => void
         <span data-state={state.state} title={state.warning ?? run.stopped ?? undefined}>
           {first}
         </span>
-        {second && <span title={second}>{second}</span>}
+        {failed ? (
+          <span data-state="failed" title={failed}>
+            {failed}
+          </span>
+        ) : (
+          second && <span title={second}>{second}</span>
+        )}
       </div>
       <span className="fit-foot-end">
         {run.isRunning && entry.job && (
@@ -114,7 +129,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: (recipe: Options) => void
           </Button>
         )}
         {resume && (
-          <Button title="From where it stopped" onClick={resume}>
+          <Button title="From where it stopped" onClick={resume.onResume}>
             Resume
           </Button>
         )}
@@ -123,11 +138,16 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: (recipe: Options) => void
             label="Use in new run"
             at="end"
             entries={[
-              ...(best && result ? [{ label: 'Start from its best values', onClick: () => onUse(best) }] : []),
-              { label: 'Start from its start values', onClick: () => onUse(config) },
+              ...(best && result
+                ? [
+                    { label: 'Its best values', description: 'The limits and the fitter stay', onClick: () => onUse({ best: result.solutions[0].free }) },
+                    { label: 'Everything, at its best values', description: 'Its limits, its fitter, what was free', onClick: () => onUse({ recipe: best }) },
+                  ]
+                : []),
+              { label: 'Everything, at its start values', description: 'Its limits, its fitter, what was free', onClick: () => onUse({ recipe: config }) },
             ]}
             target={
-              <Button right={<Caret />} title="Its limits, what was free, its fitter and its bootstrap">
+              <Button right={<Caret />}>
                 Use in new run
               </Button>
             }

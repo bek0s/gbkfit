@@ -8,7 +8,7 @@
 // picks a point, and the one under the pointer is given as it moves.
 import { useElementSize } from '@mantine/hooks';
 import { useRef } from 'react';
-import { niceBelow, readable, ticks } from '../../components/format';
+import { niceBelow, tickText, ticks } from '../../components/format';
 import { Grip } from '../../components/SpectrumPlot';
 import { FOOT } from './layout';
 import { short, type BoardModel } from './model';
@@ -18,6 +18,10 @@ import { short, type BoardModel } from './model';
 const STRIP = 0.22;
 const STRIP_MOST = 62;
 const STRIP_GAP = 14;
+
+// The least width of a plot that has room for the names of its lines, whose
+// colours the pictures beside it have too (px)
+const NAMED = 320;
 
 type Values = (number | null)[];
 
@@ -116,7 +120,7 @@ export function ProfilePlot({
           <g key={value}>
             <line className={value === 0 ? 'zero' : 'grid'} x1={0} x2={width} y1={Y(value)} y2={Y(value)} />
             <text x={-6} y={Y(value) + 4} textAnchor="end">
-              {short(value)}
+              {tickText(value, up)}
             </text>
           </g>
         ))}
@@ -151,7 +155,7 @@ export function ProfilePlot({
             </text>
           </>
         )}
-        {[...(data ? [{ key: 'data', name: error ? 'data ± σ' : 'data', colour: undefined }] : []), ...lines].map(({ key, name, colour }, i) => (
+        {width >= NAMED && [...(data ? [{ key: 'data', name: error ? 'data ± σ' : 'data', colour: undefined }] : []), ...lines].map(({ key, name, colour }, i) => (
           <text key={key} className="board-named" x={width - 8} y={14 + 15 * i} textAnchor="end" style={colour ? { fill: colour } : { fill: 'var(--fg)' }}>
             {name}
           </text>
@@ -159,7 +163,7 @@ export function ProfilePlot({
         {channel !== null && x[channel] !== undefined && <line className="now" x1={X(x[channel])} x2={X(x[channel])} y1={0} y2={plotted} />}
         {across.map((value) => (
           <text key={value} x={X(value)} y={plotted + 15} textAnchor={X(value) < 12 ? 'start' : X(value) > width - 12 ? 'end' : 'middle'}>
-            {readable(value, 6)}
+            {tickText(value, across)}
           </text>
         ))}
         <text x={width / 2} y={plotted + 30} textAnchor="middle">

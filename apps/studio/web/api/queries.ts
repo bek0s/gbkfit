@@ -247,23 +247,35 @@ export function useChannel(path: string | null, hdu: number, channel: number, re
   });
 }
 
+// The data of the queries of a picture, in their order (undefined until
+// read), those before staying until all of the next have come, so that it
+// changes at once; but not those of something else (of: what they are of,
+// e.g. the models shown; null: none stay)
+function useTogether<T>(results: { data: T | undefined; isLoading: boolean }[], of: string | null): (T | undefined)[] {
+  const last = useRef<{ of: string; data: (T | undefined)[] } | null>(null);
+  const data = results.map((result) => result.data);
+  if (of === null) return data;
+  if (!results.some(({ isLoading }) => isLoading)) last.current = { of, data };
+  return last.current?.of === of && last.current.data.length === data.length ? last.current.data : data;
+}
+
 // Channels of several cubes (as useChannel): of each cube (none: none), its
-// channels, in their order (undefined until read; the channel shown before
-// at a place stays while the next comes)
-export function useChannelsOf(paths: (string | null)[], hdu: number, channels: number[]) {
+// channels, in their order (undefined until read; those shown before stay
+// while the next come, see useTogether)
+export function useChannelsOf(paths: (string | null)[], hdu: number, channels: number[], of: string) {
   const results = useQueries({
     queries: keyed(
       paths.flatMap((path) =>
         channels.map((channel) => ({
           queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
           enabled: path !== null,
-          placeholderData: keepPreviousData,
           queryFn: () => readChannel(path ?? '', hdu, channel, null),
         })),
       ),
     ),
   });
-  return paths.map((_, i) => results.slice(i * channels.length, (i + 1) * channels.length).map((result) => result.data));
+  const shown = useTogether(results, of);
+  return paths.map((_, i) => shown.slice(i * channels.length, (i + 1) * channels.length));
 }
 
 // A map (see useChannel, of its one channel)
@@ -271,14 +283,16 @@ export function useMap(map: MapSource) {
   return useChannel(map.path, map.hdu, 0, mapReading(map));
 }
 
-// The values of maps, in their order (undefined until read)
-export function useMaps(maps: MapSource[]) {
-  return useQueries({
+// The values of maps, in their order (undefined until read; of: of those of
+// a picture, see useTogether)
+export function useMaps(maps: MapSource[], of: string | null = null) {
+  const results = useQueries({
     queries: maps.map((map) => ({
       queryKey: keys.view('channel', map.path, map.hdu, 0, readingKey(mapReading(map))),
       queryFn: () => readChannel(map.path, map.hdu, 0, mapReading(map)),
     })),
-  }).map((result) => result.data?.plane.values);
+  });
+  return useTogether(results, of).map((channel) => channel?.plane.values);
 }
 
 async function readChannel(path: string, hdu: number, channel: number, reading: Reading | null) {
@@ -321,9 +335,15 @@ export function useSpectrum(
 
 // The spectra of cubes (as useSpectrum: each its cube, of array 0, none
 // without one), of a pixel, or the sum of all of them (null), in their
-// order
-export function useSpectra(paths: (string | undefined)[], pixel: [number, number] | null) {
-  return useQueries({ queries: keyed(paths.map((path) => spectrumQuery(path ?? '', 0, pixel, null, null, path !== undefined))) }).map((result) => result.data);
+// order, with what failed (of: see useTogether)
+export function useSpectra(paths: (string | undefined)[], pixel: [number, number] | null, of: string) {
+  const results = useQueries({ queries: keyed(paths.map((path) => spectrumQuery(path ?? '', 0, pixel, null, null, path !== undefined))) });
+  return { spectra: useTogether(results, of), error: errorOf(results) };
+}
+
+// What failed of queries (null: nothing)
+function errorOf(results: { error: Error | null }[]): Error | null {
+  return results.find(({ error }) => error)?.error ?? null;
 }
 
 function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null, region: [number, number, number, number] | null, reading: Reading | null, enabled: boolean, errors: ErrorKind | null = null) {
@@ -361,10 +381,11 @@ export function useMoments(
 // array 0, as measured, the cube of the data that it is a model of, and
 // that of the errors of these or of its own; none: none), in their order;
 // about a line of theirs, if given
-export function useMomentsOf(cubes: { path: string | undefined; snr: number; data: string | null; error: string | null }[], line: string | null = null) {
-  return useQueries({
+export function useMomentsOf(cubes: { path: string | undefined; snr: number; data: string | null; error: string | null }[], line: string | null, of: string) {
+  const results = useQueries({
     queries: keyed(cubes.map(({ path, snr, data, error }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, data, line, error, null))),
   });
+  return { moments: useTogether(results, of), error: errorOf(results) };
 }
 
 function momentsQuery(
@@ -605,7 +626,7 @@ export function useImportData(project: string) {
 // the others forgotten, so that none shows the old values first. (A setup
 // that is written itself has another key.)
 function renewSetups(client: QueryClient, path: string) {
-  for (const view of ['setup', 'setup-observed']) {
+  for (const view of ['setup', 'setup-observed', 'setup-curves', 'setup-cost']) {
     const others = { queryKey: keys.view(view), predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[2] !== path };
     client.removeQueries({ ...others, type: 'inactive' });
     void client.invalidateQueries(others);
@@ -1264,9 +1285,11 @@ export function usePV(path: string | undefined, hdu: number, pa: number, centre:
 }
 
 // The position-velocity diagrams of several cubes (as usePV: each its
-// cube, of array 0, and its slit; none: none), in their order
-export function usePVs(cuts: { path: string | undefined; pa: number; centre: [number, number] | null }[]) {
-  return useQueries({ queries: keyed(cuts.map(({ path, pa, centre }) => pvQuery(path, 0, pa, centre, 1))) }).map((result) => result.data);
+// cube, of array 0, and its slit; none: none), in their order, with what
+// failed (of: see useTogether)
+export function usePVs(cuts: { path: string | undefined; pa: number; centre: [number, number] | null }[], of: string) {
+  const results = useQueries({ queries: keyed(cuts.map(({ path, pa, centre }) => pvQuery(path, 0, pa, centre, 1))) });
+  return { diagrams: useTogether(results, of), error: errorOf(results) };
 }
 
 function pvQuery(path: string | undefined, hdu: number, pa: number, centre: [number, number] | null, width: number) {
@@ -1511,8 +1534,9 @@ export function useSetupStartChi2(path: string, setup: Record<string, unknown> |
 // (cubes of one shape, at their paths; e.g. of useSetupObserved): their sums
 // in each channel over the pixels where the data have signal above a
 // signal-to-noise ratio (see the server's /views/profiles)
-export function useProfilesOf(data: string | undefined, models: (string | undefined)[], error: string | undefined, snr: number) {
-  return useQueries({ queries: keyed(models.map((model) => profilesQuery(data, model, error, snr))) });
+export function useProfilesOf(data: string | undefined, models: (string | undefined)[], error: string | undefined, snr: number, of: string) {
+  const results = useQueries({ queries: keyed(models.map((model) => profilesQuery(data, model, error, snr))) });
+  return { profiles: useTogether(results, of), error: errorOf(results) };
 }
 
 function profilesQuery(data: string | undefined, model: string | undefined, error: string | undefined, snr: number) {

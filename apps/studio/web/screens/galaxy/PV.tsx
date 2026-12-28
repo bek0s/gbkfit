@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PVDiagram } from '../../api/queries';
 import { ColourBar, type Scale } from '../../components/ColourBar';
 import { rampColour, rampStops, useColourMap, useScheme } from '../../components/colours';
-import { significant, ticks } from '../../components/format';
+import { significant, tickText, ticks } from '../../components/format';
 import { unitText } from '../../components/units';
 import { InPlace } from '../../components/ui/places';
 import { lightOn } from './light';
@@ -89,9 +89,9 @@ export function PVPlot({ pv, model, scale }: { pv: PVDiagram; model: { position:
             <text className="gx-tick" x={0} y={PAD.top - 8}>
               {unitText(pv.unit)}
             </text>
-            {ticks(vLow, vHigh, 4).map((t) => (
+            {ticks(vLow, vHigh, 4).map((t, _, all) => (
               <text key={`v${t}`} className="gx-tick" x={PAD.left - 6} y={y(t) + 4} textAnchor="end">
-                {significant(t, 3)}
+                {tickText(t, all)}
               </text>
             ))}
             {ticks(pLow, pHigh, Math.max(2, Math.floor(plotW / 70))).map((t) => (

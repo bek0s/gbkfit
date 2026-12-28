@@ -13,8 +13,8 @@ import { directionOf, skyAlong, type SkyFrame } from '../../components/sky';
 import { Segments } from '../../components/ui/inputs';
 import { unitText } from '../../components/units';
 import type { Room } from './layout';
-import { alongCut, angleOf, cubeOf, cutThrough, differenceOf, middleOf, pixelAt, placeText, residualRange, short, subjectOf, type BoardModel, type ItemArrays, type Line, type ObservedArray, type Pixel } from './model';
-import { Bar, BlockHead, BoardBar, BoardBody, BoardMap, BoardReadout, CutEnds, CutLine, layoutIn, onSky, Pictures, ResidualBar, shownMode, slotAbout, slotLabel, slotName, slotsOf, useBoardColours, valueAt, type OnSky, type ViewProps } from './parts';
+import { alongCut, angleOf, cubeOf, cutThrough, differenceOf, middleOf, pixelAt, picturedOf, placeText, residualRange, short, subjectOf, type BoardModel, type ItemArrays, type Line, type ObservedArray, type Pixel } from './model';
+import { Bar, BlockHead, BoardBar, BoardBody, BoardMap, BoardReadout, captionOf, CutEnds, CutLine, layoutIn, onSky, Pictures, ResidualBar, shownMode, slotAbout, slotLabel, slotName, slotsOf, useBoardColours, valueAt, type OnSky, type ViewProps } from './parts';
 import { linesOf, ProfilePlot } from './ProfilePlot';
 
 // A kind of map of the models and of their data (e.g. the velocity): its
@@ -134,7 +134,10 @@ export function useMomentKinds(models: BoardModel[], chosen: string | null): { i
   const { lines } = lined.observed;
   const line = lineShown(lines, chosen);
   const item = cubeOf(lined.items);
-  const [data, ...rest] = useMomentsOf(
+  const {
+    moments: [data, ...rest],
+    error,
+  } = useMomentsOf(
     [
       { path: item.data?.path, snr: SNR, data: null, error: item.error?.path ?? null },
       ...models.map((model) => ({
@@ -145,9 +148,10 @@ export function useMomentKinds(models: BoardModel[], chosen: string | null): { i
       })),
     ],
     line,
+    picturedOf(models),
   );
   const kinds = MOMENTS.map(({ key, title }): MapKind => {
-    const of = (result: typeof data) => result.data?.find((array) => array.info.name === key)?.values;
+    const of = (arrays: typeof data) => arrays?.find((array) => array.info.name === key)?.values;
     const measured = of(data);
     return {
       key,
@@ -161,9 +165,8 @@ export function useMomentKinds(models: BoardModel[], chosen: string | null): { i
       }),
     };
   });
-  const failed = [data, ...rest].find(({ error }) => error)?.error?.message ?? null;
   // (moments have no errors: the residuals are the data minus the model)
-  return { item: { ...item, residual: undefined }, lines, line, kinds: partsWhereLit(models, 'flux', kinds), failed };
+  return { item: { ...item, residual: undefined }, lines, line, kinds: partsWhereLit(models, 'flux', kinds), failed: error?.message ?? null };
 }
 
 export function MomentsView(props: ViewProps) {
@@ -177,7 +180,7 @@ export function MomentsView(props: ViewProps) {
         <LinePick lines={lines} chosen={line} onChoose={(chosen) => onMarks({ line: chosen })} />
         <span title={item.data && `Where the data or the model is above ${SNR}σ`}>{item.data ? 'Computed from the cube, not fitted' : 'Computed from the cube'}</span>
       </BoardBar>
-      <BoardBody rolls>
+      <BoardBody rolls caption={captionOf(models, props.several, false, false)}>
         {(room) => (failed ? <p className="error">{failed}</p> : kinds.map((kind, i) => <MapBlock key={kind.key} {...props} kind={kind} item={item} room={room} sky={i === 0 ? sky : null} hover={hover} onHover={setHover} />))}
       </BoardBody>
     </>
@@ -218,11 +221,14 @@ function whereLit(values: Float32Array, light: Float32Array, whole: Float32Array
 // The titles of the maps of moment maps and images, by their items
 const MAP_TITLES: Record<string, string> = { moment0: 'Intensity', moment1: 'Velocity', moment2: 'Dispersion', brightness: 'Light' };
 
-// The values of arrays of one channel, in their order (undefined until
-// read, and of none)
-export function useArrays(arrays: (ObservedArray | undefined)[]): (Float32Array | undefined)[] {
+// The values of arrays of one channel of a picture, in their order
+// (undefined until read, and of none; of: see picturedOf)
+export function useArrays(arrays: (ObservedArray | undefined)[], of: string): (Float32Array | undefined)[] {
   const given = arrays.filter((array) => array !== undefined);
-  const values = useMaps(given.map(({ path }) => ({ path, hdu: 0 })));
+  const values = useMaps(
+    given.map(({ path }) => ({ path, hdu: 0 })),
+    of,
+  );
   return arrays.map((array) => array && values[given.indexOf(array)]);
 }
 
@@ -232,7 +238,7 @@ export function MapsView(props: ViewProps) {
   // (the items of each model, by their names)
   const itemsOf = models.map((model) => new Map(model.items.map((item) => [item.item, item])));
   const arrays = maps.flatMap((item) => [item.data, item.error, ...itemsOf.flatMap((items) => [items.get(item.item)?.model, items.get(item.item)?.residual, items.get(item.item)?.difference])]);
-  const values = useArrays(arrays);
+  const values = useArrays(arrays, picturedOf(models));
   const of = (array: ObservedArray | undefined) => array && values[arrays.indexOf(array)];
   const kinds = partsWhereLit(
     models,
@@ -261,7 +267,7 @@ export function MapsView(props: ViewProps) {
   return (
     <>
       <BoardBar field={field} />
-      <BoardBody rolls>
+      <BoardBody rolls caption={captionOf(models, props.several, false, false)}>
         {(room) => (
           <>
             {kinds.map((kind, i) => (

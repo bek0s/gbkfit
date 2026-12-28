@@ -102,6 +102,12 @@ export function rangeOf(result: FitResult, name: string): [number, number] | nul
   return typeof min === 'number' && typeof max === 'number' && max > min ? [min, max] : null;
 }
 
+// How many pixels the widest beam of the data of a result covers, if the
+// fit counts them as independent (0: it does not)
+export function beamPixelsOf(result: FitResult): number {
+  return Math.max(0, ...(result.beam_pixels ?? []).map((n) => n ?? 0));
+}
+
 // What is wrong with a result, though its fit ended, the worst first, as
 // the library says it
 export function warningsOf(result: FitResult): FitWarning[] {

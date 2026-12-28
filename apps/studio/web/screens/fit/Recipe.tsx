@@ -21,6 +21,7 @@ import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { ProblemField } from '../../components/Problems';
 import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
 import { freeName } from '../../components/names';
+import { keyName } from '../../components/params';
 import { DatasetThumbnail } from '../../components/Thumbnail';
 import { Button } from '../../components/ui/basics';
 import { Choice, Choices } from '../../components/ui/inputs';
@@ -36,7 +37,7 @@ import { componentsOf } from '../galaxy/options';
 import { BootstrapBlock } from './Bootstrap';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
 import { GalaxyPicture } from './pictures';
-import { datasetOf, depthText, itemsOf, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
+import { datasetOf, depthText, itemsOf, layeredPieces, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 import type { SharedChanges } from './Runs';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
@@ -148,6 +149,7 @@ function Piece({
   isFixed,
   menu,
   onRename,
+  taken,
   children,
 }: {
   folder: string;
@@ -163,7 +165,9 @@ function Piece({
   catches?: (string | number)[];
   isFixed: boolean;
   menu: MenuEntry[];
+  // (taken: the names that it cannot have)
   onRename?: (name: string) => void;
+  taken?: string[];
   children: ReactNode;
 }) {
   const { go } = useStudio();
@@ -180,6 +184,7 @@ function Piece({
           open={isOpen}
           onFold={() => setIsOpen(!isOpen)}
           onRename={isFixed ? undefined : onRename}
+          taken={taken}
           eye={null}
           menu={isFixed ? [] : [...(open ? [{ label: `Open ${piece}`, onClick: open }] : []), ...menu]}
           menuTitle={`The ${kind} ${name}`}
@@ -367,9 +372,10 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
     return parts.flatMap((part) => (isObject(part) && typeof part.type === 'string' ? [inSentence(titled(defs, family, part.type).label)] : [])).join(', ');
   };
   // (where the values of an item come from)
+  const layered = layeredPieces(setup);
   const valuesOf = ({ piece, name }: Item) => {
-    const ofFit = Object.keys(own).some((key) => parametersOf(name).includes(key.split('[', 1)[0].trim()));
-    if (piece === null || !valued.has(piece)) return ofFit ? "This fit's own" : 'Its defaults';
+    const ofFit = Object.keys(own).some((key) => parametersOf(name).includes(keyName(key)));
+    if (piece === null || !valued.has(piece) || !layered.has(piece)) return ofFit ? "This fit's own" : 'Its defaults';
     return ofFit ? `Of ${piece}, and this fit's own` : `Of ${piece}`;
   };
   return (
@@ -378,7 +384,7 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
         const label = item.name ?? item.piece ?? 'written in the fit';
         return (
           <Piece
-            key={i}
+            key={item.name ?? item.piece ?? i}
             folder={section}
             kind={kind}
             name={label}
@@ -387,7 +393,8 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
             picture={section === 'galaxies' && <GalaxyPicture project={project} item={item} options={galaxies[i]} valued={valued} size={MARK} label={label} />}
             path={[section, i]}
             isFixed={isFixed}
-            onRename={item.name !== null ? (name) => !taken.includes(name) && draft.edit((s) => withItemName(s, section, i, name, parametersOf(item.name), valued)) : undefined}
+            onRename={item.name !== null ? (name) => draft.edit((s) => withItemName(s, section, i, name, parametersOf(item.name), valued)) : undefined}
+            taken={taken}
             menu={[
               ...anotherOf(kind, all, item.piece, (piece) => onChange(items.map((it, j) => (j === i ? { ...it, piece } : it)))),
               { label: 'Remove', onClick: () => draft.edit((s) => withoutItem(s, section, i, parametersOf(item.name), valued)) },
@@ -426,7 +433,7 @@ function ObservationsBlock({ project, setup, draft, all, valued, galaxies, sampl
         const noise = options?.noise;
         return (
           <Piece
-            key={i}
+            key={`${item.name ?? item.piece} ${items.slice(0, i).filter((it) => it.piece === item.piece).length}`}
             folder="observations"
             kind="observation"
             name={item.piece ?? 'written in the fit'}

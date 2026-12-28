@@ -8,7 +8,7 @@
 // it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCreateBlock, useReadBlocks, useUpdateBlock } from '../../api/queries';
-import { settingOf, tiedValues, withFreedom, withValues, type Setting } from '../../components/params';
+import { settingOf, tiedValues, valueAt, withFreedom, withValues, type Setting } from '../../components/params';
 import { isObject } from '../../components/schema';
 import type { EditedBlock } from '../editing';
 import { asParam } from './groups';
@@ -24,6 +24,9 @@ export interface ParamEdits {
   settings: Map<string, Setting>;
   // (why the last edit of the values of a galaxy was not written)
   error: string | null;
+  // Whether the edits of a parameter are written at once, in the values of
+  // its galaxy
+  isWritten: (param: SetupParam) => boolean;
   // A parameter given another property (undefined: that of the layers
   // before the fit's own)
   set: (param: SetupParam, property: unknown) => void;
@@ -47,7 +50,6 @@ export function useParamEdits({
   draft,
   params,
   isDescribed,
-  valued,
   to,
 }: {
   project: string;
@@ -55,7 +57,6 @@ export function useParamEdits({
   draft: EditedBlock;
   params: SetupParam[];
   isDescribed: boolean;
-  valued: Set<string>;
   to: EditsTo;
 }): ParamEdits {
   const read = useReadBlocks(project);
@@ -88,9 +89,10 @@ export function useParamEdits({
     const next = { ...(isObject(content?.properties) ? content.properties : {}), [nameInPiece(param)]: property };
     if (exists) await update.mutateAsync({ path: file, content: { ...content, properties: next } });
     else await create.mutateAsync({ folder: 'params', name: piece, content: { properties: next } });
+    // (its layer laid out, if the fit lacks it)
     draft.edit((s) => {
       const cleared = withOwnProperty(s, param.name, undefined);
-      return exists ? cleared : withItems(cleared, 'galaxies', itemsOf(cleared, 'galaxies'), new Set([...valued, piece]));
+      return withItems(cleared, 'galaxies', itemsOf(cleared, 'galaxies'), new Set([piece]));
     });
   };
   const set = (param: SetupParam, property: unknown) => {
@@ -124,6 +126,7 @@ export function useParamEdits({
     properties,
     settings,
     error,
+    isWritten: (param) => pieceToEdit(param) !== null,
     set,
     move: (param, property) => {
       if (pieceToEdit(param) === null) set(param, property);
@@ -159,6 +162,22 @@ export function useParamEdits({
       set(param, scales.current[solved ? 'solved' : 'own'].get(param.name) ?? (solved ? { solve: param.solve } : (param.default ?? 0)));
     },
   };
+}
+
+// The setup with the best values of a run (by the elements that it fitted,
+// e.g. 'disk_vt[3]') as the values of its parameters, in the fit's own
+// layer, the rest of them as it is (e.g. their limits, or that one is
+// fixed); one tied, solved from the data or set otherwise stays so
+export function withBestOf(setup: Options, params: SetupParam[], best: Record<string, number>): Options {
+  const properties = currentProperties(setup, params);
+  return params.reduce((next, param) => {
+    const setting = settingOf(properties, param);
+    if (setting.kind !== 'fixed' && setting.kind !== 'free') return next;
+    const elements = Array.from({ length: param.size }, (_, i) => best[`${param.name}[${i}]`]);
+    const values = param.name in best ? [best[param.name]] : elements.map((value, i) => value ?? valueAt(setting.values, i) ?? 0);
+    if (!(param.name in best) && elements.every((value) => value === undefined)) return next;
+    return withOwnProperty(next, param.name, withValues(properties[param.name], asParam(param), values));
+  }, setup);
 }
 
 // The galaxies and the lenses of a fit that are pieces of the project, by

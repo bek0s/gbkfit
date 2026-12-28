@@ -285,10 +285,11 @@ export function psfText(psf: Ellipse | null, pixel: number | null): string | nul
   return `FWHM ${short(psf.major)}″${isRound ? '' : ` × ${short(psf.minor)}″`}${across}`;
 }
 
-// The width of an LSF in words: its FWHM (km/s), and how many channels of
-// a width (km/s; null: not known) it spans
-export function lsfText(fwhm: number | null, channel: number | null): string | null {
-  if (fwhm === null) return null;
+// The width of an LSF in words: its FWHM (km/s; null: it has none, e.g. a
+// Hanning smoothing), and how many channels of a width (km/s; null: not
+// known) it spans
+export function lsfText(fwhm: number | null, channel: number | null): string {
+  if (fwhm === null) return 'More than one peak';
   return `FWHM ${short(fwhm)} km/s${channel === null ? '' : `, ${short(fwhm / channel, 2)} channels`}`;
 }
 

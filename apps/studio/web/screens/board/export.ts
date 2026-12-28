@@ -7,7 +7,8 @@
 // are pictures); and a file the browser saves. A figure is for paper: on white, in the colours
 // of the light scheme, whatever the page is in. What a view does not show
 // of itself (the cursor, the ends of cuts to drag, its controls) is left
-// out, and so is whatever is marked data-export="skip".
+// out, and so is whatever is marked data-export="skip"; its caption is of
+// the figure alone (see BoardBody).
 import { jsPDF } from 'jspdf';
 import { parse, type Font, type Path } from 'opentype.js';
 import { flushSync } from 'react-dom';
@@ -93,7 +94,7 @@ async function onPaper<T>(view: HTMLElement, make: () => T): Promise<T> {
   const root = document.documentElement;
   const scheme = root.getAttribute(SCHEME) ?? 'dark';
   const paper = document.createElement('style');
-  paper.textContent = '* { transition: none !important; }';
+  paper.textContent = '* { transition: none !important; } .board-caption { display: block !important; }';
   document.head.append(paper);
   view.style.setProperty('--bg', '#fff');
   try {

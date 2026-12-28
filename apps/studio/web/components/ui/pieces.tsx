@@ -47,6 +47,7 @@ export function PieceHead({
   onFold,
   onSelect = onFold,
   onRename,
+  taken,
   eye,
   menu,
   menuTitle,
@@ -68,7 +69,9 @@ export function PieceHead({
   selected?: boolean;
   onFold: (line: HTMLElement) => void;
   onSelect?: (line: HTMLElement) => void;
+  // (taken: the names that it cannot have)
   onRename?: (name: string) => void;
+  taken?: string[];
   eye?: ReactNode;
   menu?: MenuEntry[];
   menuTitle?: string;
@@ -111,6 +114,7 @@ export function PieceHead({
             <span onClick={stop} onKeyDown={stop}>
               <NameText
                 value={name}
+                taken={taken}
                 onCommit={(to) => {
                   setRenaming(false);
                   onRename?.(to);
@@ -190,11 +194,12 @@ export function EyeButton({ what, isHidden, onClick }: { what: string; isHidden:
 // A name, as typed: set as it is entered or left, unless empty (then as
 // it was; a name the library refuses is its problem, shown at the piece);
 // Escape: as it was
-export function NameText({ value, onCommit, onCancel }: { value: string; onCommit: (name: string) => void; onCancel: () => void }) {
+export function NameText({ value, taken = [], onCommit, onCancel }: { value: string; taken?: string[]; onCommit: (name: string) => void; onCancel: () => void }) {
   const [text, setText] = useState<string | null>(null);
+  const name = (text ?? value).trim();
+  const isTaken = name !== value && taken.includes(name);
   const commit = () => {
-    const name = (text ?? value).trim();
-    if (name && name !== value) onCommit(name);
+    if (name && name !== value && !isTaken) onCommit(name);
     else onCancel();
     setText(null);
   };
@@ -207,13 +212,15 @@ export function NameText({ value, onCommit, onCancel }: { value: string; onCommi
       onChange={(event) => setText(event.currentTarget.value)}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Enter' && !isTaken) event.currentTarget.blur();
         if (event.key === 'Escape') {
           setText(null);
           onCancel();
         }
       }}
       aria-label="Its name"
+      aria-invalid={isTaken || undefined}
+      title={isTaken ? `${name} is the name of another` : undefined}
       spellCheck={false}
     />
   );
