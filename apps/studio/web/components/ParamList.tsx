@@ -1,5 +1,5 @@
 // What the lists of parameters share (of a galaxy, of a new run, of a run):
-// what finds one, over the list, and what the keys do, under it.
+// what finds one, over the list.
 import { useEffect, useRef, type ReactNode } from 'react';
 
 // The field that finds parameters by their titles or names; / goes to it
@@ -35,19 +35,5 @@ export function Finder({ query, onQuery, onLeave, children }: { query: string; o
       </label>
       {children}
     </div>
-  );
-}
-
-// Keys, and what they do
-export function Keys({ keys, children }: { keys: string[]; children: ReactNode }) {
-  return (
-    <span>
-      {keys.map((key) => (
-        <kbd key={key} className="gp-kbd">
-          {key}
-        </kbd>
-      ))}
-      {children}
-    </span>
   );
 }

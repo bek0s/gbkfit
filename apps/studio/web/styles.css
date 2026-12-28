@@ -1144,7 +1144,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gm-dmark .gm-mark-dot { fill: currentColor; stroke: none; }
 
 /* the parameters, one list: a search, filters, the rows by group (see
-   .sh-row), keys */
+   .sh-row) */
 .gp-finder { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px var(--in); border-bottom: 1px solid var(--line); background: var(--panel); }
 .gp-finder > .gp-find { flex: 1 1 120px; min-width: 0; }
 .gp-find { display: flex; align-items: center; height: 28px; padding: 0 5px 0 9px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
@@ -1157,17 +1157,11 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gp-ghead { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding-left: 4px; font: var(--text-heading); color: var(--muted); }
 .gp-ghead i { width: 8px; height: 8px; border-radius: 50%; }
 .gp-tie.sh-num { border-color: var(--accent); text-align: left; }
-.gp-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font: var(--text-caption); color: var(--muted); }
 /* (of a galaxy: the rows in blocks, a row of the keys tinted from edge to
-   edge; under them the keys, or, while a value is typed, what can be) */
+   edge) */
 .gp-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .gp-none { padding: 16px var(--in); }
 .gp-list .sh-block .sh-row[data-current] { box-shadow: calc(-1 * var(--in)) 0 0 var(--sel), var(--in) 0 0 var(--sel); }
-:is(.gp, .fit-params) > .gp-foot { margin: 0; padding: 12px var(--in) 14px; font: var(--text-label); color: var(--muted); }
-.gp-foot > p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; }
-.gp-foot code { font: var(--text-data); color: var(--fg); }
-.gp-foot span { white-space: nowrap; }
-.gp-list:has(.sh-num:focus) + .gp-foot > .gp-keys, .gp-list:not(:has(.sh-num:focus)) + .gp-foot > .gp-typing { display: none; }
 
 /* (the values of a parameter, a line of a fixed height each, on the
    columns of the grid that they are in; see components/ValuesTable) */

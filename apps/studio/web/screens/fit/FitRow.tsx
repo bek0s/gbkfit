@@ -228,9 +228,8 @@ function refused(param: Param, element: Options, key: (typeof COLUMNS)[number]):
 
 // Whether the fit frees a parameter, or a value of it (some of them: mixed)
 function FreeBox({ name, free, onFree }: { name: string; free: boolean | 'mixed'; onFree: (free: boolean) => void }) {
-  const title = free === 'mixed' ? 'Some are free: click to free them all' : free ? 'Free: click to fix it at its value' : 'Fixed: click to free it';
   return (
-    <button type="button" className="fit-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={title} onClick={() => onFree(free !== true)}>
+    <button type="button" className="fit-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={free === 'mixed' ? 'Free them all (F)' : 'Free or fix (F)'} onClick={() => onFree(free !== true)}>
       <svg viewBox="0 0 12 12" aria-hidden="true">
         <path d={free === 'mixed' ? 'M2.5 6h7' : 'M2.5 6.5 5 9l4.5-6'} />
       </svg>

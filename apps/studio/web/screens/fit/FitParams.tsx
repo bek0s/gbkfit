@@ -15,7 +15,7 @@
 // it; / finds.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { blockPath, usePieces, useProject } from '../../api/queries';
-import { Finder, Keys } from '../../components/ParamList';
+import { Finder } from '../../components/ParamList';
 import { settingOf, tieChoices, withValues } from '../../components/params';
 import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
@@ -228,17 +228,6 @@ export function FitParams({
         </div>
       </ProblemField>
       {edits.error && <p className="error fit-nothing">{edits.error}</p>}
-      {params.length > 0 && (
-        <div className="gp-foot">
-          <p className="gp-keys">
-            <Keys keys={['↑', '↓']}>move</Keys>
-            <Keys keys={['0–9']}>type the value</Keys>
-            <Keys keys={['T']}>type an expression</Keys>
-            <Keys keys={['F']}>free or fix</Keys>
-            <Keys keys={['Enter']}>open</Keys>
-          </p>
-        </div>
-      )}
     </div>
   );
 }

@@ -109,7 +109,7 @@ const BOX_CHARS = 8;
 // Shown to 6 digits, small and large ones with an exponent (see
 // significant), fewer if they do not fit the box (see fitted; its value is
 // kept whole, and says so in its tooltip). A box that takes a text too
-// (e.g. an expression that the value follows) gives it as it is left.
+// (an expression that the value follows) gives it as it is left.
 export function NumberInput({
   value,
   label,
@@ -190,7 +190,7 @@ export function NumberInput({
       data-bad={bad || (typing === null && wrong !== null) || undefined}
       data-long={(typing !== null && typing.length > chars) || undefined}
       data-text={(typing !== null && isText(typing.trim())) || undefined}
-      title={why ?? (title ?? (Number(short) === value ? undefined : whole))}
+      title={why ?? title ?? (Number(short) !== value ? whole : onText && 'A number, or an expression')}
       onFocus={(event) => {
         before.current = value;
         flushSync(() => type(wrong ?? whole));

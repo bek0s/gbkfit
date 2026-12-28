@@ -11,7 +11,7 @@
 // being typed; / finds.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { MassScales, type MassScale } from '../../components/MassScales';
-import { Finder, Keys } from '../../components/ParamList';
+import { Finder } from '../../components/ParamList';
 import { settingOf, type Param } from '../../components/params';
 import { getAt, type Defs, type Options } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
@@ -172,22 +172,6 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
           </section>
         ))}
       </div>
-      {order.length > 0 && (
-        <div className="gp-foot">
-          <p className="gp-keys">
-            <Keys keys={['↑', '↓']}>move</Keys>
-            <Keys keys={['0–9']}>type the value</Keys>
-            <Keys keys={['Enter']}>open one per ring</Keys>
-          </p>
-          <p className="gp-typing">
-            <span>
-              A number, or an expression: <code>2 * {params.find((p) => p.name.endsWith('_incl'))?.name ?? params[0].name}</code>
-            </span>
-            <Keys keys={['Enter']}>keep</Keys>
-            <Keys keys={['Esc']}>leave</Keys>
-          </p>
-        </div>
-      )}
     </div>
   );
 }
