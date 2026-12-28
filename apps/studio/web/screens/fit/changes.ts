@@ -139,7 +139,8 @@ function valueText(value: unknown, nodes: Schema[], defs: Defs): string | null {
   return file ? (given.split('/').pop() ?? given) : plainText(given);
 }
 
-function plainText(value: unknown): string | null {
+// (null: too long for a text)
+export function plainText(value: unknown): string | null {
   if (value === null || value === undefined) return 'none';
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   if (typeof value === 'number') return significant(value, 6);

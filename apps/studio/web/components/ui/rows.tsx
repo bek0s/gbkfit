@@ -319,12 +319,13 @@ export function Track({ at, label, step, onAt, onEnd, children }: { at: number; 
 
 // A choice, in the box of a row: what is chosen (faint, e.g. of none),
 // and a menu of the choices
-export function ChoiceBox({ label, text, title, entries, width = 240, search, faint, bad, disabled }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; search?: boolean; faint?: boolean; bad?: boolean; disabled?: boolean }) {
+export function ChoiceBox({ label, text, title, entries, width = 240, search, faint, bad, disabled, returnFocus }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; search?: boolean; faint?: boolean; bad?: boolean; disabled?: boolean; returnFocus?: boolean }) {
   return (
     <DropMenu
       label={label}
       width={width}
       search={search}
+      returnFocus={returnFocus}
       entries={entries}
       target={
         <button type="button" className="sh-num sh-choice" data-faint={faint || undefined} data-bad={bad || undefined} disabled={disabled} title={title ?? (typeof text === 'string' ? text : undefined)}>

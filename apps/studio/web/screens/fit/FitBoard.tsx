@@ -1,0 +1,259 @@
+// The pictures of a fit (see Board): of a new run, its model at the start
+// values against its data; of a run, its best fit. Of the observations of
+// the fit, one is shown, chosen in the bar of the tools, as is a part of
+// the model alone (a galaxy, or a component of one), which then goes beside
+// the data. What is looked at (the view, the observation, the part, what
+// is marked) stays as another run is shown, so that runs are compared by
+// going from one to the other.
+import { useState, type ReactNode } from 'react';
+import { useComponentTypes, useRunCurves, useSchema, useSetupCurves, useSetupObserved, type SetupObserved } from '../../api/queries';
+import { csvText } from '../../components/csv';
+import { significant } from '../../components/format';
+import { save } from '../../components/save';
+import { titled, type Defs } from '../../components/schema';
+import type { MenuEntry } from '../../components/ui/overlays';
+import { problemText } from '../../components/Problems';
+import type { PictureText } from '../../components/ui/views';
+import { useLast } from '../../components/useLast';
+import { Board, type OwnView } from '../board/Board';
+import { CurvesView } from '../board/CurvesView';
+import { itemArrays, kindOfType, type BoardModel } from '../board/model';
+import { PickTool, useBoardState, type BoardState } from '../board/parts';
+import { componentName, componentsOf } from '../galaxy/options';
+import { plotsOf, type CurvesOf, type FitCurves } from './curves';
+import { PosteriorView } from './Posterior';
+import { ProgressView } from './Live';
+import type { Options } from './recipe';
+import type { FitObservation, FitRun } from './run';
+
+// The colours of the model of a fit, and of a part of it alone
+const MODEL = 'var(--cat1)';
+const PART = 'var(--cat6)';
+
+// What the boards of a fit show, the same of a new run and of each of its
+// runs: the board; the observation (by its index), and of each, the part
+// of the model alone (null: none); and what the curves are of
+interface Look {
+  observation: number;
+  parts: Record<number, string | null>;
+  curves: CurvesOf;
+}
+
+export interface FitLook extends Look {
+  board: BoardState;
+  onBoard: (change: (state: BoardState) => BoardState) => void;
+  onLook: (change: Partial<Look>) => void;
+}
+
+export function useFitLook(): FitLook {
+  const [board, onBoard] = useBoardState();
+  const [look, setLook] = useState<Look>({ observation: 0, parts: {}, curves: { galaxy: 0, component: null } });
+  return { ...look, board, onBoard, onLook: (change) => setLook((l) => ({ ...l, ...change })) };
+}
+
+interface Shown {
+  look: FitLook;
+  // The setup shown: its file (null: none yet), and its options (null: as
+  // its file has them)
+  path: string | null;
+  setup: Options | null | undefined;
+  observations: FitObservation[];
+  // What its model is called, and what is said of it
+  model: string;
+  about?: string;
+  name: string;
+  own: OwnView[];
+  texts: PictureText[];
+  exports?: MenuEntry[];
+  // What shows without a picture (while none can be evaluated)
+  empty: ReactNode;
+}
+
+function ObservedBoard({ look, path, setup, observations, model, about, name, own, texts, exports, empty }: Shown) {
+  const { board, onBoard, onLook, parts } = look;
+  const count = Math.max(1, observations.length);
+  const index = Math.min(look.observation, count - 1);
+  const observed = useSetupObserved(path ?? '', path === null ? undefined : setup, index);
+  // (as last observed while the setup changes, or has a mistake, but not
+  // as another observation or another run)
+  const last = useLast(observed.data);
+  const shown = path !== null && last?.observation === index && last.path === path ? last : undefined;
+  const merits = observed.data?.merits ?? null;
+  const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
+  const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
+  // (the part chosen, while the model has it)
+  const part = shown?.parts?.find((each) => each === parts[index]) ?? null;
+  const alone = useSetupObserved(path ?? '', part === null ? undefined : setup, index, part);
+  const models: BoardModel[] = shown ? [{ key: 'model', name: model, about, colour: MODEL, chi2: chi2(index), observed: shown, items: itemArrays(shown) }] : [];
+  if (shown && part !== null && alone.data?.observation === index && alone.data.part === part) {
+    models.push({ key: 'part', name: part, about: 'alone', colour: PART, chi2: null, observed: alone.data, items: itemArrays(alone.data), part: true });
+  }
+  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  const missed = shown && placementMiss(shown);
+  return (
+    <Board
+      label="The pictures"
+      kind={kindOfType(observations[index]?.type)}
+      models={models}
+      state={board}
+      onState={onBoard}
+      of={String(index)}
+      name={[name, ...(count > 1 ? [label(index)] : [])].join('-')}
+      first={
+        <>
+          {count > 1 && (
+            <PickTool
+              label="The observation"
+              text={label(index)}
+              entries={observations.map(({ type }, i) => ({
+                label: label(i),
+                description: [type && titled(defs, 'observation', type).label, chi2(i) !== null && `χ²ᵣ ${significant(chi2(i)!, 4)}`].filter(Boolean).join(', ') || undefined,
+                current: i === index,
+                onClick: () => onLook({ observation: i }),
+              }))}
+            />
+          )}
+          {(shown?.parts?.length ?? 0) > 1 && (
+            <PickTool
+              label="A part of the model, beside the data"
+              text={part ?? 'Whole model'}
+              entries={[null, ...shown!.parts!].map((each) => ({ label: each ?? 'Whole model', current: each === part, onClick: () => onLook({ parts: { ...parts, [index]: each } }) }))}
+            />
+          )}
+        </>
+      }
+      own={own}
+      texts={texts}
+      exports={exports}
+      alerts={[
+        ...(missed ? [missed] : []),
+        ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
+      ]}
+      isBusy={observed.isFetching || alone.isFetching}
+      lateness={shown && observed.error ? problemText(observed.error.message) : undefined}
+      empty={observed.error ? <p className="error">{problemText(observed.error.message)}</p> : observed.isFetching ? 'Evaluating the model…' : empty}
+    />
+  );
+}
+
+// Why the model of an observation can be all but empty, if it is: the
+// galaxy, at these values, outside its field or its channels (as the
+// server places it)
+function placementMiss({ placement, velocities }: SetupObserved): string | null {
+  if (placement?.in_field === false) return 'The centre of the galaxy is out of the field';
+  if (placement?.in_channels === false && placement.velocity !== null && velocities?.length) {
+    const range = `${significant(Math.min(...velocities), 4)} to ${significant(Math.max(...velocities), 4)} km/s`;
+    return `The systemic velocity, ${significant(placement.velocity, 4)} km/s, is out of the channels (${range})`;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// The curves
+
+// The curves of the galaxies of a fit (see plotsOf; galaxies: their
+// options), of one galaxy or component at a time
+function Curves({ look, curves, error, galaxies, name }: { look: FitLook; curves: FitCurves | undefined; error: Error | null; galaxies: Options[]; name: string }) {
+  const types = useComponentTypes().data;
+  const nameOf = (galaxy: number) => (typeof galaxies[galaxy]?.name === 'string' ? galaxies[galaxy].name : 'Whole galaxy');
+  // (dust does not move)
+  const partsOfGalaxy = (galaxy: number) => {
+    const parts = componentsOf(galaxies[galaxy]).filter((c) => types?.[String(c.type)]?.role !== 'dust').map((c, i) => componentName(c, i));
+    return parts.length > 1 ? parts : [];
+  };
+  const choices = galaxies.flatMap((_, galaxy): CurvesOf[] => [{ galaxy, component: null }, ...partsOfGalaxy(galaxy).map((component) => ({ galaxy, component }))]);
+  const label = ({ galaxy, component }: CurvesOf) => (component === null ? nameOf(galaxy) : galaxies.length > 1 ? `${nameOf(galaxy)}.${component}` : component);
+  const chosen = choices.find((of) => of.galaxy === look.curves.galaxy && of.component === look.curves.component) ?? { galaxy: 0, component: null };
+  const options = galaxies[chosen.galaxy];
+  return (
+    <CurvesView
+      plots={curves && options ? plotsOf(curves, chosen.component, options) : []}
+      radius={curves?.curves.radius ?? []}
+      name={[name, 'curves', ...(choices.length > 1 ? [label(chosen)] : [])].join('-')}
+      empty={error ? <p className="error">{error.message}</p> : curves ? 'No curves along the radius' : 'Reading the curves…'}
+    >
+      {choices.length > 1 && <PickTool label="What the curves are of" text={label(chosen)} entries={choices.map((of) => ({ label: label(of), current: of === chosen, onClick: () => look.onLook({ curves: of }) }))} />}
+    </CurvesView>
+  );
+}
+
+function DraftCurves({ look, path, setup, galaxies, name }: { look: FitLook; path: string; setup: Options; galaxies: Options[]; name: string }) {
+  const curves = useSetupCurves(path, setup, galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0);
+  return <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />;
+}
+
+function RunCurves({ look, run, galaxies, name }: { look: FitLook; run: string; galaxies: Options[]; name: string }) {
+  const [curves] = useRunCurves([run], galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0);
+  return <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />;
+}
+
+// ---------------------------------------------------------------------------
+// What is shown
+
+// The fit as a new run starts (galaxies: the options of its galaxies)
+export interface DraftShown {
+  path: string;
+  setup: Options | undefined;
+  observations: FitObservation[];
+  galaxies: Options[];
+  name: string;
+  // Whether it has a model to evaluate
+  isDrawn: boolean;
+  texts: PictureText[];
+}
+
+// A run of it (galaxies: those of its best fit), and what its table of
+// values has
+export interface RunShown {
+  run: FitRun;
+  galaxies: Options[];
+  name: string;
+  texts: PictureText[];
+  table: () => Parameters<typeof csvText>[0];
+}
+
+export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftShown; shown: RunShown | null }) {
+  if (shown === null) {
+    const { path, setup, observations, galaxies, name, isDrawn, texts } = draft;
+    return (
+      <ObservedBoard
+        look={look}
+        path={isDrawn ? path : null}
+        setup={setup}
+        observations={observations}
+        model="Model"
+        about="at the start values"
+        name={name}
+        own={isDrawn && setup ? [{ value: 'curves', label: 'Curves', content: <DraftCurves look={look} path={path} setup={setup} galaxies={galaxies} name={name} /> }] : []}
+        texts={texts}
+        empty="No data or model yet"
+      />
+    );
+  }
+  const { run, galaxies, name, texts, table } = shown;
+  const isDone = run.result !== null && run.bestPath !== null && !run.isRunning;
+  const posterior = run.pathOf('posterior');
+  return (
+    <ObservedBoard
+      look={look}
+      path={isDone ? run.bestPath : null}
+      setup={null}
+      observations={isDone ? run.observations : []}
+      model="Best fit"
+      name={name}
+      own={
+        run.isRunning
+          ? [{ value: 'progress', label: 'Progress', content: <ProgressView reports={run.reports} isQueued={run.state.state === 'queued'} /> }]
+          : isDone
+            ? [
+                { value: 'curves', label: 'Curves', content: <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} /> },
+                ...(posterior ? [{ value: 'posterior' as const, label: 'Posterior', content: <PosteriorView path={posterior} free={Object.keys(run.result!.solutions[0]?.free ?? {})} /> }] : []),
+              ]
+            : []
+      }
+      texts={texts}
+      exports={isDone ? [{ label: 'Values as CSV', onClick: () => save(new Blob([csvText(table())], { type: 'text/csv' }), `${name}-values.csv`) }] : []}
+      empty={run.failed ? <p className="error">{run.failed}</p> : 'No result'}
+    />
+  );
+}

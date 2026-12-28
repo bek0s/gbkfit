@@ -6,11 +6,12 @@ import { directionOf, type SkyFrame } from './sky';
 
 // The beam of the data (the PSF of a radio map): its FWHM along its major
 // and its minor axis (arcsec), and the position angle of its major axis
-// (degrees, from north to east)
+// (degrees, from north to east); and what it is called, if not a beam
 export interface Beam {
   major: number;
   minor: number;
   angle: number;
+  name?: string;
 }
 
 // The marks over a map (its pixels on the sky, and how many it is across):
@@ -29,12 +30,13 @@ export function SkyMarks({ frame, across, beam, kpcPerArcsec }: { frame: SkyFram
 
 // (in a box as wide as it is long, so that it keeps clear of the edges
 // whatever its angle)
-function BeamMark({ beam: { major, minor, angle }, width, turn: [dx, dy] }: { beam: Beam; width: number; turn: [number, number] }) {
+function BeamMark({ beam: { major, minor, angle, name = 'Beam' }, width, turn: [dx, dy] }: { beam: Beam; width: number; turn: [number, number] }) {
   const side = `${(major / width) * 100}%`;
   return (
-    <span className="sky-beam" style={{ width: side, height: side }} title={`The beam: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${significant(angle, 3)}°`}>
-      <i style={{ width: `${(minor / major) * 100}%`, rotate: `${Math.atan2(dx, dy)}rad` }} />
-    </span>
+    <svg className="sky-beam" viewBox="0 0 100 100" style={{ width: side, height: side }}>
+      <title>{`${name}: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${significant(angle, 3)}°`}</title>
+      <ellipse cx={50} cy={50} rx={(50 * minor) / major} ry={50} transform={`rotate(${(Math.atan2(dx, dy) * 180) / Math.PI} 50 50)`} />
+    </svg>
   );
 }
 
@@ -74,13 +76,27 @@ export function lengthText(kpc: number, digits = 2): string {
   return kpc < 0.1 ? `${significant(kpc * 1000, digits)} pc` : `${significant(kpc, digits)} kpc`;
 }
 
-// North up, east left: two arms from a corner, as sky charts mark them
-export function Compass() {
+// North and east, two arms from a corner, as sky charts mark them, on a
+// map turned by an angle (see SkyFrame's rota)
+export function Compass({ rota = 0 }: { rota?: number }) {
+  const along = (pa: number, length: number) => {
+    const angle = ((pa - rota) * Math.PI) / 180;
+    return [-Math.sin(angle) * length, -Math.cos(angle) * length];
+  };
+  const arms = [
+    { text: 'N', arm: along(0, 18), at: along(0, 25) },
+    { text: 'E', arm: along(90, 18), at: along(90, 25) },
+  ];
+  // (the corner off the edges of the box on the sides that the arms go)
+  const [x, y] = [0, 1].map((i) => 32 - Math.max(0, ...arms.map(({ at }) => at[i])));
   return (
-    <svg className="sky-compass" viewBox="0 0 40 40" aria-label="North up, east left">
-      <path d="M32 32V14M32 32H14" />
-      <text x={32} y={10} textAnchor="middle">N</text>
-      <text x={7} y={32} textAnchor="middle" dominantBaseline="central">E</text>
+    <svg className="sky-compass" viewBox="0 0 40 40" role="img" aria-label={`North ${rota === 0 ? 'up, east left' : `turned by ${significant(rota, 3)}°`}`}>
+      <path d={`M${arms.map(({ arm }) => `${x + arm[0]} ${y + arm[1]}`).join(`L${x} ${y}L`)}`} />
+      {arms.map(({ text, at }) => (
+        <text key={text} x={x + at[0]} y={y + at[1] + 4} textAnchor="middle">
+          {text}
+        </text>
+      ))}
     </svg>
   );
 }

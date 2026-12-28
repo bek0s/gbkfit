@@ -22,23 +22,25 @@ export function comparedTable(rows: ComparedValue[], names: string[]): Cell[][] 
   ];
 }
 
-// Curves of one unit ('': none), a column each after that of the radii, and
-// after each the ends of its band, if it has one; a curve at radii of its
-// own has these before it
-export function curvesTable(curves: Curve[], radius: (number | null)[], unit: string): Cell[][] {
-  const titled = (name: string) => (unit ? `${name} (${unit})` : name);
+// Curves, those of a unit ('': none) together, a column each after that of
+// the radii, and after each the ends of its band, if it has one; a curve at
+// radii of its own has these before it
+export function curvesTable(groups: { curves: Curve[]; unit: string }[], radius: (number | null)[]): Cell[][] {
   const columns = [
     { title: 'radius (arcsec)', values: radius },
-    ...curves.flatMap(({ name, values, band, radius: own = radius }) => [
-      ...(own.join() === radius.join() ? [] : [{ title: `${name} radius (arcsec)`, values: own }]),
-      { title: titled(name), values },
-      ...(band
-        ? [
-            { title: titled(`${name} low`), values: band.low },
-            { title: titled(`${name} high`), values: band.high },
-          ]
-        : []),
-    ]),
+    ...groups.flatMap(({ curves, unit }) => {
+      const titled = (name: string) => (unit ? `${name} (${unit})` : name);
+      return curves.flatMap(({ name, values, band, radius: own = radius }) => [
+        ...(own.join() === radius.join() ? [] : [{ title: `${name} radius (arcsec)`, values: own }]),
+        { title: titled(name), values },
+        ...(band
+          ? [
+              { title: titled(`${name} low`), values: band.low },
+              { title: titled(`${name} high`), values: band.high },
+            ]
+          : []),
+      ]);
+    }),
   ];
   const length = Math.max(...columns.map(({ values }) => values.length));
   return [columns.map(({ title }) => title), ...Array.from({ length }, (_, i) => columns.map(({ values }) => values[i] ?? null))];

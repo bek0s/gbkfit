@@ -29,7 +29,7 @@ import { overviewOf } from '../../shell/navigation';
 import { useStudio } from '../../studio';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';
-import { RunSign, runState, useChangeTexts, useFitRuns, useResultGlances, type FitResultGlance, type RunEntry } from './Runs';
+import { RunSign, runState, useChangeTexts, useFitRuns, useResultGlances, useSharedChanges, type FitResultGlance, type RunEntry } from './Runs';
 
 // The folders of the section, a tab each
 type Folder = 'setups' | 'fitters';
@@ -110,6 +110,8 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const progress = useJobProgress(running ? (latest?.job?.id ?? null) : null).data;
   const ended = latest?.run && !running ? latest.run : null;
   const changes = useChangeTexts(path, ended, version);
+  // (its runs share their data and their model)
+  const shared = useSharedChanges(project, path, entries);
   const submit = useSubmitJob();
   const stop = useStopJob();
 
@@ -131,8 +133,8 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   );
   useReportRow(name, row, onValues);
   const errors = hasError(problems);
-  // (why the library cannot fit it, e.g. no data; null if it can)
-  const refusal = described.data?.fit_refusal ?? null;
+  // (why it cannot run, e.g. no data; null if it can)
+  const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? null);
   // (the numbers of the run before, while one runs: marked as its)
   const of = running && resultEntry ? <span className="fx-of" title={`Of ${runName(resultEntry)}, the last that ended`}>{runName(resultEntry)}</span> : null;
   const number = (merit: 'chi2' | 'bic', text: (v: number) => string) => {

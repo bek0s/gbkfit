@@ -8,7 +8,7 @@
 // renames, and its menu, of an icon at the end of the actions of the
 // screen.
 import { Tooltip } from '@mantine/core';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useBlockPath, useCopyBlock, useDeleteBlock, useProject, useReferences, useRenameBlock } from '../api/queries';
 import { useComparing } from '../components/comparison';
 import { MoreIcon } from '../components/icons';
@@ -222,29 +222,13 @@ interface DialogProps {
 }
 
 // Names in a sentence, e.g. of the blocks that a dialog is about
-function NamedList({ names }: { names: string[] }) {
+export function NamedList({ names }: { names: string[] }) {
   return names.map((name, i) => (
     <Fragment key={name}>
       {i > 0 && ', '}
       <Named>{name}</Named>
     </Fragment>
   ));
-}
-
-// Blocks, by name and kind, under what a dialog says of them
-export function BlockList({ blocks, children }: { blocks: { folder: string; name: string }[]; children: ReactNode }) {
-  return (
-    <div className="callout-list">
-      <p>{children}</p>
-      <ul>
-        {blocks.map((block) => (
-          <li key={`${block.folder}/${block.name}`}>
-            <span className="mono">{block.name}</span> ({kindOf(block.folder).toLowerCase()})
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {

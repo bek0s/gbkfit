@@ -1,6 +1,9 @@
-// A parameter of a fit as a row of its list: its title and unit, its value
-// (the start of a free one), its limits, and whether the fit frees it, in
-// the columns of the list. Nothing of it moves as it is freed or opened.
+// A parameter of a new run as a row of its list: its title and unit, its
+// value (the start of a free one), its limits, over a line that shows where
+// its value is between them, and whether the fit frees it, in the columns
+// of the list. Nothing of it moves as it is freed or opened. An expression
+// typed in the box of its value is what it then follows (its tie), shown in
+// the place of them all.
 //
 // Opened, under them: its name in the files, a slider whose walls are its
 // limits (dragged too), its prior, the numbers of its own that the fitter
@@ -11,11 +14,11 @@
 //
 // One of several values (e.g. one per ring) has the same row, whose boxes
 // set all of them at once; opened, a table sets each (see ValuesTable), in
-// place of the slider. A tie shows its expression; one solved from the
-// data (a flux scale) says so, and opened, its prior.
+// place of the slider. One solved from the data (a flux scale) says so, and
+// opened, its prior.
 import type { ReactNode } from 'react';
-import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
-import { placeIn, TieBox, TitleOf, useSpan, valueIn } from '../../components/ParamRow';
+import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, priorFits, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
+import { ExpressionBox, placeIn, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
 import { significant } from '../../components/format';
 import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, titleOf, typesOf, type Defs, type Options, type Path } from '../../components/schema';
@@ -25,6 +28,7 @@ import { isValid } from '../../components/values';
 import { PasteColumns, ValuesTable } from '../../components/ValuesTable';
 import { PASTE_NOTE } from '../../components/pasted';
 import type { FreeOptions } from './fitter';
+import { limitPlace } from './limits';
 
 // The characters that the boxes of a row show, at most
 const CHARS = { value: 8, limit: 7, option: 8 };
@@ -43,10 +47,10 @@ export interface FitRowProps {
   radii: number[] | null;
   takes: FreeOptions;
   defs: Defs | undefined;
-  // What gives it its properties (null: its default), and what takes the
-  // fit's own out (null: it has none)
+  // What gives it its properties (null: nothing yet), and what takes the
+  // fit's own out, with the words of what it then has (null: it has none)
   from: string | null;
-  onTakeOut: (() => void) | null;
+  takeOut: { text: string; onClick: () => void } | null;
   open: boolean;
   onOpen: () => void;
   current: boolean;
@@ -59,45 +63,61 @@ export interface FitRowProps {
   // to an expression (null: to none)
   ties: { title: string; params: Param[] }[];
   onTie: (expression: string | null) => void;
-  // Whether its tie is being typed, and as it has been (null: left)
-  tying: boolean;
-  onTied: (expression: string | null) => void;
+  // Whether the first expression that it follows is being typed, and as
+  // that starts and ends
+  isTying: boolean;
+  onTying: (isTying: boolean) => void;
   // A flux scale solved from the data, or given its own values
   onSolved: (solved: boolean) => void;
 }
 
 export function FitRow(props: FitRowProps) {
-  const { param, setting, property, path, radii, open, onOpen, current, onFree, onSet, tying, onTied } = props;
+  const { param, setting, property, path, radii, open, onOpen, current, onFree, onSet, onTie, isTying, onTying } = props;
   const free = setting.kind === 'free';
   const badValue = useProblemsAt(free ? [...path, 'value'] : path, true) === 'error';
   const name = param.title ?? param.name;
+  const unit = unitText(param.unit);
   const several = param.size > 1;
   const row = (
     <div
-      className="sh-row sh-opens fp-row"
+      className="fit-param"
       data-open={open || undefined}
       data-current={current || undefined}
       data-line={several ? 0 : undefined}
       onClick={(event) => {
-        if (!(event.target as HTMLElement).closest('input, button, .sh-track, .fp-name, .vt')) onOpen();
+        if (!(event.target as HTMLElement).closest('input, button, .sh-track, .fit-param-name, .vt')) onOpen();
       }}
     >
-      <div className="sh-title">
-        <b title={[name, param.desc].filter(Boolean).join('\n')}>
-          <TitleOf title={name} unit={param.unit} />
+      <div className="fit-param-title">
+        <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M6 4l4 4-4 4" />
+        </svg>
+        <b title={[param.desc, param.name].filter(Boolean).join('\n')}>
+          {name}
+          {unit && <i>{unit}</i>}
         </b>
         {free && <PriorMark {...props} />}
       </div>
-      {tying ? (
-        <TieBox expression={setting.kind === 'tied' ? setting.expression : ''} onDone={onTied} />
+      {setting.kind === 'tied' || isTying ? (
+        <ExpressionBox
+          // (its box takes the focus as it starts to be typed)
+          key={String(isTying)}
+          expression={setting.kind === 'tied' ? setting.expression : ''}
+          label={`${name}: what it follows`}
+          placeholder="e.g. 2 * disk_incl"
+          autoFocus={isTying}
+          bad={badValue}
+          onText={onTie}
+          onNumber={(value) => onSet(withValues(undefined, param, [value]))}
+          onDone={() => isTying && onTying(false)}
+        />
       ) : !('values' in setting) ? (
-        <span className="sh-num ob-ro fx-ro fp-tie" title={{ tied: 'Tied: its value follows the expression', solved: SOLVED_NOTE, other: 'Set in the file' }[setting.kind]}>
+        <span className="fit-param-set" title={setting.kind === 'solved' ? SOLVED_NOTE : 'Set in the file'}>
           {settingText(setting)}
         </span>
       ) : (
         <>
           <NumberInput
-            className="fp-value"
             value={property !== undefined && setting.values.every((v) => v === setting.values[0]) ? setting.values[0] : undefined}
             label={several ? `${name}: every value` : name}
             placeholder={setting.values.length > 1 ? endsText(setting.values) : unsetText(param, property, badValue)}
@@ -106,15 +126,17 @@ export function FitRow(props: FitRowProps) {
             settled={several}
             bad={badValue}
             onChange={(v) => onSet(withValues(property, param, [v]))}
+            onText={onTie}
           />
           <LimitBox {...props} end="min" />
           <LimitBox {...props} end="max" />
           <FreeBox name={name} free={!free ? false : setting.held ? 'mixed' : true} onFree={onFree} />
+          {free && <LimitLine {...props} values={setting.values} />}
         </>
       )}
       {open && (
-        <div className="fp-more">
-          <span className="fp-name" title="Its name in the files">
+        <div className="fit-param-more">
+          <span className="fit-param-name" title="Its name in the files">
             {param.name}
           </span>
           {!several && 'values' in setting && setting.values.length > 0 && <LimitTrack {...props} value={setting.values[0]} free={free} />}
@@ -123,7 +145,7 @@ export function FitRow(props: FitRowProps) {
           {setting.kind === 'solved' && <SolvePrior solve={setting.solve} defs={props.defs} />}
           {param.solve && setting.kind !== 'tied' && <Solved {...props} />}
           {setting.kind !== 'other' && <TiedTo {...props} />}
-          <From {...props} />
+          <SetBy {...props} />
         </div>
       )}
     </div>
@@ -206,7 +228,7 @@ function refused(param: Param, element: Options, key: (typeof COLUMNS)[number]):
 function FreeBox({ name, free, onFree }: { name: string; free: boolean | 'mixed'; onFree: (free: boolean) => void }) {
   const title = free === 'mixed' ? 'Some are free: click to free them all' : free ? 'Free: click to fix it at its value' : 'Fixed: click to free it';
   return (
-    <button type="button" className="fp-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={title} onClick={() => onFree(free !== true)}>
+    <button type="button" className="fit-free" role="checkbox" aria-checked={free} aria-label={`${name}: free in the fit`} title={title} onClick={() => onFree(free !== true)}>
       <svg viewBox="0 0 12 12" aria-hidden="true">
         <path d={free === 'mixed' ? 'M2.5 6h7' : 'M2.5 6.5 5 9l4.5-6'} />
       </svg>
@@ -229,7 +251,7 @@ function unsetText(param: Param, property: unknown, bad: boolean): string {
 
 // What a setting gives a parameter, as text
 export function settingText(setting: Setting): string {
-  if (setting.kind === 'tied') return `= ${setting.expression}`;
+  if (setting.kind === 'tied') return setting.expression;
   if (setting.kind === 'solved') return 'solved from the data';
   return 'values' in setting ? endsText(setting.values) : 'set in the file';
 }
@@ -251,13 +273,19 @@ function LimitBox({ param, setting, property, path, end, onSet }: FitRowProps & 
   return <LimitInput param={param} own={freeOption(property, end)} name={param.title ?? param.name} end={end} bad={bad} onChange={(v) => onSet(withFreeOption(property, end, v))} />;
 }
 
+// Where the value is between its limits (of several: each)
+function LimitLine({ param, property, values }: FitRowProps & { values: number[] }) {
+  const [min, max] = limits({ param, property });
+  return <span className="fit-line">{min !== null && max !== null && max > min && values.map((value, i) => <i key={i} style={{ left: `${limitPlace([min, max], value)}%` }} />)}</span>;
+}
+
 // A min or a max, typed, or cleared (then that of the description of its
 // parameter, if any)
 function LimitInput({ param, own, name, end, bad, onChange }: { param: Param; own: unknown; name: string; end: 'min' | 'max'; bad: boolean; onChange: (value: number | undefined) => void }) {
   const given = limitsOf(param, [null, null])[end === 'min' ? 0 : 1];
   return (
     <NumberInput
-      className="fp-limit"
+      className={`fit-${end}`}
       value={numberOf(own) ?? undefined}
       label={`${end === 'min' ? 'Min' : 'Max'} of ${name}`}
       placeholder={own === SEVERAL ? SEVERAL : given !== null ? String(given) : bad ? 'needed' : 'none'}
@@ -294,61 +322,97 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
     onMove(withFreeOption(property, end, limit));
   };
   return (
-    <div className="fp-slide" data-free={free || undefined} data-bad={bad || undefined}>
+    <div className="fit-slide" data-free={free || undefined} data-bad={bad || undefined}>
       <Track at={placeIn(span, value)} label={param.title ?? param.name} onAt={(at) => drag(valueIn(span, at))} onEnd={onMoved}>
-        {free && <div className="fp-zone" style={{ left: min === null ? 0 : trackPlace(placeIn(span, min)), right: max === null ? 0 : trackPlace(1 - placeIn(span, max)) }} />}
-        {([['min', min], ['max', max]] as const).map(([end, limit]) => limit !== null && <div key={end} className="fp-wall" title={`Drag the ${end}`} style={{ left: trackPlace(placeIn(span, limit)) }} {...dragsAlong((at) => dragWall(end, valueIn(span, at)), onMoved)} />)}
+        {free && <div className="fit-zone" style={{ left: min === null ? 0 : trackPlace(placeIn(span, min)), right: max === null ? 0 : trackPlace(1 - placeIn(span, max)) }} />}
+        {([['min', min], ['max', max]] as const).map(([end, limit]) => limit !== null && <div key={end} className="fit-wall" title={`Drag the ${end}`} style={{ left: trackPlace(placeIn(span, limit)) }} {...dragsAlong((at) => dragWall(end, valueIn(span, at)), onMoved)} />)}
       </Track>
     </div>
   );
 }
 
 // The other options of a free parameter, a line each (greyed, of a fixed
-// one): its prior, and the numbers that the fitter takes
+// one): its prior, one of those that say something of it, and under it its
+// numbers; and the numbers that the fitter takes
 function FreeLines({ param, property, path, takes, defs, free, onSet, setting }: FitRowProps & { free: boolean }) {
   const name = param.title ?? param.name;
   const prior = freeOption(property, 'prior');
   const setPrior = (next: Options | undefined) => onSet(withFreeOption(property, 'prior', next));
-  const none = takes.samples ? 'none: uniform from min to max' : 'none';
   const type = isObject(prior) ? String(prior.type) : null;
+  const isBad = useProblemsAt([...path, 'prior'], true) === 'error';
   // (what a new prior starts from: about the value, or between the limits)
   const [min, max] = limits({ param, property });
   const value = 'values' in setting ? setting.values[0] : undefined;
   const known: Record<string, number | null | undefined> = { mean: value, min, max };
   const started = (next: string): Options => ({ type: next, ...Object.fromEntries(numbersOf(defs, next).filter((key) => known[key] != null).map((key) => [key, known[key]])) });
+  const NONE = takes.samples ? 'Uniform' : 'None';
+  const none = { label: NONE, description: takes.samples ? 'From min to max' : undefined, current: prior === undefined, onClick: () => setPrior(undefined) };
   return (
-    <div className="fp-options" data-off={!free || undefined}>
-      <span className="fp-label" title={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
-        Prior
-      </span>
-      <div className="fp-wide">
-        <PriorBox
-          path={path}
+    <div className="fit-param-more" data-off={!free || undefined}>
+      <Line title="Prior" about={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
+        <ChoiceBox
           label={`The prior of ${name}`}
-          text={type !== null ? titleOf(defs, 'prior', type) : prior === SEVERAL ? SEVERAL : none}
-          none={prior === undefined}
+          text={type !== null ? titleOf(defs, 'prior', type) : prior === SEVERAL ? SEVERAL : NONE}
+          faint={prior === undefined}
+          bad={isBad}
           disabled={!free}
           entries={[
-            { label: none, current: prior === undefined, onClick: () => setPrior(undefined) },
+            none,
             ...typesOf(defs, 'prior')
-              .filter((choice) => numbersOf(defs, choice.value).length > 0)
+              .filter((choice) => choice.value === type || (numbersOf(defs, choice.value).length > 0 && priorFits(choice.value, param)))
               .map((choice) => ({ label: choice.label, description: choice.description, current: choice.value === type, onClick: () => choice.value !== type && setPrior(started(choice.value)) })),
           ]}
         />
-      </div>
-      {isObject(prior) && type !== null && (
-        <div className="fp-wide fp-numbers">
-          {numbersOf(defs, type).map((key) => (
-            <PriorNumber key={key} path={[...path, 'prior', key]} node={propertiesOf(memberOf(defs, 'prior', type))[key]} name={key} value={prior[key]} label={`${name}: ${key} of its prior`} onChange={(v) => setPrior(v === undefined ? without(prior, key) : { ...prior, [key]: v })} />
-          ))}
-        </div>
-      )}
+      </Line>
+      {isObject(prior) &&
+        type !== null &&
+        numbersOf(defs, type).map((key) => {
+          const node = propertiesOf(memberOf(defs, 'prior', type))[key];
+          return (
+            <OwnNumber
+              key={key}
+              path={[...path, 'prior', key]}
+              title={optionTitle(node, key)}
+              about={optionAbout(node, key)}
+              unset={typeof node?.default === 'number' ? String(node.default) : 'needed'}
+              label={`${name}: ${key} of its prior`}
+              value={prior[key]}
+              disabled={!free}
+              isInner
+              onChange={(v) => setPrior(v === undefined ? without(prior, key) : { ...prior, [key]: v })}
+            />
+          );
+        })}
       {takes.numbers.map(({ key, title, about, given, unset }) => (
-        <OwnNumber key={key} path={[...path, key]} title={title} about={given === null && unset ? `${about}\nWithout one: ${unset}` : about} given={given} label={`${title}: ${name}`} value={freeOption(property, key)} disabled={!free} onChange={(v) => onSet(withFreeOption(property, key, v))}>
+        <OwnNumber
+          key={key}
+          path={[...path, key]}
+          title={title}
+          about={given === null && unset ? `${about}\nWithout one: ${unset}` : about}
+          unset={given === null ? 'auto' : String(given)}
+          label={`${title}: ${name}`}
+          value={freeOption(property, key)}
+          disabled={!free}
+          onChange={(v) => onSet(withFreeOption(property, key, v))}
+        >
           {key === 'step' && stepText(freeOption(property, key) ?? given, param)}
         </OwnNumber>
       ))}
     </div>
+  );
+}
+
+// A line of what opens from a row: what it is (one of the option over it,
+// indented: isInner), and what it holds, in the columns of the value and
+// its limits
+function Line({ title, about, isInner = false, children }: { title: string; about?: string; isInner?: boolean; children: ReactNode }) {
+  return (
+    <>
+      <span className="fit-param-label" data-inner={isInner || undefined} title={about}>
+        {title}
+      </span>
+      <div className="fit-param-held">{children}</div>
+    </>
   );
 }
 
@@ -369,35 +433,16 @@ function without(options: Options, key: string): Options {
   return rest;
 }
 
-function PriorBox({ path, none, disabled, ...choice }: { path: Path; none: boolean; disabled: boolean } & Parameters<typeof ChoiceBox>[0]) {
-  const bad = useProblemsAt([...path, 'prior'], true) === 'error';
-  return <ChoiceBox {...choice} faint={none} bad={bad} disabled={disabled} />;
-}
-
-// A number of a prior, after its name
-function PriorNumber({ path, node, name, value, label, onChange }: { path: Path; node: Options | undefined; name: string; value: unknown; label: string; onChange: (value: number | undefined) => void }) {
+// A number of a free parameter (of its prior, or one that the fitter
+// takes), and what it comes to
+function OwnNumber({ path, title, about, unset, label, value, disabled, isInner, onChange, children }: { path: Path; title: string; about?: string; unset: string; label: string; value: unknown; disabled: boolean; isInner?: boolean; onChange: (value: number | undefined) => void; children?: ReactNode }) {
   const bad = useProblemsAt(path) === 'error';
   return (
-    <label title={optionAbout(node, name)}>
-      {optionTitle(node, name)}
-      <NumberInput value={numberOf(value) ?? undefined} label={label} placeholder={typeof node?.default === 'number' ? String(node.default) : 'needed'} chars={CHARS.limit} settled bad={bad} onChange={onChange} onClear={() => value !== undefined && onChange(undefined)} />
-    </label>
-  );
-}
-
-// A number that the fitter takes of a free parameter, on a line of its
-// own, and what it comes to
-function OwnNumber({ path, title, about, given, label, value, disabled, onChange, children }: { path: Path; title: string; about: string; given: number | null; label: string; value: unknown; disabled: boolean; onChange: (value: number | undefined) => void; children: ReactNode }) {
-  const bad = useProblemsAt(path) === 'error';
-  return (
-    <>
-      <span className="fp-label" title={about}>
-        {title}
-      </span>
+    <Line title={title} about={about} isInner={isInner}>
       <NumberInput
         value={numberOf(value) ?? undefined}
         label={label}
-        placeholder={value === SEVERAL ? SEVERAL : bad ? 'needed' : given === null ? 'auto' : String(given)}
+        placeholder={value === SEVERAL ? SEVERAL : bad ? 'needed' : unset}
         chars={CHARS.option}
         settled
         bad={bad}
@@ -405,8 +450,8 @@ function OwnNumber({ path, title, about, given, label, value, disabled, onChange
         onChange={onChange}
         onClear={() => value !== undefined && onChange(undefined)}
       />
-      {children && <span className="fp-comes-to">{children}</span>}
-    </>
+      {children && <span>{children}</span>}
+    </Line>
   );
 }
 
@@ -417,79 +462,67 @@ const SOLVED_NOTE = 'Solved: each value comes from the data, by exact formulas a
 function SolvePrior({ solve, defs }: { solve: Options; defs: Defs | undefined }) {
   const { type, ...options } = solve;
   return (
-    <>
-      <span className="fp-label">Prior</span>
-      <span className="fp-wide fp-from">{priorText(titleOf(defs, 'solve', String(type)), options)}</span>
-    </>
+    <Line title="Prior">
+      <span>{priorText(titleOf(defs, 'solve', String(type)), options)}</span>
+    </Line>
   );
 }
 
 // Whether a flux scale is solved from the data, or has values of its own
 function Solved({ param, setting, onSolved }: FitRowProps) {
   const solved = setting.kind === 'solved';
-  const [data, own] = ['from the data', 'no: its own value'];
+  const [data, own] = ['From the data', 'No'];
   return (
-    <>
-      <span className="fp-label" title={SOLVED_NOTE}>
-        Solved
-      </span>
-      <div className="fp-wide">
-        <ChoiceBox
-          label={`Whether ${param.title ?? param.name} is solved`}
-          text={solved ? data : own}
-          faint={!solved}
-          entries={[
-            { label: data, current: solved, onClick: () => solved || onSolved(true) },
-            { label: own, current: !solved, onClick: () => solved && onSolved(false) },
-          ]}
-        />
-      </div>
-    </>
+    <Line title="Solved" about={SOLVED_NOTE}>
+      <ChoiceBox
+        label={`Whether ${param.title ?? param.name} is solved`}
+        text={solved ? data : own}
+        faint={!solved}
+        entries={[
+          { label: data, current: solved, onClick: () => solved || onSolved(true) },
+          { label: own, current: !solved, onClick: () => solved && onSolved(false) },
+        ]}
+      />
+    </Line>
   );
 }
 
-// What it is tied to: another parameter, chosen by the titles of the
-// list, or an expression (typed in its box)
-function TiedTo({ param, setting, ties, onTie }: FitRowProps) {
+// What it is tied to: another parameter, chosen by the titles of the list,
+// or an expression, typed in the box of its value
+function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
   const tied = setting.kind === 'tied' ? setting.expression.trim() : null;
-  const none = 'none: its own value';
+  const none = 'None: its own value';
   const titled = (p: Param) => p.title ?? p.name;
   const group = ties.find(({ params }) => params.some((p) => p.name === tied));
   const other = group?.params.find((p) => p.name === tied);
   return (
-    <>
-      <span className="fp-label" title={'It takes the value of another parameter, also of another galaxy, as the fit changes it.\nOne of its unit is chosen here; T types an expression (e.g. 2 * gas_incl)'}>
-        Tied to
-      </span>
-      <div className="fp-wide">
-        <ChoiceBox
-          label={`What ${titled(param)} is tied to`}
-          text={group && other ? `${titled(other)} · ${group.title}` : tied !== null ? `= ${tied}` : none}
-          faint={tied === null}
-          entries={[
-            { label: none, current: tied === null, onClick: () => onTie(null) },
-            ...ties.flatMap(({ title, params }) => [{ section: title }, ...params.map((p) => ({ label: titled(p), description: p.name, current: p.name === tied, onClick: () => onTie(p.name) }))]),
-          ]}
-        />
-      </div>
-    </>
+    <Line title="Tied to" about="It takes the value of another parameter, or of an expression, as the fit changes it">
+      <ChoiceBox
+        label={`What ${titled(param)} is tied to`}
+        text={group && other ? `${titled(other)}, ${group.title}` : (tied ?? none)}
+        faint={tied === null}
+        returnFocus={false}
+        entries={[
+          { label: none, current: tied === null, onClick: () => onTie(null) },
+          ...ties.flatMap(({ title, params }) => params.map((p) => ({ label: `${titled(p)}, ${title}`, description: p.name, current: p.name === tied, onClick: () => onTie(p.name) }))),
+          { label: 'An expression…', current: tied !== null && !other, onClick: () => onTying(true) },
+        ]}
+      />
+    </Line>
   );
 }
 
-// What gives it its properties; the fit's own can be taken out
-function From({ param, from, onTakeOut }: FitRowProps) {
+// What gives it its properties; the fit's own can go back to what it had
+function SetBy({ from, takeOut }: FitRowProps) {
   return (
-    <>
-      <span className="fp-label">Set by</span>
-      <span className="fp-wide fp-from" data-own={onTakeOut !== null || undefined}>
-        {from ?? 'its default'}
-        {onTakeOut && (
-          <button type="button" className="fx-from-x" aria-label={`Take the value of this fit of ${param.name} out`} title="Take it out: back to the value before" onClick={onTakeOut}>
-            ×
-          </button>
-        )}
-      </span>
-    </>
+    <Line title="Set by">
+      <span>{from ?? 'nothing yet'}</span>
+      {takeOut && (
+        <button type="button" className="fit-param-out" onClick={takeOut.onClick}>
+          {takeOut.text}
+        </button>
+      )}
+    </Line>
   );
 }
 
@@ -506,7 +539,7 @@ function PriorMark({ property, path, defs }: FitRowProps) {
   const { type, ...options }: Options = isObject(prior) ? prior : {};
   const text = type === undefined ? 'Several priors' : `Prior: ${priorText(titleOf(defs, 'prior', String(type)), options)}`;
   return (
-    <svg className="fp-prior" data-bad={bad || undefined} viewBox="0 0 13 10" role="img" aria-label={text}>
+    <svg className="fit-prior" data-bad={bad || undefined} viewBox="0 0 13 10" role="img" aria-label={text}>
       <title>{text}</title>
       <path d="M1 9c3 0 3-8 5.5-8S9 9 12 9" />
     </svg>

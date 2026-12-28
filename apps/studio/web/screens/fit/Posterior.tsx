@@ -8,20 +8,29 @@ import { useMemo } from 'react';
 import { useFileText } from '../../api/queries';
 import { rampColour, rampStops, useColourMap, useScheme } from '../../components/colours';
 import { significant } from '../../components/format';
+import { PictureName } from '../../components/MapPanel';
+import { BoardBar, BoardBody } from '../board/parts';
 
-export function PosteriorCard({ path, free }: { path: string; free: string[] }) {
+export function PosteriorView({ path, free }: { path: string; free: string[] }) {
   const text = useFileText(path);
   const table = useMemo(() => (text.data ? equalWeights(parseTable(text.data)) : null), [text.data]);
   const names = free.filter((name) => table?.columns[name] !== undefined);
   return (
-    <div className="fx-card">
-      <div className="fx-card-head">
-        <h2>Posterior</h2>
-        <span className="fx-faint fx-small">{table ? `${table.rows} samples` : 'reading…'}</span>
-      </div>
-      {text.error && <p className="error fx-pad">{text.error.message}</p>}
-      {table && names.length > 0 && <Corner names={names} units={names.map((name) => table.units[name] ?? '')} samples={names.map((name) => table.columns[name])} />}
-    </div>
+    <>
+      <BoardBar ofObservation={false} />
+      {table && names.length > 0 ? (
+        <BoardBody rolls>
+          {() => (
+            <figure className="board-figure">
+              <PictureName title="Posterior" about={`${table.rows} samples`} />
+              <Corner names={names} units={names.map((name) => table.units[name] ?? '')} samples={names.map((name) => table.columns[name])} />
+            </figure>
+          )}
+        </BoardBody>
+      ) : (
+        <div className="board-empty">{text.error ? <p className="error">{text.error.message}</p> : 'Reading the samples…'}</div>
+      )}
+    </>
   );
 }
 

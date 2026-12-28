@@ -3,7 +3,7 @@
 // pixels, the flux of each galaxy, component and line inside its field,
 // its share of the whole, and of a model with dust, its flux without it
 // and how much of it the dust takes.
-import { useSetupFluxes, type SetupFluxes } from '../../api/queries';
+import type { SetupFluxes } from '../../api/queries';
 import { significant } from '../../components/format';
 import { unitText } from '../../components/units';
 
@@ -63,48 +63,21 @@ function rowsOfFluxes(fluxes: SetupFluxes): Row[] {
   return fluxes.parts.length > 1 ? [...rows, rowOf('whole', 'Everything', 0, fluxes.parts)] : rows;
 }
 
-export function LightCard({ path, observations, ready }: { path: string; observations: (string | null)[]; ready: boolean }) {
-  // (after the board, whose models the server draws first)
-  const seen = useSetupFluxes(path, observations.length, ready);
-  // (an observation without light in pixels has no fluxes: null)
-  const shown = seen.map((fluxes, i) => ({ fluxes, name: observations[i] ?? `Observation ${i + 1}` })).filter(({ fluxes }) => fluxes.data !== null);
-  if (shown.length === 0) return null;
-  const parts = Math.max(...shown.map(({ fluxes }) => fluxes.data?.parts.length ?? 0));
-  return (
-    <div className="fx-card">
-      <div className="fx-card-head">
-        <h2>{parts > 1 ? 'Light of its parts' : 'Its light'}</h2>
-        <span className="fx-faint fx-small">the flux inside the field, at the best fit</span>
-      </div>
-      {shown.map(({ fluxes, name }) => (
-        <div key={name}>
-          {observations.length > 1 && <p className="fx-light-of">{name}</p>}
-          {fluxes.error ? <p className="error fx-pad">{fluxes.error.message}</p> : fluxes.data ? <FluxTable fluxes={fluxes.data} /> : <p className="fx-faint fx-small fx-pad">evaluating…</p>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function FluxTable({ fluxes }: { fluxes: SetupFluxes }) {
+export function FluxTable({ fluxes }: { fluxes: SetupFluxes }) {
   const rows = rowsOfFluxes(fluxes);
   const dusty = rows.some((row) => row.undimmed !== null);
   const percent = (fraction: number) => `${significant(100 * fraction, 2)}%`;
   return (
-    <table className="fx-best fx-light">
+    <table className="fit-light">
       <thead>
         <tr>
           <th>Part</th>
-          <th className="fx-num" title="Summed over the field and the channels, as the observation sees it">
-            Flux
-          </th>
-          {rows.length > 1 && <th className="fx-num">Share</th>}
+          <th>Flux</th>
+          {rows.length > 1 && <th>Share</th>}
           {dusty && (
             <>
-              <th className="fx-num" title="The flux of the same model without its dust">
-                Without dust
-              </th>
-              <th className="fx-num">The dust takes</th>
+              <th title="The flux of the same model without its dust">Without dust</th>
+              <th title="How much of the flux the dust takes">Dimmed</th>
             </>
           )}
         </tr>
@@ -112,17 +85,15 @@ function FluxTable({ fluxes }: { fluxes: SetupFluxes }) {
       <tbody>
         {rows.map(({ key, name, depth, flux, undimmed }) => (
           <tr key={key} data-whole={key === 'whole' || undefined}>
-            <td className="fx-name" style={{ paddingLeft: 6 + 16 * depth }}>
-              {name}
+            <td style={{ paddingLeft: 14 * depth }}>{name}</td>
+            <td>
+              {significant(flux, 4)} <i>{unitText(fluxes.unit)}</i>
             </td>
-            <td className="fx-num">
-              {significant(flux, 4)} <span className="fx-faint">{unitText(fluxes.unit)}</span>
-            </td>
-            {rows.length > 1 && <td className="fx-num">{percent(flux / fluxes.total)}</td>}
+            {rows.length > 1 && <td>{percent(flux / fluxes.total)}</td>}
             {dusty && (
               <>
-                <td className="fx-num">{undimmed === null ? '—' : significant(undimmed, 4)}</td>
-                <td className="fx-num">{undimmed === null ? '—' : percent(1 - flux / undimmed)}</td>
+                <td>{undimmed === null ? '–' : significant(undimmed, 4)}</td>
+                <td>{undimmed === null ? '–' : percent(1 - flux / undimmed)}</td>
               </>
             )}
           </tr>

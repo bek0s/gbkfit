@@ -79,6 +79,18 @@ export function valuesOf(result: FitResult, facts: Map<string, ParamFacts>): Res
   return [...ofParams, ...derived];
 }
 
+// The values of the free parameters of a run so far (by its elements), of
+// the parameters of its recipe
+export function valuesSoFar(best: Record<string, number>, params: { name: string; unit: string | null; properties: Options }[], facts: Map<string, ParamFacts>): ResultValue[] {
+  return Object.entries(best).map(([element, value]) => {
+    const name = keyName(element);
+    const param = params.find((each) => each.name === name);
+    const property = propertyOf(param?.properties ?? {}, element);
+    const { title = null, radii = null } = facts.get(name) ?? {};
+    return { element, param: name, title, radius: radii?.[indexOf(element)] ?? null, unit: param?.unit ?? null, period: null, value, below: null, above: null, min: limitIn(property, 'min'), max: limitIn(property, 'max'), limit: null, state: 'free' };
+  });
+}
+
 // Whether two values differ by more than their errors, those towards each
 // other (without errors: not known, so no); of angles, the short way round
 export function apart(a: ResultValue, b: ResultValue): boolean {

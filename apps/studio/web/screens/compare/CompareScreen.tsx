@@ -1,41 +1,44 @@
 // The screen of a comparison (comparisons/<name>, see comparison.ts): the
 // results of fits side by side. Its sheet: the datasets that its results
-// fitted (a picture of each, what it is and how many are of it; it
-// opens), and the results, each the best fit of a run, in a colour of its
-// own (that of its rows on the board and of its curves): its fit and
-// number, what is wrong with it, if anything, the data it fitted (if not
-// all fitted the same), its fitter and when it ran, its χ² reduced and how far its BIC is behind the best of
-// those that fitted the same dataset alone (BICs of other data, e.g. of a
-// joint fit, do not compare), what hides it from the picture, and its menu
-// (its fit, or out of the comparison); what adds one, from the runs of the
+// fitted (a picture of each, and what it is; it opens), and the results,
+// each the best fit of a run, in a colour of its own (that of its pictures
+// and of its curves): its fit and number, its χ² reduced and how far its
+// BIC is behind the best of those that fitted the same dataset alone (BICs
+// of other data, e.g. of a joint fit, do not compare), its fitter, when it
+// ran and how it ended, what hides it from the pictures, and its menu (its
+// run, or out of the comparison); what adds one, from the runs of the
 // project, by fit (those still running, or that failed, not yet). Its
-// picture: the results against their data (see ComparePicture). Its edits
+// pictures: the results against their data (see CompareBoard). Its edits
 // are written to its file when saved (also Ctrl+S).
-import { useState } from 'react';
-import { useFittedRuns, useSchema } from '../../api/queries';
+import { useMemo, useState } from 'react';
+import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
 import { grouped, significant, when } from '../../components/format';
-import { titleOf, type Defs } from '../../components/schema';
+import { MoreIcon } from '../../components/icons';
+import { isObject, titled, titleOf, type Defs } from '../../components/schema';
+import { DatasetThumbnail } from '../../components/Thumbnail';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { PieceHead } from '../../components/ui/pieces';
-import { ProblemsProvider } from '../../components/Problems';
+import { AddMenu, EyeButton, nothingToAdd, PieceBlock, PieceHead } from '../../components/ui/pieces';
+import { ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
-import { DatasetKind, DatasetPicture } from '../fit/pictures';
 import { useResultGlances, type FitResultGlance } from '../fit/Runs';
-import { ComparePicture, type CompareResult } from './ComparePicture';
+import { CompareBoard } from './CompareBoard';
+import type { CompareResult } from './results';
 import { Warned } from './Warned';
-import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resultColour, runFileName, runInProject, runTitle, type FittedRun } from '../../components/comparison';
+import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resultColour, runFileName, runInProject, runTitle, shortTitles, type FittedRun } from '../../components/comparison';
 
 // A result of the comparison: its run, relative to the project, in its
-// colour (fitted null: the project has no such run)
+// colour (fitted null: the project has no such run), and its result in a
+// few numbers (null: none, or not read)
 interface Result {
   run: string;
   colour: string;
   fitted: FittedRun | null;
+  glance: FitResultGlance | null;
 }
 
 export function CompareScreen({ name }: { name: string }) {
@@ -46,85 +49,107 @@ export function CompareScreen({ name }: { name: string }) {
   const defs = useSchema().data?.$defs as Defs | undefined;
   const runs = comparedRuns(edited.options);
   const fitted = useFittedRuns(root).data;
-  // (the results hidden from the picture, by run: of the screen, not saved)
+  // (the results hidden from the pictures, by run: of the screen, not saved)
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const results: Result[] = runs.map((run, i) => ({ run, colour: resultColour(i), fitted: fitted?.find((f) => f.run === joinPath(root, run)) ?? null }));
-  const found = results.flatMap((r) => (r.fitted ? [r.fitted] : []));
-  const datasets = datasetNames(found);
-  const shown: CompareResult[] = results.flatMap(({ run, colour, fitted: f }) => (f ? [{ run: f.run, title: runTitle(f.setup, f.number), name: runFileName(f.setup, f.number), colour, datasets: datasetsOf(f), hidden: hidden.has(run) }] : []));
+  const ofRuns = runs.map((run) => fitted?.find((f) => f.run === joinPath(root, run)) ?? null);
+  const glances = useResultGlances(ofRuns.map((run) => run?.run ?? ''));
+  const results = runs.map((run, i): Result => ({ run, colour: resultColour(i), fitted: ofRuns[i], glance: glances[i] }));
+  const found = results.flatMap((r) => (r.fitted ? [{ ...r, fitted: r.fitted }] : []));
+  const datasets = datasetNames(found.map((r) => r.fitted));
+  const short = shortTitles(found.map((r) => r.fitted));
+  const shown = found.map(
+    ({ run, colour, fitted: f }, i): CompareResult => ({ run: f.run, title: runTitle(f.setup, f.number), short: short[i], name: runFileName(f.setup, f.number), colour, datasets: datasetsOf(f), isHidden: hidden.has(run) }),
+  );
+  // (at its line: that a run is gone, and what is wrong with a result)
+  const isRead = fitted !== undefined;
+  const problems = useMemo(
+    () =>
+      results.flatMap(({ fitted: run, glance }, i): Problem[] =>
+        run === null ? (isRead ? [{ severity: 'error', path: ['runs', i], message: 'The project has no such run' }] : []) : (glance?.warnings ?? []).map(({ message }) => ({ severity: 'warning', path: ['runs', i], message })),
+      ),
+    // (as what they are of changes: new lists each time)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(results), isRead],
+  );
   if (project === null) return null;
   return (
-    <ProblemsProvider problems={[]}>
-    <section className="screen cp-screen">
-      <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-      {edited.error && <p className="error screen-error">{edited.error.message}</p>}
-      {!edited.options || !fitted ? (
-        <p className="note screen-error">Reading the comparison…</p>
-      ) : (
-        <SheetLayout
-          sheet={
-            <Sheet label="The comparison">
-              {datasets.length > 0 && <DatasetsGroup project={project} datasets={datasets} pieces={edited.blocks.datasets ?? []} runs={found} defs={defs} />}
-              <ResultsGroup
-                results={results}
-                several={datasets.length > 1}
-                fitted={fitted}
-                hidden={hidden}
-                defs={defs}
-                onHide={(run) => setHidden((h) => (h.has(run) ? new Set([...h].filter((r) => r !== run)) : new Set([...h, run])))}
-                onChange={(next) => edited.set(comparisonOf(next))}
-              />
-            </Sheet>
-          }
-          picture={shown.length ? <ComparePicture project={project} name={name} datasets={datasets} results={shown} /> : <p className="cp-empty">Add a result: the best fit of a run, of any dataset.</p>}
-        />
-      )}
-    </section>
+    <ProblemsProvider problems={problems}>
+      <section className="screen">
+        <ScreenHead title={head.title} saving={edited} menu={head.menu} />
+        {edited.error && <p className="error screen-error">{edited.error.message}</p>}
+        {!edited.options || !fitted ? (
+          <p className="note screen-error">Reading the comparison…</p>
+        ) : (
+          <SheetLayout
+            sheet={
+              <Sheet label="The comparison">
+                <DatasetsBlock project={project} datasets={datasets} pieces={edited.blocks.datasets ?? []} runs={found.map((r) => r.fitted)} defs={defs} />
+                <ResultsBlock
+                  project={project}
+                  results={results}
+                  several={datasets.length > 1}
+                  fitted={fitted}
+                  hidden={hidden}
+                  defs={defs}
+                  onHide={(run) => setHidden((h) => (h.has(run) ? new Set([...h].filter((r) => r !== run)) : new Set([...h, run])))}
+                  onChange={(next) => edited.set(comparisonOf(next))}
+                />
+              </Sheet>
+            }
+            picture={shown.length ? <CompareBoard name={name} datasets={datasets} results={shown} /> : <p className="board-empty">No results yet</p>}
+          />
+        )}
+      </section>
     </ProblemsProvider>
   );
 }
 
-// The datasets that the results fitted: a picture of each, what it is and
-// how many fitted it; each that is a piece of the project opens
-function DatasetsGroup({ project, datasets, pieces, runs, defs }: { project: string; datasets: string[]; pieces: string[]; runs: FittedRun[]; defs: Defs | undefined }) {
-  const { go } = useStudio();
+// The datasets that the results fitted: a picture of each, what it is, and
+// how many fitted it, if not all; each that is a piece of the project opens
+function DatasetsBlock({ project, datasets, pieces, runs, defs }: { project: string; datasets: string[]; pieces: string[]; runs: FittedRun[]; defs: Defs | undefined }) {
   return (
-    <div className="fx-group" data-kind="dataset">
-      <section className="sh-block">
-        <h3 className="fx-group-head">
-          <i className="fx-mark" data-kind="dataset" aria-hidden="true" />
-          {datasets.length === 1 ? 'Dataset' : 'Datasets'} <span className="sh-say">what the results fitted</span>
-        </h3>
-        {datasets.map((name) => {
-          const piece = pieces.includes(name);
-          const of = runs.filter((run) => datasetNames([run]).includes(name)).length;
-          return (
-            <div key={name} className="fx-pictured">
-              <DatasetPicture project={project} dataset={piece ? name : null} label={name} />
-              <div className="sh-piece fx-piece">
-                <PieceHead
-                  kind="dataset"
-                  name={name}
-                  type={<DatasetKind project={project} dataset={piece ? name : null} defs={defs} />}
-                  summary={of === runs.length ? 'every result below fitted it' : `${of} of the ${runs.length} results below`}
-                  open={false}
-                  foldable={false}
-                  selected={false}
-                  onFold={() => {}}
-                  onSelect={() => piece && go({ kind: 'block', folder: 'datasets', name })}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </section>
+    <PieceBlock title="Datasets" isEmpty={datasets.length === 0}>
+      {datasets.map((name) => {
+        const count = runs.filter((run) => datasetNames([run]).includes(name)).length;
+        return <Dataset key={name} project={project} name={name} isPiece={pieces.includes(name)} count={count === runs.length ? null : `${count} of ${runs.length} results`} defs={defs} />;
+      })}
+    </PieceBlock>
+  );
+}
+
+function Dataset({ project, name, isPiece, count, defs }: { project: string; name: string; isPiece: boolean; count: string | null; defs: Defs | undefined }) {
+  const { go } = useStudio();
+  const info = useProject(project).data;
+  const options = usePiece(isPiece ? blockPath(project, info, 'datasets', name) : null).data;
+  const kind = isObject(options) && typeof options.type === 'string' ? titled(defs, 'dataset', options.type).label : null;
+  const open = () => go({ kind: 'block', folder: 'datasets', name });
+  return (
+    <div className="sh-piece compare-dataset">
+      <PieceHead
+        kind="dataset"
+        name={name}
+        type={[kind, count].filter(Boolean).join(', ')}
+        mark={<DatasetThumbnail project={project} dataset={isPiece ? name : null} label={name} size={26} />}
+        open={false}
+        foldable={false}
+        onFold={() => isPiece && open()}
+        eye={null}
+        end={
+          isPiece && (
+            <button type="button" className="sh-add" title={`Open ${name}`} onClick={open}>
+              Open
+            </button>
+          )
+        }
+      />
     </div>
   );
 }
 
 // The results of the comparison, each in its colour (see the head of the
 // module), and what adds one
-function ResultsGroup({
+function ResultsBlock({
+  project,
   results,
   several,
   fitted,
@@ -133,6 +158,7 @@ function ResultsGroup({
   onHide,
   onChange,
 }: {
+  project: string;
   results: Result[];
   // Whether they are of several datasets
   several: boolean;
@@ -143,128 +169,98 @@ function ResultsGroup({
   onHide: (run: string) => void;
   onChange: (runs: string[]) => void;
 }) {
-  const { project } = useStudio();
   const runs = results.map((r) => r.run);
-  const glances = useResultGlances(results.map((r) => r.fitted?.run ?? ''));
-  // (the BICs that compare with that of each: of the results that fitted
-  // the same dataset alone)
-  const peers = (run: FittedRun) => {
-    const dataset = onlyDataset(run);
-    return dataset === null ? [] : results.flatMap(({ fitted: other }, i) => (other && onlyDataset(other) === dataset ? [glances[i]?.bic ?? null] : [])).filter((bic) => bic !== null);
+  // (the BICs that compare with that of a result: of those that fitted the
+  // same dataset alone, its own among them; none of a joint fit)
+  const peers = (run: FittedRun | null) => {
+    const dataset = run && onlyDataset(run);
+    return dataset === null ? [] : results.flatMap(({ fitted: other, glance }) => (other && onlyDataset(other) === dataset && glance?.bic != null ? [glance.bic] : []));
   };
   // (the runs that can be added, by fit: those with a result, the others greyed)
-  const left = fitted.filter((run) => !runs.includes(runInProject(project ?? '.', run.run)));
-  const setups = [...new Set(left.map((run) => run.setup))];
-  const adds = setups.flatMap((setup): MenuEntry[] =>
+  const left = fitted.filter((run) => !runs.includes(runInProject(project, run.run)));
+  const adds = [...new Set(left.map((run) => run.setup))].flatMap((setup) =>
     left
       .filter((run) => run.setup === setup)
-      .map((run) => ({
+      .map((run): MenuEntry => ({
         label: runTitle(setup, run.number),
-        description: [datasetNames([run]).join(' + '), run.status === 'complete' ? when(run.created) : run.has_result ? `${when(run.created)}, stopped before its end` : run.status].filter(Boolean).join(' · '),
+        description: [datasetNames([run]).join(' + '), when(run.created), run.status === 'complete' ? null : run.has_result ? 'stopped before its end' : run.status].filter(Boolean).join(', '),
         disabled: !run.has_result,
-        onClick: () => onChange([...runs, runInProject(project ?? '.', run.run)]),
+        onClick: () => onChange([...runs, runInProject(project, run.run)]),
       })),
   );
   return (
-    <div className="fx-group cp-results">
-      <section className="sh-block">
-        <h3 className="fx-group-head">
-          Results <span className="sh-say">the best fits of runs{results.length ? ` · ${results.length}` : ''}</span>
-        </h3>
-        {results.length > 0 && (
-          <div className="cp-list">
-            {results.map((result, i) => (
-              <ResultLine
-                key={result.run}
-                result={result}
-                several={several}
-                glance={glances[i]}
-                peers={result.fitted ? peers(result.fitted) : []}
-                hidden={hidden.has(result.run)}
-                defs={defs}
-                onHide={() => onHide(result.run)}
-                onRemove={() => onChange(runs.filter((run) => run !== result.run))}
-              />
-            ))}
-          </div>
-        )}
-        <DropMenu
-          label="Add a result"
-          entries={adds.length ? adds : [{ label: fitted.length ? 'Every run of the project is in it' : 'No fit has run yet', onClick: () => {}, disabled: true }]}
-          target={
-            <button type="button" className="ob-add" title="The best fit of a run, of any dataset">
-              + Add a result
-            </button>
-          }
-        />
-      </section>
-    </div>
+    <PieceBlock
+      title="Results"
+      isEmpty={results.length === 0}
+      add={<AddMenu label="Add a result" width={340} entries={adds.length ? adds : nothingToAdd(fitted.length ? 'Every run of the project is in it' : 'No runs yet')} />}
+    >
+      {results.map((result, i) => (
+        <ProblemField key={result.run} path={['runs', i]} label={titleOfResult(result)}>
+          <ResultLine
+            result={result}
+            several={several}
+            peers={peers(result.fitted)}
+            isHidden={hidden.has(result.run)}
+            defs={defs}
+            onHide={() => onHide(result.run)}
+            onRemove={() => onChange(runs.filter((run) => run !== result.run))}
+          />
+        </ProblemField>
+      ))}
+    </PieceBlock>
   );
 }
 
-// A result of the list (peers: the BICs of the results that fitted the
-// same dataset alone, its own among them; none of a joint fit)
+// (of a run that is gone, its folder)
+function titleOfResult({ run, fitted }: Result): string {
+  return fitted ? runTitle(fitted.setup, fitted.number) : run;
+}
+
 function ResultLine({
   result,
   several,
-  glance,
   peers,
-  hidden,
+  isHidden,
   defs,
   onHide,
   onRemove,
 }: {
   result: Result;
   several: boolean;
-  glance: FitResultGlance | null;
   peers: number[];
-  hidden: boolean;
+  isHidden: boolean;
   defs: Defs | undefined;
   onHide: () => void;
   onRemove: () => void;
 }) {
   const { go } = useStudio();
-  const run = result.fitted;
-  const title = run ? runTitle(run.setup, run.number) : result.run;
-  const best = Math.min(...peers);
-  const behind = glance?.bic == null || peers.length < 2 ? null : glance.bic - best;
-  const joint = run !== null && run.datasets.length > 1;
-  const about = run === null ? 'the project has no such run' : [run.datasets.length === 0 ? 'its data are not known' : several ? datasetNames([run]).join(' + ') : null, glance?.fitter ? titleOf(defs, 'fitter', glance.fitter) : null, when(run.created)].filter(Boolean).join(' · ');
+  const { fitted: run, glance } = result;
+  const title = titleOfResult(result);
+  const behind = glance?.bic == null || peers.length < 2 ? null : glance.bic - Math.min(...peers);
   return (
-    <div className="cp-result" data-hidden={hidden || undefined}>
-      <i className="cp-dot" style={{ background: result.colour }} aria-hidden="true" />
-      <div className="cp-what">
+    <div className="sh-piece compare-result" data-hidden={isHidden || undefined}>
+      <i className="sh-dot" style={{ background: result.colour }} aria-hidden="true" />
+      <div className="sh-piece-text">
         <b>{title}</b>
-        <small title={about}>
-          {glance && glance.warnings.length > 0 && (
-            <>
-              <Warned warnings={glance.warnings} /> ·{' '}
-            </>
-          )}
-          {about}
-        </small>
+        {run && several && <span>{run.datasets.length ? datasetNames([run]).join(' + ') : 'Its data are not known'}</span>}
+        {run && !glance && <span>No result{run.status !== 'complete' && `, ${run.status}`}</span>}
+        {glance && (
+          <span title={behind === null ? undefined : `ΔBIC: of the results that fitted ${onlyDataset(run!)} alone`}>
+            {glance.chi2 !== null && `χ²ᵣ ${significant(glance.chi2, 4)}, `}
+            {behind !== null && (Math.round(behind) === 0 ? 'best, ' : `ΔBIC +${grouped(behind)}, `)}
+            {glance.warnings.length ? <Warned warnings={glance.warnings} /> : 'converged'}
+          </span>
+        )}
+        {run === null ? <span className="compare-gone">The project has no such run</span> : <span>{[glance?.fitter && titleOf(defs, 'fitter', glance.fitter), when(run.created)].filter(Boolean).join(', ')}</span>}
       </div>
-      <span className="cp-merit">
-        {glance?.chi2 != null ? significant(glance.chi2, 4) : '—'}
-        <small title={joint ? 'Of all the data that it fitted' : behind === null ? undefined : `Of the results that fitted ${onlyDataset(run!)} alone`}>{joint ? 'χ²ᵣ · joint' : behind === null ? 'χ²ᵣ' : behind === 0 ? 'χ²ᵣ · best' : `ΔBIC +${grouped(behind)}`}</small>
-      </span>
-      <button type="button" className="cp-eye" aria-pressed={!hidden} title={hidden ? 'Show it in the picture' : 'Hide it from the picture'} onClick={onHide}>
-        {hidden ? '◌' : '◉'}
-      </button>
+      {run && <EyeButton what={title} isHidden={isHidden} onClick={onHide} />}
       <DropMenu
-        label={`The result ${title}`}
+        label={title}
         at="end"
-        entries={[
-          ...(run ? [{ label: `Open the fit ${run.setup}`, onClick: () => go({ kind: 'block', folder: 'setups', name: run.setup }) }] : []),
-          { label: 'Take it out of the comparison', onClick: onRemove },
-        ]}
+        entries={[...(run ? [{ label: 'Open run', onClick: () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number }) }] : []), { label: 'Remove', onClick: onRemove }]}
         target={
-          <button type="button" className="sh-icon" aria-label="Its menu" title="Its menu">
-            <svg viewBox="0 0 16 16">
-              <circle cx="3.5" cy="8" r=".9" />
-              <circle cx="8" cy="8" r=".9" />
-              <circle cx="12.5" cy="8" r=".9" />
-            </svg>
+          <button type="button" className="sh-icon" title="Open, remove" aria-label="Its actions">
+            <MoreIcon />
           </button>
         }
       />

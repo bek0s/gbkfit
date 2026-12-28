@@ -67,7 +67,13 @@ export function usePiece(path: string | null) {
 // Pieces of the workspace (as usePiece), in their order (undefined until
 // read; none of a path not given)
 export function usePieces(paths: (string | null)[]) {
-  return useQueries({ queries: paths.map(pieceQuery) }).map((result) => result.data);
+  return useQueries({ queries: keyed(paths.map(pieceQuery)) }).map((result) => result.data);
+}
+
+// Queries side by side: each that asks nothing (e.g. of no path) has a key
+// of its own, for they would all have the same
+function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolean }>(queries: Q[]): Q[] {
+  return queries.map((query, i) => (query.enabled === false ? { ...query, queryKey: ['none', i] } : query));
 }
 
 // The query of a piece (none: of no path)
@@ -259,13 +265,15 @@ export function useChannels(path: string | null, hdu: number, channels: number[]
 // its channels, in their order
 export function useChannelsOf(paths: (string | null)[], hdu: number, channels: number[]) {
   const results = useQueries({
-    queries: paths.flatMap((path) =>
-      channels.map((channel) => ({
-        queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
-        enabled: path !== null,
-        placeholderData: keepPreviousData,
-        queryFn: () => readChannel(path ?? '', hdu, channel, null),
-      })),
+    queries: keyed(
+      paths.flatMap((path) =>
+        channels.map((channel) => ({
+          queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
+          enabled: path !== null,
+          placeholderData: keepPreviousData,
+          queryFn: () => readChannel(path ?? '', hdu, channel, null),
+        })),
+      ),
     ),
   });
   return paths.map((_, i) => results.slice(i * channels.length, (i + 1) * channels.length).map((result) => result.data));
@@ -324,12 +332,11 @@ export function useSpectrum(
   return useQuery(spectrumQuery(path, hdu, pixel, region, reading, enabled, errors));
 }
 
-// The spectra of pixels of cubes (as useSpectrum: each its cube, of array
-// 0, and its pixel; none: none), in their order
-export function useSpectra(spectra: { path: string | undefined; pixel: [number, number] | undefined }[]) {
-  return useQueries({
-    queries: spectra.map(({ path, pixel }) => spectrumQuery(path ?? '', 0, pixel ?? null, null, null, path !== undefined && pixel !== undefined)),
-  }).map((result) => result.data);
+// The spectra of cubes (as useSpectrum: each its cube, of array 0, none
+// without one), of a pixel, or the sum of all of them (null), in their
+// order
+export function useSpectra(paths: (string | undefined)[], pixel: [number, number] | null) {
+  return useQueries({ queries: keyed(paths.map((path) => spectrumQuery(path ?? '', 0, pixel, null, null, path !== undefined))) }).map((result) => result.data);
 }
 
 function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null, region: [number, number, number, number] | null, reading: Reading | null, enabled: boolean, errors: ErrorKind | null = null) {
@@ -369,7 +376,7 @@ export function useMoments(
 // about a line of theirs, if given
 export function useMomentsOf(cubes: { path: string | undefined; snr: number; data: string | null; error: string | null }[], line: string | null = null) {
   return useQueries({
-    queries: cubes.map(({ path, snr, data, error }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, data, line, error, null)),
+    queries: keyed(cubes.map(({ path, snr, data, error }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, data, line, error, null))),
   });
 }
 
@@ -412,7 +419,7 @@ export function useRun(path: string | null) {
 // The manifests of several runs (as useRun), in their order (undefined
 // until read)
 export function useRuns(paths: string[]) {
-  return useQueries({ queries: paths.map(runQuery) }).map((result) => result.data);
+  return useQueries({ queries: keyed(paths.map(runQuery)) }).map((result) => result.data);
 }
 
 // The query of the manifest of a run (none: of no path)
@@ -464,24 +471,39 @@ function runCurvesQuery(run: string, galaxy: number) {
   };
 }
 
+// The curves of a galaxy (by its index) of a setup of the given options at
+// the starts of its parameters (see the server's /views/setup-curves); as
+// the setup changes, those before it until they are known
+export function useSetupCurves(path: string, setup: Record<string, unknown> | undefined, galaxy: number) {
+  return useQuery({
+    queryKey: keys.view('setup-curves', path, JSON.stringify(setup ?? null), galaxy),
+    enabled: setup !== undefined,
+    retry: false,
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => data(api.POST('/api/v1/views/setup-curves', { signal, body: { path, setup: setup ?? {}, galaxy } })),
+  });
+}
+
 // The texts of the products of a kind of runs, in their order (e.g. the
 // result of each of their fits; undefined until read, or of a run without
 // one), read again as each run's manifest changes (see useRun)
 export function useRunProductTexts(runs: string[], kind: string): (string | undefined)[] {
   const manifests = useQueries({
     // (none of a run not known: '')
-    queries: runs.map((run) => runQuery(run === '' ? null : run)),
+    queries: keyed(runs.map((run) => runQuery(run === '' ? null : run))),
   });
   const paths = runs.map((run, i) => {
     const product = manifests[i]?.data?.products.find((p) => p.kind === kind);
     return product ? { path: `${run}/${String(product.path)}`, version: manifests[i].data!.updated } : null;
   });
   return useQueries({
-    queries: paths.map((at) => ({
-      queryKey: ['file', at?.path ?? '', at?.version ?? ''],
-      enabled: at !== null,
-      queryFn: () => readText(at?.path ?? ''),
-    })),
+    queries: keyed(
+      paths.map((at) => ({
+        queryKey: ['file', at?.path ?? '', at?.version ?? ''],
+        enabled: at !== null,
+        queryFn: () => readText(at?.path ?? ''),
+      })),
+    ),
   }).map((result) => result.data);
 }
 
@@ -1257,7 +1279,7 @@ export function usePV(path: string | undefined, hdu: number, pa: number, centre:
 // The position-velocity diagrams of several cubes (as usePV: each its
 // cube, of array 0, and its slit; none: none), in their order
 export function usePVs(cuts: { path: string | undefined; pa: number; centre: [number, number] | null }[]) {
-  return useQueries({ queries: cuts.map(({ path, pa, centre }) => pvQuery(path, 0, pa, centre, 1)) }).map((result) => result.data);
+  return useQueries({ queries: keyed(cuts.map(({ path, pa, centre }) => pvQuery(path, 0, pa, centre, 1))) }).map((result) => result.data);
 }
 
 function pvQuery(path: string | undefined, hdu: number, pa: number, centre: [number, number] | null, width: number) {
@@ -1353,7 +1375,7 @@ export function useRecipeChanges(path: string | null, since: string | null, vers
 // What changed in the recipe of a run since each of others, in their
 // order (see useRecipeChanges)
 export function useRecipeChangesSince(run: string | null, others: string[]) {
-  return useQueries({ queries: others.map((other) => recipeChangesQuery(run, other, '')) }).map((query) => query.data);
+  return useQueries({ queries: keyed(others.map((other) => recipeChangesQuery(run, other, ''))) }).map((query) => query.data);
 }
 
 function recipeChangesQuery(path: string | null, since: string | null, version: string) {
@@ -1403,7 +1425,7 @@ export function useSetupDescription(path: string, setup: Record<string, unknown>
 // Setups described (as useSetupDescription), each of its file and its
 // options, in their order (e.g. the best fits of runs)
 export function useSetupDescriptions(setups: { path: string; setup: Record<string, unknown> | undefined }[]) {
-  return useQueries({ queries: setups.map(({ path, setup }) => setupDescriptionQuery(path, setup)) }).map((result) => result.data);
+  return useQueries({ queries: keyed(setups.map(({ path, setup }) => setupDescriptionQuery(path, setup))) }).map((result) => result.data);
 }
 
 // What the recipe of a setup is exported with (its file, as saved): its
@@ -1442,7 +1464,7 @@ export function useSetupObserved(path: string, setup: Record<string, unknown> | 
 // Setups observed (as useSetupObserved), each of its file, its options
 // and its observation, in their order (e.g. the best fits of runs)
 export function useSetupsObserved(setups: { path: string; setup: Record<string, unknown> | null | undefined; observation: number }[]) {
-  return useQueries({ queries: setups.map(({ path, setup, observation }) => setupObservedQuery(path, setup, observation)) });
+  return useQueries({ queries: keyed(setups.map(({ path, setup, observation }) => setupObservedQuery(path, setup, observation))) });
 }
 
 function setupObservedQuery(path: string, setup: Record<string, unknown> | null | undefined, observation: number, part: string | null = null) {
@@ -1510,7 +1532,7 @@ export function useProfiles(data: string | undefined, model: string | undefined,
 // useProfiles: of its data, each model and the error of the data), in
 // their order
 export function useProfilesOf(data: string | undefined, models: (string | undefined)[], error: string | undefined, snr: number) {
-  return useQueries({ queries: models.map((model) => profilesQuery(data, model, error, snr)) });
+  return useQueries({ queries: keyed(models.map((model) => profilesQuery(data, model, error, snr))) });
 }
 
 function profilesQuery(data: string | undefined, model: string | undefined, error: string | undefined, snr: number) {

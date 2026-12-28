@@ -1,7 +1,7 @@
 // The result of a fit (see the library's FitResult, fit/result.json of its
 // run) as numbers: the estimates of its free parameters, with their errors,
 // the limits that they ended at, and what is said of them in words.
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { elementAt, keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
 
@@ -157,7 +157,7 @@ export function valueText({ value, below, above }: Estimate): string {
   const error = Math.min(below ?? Infinity, above ?? Infinity);
   const magnitude = (x: number) => Math.floor(Math.log10(Math.abs(x)));
   const digits = value !== 0 && error > 0 && Number.isFinite(error) ? magnitude(value) - magnitude(error) + 2 : 4;
-  return significant(value, Math.min(Math.max(digits, 4), 12));
+  return readable(value, Math.min(Math.max(digits, 4), 12));
 }
 
 // The errors of an estimate as text: ± one error, or, of the samples of a

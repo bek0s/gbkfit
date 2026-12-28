@@ -21,18 +21,18 @@ export function BootstrapBlock({ project, setup, draft, blocks, defs }: { projec
   const ctx: RowsContext = { defs, project, blocks, none: 'auto', openBlock: (folder, name) => go({ kind: 'block', folder, name }) };
   const about = "Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)";
   return (
-    <section className="sh-block" id="fx-bootstrap">
-      <h3 className="sh-head">Errors of its values</h3>
+    <section className="sh-block">
       <ProblemField path={['bootstrap']} label="The bootstrap">
         <div className="sh-rows">
           <Row
+            heading
             title="Bootstrap"
             titleProps={{ title: about }}
-            sub="errors from refits"
             box={
               <ChoiceBox
                 label="Bootstrap"
-                text={<span data-default={own ? undefined : true}>{own ? 'On' : 'Off'}</span>}
+                text={own ? 'On' : 'Off'}
+                faint={!own}
                 title={about}
                 width={160}
                 entries={[
@@ -43,12 +43,12 @@ export function BootstrapBlock({ project, setup, draft, blocks, defs }: { projec
             }
           />
           {own && (
-            <div className="ob-group">
+            <>
               {/* (always written, so that the file says it) */}
               <OptionRow ctx={ctx} name="nsamples" node={rest.nsamples} value={own.nsamples} path={['bootstrap', 'nsamples']} onChange={(next) => set({ ...own, nsamples: next ?? rest.nsamples.default })} />
               <SchemeRows ctx={ctx} title={optionTitle(scheme, 'scheme')} about={optionAbout(scheme, 'scheme')} value={own.scheme} onChange={(next) => set(next === undefined ? withoutKey(own, 'scheme') : { ...own, scheme: next })} />
               <OptionRows ctx={ctx} node={node} keys={Object.keys(rest).filter((key) => key !== 'nsamples')} value={own} path={['bootstrap']} onChange={set} />
-            </div>
+            </>
           )}
         </div>
       </ProblemField>

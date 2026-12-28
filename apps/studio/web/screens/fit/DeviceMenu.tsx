@@ -6,7 +6,7 @@
 import { useDevices } from '../../api/queries';
 import { setPreference } from '../../api/preferences';
 import { deviceName, deviceOf, FIT_DRIVER, isDriver, memoryText, type Device } from '../../components/devices';
-import { Button } from '../../components/ui/basics';
+import { Button, Caret } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
 import type { Options } from './recipe';
 
@@ -42,7 +42,7 @@ export function DeviceMenu({ setup, onChange }: { setup: Options; onChange: (dri
       at="end"
       entries={devices.map((device) => ({ label: deviceName(device, devices), description: memoryText(device), current: device === chosen, onClick: () => choose(device) }))}
       target={
-        <Button right="▾" title={refusal ?? 'Where the fit runs'} data-bad={refusal !== null || undefined} data-device>
+        <Button right={<Caret />} title={refusal ?? 'Where the fit runs'} data-bad={refusal !== null || undefined} data-device>
           {chosen ? deviceName(chosen, devices) : `No card ${String(driver.device ?? 0)}`}
         </Button>
       }

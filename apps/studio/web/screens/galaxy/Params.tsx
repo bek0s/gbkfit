@@ -9,8 +9,9 @@
 // that ties it; Enter opens the values of one per ring (and closes them),
 // or types in the box of another; Escape closes them, or leaves what is
 // being typed; / finds.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { MassScales, type MassScale } from '../../components/MassScales';
+import { Finder, Keys } from '../../components/ParamList';
 import { settingOf, type Param } from '../../components/params';
 import { getAt, type Defs, type Options } from '../../components/schema';
 import { Segments } from '../../components/ui/inputs';
@@ -70,7 +71,6 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   const [selected, setSelected] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  const find = useRef<HTMLInputElement>(null);
 
   const titleOf = (component: Options, option: string) => partsOfType(defs, types, component.type).flatMap((p) => [p, ...(p.heights ? [p.heights] : [])]).find((p) => p.option === option)?.title ?? option;
   const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, p)])), [params, properties]);
@@ -100,16 +100,6 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   useEffect(() => {
     if (current) list.current?.querySelector(`[data-name="${current}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [current]);
-  // (/ finds, from anywhere on the page but a field)
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== '/' || (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable]'))) return;
-      event.preventDefault();
-      find.current?.focus();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));
   const typeIn = (name: string) => list.current?.querySelector<HTMLInputElement>(`[data-name="${name}"] input.sh-num`)?.focus();
@@ -143,13 +133,9 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   const count = (f: Filter) => found.filter((p) => matches(p, f)).length;
   return (
     <div className="gp">
-      <div className="gp-finder">
-        <label className="gp-find">
-          <input ref={find} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="Find" aria-label="Find a parameter" onKeyDown={(event) => event.key === 'Escape' && (setQuery(''), list.current?.focus())} />
-          <kbd className="gp-kbd">/</kbd>
-        </label>
+      <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()}>
         <Segments label="Which parameters" items={FILTERS.map((f) => ({ value: f.value, label: `${f.label} ${count(f.value)}` }))} value={filter} onChange={setFilter} />
-      </div>
+      </Finder>
       <div
         className="gp-list"
         ref={list}
@@ -203,19 +189,5 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
         </div>
       )}
     </div>
-  );
-}
-
-// Keys, and what they do
-function Keys({ keys, children }: { keys: string[]; children: ReactNode }) {
-  return (
-    <span>
-      {keys.map((key) => (
-        <kbd key={key} className="gp-kbd">
-          {key}
-        </kbd>
-      ))}
-      {children}
-    </span>
   );
 }

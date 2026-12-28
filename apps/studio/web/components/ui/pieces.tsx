@@ -20,17 +20,18 @@ export function pieceColour(i: number): string {
 
 // The line of a piece: its chevron, which folds or unfolds it, and only
 // that (none if it has nothing to unfold); its colour (that of the piece,
-// --piece), name and type (words, or a box that changes it); folded, what
-// it is in a few words, under its name (summary) or in its tooltip
-// (about), if given; a badge at the end of the line of its name, which
-// gives way first when the line is short (then its type); its eye (or the
-// room for one, so that nothing moves as it comes); and its menu, if it
-// has anything in it, which renames it (onRename, if it can be renamed;
-// the field of its name in its place) and does what else is given, or what
-// else is at its end (e.g. what removes it). A click on the line folds or
-// unfolds it, or, of a piece that can be selected, selects it (unfolded, if
-// it was folded) or, if it is selected, selects it no longer (see
-// onSelect). What folds or selects it is given the line.
+// --piece) or another mark (e.g. its picture), name and type (words, or a
+// box that changes it); folded, what it is in a few words, under its name
+// (summary) or in its tooltip (about), if given; a badge at the end of the
+// line of its name, which gives way first when the line is short (then its
+// type); its eye (or the room for one, so that nothing moves as it comes;
+// null: neither); and its menu, if it has anything in it, which renames it
+// (onRename, if it can be renamed; the field of its name in its place) and
+// does what else is given, or what else is at its end (e.g. what removes
+// it). A click on the line folds or unfolds it, or, of a piece that can be
+// selected, selects it (unfolded, if it was folded) or, if it is selected,
+// selects it no longer (see onSelect). What folds or selects it is given
+// the line.
 export function PieceHead({
   kind,
   name,
@@ -39,6 +40,7 @@ export function PieceHead({
   about,
   badge,
   badgeTitle,
+  mark = <span className="sh-dot" />,
   open,
   foldable = true,
   selected,
@@ -58,6 +60,7 @@ export function PieceHead({
   about?: string;
   badge?: ReactNode;
   badgeTitle?: string;
+  mark?: ReactNode;
   open: boolean;
   // (whether it has anything to unfold)
   foldable?: boolean;
@@ -101,7 +104,7 @@ export function PieceHead({
       ) : (
         <span className="sh-fold" aria-hidden="true" />
       )}
-      <span className="sh-dot" />
+      {mark}
       <span className="sh-piece-text" title={open ? undefined : about}>
         <span className="sh-piece-name">
           {renaming ? (
@@ -125,7 +128,7 @@ export function PieceHead({
         </span>
         {!open && summary && <span className="sh-sum">{summary}</span>}
       </span>
-      {eye ?? <span className="sh-eye-room" />}
+      {eye === undefined ? <span className="sh-eye-room" /> : eye}
       {entries.length > 0 && (
         <span onClick={stop} onKeyDown={stop}>
           <DropMenu
@@ -153,6 +156,34 @@ export function PieceHead({
         </span>
       )}
     </div>
+  );
+}
+
+// The eye of a piece: it hides the piece in the picture, or shows it again
+export function EyeButton({ what, isHidden, onClick }: { what: string; isHidden: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="sh-icon"
+      title={isHidden ? 'Show in the picture' : 'Hide in the picture (not saved)'}
+      aria-label={`${isHidden ? 'Show' : 'Hide'} ${what} in the picture`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      {isHidden ? (
+        <svg viewBox="0 0 16 16">
+          <path d="M2 2l12 12" />
+          <path d="M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.6C2.4 6.8 1.5 8 1.5 8s2.5 4.5 6.5 4.5c.9 0 1.8-.2 2.6-.6" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 16 16">
+          <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
+          <circle cx="8" cy="8" r="1.8" />
+        </svg>
+      )}
+    </button>
   );
 }
 
@@ -211,7 +242,23 @@ export function AddButton({ what, ...rest }: { what?: string } & Omit<ComponentP
   );
 }
 
+// A block of pieces: its name, what adds one at its end, and the pieces
+export function PieceBlock({ title, about, isEmpty, add, children }: { title: string; about?: string; isEmpty: boolean; add?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="sh-block">
+      <h3 className="sh-head" title={about}>
+        {title}
+        {add && <span className="sh-acts">{add}</span>}
+      </h3>
+      {isEmpty ? <p className="note">None</p> : <div className="sh-pieces">{children}</div>}
+    </section>
+  );
+}
+
 // What adds a piece to a block: a menu of what can be added
 export function AddMenu({ label, entries, width = 300, filters = false }: { label: string; entries: MenuEntry[]; width?: number; filters?: boolean }) {
   return <DropMenu label={label} width={width} at="end" entries={entries} filters={filters} target={<AddButton title={label} />} />;
 }
+
+// The entry of such a menu that says why nothing can be added
+export const nothingToAdd = (label: string): MenuEntry[] => [{ label, onClick: () => {}, disabled: true }];

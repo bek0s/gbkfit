@@ -4,7 +4,7 @@
 // it is set (see settled); one that it cannot take stays as typed, marked.
 // How a fit takes it (free or fixed, its limits) is set in the fit, not
 // here.
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { naturalSpan, type Param } from './params';
 import { NumberInput, Row, Track } from './ui/rows';
@@ -77,32 +77,28 @@ export function ParamRow({
   );
 }
 
-// The tie of a parameter as it is typed, in place of its box: set by
-// Enter, or as it is left; by Escape, left as it was (null)
-export function TieBox({ expression, onDone }: { expression: string; onDone: (expression: string | null) => void }) {
-  const [text, setText] = useState(expression);
-  const escaped = useRef(false);
-  return (
-    <input
-      className="sh-num sh-text gp-tie"
-      autoFocus
-      value={text}
-      placeholder="e.g. gas_incl"
-      onChange={(event) => setText(event.currentTarget.value)}
-      onBlur={() => onDone(escaped.current ? null : text.trim() || null)}
-      onKeyDown={(event) => {
-        escaped.current = event.key === 'Escape';
-        if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
-      }}
-      aria-label="Its tie"
-    />
-  );
-}
-
 // The expression that a parameter follows, in the place of its value: as
-// it is left, another, or a number, which it then has instead; emptied, or
-// by Escape, as it was
-export function ExpressionBox({ expression, label, bad = false, onText, onNumber }: { expression: string; label: string; bad?: boolean; onText: (expression: string) => void; onNumber: (value: number) => void }) {
+// it is left (onDone), another, or a number, which it then has instead;
+// emptied, or by Escape, as it was
+export function ExpressionBox({
+  expression,
+  label,
+  placeholder,
+  autoFocus,
+  bad = false,
+  onText,
+  onNumber,
+  onDone,
+}: {
+  expression: string;
+  label: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  bad?: boolean;
+  onText: (expression: string) => void;
+  onNumber: (value: number) => void;
+  onDone?: () => void;
+}) {
   const [typed, setTyped] = useState<string | null>(null);
   const take = () => {
     const text = typed?.trim() ?? '';
@@ -117,26 +113,20 @@ export function ExpressionBox({ expression, label, bad = false, onText, onNumber
       aria-label={label}
       title={typed === null ? expression : undefined}
       value={typed ?? expression}
+      placeholder={placeholder}
+      autoFocus={autoFocus}
       data-bad={bad || undefined}
       spellCheck={false}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setTyped(event.currentTarget.value)}
-      onBlur={take}
+      onBlur={() => {
+        take();
+        onDone?.();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') flushSync(() => setTyped(null));
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
       }}
     />
-  );
-}
-
-// The title of a parameter with its unit after it, smaller
-export function TitleOf({ title, unit }: { title: ReactNode; unit: string | null }) {
-  const text = unitText(unit);
-  return (
-    <>
-      {title}
-      {text && <i>{text}</i>}
-    </>
   );
 }

@@ -156,7 +156,7 @@ export function ViewTabs<T extends string>({
   return (
     <ViewBar>
       <div className="view-tabs" ref={bar}>
-        <Tabs items={items.slice(0, fitting)} value={shown} onChange={onChange} label={label} />
+        {items.length > 0 && <Tabs items={items.slice(0, fitting)} value={shown} onChange={onChange} label={label} />}
         {rest.length > 0 && (
           <MoreTab
             label={`More of ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
@@ -205,6 +205,15 @@ export function ToolButton({ label, title = label, pressed, disabled, onClick, c
   );
 }
 
+// A button of the tools of a word, framed
+export function TextTool({ title, onClick, children }: { title?: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="tool-text" title={title} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
 // A button of the tools that opens a menu
 export function ToolMenu({ label, text, entries, width }: { label: string; text: string; entries: MenuEntry[]; width?: number }) {
   return (
@@ -214,7 +223,7 @@ export function ToolMenu({ label, text, entries, width }: { label: string; text:
       width={width}
       entries={entries}
       target={
-        <button type="button" className="tool-menu" title={label}>
+        <button type="button" className="tool-text" title={label}>
           {text}
           <Caret />
         </button>

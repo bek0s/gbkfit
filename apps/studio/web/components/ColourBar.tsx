@@ -5,8 +5,9 @@
 // sequential ramp, chooses the colour map of all the maps (each with its
 // swatch), and inverts it (see useColourMap).
 import { useElementSize } from '@mantine/hooks';
+import type { ReactNode } from 'react';
 import { COLOUR_MAPS, isStretched, mapGradient, rampGradient, setColourMap, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
-import { significant, ticks } from './format';
+import { readable, ticks } from './format';
 import { DropMenu, type MenuEntry } from './ui/overlays';
 
 // How the colours run over the range of a map: evenly with its values, or
@@ -37,7 +38,8 @@ export function ColourBar({
   range: [number, number];
   scale?: Scale;
   diverging: boolean;
-  unit: string;
+  // (a text, or a menu of the units it can be in)
+  unit: ReactNode;
   stretch?: Stretch;
   onReset?: () => void;
 }) {
@@ -76,7 +78,7 @@ export function ColourBar({
         )}
         {marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value) => (
           <span key={value} style={{ left: `${at(value) * 100}%` }}>
-            {significant(value, 3)}
+            {readable(value, 3)}
           </span>
         ))}
       </div>

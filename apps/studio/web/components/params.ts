@@ -307,6 +307,15 @@ export function limitedSpan(param: Param, value: number, limits: [number | null,
   return [Math.max(Math.min(limits[0] === null ? from : from - room, value), low), Math.min(Math.max(limits[1] === null ? to : to + room, value), high)];
 }
 
+// Whether a type of prior says something of a parameter: a sine, of an
+// inclination (a disk seen from anywhere); those of a scale, about zero or
+// over decades, of a number that is never negative, and no angle
+export function priorFits(type: string, param: Pick<Param, 'title' | 'unit' | 'range'>): boolean {
+  if (type === 'sine') return param.title === 'Inclination';
+  if (['log_uniform', 'half_gauss', 'half_cauchy'].includes(type)) return param.unit !== 'deg' && (param.range.min ?? -1) >= 0;
+  return true;
+}
+
 // --- Names -------------------------------------------------------------
 
 // The name of a parameter in the part that owns it: without the prefixes

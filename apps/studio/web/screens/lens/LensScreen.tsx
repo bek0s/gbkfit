@@ -21,7 +21,7 @@ import { fmt, inSentence, significant } from '../../components/format';
 import { ParamRow } from '../../components/ParamRow';
 import { naturalSpan, settingOf, withValues } from '../../components/params';
 import { hasError, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
+import { AddMenu, EyeButton, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useLast } from '../../components/useLast';
@@ -359,24 +359,7 @@ function PiecesBlock({
                     })
                   }
                   onRename={(to) => rename(name, to)}
-                  eye={
-                    <button
-                      type="button"
-                      className="sh-icon"
-                      title={isHidden ? 'Show it in the picture' : 'Hide it in the picture (not saved)'}
-                      aria-label={isHidden ? 'Show the piece in the picture' : 'Hide the piece in the picture'}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }));
-                      }}
-                    >
-                      {isHidden ? (
-                        <svg viewBox="0 0 16 16"><path d="M2 2l12 12" /><path d="M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.6C2.4 6.8 1.5 8 1.5 8s2.5 4.5 6.5 4.5c.9 0 1.8-.2 2.6-.6" /></svg>
-                      ) : (
-                        <svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></svg>
-                      )}
-                    </button>
-                  }
+                  eye={<EyeButton what="the piece" isHidden={isHidden} onClick={() => onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }))} />}
                   menu={[
                     { label: alone(name) ? 'Show all in the picture' : 'Show it alone in the picture', onClick: () => onUi((u) => ({ ...u, hidden: alone(name) ? new Set() : new Set(names.filter((n) => n !== name)) })) },
                     { label: 'Duplicate', onClick: () => duplicate(name) },

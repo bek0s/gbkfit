@@ -92,8 +92,6 @@ export function SpectrumPlot({
   const clip = useId();
   const press = useRef<{ channel: number; at: number } | null>(null);
   const [dragged, setDragged] = useState<[number, number] | null>(null);
-  // (whether the grip is being dragged: a bubble then names the channel)
-  const [scrubbing, setScrubbing] = useState(false);
   // (the menu of a right click: where, in the box of the plot, and what)
   const [opened, setOpened] = useState<{ at: [number, number]; entries: MenuEntry[] } | null>(null);
   const xs = spectral ?? values.map((_, i) => i);
@@ -244,30 +242,15 @@ export function SpectrumPlot({
       {onScrub &&
         channel !== null &&
         (inWindow(channel) ? (
-          <span
-            className="spectrum-grip"
-            style={{ left: X(xs[channel]), height: plotHeight }}
-            title="Drag: the channel shown (← → step)"
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setScrubbing(true);
-            }}
-            onPointerMove={(event) => {
-              if (!scrubbing) return;
-              const now = channelAt(event.clientX);
+          <Grip
+            left={X(xs[channel])}
+            height={plotHeight}
+            text={spectral ? `${significant(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
+            onAt={(clientX) => {
+              const now = channelAt(clientX);
               if (now !== channel) onScrub(now);
             }}
-            onPointerUp={() => setScrubbing(false)}
-            onPointerCancel={() => setScrubbing(false)}
-          >
-            {scrubbing && (
-              <span className="spectrum-bubble">
-                {spectral ? `${significant(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
-              </span>
-            )}
-          </span>
+          />
         ) : (
           <button
             type="button"
@@ -283,6 +266,30 @@ export function SpectrumPlot({
       {opened && <PointMenu at={opened.at} entries={opened.entries} label="The spectrum" onClose={() => setOpened(null)} />}
       {children}
     </div>
+  );
+}
+
+// The grip of the line of the channel shown, at its top, which a drag moves
+// (to where the pointer is on the screen), a bubble then naming the channel
+export function Grip({ left, height, text, onAt }: { left: number; height: number; text: string; onAt: (clientX: number) => void }) {
+  const [dragged, setDragged] = useState(false);
+  return (
+    <span
+      className="spectrum-grip"
+      style={{ left, height }}
+      title="Drag: the channel shown (← → step)"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragged(true);
+      }}
+      onPointerMove={(event) => dragged && onAt(event.clientX)}
+      onPointerUp={() => setDragged(false)}
+      onPointerCancel={() => setDragged(false)}
+    >
+      {dragged && <span className="spectrum-bubble">{text}</span>}
+    </span>
   );
 }
 

@@ -13,6 +13,8 @@ import type { GalaxyRender } from '../api/queries';
 import { significant, ticks } from './format';
 
 const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
+// (a unit of fewer characters ends where the numbers under it do)
+const SHORT = 7;
 
 const RADIUS = { name: 'radius', unit: '″' };
 
@@ -172,7 +174,7 @@ export function CurvePlot({
               onPointerLeave={() => setAt(null)}
             >
               {unit && (
-                <text className="gx-tick" x={0} y={PAD.top - 8}>
+                <text className="gx-tick" x={unit.length < SHORT ? PAD.left - 6 : 0} y={PAD.top - 8} textAnchor={unit.length < SHORT ? 'end' : 'start'}>
                   {unit}
                 </text>
               )}

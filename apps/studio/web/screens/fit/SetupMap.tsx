@@ -97,31 +97,21 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
   ];
 
   return (
-    <section className="fx-card fx-map">
-      <div className="fx-card-head">
-        <h2>What it fits</h2>
-        <span className="fx-caption-note">{observationItems.length > 1 ? `${observationItems.length} observations, fitted together` : 'the pieces of the next run, and what joins them'}</span>
-      </div>
-      {galaxyItems.length + observationItems.length === 0 ? (
-        <p className="fx-map-empty">Add galaxies and observations to the recipe.</p>
-      ) : (
-        <Lines links={links}>
-          {columns.map((column) => (
-            <div key={column.key} className="fx-map-column">
-              <span className="fx-map-title">{column.title}</span>
-              {column.boxes.length ? column.boxes : <span className="fx-map-none">none</span>}
-            </div>
-          ))}
-        </Lines>
-      )}
-    </section>
+    <Lines links={links}>
+      {columns.map((column) => (
+        <div key={column.key} className="fit-map-column">
+          <h2>{column.title}</h2>
+          {column.boxes.length ? column.boxes : <span className="note">None</span>}
+        </div>
+      ))}
+    </Lines>
   );
 }
 
 // A piece of the picture: its name and what it is; a click opens it
 function Box({ id, title, sub, onOpen, none = false }: { id: string; title: string; sub: string; onOpen?: () => void; none?: boolean }) {
   return (
-    <button type="button" className="fx-map-box" data-box={id} data-none={none || undefined} disabled={!onOpen} title={onOpen ? `Open ${title}` : undefined} onClick={onOpen}>
+    <button type="button" className="fit-map-box" data-box={id} data-none={none || undefined} disabled={!onOpen} title={onOpen ? `Open ${title}` : undefined} onClick={onOpen}>
       <b>{title}</b>
       <small>{sub}</small>
     </button>
@@ -164,8 +154,8 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return (
-    <div ref={area} className="fx-map-area">
-      <svg className="fx-map-lines" aria-hidden="true">
+    <div ref={area} className="fit-map-area">
+      <svg className="fit-map-lines" aria-hidden="true">
         {paths.map((p, i) => (
           <path key={i} d={p.d} data-dashed={p.dashed || undefined} />
         ))}
@@ -173,7 +163,7 @@ function Lines({ links, children }: { links: Link[]; children: ReactNode }) {
       {children}
       {paths.map((p, i) =>
         p.label ? (
-          <span key={i} className="fx-map-label" style={{ left: p.x, top: p.y }}>
+          <span key={i} className="fit-map-label" style={{ left: p.x, top: p.y }}>
             {p.label}
           </span>
         ) : null,

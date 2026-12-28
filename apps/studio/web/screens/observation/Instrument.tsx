@@ -14,6 +14,7 @@ import { ProblemField } from '../../components/Problems';
 import { ChoiceBox, Row } from '../../components/ui/rows';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Button, Caret } from '../../components/ui/basics';
+import { EyeButton } from '../../components/ui/pieces';
 import { Section } from '../../components/ui/section';
 import { unitText } from '../../components/units';
 import { significant } from '../../components/format';
@@ -97,7 +98,7 @@ export function InstrumentSections({
             id={`ob-${key}`}
             title={title}
             note={value == null ? part.none.toLowerCase() : key === 'primary_beam' ? beamText(value) : widths[key]}
-            actions={value != null && <EyeButton hidden={hidden.has(key)} what={title} onClick={() => onHide(key)} />}
+            actions={value != null && <EyeButton what={`the ${title}`} isHidden={hidden.has(key)} onClick={() => onHide(key)} />}
           >
             <ProblemField path={path} label={title}>
               <Row title="Shape" box={pick} />
@@ -107,32 +108,6 @@ export function InstrumentSections({
         );
       })}
     </>
-  );
-}
-
-// The eye of a part: it hides the part in the picture, or shows it again
-// (as that of a piece of a lens)
-function EyeButton({ hidden, what, onClick }: { hidden: boolean; what: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="sh-icon"
-      title={hidden ? 'Show it in the picture' : 'Hide it in the picture (not saved)'}
-      aria-label={hidden ? `Show the ${what} in the picture` : `Hide the ${what} in the picture`}
-      onClick={onClick}
-    >
-      {hidden ? (
-        <svg viewBox="0 0 16 16">
-          <path d="M2 2l12 12" />
-          <path d="M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.6C2.4 6.8 1.5 8 1.5 8s2.5 4.5 6.5 4.5c.9 0 1.8-.2 2.6-.6" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 16 16">
-          <path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
-          <circle cx="8" cy="8" r="1.8" />
-        </svg>
-      )}
-    </button>
   );
 }
 

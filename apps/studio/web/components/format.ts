@@ -11,6 +11,11 @@ export function significant(value: number, digits: number): string {
   return String(Number(value.toPrecision(digits)));
 }
 
+// The same to be read, not typed: with a minus sign as wide as a digit
+export function readable(value: number, digits: number): string {
+  return significant(value, digits).replace(/^-/, '−');
+}
+
 // The coordinate of a channel of an axis of channels (undefined: none
 // such): one far smaller than the channels are wide is a residue of its
 // arithmetic (e.g. the velocity of the line itself, -4e-11 km/s), which

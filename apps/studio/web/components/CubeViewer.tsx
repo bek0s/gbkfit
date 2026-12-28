@@ -35,6 +35,7 @@ import { Check, NumberField, Segments } from './ui/inputs';
 import { DropPanel } from './ui/overlays';
 import { NumberInput } from './ui/rows';
 import { Stepper, ToolBar, ViewTabs, type PictureText, type ViewItem } from './ui/views';
+import { useStepKeys } from './useStepKeys';
 
 // A cube of a dataset: its data (the first), their errors or their mask;
 // its array in its file (of a map, which image of an array of several),
@@ -262,20 +263,7 @@ export function CubeViewer({
   // (the channels stepped through: of the window of the spectrum)
   const [firstShown, lastShown] = spectrumZoom ?? [0, nchannels - 1];
   const step = (by: number) => setChannel((c) => Math.min(lastShown, Math.max(firstShown, Math.min(c, nchannels - 1) + by)));
-  // (the arrow keys step through the channels, as a channel is shown, unless
-  // they move something else: a field, a slider, a tab, a choice)
-  useEffect(() => {
-    if (shown !== 'channel') return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || target.closest('input, textarea, select, [role="slider"], [role="tablist"], [role="radiogroup"], [role="listbox"], [role="menu"]'))) return;
-      event.preventDefault();
-      step(event.key === 'ArrowRight' ? 1 : -1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [shown, spectrumZoom, nchannels]);
+  useStepKeys(shown === 'channel' ? step : null);
   // (Esc clears the pixel picked and the band; the map, its selection)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -342,7 +330,7 @@ export function CubeViewer({
                 <MapField look={look} />
                 <DropPanel
                   title="How the spectrum is shown"
-                  buttonClass="tool-menu"
+                  buttonClass="tool-text"
                   position="bottom-end"
                   width={310}
                   className="tool-panel"

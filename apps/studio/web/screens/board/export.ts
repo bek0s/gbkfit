@@ -1,11 +1,10 @@
-// The export of a view of the board of a fit (see Board): the view as a
-// figure, what it shows as laid out on the page (its maps, the labels of
-// its rows and columns, its colour bars, its plots, its notes), as an SVG
-// in the pixels of the page, its text as the outlines of its glyphs (of
-// the fonts of the page, so that the figure is the same wherever it is
-// opened); a PNG of it (twice as fine as the page), and a PDF (vector: its
-// lines and text stay sharp at any size, its maps are pictures); and a
-// file the browser saves. A figure is for paper: on white, in the colours
+// The export of a view of a board (see Board): the view as a figure, what
+// it shows as laid out on the page (its maps and their names, its colour
+// bars, its plots), as an SVG in the pixels of the page, its text as the
+// outlines of its glyphs (of the fonts of the page, so that the figure is
+// the same wherever it is opened); a PNG of it (twice as fine as the page),
+// and a PDF (vector: its lines and text stay sharp at any size, its maps
+// are pictures); and a file the browser saves. A figure is for paper: on white, in the colours
 // of the light scheme, whatever the page is in. What a view does not show
 // of itself (the cursor, the ends of cuts to drag, its controls) is left
 // out, and so is whatever is marked data-export="skip".
@@ -26,7 +25,7 @@ const PNG_SCALE = 2;
 const MOST_PIXELS = 2048;
 
 // What a figure leaves out
-const LEFT_OUT = '[data-export="skip"], .fx-bd-cross, .fx-bd-end-handle';
+const LEFT_OUT = '[data-export="skip"], .board-cross, .board-end, .spectrum-grip, .ui-menu-caret';
 
 // What marks the page with its scheme (see useScheme)
 const SCHEME = 'data-mantine-color-scheme';
@@ -147,8 +146,11 @@ function drawn(view: HTMLElement, fonts: PageFonts): Figure {
       return;
     }
     if (element instanceof SVGSVGElement) {
-      parts.push(drawingOf(element, at(box), fonts));
+      const isClipped = style.overflow !== 'visible';
+      parts.push(drawingOf(element, at(box), fonts, isClipped));
       place(box);
+      // (the numbers that hang out of a plot)
+      if (!isClipped) for (const text of element.querySelectorAll('text')) place(text.getBoundingClientRect());
       return;
     }
     for (const node of element.childNodes) {
@@ -213,6 +215,9 @@ function boxOf(element: Element, style: CSSStyleDeclaration, { x, y, width, heig
   if (border > 0 && style.borderTopStyle !== 'none' && !transparent(style.borderTopColor) && !(element instanceof HTMLCanvasElement)) {
     parts.push(shape('rect', { ...frame, x: x + border / 2, y: y + border / 2, width: width - border, height: height - border, fill: 'none', stroke: style.borderTopColor, 'stroke-width': border }));
   }
+  // (a line under it alone, e.g. a scale)
+  const under = parseFloat(style.borderBottomWidth) || 0;
+  if (under > 0 && border === 0 && style.borderBottomStyle !== 'none') parts.push(shape('rect', { x, y: y + height - under, width, height: under, fill: style.borderBottomColor }));
   return parts;
 }
 
@@ -259,18 +264,13 @@ function pictureOf(canvas: HTMLCanvasElement, style: CSSStyleDeclaration, box: {
 // A drawing of the page (an SVG: lines over a map, or a plot) in its box:
 // its parts, with the presentation its styles give them, in its own units
 // (its viewBox) stretched to its box as on the page; lines that keep their
-// width on the page keep it; its text as outlines
-function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: number; height: number }, fonts: PageFonts): SVGElement {
+// width on the page keep it; its text as outlines; within its box, if the
+// page clips it to that
+function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: number; height: number }, fonts: PageFonts, isClipped: boolean): SVGElement {
   const view = svg.viewBox.baseVal;
   const [vx, vy, vw, vh] = view && view.width > 0 ? [view.x, view.y, view.width, view.height] : [0, 0, box.width, box.height];
   const [sx, sy] = [box.width / vw, box.height / vh];
-  // (within its box, as the page clips it)
-  const id = `c${Math.random().toString(36).slice(2)}`;
-  const clip = shape('clipPath', { id });
-  clip.appendChild(shape('rect', box));
-  const holder = shape('g', { 'clip-path': `url(#${id})` });
   const group = shape('g', { transform: `translate(${box.x} ${box.y}) scale(${sx} ${sy}) translate(${-vx} ${-vy})` });
-  holder.append(clip, group);
   const copy = (from: Element, into: SVGElement) => {
     for (const child of from.children) {
       if (child.matches(LEFT_OUT)) continue;
@@ -307,6 +307,12 @@ function drawingOf(svg: SVGSVGElement, box: { x: number; y: number; width: numbe
     }
   };
   copy(svg, group);
+  if (!isClipped) return group;
+  const id = `c${Math.random().toString(36).slice(2)}`;
+  const clip = shape('clipPath', { id });
+  clip.appendChild(shape('rect', box));
+  const holder = shape('g', { 'clip-path': `url(#${id})` });
+  holder.append(clip, group);
   return holder;
 }
 

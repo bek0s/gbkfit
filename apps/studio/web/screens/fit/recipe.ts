@@ -16,6 +16,7 @@
 // section seen says what each observation sees, by position too: names of
 // galaxies and of components ('galaxy.component', or the component alone
 // of one galaxy), or null (everything); no section, everything for all.
+import { hashKey } from '@tanstack/react-query';
 import { keyName, withNames } from '../../components/params';
 import { isObject, type Options } from '../../components/schema';
 
@@ -367,12 +368,40 @@ export function pieceProperty(property: unknown, item: string, params: { name: s
 }
 
 // What gives a parameter its properties, for people: the fit's own layer
-// (the setup itself), the values of a piece, or none (its default)
+// (the setup itself), the values of a piece, or none (null)
 export function sourceOf(source: string | null | undefined, setupFile: string): { label: string; own: boolean } | null {
   if (!source) return null;
   if (source === setupFile) return { label: 'this fit', own: true };
   const match = /^params\/(.+)\.(yaml|json)$/.exec(source);
   return { label: match ? match[1] : source, own: false };
+}
+
+// The setup with what a run had of the parameters that it has too (names:
+// all of its own), as the recipe of the run says it (resolved: the
+// properties of every parameter in one layer, e.g. at its best fit), in the
+// fit's own layer; not a tie to a parameter that it has not
+export function withValuesOf(setup: Options, names: string[], recipe: Options): Options {
+  const given = isObject(recipe.params) && isObject(recipe.params.properties) ? recipe.params.properties : {};
+  const ofRun = new Set(Object.keys(given).map(keyName));
+  const has = (name: string) => names.includes(keyName(name));
+  const isKnown = (property: unknown) => {
+    let known = true;
+    if (typeof property === 'string') withNames(property, (name) => ((known &&= has(name) || !ofRun.has(keyName(name))), name));
+    return known;
+  };
+  const taken = Object.entries(given).filter(([key, property]) => has(key) && isKnown(property));
+  const before = Object.keys(ownProperties(setup)).filter((key) => taken.some(([other]) => keyName(other) === keyName(key)));
+  const cleared = before.reduce((next, key) => withOwnProperty(next, key, undefined), setup);
+  return taken.reduce((next, [key, property]) => withOwnProperty(next, key, property), cleared);
+}
+
+// The setup with the fitter and the bootstrap of a run, as its recipe has
+// them (in place); a fitter of the project stays, if it is the same (shared:
+// its options)
+export function withFitterOf(setup: Options, recipe: Options, shared: Options | null | undefined): Options {
+  const isSame = typeof setup.fitter === 'string' && isObject(shared) && hashKey([shared]) === hashKey([recipe.fitter]);
+  const next = isSame || recipe.fitter === undefined ? setup : { ...setup, fitter: recipe.fitter };
+  return recipe.bootstrap == null ? withoutKey(next, 'bootstrap') : { ...next, bootstrap: recipe.bootstrap };
 }
 
 // Options without one of them
