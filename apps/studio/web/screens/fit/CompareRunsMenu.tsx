@@ -58,7 +58,7 @@ export function CompareRunsMenu({ project, run, runs }: { project: string; run: 
       target={
         <button type="button" className="fit-run" title={add.error ? `Not added: ${add.error.message}` : 'Compare runs'} data-bad={add.error !== null || undefined}>
           <CompareIcon />
-          <span className="fit-compare">Compare runs</span>
+          <span>Compare runs</span>
         </button>
       }
     />

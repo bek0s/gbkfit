@@ -14,6 +14,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* (what the page needs: a narrower window scrolls sideways) */
+#root { min-width: 900px; }
 body { background: var(--bg); color: var(--fg); font: var(--text-body); }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
@@ -33,7 +35,6 @@ h2 { margin: 0; font: var(--text-heading); }
 @media (max-width: 1179px) { .app { --sheet: 400px; } }
 @media (max-width: 1099px) { .app { --search: 32px; } }
 @media (max-width: 1039px) { .app { --sheet: 370px; } }
-@media (max-width: 899px) { .app { --rail: 46px; --sheet: 360px; } }
 .bar { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding-right: 8px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; font: var(--text-body); }
 .bar-start, .bar-middle, .bar-actions { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .bar-start { align-self: stretch; }
@@ -56,7 +57,12 @@ h2 { margin: 0; font: var(--text-heading); }
 .bar-alone { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-slash { flex: none; font-style: normal; color: var(--line2); }
 .bar-section { padding: 0 7px; color: var(--fg2); }
+/* (its icon stands for its title where the name needs the room) */
 .bar-section > .icon { display: none; }
+@media (max-width: 1039px) {
+  .bar-section > .icon { display: block; }
+  .bar-section > span { display: none; }
+}
 .bar-title { margin: 0; padding: 0 8px; font: var(--text-name); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-name { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .bar-dirty { flex: none; width: 8px; height: 8px; margin-left: 2px; border-radius: 50%; background: var(--warn-fill); }
@@ -73,12 +79,6 @@ h2 { margin: 0; font: var(--text-heading); }
 .goto kbd { margin-left: auto; font: var(--text-caption); color: var(--muted); }
 @media (max-width: 1259px) { .goto kbd { display: none; } }
 @media (max-width: 1099px) { .goto { justify-content: center; padding: 0; } .goto span { display: none; } }
-@media (max-width: 899px) {
-  .bar { gap: 6px; }
-  .bar-middle { gap: 4px; }
-  .bar-section > .icon { display: block; }
-  .bar-section > span, .bar-new > span { display: none; }
-}
 
 .ui-menu .icon { width: 16px; height: 16px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok-fill); }
@@ -94,7 +94,6 @@ h2 { margin: 0; font: var(--text-heading); }
 .rail-item:hover { color: var(--fg); background: var(--panel2); }
 .rail-item[aria-current="page"] { color: var(--accent-text); background: var(--sel); font-weight: 600; }
 .rail-foot { margin-top: auto; }
-@media (max-width: 899px) { .rail-item { width: 38px; height: 38px; } .rail-item span { display: none; } }
 
 /* the bar at the foot: what the server does, and what is under the
    pointer */
@@ -195,11 +194,11 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .sheet-foot { flex: none; min-height: 56px; display: flex; align-items: center; gap: 8px; padding: 8px var(--in); border-top: 1px solid var(--line); }
 @media (max-width: 1039px) { .app { --control: 190px; } }
 /* (what is beside it, with the button that folds it at its corner, in a
-   window too narrow for both: the row at its top begins after it) */
+   window that is narrow for both: the row at its top begins after it) */
 .sheet-beside { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .tool-button.sheet-fold { position: absolute; z-index: 1; top: 6px; left: 9px; display: none; }
 .sheet-fold:has(+ .picture > .tool-bar:first-child) { top: 9px; }
-@media (max-width: 899px) {
+@media (max-width: 1039px) {
   .tool-button.sheet-fold { display: grid; }
   .sheet-fold + .picture > .tool-bar:first-child, .sheet-fold + .home-fits > .ui-table-heading { padding-left: 46px; }
   .sheet-layout[data-folded] { grid-template-columns: minmax(0, 1fr); }
@@ -372,7 +371,6 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .fit-new { gap: 6px; margin-right: 12px; padding: 0 13px 0 9px; background: var(--field); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line2); }
 .fit-none { color: var(--muted); font: var(--text-body); }
 .fit-runs-end { flex: none; margin-left: auto; }
-@media (max-width: 899px) { .fit-compare { display: none; } }
 
 /* (the values of a run, and the parameters of a new one: a list of rows
    under the head of what makes them, which stays in sight; the columns
@@ -381,7 +379,6 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 @media (max-width: 1499px) { .sheet { --fit-draft: 66px 66px 50px 48px; --fit-run: 70px 68px 92px; } }
 @media (max-width: 1179px) { .sheet { --fit-draft: 60px 55px 39px 46px; --fit-run: 66px 60px 76px; } }
 @media (max-width: 1039px) { .sheet { --fit-draft: 58px 53px 37px 46px; --fit-run: 64px 60px 62px; } }
-@media (max-width: 899px) { .sheet { --fit-draft: 56px 52px 36px 46px; --fit-run: 62px 60px 60px; } }
 .fit-table { width: 100%; border-collapse: collapse; }
 .fit-nothing { padding: 14px var(--in); overflow-wrap: anywhere; }
 .fit-values { display: grid; font: var(--text-body); }
@@ -864,11 +861,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .dialog-list small { flex: none; font: var(--text-data-small); color: var(--muted); }
 .dialog-list[data-faint] { opacity: .55; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
-
-@media (max-width: 900px) {
-  .home { grid-template-columns: minmax(0, 1fr); }
-  .step { grid-template-columns: 30px minmax(0, 1fr); }
-}
 
 /* (a value that a form of the schema cannot edit, see SchemaForm) */
 .schema-kept { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-code); color: var(--muted); }
