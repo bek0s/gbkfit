@@ -114,8 +114,9 @@ export function residualOf(item: ItemArrays, mode: ResidualMode): ObservedArray 
 // The range of the colours of the residuals shown so: over the noise, one
 // for all; of the data minus the model, half the range of the colours of
 // the data, about 0
-export function residualRange(mode: ResidualMode, data: [number, number]): [number, number] {
+export function residualRange(mode: ResidualMode, data: [number, number] | null): [number, number] | null {
   if (mode === 'sigma') return [-RESIDUAL_SIGMAS, RESIDUAL_SIGMAS];
+  if (data === null) return null;
   const half = (data[1] - data[0]) / 2 || 1;
   return [-half, half];
 }

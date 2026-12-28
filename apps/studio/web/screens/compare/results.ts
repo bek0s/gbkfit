@@ -23,8 +23,9 @@ export interface CompareResult {
 
 export interface Known {
   result: CompareResult;
-  // (null: not read, or none)
+  // (null: none, or not read yet)
   fit: FitResult | null;
+  isRead: boolean;
   // The recipe of its best fit (see fittedConfig): its path (null: none),
   // and what it says (null: not read)
   best: string | null;
@@ -52,6 +53,7 @@ export function useKnown(results: CompareResult[], dataset: string, withOthers: 
   return results.map((result, i) => ({
     result,
     fit: texts[i] ? (JSON.parse(texts[i]) as FitResult) : null,
+    isRead: texts[i] !== undefined,
     best: best[i],
     recipe: isObject(recipes[i]) ? recipes[i] : null,
     observed: observed[i],

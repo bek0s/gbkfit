@@ -98,7 +98,7 @@ function CompareCurves({ known, name }: { known: Known[]; name: string }) {
       radius={radius}
       name={`${name}-curves`}
       alerts={fitted.flatMap((k, i) => (curves[i].error ? [`${k.result.short}: ${curves[i].error.message}`] : []))}
-      empty={known.length === 0 ? 'Every result is hidden' : curves.some((c) => c.isFetching) ? 'Reading the curves…' : 'No curves along the radius'}
+      empty={known.length === 0 ? 'Every result is hidden' : known.some((k) => !k.isRead) || curves.some((c) => c.isFetching) ? 'Reading the curves…' : 'No curves along the radius'}
     />
   );
 }

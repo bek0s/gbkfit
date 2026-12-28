@@ -45,7 +45,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
   const modelPlanes = planes.slice(0, cubes.length);
   const residualPlanes = planes.slice(cubes.length);
   const valuesOf = (kind: 'data' | 'model' | 'residual', model: number) => (kind === 'data' ? data : kind === 'model' ? modelPlanes[model] : residualPlanes[model])?.plane.values;
-  const range = (first.data ? data : modelPlanes[0])?.range ?? ([0, 1] as [number, number]);
+  const range = (first.data ? data : modelPlanes[0])?.range ?? null;
   const unit = unitText(first.model.unit);
   const colours = useBoardColours('cube');
   const [cursor, setCursor] = useState<Pixel | null>(null);

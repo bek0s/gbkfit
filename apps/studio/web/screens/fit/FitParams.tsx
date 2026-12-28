@@ -46,6 +46,7 @@ export function FitParams({
   draft,
   params,
   isDescribed,
+  isReading,
   valued,
   galaxies,
   derived = {},
@@ -60,6 +61,8 @@ export function FitParams({
   // Whether they are those of the setup as it is, its pieces too (else as
   // it was before)
   isDescribed: boolean;
+  // Whether they are not known yet
+  isReading: boolean;
   // (the pieces that have values, params/<piece>)
   valued: Set<string>;
   // The options of each galaxy of the fit, in its order (null: not read)
@@ -171,7 +174,7 @@ export function FitParams({
           aria-activedescendant={current ? `fit-${current}` : undefined}
         >
           {leftovers.length > 0 && <Leftovers keys={leftovers} properties={own} onRemove={(keys) => draft.edit((s) => keys.reduce((next, key) => withOwnProperty(next, key, undefined), s))} />}
-          {groups.length === 0 && <p className="note fit-nothing">{params.length ? 'None found' : 'No parameters yet'}</p>}
+          {groups.length === 0 && <p className="note fit-nothing">{params.length ? 'None found' : isReading ? 'Reading the parameters…' : 'No parameters yet'}</p>}
           {groups.map((g) => (
             <section key={g.key} className="fit-params-group">
               <h2 className="fit-params-head">

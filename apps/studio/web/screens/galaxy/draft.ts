@@ -230,6 +230,8 @@ export function useGalaxyDraft(project: string, name: string) {
     // of the parts made on their own of the options shown), the problems (of the
     // options shown), and whether it is of them
     params: partial ?? described?.params ?? [],
+    // Whether the library has not described the galaxy yet at all
+    isReading: description.isPending,
     problems: fresh ? problems : [],
     // The length (kpc) of an arcsec at the galaxy, if its distance has
     // no parameters (e.g. from its redshift), as the library gives it

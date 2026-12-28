@@ -199,8 +199,9 @@ export interface DraftShown {
   observations: FitObservation[];
   galaxies: Options[];
   name: string;
-  // Whether it has a model to evaluate
+  // Whether it has a model to evaluate, and whether that is not known yet
   isDrawn: boolean;
+  isReading: boolean;
   texts: PictureText[];
 }
 
@@ -223,7 +224,7 @@ function Unmade() {
 
 export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftShown; shown: RunShown | null }) {
   if (shown === null) {
-    const { path, setup, observations, galaxies, name, isDrawn, texts } = draft;
+    const { path, setup, observations, galaxies, name, isDrawn, isReading, texts } = draft;
     return (
       <ObservedBoard
         look={look}
@@ -235,7 +236,7 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
         name={name}
         own={isDrawn && setup ? [{ value: 'curves', label: 'Curves', content: <DraftCurves look={look} path={path} setup={setup} galaxies={galaxies} name={name} /> }] : []}
         texts={texts}
-        empty={galaxies.length > 0 ? <Unmade /> : 'No data or model yet'}
+        empty={isReading ? 'Reading the fit…' : galaxies.length > 0 ? <Unmade /> : 'No data or model yet'}
       />
     );
   }

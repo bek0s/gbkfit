@@ -268,7 +268,7 @@ function CutBlocks({
   const left = room.height - (under ? HEAD + OVER + side + BAR + GAP : 0) - cuts.length * HEAD - rows * over - (rows - 1) * GAP - BAR;
   const height = Math.floor(Math.min(side, Math.max(LEAST, left / rows)));
   const base = first.data ? arrays[0]?.data : arrays[0]?.models[0]?.model;
-  const range = base ? pvRange(base) : ([0, 1] as [number, number]);
+  const range = base ? pvRange(base) : null;
   const unit = unitText(first.model.unit);
   // (the peak of each model, of all of the cuts)
   const peaks = models.map((_, m) => (state.contours ? Math.max(0, ...arrays.map(({ models: each }) => (each[m]?.model ? pvRange(each[m].model)[1] : 0))) : 0));

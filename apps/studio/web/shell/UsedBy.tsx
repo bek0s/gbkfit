@@ -10,11 +10,11 @@ import { kindOf } from './sections';
 
 export function UsedBy({ path }: { path: string }) {
   const { go } = useStudio();
-  const references = useReferences(path).data ?? [];
+  const references = useReferences(path).data;
   return (
     <Section id="used-by" title="Used by">
-      {references.length === 0 ? (
-        <p className="note">Nothing yet</p>
+      {!references?.length ? (
+        <p className="note">{references ? 'Nothing yet' : 'Reading…'}</p>
       ) : (
         references.map((r) => (
           <NavItem

@@ -305,14 +305,14 @@ export function useBoardColours(key: string): Record<'values' | 'residual', { st
 
 type Colours = ReturnType<typeof useBoardColours>['values'];
 
-export function Bar({ range, diverging = false, unit, colours }: { range: [number, number]; diverging?: boolean; unit: ReactNode; colours: Colours }) {
+export function Bar({ range, diverging = false, unit, colours }: { range: [number, number] | null; diverging?: boolean; unit: ReactNode; colours: Colours }) {
   return <ColourBar range={range} diverging={diverging} unit={unit} stretch={colours.stretch} onReset={() => colours.onStretch(UNSTRETCHED)} />;
 }
 
 // The bar of residuals (data: the range of the colours of the data), its
 // unit a menu of how they are shown: over the noise, if they can be, or in
 // the unit of the data
-export function ResidualBar({ item, mode, onMode, data, unit, colours }: { item: ItemArrays; mode: ResidualMode; onMode: (mode: ResidualMode) => void; data: [number, number]; unit: string; colours: Colours }) {
+export function ResidualBar({ item, mode, onMode, data, unit, colours }: { item: ItemArrays; mode: ResidualMode; onMode: (mode: ResidualMode) => void; data: [number, number] | null; unit: string; colours: Colours }) {
   const shown = shownMode(item, mode);
   const inData = unit || 'as the data';
   const units = item.residual ? (
@@ -388,9 +388,10 @@ export function BoardMap({
   title: ReactNode;
   about?: ReactNode;
   // Its values (ny by nx; none yet: a wait), over a range of colours
+  // (null: not known yet)
   values: Float32Array | undefined;
   shape: [number, number];
-  range: [number, number];
+  range: [number, number] | null;
   diverging?: boolean;
   // (of the map on the page, px)
   size: [number, number];
@@ -420,7 +421,7 @@ export function BoardMap({
     <figure className="board-figure" style={{ width }}>
       <PictureName title={title} about={about} />
       <div className="board-map" style={{ height }}>
-        {values && values.length === nx * ny ? (
+        {values && range && values.length === nx * ny ? (
           <MapView
             values={values}
             shape={[ny, nx]}

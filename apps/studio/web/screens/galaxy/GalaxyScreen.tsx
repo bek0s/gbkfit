@@ -120,7 +120,7 @@ function GalaxyPage({ name }: { name: string }) {
                   label="Its options"
                   items={[
                     { value: 'model', label: 'Model' },
-                    { value: 'params', label: 'Parameters', count: draft.params.length },
+                    { value: 'params', label: 'Parameters', count: draft.isReading ? undefined : draft.params.length },
                   ]}
                   value={tab}
                   onChange={setTab}

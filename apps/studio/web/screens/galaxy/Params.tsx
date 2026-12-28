@@ -134,7 +134,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   return (
     <div className="gp">
       <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()}>
-        <Segments label="Which parameters" items={FILTERS.map((f) => ({ value: f.value, label: `${f.label} ${count(f.value)}` }))} value={filter} onChange={setFilter} />
+        <Segments label="Which parameters" items={FILTERS.map((f) => ({ value: f.value, label: draft.isReading ? f.label : `${f.label} ${count(f.value)}` }))} value={filter} onChange={setFilter} />
       </Finder>
       <div
         className="gp-list"
@@ -152,7 +152,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
         aria-label="The parameters"
         aria-activedescendant={current ? `gp-${current}` : undefined}
       >
-        {blocks.length === 0 && <p className="sh-note gp-none">{params.length ? 'None found' : 'No parameters yet'}</p>}
+        {blocks.length === 0 && <p className="sh-note gp-none">{params.length ? 'None found' : draft.isReading ? 'Reading the parameters…' : 'No parameters yet'}</p>}
         {blocks.map((block) => (
           <section key={block.key} className="sh-block">
             <h2 className="sh-head">

@@ -168,7 +168,7 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
     );
   return (
     <Tables name={`${name}-values`} table={table}>
-      {rows.length > 0 ? <ResultTable title="Best values" about={several ? 'positions from the reference position of each dataset' : undefined} results={known.map((k) => k.result)} rows={rows} several={several} /> : <p className="note">No values yet</p>}
+      {rows.length > 0 ? <ResultTable title="Best values" about={several ? 'positions from the reference position of each dataset' : undefined} results={known.map((k) => k.result)} rows={rows} several={several} /> : <p className="note">{known.some((k) => !k.isRead) ? 'Reading the runs…' : 'No values yet'}</p>}
     </Tables>
   );
 }

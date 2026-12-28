@@ -37,7 +37,8 @@ export function ColourBar({
   stretch = UNSTRETCHED,
   onReset,
 }: {
-  range: [number, number];
+  // (null: not known yet, a bar without values)
+  range: [number, number] | null;
   scale?: Scale;
   diverging: boolean;
   // (a text, or a menu of the units it can be in)
@@ -50,9 +51,8 @@ export function ColourBar({
   useScheme();
   const chosen = useColourMap();
   const { ref, width } = useElementSize();
-  const [low, high] = range;
   const on = ON[scale];
-  const at = (value: number) => (on(value) - on(low)) / (on(high) - on(low) || 1);
+  const at = (value: number, [low, high]: [number, number]) => (on(value) - on(low)) / (on(high) - on(low) || 1);
   const background = rampGradient(diverging, 'to right', stretch);
   const entries: MenuEntry[] = [
     ...(onReset && isStretched(stretch) ? [{ label: 'Reset stretch', onClick: onReset }] : []),
@@ -78,11 +78,12 @@ export function ColourBar({
         ) : (
           <DropMenu label="Colours" entries={entries} target={<button type="button" className="colour-ramp" style={{ background }} title={diverging ? 'Reset the stretch' : 'Choose the colour map'} aria-label="Colours" />} />
         )}
-        {marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value, _, all) => (
-          <span key={value} style={{ left: `${at(value) * 100}%` }}>
-            {scale === 'signedLog' && value === 1 ? '±1' : tickText(value, all)}
-          </span>
-        ))}
+        {range &&
+          marksOf(range, scale, Math.max(2, Math.floor(width / ROOM))).map((value, _, all) => (
+            <span key={value} style={{ left: `${at(value, range) * 100}%` }}>
+              {scale === 'signedLog' && value === 1 ? '±1' : tickText(value, all)}
+            </span>
+          ))}
       </div>
       {unit && <span className="colour-unit">{unit}</span>}
     </div>

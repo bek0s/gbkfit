@@ -64,7 +64,7 @@ export function DraftSheet({
       foot={<DraftFoot project={project} name={name} path={draft.path} setup={setup} params={params} shared={shared} onDriver={(driver) => draft.edit((s) => ({ ...s, driver }))} {...running} />}
     >
       {tab === 'params' ? (
-        <FitParams project={project} path={draft.path} setup={setup} draft={draft} params={params} isDescribed={isDescribed} valued={valued} galaxies={galaxies} derived={description?.derived} jointPriors={description?.joint_priors} defs={draft.defs} />
+        <FitParams project={project} path={draft.path} setup={setup} draft={draft} params={params} isDescribed={isDescribed} isReading={running.isPending} valued={valued} galaxies={galaxies} derived={description?.derived} jointPriors={description?.joint_priors} defs={draft.defs} />
       ) : (
         <Recipe project={project} setup={setup} draft={draft} params={params} description={description} valued={valued} galaxies={galaxies} shared={shared} onNewFit={onNewFit} />
       )}

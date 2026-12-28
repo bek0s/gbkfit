@@ -66,7 +66,7 @@ export function MapBlock({
   const { side, layout } = layoutIn(room, slots, several, true);
   const base = kind.data ?? kind.models[0]?.model;
   const spanned: Colours = !kind.velocity ? 'sequential' : base ? middleOf(base, subjectOf(models)) : 'median';
-  const range = base ? robustRange(base, spanned) : ([0, 1] as [number, number]);
+  const range = base ? robustRange(base, spanned) : null;
   const mapOf = ({ kind: which, model }: { kind: 'data' | 'model' | 'residual'; model: number }) => {
     if (which === 'data') return kind.data;
     const maps = kind.models[model];

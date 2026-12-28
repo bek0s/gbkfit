@@ -131,6 +131,7 @@ export function FitScreen({ name }: { name: string }) {
     // (also of a recipe with an error: the model may not need what is
     // wrong, e.g. a limit for the fitter; else it keeps its last picture)
     isDrawn,
+    isReading: description.isPending,
     texts: settled && !isBare ? [{ key: 'map', title: 'What it fits', content: <SetupMap project={project} setup={settled} defs={draft.defs} /> }] : [],
   };
   const ran: RunShown | null = run && {
