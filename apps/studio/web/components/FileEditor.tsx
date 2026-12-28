@@ -4,8 +4,8 @@
 // (e.g. 'σ'). Read only, the lines are text (FileSummary): each part is
 // cut in its middle, so any length fits, and marked by its problems; a
 // reading a row needs and has not is asked in its place (e.g. 'unit?').
-// Editing, each fact is set where it is said, as quiet text with ▾ that
-// opens its menu (SourceButton: where it comes from, e.g. a file of the
+// Editing, each fact is set where it is said, as quiet text that opens
+// its menu (SourceButton: where it comes from, e.g. a file of the
 // workspace or of this computer; ArrayButton: the array of the file;
 // PlaneButton: the image, of an array of several), or a small control in
 // the line (e.g. what the errors are).
@@ -14,6 +14,7 @@ import type { ArrayInfo } from '../api/client';
 import { arrayLabel, imagesOf, kept } from './arrays';
 import type { FileSource } from './FileSources';
 import type { Severity } from './Problems';
+import { Caret } from './ui/basics';
 import { MiddleCut } from './ui/cut';
 import { DropMenu, type MenuEntry } from './ui/overlays';
 
@@ -49,8 +50,8 @@ export function FileSummary({
 // workspace, or of this computer (entries of a menu)
 export function sourceEntries(source: Pick<FileSource, 'fromWorkspace' | 'fromComputer'>): MenuEntry[] {
   return [
-    { label: 'A file of the workspace…', description: 'The project keeps a copy', onClick: source.fromWorkspace },
-    { label: 'A file of this computer…', description: 'Uploaded into the project', onClick: source.fromComputer },
+    { label: 'From workspace…', description: 'The project keeps a copy', onClick: source.fromWorkspace },
+    { label: 'From this computer…', description: 'Uploaded into the project', onClick: source.fromComputer },
   ];
 }
 
@@ -84,10 +85,10 @@ function shapeOf(array: ArrayInfo): string {
   return images > 0 ? `${shape} · ${images} planes` : shape;
 }
 
-// Where what a row reads comes from, as quiet text with ▾ (a name of a
-// file, cut in its middle, all its path on hover; or words, e.g. 'One
-// value', or '+ Add' while nothing is given), marked by its problems; its
-// menu offers where else it can come from
+// Where what a row reads comes from, as quiet text (a name of a file, cut
+// in its middle, all its path on hover; or words, e.g. 'One value'; or,
+// while nothing is given, '+ Add'), marked by its problems; its menu
+// offers where else it can come from
 export function SourceButton({
   file,
   text,
@@ -95,7 +96,7 @@ export function SourceButton({
   entries,
   marked,
 }: {
-  // The file read (none: text says what is)
+  // The file read, or what else is (none: nothing is given)
   file?: string;
   text?: string;
   // What the menu is (e.g. 'Where the errors come from')
@@ -110,17 +111,15 @@ export function SourceButton({
       entries={entries}
       target={
         <button type="button" className="file-q" data-words={file === undefined || undefined} data-severity={marked ?? undefined} title={file}>
-          {file !== undefined ? <MiddleCut text={file.split('/').pop()!} className="file-q-text" /> : <span className="file-q-text">{text}</span>}
-          <span className="file-q-tri" aria-hidden>
-            ▾
-          </span>
+          {file !== undefined ? <MiddleCut text={file.split('/').pop()!} className="file-q-text" /> : <span className="file-q-text">{text ?? '+ Add'}</span>}
+          {(file ?? text) !== undefined && <Caret />}
         </button>
       }
     />
   );
 }
 
-// The array of a file of several, as quiet text with ▾, marked by its
+// The array of a file of several, as quiet text, marked by its
 // problems; its menu has every array of the file (a field finds them, of
 // many)
 export function ArrayButton({
@@ -147,9 +146,7 @@ export function ArrayButton({
       target={
         <button type="button" className="file-q" data-small data-severity={marked ?? undefined}>
           <MiddleCut text={current ? arrayLabel(current) : 'Choose'} className="file-q-text" />
-          <span className="file-q-tri" aria-hidden>
-            ▾
-          </span>
+          <Caret />
         </button>
       }
     />
@@ -184,9 +181,7 @@ export function PlaneButton({
       target={
         <button type="button" className="file-q" data-small data-severity={marked ?? undefined} title="Its plane, of an array of several">
           <MiddleCut text={plane === undefined ? 'Plane?' : (images[plane] ?? String(plane))} className="file-q-text" />
-          <span className="file-q-tri" aria-hidden>
-            ▾
-          </span>
+          <Caret />
         </button>
       }
     />

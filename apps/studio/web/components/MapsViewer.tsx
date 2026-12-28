@@ -3,7 +3,8 @@
 // headers of their files) after them; its data, or the map of their errors
 // or of their mask (its layers, chosen among the tools); in a map panel
 // (see MapPanel: as every map of the Studio). A crop (an edit) is
-// outlined, and the pixels the edits leave out are blank on the data.
+// outlined, by the numbers of the pixels where it can be set, and the
+// pixels the edits leave out are blank on the data.
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ArrayInfo } from '../api/client';
 import { useDatasetMap, useMap, type DatasetOf } from '../api/queries';
@@ -34,7 +35,9 @@ export function MapsViewer({
   selection,
   onSelection,
   crop = null,
+  onCrop,
   out = null,
+  start,
   texts,
   tools,
   frame = null,
@@ -47,8 +50,12 @@ export function MapsViewer({
   selection: Region | null;
   onSelection: (selection: Region | null) => void;
   crop?: Region | null;
+  // How a drag of its corners changes it (none: the maps are not cropped)
+  onCrop?: (crop: Region) => void;
   // The pixels the edits leave out (1; null: none), of every map
   out?: Uint8Array | null;
+  // The key of the map shown first (none: the first)
+  start?: string;
   // Its texts, and what the tools begin with (e.g. a toggle)
   texts?: PictureText[];
   tools?: ReactNode;
@@ -61,7 +68,7 @@ export function MapsViewer({
   dataset?: DatasetOf | null;
 }) {
   const [nx, ny] = shape;
-  const [mapKey, setMapKey] = useState(maps[0]?.key);
+  const [mapKey, setMapKey] = useState(start ?? maps[0]?.key);
   const [layerKey, setLayerKey] = useState<Layer['key']>('data');
   // (the text shown, by its key; null: a map)
   const [text, setText] = useState<string | null>(null);
@@ -122,6 +129,8 @@ export function MapsViewer({
               beam={beamAt(beam, null)}
               out={isData ? out : null}
               outline={crop}
+              onOutline={onCrop}
+              numbers={onCrop !== undefined}
               label={`The ${layer.title.toLowerCase()} of ${map.title}`}
               note={plane.error ? <p className="error">{plane.error.message}</p> : null}
             />

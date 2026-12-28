@@ -5,12 +5,14 @@
 // largest regions of the pixels left, crop to the pixels left, and pad.
 // The originals stay in the project; the dataset is of the prepared
 // copies. Of moment maps, a pixel left out of one map is left out of all.
+import { Fragment, type ReactNode } from 'react';
 import { useMaps, useSpectrum, type Reading } from '../../api/queries';
 import { kept } from '../../components/arrays';
 import { significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { Button } from '../../components/ui/basics';
 import { Check, NumberField } from '../../components/ui/inputs';
+import { Row } from '../../components/ui/rows';
 import { ValueRange } from '../../components/ui/sliders';
 import {
   clampRange,
@@ -24,6 +26,7 @@ import {
   type Edits,
   type Range,
   type Resolved,
+  type Slot,
   type ValueEdits,
 } from './model';
 
@@ -42,7 +45,7 @@ export function PrepareForm({
   const { edits } = draft;
   const ranges = useMapRanges(resolved);
   const first = slots.map((slot) => arrays[slot.key]?.found.data).find((data) => data !== undefined);
-  if (first === undefined) return <p className="note">—</p>;
+  if (first === undefined) return null;
   const [nx, ny, nz] = kept(first);
   const set = (changed: Partial<Edits>) => onEdits({ ...edits, ...changed });
   const setValues = (key: string, changed: Partial<ValueEdits>) =>
@@ -51,16 +54,23 @@ export function PrepareForm({
   // (of data without errors: errors from their noise, of a cube; or noise
   // added, e.g. to a simulation without noise, which is then the errors)
   const withoutErrors = item.files.error === undefined && item.errorValue === null;
-  const noiseErrors = kind === 'cube' && withoutErrors;
-  const addNoise = (kind === 'cube' || kind === 'image') && withoutErrors;
-  const channels = kind === 'cube' ? rangeOf(edits.channels, nz) : null;
-  const cube = kind === 'cube' ? draft.items[slots[0].key].files.data : undefined;
+  const cube = kind === 'cube' ? item.files.data : undefined;
+  const valuesOf = (slot: Slot) => (
+    <ValueRows
+      name={slotName(slot)}
+      unit={unitText(arrays[slot.key]?.found.data?.unit)}
+      edits={edits.values[slot.key] ?? NO_VALUE_EDITS}
+      kept={keptValues(edits, slot.key)}
+      noise={(kind === 'cube' && arrays[slot.key]?.found.data?.rms) || null}
+      range={ranges[slot.key] ?? null}
+      onChange={(changed) => setValues(slot.key, changed)}
+    />
+  );
   return (
-    <div className="ds-edits">
-      <div className="ds-group">
-        <span>Crop</span>
+    <>
+      <div className="ds-part">
+        Crop
         <Button
-          kind="small"
           disabled={onCropToSelection === undefined}
           title={onCropToSelection ? 'Crop to the region (and the channels) selected' : 'Select a region on the map (or channels on the spectrum) first'}
           onClick={() => onCropToSelection?.()}
@@ -68,152 +78,169 @@ export function PrepareForm({
           Crop to selection
         </Button>
       </div>
-      <CropRow label="x" range={edits.x} size={nx} unit="px" onChange={(x) => set({ x })} />
-      <CropRow label="y" range={edits.y} size={ny} unit="px" onChange={(y) => set({ y })} />
-      {kind === 'cube' && (
+      <CropRow title="x" unit="px" range={edits.x} size={nx} onChange={(x) => set({ x })} />
+      <CropRow title="y" unit="px" range={edits.y} size={ny} onChange={(y) => set({ y })} />
+      {cube && (
+        <CropRow
+          title="Channels"
+          sub={<ChannelSpan path={cube.file} hdu={first.index} channels={rangeOf(edits.channels, nz) ?? [0, nz - 1]} reading={resolved.reading} />}
+          range={edits.channels}
+          size={nz}
+          onChange={(channels) => set({ channels })}
+        />
+      )}
+      {kind !== 'moments' && withoutErrors && (
         <>
-          <CropRow label="Channels" range={edits.channels} size={nz} unit="" onChange={(range) => set({ channels: range })} />
-          {channels && cube && <ChannelSpan path={cube.file} hdu={first.index} channels={channels} reading={resolved.reading} />}
-        </>
-      )}
-      {(noiseErrors || addNoise) && (
-        <div className="ds-group">
-          <span>Errors</span>
-        </div>
-      )}
-      {noiseErrors && (
-        <div className="ds-edit-wide">
-          <Check
-            checked={errorsMadeFrom(resolved) === 'noise'}
-            label="From the noise of each channel"
-            title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
-            onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}
-          />
-        </div>
-      )}
-      {addNoise && (
-        <>
-          <span className="ds-label">Add noise of</span>
-          {/* (as it is left: the seed is asked for once it is given) */}
-          <NumberField value={edits.added} settled placeholder="none" label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors" onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })} />
-          <span className="ds-unit">{unitText(first.unit)}</span>
-          {edits.added.trim() !== '' && (
-            <>
-              <span className="ds-label ds-indent">seed</span>
-              <NumberField value={edits.seed} placeholder="random" label="The seed of the noise: the same noise from run to run" onChange={(seed) => set({ seed })} />
-              <span className="ds-unit" />
-            </>
+          <div className="ds-part">Errors</div>
+          {kind === 'cube' && (
+            <Check
+              checked={errorsMadeFrom(resolved) === 'noise'}
+              label="From the noise of each channel"
+              title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
+              onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}
+            />
           )}
+          <Row
+            title="Add noise of"
+            unit={unitText(first.unit)}
+            // (as it is left: the seed is asked for once it is given)
+            box={<NumberField value={edits.added} settled placeholder="none" label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors" onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })} />}
+          />
+          {edits.added.trim() !== '' && <Row title="Seed" box={<NumberField value={edits.seed} placeholder="random" label="The seed of the noise: the same noise from run to run" onChange={(seed) => set({ seed })} />} />}
         </>
       )}
-      <div className="ds-group">
-        <span>Leave out</span>
-      </div>
-      {slots.map((slot) => {
-        const own = edits.values[slot.key] ?? NO_VALUE_EDITS;
-        const data = arrays[slot.key]?.found.data;
-        const unit = unitText(data?.unit);
-        const noise = kind === 'cube' && data?.rms ? data.rms : null;
-        const range = ranges[slot.key] ?? null;
-        return (
-          <div key={slot.key} className="ds-edit-block">
-            {kind === 'moments' && <div className="ds-edit-sub">{slotName(slot)}</div>}
-            <span className="ds-label" title="Values out of this range are left out (blank: no limit); they show blank on the map">
-              Values
-            </span>
-            <span className="ds-range">
-              <NumberField value={own.below} placeholder="−∞" label={`The least value kept of ${slotName(slot)}`} onChange={(below) => setValues(slot.key, { below })} />
-              <span>to</span>
-              <NumberField value={own.above} placeholder="∞" label={`The greatest value kept of ${slotName(slot)}`} onChange={(above) => setValues(slot.key, { above })} />
-            </span>
-            <span className="ds-unit">{unit}</span>
-            {noise !== null ? (
-              <div className="ds-edit-wide">
-                <ValueRange
-                  min={-3}
-                  max={15}
-                  step={0.1}
-                  value={inUnits(keptValues(edits, slot.key), noise)}
-                  mark={0}
-                  format={(at) => `${significant(at, 2)}σ`}
-                  label="The values kept, in units of the noise of the header"
-                  onChange={([low, high]) => setValues(slot.key, { below: fromUnits(low, noise), above: fromUnits(high, noise) })}
-                />
-              </div>
-            ) : (
-              range && (
-                <div className="ds-edit-wide">
-                  <ValueRange
-                    min={range[0]}
-                    max={range[1]}
-                    step={Number(significant((range[1] - range[0]) / 200, 1)) || 1}
-                    value={keptValues(edits, slot.key)}
-                    format={(at) => significant(at, 3)}
-                    label={`The values kept of ${slotName(slot)}`}
-                    onChange={([low, high]) =>
-                      setValues(slot.key, { below: low === null ? '' : significant(low, 4), above: high === null ? '' : significant(high, 4) })
-                    }
-                  />
-                </div>
-              )
-            )}
-            <span className="ds-label" title="Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it">
-              Outliers
-            </span>
-            <NumberField value={own.sigma} placeholder="none" label={`Outliers of ${slotName(slot)} beyond`} onChange={(sigma) => setValues(slot.key, { sigma })} />
-            <span className="ds-unit">σ</span>
-          </div>
-        );
-      })}
-      <span className="ds-label" title="Of the pixels left, those connected form regions (connected-component labelling)">
-        Regions
-      </span>
-      <span className="ds-range">
-        <NumberField value={edits.regions} placeholder="all" label="The number of regions kept, the largest first" onChange={(regions) => set({ regions })} />
-        <span>largest</span>
-      </span>
-      <span className="ds-unit" />
-      <span className="ds-label ds-indent">of at least</span>
-      <NumberField value={edits.pixels} placeholder="any" label="The least number of pixels of a region kept" onChange={(pixels) => set({ pixels })} />
-      <span className="ds-unit">px</span>
-      <span className="ds-label ds-indent">and at least</span>
-      <NumberField value={edits.ratio} placeholder="any" label="The least size of a region kept, as a fraction of the largest" onChange={(ratio) => set({ ratio })} />
-      <span className="ds-unit">× largest</span>
-      <div className="ds-group">
-        <span>Finish</span>
-      </div>
-      <div className="ds-edit-wide">
-        <Check checked={edits.minify} label="Crop to the pixels left" title="Crop the files to the box of the pixels left" onChange={(minify) => set({ minify })} />
-      </div>
-      <span className="ds-label">Pad by</span>
-      <NumberField value={edits.pad} placeholder="0" label="Pad the files by this many empty pixels on each side" onChange={(pad) => set({ pad })} />
-      <span className="ds-unit">px</span>
-    </div>
-  );
-}
-
-// A range of pixels or channels: its first and last (from 0, inclusive),
-// made whole numbers within the axis as the fields are left
-function CropRow({ label, range, size, unit, onChange }: { label: string; range: Range; size: number; unit: string; onChange: (range: Range) => void }) {
-  return (
-    <>
-      <span className="ds-label">{label}</span>
-      <span className="ds-range" onBlur={() => onChange(clampRange(range, size))}>
-        <NumberField value={range[0]} placeholder="0" label={`The first of ${label}`} onChange={(first) => onChange([first, range[1]])} />
-        <span>to</span>
-        <NumberField value={range[1]} placeholder={String(size - 1)} label={`The last of ${label}`} onChange={(last) => onChange([range[0], last])} />
-      </span>
-      <span className="ds-unit">{unit}</span>
+      <div className="ds-part">Leave out</div>
+      {kind !== 'moments' && valuesOf(slots[0])}
+      <Row
+        title="Regions kept"
+        titleProps={{ title: 'Of the pixels left, those connected form regions (connected-component labelling)' }}
+        box={<NumberField value={edits.regions} placeholder="all" label="The number of regions kept, the largest first" onChange={(regions) => set({ regions })} />}
+      />
+      <Row title="Smallest region" unit="px" box={<NumberField value={edits.pixels} placeholder="any" label="The least number of pixels of a region kept" onChange={(pixels) => set({ pixels })} />} />
+      <Row title="Share of the largest" box={<NumberField value={edits.ratio} placeholder="any" label="The least size of a region kept, as a fraction of the largest" onChange={(ratio) => set({ ratio })} />} />
+      {kind === 'moments' &&
+        slots.map((slot) => (
+          <Fragment key={slot.key}>
+            <div className="ds-part">{slotName(slot)}</div>
+            {valuesOf(slot)}
+          </Fragment>
+        ))}
+      <div className="ds-part">Finish</div>
+      <Check checked={edits.minify} label="Crop to the pixels left" title="Crop the files to the box of the pixels left" onChange={(minify) => set({ minify })} />
+      <Row title="Pad by" unit="px" box={<NumberField value={edits.pad} placeholder="0" label="Pad the files by this many empty pixels on each side" onChange={(pad) => set({ pad })} />} />
     </>
   );
 }
 
-function inUnits([low, high]: [number | null, number | null], unit: number): [number | null, number | null] {
-  return [low === null ? null : low / unit, high === null ? null : high / unit];
+// The values of an item that are kept: those of a range, typed or dragged
+// (in units of the noise of the header, if it says one, or over the range
+// of the values of its map), and those that are not outliers
+function ValueRows({
+  name,
+  unit,
+  edits,
+  kept: [low, high],
+  noise,
+  range,
+  onChange,
+}: {
+  name: string;
+  unit: string;
+  edits: ValueEdits;
+  kept: [number | null, number | null];
+  noise: number | null;
+  range: [number, number] | null;
+  onChange: (changed: Partial<ValueEdits>) => void;
+}) {
+  return (
+    <>
+      <Row
+        title="Values"
+        unit={unit}
+        titleProps={{ title: 'Values out of this range are left out (blank: no limit); they show blank on the map' }}
+        box={
+          <FromTo>
+            <NumberField value={edits.below} placeholder="−∞" label={`The least value kept of ${name}`} onChange={(below) => onChange({ below })} />
+            <NumberField value={edits.above} placeholder="∞" label={`The greatest value kept of ${name}`} onChange={(above) => onChange({ above })} />
+          </FromTo>
+        }
+      />
+      {noise !== null ? (
+        <div className="ds-slider">
+          <ValueRange
+            min={-3}
+            max={15}
+            step={0.1}
+            value={[low === null ? null : low / noise, high === null ? null : high / noise]}
+            mark={0}
+            format={(at) => `${significant(at, 2)}σ`}
+            label="The values kept, in units of the noise of the header"
+            onChange={([low, high]) => onChange({ below: typed(low, 3, noise), above: typed(high, 3, noise) })}
+          />
+        </div>
+      ) : (
+        range && (
+          <div className="ds-slider">
+            <ValueRange
+              min={range[0]}
+              max={range[1]}
+              step={Number(significant((range[1] - range[0]) / 200, 1)) || 1}
+              value={[low, high]}
+              format={(at) => significant(at, 3)}
+              label={`The values kept of ${name}`}
+              onChange={([low, high]) => onChange({ below: typed(low, 4), above: typed(high, 4) })}
+            />
+          </div>
+        )
+      )}
+      <Row
+        title="Outliers"
+        unit="σ"
+        titleProps={{ title: 'Sigma clipping: the values beyond this many standard deviations of them all, again among those kept, as prep repeats it' }}
+        box={<NumberField value={edits.sigma} placeholder="none" label={`Outliers of ${name} beyond`} onChange={(sigma) => onChange({ sigma })} />}
+      />
+    </>
+  );
 }
 
-function fromUnits(at: number | null, unit: number): string {
-  return at === null ? '' : significant(at * unit, 3);
+// An end of a range dragged, as it would be typed (blank: open), to some
+// digits, in a unit
+function typed(at: number | null, digits: number, unit = 1): string {
+  return at === null ? '' : significant(at * unit, digits);
+}
+
+// A range of pixels or channels: its first and last (from 0, inclusive),
+// made whole numbers within the axis as the fields are left
+function CropRow({ title, unit, sub, range, size, onChange }: { title: string; unit?: string; sub?: ReactNode; range: Range; size: number; onChange: (range: Range) => void }) {
+  const settle = () => {
+    const within = clampRange(range, size);
+    if (within.join() !== range.join()) onChange(within);
+  };
+  return (
+    <Row
+      title={title}
+      unit={unit}
+      sub={sub}
+      onBlur={settle}
+      box={
+        <FromTo>
+          <NumberField value={range[0]} placeholder="0" label={`The first of ${title}`} onChange={(first) => onChange([first, range[1]])} />
+          <NumberField value={range[1]} placeholder={String(size - 1)} label={`The last of ${title}`} onChange={(last) => onChange([range[0], last])} />
+        </FromTo>
+      }
+    />
+  );
+}
+
+// The boxes of the ends of a range
+function FromTo({ children: [from, to] }: { children: [ReactNode, ReactNode] }) {
+  return (
+    <span className="sh-pair">
+      {from}
+      <span className="ds-to">to</span>
+      {to}
+    </span>
+  );
 }
 
 // The range of the finite values of a map (null: it has none)
@@ -232,11 +259,11 @@ function valueRange(values: Float32Array | undefined): [number, number] | null {
 function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: number; channels: [number, number]; reading: Reading }) {
   const spectrum = useSpectrum(path, hdu, null, null, reading).data;
   const [a, b] = channels.map((channel) => spectrum?.spectral?.[channel]);
-  if (a === undefined || b === undefined || a === null || b === null) return null;
+  if (a == null || b == null) return null;
   return (
-    <p className="ds-edit-note">
+    <>
       {significant(Math.min(a, b), 4)} to {significant(Math.max(a, b), 4)} {unitText(spectrum?.unit)}
-    </p>
+    </>
   );
 }
 

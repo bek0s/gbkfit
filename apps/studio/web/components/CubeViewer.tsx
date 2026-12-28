@@ -7,8 +7,8 @@
 // as every map of the Studio). Its selection (a box of the map; a band of
 // channels, dragged on the spectrum) is made to look at: the total
 // spectrum is of it, and the spectrum zooms to the band; it is never kept.
-// A crop (an edit of the dataset, set from the selection; see Edits) is
-// outlined. Among the tools, the channel shown, or the mask of the moments
+// A crop (an edit of the dataset, see Edits) is outlined, by the numbers
+// of the pixels where it can be set. Among the tools, the channel shown, or the mask of the moments
 // (all those of a dataset of its signal alone, or else those grown by
 // prep's tools from seeds above a number of times the noise); and under
 // the map the spectrum of the pixel under the pointer, or of the one
@@ -89,6 +89,7 @@ export function CubeViewer({
   selection,
   band,
   crop = null,
+  onCrop,
   cropChannels = null,
   kept = null,
   onSelection,
@@ -113,9 +114,11 @@ export function CubeViewer({
   band: [number, number] | null;
   onSelection: (selection: Region | null) => void;
   onBand: (band: [number, number] | null) => void;
-  // The crops of the dataset, outlined (null: none), and the range of the
-  // values kept
+  // The crops of the dataset, outlined (null: none), how a drag of the
+  // corners of that of the map changes it (none: the cube is not cropped),
+  // and the range of the values kept
   crop?: Region | null;
+  onCrop?: (crop: Region) => void;
   cropChannels?: [number, number] | null;
   kept?: [number | null, number | null] | null;
   // Its texts, and what the tools begin with (e.g. a toggle)
@@ -435,6 +438,8 @@ export function CubeViewer({
               onPick={(x, y) => setPixel([x, y])}
               onHover={hoverAt}
               outline={crop}
+              onOutline={onCrop}
+              numbers={onCrop !== undefined}
               label={isMoment ? `The ${shown} map of the data` : `A channel of the ${layer.title.toLowerCase()}`}
               note={
                 error ? (

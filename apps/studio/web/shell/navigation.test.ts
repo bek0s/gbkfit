@@ -8,7 +8,7 @@ const SCREENS: Screen[] = [
   { kind: 'section', key: 'observations', folder: 'psfs' },
   { kind: 'block', folder: 'observations', name: 'ngc1313/hi #2' },
   { kind: 'block', folder: 'setups', name: 'hi/flat', run: 3 },
-  { kind: 'new-dataset', data: 'cube' },
+  { kind: 'new-dataset' },
 ];
 
 test('every screen of a project has an address that leads back to both', () => {

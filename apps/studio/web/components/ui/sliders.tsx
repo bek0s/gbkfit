@@ -44,7 +44,9 @@ export function ValueRange({
       ]}
       thumbFromLabel={`${label}: the low end`}
       thumbToLabel={`${label}: the high end`}
-      size="md"
+      size={2}
+      thumbSize={14}
+      color="var(--muted)"
       className="ui-slider"
     />
   );

@@ -655,7 +655,7 @@ export function FileBox({ project, value, onChange }: { project: string; value: 
     <div className="form-file">
       <span className="file-lines">
         <FileLine>
-          <SourceButton file={path ?? undefined} text="+ Add" label="Where the file comes from" entries={sourceEntries(source)} />
+          <SourceButton file={path ?? undefined} label="Where the file comes from" entries={sourceEntries(source)} />
         </FileLine>
         {path !== null && arrays.length > 1 && (
           <FileLine>

@@ -1,44 +1,33 @@
-// A dialog to choose a file of data in a folder of the workspace, whose
-// folders are browsed but never above it; only the files of data that
-// GBKFIT reads are shown (as the server marks them).
-import { useState } from 'react';
+// A dialog to choose a file of data of the workspace, whose folders are
+// browsed but never above it, from the folder where one was chosen last;
+// only the files of data that GBKFIT reads are shown (as the server marks
+// them).
 import { useFolder } from '../api/queries';
 import { sizeText } from './format';
-import { NavItem } from './ui/basics';
+import { useRemembered } from './remember';
+import { Button, NavItem } from './ui/basics';
 import { Dialog } from './ui/overlays';
+
+const WORKSPACE = '.';
 
 // A path of the workspace joined to a name in it ('.': the workspace)
 export function joinPath(folder: string, name: string): string {
-  return folder === '.' ? name : `${folder}/${name}`;
+  return folder === WORKSPACE ? name : `${folder}/${name}`;
 }
 
 function parentOf(path: string): string {
-  return path.split('/').slice(0, -1).join('/') || '.';
+  return path.split('/').slice(0, -1).join('/') || WORKSPACE;
 }
 
-export function FilePicker({
-  title,
-  root,
-  label,
-  onChoose,
-  onClose,
-}: {
-  title: string;
-  // The folder, and its name as the dialog shows it
-  root: string;
-  label: string;
-  onChoose: (path: string) => void;
-  onClose: () => void;
-}) {
-  const [folder, setFolder] = useState(root);
+export function FilePicker({ title, onChoose, onClose }: { title: string; onChoose: (path: string) => void; onClose: () => void }) {
+  const [folder, setFolder] = useRemembered('files-folder', WORKSPACE);
   const listing = useFolder(folder);
   const files = (listing.data?.files ?? []).filter((file) => file.data);
-  const inside = folder === root ? '' : folder.slice(root === '.' ? 0 : root.length + 1);
   return (
     <Dialog title={title} onClose={onClose}>
-      <div className="picker-path">{`${label}/${inside}`}</div>
-      <div className="dialog-list">
-        {folder !== root && <NavItem mono label=".." onClick={() => setFolder(parentOf(folder))} />}
+      <div className="picker-path">{folder === WORKSPACE ? 'Workspace/' : `Workspace/${folder}/`}</div>
+      <div className="picker-list">
+        {folder !== WORKSPACE && <NavItem mono label=".." onClick={() => setFolder(parentOf(folder))} />}
         {listing.data?.folders.map((name) => (
           <NavItem key={name} mono label={`${name}/`} onClick={() => setFolder(joinPath(folder, name))} />
         ))}
@@ -51,10 +40,11 @@ export function FilePicker({
             onClick={() => onChoose(joinPath(folder, file.name))}
           />
         ))}
-        {listing.error && <p className="note">Nothing here yet.</p>}
-        {listing.data && listing.data.folders.length + files.length === 0 && (
-          <p className="note">No files of data here (FITS).</p>
-        )}
+        {listing.error && <p className="note">{listing.error.message}</p>}
+        {listing.data && files.length === 0 && <p className="note">No FITS files here</p>}
+      </div>
+      <div className="dialog-actions">
+        <Button onClick={onClose}>Cancel</Button>
       </div>
     </Dialog>
   );

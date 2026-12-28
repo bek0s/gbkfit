@@ -58,6 +58,8 @@ export interface Studio {
   // Where each section of the open project was left: its screen shown
   // last (a block of it, or its overview), by section
   places: Partial<Record<SectionKey, Screen>>;
+  // The folder a new block is being made in (null: none), and what starts
+  // to make one (null: no longer)
   adding: string | null;
   startAdding: (folder: string | null) => void;
   // What Go to searches, while it is open (null: closed)
@@ -303,7 +305,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     [project, renames],
   );
 
-  const startAdding = useCallback((folder: string | null) => setAdding(folder), []);
+  // (a dataset has a screen of its own to be made on, any other block a
+  // dialog that names it)
+  const startAdding = useCallback((folder: string | null) => (folder === 'datasets' ? go({ kind: 'new-dataset' }) : setAdding(folder)), [go]);
 
   const studio = useMemo<Studio>(
     () => ({

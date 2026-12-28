@@ -2,8 +2,8 @@
 // MapsViewer), as large as the screen allows, or what stops them from
 // showing (no data yet, data being read, data of the wrong kind); or the
 // header of its data, as it is in the file (see HeaderView). The edits of
-// a new dataset show over its data: the crop outlined, and the values
-// left out blank.
+// a new dataset show over its data: the crop outlined, a handle at each of
+// its corners, and the values left out blank.
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useMaps, type DatasetOf } from '../../api/queries';
 import { arrayLabel, imagesOf, kept } from '../../components/arrays';
@@ -39,8 +39,10 @@ export function DatasetViewer({
   resolved,
   dataset,
   edits,
+  onCrop,
   selection,
   onSelection,
+  start,
   tools,
 }: {
   resolved: Resolved;
@@ -49,8 +51,12 @@ export function DatasetViewer({
   dataset: DatasetOf | null;
   // The edits to show over the data (none: the data as they are)
   edits: Edits | null;
+  // Sets their crop on the map (none: it is not set here)
+  onCrop?: (crop: Region) => void;
   selection: Selection;
   onSelection: (selection: Selection) => void;
+  // The key of the map shown first, of several (none: the first)
+  start?: string;
   // What the tools begin with (e.g. original or prepared)
   tools?: ReactNode;
 }) {
@@ -87,6 +93,7 @@ export function DatasetViewer({
         onSelection={(region) => onSelection({ ...selection, region })}
         onBand={(band) => onSelection({ ...selection, band })}
         crop={crop}
+        onCrop={onCrop}
         cropChannels={channels}
         kept={edits ? keptValues(edits, key) : null}
         beam={arrays[key].found.data?.beam}
@@ -112,6 +119,8 @@ export function DatasetViewer({
       selection={selection.region}
       onSelection={(region) => onSelection({ ...selection, region })}
       crop={edits && cropRegion(edits, shape)}
+      onCrop={onCrop}
+      start={start}
       out={out}
       dataset={dataset}
       beam={arrays[fitting[0].key]?.found.data?.beam}
@@ -164,9 +173,8 @@ function useSame<T>(items: T[]): T[] {
 // What the view shows without data to look at
 function Empty({ resolved }: { resolved: Resolved }) {
   const { kind, slots, draft, arrays } = resolved;
-  const info = KINDS[kind];
   const chosen = slots.find((slot) => draft.items[slot.key].files.data !== undefined);
-  let title = `No ${info.noun}`;
+  let title = 'No data yet';
   let text = '';
   if (chosen) {
     const of = arrays[chosen.key] ?? NO_ARRAYS;
@@ -183,12 +191,12 @@ function Empty({ resolved }: { resolved: Resolved }) {
     } else {
       const count = kept(data).length;
       title = `'${file}' not ${kind === 'cube' ? 'a cube' : 'a map'}`;
-      text = `${count} ${count === 1 ? 'axis' : 'axes'} · needs ${info.ndim}`;
+      text = `${count} ${count === 1 ? 'axis' : 'axes'}, needs ${KINDS[kind].ndim}`;
     }
   }
   return (
     <div className="ds-empty">
-      <p className="ds-empty-title">{title}</p>
+      <p>{title}</p>
       {text && <p>{text}</p>}
     </div>
   );

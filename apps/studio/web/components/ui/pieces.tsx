@@ -26,9 +26,10 @@ export function pieceColour(i: number): string {
 // its eye (or the room for one, so that nothing moves as it comes); and
 // its menu, if it has anything in it, which renames it (onRename, if it
 // can be renamed; the field of its name in its place) and does what else
-// is given. A click on the line selects it
-// (unfolded, if it was folded) or, if it is selected, selects it no
-// longer (see onSelect). What folds or selects it is given the line.
+// is given, or what else is at its end (e.g. what removes it). A click on
+// the line selects it (unfolded, if it was folded) or, if it is selected,
+// selects it no longer (see onSelect); of one that is not selected, folds
+// or unfolds it. What folds or selects it is given the line.
 export function PieceHead({
   kind,
   name,
@@ -46,11 +47,12 @@ export function PieceHead({
   eye,
   menu,
   menuTitle,
+  end,
 }: {
   // What it is, for the label of its menu (e.g. 'piece')
   kind: string;
   name: string;
-  type: ReactNode;
+  type?: ReactNode;
   summary: ReactNode;
   badge?: ReactNode;
   badgeTitle?: string;
@@ -60,13 +62,15 @@ export function PieceHead({
   open: boolean;
   // (whether it has anything to unfold)
   foldable?: boolean;
-  selected: boolean;
+  selected?: boolean;
   onFold: (line: HTMLElement) => void;
-  onSelect: (line: HTMLElement) => void;
+  // (none: it is not selected)
+  onSelect?: (line: HTMLElement) => void;
   onRename?: (name: string) => void;
   eye?: ReactNode;
   menu?: MenuEntry[];
   menuTitle?: string;
+  end?: ReactNode;
 }) {
   const [renaming, setRenaming] = useState(false);
   const entries: MenuEntry[] = [...(onRename ? [{ label: 'Rename', onClick: () => setRenaming(true) }] : []), ...(menu ?? [])];
@@ -76,7 +80,7 @@ export function PieceHead({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      onClick={(event) => onSelect(event.currentTarget)}
+      onClick={(event) => (onSelect ?? onFold)(event.currentTarget)}
       onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.click()}
     >
       {foldable ? (
@@ -143,6 +147,11 @@ export function PieceHead({
               </button>
             }
           />
+        </span>
+      )}
+      {end && (
+        <span onClick={stop} onKeyDown={stop}>
+          {end}
         </span>
       )}
     </div>

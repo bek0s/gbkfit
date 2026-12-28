@@ -22,11 +22,11 @@ import {
   NO_FOOTPRINT,
   NO_SPECTRAL,
   preparedOptions,
-  presentSlots,
   prepRequest,
   problemsOf,
   sameAxes,
   savedAgain,
+  usedSlots,
   withPlane,
   type Draft,
   type Kind,
@@ -59,7 +59,7 @@ function resolve(kind: Kind, draft: Draft, files: Record<string, ArrayInfo[]>, s
   const reading = { spectral: {}, dataUnit: null };
   return {
     kind,
-    slots: presentSlots(KIND[kind], draft),
+    slots: usedSlots(KIND[kind], draft),
     draft,
     arrays: Object.fromEntries(Object.entries(draft.items).map(([key, item]) => [key, arraysOf(item, describe, ndim)])),
     footprint: NO_FOOTPRINT,
@@ -70,10 +70,27 @@ function resolve(kind: Kind, draft: Draft, files: Record<string, ArrayInfo[]>, s
 describe('the maps of a dataset of moments', () => {
   it('are the data items of the library\'s type, in its order, with its titles', () => {
     expect(KIND.moments.slots).toEqual([
-      { key: 'moment0', title: 'Moment 0', quantity: 'Intensity', short: '0', colours: 'sequential' },
-      { key: 'moment1', title: 'Moment 1', quantity: 'Velocity', short: '1', colours: 'median' },
-      { key: 'h3', title: 'Gauss-Hermite h3', quantity: undefined, short: 'h3', colours: 'zero' },
+      { key: 'moment0', title: 'Moment 0', quantity: 'Intensity', colours: 'sequential' },
+      { key: 'moment1', title: 'Moment 1', quantity: 'Velocity', colours: 'median' },
+      { key: 'h3', title: 'Gauss-Hermite h3', quantity: undefined, colours: 'zero' },
     ]);
+  });
+});
+
+describe('a map that nothing is given of', () => {
+  const files = { 'p/v.fits': [array(0, 'PRIMARY', [40, 30])] };
+  const draft = (moment1: Draft['items'][string]): Draft => ({ items: { moment0: EMPTY_ITEM, moment1 }, spectral: NO_SPECTRAL, edits: NO_EDITS });
+  it('is left out once another has something', () => {
+    const resolved = resolve('moments', draft({ ...EMPTY_ITEM, files: { data: { file: 'p/v.fits' } } }), files);
+    expect(problemsOf(resolved)).toEqual([]);
+    expect(datasetOptions(resolved, 'p')).toEqual({ type: 'pixel_moments', moment1: { data: { file: 'v.fits', hdu: 'PRIMARY' } } });
+    expect(prepRequest(resolved, 'p').options).toMatchObject({ file_d: ['p/v.fits'] });
+  });
+  it('is one problem of them all while none has', () => {
+    expect(problemsOf(resolve('moments', draft(EMPTY_ITEM), files))).toEqual([{ severity: 'error', path: ['files'], message: 'no map has data' }]);
+  });
+  it('needs its data once it has anything else', () => {
+    expect(problemsOf(resolve('moments', draft({ ...EMPTY_ITEM, errorValue: '2' }), files))).toEqual([{ severity: 'error', path: ['moment1', 'data'], message: 'data missing' }]);
   });
 });
 
@@ -287,12 +304,12 @@ test('two arrays have the same axes if their pixels and headers say so', () => {
 
 describe('what the values of a spectral axis span', () => {
   it('is in km/s for the units of velocities, and in the unit for the others', () => {
-    expect(axisRange([2e5, 6.56e5], 'm/s')).toBe('200 … 656 km/s');
-    expect(axisRange([2e5, 6.56e5], 'km/s')).toBe('200 000 … 656 000 km/s');
-    expect(axisRange([1.925, 2.4997], 'um')).toBe('1.925 … 2.5 um');
+    expect(axisRange([2e5, 6.56e5], 'm/s')).toBe('200 to 656 km/s');
+    expect(axisRange([2e5, 6.56e5], 'km/s')).toBe('200 000 to 656 000 km/s');
+    expect(axisRange([1.925, 2.4997], 'um')).toBe('1.925 to 2.5 µm');
   });
   it('is from the lowest, whatever the order of the channels', () => {
-    expect(axisRange([975651.273, 280918.898], 'm/s')).toBe('280.9 … 975.7 km/s');
+    expect(axisRange([975651.273, 280918.898], 'm/s')).toBe('280.9 to 975.7 km/s');
   });
   it('is nothing without values', () => {
     expect(axisRange(null, 'm/s')).toBeUndefined();

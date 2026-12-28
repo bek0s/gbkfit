@@ -264,7 +264,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .tool-range .sh-num { width: var(--box, 74px); }
 .picture-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 18px 10px var(--pic); }
 /* (what is under the map comes right after it) */
-.picture-body > .map-panel { max-height: calc(100cqw - var(--pic) - 18px + 60px); }
+.picture-body > .map-panel { max-height: calc(100cqw - var(--pic) - 18px + 60px + var(--numbers, 0px)); overflow: visible; }
 /* (a text in the room of the pictures, e.g. a header) */
 .picture-text { flex: 1; min-height: 0; margin: 0; padding: 14px 18px 14px var(--pic); overflow: auto; font: var(--text-code); color: var(--fg); white-space: pre; }
 /* (the name of a picture, over it from where it begins) */
@@ -306,6 +306,10 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 
 /* controls and text */
 .ui-button { font-weight: 400; }
+/* (one that cannot be used keeps its look, faint; the filled ones, a grey
+   ground) */
+.ui-button:is(.ui-button-plain, .ui-button-quiet, .ui-button-small):disabled { border-color: var(--line); background: none; color: var(--faint); }
+.ui-button:is(.ui-button-quiet, .ui-button-small):disabled { border-color: transparent; }
 .ui-button-primary, .ui-button-danger { font-weight: 600; }
 .note { margin: 0; color: var(--faint); font: var(--text-label); }
 .error { margin: 0; padding: 4px 0; color: var(--err); white-space: pre-wrap; font: var(--text-data); }
@@ -319,7 +323,10 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .kinds-few { max-height: 229px; overflow: auto; }
 .kinds b { display: block; font: var(--text-body); font-weight: 600; }
 .kinds b + span { display: block; font: var(--text-caption); color: var(--muted); }
-.picker-path { font: var(--text-data-small); color: var(--faint); }
+/* (the files of the workspace: the list as tall whatever the folder has) */
+.picker-path { font: var(--text-label); color: var(--fg2); overflow-wrap: anywhere; }
+.picker-list { height: min(340px, 50vh); padding: 4px; border: 1px solid var(--line); border-radius: 6px; overflow: auto; }
+.picker-list > .note { padding: 6px 8px; }
 /* (the name of a new block, asked for in the bar) */
 .name-input { width: 260px; max-width: 100%; min-width: 60px; height: 28px; margin-left: 4px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); font: var(--text-name); }
 .name-input:focus { outline: none; border-color: var(--accent); }
@@ -377,7 +384,12 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .map-panel { flex: 1; min-width: 0; min-height: 120px; display: flex; overflow: hidden; }
 .map-panel > :is(.error, .note) { margin: auto; }
 .map-figure { flex: none; margin: 0; }
-.map-canvas { position: relative; }
+.map-canvas { position: relative; margin-bottom: var(--numbers, 0); }
+/* (the numbers of its pixels, along its left and its bottom) */
+.map-panel[data-numbers] { --numbers: 18px; }
+.map-numbers span { position: absolute; font: var(--text-tick); color: var(--fg2); }
+.map-numbers [data-axis="x"] { top: calc(100% + 4px); translate: -50%; }
+.map-numbers [data-axis="y"] { right: calc(100% + 6px); translate: 0 50%; }
 .map { position: relative; width: 100%; height: 100%; }
 .map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
 .map[data-drag="pan"] canvas { cursor: default; }
@@ -387,8 +399,12 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .map-out { fill: var(--bg); opacity: .55; }
 .map-region { fill: none; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .map-region-halo { fill: none; stroke: #000; stroke-opacity: .55; stroke-width: 3.5; vector-effect: non-scaling-stroke; }
-/* (the crop of the dataset: dashed, in the accent) */
-.map-outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+/* (the crop of the dataset, in the accent, and the handles of its corners;
+   larger to the pointer than they are) */
+.map-outline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.map-corner { position: absolute; width: 9px; height: 9px; border: 2px solid var(--accent); background: var(--bg); translate: -50% -50%; cursor: nwse-resize; touch-action: none; }
+.map-corner::before { content: ""; position: absolute; inset: -7px; }
+.map-corner[data-rising] { cursor: nesw-resize; }
 .map-mark { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 /* (the selection, over the corner of its map) */
 .map-selection { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 12px); display: flex; align-items: center; gap: 4px; padding: 1px 2px 1px 8px; border-radius: 5px; background: color-mix(in srgb, var(--bg) 88%, transparent); font: var(--text-data-small); color: var(--fg); }
@@ -576,7 +592,6 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .export-files small { flex: none; font: var(--text-data-small); color: var(--muted); }
 .export-files[data-left] { opacity: .55; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.dialog-list { display: grid; gap: 2px; max-height: 50vh; overflow: auto; }
 
 @media (max-width: 900px) {
   .home { grid-template-columns: minmax(0, 1fr); }
@@ -1062,86 +1077,62 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 }
 @keyframes gm-pop-in { from { transform: translateY(-4px); opacity: 0; } }
 
-/* the screens of datasets */
-.ds-empty { margin: auto; max-width: 440px; padding: 24px; text-align: center; color: var(--muted); font: var(--text-body); }
+/* the screens of datasets: what a row of their sheet is, and its value,
+   which starts at one edge in every part (--named: the room of the name) */
+.ds-screen { --named: 76px; }
+/* (the text of a quiet button at the end of a head ends where the rows do) */
+.ds-screen .section-actions { margin-right: -8px; }
+.ds-empty { margin: auto; max-width: 440px; padding: 24px; text-align: center; color: var(--fg2); font: var(--text-body); }
 .ds-empty p { margin: 0; }
-.ds-empty-title { margin-bottom: 6px !important; color: var(--fg); font: var(--text-subtitle); }
+.ds-empty p + p { margin-top: 4px; color: var(--muted); }
+/* (the kind of a new one) */
+.ds-kind { display: grid; grid-template-columns: var(--named) minmax(0, 1fr); align-items: center; padding: 9px var(--in); border-bottom: 1px solid var(--line); }
+.ds-kind b { font: var(--text-heading); }
 
-/* (the files: an item a group, a row of each role) */
-.ds-files { display: grid; gap: 10px; }
-.ds-item[data-group] { display: grid; gap: 6px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); }
-.ds-item-head { display: flex; align-items: center; gap: 8px; }
-.ds-item-short { min-width: 22px; height: 20px; display: grid; place-items: center; padding: 0 5px; border-radius: 999px; background: var(--raise); color: var(--muted); font: var(--text-data-small); }
-.ds-item-title { flex: 1; font: var(--text-body); font-weight: 600; }
-.ds-rows { display: grid; gap: 4px; }
-/* (a row: its label, the lines of what it reads, the way to remove it;
-   its rule of problems at its side) */
-.ds-row-line { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; align-items: start; column-gap: 8px; padding: 3px 0; }
-.ds-row-line > .ui-close { margin: 0 -3px 0 0; color: var(--faint); }
-.ds-row-label { font: var(--text-label); line-height: 22px; color: var(--faint); white-space: nowrap; }
-/* (the way to add a map: text, lit as it is pointed at) */
-.ds-add { justify-self: start; margin-left: -6px; padding: 3px 6px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: var(--text-label); cursor: pointer; }
-.ds-add:hover, .ds-add[aria-expanded="true"] { background: var(--panel2); color: var(--fg); }
-
-/* (the spectral axis: a row for each of its options, a value or a field) */
-.sp-rows { display: grid; gap: 8px; }
-.sp-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
-.sp-label { display: flex; align-items: center; gap: 5px; min-height: 30px; font: var(--text-label); color: var(--muted); }
-.sp-value { min-width: 0; }
-.sp-fixed { display: flex; align-items: center; min-height: 30px; font: var(--text-data); color: var(--fg2); }
-.sp-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.sp-result { color: var(--muted); font: var(--text-data-small); white-space: nowrap; }
-
-/* (forms of a sheet: a label and a field a row) */
-.ds-form { display: grid; gap: 10px; }
-.ds-text { margin: 0; color: var(--muted); font: var(--text-label); }
-.ds-hint { margin: -4px 0 0; color: var(--faint); font: var(--text-caption); }
-.ds-field { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
-.ds-field .ui-segments { justify-self: start; }
-.ds-label { font: var(--text-label); color: var(--muted); }
-.ds-inline { display: grid; grid-template-columns: minmax(0, 1fr) 110px; align-items: center; gap: 6px; }
-.ds-mono { font: var(--text-data); }
-.ds-result { margin: 0; padding: 6px 9px; border-radius: 6px; background: var(--bg); color: var(--fg2); font: var(--text-data-small); }
-
-/* (the edits: a label, its field (or the first and the last of a range)
-   and its unit, in one grid, so that they line up) */
-.ds-edits { display: grid; grid-template-columns: minmax(0, 1fr) 150px 64px; gap: 6px 10px; align-items: center; font: var(--text-body); }
-.ds-group { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font: var(--text-heading); color: var(--faint); }
-.ds-edits > .ds-group:first-child { margin-top: 0; }
-.ds-group .ui-button { font: var(--text-label); font-weight: 600; }
-.ds-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 5px; color: var(--faint); font: var(--text-caption); }
-.ds-unit { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-data-small); color: var(--faint); }
-.ds-indent { padding-left: 12px; }
-.ds-edit-wide { grid-column: 1 / -1; }
-.ds-edit-wide > .ui-slider, .ds-edit-wide .mantine-Slider-root, .ds-edit-wide .mantine-RangeSlider-root { margin: 2px 4px 14px; }
-.ds-edit-note { grid-column: 2 / -1; margin: -2px 0 0; font: var(--text-data-small); color: var(--faint); }
-.ds-edit-block { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 6px 10px; align-items: center; }
-.ds-edit-sub { grid-column: 1 / -1; margin-top: 2px; font: var(--text-label); color: var(--fg2); }
-.ds-preview { display: grid; gap: 8px; margin-top: 14px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); }
-.ds-preview-note { margin: 12px 0 0; color: var(--muted); font: var(--text-label); }
-.ds-preview .ds-preview-note { margin: 0; }
-.ds-preview-actions { display: flex; gap: 8px; }
+/* (the files: a row of each role: its name, the lines of what it reads,
+   the way to remove it; its rule of problems at its side; of a map, in the
+   body of its piece) */
+.ds-row { padding: 4px 0; }
+.ds-row-line { display: grid; grid-template-columns: var(--named) minmax(0, 1fr) auto; align-items: start; }
+.ds-row-line :is(.file-none, .file-sum-name) { line-height: 22px; }
+.ds-row-line > .ui-close { margin: 0 -6px 0 8px; color: var(--faint); }
+.ds-row-label { font: var(--text-label); line-height: 22px; color: var(--fg2); white-space: nowrap; }
+.sh-pieces.ds-maps { margin-bottom: 0; border-bottom: 1px solid var(--line); }
+.ds-maps + .ds-row { margin-top: 6px; }
+.ds-maps .sh-piece-body { --named: 56px; }
+.ds-maps .sh-piece-body[hidden] { display: none; }
+.ds-maps .sh-piece[data-severity="error"] > .sh-piece-head { box-shadow: inset 2px 0 0 var(--err); }
+.ds-maps .sh-piece[data-severity="warning"] > .sh-piece-head { box-shadow: inset 2px 0 0 var(--warn); }
 
 /* (what GBKFIT reads of the header) */
-.ds-facts { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 6px 12px; margin: 0; }
-.ds-facts dt { font: var(--text-label); color: var(--faint); }
-.ds-facts dd { margin: 0; min-width: 0; font: var(--text-data); overflow-wrap: anywhere; }
-.ds-fixed { margin: 10px 0 0; color: var(--ok); font: var(--text-label); }
+.ds-facts { display: grid; grid-template-columns: var(--named) minmax(0, 1fr); gap: 4px 0; margin: 0; }
+.ds-facts dt { font: var(--text-label); color: var(--fg2); }
+.ds-facts dd { margin: 0; min-width: 0; font: var(--text-label); color: var(--fg); overflow-wrap: anywhere; }
+.ds-facts + .note { margin-top: 6px; }
+
+/* (the spectral axis: a row for each of its options, a value or a field) */
+.sp-row { display: grid; grid-template-columns: var(--named) minmax(0, 1fr); align-items: center; min-height: 29px; }
+.sp-value { min-width: 0; display: flex; align-items: center; gap: 8px; font: var(--text-label); color: var(--fg); }
+.sp-value > .sh-num:not(.sh-choice) { flex: 1; }
+.sp-unit { flex: none; width: 96px; }
+.sp-result { flex: none; color: var(--muted); }
+
+/* (the edits: rows under the name of each part, which can have a button) */
+.ds-part { display: flex; align-items: center; justify-content: space-between; min-height: 26px; margin-top: 8px; font: var(--text-label); color: var(--muted); }
+.ds-to { font: var(--text-label); color: var(--muted); text-align: center; }
+.ds-part > .ui-button, .ds-preview > .ui-button { height: 22px; padding: 0 8px; font: var(--text-label); }
+.ds-screen .ui-check { display: flex; align-items: center; min-height: 29px; }
+.ds-slider { padding: 4px 8px 22px; }
+.ds-preview { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; font: var(--text-label); color: var(--muted); }
 
 /* (how a dataset of the project was made) */
-.ds-made { display: grid; gap: 8px; }
-.ds-originals, .ds-steps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.ds-originals li { padding: 4px 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg); font: var(--text-data); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ds-originals li[data-gone] { color: var(--faint); text-decoration: line-through; }
-.ds-originals li[data-gone] span { text-decoration: none; }
-.ds-steps li { position: relative; padding-left: 14px; color: var(--fg2); font: var(--text-label); }
-.ds-steps li::before { content: ''; position: absolute; left: 3px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-.ds-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent-text); font: var(--text-label); }
-.ds-link:hover { text-decoration: underline; }
+.ds-made { display: grid; gap: 3px; margin: 0; font: var(--text-label); color: var(--fg2); }
+.ds-made > p { margin: 0; overflow-wrap: anywhere; }
+.ds-original { color: var(--fg); }
+.ds-original[data-gone] { color: var(--faint); }
+.ds-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent-text); font: var(--text-label); text-decoration: underline; text-underline-offset: 2px; }
+.ds-link:hover { text-decoration-thickness: 2px; }
 .ds-danger { color: var(--err); }
-.ds-confirm { display: grid; gap: 8px; padding: 10px 11px; border: 1px solid color-mix(in srgb, var(--err-fill) 40%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--panel) 92%, var(--err-fill)); }
-.ds-confirm p { margin: 0; font: var(--text-label); }
-.ds-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* the picture beside a sheet (of the lens, of a fit), and what
    it says while it has nothing to show */
@@ -1813,7 +1804,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .file-sum[data-name="error"] .file-sum-name, .file-sum[data-array="error"] .file-sum-array, .file-sum[data-fact="error"] .file-sum-fact { color: var(--err); }
 .file-sum[data-name="warning"] .file-sum-name, .file-sum[data-array="warning"] .file-sum-array, .file-sum[data-fact="warning"] .file-sum-fact { color: var(--warn); }
 /* (the lines of what a row reads, editing: a fact each, of quiet text and
-   ▾ that opens its menu, a line round it as it is pointed at, and small
+   a caret that opens its menu, a line round it as it is pointed at, and small
    controls, all of the height of a line and centred in it; a label and
    its control never apart; parts with problems in their colour) */
 .file-lines { display: grid; gap: 2px; min-width: 0; }
@@ -1823,7 +1814,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .file-q[data-words] { font: var(--text-label); color: var(--muted); }
 .file-q:hover, .file-q[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--line2); color: var(--fg); }
 .file-q-text { min-width: 0; }
-.file-q-tri { flex: none; font-size: 9px; line-height: 1; color: var(--faint); }
 .file-q[data-severity="error"] { color: var(--err); }
 .file-q[data-severity="warning"] { color: var(--warn); }
 .file-pair { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
@@ -1922,7 +1912,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ds-name-field { min-width: 0; }
 /* (the header of the data, in the room of the viewer) */
 .ds-header-file { font: var(--text-data-small); color: var(--faint); }
-.ds-header-cards { flex: 1; min-height: 0; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--line); border-radius: 5px; background: var(--field); color: var(--fg2); font: var(--text-data-small); white-space: pre; }
 /* (a choice of several: a button of the look of a Choice field) */
 .ui-choices .mantine-Input-input { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-choices [data-default] { color: var(--faint); }

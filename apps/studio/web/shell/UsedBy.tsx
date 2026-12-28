@@ -14,7 +14,7 @@ export function UsedBy({ path }: { path: string }) {
   return (
     <Section id="used-by" title="Used by">
       {references.length === 0 ? (
-        <p className="note">Nothing uses it yet.</p>
+        <p className="note">Nothing yet</p>
       ) : (
         references.map((r) => (
           <NavItem

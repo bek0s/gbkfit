@@ -20,7 +20,8 @@ export interface FileSource {
   hidden: ReactNode;
 }
 
-export function useFileSource(project: string, onFile: (path: string) => void): FileSource {
+// (title: that of the dialog, e.g. 'Choose data file')
+export function useFileSource(project: string, onFile: (path: string) => void, title = 'Choose file'): FileSource {
   const importing = useImportData(project);
   const [picking, setPicking] = useState(false);
   // The fraction of the file sent while uploading, and why it failed
@@ -63,9 +64,7 @@ export function useFileSource(project: string, onFile: (path: string) => void): 
       />
       {picking && (
         <FilePicker
-          title="Import a file of the workspace"
-          root="."
-          label="Workspace"
+          title={title}
           onClose={() => setPicking(false)}
           onChoose={(path) => {
             setPicking(false);

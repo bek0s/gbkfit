@@ -10,14 +10,15 @@
 // draws a region (x0, x1, y0, y1, inclusive), shown with the pixels out of
 // it dimmed; a drag with the middle button, or with Space held, pans. The pixel under the
 // pointer is given as it moves (none as it leaves, or drags).
-// Another region (e.g. a crop) can be outlined, and a contour drawn. A
+// Another region (e.g. a crop) can be outlined, what is out of it dimmed,
+// and changed by a handle at each of its corners, and a contour drawn. A
 // press or a drag with the right button stretches its colours as QFitsView
 // does (see stretchAt), by where the pointer is on the map: across, the
 // value at the middle of the ramp (to the right, higher), and up and down,
 // how much of the range the ramp spans about it (at the top, twice the
 // range; at the bottom, none of it: two colours). At the centre of the
 // map they are as they were.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { rampColour, rampStops, stretched, token, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
 
 export type Region = [number, number, number, number];
@@ -146,6 +147,7 @@ export function MapView({
   mark,
   region = null,
   outline = null,
+  onOutline,
   contour = null,
   stretch = UNSTRETCHED,
   onStretch,
@@ -170,7 +172,10 @@ export function MapView({
   window?: Region | null;
   mark?: [number, number];
   region?: Region | null;
+  // (another region, and what a drag of one of its corners gives; none: it
+  // cannot be changed)
   outline?: Region | null;
+  onOutline?: (region: Region) => void;
   // (a path in its pixels, as of contourPath)
   contour?: string | null;
   // (what a press or a drag with the right button gives)
@@ -283,6 +288,7 @@ export function MapView({
     Math.max(ay, by),
   ];
   const shown = dragged ?? region;
+  const lit = shown ?? outline;
   return (
     <div className="map" data-drag={onRegion ? 'region' : 'pan'}>
       <canvas
@@ -365,14 +371,11 @@ export function MapView({
       />
       {/* (in the pixels of the whole map; the window is its view) */}
       <svg viewBox={`${wx0} ${ny - 1 - wy1} ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        {/* (the pixels out of the region, or of the other one, dimmed: the
+            map less the region) */}
+        {lit && <path className="map-out" fillRule="evenodd" d={`M0 0H${nx}V${ny}H0Z M${lit[0]} ${ny - 1 - lit[3]}H${lit[1] + 1}V${ny - lit[2]}H${lit[0]}Z`} />}
         {shown && (
           <>
-            {/* (the pixels out of the region, dimmed: the map less the region) */}
-            <path
-              className="map-out"
-              fillRule="evenodd"
-              d={`M0 0H${nx}V${ny}H0Z M${shown[0]} ${ny - 1 - shown[3]}H${shown[1] + 1}V${ny - shown[2]}H${shown[0]}Z`}
-            />
             {/* (light over a dark halo, to read on any map, in either scheme) */}
             <rect
               className="map-region-halo"
@@ -402,6 +405,47 @@ export function MapView({
         {contour && <path className="map-contour" d={contour} />}
         {mark && <rect className="map-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />}
       </svg>
+      {outline && onOutline && <Corners region={outline} window={[wx0, wx1, wy0, wy1]} shape={[ny, nx]} onChange={onOutline} />}
     </div>
+  );
+}
+
+// The handles of a region of a map, one at each of its corners (but those
+// out of the window shown), each dragged by whole pixels, within the map
+// and no further than the corner across
+function Corners({ region, window: [wx0, wx1, wy0, wy1], shape: [ny, nx], onChange }: { region: Region; window: Region; shape: [number, number]; onChange: (region: Region) => void }) {
+  const [x0, x1, y0, y1] = region;
+  const [w, h] = [wx1 - wx0 + 1, wy1 - wy0 + 1];
+  const moveTo = (left: boolean, bottom: boolean, event: PointerEvent<HTMLSpanElement>) => {
+    const box = event.currentTarget.parentElement!.getBoundingClientRect();
+    // (the edge between two pixels nearest to the pointer)
+    const x = Math.round(wx0 + ((event.clientX - box.left) / box.width) * w);
+    const y = Math.round(wy1 + 1 - ((event.clientY - box.top) / box.height) * h);
+    onChange([
+      left ? Math.max(0, Math.min(x, x1)) : x0,
+      left ? x1 : Math.min(nx - 1, Math.max(x - 1, x0)),
+      bottom ? Math.max(0, Math.min(y, y1)) : y0,
+      bottom ? y1 : Math.min(ny - 1, Math.max(y - 1, y0)),
+    ]);
+  };
+  return [true, false].flatMap((left) =>
+    [true, false].map((bottom) => {
+      const across = ((left ? x0 : x1 + 1) - wx0) / w;
+      const down = (wy1 + 1 - (bottom ? y0 : y1 + 1)) / h;
+      if (Math.min(across, down) < 0 || Math.max(across, down) > 1) return null;
+      return (
+        <span
+          key={`${left}${bottom}`}
+          className="map-corner"
+          data-rising={left === bottom || undefined}
+          style={{ left: `${100 * across}%`, top: `${100 * down}%` }}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && moveTo(left, bottom, event)}
+        />
+      );
+    }),
   );
 }

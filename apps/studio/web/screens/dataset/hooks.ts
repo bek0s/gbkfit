@@ -1,10 +1,11 @@
 // The hooks of the dataset screen: a draft resolved against the server's
-// descriptions of its files, its problems, the state of a draft as the
-// user edits it, and a job of prep that the screen follows.
+// descriptions of its files, its problems, a draft as the user edits it
+// (with its history), and a job of prep that the screen follows.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDatasetCheck, useDatasetValuesCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
 import type { ArrayInfo } from '../../api/client';
+import { useEdits } from '../../components/history';
 import { titleOf, type Defs } from '../../components/schema';
 import { hasError, problemText, type Problem } from '../../components/Problems';
 import {
@@ -14,15 +15,16 @@ import {
   isReading,
   KINDS,
   kindInfo,
+  newDraft,
   NO_EDITS,
   NO_SPECTRAL,
   pagePath,
   planeToChoose,
-  presentSlots,
   errorsMadeFrom,
   problemsOf,
   restOf,
   sameAxes,
+  usedSlots,
   type Draft,
   type Edits,
   type FileArray,
@@ -99,7 +101,7 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const reading = useMemo<Reading>(() => ({ ...base, dataUnit: firstUnit }), [base, firstUnit]);
   const arrays = Object.fromEntries(items.map(([key, item]) => [key, arraysOf(item, (path) => describe(path, readingOf(key)), KINDS[kind].ndim)]));
   const footprint = footprintOf(draft.footprint, (path) => describe(path, base));
-  return { kind, slots: info ? presentSlots(info, draft) : [], draft, arrays, footprint, reading };
+  return { kind, slots: info ? usedSlots(info, draft) : [], draft, arrays, footprint, reading };
 }
 
 // (how long a value typed stands before it is used, ms)
@@ -125,37 +127,58 @@ export function useDatasetProblems(project: string, resolved: Resolved, checked 
   return [...own, ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message: problemText(message) }))];
 }
 
+// A draft of a kind as the user edits it, with its history
 export interface DraftState {
+  kind: Kind;
   draft: Draft;
+  // Another kind: a new draft of it
+  setKind: (kind: Kind) => void;
   setItem: (key: string, item: Item) => void;
-  addItem: (key: string, item: Item) => void;
   removeItem: (key: string) => void;
   setSpectral: (spectral: Spectral) => void;
   setEdits: (edits: Edits) => void;
   setFootprint: (footprint: FileArray | undefined) => void;
-  reset: (draft: Draft) => void;
+  // What was said of the files before, of the new ones too (see
+  // useKeptOver): no step of the history
+  keepOver: (said: Pick<Draft, 'spectral' | 'edits'>) => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
-export function useDraftState(initial: Draft): DraftState {
-  const [draft, setDraft] = useState(initial);
+export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
+  const [start] = useState({ kind: startKind, draft: startDraft });
+  const { value, set, complete, undo, redo, canUndo, canRedo } = useEdits(start);
+  const { kind, draft } = value ?? start;
+  const change = (next: (draft: Draft) => Draft) =>
+    set((now) => {
+      const { kind, draft } = now ?? start;
+      return { kind, draft: next(draft) };
+    });
   return {
+    kind,
     draft,
+    setKind: (next) => next !== kind && set({ kind: next, draft: newDraft(next) }),
     setItem: (key, item) =>
-      setDraft((now) => {
+      change((now) => {
         const next = withItems(now, { ...now.items, [key]: item });
         // (errors of a file: none made from the noise)
         return item.files.error !== undefined && next.edits.noise ? { ...next, edits: { ...next.edits, noise: false } } : next;
       }),
-    addItem: (key, item) => setDraft((now) => withItems(now, { ...now.items, [key]: item })),
     removeItem: (key) =>
-      setDraft((now) => {
+      change((now) => {
         const { [key]: _gone, ...items } = now.items;
         return withItems(now, items);
       }),
-    setSpectral: (spectral) => setDraft((now) => ({ ...now, spectral })),
-    setEdits: (edits) => setDraft((now) => ({ ...now, edits })),
-    setFootprint: (footprint) => setDraft((now) => ({ ...now, footprint })),
-    reset: setDraft,
+    setSpectral: (spectral) => change((now) => ({ ...now, spectral })),
+    setEdits: (edits) => change((now) => ({ ...now, edits })),
+    setFootprint: (footprint) => change((now) => ({ ...now, footprint })),
+    keepOver: (said) => complete(({ kind, draft }) => ({ kind, draft: { ...draft, ...said } })),
+    undo,
+    redo,
+    canUndo,
+    canRedo,
   };
 }
 
@@ -186,9 +209,9 @@ function withItems(now: Draft, items: Record<string, Item>): Draft {
 // another file (or array) of the same axes, e.g. the same cube without its
 // continuum: withItems starts them again, and they come back once the new
 // file is described (see sameAxes)
-export function useKeptOver({ setSpectral, setEdits }: DraftState, { draft, arrays }: Resolved) {
+export function useKeptOver({ keepOver }: DraftState, { draft, arrays }: Resolved) {
   const items = Object.entries(draft.items);
-  const found = items.length > 0 ? arrays[items[0][0]]?.found.data : undefined;
+  const found = items.map(([key]) => arrays[key]?.found.data).find((data) => data !== undefined);
   const key = JSON.stringify(items.map(([key, item]) => [key, item.files.data?.file ?? null, item.files.data?.array ?? null]));
   const last = useRef<{ key: string; array: ArrayInfo; spectral: Spectral; edits: Edits } | null>(null);
   const { spectral, edits } = draft;
@@ -197,8 +220,7 @@ export function useKeptOver({ setSpectral, setEdits }: DraftState, { draft, arra
     const before = last.current;
     last.current = { key, array: found, spectral, edits };
     if (before === null || before.key === key || spectral !== NO_SPECTRAL || edits !== NO_EDITS || !sameAxes(before.array, found)) return;
-    setSpectral(before.spectral);
-    setEdits(before.edits);
+    keepOver({ spectral: before.spectral, edits: before.edits });
   }, [key, found, spectral, edits]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -221,7 +243,6 @@ export function usePrepJob(of: string) {
     key: started?.key ?? null,
     running,
     error: submit.error?.message ?? (job?.state === 'failed' ? lastLines(job.output, 6) : null),
-    clear: () => setStarted(null),
   };
 }
 

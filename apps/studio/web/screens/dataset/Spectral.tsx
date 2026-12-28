@@ -6,17 +6,16 @@
 // marked, and says it on hover (see components/Problems). No rule is the
 // page's: the library describes the file again with each option given.
 import type { ReactNode } from 'react';
-import { useEffect } from 'react';
-import type { ArrayProblem } from '../../api/client';
-import type { CatalogueLine } from '../../api/client';
-import { useLineRests, useLineVelocities, useSchema } from '../../api/queries';
+import type { ArrayProblem, CatalogueLine } from '../../api/client';
+import { useLineRests, useLineVelocities, useSchema, type Velocity } from '../../api/queries';
 import { keptAxes, keptAxisUnits } from '../../components/arrays';
+import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { choicesOf, type Defs, type Schema } from '../../components/schema';
-import { Choice, NumberField } from '../../components/ui/inputs';
-import type { Velocity } from '../../api/queries';
+import { NumberField } from '../../components/ui/inputs';
+import { ChoiceBox } from '../../components/ui/rows';
+import { unitText } from '../../components/units';
 import { axisRange, catalogueLineOf, catalogueRests, LINE_UNITS, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';
-import { significant } from '../../components/format';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
 function problemAt(problems: ArrayProblem[], option: string): ArrayProblem | null {
@@ -40,84 +39,75 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   // (the type of the axis in its header, and the kind given, if any)
   const axis = data ? keptAxes(data)[2] : '';
   const kinds = useAxisChoices('kind');
-  const said = kinds.find(({ value }) => value === spectral.kind);
   const conventions = useAxisChoices('convention');
-  // (the unit of the line: one of those of the axis, or the one given; none,
-  // or one of the other kind of axis with its number, becomes the first of
-  // those of the axis)
+  // (the unit of the line: one of those of the axis, or the one given)
   const listed = spectrum ? LINE_UNITS[spectrum] : [];
   const units = spectral.unit === '' || listed.includes(spectral.unit) ? listed : [...listed, spectral.unit];
-  useEffect(() => {
-    if (!onChange || !spectrum) return;
-    if (spectral.unit === '') onChange({ ...spectral, unit: listed[0] });
-    else if (LINE_UNITS[spectrum === 'wavelength' ? 'frequency' : 'wavelength'].includes(spectral.unit)) onChange({ ...spectral, unit: listed[0], line: '' });
-  });
+  const unit = spectral.unit || units[0];
   // (the lines of the catalogue, in the units and the medium of the axis,
   // the one whose rest is typed, and their velocities from it)
   const medium = data?.spectral_medium ?? null;
-  const unit = spectral.unit || units[0];
   const inUnits = useLineRests(spectrum ? units : [], medium);
   const restsIn = (unit: string) => catalogueRests(inUnits[unit] ?? []);
   const rests = restsIn(unit);
   const chosen = catalogueLineOf(rests, spectral.line);
   const line = Number(spectral.line);
   const velocities = useLineVelocities(spectrum && line > 0 ? `${spectral.line} ${unit}` : null, medium).data ?? [];
+  if (data === undefined) return null;
+  const set = (changed: Partial<Spectral>) => onChange?.({ ...spectral, ...changed });
   // (another unit keeps a line of the catalogue, in that unit)
   const setUnit = (unit: string) => {
     const kept = chosen === null ? undefined : restsIn(unit).find(({ name }) => name === chosen);
-    onChange?.({ ...spectral, unit, line: kept ? kept.rest : spectral.line });
+    set({ unit, line: kept ? kept.rest : spectral.line });
   };
-  if (data === undefined) return null;
   const at = (option: string) => problemAt(data.problems, option);
   const [kindProblem, unitProblem, conventionProblem, restProblem] = ['spectral.kind', 'spectral.unit', 'spectral.convention', 'spectral.rest'].map(at);
   const rest = restOf(spectral);
-  const restWord = spectrum === 'wavelength' ? 'wavelength' : 'frequency';
   const others = othersNear(rests, velocities, chosen, line);
-  const fixed = (text: string) => <span className="sp-fixed">{text || '—'}</span>;
+  const titleIn = (choices: AxisChoice[], given: string | null) => choices.find(({ value }) => value === given)?.title ?? given;
+  // (an axis of a known quantity takes its units alone)
+  const quantity = data.spectral_quantity ?? null;
+  const axisUnits = AXIS_UNITS.filter((group) => quantity === null || group.quantity === quantity);
   return (
-    <div className="sp-rows">
+    <>
       <Row label="Kind" option="kind">
         {!(kindProblem || spectral.kind) ? (
-          fixed(axis)
+          axis
         ) : onChange ? (
-          <Choice
-            items={kinds.map(({ value, title }) => ({ value, label: title }))}
-            value={spectral.kind ?? ''}
-            placeholder="Choose"
-            label="What the values of the spectral axis are"
-            onChange={(kind) => onChange({ ...spectral, kind: kind as SpectralKind })}
-          />
+          // (the line of an axis of another kind is another number)
+          <PickOne label="What the values of the spectral axis are" choices={kinds} value={spectral.kind} onPick={(kind) => kind !== spectral.kind && set({ kind: kind as SpectralKind, line: '', unit: '' })} />
         ) : (
-          fixed(said ? said.title : '')
+          titleIn(kinds, spectral.kind)
         )}
       </Row>
       <Row label="Unit" option="unit">
         {!(unitProblem || spectral.axisUnit) ? (
-          fixed(keptAxisUnits(data)[2] ?? '')
+          unitText(keptAxisUnits(data)[2])
         ) : onChange ? (
-          <Choice
-            items={AXIS_UNITS.map((item) => ({ ...item, description: item.quantity === data.spectral_quantity ? axisRange(data.spectral_values, item.value) : undefined }))}
-            value={spectral.axisUnit}
-            placeholder="Choose"
+          <ChoiceBox
             label="The unit of the spectral axis"
-            onChange={(axisUnit) => onChange({ ...spectral, axisUnit })}
+            text={unitText(spectral.axisUnit) || 'Choose'}
+            faint={!spectral.axisUnit}
+            entries={axisUnits.flatMap(({ title, units }) => [
+              ...(quantity === null ? [{ section: title }] : []),
+              ...units.map((unit) => ({
+                label: unitText(unit),
+                description: quantity === null ? undefined : axisRange(data.spectral_values, unit),
+                current: unit === spectral.axisUnit,
+                onClick: () => set({ axisUnit: unit }),
+              })),
+            ])}
           />
         ) : (
-          fixed(spectral.axisUnit)
+          unitText(spectral.axisUnit)
         )}
       </Row>
       {(conventionProblem || spectral.convention !== null) && (
         <Row label="Velocities" option="convention">
           {onChange ? (
-            <Choice
-              items={conventions.map(({ value, title }) => ({ value, label: title }))}
-              value={spectral.convention ?? ''}
-              placeholder="Choose"
-              label="The convention of the velocities"
-              onChange={(convention) => onChange({ ...spectral, convention: convention as Velocity })}
-            />
+            <PickOne label="The convention of the velocities" choices={conventions} value={spectral.convention} onPick={(convention) => set({ convention: convention as Velocity })} />
           ) : (
-            fixed(conventions.find(({ value }) => value === spectral.convention)?.title ?? spectral.convention ?? '')
+            titleIn(conventions, spectral.convention)
           )}
         </Row>
       )}
@@ -125,58 +115,61 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
         <>
           <Row label="Line" option="rest" note={others.length > 0 ? `Near: ${others.map(({ name, velocity }) => `${name} ${velocity > 0 ? '+' : '−'}${Math.round(Math.abs(velocity))} km/s`).join(', ')}` : undefined}>
             {onChange ? (
-              <Choice
-                items={rests.map(({ name, rest }) => ({ value: name, label: name, description: `${rest} ${unit}` }))}
-                value={chosen ?? ''}
-                placeholder={spectral.line.trim() ? 'Other' : 'Choose'}
+              <ChoiceBox
                 label="The line"
-                onChange={(name) => onChange({ ...spectral, unit, line: rests.find((line) => line.name === name)?.rest ?? spectral.line })}
+                text={chosen ?? (spectral.line.trim() ? 'Other' : 'Choose')}
+                faint={chosen === null}
+                entries={rests.map(({ name, rest }) => ({ label: name, description: `${rest} ${unitText(unit)}`, current: name === chosen, onClick: () => set({ unit, line: rest }) }))}
               />
             ) : (
-              fixed(spectral.line ? `${chosen ? `${chosen}, ` : ''}${spectral.line} ${spectral.unit}` : '')
+              spectral.line && `${chosen ? `${chosen}, ` : ''}${spectral.line} ${unitText(spectral.unit)}`
             )}
           </Row>
           {onChange && (
             <Row label="Rest">
-              <div className="ds-inline">
-                <NumberField value={spectral.line} label={`The rest ${restWord} of the line`} onChange={(line) => onChange({ ...spectral, line })} />
-                <Choice items={units.map((unit) => ({ value: unit, label: unit }))} value={unit} label="The unit of the line" onChange={setUnit} />
-              </div>
+              <NumberField value={spectral.line} label={`The rest ${spectrum === 'wavelength' ? 'wavelength' : 'frequency'} of the line`} onChange={(line) => set({ line, unit })} />
+              <span className="sp-unit">
+                <PickOne label="The unit of the line" choices={units.map((unit) => ({ value: unit, title: unitText(unit) }))} value={unit} onPick={setUnit} />
+              </span>
             </Row>
           )}
           {(onChange || spectral.redshift) && (
             <Row label="Redshift">
-              <div className="sp-pair">
-                {onChange ? <NumberField value={spectral.redshift} placeholder="0" label="The redshift of the galaxy" onChange={(redshift) => onChange({ ...spectral, redshift })} /> : fixed(spectral.redshift)}
-                {/* (the rest that is 0 km/s, at the redshift) */}
-                <span className="sp-result">{rest ? `0 km/s = ${restText(rest)}` : ''}</span>
-              </div>
+              {onChange ? <NumberField value={spectral.redshift} placeholder="0" label="The redshift of the galaxy" onChange={(redshift) => set({ redshift })} /> : spectral.redshift}
+              {/* (the rest that is 0 km/s, at the redshift) */}
+              {rest && <span className="sp-result">0 km/s = {restText(rest)}</span>}
             </Row>
           )}
         </>
       )}
-    </div>
+    </>
   );
 }
 
-// A row of the axis: its label, and its value or field; the field of the
-// problems of its option (none: a row of no option); a note (e.g. the
-// lines near the one chosen) on hover of its label
+// A row of the axis: its label, and its value or field ('–' of none); the
+// field of the problems of its option (none: a row of no option); a note
+// (e.g. the lines near the one chosen) on hover of its label
 function Row({ label, option, note, children }: { label: string; option?: string; note?: string; children: ReactNode }) {
   const body = (
     <>
-      <span className="sp-label" title={note}>
+      <span className="ds-row-label" title={note}>
         {label}
       </span>
-      <div className="sp-value">{children}</div>
+      <div className="sp-value">{children || '–'}</div>
     </>
   );
   if (option === undefined) return <div className="sp-row">{body}</div>;
   return (
-    <ProblemField path={['cube', 'spectral', option]} label={option === 'type' || option === 'unit' ? `Spectral ${label.toLowerCase()}` : label} className="sp-row">
+    <ProblemField path={['cube', 'spectral', option]} label={option === 'unit' ? 'Spectral unit' : label} className="sp-row">
       {body}
     </ProblemField>
   );
+}
+
+// One of the choices of an option, in a box
+function PickOne({ label, choices, value, onPick }: { label: string; choices: AxisChoice[]; value: string | null; onPick: (value: string) => void }) {
+  const chosen = choices.find((choice) => choice.value === value);
+  return <ChoiceBox label={label} text={chosen?.title ?? 'Choose'} faint={chosen === undefined} entries={choices.map(({ value: each, title }) => ({ label: title, current: each === value, onClick: () => onPick(each) }))} />;
 }
 
 // The choices of an option of a spectral axis in the library (e.g. its
@@ -188,13 +181,12 @@ export function useAxisChoices(option: 'kind' | 'convention'): AxisChoice[] {
   return choices.map(({ value, title }) => ({ value: String(value), title }));
 }
 
-// The units a spectral axis can be given, by what its values are (the
-// library says which fit its type; those that do say what the axis spans
-// in each, see axisRange)
+// The units a spectral axis can be given, by what its values are (those of
+// an axis of a known quantity say what it spans in each, see axisRange)
 const AXIS_UNITS = [
-  ...['km/s', 'm/s'].map((value) => ({ value, label: value, group: 'Velocities', quantity: 'velocity' })),
-  ...LINE_UNITS.wavelength.map((value) => ({ value, label: value, group: 'Wavelengths', quantity: 'wavelength' })),
-  ...LINE_UNITS.frequency.map((value) => ({ value, label: value, group: 'Frequencies', quantity: 'frequency' })),
+  { quantity: 'velocity', title: 'Velocities', units: ['km/s', 'm/s'] },
+  { quantity: 'wavelength', title: 'Wavelengths', units: LINE_UNITS.wavelength },
+  { quantity: 'frequency', title: 'Frequencies', units: LINE_UNITS.frequency },
 ];
 
 // The lines of the catalogue near the line chosen (within NEAR km/s of it,
@@ -216,7 +208,7 @@ function othersNear(rests: { name: string; rest: string }[], velocities: Catalog
 }
 
 // A rest as said to the user: to 7 digits, in the symbols of its unit
-function restText(rest: string): string {
+export function restText(rest: string): string {
   const [value, unit] = rest.split(' ');
-  return `${significant(Number(value), 7)} ${{ Angstrom: 'Å', micron: 'µm' }[unit] ?? unit}`;
+  return `${significant(Number(value), 7)} ${unitText(unit)}`;
 }

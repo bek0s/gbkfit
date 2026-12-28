@@ -2,7 +2,8 @@
 // screen (the data of a dataset, a channel or a moment of a cube, a galaxy
 // as it is or as an observation sees it, the data of an observation): its
 // name over it, the map, as large as its place allows, with its marks of
-// the sky (see SkyMarks), and its colour bar under it. What the pointer is
+// the sky (see SkyMarks), or, where places are set by them, the numbers of
+// its pixels at its edges, and its colour bar under it. What the pointer is
 // over (its pixel, its place on the sky in arcsec from the reference
 // pixel, as xpos and ypos are measured, and its value) shows in the bar at
 // the foot of the page; the selection, with the statistics of the map in
@@ -20,7 +21,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ColourBar, type Scale } from './ColourBar';
 import { UNSTRETCHED, useStretches } from './colours';
-import { significant } from './format';
+import { significant, ticks } from './format';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from './icons';
 import { MapView, rescale, useZoom, type Region } from './MapView';
 import { regionStats, statsText } from './regions';
@@ -30,9 +31,10 @@ import { IconButton } from './ui/basics';
 import { InPlace } from './ui/places';
 import { FieldTool, ToolButton } from './ui/views';
 
-// The heights of the name over a map and of its colour bar under it, each
-// with its gap
+// The heights of the name over a map, and of the numbers of its pixels and
+// its colour bar under it, each with its gap
 const OVER = 24;
+const NUMBERS = 18;
 const UNDER = 36;
 
 const GESTURES = 'Wheel: zoom · drag: pan · right drag: colours · double click: whole';
@@ -135,7 +137,11 @@ export interface MapPanelProps {
   onHover?: (pixel: [number, number] | null) => void;
   kept?: [number | null, number | null] | null;
   out?: Uint8Array | null;
+  // (another region, e.g. a crop, and how a drag of its corners changes it)
   outline?: Region | null;
+  onOutline?: (region: Region) => void;
+  // (the numbers of its pixels at its edges: where places are set by them)
+  numbers?: boolean;
   contour?: string | null;
   // (drawn smoothly: a render, rather than pixels of data)
   smooth?: boolean;
@@ -167,6 +173,8 @@ export function MapPanel({
   kept = null,
   out = null,
   outline = null,
+  onOutline,
+  numbers = false,
   contour = null,
   smooth = false,
   label,
@@ -178,7 +186,7 @@ export function MapPanel({
   const { shown } = zoom;
   // (a square, the same for every map, whatever its shape, and as it
   // zooms: see useZoom)
-  const square = useSquare(UNDER + (title ? OVER : 0));
+  const square = useSquare(UNDER + (title ? OVER : 0) + (numbers ? NUMBERS : 0));
   const [stretch, setStretch] = useStretches(stretchKey);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const readValues = read ?? values;
@@ -187,11 +195,11 @@ export function MapPanel({
     return value === undefined || !Number.isFinite(value) ? 'no value' : `${significant(value, 4)}${unit ? ` ${unit}` : ''}`;
   };
   return (
-    <div className="map-panel" ref={square.stage}>
+    <div className="map-panel" data-numbers={numbers || undefined} ref={square.stage}>
       {!values && note}
       {values && square.side !== undefined && (
         <figure className="map-figure" style={{ width: square.side }}>
-          {title && <PictureName title={title} about={about} />}
+          {title && <PictureName title={title} about={numbers ? <>{about}{about && ', '}in pixels</> : about} />}
           <div className="map-canvas" title={GESTURES} data-smooth={smooth || undefined} style={{ height: square.side }}>
             <MapView
               values={values}
@@ -204,6 +212,7 @@ export function MapPanel({
               mark={mark}
               region={selection}
               outline={outline}
+              onOutline={onOutline}
               contour={contour}
               onPick={onPick}
               onRegion={selecting ? select : undefined}
@@ -219,6 +228,7 @@ export function MapPanel({
               label={label}
             />
             {frame && <SkyMarks frame={frame} across={shown[1] - shown[0] + 1} beam={beam} />}
+            {numbers && <PixelNumbers shown={shown} shape={shape} />}
             {over?.([square.side, square.side], shown)}
             {selection !== null && (
               <div className="map-selection">
@@ -239,6 +249,29 @@ export function MapPanel({
           {hovered(hover)}
         </InPlace>
       )}
+    </div>
+  );
+}
+
+// The numbers of the pixels of a map (of those shown) at its left and its
+// bottom, each at the middle of its pixel
+function PixelNumbers({ shown: [x0, x1, y0, y1], shape: [ny, nx] }: { shown: Region; shape: [number, number] }) {
+  const along = (first: number, last: number, size: number) =>
+    ticks(Math.max(0, first), Math.min(size - 1, last), 5)
+      .filter(Number.isInteger)
+      .map((at) => ({ at, place: `${(100 * (at - first + 0.5)) / (last - first + 1)}%` }));
+  return (
+    <div className="map-numbers" aria-hidden="true">
+      {along(x0, x1, nx).map(({ at, place }) => (
+        <span key={`x${at}`} data-axis="x" style={{ left: place }}>
+          {at}
+        </span>
+      ))}
+      {along(y0, y1, ny).map(({ at, place }) => (
+        <span key={`y${at}`} data-axis="y" style={{ bottom: place }}>
+          {at}
+        </span>
+      ))}
     </div>
   );
 }

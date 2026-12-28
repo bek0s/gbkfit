@@ -8,70 +8,50 @@ import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
 import { grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
-import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved, type SpectralKind } from './model';
-import { useAxisChoices } from './Spectral';
+import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved } from './model';
+import { restText, useAxisChoices } from './Spectral';
 
-// Of a dataset as it is given (see Resolved)
-export function DataProperties({ resolved }: { resolved: Resolved }) {
+// Of a dataset as it is given (see Resolved), after the title of its kind,
+// if the sheet does not say it elsewhere
+export function DataProperties({ resolved, kindTitle }: { resolved: Resolved; kindTitle?: string | null }) {
   const { kind, slots, draft, arrays } = resolved;
   const items = slots.flatMap((slot) => {
     const array = (arrays[slot.key] ?? NO_ARRAYS).found.data;
     return array ? [{ title: slotName(slot), array }] : [];
   });
-  return (
-    <PropertyList
-      array={items[0]?.array}
-      items={kind === 'moments' ? items : undefined}
-      rest={kind === 'cube' ? restOf(draft.spectral) : null}
-      spectralKind={kind === 'cube' ? draft.spectral.kind : null}
-      waiting={isReading(resolved)}
-    />
-  );
-}
-
-function PropertyList({
-  array,
-  items,
-  rest,
-  spectralKind = null,
-  waiting,
-}: {
-  // The data of the grid, and those of each item, by its title (none: of
-  // one item, that of the grid)
-  array: ArrayInfo | undefined;
-  items?: { title: string; array: ArrayInfo }[];
-  rest: string | null;
   // (what the values of the spectral axis are said to be, where its own
   // type does not say)
-  spectralKind?: SpectralKind | null;
-  waiting?: boolean;
-}) {
-  const said = useAxisChoices('kind').find(({ value }) => value === spectralKind);
+  const said = useAxisChoices('kind').find(({ value }) => kind === 'cube' && value === draft.spectral.kind);
   const conventions = useAxisChoices('convention');
-  if (array === undefined) {
-    return <p className="note">{waiting ? 'Reading…' : '—'}</p>;
-  }
-  const flat = array.shape.map((size, i) => [size, array.axes[i]] as const).filter(([size]) => size === 1);
+  const array = items[0]?.array;
+  if (array === undefined) return <p className="note">{isReading(resolved) ? 'Reading…' : '–'}</p>;
+  const leftOut = array.axes.filter((_, i) => array.shape[i] === 1);
   const [nx, ny, nz] = kept(array);
-  const axis = keptAxes(array)[2];
-  const spectrum = spectrumOf(array);
-  const step = array.step;
+  const rest = kind === 'cube' && spectrumOf(array) ? restOf(draft.spectral) : null;
+  const { step } = array;
+  const channels = [
+    keptAxes(array)[2] || 'no type',
+    said?.title.toLowerCase(),
+    rest && `velocities of ${restText(rest)}`,
+    step?.length === 3 && `${significant(Math.abs(step[2]), 3)} km/s`,
+  ];
   return (
     <>
       <dl className="ds-facts">
+        {kindTitle && (
+          <>
+            <dt>Kind</dt>
+            <dd>{kindTitle}</dd>
+          </>
+        )}
         <dt>Shape</dt>
-        <dd>{nz === undefined ? kept(array).join(' × ') : `${nx} × ${ny} px × ${nz} channels`}</dd>
+        <dd>{nz === undefined ? `${kept(array).join(' × ')} px` : `${nx} × ${ny} px, ${nz} channels`}</dd>
         <dt>Pixel</dt>
-        <dd>{step ? `${significant(Math.abs(step[0]), 3)}″ × ${significant(Math.abs(step[1]), 3)}″` : '—'}</dd>
+        <dd>{step ? `${significant(Math.abs(step[0]), 3)}″ × ${significant(Math.abs(step[1]), 3)}″` : '–'}</dd>
         {nz !== undefined && (
           <>
             <dt>Channels</dt>
-            <dd>
-              {axis || 'no type'}
-              {said && ` → ${said.title.toLowerCase()}`}
-              {spectrum && rest && ` → velocities of ${rest}`}
-              {step && step.length === 3 && ` · ${significant(Math.abs(step[2]), 3)} km/s`}
-            </dd>
+            <dd>{channels.filter(Boolean).join(', ')}</dd>
             {array.velocities && (
               <>
                 <dt>Velocities</dt>
@@ -84,28 +64,28 @@ function PropertyList({
         )}
         <dt>Beam</dt>
         <dd>{beamText(array.beam)}</dd>
-        {(items ?? [{ title: null, array }]).map(({ title, array: of }) => (
-          <Fragment key={title ?? ''}>
-            <dt>{title ?? 'Unit'}</dt>
+        {items.map(({ title, array: of }) => (
+          <Fragment key={title}>
+            <dt>{kind === 'moments' ? title : 'Unit'}</dt>
             <dd>
               {unitText(of.unit) || 'no unit'}
-              {of.rms !== null && ` · noise ${significant(of.rms, 3)}`}
+              {of.rms !== null && `, noise ${significant(of.rms, 3)}`}
             </dd>
           </Fragment>
         ))}
       </dl>
-      {flat.length > 0 && <p className="ds-fixed">Left out: {flat.map(([, name]) => name || 'no type').join(', ')} (length 1)</p>}
+      {leftOut.length > 0 && <p className="note">Left out: {leftOut.map((name) => name || 'no type').join(', ')} (length 1)</p>}
     </>
   );
 }
 
 // The velocities of the channels, from the lowest
 function rangeText({ first, last }: NonNullable<ArrayInfo['velocities']>): string {
-  return `${grouped(Math.min(first, last))} … ${grouped(Math.max(first, last))} km/s`;
+  return `${grouped(Math.min(first, last))} to ${grouped(Math.max(first, last))} km/s`;
 }
 
 function beamText(beam: ArrayInfo['beam']): string {
-  if (!beam) return '—';
+  if (!beam) return '–';
   const { bmaj, bmin, bpa } = beam;
   if (Array.isArray(bmaj)) return `one per channel, ${significant(Math.min(...bmaj), 3)}″ to ${significant(Math.max(...bmaj), 3)}″`;
   return `${significant(bmaj, 3)}″ × ${significant(Number(bmin), 3)}″ at ${significant(Number(bpa), 3)}°`;

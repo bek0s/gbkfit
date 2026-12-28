@@ -1,7 +1,8 @@
 // Making things, from anywhere: the New menu of the bar, and the dialog
-// that names a new block (or the flow of its own of a dataset or of an
-// observation).
-import { useState, type ComponentType } from 'react';
+// that names a new block (or that of an observation, which also says what
+// it is of; a dataset is made on a screen of its own, see
+// screens/dataset).
+import { useState } from 'react';
 import { useCreateBlock, useDevices } from '../api/queries';
 import { comparisonOf } from '../components/comparison';
 import { deviceOf, useLastFitDriver } from '../components/devices';
@@ -11,21 +12,17 @@ import { Button, Caret, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 import { BLOCK_ICONS } from './blockIcons';
-import { DataKindDialog } from './DataKindDialog';
 import { UpdateDialog, useOlder } from './Notices';
 import { ObservationKindDialog } from './ObservationKindDialog';
 import { kindOf } from './sections';
 
-// How a new block of a folder is made: by its name, from the template of
-// its folder (see NamingDialog), or by a flow of its own (a dataset by its
-// kind of data, an observation by its kind)
+// What makes a new block of a folder: its name, from the template of its
+// folder (see NamingDialog), and of an observation its kind too
 export interface AdderProps {
   project: string;
   folder: string;
   onDone: () => void;
 }
-
-const ADDERS: Record<string, ComponentType<AdderProps>> = { datasets: DataKindDialog, observations: ObservationKindDialog };
 
 // The folders of the new blocks the menu makes: the data, how they are
 // seen, the models, and what puts them together
@@ -52,15 +49,14 @@ export function NewMenu() {
   );
 }
 
-// The dialog of the block being made (see Studio.adding): its own flow for
-// a dataset, its name for the others; in a project made with an older
-// GBKFIT, what updates it first
+// The dialog of the block being made (see Studio.adding); in a project
+// made with an older GBKFIT, what updates it first
 export function Adding() {
   const { project, adding, startAdding } = useStudio();
   const older = useOlder();
   if (project === null || adding === null) return null;
   if (older) return <UpdateDialog project={project} onClose={() => startAdding(null)} />;
-  const Adder = ADDERS[adding] ?? NamingDialog;
+  const Adder = adding === 'observations' ? ObservationKindDialog : NamingDialog;
   return <Adder project={project} folder={adding} onDone={() => startAdding(null)} />;
 }
 

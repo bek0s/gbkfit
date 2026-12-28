@@ -74,25 +74,20 @@ export function ScreenHead({
   );
 }
 
-// Undo and redo, of an editor with a history; Revert, and Save. Ctrl+S
-// saves, Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) redoes, but in a field
-// of text, whose own undo it is.
+// Undo and redo, of an editor with a history; Revert, and Save (also
+// Ctrl+S)
 function SaveControls({ saving: s }: { saving: Saving }) {
   const older = useOlder();
   const save = () => void s.save().catch(() => undefined);
-  useSaveKeys({ ...s, save });
+  // (as the button: once, while a save runs)
+  useControlKeys((key) => {
+    if (key !== 's') return false;
+    if (s.dirty && !s.saving) save();
+    return true;
+  });
   return (
     <>
-      {s.undo && (
-        <div className="bar-history" role="group" aria-label="History">
-          <button type="button" className="bar-button bar-icon" onClick={s.undo} disabled={!s.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
-            <UndoIcon />
-          </button>
-          <button type="button" className="bar-button bar-icon" onClick={s.redo} disabled={!s.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
-            <RedoIcon />
-          </button>
-        </div>
-      )}
+      {s.undo && s.redo && <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />}
       <BarButton disabled={!s.dirty || (s.lacking ?? 0) > 0} title="Back to what is saved" onClick={s.revert}>
         Revert
       </BarButton>
@@ -112,32 +107,38 @@ export function SaveButton({ disabled, saving, title, onClick }: { disabled: boo
   );
 }
 
-// The keys of saving: Ctrl+S, and undo and redo (in no field of text)
-function useSaveKeys(s: Omit<Saving, 'save'> & { save: () => void }) {
-  const latest = useRef(s);
-  latest.current = s;
+// Undo and redo; also Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y, but in a field
+// of text, whose own undo it is
+export function UndoRedo({ undo, redo, canUndo, canRedo }: Required<Pick<Saving, 'undo' | 'redo'>> & Pick<Saving, 'canUndo' | 'canRedo'>) {
+  useControlKeys((key, event) => {
+    const typing =
+      event.target instanceof HTMLElement &&
+      event.target.closest('input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=button]), textarea, [contenteditable]:not([contenteditable=false])');
+    if (typing || (key !== 'z' && key !== 'y')) return false;
+    if (key === 'z' && !event.shiftKey) undo();
+    else redo();
+    return true;
+  });
+  return (
+    <div className="bar-history" role="group" aria-label="History">
+      <button type="button" className="bar-button bar-icon" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+        <UndoIcon />
+      </button>
+      <button type="button" className="bar-button bar-icon" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+        <RedoIcon />
+      </button>
+    </div>
+  );
+}
+
+// Acts on a key pressed with Ctrl (or Cmd), in place of what the browser
+// does with it, if it is one of its own (act then says so)
+function useControlKeys(act: (key: string, event: KeyboardEvent) => boolean) {
+  const latest = useRef(act);
+  latest.current = act;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      const { dirty, saving, save, undo, redo } = latest.current;
-      const key = event.key.toLowerCase();
-      if (key === 's') {
-        event.preventDefault();
-        // (as the button: once, while a save runs)
-        if (dirty && !saving) save();
-        return;
-      }
-      const typing =
-        event.target instanceof HTMLElement &&
-        event.target.closest('input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=button]), textarea, [contenteditable]:not([contenteditable=false])');
-      if (typing || !undo || !redo) return;
-      if (key === 'z' && !event.shiftKey) {
-        event.preventDefault();
-        undo();
-      } else if ((key === 'z' && event.shiftKey) || key === 'y') {
-        event.preventDefault();
-        redo();
-      }
+      if ((event.ctrlKey || event.metaKey) && latest.current(event.key.toLowerCase(), event)) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

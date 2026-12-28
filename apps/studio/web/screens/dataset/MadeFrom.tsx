@@ -2,11 +2,12 @@
 // they are, or of copies that prep made (as the server recorded it): from
 // which original files, with which edits, and when. The originals stay in
 // the project, so that the dataset can be prepared again from them (Edit);
-// they can be deleted once the copies are right.
+// they can be deleted, once it is confirmed.
 import { useState } from 'react';
 import { useDeleteData, useDescriptions } from '../../api/queries';
 import { whenInFull } from '../../components/format';
 import { Button } from '../../components/ui/basics';
+import { Dialog } from '../../components/ui/overlays';
 import { draftOfPreparation, editsInWords, inProject, type KindInfo, type Preparation } from './model';
 import { useAxisChoices } from './Spectral';
 
@@ -29,53 +30,50 @@ export function MadeFrom({
   const kinds = useAxisChoices('kind');
   // (no record of a preparation: its files as they are; nothing is read
   // from their names)
-  if (record === null) return <p className="ds-text">Original files</p>;
+  if (record === null) return <p className="ds-made">Original files</p>;
   const lines = editsInWords(info, draftOfPreparation(info, dataset, record, project), kinds);
   const present = originals.filter((path) => !describe(path).error);
+  const one = present.length === 1;
   const deleteAll = async () => {
     for (const path of present) await remove.mutateAsync(path).catch(() => undefined);
     setConfirming(false);
   };
   return (
     <div className="ds-made">
-      <p className="ds-text">Prepared {whenInFull(record.time)} from</p>
-      <ul className="ds-originals">
-        {originals.map((path) => (
-          <li key={path} data-gone={describe(path).error ? true : undefined} title={path}>
-            {inProject(path, project)}
-            {describe(path).error && <span> · deleted</span>}
-          </li>
-        ))}
-      </ul>
-      {lines.length > 0 ? (
-        <ul className="ds-steps">
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className="note">No edits</p>
+      <p>Prepared {whenInFull(record.time)} from</p>
+      {originals.map((path) => (
+        <p key={path} className="ds-original" data-gone={describe(path).error ? true : undefined} title={path}>
+          {inProject(path, project)}
+          {describe(path).error && <span>, deleted</span>}
+        </p>
+      ))}
+      {(lines.length > 0 ? lines : ['No edits']).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {present.length > 0 && (
+        <button type="button" className="ds-link ds-danger" onClick={() => setConfirming(true)}>
+          Delete {one ? 'original' : 'originals'}…
+        </button>
       )}
-      {present.length > 0 &&
-        (confirming ? (
-          <div className="ds-confirm">
-            <p>
-              Delete {present.length === 1 ? 'the original' : `the ${present.length} originals`} from the project? The dataset keeps its copies, but can no
-              longer be prepared again from {present.length === 1 ? 'it' : 'them'}.
-            </p>
-            <div className="ds-confirm-actions">
-              <Button onClick={() => setConfirming(false)}>Keep</Button>
+      {remove.error && <p className="error">{remove.error.message}</p>}
+      {confirming && (
+        <Dialog title={one ? 'Delete original' : `Delete ${present.length} originals`} onClose={() => setConfirming(false)}>
+          <div className="dialog-form">
+            {present.map((path) => (
+              <p key={path} className="mono">
+                {inProject(path, project)}
+              </p>
+            ))}
+            <p>The dataset keeps its copies. It cannot be prepared again from {one ? 'it' : 'them'}.</p>
+            <div className="dialog-actions">
+              <Button onClick={() => setConfirming(false)}>Cancel</Button>
               <Button kind="danger" disabled={remove.isPending} onClick={() => void deleteAll()}>
                 Delete
               </Button>
             </div>
           </div>
-        ) : (
-          <button className="ds-link ds-danger" onClick={() => setConfirming(true)}>
-            Delete the {present.length === 1 ? 'original' : 'originals'}…
-          </button>
-        ))}
-      {remove.error && <p className="error">{remove.error.message}</p>}
+        </Dialog>
+      )}
     </div>
   );
 }

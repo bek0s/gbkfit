@@ -12,7 +12,6 @@ import { Button } from './components/ui/basics';
 import { PlacesProvider } from './components/ui/places';
 import { Dataset, NewDataset } from './screens/dataset/DatasetScreen';
 import { DatasetsOverview } from './screens/dataset/DatasetsOverview';
-import { isKind } from './screens/dataset/model';
 import { GalaxiesOverview } from './screens/galaxy/GalaxiesOverview';
 import { GalaxyScreen } from './screens/galaxy/GalaxyScreen';
 import { Home } from './screens/Home';
@@ -25,7 +24,7 @@ import { FitterScreen } from './screens/fit/FitterScreen';
 import { LensesOverview } from './screens/lens/LensesOverview';
 import { ObservationsOverview } from './screens/observation/ObservationsOverview';
 import { LensScreen } from './screens/lens/LensScreen';
-import { Pending, PendingBlock } from './screens/Pending';
+import { PendingBlock } from './screens/Pending';
 import { NoiseScreen } from './screens/observation/NoiseScreen';
 import { ResponseScreen } from './screens/observation/Response';
 import { useRemembered } from './components/remember';
@@ -95,8 +94,7 @@ function ScreenView({ screen }: { screen: Screen }) {
     case 'block':
       return <BlockView folder={screen.folder} name={screen.name} />;
     case 'new-dataset':
-      if (!isKind(screen.data)) return <Pending title={<h1 className="bar-title">New dataset</h1>} />;
-      return <NewDataset kind={screen.data} />;
+      return <NewDataset />;
   }
 }
 
