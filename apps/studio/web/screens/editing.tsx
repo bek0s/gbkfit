@@ -6,9 +6,11 @@ import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { keys, useBlockPath, useCreateBlock, usePiece, useProject, useReadBlocks, useSchema, useUpdateBlock } from '../api/queries';
 import { useEdits } from '../components/history';
+import { freeName } from '../components/names';
 import { isObject, type Defs, type Options } from '../components/schema';
 import type { Saving } from '../shell/ScreenHead';
-import { useStudio } from '../studio';
+import { useStudio, type SharedAnswer } from '../studio';
+import { areSeveral, usersOf } from './users';
 
 export interface EditedBlock extends Saving {
   path: string;
@@ -50,8 +52,7 @@ export function useEditedBlock(project: string, folder: string, name: string): E
     complete: edits.complete,
     save: async () => {
       if (written) return;
-      await saving.mutateAsync([draft]);
-      edits.settle(draft);
+      if (await saving.save([draft])) edits.settle(draft);
     },
     revert: () => edits.set(null),
     undo: edits.undo,
@@ -71,8 +72,12 @@ export function useEditedBlock(project: string, folder: string, name: string): E
 // their files are written, or made. If any is not as it was when the edits
 // started (edited), the user is asked first: to write over it, or to open
 // the screen again as they are now; it is not saved unless written over.
+// If several others use them, the user is asked where the edits go first
+// (see screens/Shared): saved as new blocks, under a free name to be typed,
+// their screen opens in the place of this one.
 export function useSaveBlocks(project: string, blocks: { folder: string; name: string; saved: Options | undefined }[], edited: boolean) {
-  const { askChanged, reopen } = useStudio();
+  const { askChanged, askShared, goToNew, reopen, setUnnamed } = useStudio();
+  const info = useProject(project).data;
   const client = useQueryClient();
   const read = useReadBlocks(project);
   const update = useUpdateBlock();
@@ -81,26 +86,61 @@ export function useSaveBlocks(project: string, blocks: { folder: string; name: s
   // these are read again while there are edits)
   const base = useRef(blocks.map((block) => block.saved));
   if (!edited) base.current = blocks.map((block) => block.saved);
-  return useMutation({
-    mutationFn: async (contents: (Options | undefined)[]) => {
-      const files = await read(blocks);
-      if (files.some((file, i) => !same(file.content, base.current[i]) && !same(file.content, contents[i]))) {
-        const answer = await askChanged();
-        if (answer === 'reload') {
-          // (one that is gone is not shown as it was)
-          for (const file of files) if (file.content === undefined) client.removeQueries({ queryKey: keys.piece(file.path) });
-          reopen();
-        }
-        if (answer !== 'overwrite') throw new Error('Not saved: changed elsewhere');
+  const [{ folder, name }] = blocks;
+
+  // Where to save the edits (null: nowhere); isChanged: whether they change
+  // the first of the blocks, or only those that go with it (e.g. the values
+  // of a galaxy)
+  const ask = async (isChanged = true): Promise<SharedAnswer | null> => {
+    const users = usersOf(blocks, info?.links ?? []);
+    if (!edited || !areSeveral(users)) return 'all';
+    // (the runs of a fit can differ in their fitter, and in their values)
+    return askShared({ folder, name, users, locksRuns: isChanged && folder !== 'fitters' });
+  };
+
+  const saveHere = async (contents: (Options | undefined)[]) => {
+    const files = await read(blocks);
+    if (files.some((file, i) => !same(file.content, base.current[i]) && !same(file.content, contents[i]))) {
+      const answer = await askChanged();
+      if (answer === 'reload') {
+        // (one that is gone is not shown as it was)
+        for (const file of files) if (file.content === undefined) client.removeQueries({ queryKey: keys.piece(file.path) });
+        reopen();
       }
-      for (const [i, file] of files.entries()) {
-        const content = contents[i] ?? file.content;
-        if (content !== undefined && file.content === undefined) await create.mutateAsync({ folder: blocks[i].folder, name: blocks[i].name, content });
-        else if (content !== undefined && !same(content, file.content)) await update.mutateAsync({ path: file.path, content });
-        base.current[i] = content;
-      }
-    },
+      if (answer !== 'overwrite') throw new Error('Not saved: changed elsewhere');
+    }
+    for (const [i, file] of files.entries()) {
+      const content = contents[i] ?? file.content;
+      if (content !== undefined && file.content === undefined) await create.mutateAsync({ folder: blocks[i].folder, name: blocks[i].name, content });
+      else if (content !== undefined && !same(content, file.content)) await update.mutateAsync({ path: file.path, content });
+      base.current[i] = content;
+    }
+  };
+  const saveAsNew = async (contents: (Options | undefined)[]) => {
+    const free = freeName(name, blocks.flatMap((block) => info?.pieces[block.folder] ?? []));
+    for (const [i, content] of contents.entries()) if (content !== undefined) await create.mutateAsync({ folder: blocks[i].folder, name: free, content });
+    setUnnamed({ folder, name: free });
+    goToNew(async () => ({ kind: 'block', folder, name: free }), true);
+  };
+  const saving = useMutation({
+    mutationFn: ({ contents, to }: { contents: (Options | undefined)[]; to: SharedAnswer }) => (to === 'new' ? saveAsNew : saveHere)(contents),
   });
+
+  // Save them where it was answered; whether these blocks have them now
+  const write = async (contents: (Options | undefined)[], to: SharedAnswer): Promise<boolean> => {
+    await saving.mutateAsync({ contents, to });
+    return to === 'all';
+  };
+  return {
+    ask,
+    write,
+    save: async (contents: (Options | undefined)[]): Promise<boolean> => {
+      const to = await ask(!same(contents[0], blocks[0].saved));
+      return to !== null && write(contents, to);
+    },
+    isPending: saving.isPending,
+    error: saving.error,
+  };
 }
 
 // Whether two contents are the same, whatever the order of their options

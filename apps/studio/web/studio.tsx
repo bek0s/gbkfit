@@ -15,6 +15,7 @@ import { address, nameNow, parseAddress, sameScreen, type Screen } from './shell
 import { latestFirst, useRemembered } from './components/remember';
 import { sectionOf, type SectionKey } from './shell/sections';
 import { useTrail } from './shell/trail';
+import type { Block } from './screens/users';
 
 // The projects, and the blocks of each, remembered as opened: more than
 // are shown at first, so that others take the place of those taken off
@@ -91,11 +92,27 @@ export interface Studio {
   // Ask what to do with edits whose block changed elsewhere since they
   // started (null: nothing, the dialog was closed)
   askChanged: () => Promise<ChangedAnswer | null>;
+  // Ask where to save the edits of a block that several others use (see
+  // screens/Shared; null: nowhere, the dialog was closed); and what is
+  // asked now (null: nothing)
+  askShared: (block: SharedBlock) => Promise<SharedAnswer | null>;
+  sharing: Sharing | null;
   // Open the screen again, without its edits
   reopen: () => void;
 }
 
 export type ChangedAnswer = 'reload' | 'overwrite';
+
+// A block that is saved, what uses it, and whether the save changes the data
+// or the model of their fits, which those with results then cannot run
+// again
+export interface SharedBlock extends Block {
+  users: Block[];
+  locksRuns: boolean;
+}
+// (in all that use it, or as a new block)
+export type SharedAnswer = 'all' | 'new';
+export type Sharing = SharedBlock & { answer: (answer: SharedAnswer | null) => void };
 
 const StudioContext = createContext<Studio | null>(null);
 
@@ -163,6 +180,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setChanged(null);
     changed?.answer(answer);
   };
+  const [sharing, setSharing] = useState<Sharing | null>(null);
+  const askShared = useCallback(
+    (block: SharedBlock) =>
+      new Promise<SharedAnswer | null>((resolve) =>
+        setSharing({
+          ...block,
+          answer: (answer) => {
+            setSharing(null);
+            resolve(answer);
+          },
+        }),
+      ),
+    [],
+  );
 
   // (back and forward ask first too: until the user leaves, the address
   // goes back to the screen, an entry after the one asked for; leaving
@@ -367,9 +398,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       renamedTo,
       setUnsaved,
       askChanged,
+      askShared,
+      sharing,
       reopen,
     }),
-    [project, openProject, missing, recent, screen, screenKey, go, showRun, visited, places, forgetProject, forgetVisit, goToNew, unnamed, adding, searching, canGoBack, canGoForward, movedProject, movedBlock, renamedTo, setUnsaved, askChanged, reopen],
+    [project, openProject, missing, recent, screen, screenKey, go, showRun, visited, places, forgetProject, forgetVisit, goToNew, unnamed, adding, searching, canGoBack, canGoForward, movedProject, movedBlock, renamedTo, setUnsaved, askChanged, askShared, sharing, reopen],
   );
   return (
     <StudioContext.Provider value={studio}>

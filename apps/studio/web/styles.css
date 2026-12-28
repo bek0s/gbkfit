@@ -860,12 +860,12 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .dialog-form input:not([type="checkbox"]) { border: 1px solid var(--line2); background: var(--field); border-radius: 7px; padding: 6px 8px; font: var(--text-data); }
 .mono { font-family: var(--mono); }
 .dialog-form p { margin: 0; }
-/* (the files that a recipe is exported with, faint if they are left out) */
-.export-files { max-height: 30vh; overflow: auto; margin: 0; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 7px; list-style: none; font: var(--text-body); }
-.export-files li { display: flex; justify-content: space-between; gap: 12px; }
-.export-files .mono { overflow-wrap: anywhere; }
-.export-files small { flex: none; font: var(--text-data-small); color: var(--muted); }
-.export-files[data-left] { opacity: .55; }
+/* (a list in a dialog, see DialogList) */
+.dialog-list { max-height: 30vh; overflow: auto; margin: 0; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 7px; list-style: none; font: var(--text-body); }
+.dialog-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.dialog-list .mono { overflow-wrap: anywhere; }
+.dialog-list small { flex: none; font: var(--text-data-small); color: var(--muted); }
+.dialog-list[data-faint] { opacity: .55; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 @media (max-width: 900px) {

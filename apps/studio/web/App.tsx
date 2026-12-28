@@ -25,6 +25,7 @@ import { LensesOverview } from './screens/lens/LensesOverview';
 import { ObservationsOverview } from './screens/observation/ObservationsOverview';
 import { LensScreen } from './screens/lens/LensScreen';
 import { PendingBlock } from './screens/Pending';
+import { AskShared } from './screens/Shared';
 import { NoiseScreen } from './screens/observation/NoiseScreen';
 import { ResponseScreen } from './screens/observation/Response';
 import { useRemembered } from './components/remember';
@@ -70,6 +71,7 @@ function Layout() {
         <main className="stage">{project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}</main>
         <StatusBar connection={connection} />
         <Adding />
+        <AskShared />
         <GoTo onSettings={openSettings} />
         {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       </div>

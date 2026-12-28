@@ -190,7 +190,7 @@ export function useGalaxyDraft(project: string, name: string) {
   );
   const save = async () => {
     if (!dirty) return;
-    await saving.mutateAsync([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock]);
+    if (!(await saving.save([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock]))) return;
     // (as saved now, unless edited since; the history stays, to undo
     // past the save)
     setHistory((h) => (h.present === state ? { ...h, present: null } : h));

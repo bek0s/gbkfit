@@ -8,7 +8,7 @@ import { sizeText } from '../components/format';
 import { download } from '../components/save';
 import { Button } from '../components/ui/basics';
 import { Check } from '../components/ui/inputs';
-import { Dialog } from '../components/ui/overlays';
+import { Dialog, DialogList } from '../components/ui/overlays';
 
 export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: () => void }) {
   const { data: recipe, error } = useRecipe(path);
@@ -32,14 +32,7 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
         {files.length > 0 && (
           <>
             <Check checked={withFiles} onChange={setWithFiles} label={`With its data files, ${size}`} />
-            <ul className="export-files" data-left={!withFiles || undefined}>
-              {files.map((file) => (
-                <li key={file.name}>
-                  <span className="mono">{file.name}</span>
-                  <small>{sizeText(file.size)}</small>
-                </li>
-              ))}
-            </ul>
+            <DialogList label="The files" items={files.map(({ name, size: bytes }) => ({ key: name, name, note: sizeText(bytes) }))} isFaint={!withFiles} />
             {!withFiles && <p>It needs them in its folder, by these names.</p>}
           </>
         )}

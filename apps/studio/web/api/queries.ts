@@ -518,6 +518,13 @@ export function useRunProductTexts(runs: string[], kind: string): (string | null
   });
 }
 
+// Whether each of some runs of fits has a result, by their folders
+// (undefined until known)
+export function useRunsWithResults(runs: string[]): Map<string, boolean | undefined> {
+  const manifests = useQueries({ queries: keyed(runs.map(runQuery)) });
+  return new Map(runs.map((run, i) => [run, manifests[i]?.isError ? false : manifests[i]?.data?.products.some((product) => product.kind === 'fit_result')]));
+}
+
 export function useJobs() {
   return useQuery({ queryKey: keys.jobs, queryFn: () => data(api.GET('/api/v1/jobs')) });
 }

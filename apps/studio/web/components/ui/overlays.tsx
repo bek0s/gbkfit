@@ -56,6 +56,22 @@ export function Dialog({ title, onClose, wide, children }: { title: ReactNode; o
   );
 }
 
+// A list in a dialog, which scrolls if it is long: names, as their files
+// have them, each with a few words at its end (e.g. its size); faint, of
+// what is left out
+export function DialogList({ label, items, isFaint = false }: { label: string; items: { key: string; name: string; note: ReactNode }[]; isFaint?: boolean }) {
+  return (
+    <ul className="dialog-list" aria-label={label} tabIndex={0} data-faint={isFaint || undefined}>
+      {items.map(({ key, name, note }) => (
+        <li key={key}>
+          <span className="mono">{name}</span>
+          <small>{note}</small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // A panel that opens from a button of a bar (which has target as what it
 // holds), with more than a menu can hold (e.g. a list with buttons):
 // Escape, or a click elsewhere, closes it; content is given what closes it

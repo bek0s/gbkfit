@@ -25,7 +25,7 @@ import { ChoiceBox } from '../../components/ui/rows';
 import { HeadMenu, useBlockHead } from '../../shell/BlockMenu';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '../../shell/Notices';
 import { UsedBy } from '../../shell/UsedBy';
-import { useStudio } from '../../studio';
+import { useStudio, type SharedAnswer } from '../../studio';
 import { SaveButton, ScreenHead, UndoRedo } from '../../shell/ScreenHead';
 import { useSaveBlocks, useUnsaved } from '../editing';
 import { Files } from './Files';
@@ -276,9 +276,11 @@ function EditDataset({
   const saving = useSaveBlocks(root, [{ folder: 'datasets', name, saved }], true);
   const remove = useDeleteData();
   const client = useQueryClient();
+  // (asked before its files are prepared)
+  const to = useRef<SharedAnswer>('all');
   const commit = useCommit(root, editor, async (options, prepared) => {
     const content = savedAgain(info, saved, options, prepared);
-    await saving.mutateAsync([content]);
+    if (!(await saving.write([content], to.current))) return;
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
     if (record) {
@@ -288,6 +290,12 @@ function EditDataset({
     void client.invalidateQueries({ queryKey: ['preparation'] });
     onDone();
   });
+  const save = async () => {
+    const answer = await saving.ask();
+    if (answer === null) return;
+    to.current = answer;
+    commit.commit();
+  };
   const dirty = JSON.stringify(editor.state.draft) !== JSON.stringify(initial);
   useUnsaved(dirty);
   const copying = useCopyConfig(savedAgain(info, saved, editor.options, false));
@@ -300,7 +308,7 @@ function EditDataset({
           <BarButton title="Leaves it as it was" onClick={onDone}>
             Cancel
           </BarButton>
-          <SaveButton disabled={hasErrors(problems) || editor.reading || !dirty} saving={commit.busy} title={commit.phase ?? undefined} onClick={commit.commit} />
+          <SaveButton disabled={hasErrors(problems) || editor.reading || !dirty} saving={commit.busy} title={commit.phase ?? undefined} onClick={() => void save()} />
         </ScreenHead>
         {copying.said}
         <EditorBody project={root} editor={editor} />

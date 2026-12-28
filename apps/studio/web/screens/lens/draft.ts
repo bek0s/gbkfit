@@ -52,8 +52,7 @@ export function useLensDraft(project: string, name: string) {
     if (!dirty) return;
     // (the other options of the params block, e.g. its priors, as they
     // were)
-    await saving.mutateAsync([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock]);
-    edits.settle(state);
+    if (await saving.save([state.options, paramsDirty ? { ...paramsBlock, properties } : paramsBlock])) edits.settle(state);
   };
   return {
     state,

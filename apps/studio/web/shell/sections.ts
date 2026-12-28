@@ -6,6 +6,7 @@
 // screen of all its blocks. A block folds into its owner when it has no
 // screen of its own: the parameters of a galaxy are part of the galaxy's
 // screen.
+import { inSentence } from '../components/format';
 import type { Screen } from './navigation';
 
 export type SectionKey = 'home' | 'data' | 'galaxies' | 'lenses' | 'observations' | 'compare' | 'fit';
@@ -85,4 +86,14 @@ export function groupOf(folder: string): Group | undefined {
 // What a block of a folder is (e.g. 'Galaxy')
 export function kindOf(folder: string): string {
   return groupOf(folder)?.kind ?? OTHER_KINDS[folder] ?? folder;
+}
+
+// How many some blocks are, of each kind (e.g. '1 observation and 4 fits')
+export function countsText(blocks: { folder: string }[]): string {
+  return [...new Set(blocks.map((block) => block.folder))]
+    .map((folder) => {
+      const count = blocks.filter((block) => block.folder === folder).length;
+      return `${count} ${inSentence(count === 1 ? kindOf(folder) : (groupOf(folder)?.title ?? folder))}`;
+    })
+    .join(' and ');
 }

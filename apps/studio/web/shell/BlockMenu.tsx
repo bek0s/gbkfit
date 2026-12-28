@@ -14,12 +14,12 @@ import { useComparing } from '../components/comparison';
 import { inSentence } from '../components/format';
 import { MoreIcon } from '../components/icons';
 import { Button, Named } from '../components/ui/basics';
-import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
+import { Dialog, DialogList, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 import { ExportRecipeDialog } from './ExportRecipe';
 import { UPDATE_FIRST, useOlder } from './Notices';
 import type { Saving } from './ScreenHead';
-import { kindOf } from './sections';
+import { countsText, kindOf } from './sections';
 
 // A block on its screen: whether it has edits, and what writes it as shown
 type Draft = Pick<Saving, 'dirty' | 'save'>;
@@ -246,6 +246,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const references = useReferences(path);
   // (not the comparisons of its fits, whose runs keep what they fitted)
   const named = (references.data ?? []).filter((block) => block.folder !== 'comparisons');
+  const isMixed = named.some((block) => block.folder !== named[0].folder);
   const what = inSentence(kindOf(folder));
   // (of a fit: its runs, by their folders, which it asks about)
   const allRuns = useProject(project).data?.runs ?? [];
@@ -272,9 +273,10 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
     >
       <div className="dialog-form">
         {named.length > 0 && (
-          <p>
-            Used by <NamedList names={named.map((block) => block.name)} />
-          </p>
+          <>
+            <p>Used by {countsText(named)}:</p>
+            <DialogList label="What uses it" items={named.map((block) => ({ key: `${block.folder}/${block.name}`, name: block.name, note: isMixed && inSentence(kindOf(block.folder)) }))} />
+          </>
         )}
         {folder === 'datasets' && <p>Its data files stay in the project.</p>}
         {runs.length > 0 && <p>It has {runs.length === 1 ? 'a run' : `${runs.length} runs`}.</p>}

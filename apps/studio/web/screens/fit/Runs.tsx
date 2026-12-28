@@ -15,6 +15,7 @@ import { changeTexts, type ChangeTexts } from './changes';
 import { warnedText, warningsOf, type FitResult, type FitWarning } from './result';
 
 type Job = NonNullable<ReturnType<typeof useJobs>['data']>[number];
+type ProjectRun = NonNullable<ReturnType<typeof useProject>['data']>['runs'][number];
 
 export interface RunEntry {
   // (its folder, or the id of its job before it has a run)
@@ -77,21 +78,24 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null | unde
 export function useFitRuns(project: string, name: string, path: string): RunEntry[] {
   const runs = useProject(project).data?.runs ?? [];
   const jobs = useJobs().data ?? [];
-  return useMemo(() => {
-    const mine = jobs.filter((job) => job.task === 'fit' && job.options.config === path);
-    // (of a run, the last that made it or resumed it)
-    const jobOf = (run: string) => jobs.findLast((job) => (job.task === 'fit' && job.run === run) || (job.task === 'resume' && job.options.output_dir === run)) ?? null;
-    // (in the order of their numbers, as the server lists them)
-    const entries: RunEntry[] = runs
-      .filter((run) => run.setup === name)
-      .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: jobOf(run.path) }));
-    for (const job of mine) {
-      if (job.run !== null && entries.some((entry) => entry.run === job.run)) continue;
-      if (job.state !== 'queued' && job.state !== 'running') continue;
-      entries.push({ key: job.id, title: 'Waiting', setup: name, number: null, run: job.run, job });
-    }
-    return entries;
-  }, [runs, jobs, name, path]);
+  return useMemo(() => runsOf(runs, jobs, name, path), [runs, jobs, name, path]);
+}
+
+// The same, of the runs of its project and the jobs of the server
+export function runsOf(runs: ProjectRun[], jobs: Job[], name: string, path: string): RunEntry[] {
+  const mine = jobs.filter((job) => job.task === 'fit' && job.options.config === path);
+  // (of a run, the last that made it or resumed it)
+  const jobOf = (run: string) => jobs.findLast((job) => (job.task === 'fit' && job.run === run) || (job.task === 'resume' && job.options.output_dir === run)) ?? null;
+  // (in the order of their numbers, as the server lists them)
+  const entries: RunEntry[] = runs
+    .filter((run) => run.setup === name)
+    .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: jobOf(run.path) }));
+  for (const job of mine) {
+    if (job.run !== null && entries.some((entry) => entry.run === job.run)) continue;
+    if (job.state !== 'queued' && job.state !== 'running') continue;
+    entries.push({ key: job.id, title: 'Waiting', setup: name, number: null, run: job.run, job });
+  }
+  return entries;
 }
 
 // The texts of what changed in the recipe of a run, or of a setup (their
