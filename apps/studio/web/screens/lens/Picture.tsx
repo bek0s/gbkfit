@@ -1,19 +1,29 @@
 // What a lens makes of a source behind it (see the server's LensViewInfo):
-// the image plane, as the images of a round test source (each pixel shot
+// the image plane, as the images of a round test source (each point shot
 // back to the source plane through the deflection of the lens: beta =
 // theta - alpha), or as the convergence or the magnification of the lens
 // (of the Jacobian of its deflection, by finite differences), with its
 // critical curves and the handles of the piece selected (dragged, they set
-// its parameters); and the source plane, with its caustics and the source,
-// which a drag moves (not saved). Each plane has a scale bar and the
-// compass of the sky (north up, east left; +x is west). The field is that
-// of the view (see LensFrame), which its bar zooms by round steps or fits
+// its parameters); and at its side (under it, in a narrow picture) the
+// source plane, with its caustics and the test source, which a drag moves,
+// and the numbers of the source (not saved). The planes (north up, east
+// left; +x is west) are in the colour map of the maps; their field is that
+// of the view (see LensFrame), which the bar zooms by round steps or fits
 // to the lens again.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useElementSize } from '@mantine/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { LensFrame, LensView } from '../../api/queries';
-import { fmt, significant } from '../../components/format';
+import { ColourBar, type Scale } from '../../components/ColourBar';
+import { rampColour, rampStops, useColourMap, useScheme } from '../../components/colours';
+import { KeyLine } from '../../components/CurvePlot';
+import { fmt, significant, ticks } from '../../components/format';
+import { PictureName } from '../../components/MapPanel';
+import { placeIn, valueIn } from '../../components/ParamRow';
 import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
-import { Track } from '../../components/ui/rows';
+import { Check } from '../../components/ui/inputs';
+import { InPlace } from '../../components/ui/places';
+import { NumberInput, Row, Track } from '../../components/ui/rows';
+import { FieldTool, Picture, ToolBar, ViewTabs, type ViewItem } from '../../components/ui/views';
 import { snap } from '../../components/values';
 import type { Dots, Handles } from './LensScreen';
 
@@ -26,13 +36,26 @@ export interface Source {
 
 type Mode = 'images' | 'kappa' | 'mu';
 
-const MODES: [Mode, string][] = [
-  ['images', 'Images'],
-  ['kappa', 'Convergence κ'],
-  ['mu', 'Magnification μ'],
+const MODES: ViewItem<Mode>[] = [
+  { value: 'images', label: 'Images' },
+  { value: 'kappa', label: 'Convergence κ' },
+  { value: 'mu', label: 'Magnification μ' },
 ];
 
-// The pixels across a picture
+// The values that the colours of the image plane run over: the light of the
+// images (that of the centre of the source: 1), the convergence, and the
+// magnification, whatever its sign
+const COLOURS: Record<Mode, { range: [number, number]; scale: Scale }> = {
+  images: { range: [0, 1], scale: 'linear' },
+  kappa: { range: [0, 2], scale: 'linear' },
+  mu: { range: [1, 100], scale: 'log' },
+};
+
+// The colours of the curves (tokens)
+const CRITICAL = 'cat1';
+const CAUSTIC = 'cat2';
+
+// The pixels across a plane
 const PIXELS = 300;
 
 // The largest test source, in half-widths of the field
@@ -56,6 +79,7 @@ export function LensPicture({
   onFit,
   source,
   onSource,
+  selected,
   handles,
   dots,
   onPick,
@@ -70,6 +94,8 @@ export function LensPicture({
   onFit: () => void;
   source: Source;
   onSource: (source: Source) => void;
+  // The piece selected, and its handles
+  selected: string | null;
   handles: Handles;
   // The centres of the other pieces, and what a click on one does; what
   // Esc does (the piece no longer selected)
@@ -79,89 +105,90 @@ export function LensPicture({
   onHandle: (name: string, value: number) => void;
 }) {
   const [mode, setMode] = useState<Mode>('images');
+  const [curves, setCurves] = useState(true);
+  const [showHandles, setShowHandles] = useState(true);
   useEffect(() => {
     const key = (event: KeyboardEvent) => event.key === 'Escape' && !(event.target instanceof HTMLInputElement) && onClearPick();
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [onClearPick]);
-  const [curves, setCurves] = useState(true);
-  const [showHandles, setShowHandles] = useState(true);
-  // (nothing drawn yet: why, or a wait)
-  if (!view) return <div className="ob-view lp-view">{note ? <p className="ob-empty">{note.text}</p> : <div className="gx-map-wait" />}</div>;
-  const largest = LARGEST_SOURCE * view.half;
+  const shown = showHandles ? handles : null;
   return (
-    <div className="ob-view lp-view">
-      <div className="lp-tools">
-        <span className="lp-grp lp-grp-even" role="tablist" aria-label="What the image plane shows">
-          {MODES.map(([key, title]) => (
-            <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)}>
-              {title}
-            </button>
-          ))}
-        </span>
-        <span className="lp-grp lp-grp-even">
-          <button type="button" aria-pressed={curves} title="The critical curves and the caustics" onClick={() => setCurves(!curves)}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path className="lp-ic-critical" d="M2 11c2-6 10-6 12 0" />
-              <path className="lp-ic-caustic" d="M5 13c1.5-2 4.5-2 6 0" />
-            </svg>
-            Curves
-          </button>
-          <button type="button" aria-pressed={showHandles} title="The handles of the selected piece" onClick={() => setShowHandles(!showHandles)}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="5.5" />
-              <circle className="lp-ic-fill" cx="8" cy="8" r="1.4" />
-              <circle className="lp-ic-fill" cx="13.5" cy="8" r="1.4" />
-            </svg>
-            Handles
-          </button>
-        </span>
-        <span className="lp-field">
-          Field
-          <span className="lp-grp">
-            <button type="button" className="lp-grp-icon" title="Zoom out" aria-label="Zoom out" onClick={() => onZoom(true)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" /></svg>
-            </button>
-            <span className="lp-grp-val">{significant(2 * view.half, 3)}″</span>
-            <button type="button" className="lp-grp-icon" title="Zoom in" aria-label="Zoom in" onClick={() => onZoom(false)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8M8 4v8" /></svg>
-            </button>
-            <button type="button" className="lp-grp-icon" title="Fit the field to the lens" aria-label="Fit the field to the lens" onClick={onFit}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" /></svg>
-            </button>
-          </span>
-        </span>
-      </div>
-      <div className="lp-planes">
-        <figure className="lp-plane-box lp-image-box">
-          <figcaption>
-            Image plane
-            {note ? (
-              <span className="lp-key" data-bad={note.bad || undefined} title={note.text}>
-                {note.text}
-              </span>
-            ) : (
-              <span className="lp-key" data-off={!curves || view.critical.length === 0 || undefined}><i className="lp-key-critical" /> critical curves</span>
-            )}
-          </figcaption>
-          <ImagePlane view={view} source={source} mode={mode} curves={curves} handles={showHandles ? handles : null} dots={showHandles ? dots : []} onPick={onPick} onHandle={onHandle} />
-        </figure>
-        <figure className="lp-plane-box lp-source-box">
-          <figcaption>
-            Source plane
-            <span className="lp-key" data-off={!curves || view.caustics.length === 0 || undefined}><i className="lp-key-caustic" /> caustics</span>
-          </figcaption>
-          <SourcePlane view={view} source={source} curves={curves} onSource={onSource} />
-          <div className="lp-src">
-            <span><span className="lp-src-name">Test source </span>σ</span>
-            <Track at={Math.min(1, source.size / largest)} onAt={(t) => onSource({ ...source, size: Math.max(largest / 50, snap(t * largest, [0, largest])) })} />
-            <span className="lp-src-v">{fmt(source.size)}″</span>
+    <Picture label="The picture of the lens" className="ln">
+      <ViewTabs label="What the image plane shows" items={MODES} value={mode} onChange={setMode} />
+      <ToolBar end={<FieldTool text={view ? `${significant(2 * view.half, 3)}″` : ''} whole="Fit the field to the lens" onWider={view && (() => onZoom(true))} onNarrower={view && (() => onZoom(false))} onWhole={view && onFit} />}>
+        <Check checked={curves} onChange={setCurves} label="Curves" title="The critical curves and the caustics" />
+        <Check checked={showHandles} onChange={setShowHandles} label="Handles" title="The handles of the piece selected, and the centres of the others" />
+      </ToolBar>
+      {view ? (
+        <div className="picture-body ln-planes">
+          <figure className="ln-image">
+            <PictureName title="Image plane">
+              {note ? (
+                <span className="ln-key" data-bad={note.bad || undefined} title={note.text}>
+                  <span>{note.text}</span>
+                </span>
+              ) : (
+                <span className="ln-key">
+                  {curves && view.critical.length > 0 && <CurveKey colour={CRITICAL}>critical curves</CurveKey>}
+                  {shown?.kind === 'shape' && shown.keys.posa && (
+                    <CurveKey colour="fg" dash="4 3">
+                      {shown.keys.theta_e ? 'mass contour' : 'shape'} <span className="ln-key-of">of {selected}</span>
+                    </CurveKey>
+                  )}
+                </span>
+              )}
+            </PictureName>
+            <ImagePlane view={view} source={source} mode={mode} curves={curves} handles={shown} dots={showHandles ? dots : []} onPick={onPick} onHandle={onHandle} />
+            <ColourBar {...COLOURS[mode]} diverging={false} unit="" />
+          </figure>
+          <div className="ln-side">
+            <figure>
+              <PictureName title="Source plane">
+                <span className="ln-key">{curves && view.caustics.length > 0 && <CurveKey colour={CAUSTIC}>caustics</CurveKey>}</span>
+              </PictureName>
+              <SourcePlane view={view} source={source} curves={curves} onSource={onSource} />
+            </figure>
+            <TestSource view={view} source={source} onSource={onSource} />
           </div>
-        </figure>
-      </div>
-    </div>
+        </div>
+      ) : (
+        <div className="picture-body">{note ? <p className="ln-none">{note.text}</p> : <div className="gx-map-wait" />}</div>
+      )}
+    </Picture>
   );
 }
+
+// A curve of a plane, in the line of its name
+function CurveKey({ colour, dash, children }: { colour: string; dash?: string; children: ReactNode }) {
+  return (
+    <span>
+      <KeyLine colour={colour} dash={dash} />
+      {children}
+    </span>
+  );
+}
+
+// --- The lens, on the grid of its deflection ---------------------------
+
+// Where the light seen at a point of the image plane comes from, on the
+// source plane
+function raysOf(view: LensView): (x: number, y: number) => [number, number] {
+  const at = gridOf(view);
+  return (x, y) => {
+    const [gx, gy] = at(x, y);
+    return [x - bilinear(view.alpha_x, view.size, gx, gy), y - bilinear(view.alpha_y, view.size, gx, gy)];
+  };
+}
+
+// The place of a point on the grid of a view, in its steps
+function gridOf({ half, centre: [cx, cy], size }: LensView): (x: number, y: number) => [number, number] {
+  const perArcsec = (size - 1) / (2 * half);
+  return (x, y) => [(x - cx + half) * perArcsec, (y - cy + half) * perArcsec];
+}
+
+// The light of a source at a point of its plane (at its centre: 1)
+const lightOf = (source: Source, x: number, y: number) => Math.exp(-((x - source.x) ** 2 + (y - source.y) ** 2) / (2 * source.size ** 2));
 
 // The fields of the deflection on its grid, for the maps of the lens: its
 // convergence (half the divergence) and the determinant of the Jacobian of
@@ -191,6 +218,159 @@ function lensFields(view: LensView) {
   return { kappa, det };
 }
 
+// How many times the lens magnifies a source: the light of its images in
+// the field over its own, on points close enough for its size
+function magnificationOf(view: LensView, source: Source): number {
+  const n = Math.min(900, Math.max(PIXELS, Math.ceil((6 * view.half) / source.size)));
+  const step = (2 * view.half) / n;
+  const [x0, y0] = [view.centre[0] - view.half + step / 2, view.centre[1] - view.half + step / 2];
+  const rays = raysOf(view);
+  let sum = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) sum += lightOf(source, ...rays(x0 + i * step, y0 + j * step));
+  return (sum * step ** 2) / (2 * Math.PI * source.size ** 2);
+}
+
+// A map (n by n, row-major, the first row at the lowest y) between its
+// points
+function bilinear(values: ArrayLike<number>, n: number, gx: number, gy: number): number {
+  const x0 = Math.max(0, Math.min(n - 2, Math.floor(gx)));
+  const y0 = Math.max(0, Math.min(n - 2, Math.floor(gy)));
+  const fx = Math.min(1, Math.max(0, gx - x0));
+  const fy = Math.min(1, Math.max(0, gy - y0));
+  const at = (x: number, y: number) => values[y * n + x];
+  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+}
+
+// --- A plane -------------------------------------------------------------
+
+// Where things are on a plane as it is drawn (px, from its top left corner),
+// and the point under the pointer (arcsec)
+interface Place {
+  width: number;
+  x: (x: number) => number;
+  y: (y: number) => number;
+  length: (arcsec: number) => number;
+  pointer: (event: { clientX: number; clientY: number }) => [number, number];
+}
+
+// The room of a number along the edges of a plane (px), and how far one is
+// from their ends, at the least
+const ROOM = 70;
+const END = 12;
+
+// A plane of a field: a map (at a point, the fraction of the ramp of its
+// colour), what is drawn over it, the marks of the sky, and the positions
+// along its left and lower edges; the point under the pointer reads in the
+// bar at the foot, with what the map has there (read)
+function Plane({
+  view,
+  half,
+  map,
+  read,
+  label,
+  title,
+  onDrag,
+  children,
+}: {
+  view: LensView;
+  half: number;
+  map: (x: number, y: number) => number;
+  read?: (x: number, y: number) => string;
+  label: string;
+  title?: string;
+  // (a press, and the drag from it, anywhere on it)
+  onDrag?: (point: [number, number]) => void;
+  children: (place: Place) => ReactNode;
+}) {
+  const [cx, cy] = view.centre;
+  const { ref, width } = useElementSize();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [pointer, setPointer] = useState<[number, number] | null>(null);
+  // (in the colours of the theme and scheme of the page, and the colour map
+  // chosen, as they change)
+  const scheme = useScheme();
+  const chosen = useColourMap();
+  useEffect(() => {
+    const context = canvas.current?.getContext('2d');
+    if (!context) return;
+    const stops = rampStops(false);
+    const colours = Array.from({ length: 256 }, (_, i) => rampColour(stops, i / 255));
+    const image = context.createImageData(PIXELS, PIXELS);
+    const step = (2 * half) / PIXELS;
+    for (let j = 0; j < PIXELS; j++) {
+      for (let i = 0; i < PIXELS; i++) {
+        const at = map(cx - half + (i + 0.5) * step, cy + half - (j + 0.5) * step);
+        const [r, g, b] = colours[Math.round(255 * Math.max(0, Math.min(1, at)))];
+        image.data.set([r, g, b, 255], (j * PIXELS + i) * 4);
+      }
+    }
+    context.putImageData(image, 0, 0);
+  }, [map, half, cx, cy, scheme, chosen]);
+  const place: Place = {
+    width,
+    x: (x) => ((x - cx + half) / (2 * half)) * width,
+    y: (y) => ((cy + half - y) / (2 * half)) * width,
+    length: (arcsec) => (arcsec / (2 * half)) * width,
+    pointer: ({ clientX, clientY }) => {
+      const box = canvas.current!.getBoundingClientRect();
+      return [cx - half + ((clientX - box.left) / box.width) * 2 * half, cy + half - ((clientY - box.top) / box.height) * 2 * half];
+    },
+  };
+  const numbers = (centre: number, at: (value: number) => number) => ticks(centre - half, centre + half, Math.max(2, Math.floor(width / ROOM))).filter((value) => at(value) > END && at(value) < width - END);
+  return (
+    <div
+      className="ln-plane"
+      ref={ref}
+      title={title}
+      data-drags={onDrag !== undefined || undefined}
+      onPointerDown={
+        onDrag &&
+        ((event) => {
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          onDrag(place.pointer(event));
+        })
+      }
+      onPointerMove={(event) => {
+        setPointer(place.pointer(event));
+        if (event.buttons & 1) onDrag?.(place.pointer(event));
+      }}
+      onPointerLeave={() => setPointer(null)}
+    >
+      <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label={label} />
+      {width > 0 && (
+        <>
+          {numbers(cx, place.x).map((x) => (
+            <span key={x} className="ln-number" data-axis="x" style={{ left: place.x(x) }}>
+              {significant(x, 3)}″
+            </span>
+          ))}
+          {numbers(cy, place.y).map((y) => (
+            <span key={y} className="ln-number" data-axis="y" style={{ top: place.y(y) }}>
+              {significant(y, 3)}″
+            </span>
+          ))}
+          <svg className="ln-over" width={width} height={width}>
+            {children(place)}
+          </svg>
+        </>
+      )}
+      <ScaleBar length={barLength(view.half)} half={half} />
+      <Compass />
+      {pointer && (
+        <InPlace name="readout">
+          ({fmt(pointer[0])}″, {fmt(pointer[1])}″){read && ` · ${read(...pointer)}`}
+        </InPlace>
+      )}
+    </div>
+  );
+}
+
+// Curves of a view, as a path on a plane
+function curvePath(lines: number[][][], place: Place): string {
+  return lines.map((line) => `M${line.map(([x, y]) => `${place.x(x).toFixed(1)},${place.y(y).toFixed(1)}`).join('L')}`).join('');
+}
+
 function ImagePlane({
   view,
   source,
@@ -210,116 +390,135 @@ function ImagePlane({
   onPick: (piece: string) => void;
   onHandle: (name: string, value: number) => void;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const fields = useMemo(() => lensFields(view), [view]);
-  const [pointer, setPointer] = useState<[number, number] | null>(null);
-  useEffect(() => {
-    const context = canvas.current?.getContext('2d');
-    if (!context) return;
-    const n = view.size;
-    const h = view.half;
-    const [cx, cy] = view.centre;
-    const image = context.createImageData(PIXELS, PIXELS);
-    for (let j = 0; j < PIXELS; j++) {
-      for (let i = 0; i < PIXELS; i++) {
-        const x = cx - h + ((i + 0.5) / PIXELS) * 2 * h;
-        const y = cy + h - ((j + 0.5) / PIXELS) * 2 * h;
-        const gx = ((x - cx + h) / (2 * h)) * (n - 1);
-        const gy = ((y - cy + h) / (2 * h)) * (n - 1);
-        let rgb: [number, number, number];
-        if (mode === 'images') {
-          const ax = bilinear(view.alpha_x, n, gx, gy);
-          const ay = bilinear(view.alpha_y, n, gx, gy);
-          const light = Math.exp(-((x - ax - source.x) ** 2 + (y - ay - source.y) ** 2) / (2 * source.size ** 2));
-          rgb = [255 * Math.min(1, light * 1.1), 200 * light, 90 * light];
-        } else if (mode === 'kappa') {
-          const t = Math.sqrt(Math.max(0, Math.min(1, bilinear(fields.kappa, n, gx, gy) / 1.5)));
-          rgb = [20 + 235 * t, 14 + 150 * t * t, 40 + 30 * t];
-        } else {
-          const det = bilinear(fields.det, n, gx, gy);
-          const m = Math.min(1, Math.log10(1 + 1 / Math.abs(det)) / 1.6);
-          rgb = det > 0 ? [30 + 225 * m, 22 + 150 * m, 20 + 50 * m] : [20 + 60 * m, 30 + 140 * m, 50 + 205 * m];
-        }
-        image.data.set([rgb[0], rgb[1], rgb[2], 255], (j * PIXELS + i) * 4);
-      }
-    }
-    context.putImageData(image, 0, 0);
-  }, [view, source, mode, fields]);
-  const h = view.half;
-  const [cx, cy] = view.centre;
-  const world = (event: React.PointerEvent<Element>, box: DOMRect): [number, number] => [
-    cx - h + ((event.clientX - box.left) / box.width) * 2 * h,
-    cy + h - ((event.clientY - box.top) / box.height) * 2 * h,
-  ];
+  // (what the map has at a point: its light, its convergence, or its
+  // magnification, negative where the image is mirrored)
+  const valueAt = useCallback(
+    (x: number, y: number) => {
+      if (mode === 'images') return lightOf(source, ...raysOf(view)(x, y));
+      const [gx, gy] = gridOf(view)(x, y);
+      return mode === 'kappa' ? bilinear(fields.kappa, view.size, gx, gy) : 1 / bilinear(fields.det, view.size, gx, gy);
+    },
+    [view, fields, mode, source],
+  );
+  const map = useCallback(
+    (x: number, y: number) => {
+      const value = valueAt(x, y);
+      const [low, high] = COLOURS[mode].range;
+      return mode === 'mu' ? Math.log(Math.abs(value) / low) / Math.log(high / low) : (value - low) / (high - low);
+    },
+    [valueAt, mode],
+  );
+  // (the light to a thousandth of that of the centre of the source)
+  const read = (x: number, y: number) => (mode === 'images' ? `light ${Number(valueAt(x, y).toFixed(3))}` : `${mode === 'mu' ? 'μ' : 'κ'} ${significant(valueAt(x, y), 3)}`);
   return (
-    <div
-      className="lp-plane"
-      onPointerMove={(event) => setPointer(world(event, event.currentTarget.getBoundingClientRect()))}
-      onPointerLeave={() => setPointer(null)}
-    >
-      <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="What the lens makes of the source" />
-      <svg className="lp-overlay" viewBox={`${cx - h} ${-cy - h} ${2 * h} ${2 * h}`} preserveAspectRatio="none">
-        {curves && view.critical.map((line, k) => <polyline key={k} className="lp-critical" points={points(line)} />)}
-        {dots.map((dot) => (
-          <circle key={dot.piece} className="lp-h-pick" cx={dot.x} cy={-dot.y} r={h * 0.018} style={{ fill: dot.colour }} onClick={() => onPick(dot.piece)}>
-            <title>Select the piece</title>
-          </circle>
-        ))}
-        {handles && <HandleShapes handles={handles} half={h} onHandle={onHandle} world={world} />}
-      </svg>
-      <ScaleBar length={barLength(view.half)} half={h} />
-      <Compass />
-      {pointer && (
-        <span className="lp-readout">
-          x {fmt(pointer[0])}″ · y {fmt(pointer[1])}″
-        </span>
+    <Plane view={view} half={view.half} map={map} read={read} label="What the lens makes of the source">
+      {(place) => (
+        <>
+          {curves && <path className="ln-curve" d={curvePath(view.critical, place)} style={{ stroke: `var(--${CRITICAL})` }} />}
+          {dots.map((dot) => (
+            <circle key={dot.piece} className="ln-dot" cx={place.x(dot.x)} cy={place.y(dot.y)} r={6} style={{ fill: dot.colour }} onClick={() => onPick(dot.piece)}>
+              <title>Select {dot.piece}</title>
+            </circle>
+          ))}
+          {handles && <HandleShapes handles={handles} half={view.half} place={place} onHandle={onHandle} />}
+        </>
       )}
-    </div>
+    </Plane>
   );
 }
+
+function SourcePlane({ view, source, curves, onSource }: { view: LensView; source: Source; curves: boolean; onSource: (source: Source) => void }) {
+  const half = view.half / 2;
+  const map = useCallback((x: number, y: number) => lightOf(source, x, y), [source]);
+  const rounded = (value: number) => snap(value, [0, 2 * half]);
+  return (
+    <Plane view={view} half={half} map={map} label="The source" title="Drag to move the test source" onDrag={([x, y]) => onSource({ ...source, x: rounded(x), y: rounded(y) })}>
+      {(place) => (
+        <>
+          {curves && <path className="ln-curve" d={curvePath(view.caustics, place)} style={{ stroke: `var(--${CAUSTIC})` }} />}
+          <circle className="ln-knob" cx={place.x(source.x)} cy={place.y(source.y)} r={6} />
+        </>
+      )}
+    </Plane>
+  );
+}
+
+// The numbers of the test source, and how many times it is magnified
+function TestSource({ view, source, onSource }: { view: LensView; source: Source; onSource: (source: Source) => void }) {
+  const magnification = useMemo(() => magnificationOf(view, source), [view, source]);
+  const times = significant(magnification, 3);
+  const magnified = times === '1' ? 'not magnified' : `magnified ${times} times`;
+  const [cx, cy] = view.centre;
+  const largest = LARGEST_SOURCE * view.half;
+  const rows: { key: keyof Source; title: string; span: [number, number]; valid?: (value: number) => boolean; allowed?: string }[] = [
+    { key: 'size', title: 'Size σ', span: [largest / 50, largest], valid: (v) => Number.isFinite(v) && v > 0, allowed: 'above 0' },
+    { key: 'x', title: 'Position (x)', span: [cx - view.half / 2, cx + view.half / 2] },
+    { key: 'y', title: 'Position (y)', span: [cy - view.half / 2, cy + view.half / 2] },
+  ];
+  return (
+    <section className="ln-source" aria-label="The test source">
+      <PictureName title="Test source" about={<span title="The light of its images in the field over its own">{magnified}</span>} />
+      {rows.map(({ key, title, span, valid, allowed }) => (
+        <Row
+          key={key}
+          title={title}
+          unit="″"
+          box={<NumberInput value={source[key]} label={`The test source: ${title}`} valid={valid} allowed={allowed} onChange={(value) => onSource({ ...source, [key]: value })} />}
+          beside={<Track at={placeIn(span, source[key])} label={`The test source: ${title}`} onAt={(at) => onSource({ ...source, [key]: valueIn(span, at) })} />}
+        />
+      ))}
+    </section>
+  );
+}
+
+// --- The handles -----------------------------------------------------------
+
+// The room that the words of a handle need on either side of it (px)
+const WORDS = 66;
 
 // The handles of a piece (see handlesOf): a drag of one sets the
 // parameters it shows, to the values under the pointer (which the screen
 // settles and rounds as their rows do)
-function HandleShapes({ handles, half, onHandle, world }: { handles: NonNullable<Handles>; half: number; onHandle: (name: string, value: number) => void; world: (event: React.PointerEvent<Element>, box: DOMRect) => [number, number] }) {
+function HandleShapes({ handles, half, place, onHandle }: { handles: NonNullable<Handles>; half: number; place: Place; onHandle: (name: string, value: number) => void }) {
   const { keys, values } = handles;
   const v = (key: keyof typeof keys, fallback = 0) => (keys[key] ? values[keys[key]!] : fallback);
   const angle = (dx: number, dy: number) => ((((Math.atan2(-dx, dy) * 180) / Math.PI) % 180) + 180) % 180;
-  const r = half * 0.024;
-  const drag = (onMove: (x: number, y: number) => void) => ({
-    onPointerDown: (event: React.PointerEvent<SVGCircleElement>) => {
-      // (no text selected by the drag, which would cancel it; see Track)
-      event.preventDefault();
-      event.stopPropagation();
-      (event.currentTarget.ownerSVGElement ?? event.currentTarget).setPointerCapture(event.pointerId);
-      const svg = event.currentTarget.ownerSVGElement!;
-      const box = svg.getBoundingClientRect();
-      const move = (e: PointerEvent) => onMove(...world(e as unknown as React.PointerEvent<Element>, box));
-      const up = () => {
-        svg.removeEventListener('pointermove', move);
-        svg.removeEventListener('pointerup', up);
-      };
-      svg.addEventListener('pointermove', move);
-      svg.addEventListener('pointerup', up);
-    },
-  });
+  const knob = (x: number, y: number, onMove: (x: number, y: number) => void, r = 7) => (
+    <circle
+      className="ln-knob"
+      cx={place.x(x)}
+      cy={place.y(y)}
+      r={r}
+      onPointerDown={(event: PointerEvent<SVGCircleElement>) => {
+        // (no text selected by the drag, which would cancel it; see Track)
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => event.buttons & 1 && event.currentTarget.hasPointerCapture(event.pointerId) && onMove(...place.pointer(event))}
+    />
+  );
+  const line = (x1: number, y1: number, x2: number, y2: number) => <line className="ln-line" x1={place.x(x1)} y1={place.y(y1)} x2={place.x(x2)} y2={place.y(y2)} />;
+  // (inside the plane, wherever its handle is)
+  const words = (x: number, y: number, below: number, text: ReactNode) => (
+    <text className="ln-words" x={Math.max(WORDS, Math.min(place.width - WORDS, place.x(x)))} y={Math.max(16, Math.min(place.width - 8, place.y(y) + below))} textAnchor="middle">
+      {text}
+    </text>
+  );
   const posa = v('posa');
   const ux = -Math.sin((posa * Math.PI) / 180);
   const uy = Math.cos((posa * Math.PI) / 180);
-  const label = { fontSize: half * 0.036, strokeWidth: half * 0.008 };
   if (handles.kind === 'shear') {
     const length = v('gamma') * half * 8;
     return (
       <g>
-        <line className="lp-h-line" x1={-length * ux} y1={length * uy} x2={length * ux} y2={-length * uy} />
-        <circle className="lp-h-dot" cx={0} cy={0} r={r * 0.5} />
-        <circle className="lp-h-knob" cx={length * ux} cy={-length * uy} r={r} {...drag((x, y) => {
+        {line(-length * ux, -length * uy, length * ux, length * uy)}
+        {knob(length * ux, length * uy, (x, y) => {
           onHandle(keys.posa!, angle(x, y));
           onHandle(keys.gamma!, Math.hypot(x, y) / (half * 8));
-        })} />
-        <text className="lp-h-label" style={label} x={length * ux * 1.15} y={-length * uy * 1.15 - half * 0.05} textAnchor="middle">
-          γ {fmt(v('gamma'))} · {fmt(posa)}°
-        </text>
+        })}
+        {words(length * ux, length * uy, -14, `γ ${fmt(v('gamma'))} · ${significant(posa, 3)}°`)}
       </g>
     );
   }
@@ -333,89 +532,45 @@ function HandleShapes({ handles, half, onHandle, world }: { handles: NonNullable
     <g>
       {keys.posa && (
         <>
-          <ellipse className="lp-h-line lp-h-dash" cx={cx} cy={-cy} rx={a} ry={b} transform={`rotate(${-(90 + posa)} ${cx} ${-cy})`} />
-          <line className="lp-h-line" x1={cx} y1={-cy} x2={cx + a * ux} y2={-(cy + a * uy)} />
-          <circle className="lp-h-knob" cx={cx + a * ux} cy={-(cy + a * uy)} r={r} {...drag((x, y) => {
+          <ellipse className="ln-line" strokeDasharray="5 4" cx={place.x(cx)} cy={place.y(cy)} rx={place.length(a)} ry={place.length(b)} transform={`rotate(${-(90 + posa)} ${place.x(cx)} ${place.y(cy)})`} />
+          {line(cx, cy, cx + a * ux, cy + a * uy)}
+          {knob(cx + a * ux, cy + a * uy, (x, y) => {
             onHandle(keys.posa!, angle(x - cx, y - cy));
             if (keys.theta_e) onHandle(keys.theta_e, Math.hypot(x - cx, y - cy) * Math.sqrt(q));
-          })} />
-          {keys.q && (
-            <circle className="lp-h-knob" cx={cx + b * uy} cy={-(cy - b * ux)} r={r * 0.8} {...drag((x, y) => {
-              const along = Math.abs((x - cx) * uy - (y - cy) * ux);
-              onHandle(keys.q!, (along / size) ** 2);
-            })} />
+          })}
+          {keys.q &&
+            knob(
+              cx + b * uy,
+              cy - b * ux,
+              (x, y) => {
+                const along = Math.abs((x - cx) * uy - (y - cy) * ux);
+                onHandle(keys.q!, (along / size) ** 2);
+              },
+              6,
+            )}
+          {words(
+            cx,
+            cy,
+            24,
+            <>
+              {keys.theta_e && (
+                <>
+                  θ
+                  <tspan dy={3} fontSize="0.75em">
+                    E
+                  </tspan>
+                  <tspan dy={-3}> {fmt(size)}″ · </tspan>
+                </>
+              )}
+              {significant(posa, 3)}°{keys.q && ` · q ${fmt(q)}`}
+            </>,
           )}
-          <text className="lp-h-label" style={label} x={cx + a * ux * 1.1} y={-(cy + a * uy * 1.1) - half * 0.05} textAnchor="middle">
-            {keys.theta_e ? `θ_E ${fmt(size)}″ · ` : ''}
-            {fmt(posa)}°{keys.q ? ` · q ${fmt(q)}` : ''}
-          </text>
         </>
       )}
-      <circle className="lp-h-knob" cx={cx} cy={-cy} r={r} {...drag((x, y) => {
+      {knob(cx, cy, (x, y) => {
         onHandle(keys.xpos!, x);
         onHandle(keys.ypos!, y);
-      })} />
+      })}
     </g>
   );
-}
-
-function SourcePlane({ view, source, curves, onSource }: { view: LensView; source: Source; curves: boolean; onSource: (source: Source) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const half = view.half / 2;
-  const [cx, cy] = view.centre;
-  useEffect(() => {
-    const context = canvas.current?.getContext('2d');
-    if (!context) return;
-    const image = context.createImageData(PIXELS, PIXELS);
-    for (let j = 0; j < PIXELS; j++) {
-      for (let i = 0; i < PIXELS; i++) {
-        const x = cx - half + ((i + 0.5) / PIXELS) * 2 * half;
-        const y = cy + half - ((j + 0.5) / PIXELS) * 2 * half;
-        const light = Math.exp(-((x - source.x) ** 2 + (y - source.y) ** 2) / (2 * source.size ** 2));
-        image.data.set([255 * Math.min(1, light * 1.1), 200 * light, 90 * light, 255], (j * PIXELS + i) * 4);
-      }
-    }
-    context.putImageData(image, 0, 0);
-  }, [source, half, cx, cy]);
-  const move = (event: React.PointerEvent<HTMLElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const span: [number, number] = [0, 2 * half];
-    onSource({ ...source, x: snap(cx - half + ((event.clientX - box.left) / box.width) * 2 * half, span), y: snap(cy + half - ((event.clientY - box.top) / box.height) * 2 * half, span) });
-  };
-  return (
-    <div
-      className="lp-plane lp-drag"
-      title="Drag to move the test source (only for the picture, not saved)"
-      onPointerDown={(event) => {
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        move(event);
-      }}
-      onPointerMove={(event) => event.buttons & 1 && move(event)}
-    >
-      <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="The source" />
-      <svg className="lp-overlay" viewBox={`${cx - half} ${-cy - half} ${2 * half} ${2 * half}`} preserveAspectRatio="none">
-        {curves && view.caustics.map((line, k) => <polyline key={k} className="lp-caustic" points={points(line)} />)}
-        <circle className="lp-h-knob" cx={source.x} cy={-source.y} r={half * 0.03} />
-      </svg>
-      <ScaleBar length={barLength(view.half)} half={half} />
-      <Compass />
-      <span className="lp-readout lp-readout-corner">
-        x {fmt(source.x)}″ · y {fmt(source.y)}″
-      </span>
-    </div>
-  );
-}
-
-const points = (line: number[][]) => line.map(([x, y]) => `${x},${-y}`).join(' ');
-
-// A map (n by n, row-major, the first row at the lowest y) between its
-// points
-function bilinear(values: ArrayLike<number>, n: number, gx: number, gy: number): number {
-  const x0 = Math.max(0, Math.min(n - 2, Math.floor(gx)));
-  const y0 = Math.max(0, Math.min(n - 2, Math.floor(gy)));
-  const fx = Math.min(1, Math.max(0, gx - x0));
-  const fy = Math.min(1, Math.max(0, gy - y0));
-  const at = (x: number, y: number) => values[y * n + x];
-  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
 }

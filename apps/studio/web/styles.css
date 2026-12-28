@@ -1304,19 +1304,57 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-fill { position: absolute; left: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--muted); }
 .sh-knob { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fg); }
 
-/* the lens screen (see screens/lens): its sheet (the path of the light,
-   the pieces that fold, their slider rows; see .sh-*) and its picture
-   (the views of the image plane, handles, the source plane) */
-.lp-path { width: 100%; height: 60px; overflow: visible; }
+/* the lens screen (see screens/lens): the path of the light, in its sheet
+   (see .sh-*); and its planes, the image plane as large a square as fits
+   beside the source plane, that over the numbers of the test source; in a
+   narrow picture, one under the other */
+.lp-path { width: 100%; height: 58px; margin-bottom: 4px; overflow: visible; }
 .lp-path-axis { stroke: var(--line2); stroke-width: 1.2; }
-.lp-path-ray { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 3 2; opacity: .8; }
+.lp-path-ray { fill: none; stroke: var(--fg2); stroke-width: 1.1; stroke-dasharray: 3 2; }
 .lp-path-you { fill: var(--fg); }
-.lp-path-lens { fill: var(--cat2); }
+.lp-path-lens { fill: var(--cat1); }
 .lp-path-source { fill: var(--accent-fill); }
-.lp-path-z { font: var(--text-data-small); fill: var(--fg); }
-.lp-path-label { font: var(--text-caption); fill: var(--muted); }
-/* (the source redshift of a piece, apart from its parameters) */
-.lp-option { margin-top: 2px; border-top: 1px dashed var(--line); border-radius: 0; }
+.lp-path-label { font: var(--text-caption); fill: var(--fg2); }
+.ln-planes { flex-direction: row; gap: calc(var(--pic) + 20px); overflow: auto; container: planes / size; }
+.ln-planes figure { margin: 0; }
+.ln-image { flex: none; width: max(200px, min(100cqh - 76px, 100cqw - var(--pic) - 260px)); }
+.ln-side { flex: 1 0 240px; min-width: 0; max-width: 320px; display: flex; flex-direction: column; gap: 22px; }
+.ln-side > figure { width: max(150px, min(100%, 100cqh - 190px)); }
+.ln-none { margin: auto; color: var(--muted); }
+/* (a plane, its positions hung left of it and under it) */
+.ln-plane { position: relative; aspect-ratio: 1; margin-bottom: 22px; }
+.ln-plane[data-drags] { cursor: crosshair; touch-action: none; }
+.ln-plane canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ln-over { position: absolute; inset: 0; overflow: hidden; }
+.ln-number { position: absolute; color: var(--fg2); font: var(--text-tick); white-space: nowrap; pointer-events: none; }
+.ln-number[data-axis="x"] { top: calc(100% + 5px); transform: translateX(-50%); }
+.ln-number[data-axis="y"] { right: calc(100% + 6px); transform: translateY(-50%); }
+.ln-number::before { content: ''; position: absolute; background: var(--fg2); }
+.ln-number[data-axis="x"]::before { left: 50%; bottom: calc(100% + 1px); width: 1px; height: 4px; }
+.ln-number[data-axis="y"]::before { left: calc(100% + 2px); top: 50%; width: 4px; height: 1px; }
+.ln-curve { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.ln-line { fill: none; stroke: var(--fg); stroke-width: 1.3; }
+.ln-knob { fill: var(--bg); stroke: var(--fg); stroke-width: 2; cursor: grab; touch-action: none; }
+.ln-dot { stroke: var(--bg); stroke-width: 1.5; cursor: pointer; }
+.ln-words { fill: var(--fg); stroke: var(--bg); stroke-width: 3; paint-order: stroke; font: var(--text-label); pointer-events: none; }
+/* (the curves of a plane, or what is said of it, at the end of the line of
+   its name) */
+.ln-key { margin-left: auto; min-width: 0; display: inline-flex; gap: 14px; overflow: hidden; font: var(--text-label); color: var(--muted); }
+.ln-key[data-bad] { color: var(--err); }
+.ln-key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ln-key svg { width: 22px; height: 8px; margin-right: 6px; vertical-align: 1px; }
+.ln-source { --control: calc(100% - 100px); }
+@container picture (max-width: 640px) {
+  .ln-planes { container-type: normal; flex-direction: column; gap: 22px; }
+  .ln-image, .ln-side { flex: none; width: 100%; max-width: none; }
+  .ln-side > figure { width: 62%; }
+  .ln-key-of { display: none; }
+}
+/* (no wheel zooms the planes: their steps stay) */
+@container picture (max-width: 560px) {
+  .ln .field-steps { display: inline-flex; }
+  .ln .field-name { display: none; }
+}
 .lp-view { display: flex; flex-direction: column; gap: 0; padding: 0; min-height: 0; overflow: hidden; }
 /* (the bar of the picture: its controls in groups of one kind, buttons
    side by side in a box; a toggle that is on is grey, so that only the
@@ -1339,19 +1377,9 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .lp-grp > [aria-pressed="false"] { color: var(--faint); }
 .lp-grp > [aria-pressed="false"] svg { opacity: .45; }
 .lp-grp svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.lp-grp .lp-ic-critical { stroke: color-mix(in srgb, #7cc8ff 65%, var(--fg)); }
-.lp-grp .lp-ic-caustic { stroke: color-mix(in srgb, #ff8fc8 65%, var(--fg)); }
-.lp-grp .lp-ic-fill { fill: currentColor; stroke: none; }
 .lp-grp > .lp-grp-icon { width: 28px; padding: 0; justify-content: center; }
 .lp-grp > .lp-grp-val { width: 52px; padding: 0; justify-content: center; font: var(--text-data); color: var(--fg); }
 .lp-field { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
-/* (the source plane at most 300 px, two fifths of the width of the place
-   and what its height leaves it, with its caption and the line of its
-   test source; the image plane, with its caption, as large a square as
-   fits the height and the width beside it: so never the smaller) */
-.lp-planes { --source: min(300px, calc((100cqw - 16px) * .4), calc(100cqh - 56px)); flex: 1; min-height: 0; container-type: size; display: flex; align-items: flex-start; gap: 16px; padding: 16px; }
-.lp-image-box { flex: none; width: min(calc(100cqh - 32px), calc(100cqw - 16px - var(--source))); }
-.lp-source-box { flex: none; width: var(--source); }
 .lp-plane-box { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; margin: 0; min-width: 0; }
 /* (a caption is a line of a fixed height, whatever it holds in any state
    (the key of the curves, a note, nothing), so that no state moves the
@@ -1361,16 +1389,10 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .lp-key[data-off] { visibility: hidden; }
 .lp-key[data-bad] { color: var(--err); }
 .lp-key i { width: 14px; height: 2px; }
-/* (the colours of the curves on the black of the planes, mixed with the
-   text off them, to show in either theme) */
-.lp-key-critical { background: color-mix(in srgb, #7cc8ff 65%, var(--fg)); }
-.lp-key-caustic { background: color-mix(in srgb, #ff8fc8 65%, var(--fg)); }
 .lp-plane { position: relative; width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #000; }
 .lp-plane canvas, .lp-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lp-overlay { overflow: visible; }
 .lp-drag { cursor: crosshair; touch-action: none; }
-.lp-critical { fill: none; stroke: #7cc8ff; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.lp-caustic { fill: none; stroke: #ff8fc8; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 /* (the marks of the sky, over any picture of it: in the text of the page
    over a halo of its ground) */
 .sky-scale, .sky-compass, .sky-beam { position: absolute; pointer-events: none; }
@@ -1383,23 +1405,16 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sky-compass text { font: var(--text-tick); fill: var(--fg); stroke: var(--bg); stroke-width: 2.4; paint-order: stroke; }
 .sky-beam { left: 8px; bottom: 8px; display: flex; justify-content: center; pointer-events: auto; }
 .sky-beam i { height: 100%; border: 1.5px solid var(--fg); border-radius: 50%; }
-.lp-h-line { fill: none; stroke: #e9eef3; stroke-width: 1.3; opacity: .85; vector-effect: non-scaling-stroke; }
-.lp-h-dash { stroke-dasharray: 4 3; }
-.lp-h-dot { fill: #e9eef3; }
-.lp-h-pick { stroke: #000; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: pointer; }
 .lp-h-knob { fill: #e9eef3; stroke: #000; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: grab; touch-action: none; }
-.lp-h-label { font-family: var(--mono); fill: #e9eef3; paint-order: stroke; stroke: #000; pointer-events: none; }
 /* (as the scale bar: its colour, its line, its font, a shadow to read on
    any light) */
 .lp-readout { white-space: nowrap; position: absolute; left: 8px; top: 8px; padding: 3px 6px; border-radius: 4px; background: rgba(0, 0, 0, .55); color: #cfd6de; font: var(--text-data-small); pointer-events: none; }
 .lp-readout-corner { left: auto; top: auto; right: 8px; bottom: 8px; }
-.lp-src { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--fg); font: var(--text-label); }
-.lp-src > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lp-src-v { font: var(--text-data-small); color: var(--fg2); }
 /* (a plane too small for its key, its readout, its compass and the name
    of its test source, e.g. at a large zoom of the browser, shows them
    not) */
-@container (max-width: 150px) { .lp-key, .lp-readout, .lp-src-name, .sky-compass { display: none; } }
+@container (max-width: 150px) { .lp-key, .lp-readout, .sky-compass { display: none; } }
 
 /* The compare screen: a grid of cells, a galaxy as an observation sees it
    each, under the heads of the columns and beside those of the rows */

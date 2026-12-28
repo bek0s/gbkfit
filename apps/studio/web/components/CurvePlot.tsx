@@ -253,7 +253,7 @@ export function CurvePlot({
 }
 
 // A line of the key: of a colour, dash and width
-function KeyLine({ colour, dash, width }: { colour: string; dash?: string; width?: number }) {
+export function KeyLine({ colour, dash, width }: { colour: string; dash?: string; width?: number }) {
   return (
     <svg viewBox="0 0 22 8" aria-hidden="true">
       <line x1="1" x2="21" y1="4" y2="4" stroke={paintOf(colour)} strokeWidth={Math.min(width ?? 1.8, 2.4)} strokeDasharray={dash} />

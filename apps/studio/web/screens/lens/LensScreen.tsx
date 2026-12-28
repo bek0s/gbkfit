@@ -17,7 +17,7 @@ import type { LensParamInfo } from '../../api/client';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
 import { asList, formsOf, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
-import { fmt, significant } from '../../components/format';
+import { fmt, inSentence, significant } from '../../components/format';
 import { ParamRow } from '../../components/ParamRow';
 import { naturalSpan, settingOf, withValues } from '../../components/params';
 import { hasError, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
@@ -104,15 +104,15 @@ export function LensScreen({ name }: { name: string }) {
   const drawn = useLast(bareShown ?? (asked && !view.isError ? view.data : undefined));
   const reason: PictureNote | null =
     pieces.length === 0
-      ? { text: 'No piece yet: the source as it is', bad: false }
+      ? { text: 'No pieces: the source as it is', bad: false }
       : failing
-        ? { text: 'The lens has an error (see the head)', bad: true }
+        ? { text: 'The lens has an error', bad: true }
         : view.isError && !bare
           ? { text: problemText(view.error.message), bad: true }
           : bare
             ? { text: 'Every piece hidden: the source as it is', bad: false }
             : drawn && drawn.left_out.length > 0
-              ? { text: `Not drawn: ${drawn.left_out.join(', ')} (the mass of a galaxy, which its setups lay out)`, bad: false }
+              ? { text: `Not drawn: ${drawn.left_out.join(', ')}, the mass of a galaxy`, bad: false }
               : null;
   const note = reason?.bad && drawn ? { ...reason, text: `The last picture: ${reason.text.charAt(0).toLowerCase()}${reason.text.slice(1)}` } : reason;
   // (the field fitted, kept; the test source brought into its source
@@ -167,6 +167,7 @@ export function LensScreen({ name }: { name: string }) {
                 onFit={() => setFrame(null)}
                 source={source}
                 onSource={setSource}
+                selected={selected}
                 handles={selected === null ? null : handlesOf(byPiece.get(selected), values)}
                 dots={centresOf(pieces, byPiece, values, ui.hidden, selected)}
                 onPick={(piece) => setUi((u) => ({ ...u, selected: piece, open: new Set([...(u.open ?? firstOpen(pieces)), piece]) }))}
@@ -199,7 +200,7 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
     <section className="sh-block">
       {/* (the home of the problems of no other place) */}
       <ProblemField path={[]} label="Lens">
-        <h3 className="sh-head">Lens</h3>
+        <h3 className="sh-head">Light path</h3>
       </ProblemField>
       <LightPath lens={z} source={zs ?? viewSource ?? undefined} />
       <div className="sh-rows">
@@ -213,7 +214,7 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
         <ProblemField path={['source_redshift']} label="Source redshift">
           <Row
             title="Source redshift"
-            titleProps={{ ...scrubZs, title: 'The redshift of the source its quoted strengths (e.g. an Einstein radius) are those of, of the pieces without their own (drag sideways to change it)' }}
+            titleProps={{ ...scrubZs, title: 'The redshift of the source that the strengths of its pieces (e.g. an Einstein radius) are quoted for, but of those with their own\nDrag sideways to change it' }}
             box={<NumberInput value={zs} label="The source redshift of the lens" placeholder="none" onChange={setZs} onClear={() => set('source_redshift', undefined)} />}
           />
         </ProblemField>
@@ -326,7 +327,7 @@ function PiecesBlock({
           </span>
         </h3>
       </ProblemField>
-      {pieces.length === 0 && <p className="sh-note">No piece yet: + adds an SIE, a power law, an NFW halo, a shear, a sheet, deflection maps or the mass of a galaxy.</p>}
+      {pieces.length === 0 && <p className="sh-note">No pieces yet</p>}
       <div className="sh-pieces">
         {pieces.map((piece, i) => {
           const name = names[i];
@@ -340,10 +341,10 @@ function PiecesBlock({
                 <PieceHead
                   kind="piece"
                   name={name}
-                  type={titleOf(defs, 'lens_piece', String(piece.type))}
-                  summary={piece.type === 'mass' ? (typeof piece.galaxy === 'string' ? `the mass of ${piece.galaxy}` : 'no galaxy chosen') : summary(own, properties)}
-                  badge={zs !== null && `z_s ${zText(zs)}`}
-                  badgeTitle={zs === null ? undefined : `Its own source redshift (not the lens's)`}
+                  type={typeWords(defs, piece)}
+                  about={valuesText(own, properties)}
+                  badge={zs !== null && `source at z ${zText(zs)}`}
+                  badgeTitle="Its own source redshift, not that of the lens"
                   open={isOpen}
                   selected={name === ui.selected}
                   onFold={() => onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))}
@@ -386,8 +387,8 @@ function PiecesBlock({
               </ProblemField>
               {isOpen && (
                 <div className="sh-piece-body">
-                  {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} onChange={(next) => setPiece(name, next)} />}
-                  {piece.type === 'mass' && <p className="sh-note">Its parameters are those of its galaxy, which its setups lay out. Not drawn here.</p>}
+                  {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} needed onChange={(next) => setPiece(name, next)} />}
+                  {piece.type === 'mass' && <p className="sh-note">Its parameters are those of its galaxy</p>}
                   {own.map((p) => (
                     <ParamRow key={p.name} param={p} title={p.title ?? p.key} value={numberOf(p, properties)} field={field} onValue={(v) => onProperty(p.name, withValues(properties[p.name], p, [v]))} />
                   ))}
@@ -398,6 +399,7 @@ function PiecesBlock({
                       onChange={(v) => setPiece(name, withKey(piece, 'source_redshift', v))}
                     />
                   )}
+                  {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} needed={false} onChange={(next) => setPiece(name, next)} />}
                 </div>
               )}
             </div>
@@ -408,14 +410,16 @@ function PiecesBlock({
   );
 }
 
-// The options of a piece that are not parameters (e.g. the galaxy whose
-// mass it is, the files of deflection maps, the orders of multipoles), a
-// row each as the library's schema has them, before its parameters; its
-// name (its line) and its source redshift (see SourceOption) apart
-function PieceOptions({ ctx, piece, path, onChange }: { ctx: RowsContext; piece: Options; path: (string | number)[]; onChange: (piece: Options) => void }) {
+// The options of a piece that are not parameters, a row each as the
+// library's schema has them: those it needs (e.g. the galaxy whose mass it
+// is, the files of deflection maps), before its parameters; or the others
+// (e.g. the orders of multipoles), after them. Its name (its line) and its
+// source redshift (see SourceOption) are apart.
+function PieceOptions({ ctx, piece, path, needed, onChange }: { ctx: RowsContext; piece: Options; path: (string | number)[]; needed: boolean; onChange: (piece: Options) => void }) {
   const { form } = formsOf(ctx.defs, 'lens_piece', piece);
   if (!form) return null;
-  const keys = Object.keys(propertiesOf(form)).filter((key) => !APART.has(key));
+  const required = new Set(Array.isArray(form.required) ? form.required : []);
+  const keys = Object.keys(propertiesOf(form)).filter((key) => !APART.has(key) && required.has(key) === needed);
   return <OptionRows ctx={ctx} node={form} keys={keys} value={piece} path={path} onChange={onChange} />;
 }
 
@@ -427,13 +431,12 @@ const APART = new Set(['type', 'name', 'source_redshift']);
 function SourceOption({ own, lens, onChange }: { own: number | null; lens: number | null; onChange: (value: number | undefined) => void }) {
   return (
     <Row
-      className="lp-option"
       title="Source redshift"
-      sub={own === null ? 'of the lens' : 'its own'}
+      titleProps={{ title: 'The redshift of the source its strength is quoted for: by default, that of the lens' }}
       box={
         <NumberInput
           value={own ?? undefined}
-          label="The redshift of the source its strength is quoted for (by default, that of the lens)"
+          label="The source redshift of the piece"
           placeholder={lens === null ? 'needed' : zText(lens)}
           valid={(v) => Number.isFinite(v) && v > 0}
           onChange={onChange}
@@ -442,8 +445,8 @@ function SourceOption({ own, lens, onChange }: { own: number | null; lens: numbe
       }
       beside={
         own !== null && (
-          <button type="button" className="sh-state" title={lens === null ? "Drop its own: use the lens's" : `Drop its own: use the lens's, z ${zText(lens)}`} aria-label="Use the source redshift of the lens" onClick={() => onChange(undefined)}>
-            reset
+          <button type="button" className="sh-icon" title={`Back to that of the lens${lens === null ? '' : `, ${zText(lens)}`}`} aria-label="Back to the source redshift of the lens" onClick={() => onChange(undefined)}>
+            ↺
           </button>
         )
       }
@@ -451,9 +454,16 @@ function SourceOption({ own, lens, onChange }: { own: number | null; lens: numbe
   );
 }
 
-// The values of a piece in a few words
-function summary(params: LensParamInfo[], properties: Options): string {
-  return params.map((p) => `${p.key} ${fmt(numberOf(p, properties))}${unitText(p.unit)}`).join(' · ');
+// The type of a piece in a few words (e.g. 'singular isothermal ellipsoid'),
+// and the galaxy whose mass it is
+function typeWords(defs: Defs | undefined, piece: Options): string {
+  const type = inSentence(titleOf(defs, 'lens_piece', String(piece.type))).replace(/ \([A-Z]+\)$/, '');
+  return piece.type === 'mass' ? `${type}, ${typeof piece.galaxy === 'string' ? piece.galaxy : 'none chosen'}` : type;
+}
+
+// The values of a piece, by the titles of its parameters
+function valuesText(params: LensParamInfo[], properties: Options): string {
+  return params.map((p) => `${p.title ?? p.key} ${fmt(numberOf(p, properties))}${unitText(p.unit)}`).join(' · ');
 }
 
 // The value of a parameter of the lens (its default if it has none)
