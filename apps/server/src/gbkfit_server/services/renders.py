@@ -123,8 +123,8 @@ _NROTATION = 16
 # asked for, not shown
 _MOCK_SAMPLES = 5
 
-# The most samples of a posterior of the bands of curves, and the
-# quantiles of their bands (of 1 sigma of a Gaussian)
+# The most samples of the parameters of a fit of the bands of its curves,
+# and the quantiles of their bands (of 1 sigma of a Gaussian)
 _NSAMPLES = 100
 _BAND = (0.1587, 0.8413)
 
@@ -283,15 +283,15 @@ class ObservedArray:
 
 
 @dataclasses.dataclass
-class RunCurves:
+class FitCurves:
     """
-    The curves of a galaxy of a run at its best fit
-    (see _curves: 'radius', and each of its functions of radii at them),
-    with the problems of those that failed; and of a run with a
-    posterior, the band of each curve (none of 'radius'): at each
-    radius, the 16th and the 84th percentiles of its values at samples
-    of the posterior (nsamples of them; 0, and no bands, without a
-    posterior); and the scales of its mass, with their errors.
+    The curves of a galaxy of a fit, of a run at its best fit or of a
+    setup at its starts (see _curves: 'radius', and each of its
+    functions of radii at them), with the problems of those that failed;
+    and of a run with samples of its parameters (see _SAMPLES), the band
+    of each curve (none of 'radius'): at each radius, the 16th and the
+    84th percentiles of its values at them (nsamples of them; 0, and no
+    bands, without any); and the scales of its mass, with their errors.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
@@ -952,9 +952,7 @@ class Renders:
         try:
             with _noted(notes):
                 texts = _current_texts(filename) if setup is None \
-                    else {filename: config_text({
-                        key: options for key, options in setup.items()
-                        if key != 'fitter'})}
+                    else _model_texts(filename, setup)
                 description = gbkfit.setup.describe(filename, texts)
                 errors = [
                     p for p in description.problems if p.severity == 'error']
@@ -1025,15 +1023,15 @@ class Renders:
             samples: int = _NSAMPLES,
             galaxy: int = 0,
             progress: Callable[[str], None] | None = None
-    ) -> RunCurves:
+    ) -> FitCurves:
         """
         Return the curves of the galaxy of the given index of a run (a
         folder of the workspace) at its best fit (its fit/restart.yaml
         at its starts, of an older version of the format in the current
-        one; see _current_texts), and their bands of its posterior, if
-        it has one, of at most the given number of its samples, evenly
-        spread in their weight, with the scales of its mass
-        (see RunCurves); telling progress the stage it reaches, if
+        one; see _current_texts), and their bands of the samples of its
+        parameters, if it has any, of at most the given number of them,
+        evenly spread in their weight, with the scales of its mass
+        (see FitCurves); telling progress the stage it reaches, if
         given.
 
         Raises
@@ -1042,44 +1040,43 @@ class Renders:
             If the run has no best fit or no such galaxy, or its
             configuration has an error.
         """
-        tell = progress or _quiet
-        tell('setting up')
         try:
             record = gbkfit.outputs.open(self._workspace.path(run))
             filename = record.filename(record.product('restart_config'))
-            description = gbkfit.setup.describe(
-                filename, _current_texts(filename))
-            errors = [
-                p for p in description.problems if p.severity == 'error']
-            if errors:
-                raise Invalid(str(errors[0]))
-            group, space = description.group, description.params
-            if group is None or space is None:
-                raise Invalid("the run has no galaxies and observations")
-            if not 0 <= galaxy < len(group.galaxies()):
-                raise Invalid(f"the run has no galaxy {galaxy}")
-            model, mapping = group.galaxies()[galaxy], group.mappings()[galaxy]
-
-            def own(values: Mapping[str, Any]) -> dict[str, Any]:
-                # The values of the galaxy, by its own names
-                return {
-                    o: values[n] for o, n in mapping.items() if n in values}
-            radius = _radius(model)
-            functions = model.plan_functions()
-            curves, problems = _curves(
-                model, own(space.reference()), radius, functions)
-            posteriors = record.products('posterior')
-            table = record.read(posteriors[0]) if posteriors else None
-            tell('evaluating')
-            low, high, count = _bands(
-                model, space, own, radius, functions, table, samples,
-                [name for name in curves if name != 'radius'])
-            masses = _fitted_masses(
-                model, space, own, radius, functions, record)
+            return _fit_curves(
+                filename, _current_texts(filename), galaxy, record, samples,
+                progress or _quiet)
         except (ConfigError, ValueError, TypeError, RuntimeError,
                 KeyError, OSError) as e:
             raise Invalid(error_message(e)) from e
-        return RunCurves(curves, low, high, count, problems, masses)
+
+    def setup_curves(
+            self,
+            path: str,
+            setup: Mapping[str, Any],
+            galaxy: int = 0,
+            progress: Callable[[str], None] | None = None
+    ) -> FitCurves:
+        """
+        Return the curves of the galaxy of the given index of a setup of
+        the given options, as the file of a path of a project (relative
+        to the workspace; e.g. as it is edited), at the starts of its
+        parameters, with the scales of its mass (see FitCurves); telling
+        progress the stage it reaches, if given.
+
+        Raises
+        ------
+        Invalid
+            If the setup has no such galaxy, or an error.
+        """
+        filename = self._workspace.path(path)
+        try:
+            return _fit_curves(
+                filename, _model_texts(filename, setup), galaxy, None, 0,
+                progress or _quiet)
+        except (ConfigError, ValueError, TypeError, RuntimeError,
+                KeyError, OSError) as e:
+            raise Invalid(error_message(e)) from e
 
     def _load(
             self, project: str, options: Mapping[str, Any], view: View,
@@ -1801,6 +1798,75 @@ def _projected(value: np.ndarray, light: np.ndarray) -> np.ndarray:
         / np.where(total > 0, total, 1), np.nan)
 
 
+def _model_texts(
+        filename: str, setup: Mapping[str, Any]
+) -> dict[str, str]:
+    """
+    Return the text of the file of a setup of the given options, without
+    its fitter: its model needs none, and one that is wrong (e.g.
+    without the limits it needs) hides nothing.
+    """
+    return {filename: config_text({
+        key: options for key, options in setup.items() if key != 'fitter'})}
+
+
+def _fit_curves(
+        filename: str,
+        texts: Mapping[str, str],
+        galaxy: int,
+        record: gbkfit.outputs.Run | None,
+        samples: int,
+        tell: Callable[[str], None]
+) -> FitCurves:
+    """
+    Return the curves of the galaxy of the given index of a setup, of
+    its file and the texts of the files that it is of, at the starts of
+    its parameters; and of the record of a run, if given, their bands of
+    the samples of its parameters, of at most the given number of them,
+    and the errors of the scales of its mass.
+    """
+    tell('setting up')
+    description = gbkfit.setup.describe(filename, texts)
+    errors = [p for p in description.problems if p.severity == 'error']
+    if errors:
+        raise Invalid(str(errors[0]))
+    group, space = description.group, description.params
+    if group is None or space is None:
+        raise Invalid("the setup has no galaxies and observations")
+    if not 0 <= galaxy < len(group.galaxies()):
+        raise Invalid(f"the setup has no galaxy {galaxy}")
+    model, mapping = group.galaxies()[galaxy], group.mappings()[galaxy]
+
+    def own(values: Mapping[str, Any]) -> dict[str, Any]:
+        # The values of the galaxy, by its own names
+        return {o: values[n] for o, n in mapping.items() if n in values}
+    radius = _radius(model)
+    functions = model.plan_functions()
+    values = own(space.reference())
+    tell('evaluating')
+    curves, problems = _curves(model, values, radius, functions)
+    if record is None:
+        return FitCurves(
+            curves, {}, {}, 0, problems,
+            _mass_scales(model, values, radius, functions))
+    kind = _samples_of(record)
+    low, high, count = _bands(
+        model, space, own, radius, functions,
+        None if kind is None else record.read(record.products(kind)[0]),
+        samples, [name for name in curves if name != 'radius'])
+    return FitCurves(
+        curves, low, high, count, problems, _fitted_masses(
+            model, space, own, radius, functions, record))
+
+
+def _samples_of(record: gbkfit.outputs.Run) -> str | None:
+    """
+    Return the kind of the best samples of its parameters that a run
+    has (see _SAMPLES; None if it has none).
+    """
+    return next((kind for kind in _SAMPLES if record.products(kind)), None)
+
+
 def _bands(
         galaxy: Galaxy,
         space: ParamSpace,
@@ -1813,22 +1879,28 @@ def _bands(
 ) -> tuple[dict[str, list[float | None]], dict[str, list[float | None]],
            int]:
     """
-    Return the bands of curves of a galaxy (see RunCurves: by name,
+    Return the bands of curves of a galaxy (see FitCurves: by name,
     their 16th and 84th percentiles at each radius, and the number of
-    samples) of samples of a posterior (an astropy Table of a column for
-    each element, and of the weights of the samples, if any; none: no
-    bands), at most the given number, at even steps of the weight of
+    samples) of samples of its parameters (an astropy Table of a column
+    for each element, and of the weights of the samples, if any; none:
+    no bands), at most the given number, at even steps of the weight of
     those before them (evenly spread, if of equal weights): each the
     values of the free elements of the space, and of its solved ones, at
-    a row (those of the galaxy by its own names, see own).
+    a row (those of the galaxy by its own names, see own). A sample that
+    the model cannot take (e.g. of a Laplace approximation, past a
+    limit) is left out.
     """
     if table is None or not _samples_space(table, space):
         return {}, {}, 0
-    rows, times = _spread_rows(table, samples)
+    count = 0
     stacks: dict[str, list[list[float]]] = {name: [] for name in names}
-    for row, ntimes in zip(rows, times):
-        values = _sampled_values(table, space, row)
+    for row, ntimes in zip(*_spread_rows(table, samples)):
+        try:
+            values = _sampled_values(table, space, row)
+        except ParamEvaluationError:
+            continue
         sample, _ = _curves(galaxy, own(values), radius, functions)
+        count += 1
         for name in names:
             if name in sample:
                 curve = [np.nan if v is None else v for v in sample[name]]
@@ -1839,7 +1911,7 @@ def _bands(
             quantiles = weighted_quantiles(np.asarray(stack), _BAND)
             low[name] = _listed(quantiles[0])
             high[name] = _listed(quantiles[1])
-    return low, high, len(rows)
+    return low, high, count
 
 
 def _samples_space(table: Any, space: ParamSpace) -> bool:
@@ -1940,7 +2012,7 @@ def _fitted_masses(
     its own names, of those of the space.
     """
     scales = _mass_scales(galaxy, own(space.reference()), radius, functions)
-    kind = next((k for k in _SAMPLES if record.products(k)), None)
+    kind = _samples_of(record)
     if not scales or kind is None:
         return scales
     table = record.read(record.products(kind)[0])

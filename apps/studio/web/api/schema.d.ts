@@ -978,10 +978,33 @@ export interface paths {
         /**
          * View Run Curves
          * @description Return the curves of a galaxy of a run at its best fit, and their
-         *     bands of its posterior, if it has one (see Renders.run_curves). The
-         *     render is cancelled if the client goes away (see RenderPool).
+         *     bands of the samples of its parameters, if it has any
+         *     (see Renders.run_curves). The render is cancelled if the client goes
+         *     away (see RenderPool).
          */
         post: operations["view_run_curves_api_v1_views_run_curves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/setup-curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * View Setup Curves
+         * @description Return the curves of a galaxy of a setup of a project of the given
+         *     options at the starts of its parameters (see Renders.setup_curves).
+         *     The render is cancelled if the client goes away (see RenderPool).
+         */
+        post: operations["view_setup_curves_api_v1_views_setup_curves_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2251,6 +2274,35 @@ export interface components {
             refits: number | null;
         };
         /**
+         * FitCurvesInfo
+         * @description The curves of a galaxy of a fit, of a run at its best fit or of a
+         *     setup at its starts (see FitCurves): 'radius' (arcsec) and each
+         *     curve, by name (none where not defined); the 16th and the 84th
+         *     percentiles of each at its radii, of nsamples samples of the
+         *     parameters of the run (none without any); the problems of the curves
+         *     that failed; and the scales of the components of its mass.
+         */
+        FitCurvesInfo: {
+            /** Curves */
+            curves: {
+                [key: string]: (number | null)[];
+            };
+            /** Low */
+            low: {
+                [key: string]: (number | null)[];
+            };
+            /** High */
+            high: {
+                [key: string]: (number | null)[];
+            };
+            /** Nsamples */
+            nsamples: number;
+            /** Problems */
+            problems: string[];
+            /** Masses */
+            masses: components["schemas"]["MassScaleInfo"][];
+        };
+        /**
          * FittedDatasetInfo
          * @description A dataset that a run fitted: the index of its observation, and its
          *     name (null: it is in place, in the setup).
@@ -3481,39 +3533,10 @@ export interface components {
             velocities: number[];
         };
         /**
-         * RunCurvesInfo
-         * @description The curves of a galaxy of a run at its best fit, and their bands of
-         *     its posterior (see RunCurves): 'radius' (arcsec) and each curve, by
-         *     name (none where not defined); the 16th and the 84th
-         *     percentiles of each at its radii, of nsamples samples (none without
-         *     a posterior); the problems of the curves that failed; and the scales
-         *     of the components of its mass.
-         */
-        RunCurvesInfo: {
-            /** Curves */
-            curves: {
-                [key: string]: (number | null)[];
-            };
-            /** Low */
-            low: {
-                [key: string]: (number | null)[];
-            };
-            /** High */
-            high: {
-                [key: string]: (number | null)[];
-            };
-            /** Nsamples */
-            nsamples: number;
-            /** Problems */
-            problems: string[];
-            /** Masses */
-            masses: components["schemas"]["MassScaleInfo"][];
-        };
-        /**
          * RunCurvesRequest
          * @description A run whose curves to give (see Renders.run_curves): its folder,
          *     relative to the workspace, the index of its galaxy whose they are,
-         *     and the most samples of its posterior of their bands.
+         *     and the most samples of its parameters of their bands.
          */
         RunCurvesRequest: {
             /** Run */
@@ -3614,6 +3637,25 @@ export interface components {
         SessionRequest: {
             /** Config */
             config: string;
+        };
+        /**
+         * SetupCurvesRequest
+         * @description A setup whose curves to give at the starts of its parameters
+         *     (see Renders.setup_curves): as SetupRequest, with the index of its
+         *     galaxy whose they are.
+         */
+        SetupCurvesRequest: {
+            /** Path */
+            path: string;
+            /** Setup */
+            setup: {
+                [key: string]: unknown;
+            };
+            /**
+             * Galaxy
+             * @default 0
+             */
+            galaxy: number;
         };
         /**
          * SetupFluxesRequest
@@ -5383,7 +5425,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunCurvesInfo"];
+                    "application/json": components["schemas"]["FitCurvesInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_setup_curves_api_v1_views_setup_curves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupCurvesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitCurvesInfo"];
                 };
             };
             /** @description Validation Error */

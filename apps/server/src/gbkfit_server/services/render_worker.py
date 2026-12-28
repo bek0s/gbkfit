@@ -8,8 +8,8 @@ input ends:
 It writes frames to stdout (see frames): {type: ready} once the library
 is imported; then, for each frame it reads from stdin, {type: render,
 id, kind, args, driver} (kind: 'galaxy', 'volume', 'extra', 'cube',
-'observed', 'setup_observed', 'setup_fluxes', 'fit_cost' or
-'run_curves', the method of Renders, args its keyword arguments, and
+'observed', 'setup_observed', 'setup_fluxes', 'setup_curves', 'fit_cost'
+or 'run_curves', the method of Renders, args its keyword arguments, and
 driver what it renders on, see Renders.use), {type: progress, id, stage}
 for each stage that the render reaches (e.g. 'evaluating'), and its
 result, {type: result, id} with the pickled result as data, or {type:

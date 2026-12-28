@@ -1036,11 +1036,12 @@ def test_the_curves_of_each_galaxy_of_a_run_are_given(client, root):
     assert curves(2).status_code == 400
 
 
-def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
-    # Of a disk rotating at 100 km/s at its best fit, of a posterior of
-    # 90 to 110 km/s: its rotation at the best fit far out, within its
-    # bands; as of a nested sampler, whose first samples, at 140 km/s,
-    # have next to no weight; a run without a posterior has none
+def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
+    # Of a disk rotating at 100 km/s at its best fit, of samples of 90
+    # to 110 km/s: its rotation at the best fit far out, within its
+    # bands; of a sampler, of a nested one, whose first samples, at 140
+    # km/s, have next to no weight, and of least squares; a run without
+    # samples has none
     import gbkfit.outputs
     from astropy.table import Table
     config = dict(
@@ -1057,20 +1058,22 @@ def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
             xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=3, vsys=0,
             vpt_rt=0.1, dpt_a=10, vpt_vt=dict(value=100, min=50, max=150))))
     speeds = np.linspace(90, 110, 21)
-    posteriors = (
-        dict(vpt_vt=speeds),
-        dict(vpt_vt=np.append(np.full(40, 140), speeds),
-             weight=np.append(np.full(40, 1e-9), np.full(21, 1 / 21))),
+    samples = (
+        ('posterior', dict(vpt_vt=speeds)),
+        ('posterior', dict(
+            vpt_vt=np.append(np.full(40, 140), speeds),
+            weight=np.append(np.full(40, 1e-9), np.full(21, 1 / 21)))),
+        ('laplace', dict(vpt_vt=speeds)),
         None)
-    for number, posterior in enumerate(posteriors, 1):
+    for number, sampled in enumerate(samples, 1):
         path = pathlib.Path(root, f'study/runs/disk/{number}')
         with gbkfit.outputs.create(str(path), 'fit') as writer:
             writer.write('fit/restart.yaml', 'restart_config', config)
-            if posterior is not None:
-                writer.write(
-                    'fit/posterior.ecsv', 'posterior', Table(posterior))
+            if sampled is not None:
+                kind, table = sampled
+                writer.write(f'fit/{kind}.ecsv', kind, Table(table))
     far = 100 * 2 / np.pi * np.arctan(7 / 0.1)
-    for number in (1, 2):
+    for number in (1, 2, 3):
         curves = client.post('/api/v1/views/run-curves', json=dict(
             run=f'study/runs/disk/{number}')).json()
         assert curves['nsamples'] == 21
@@ -1081,8 +1084,43 @@ def test_the_curves_of_a_run_have_bands_of_its_posterior(client, root):
         assert curves['high']['rotation'][-1] == pytest.approx(
             far * 1.0683, rel=3e-3)
     alone = client.post('/api/v1/views/run-curves', json=dict(
-        run='study/runs/disk/3')).json()
+        run='study/runs/disk/4')).json()
     assert alone['nsamples'] == 0 and alone['low'] == {}
+
+
+def test_the_curves_of_a_setup_are_at_its_starts(client, root):
+    # With the scales of its mass, which have no errors; whatever its
+    # fitter; none of a galaxy that it does not have
+    galaxy = dict(
+        components=[dict(
+            type='line_thin_disk', loose=False, tilted=False,
+            rnodes=list(range(8)), rptraits=dict(type='exponential'),
+            vptraits=dict(type='arctan', direction='tan'),
+            dptraits=dict(type='uniform'))],
+        distance=dict(type='parameter'),
+        mass=[dict(type='halo', name='dark', profile=dict(
+            type='nfw', parameterisation='velocity_concentration'))])
+    setup = dict(
+        galaxies=[galaxy], observations=[dict(
+            type='pixel_spectra', size=[8, 8],
+            spectral=dict(size=10, step=20, rval=-90, convention='radio'))],
+        fitter=dict(type='no such fitter'))
+
+    def curves(speed, galaxy=0):
+        properties = dict(
+            xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=3, vsys=0,
+            vpt_rt=0.1, dpt_a=10, distance=10, mass_dark_c=10,
+            mass_dark_v=100, vpt_vt=dict(value=speed, min=50, max=400))
+        return client.post('/api/v1/views/setup-curves', json=dict(
+            path='study/setups/new.yaml', galaxy=galaxy,
+            setup=dict(setup, params=dict(properties=properties))))
+    slow, fast = (curves(speed).json() for speed in (100, 200))
+    assert fast['curves']['rotation'][-1] == pytest.approx(
+        2 * slow['curves']['rotation'][-1])
+    assert slow['nsamples'] == 0 and slow['low'] == {}
+    assert slow['masses'] and all(
+        scale['below'] is None for scale in slow['masses'])
+    assert curves(100, galaxy=1).status_code == 400
 
 
 def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):

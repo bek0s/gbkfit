@@ -37,6 +37,7 @@ __all__ = [
     'FieldInfo',
     'FileEntry',
     'FitCostInfo',
+    'FitCurvesInfo',
     'FittedDatasetInfo',
     'FittedRunInfo',
     'FitterKindInfo',
@@ -93,13 +94,13 @@ __all__ = [
     'RecipeInfo',
     'RenderInfo',
     'RotationInfo',
-    'RunCurvesInfo',
     'RunCurvesRequest',
     'RunInfo',
     'SamplingInfo',
     'ServerInfo',
     'SessionInfo',
     'SessionRequest',
+    'SetupCurvesRequest',
     'SetupFluxesRequest',
     'SetupInfo',
     'SetupObservedRequest',
@@ -605,6 +606,17 @@ class SetupFluxesRequest(BaseModel):
     observation: int = 0
 
 
+class SetupCurvesRequest(BaseModel):
+    """
+    A setup whose curves to give at the starts of its parameters
+    (see Renders.setup_curves): as SetupRequest, with the index of its
+    galaxy whose they are.
+    """
+    path: str
+    setup: dict[str, Any]
+    galaxy: int = Field(0, ge=0)
+
+
 class SetupObservedRequest(SetupFluxesRequest):
     """
     A setup to observe at the starts of its parameters
@@ -838,7 +850,7 @@ class RunCurvesRequest(BaseModel):
     """
     A run whose curves to give (see Renders.run_curves): its folder,
     relative to the workspace, the index of its galaxy whose they are,
-    and the most samples of its posterior of their bands.
+    and the most samples of its parameters of their bands.
     """
     run: str
     galaxy: int = Field(0, ge=0)
@@ -862,14 +874,14 @@ class MassScaleInfo(BaseModel):
     above: float | None
 
 
-class RunCurvesInfo(BaseModel):
+class FitCurvesInfo(BaseModel):
     """
-    The curves of a galaxy of a run at its best fit, and their bands of
-    its posterior (see RunCurves): 'radius' (arcsec) and each curve, by
-    name (none where not defined); the 16th and the 84th
-    percentiles of each at its radii, of nsamples samples (none without
-    a posterior); the problems of the curves that failed; and the scales
-    of the components of its mass.
+    The curves of a galaxy of a fit, of a run at its best fit or of a
+    setup at its starts (see FitCurves): 'radius' (arcsec) and each
+    curve, by name (none where not defined); the 16th and the 84th
+    percentiles of each at its radii, of nsamples samples of the
+    parameters of the run (none without any); the problems of the curves
+    that failed; and the scales of the components of its mass.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]

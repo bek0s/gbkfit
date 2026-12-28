@@ -45,7 +45,7 @@ from .models import (
     CheckResult, ComponentPartInfo, ComponentType, CopyRequest, CubeRenderInfo,
     DatasetGivesInfo, DatasetGivesRequest, DatasetMapRequest,
     DatasetMomentsRequest, DatasetPictureInfo, DatasetPictureRequest,
-    DatasetRequest, DeviceInfo, FitCostInfo, FittedRunInfo,
+    DatasetRequest, DeviceInfo, FitCostInfo, FitCurvesInfo, FittedRunInfo,
     FitterKindInfo, FitterRequest, FluxesInfo, FolderInfo,
     GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
     GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
@@ -56,9 +56,9 @@ from .models import (
     PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
     PlacementInfo, PreferencesInfo, PreparationInfo, Problem, ProfilesView,
     ProjectInfo, ProjectRename, ProjectRequest, RecipeInfo, RenderInfo,
-    RotationInfo, RunCurvesInfo, RunCurvesRequest, RunInfo, SamplingInfo,
-    SessionInfo, SessionRequest, SetupFluxesRequest, SetupInfo,
-    SetupObservedRequest, SetupRequest, SpectrumView)
+    RotationInfo, RunCurvesRequest, RunInfo, SamplingInfo,
+    SessionInfo, SessionRequest, SetupCurvesRequest, SetupFluxesRequest,
+    SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView)
 
 
 __all__ = [
@@ -865,17 +865,34 @@ async def view_observed(
 @router.post('/views/run-curves')
 async def view_run_curves(
         server: ServerDep, request: RunCurvesRequest,
-        connection: Request) -> RunCurvesInfo:
+        connection: Request) -> FitCurvesInfo:
     """
     Return the curves of a galaxy of a run at its best fit, and their
-    bands of its posterior, if it has one (see Renders.run_curves). The
-    render is cancelled if the client goes away (see RenderPool).
+    bands of the samples of its parameters, if it has any
+    (see Renders.run_curves). The render is cancelled if the client goes
+    away (see RenderPool).
     """
     curves = await server.renders.render('run_curves', dict(
         run=request.run, samples=request.samples, galaxy=request.galaxy),
         f"the curves of {request.run.split('/runs/')[-1]}",
         connection.is_disconnected)
-    return RunCurvesInfo.model_validate(curves, from_attributes=True)
+    return FitCurvesInfo.model_validate(curves, from_attributes=True)
+
+
+@router.post('/views/setup-curves')
+async def view_setup_curves(
+        server: ServerDep, request: SetupCurvesRequest,
+        connection: Request) -> FitCurvesInfo:
+    """
+    Return the curves of a galaxy of a setup of a project of the given
+    options at the starts of its parameters (see Renders.setup_curves).
+    The render is cancelled if the client goes away (see RenderPool).
+    """
+    curves = await server.renders.render(
+        'setup_curves', request.model_dump(),
+        f"the curves of {request.path.rsplit('/', 1)[-1]}",
+        connection.is_disconnected)
+    return FitCurvesInfo.model_validate(curves, from_attributes=True)
 
 
 @router.post('/setups/describe')

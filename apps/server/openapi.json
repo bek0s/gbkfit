@@ -2759,7 +2759,7 @@
     "/api/v1/views/run-curves": {
       "post": {
         "summary": "View Run Curves",
-        "description": "Return the curves of a galaxy of a run at its best fit, and their\nbands of its posterior, if it has one (see Renders.run_curves). The\nrender is cancelled if the client goes away (see RenderPool).",
+        "description": "Return the curves of a galaxy of a run at its best fit, and their\nbands of the samples of its parameters, if it has any\n(see Renders.run_curves). The render is cancelled if the client goes\naway (see RenderPool).",
         "operationId": "view_run_curves_api_v1_views_run_curves_post",
         "requestBody": {
           "content": {
@@ -2777,7 +2777,46 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunCurvesInfo"
+                  "$ref": "#/components/schemas/FitCurvesInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views/setup-curves": {
+      "post": {
+        "summary": "View Setup Curves",
+        "description": "Return the curves of a galaxy of a setup of a project of the given\noptions at the starts of its parameters (see Renders.setup_curves).\nThe render is cancelled if the client goes away (see RenderPool).",
+        "operationId": "view_setup_curves_api_v1_views_setup_curves_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupCurvesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitCurvesInfo"
                 }
               }
             }
@@ -5381,6 +5420,90 @@
         ],
         "title": "FitCostInfo",
         "description": "What a fit of a setup costs: the time of a model on the device that\nthe setup names (seconds, measured), the models that its fitter\nevaluates, as far as they are known before it runs, in parts of so\nmany models each (of a unit, e.g. 'step'; and how many parts, if it\ndoes not stop at a tolerance), and the refits of its bootstrap, if\nit has one."
+      },
+      "FitCurvesInfo": {
+        "properties": {
+          "curves": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Curves"
+          },
+          "low": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Low"
+          },
+          "high": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "High"
+          },
+          "nsamples": {
+            "type": "integer",
+            "title": "Nsamples"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "masses": {
+            "items": {
+              "$ref": "#/components/schemas/MassScaleInfo"
+            },
+            "type": "array",
+            "title": "Masses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "curves",
+          "low",
+          "high",
+          "nsamples",
+          "problems",
+          "masses"
+        ],
+        "title": "FitCurvesInfo",
+        "description": "The curves of a galaxy of a fit, of a run at its best fit or of a\nsetup at its starts (see FitCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples of the\nparameters of the run (none without any); the problems of the curves\nthat failed; and the scales of the components of its mass."
       },
       "FittedDatasetInfo": {
         "properties": {
@@ -8122,90 +8245,6 @@
         "title": "RotationInfo",
         "description": "The rotation of a galaxy along its major axis, as an observation\nsees it (see Rotation): at positions along the axis (arcsec from its\ncentre, positive towards its position angle), its systemic velocity\nand its rotation on the line of sight, where its lines land on the\nchannels (km/s)."
       },
-      "RunCurvesInfo": {
-        "properties": {
-          "curves": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "Curves"
-          },
-          "low": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "Low"
-          },
-          "high": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "type": "object",
-            "title": "High"
-          },
-          "nsamples": {
-            "type": "integer",
-            "title": "Nsamples"
-          },
-          "problems": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Problems"
-          },
-          "masses": {
-            "items": {
-              "$ref": "#/components/schemas/MassScaleInfo"
-            },
-            "type": "array",
-            "title": "Masses"
-          }
-        },
-        "type": "object",
-        "required": [
-          "curves",
-          "low",
-          "high",
-          "nsamples",
-          "problems",
-          "masses"
-        ],
-        "title": "RunCurvesInfo",
-        "description": "The curves of a galaxy of a run at its best fit, and their bands of\nits posterior (see RunCurves): 'radius' (arcsec) and each curve, by\nname (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); the problems of the curves that failed; and the scales\nof the components of its mass."
-      },
       "RunCurvesRequest": {
         "properties": {
           "run": {
@@ -8231,7 +8270,7 @@
           "run"
         ],
         "title": "RunCurvesRequest",
-        "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, the index of its galaxy whose they are,\nand the most samples of its posterior of their bands."
+        "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, the index of its galaxy whose they are,\nand the most samples of its parameters of their bands."
       },
       "RunInfo": {
         "properties": {
@@ -8411,6 +8450,32 @@
         ],
         "title": "SessionRequest",
         "description": "A live session to open: its configuration (its path)."
+      },
+      "SetupCurvesRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "setup": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Setup"
+          },
+          "galaxy": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Galaxy",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "setup"
+        ],
+        "title": "SetupCurvesRequest",
+        "description": "A setup whose curves to give at the starts of its parameters\n(see Renders.setup_curves): as SetupRequest, with the index of its\ngalaxy whose they are."
       },
       "SetupFluxesRequest": {
         "properties": {
