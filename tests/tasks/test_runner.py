@@ -17,11 +17,11 @@ from gbkfit.tasks import TASKS, prep
 from gbkfit.tasks._runner import _exit_on_termination
 
 
-def run_task(*args):
-    """Run the runner with the given arguments."""
+def run_task(*args, stdin=None):
+    """Run the runner with the given arguments, and a text on its stdin."""
     return subprocess.run(
         [sys.executable, '-m', 'gbkfit.tasks', *args],
-        capture_output=True, text=True)
+        capture_output=True, text=True, input=stdin)
 
 
 def test_a_task_runs_with_its_options():
@@ -29,6 +29,18 @@ def test_a_task_runs_with_its_options():
     result = run_task('prep_lsf_muse', json.dumps(options))
     assert result.returncode == 0, result.stderr
     assert os.path.isfile('tables/prep_lsf.ecsv')
+
+
+def test_a_task_reads_long_options_from_stdin():
+    # Longer than an argument of a command line can be: an error of the
+    # task, which has read them
+    options = dict(output_dir='tables', directory='x' * 200_000)
+    result = run_task('prep_lsf_muse', '-', stdin=json.dumps(options))
+    assert result.returncode == 1
+    assert "unexpected keyword argument 'directory'" in result.stderr
+    result = run_task(
+        'prep_lsf_muse', '-', stdin=json.dumps(dict(output_dir='tables')))
+    assert result.returncode == 0, result.stderr
 
 
 def test_what_a_task_returns_is_written_as_json():

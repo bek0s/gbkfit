@@ -46,6 +46,7 @@ from ._setup import _NO_DATA, MockOptions, Setup
 __all__ = [
     'ConfigFile',
     'catalogue',
+    'config_texts',
     'load',
     'read_config',
     'schema',
@@ -399,6 +400,38 @@ def read_config(
     return ConfigFile(
         _prepare_config(cfg, required, optional), directory, project, setup,
         sources)
+
+
+def config_texts(filename: str) -> dict[str, str]:
+    """
+    Return the texts of a configuration file and of the pieces of its
+    project that it names, as they are now: with them, read_config reads
+    the same configuration later, whatever became of the files (e.g. of
+    a fit that waits for others to end).
+
+    Parameters
+    ----------
+    filename : str
+        The file.
+
+    Returns
+    -------
+    dict of str to str
+        The texts, by the absolute paths of the files (see read_config).
+
+    Raises
+    ------
+    OSError
+        If a file cannot be read (e.g. it is missing).
+    ConfigError
+        If the configuration is invalid (see read_config).
+    """
+    filename = os.path.abspath(filename)
+    file = read_config(filename)
+    directory = (os.path.dirname(filename) if file.project is None
+                 else file.project.path)
+    paths = [os.path.join(directory, name) for name in file.sources.files()]
+    return {path: Path(path).read_text(encoding='utf-8') for path in paths}
 
 
 def load(

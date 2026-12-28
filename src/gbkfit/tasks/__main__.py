@@ -7,7 +7,8 @@ start tasks (e.g. a server that runs jobs):
 
 TASK is the name of a task function: eval, fit, resume, bootstrap, plot,
 migrate, project_create, or one of prep_* (see gbkfit.tasks.prep).
-OPTIONS are its arguments by name, as a JSON object. The log goes to
+OPTIONS are its arguments by name, as a JSON object; or -, to read them
+from stdin (a command line has a limit of length). The log goes to
 stderr (and to the run of the task). With --result, what the task
 returns (e.g. the files that prep wrote) is written to FILE as JSON.
 An error in a configuration or in the options, or of files and
@@ -18,6 +19,7 @@ exit status 1; an invalid command line exits with status 2.
 import argparse
 import json
 import logging
+import sys
 from typing import Any
 
 from gbkfit.tasks import TASKS, exit_on_user_errors, log_to_console, run
@@ -27,9 +29,9 @@ _log = logging.getLogger('gbkfit.tasks')
 
 
 def _json_object(text: str) -> dict[str, Any]:
-    """Parse a JSON object (the options of a task)."""
+    """Parse a JSON object (the options of a task; -: from stdin)."""
     try:
-        value = json.loads(text)
+        value = json.loads(sys.stdin.read() if text == '-' else text)
     except json.JSONDecodeError as e:
         raise argparse.ArgumentTypeError(f"invalid JSON: {e}")
     if not isinstance(value, dict):
@@ -56,7 +58,8 @@ def _make_parser() -> argparse.ArgumentParser:
         help=f"the task: {', '.join(TASKS)}")
     parser.add_argument(
         'options', type=_json_object, nargs='?', default={},
-        help="the arguments of the task by name, as a JSON object")
+        help="the arguments of the task by name, as a JSON object, or - to "
+             "read them from stdin")
     return parser
 
 

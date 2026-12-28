@@ -305,6 +305,14 @@ class Sources(NamedTuple):
             key: value for key, value in self._asdict().items()
             if value is not None}
 
+    def files(self) -> list[str]:
+        """Return the files, once each."""
+        # (those of the parameters are among those of the layers)
+        layers = self._replace(parameters=None)
+        return list(dict.fromkeys(
+            file for value in layers for item in listify(value)
+            for file in listify(item)))
+
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Sources:
         """

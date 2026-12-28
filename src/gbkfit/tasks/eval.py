@@ -9,6 +9,7 @@ up with gbkfit.load.
 import logging
 import os
 import shutil
+from collections.abc import Mapping
 from typing import Any, Literal
 
 import numpy as np
@@ -39,7 +40,8 @@ def eval_(
         profile_iters: int,
         output_dir: str | None,
         if_exists: gbkfit.outputs.IfExists,
-        extra_outputs: bool = False
+        extra_outputs: bool = False,
+        texts: Mapping[str, str] | None = None
 ) -> None:
     """
     Evaluate the galaxies of a configuration at its parameters (their
@@ -101,6 +103,11 @@ def eval_(
         component on the grid of the model, gigabytes for thick
         components on a fine grid, and the model cube before it is
         measured); False by default.
+    texts : Mapping of str to str, optional
+        Texts to read in place of the files of the configuration and of
+        its pieces, by their absolute paths (see
+        gbkfit.setup.read_config and config_texts): e.g. as they were
+        when the evaluation was asked for, if it had to wait.
 
     Raises
     ------
@@ -109,7 +116,7 @@ def eval_(
         no section 'mock', or evaluations are to be timed and it has no
         free parameters.
     """
-    file = _read_config(config)
+    file = _read_config(config, texts)
     cfg, root = file.config, file.root
     if mode == 'mock' and 'mock' not in cfg:
         raise ConfigError("the mode 'mock' needs the section 'mock'")
@@ -124,14 +131,16 @@ def eval_(
             _eval(mode, cfg, root, setup, profile_iters, extra_outputs, run)
 
 
-def _read_config(config: str) -> ConfigFile:
+def _read_config(
+        config: str, texts: Mapping[str, str] | None
+) -> ConfigFile:
     """
-    Read the configuration of an evaluation: of any section
-    (see setup.read_config), of which it uses those it needs (e.g. a
-    configuration of a fit evaluates).
+    Read the configuration of an evaluation, with texts in place of
+    files, if given: of any section (see setup.read_config), of which it
+    uses those it needs (e.g. a configuration of a fit evaluates).
     """
     _log.info(f"reading configuration from file: {config}...")
-    return gbkfit.setup.read_config(config)
+    return gbkfit.setup.read_config(config, texts=texts)
 
 
 def _eval(

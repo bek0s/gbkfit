@@ -11,7 +11,7 @@ import os
 import signal
 import threading
 import time
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from typing import Any
 
 from gbkfit.config import FORMAT_VERSION, ConfigError
@@ -47,7 +47,8 @@ def fit(
         output_dir: str | None,
         if_exists: gbkfit.outputs.IfExists,
         evaluation_log: bool = True,
-        extra_outputs: bool = False
+        extra_outputs: bool = False,
+        texts: Mapping[str, str] | None = None
 ) -> None:
     """
     Fit the galaxies of a configuration to its data, and write the
@@ -105,13 +106,18 @@ def fit(
     extra_outputs : bool, optional
         Whether to write the extra outputs of the models at the best fit
         too (kind 'extra'; see eval_); False by default.
+    texts : Mapping of str to str, optional
+        Texts to read in place of the files of the configuration and of
+        its pieces, by their absolute paths (see
+        gbkfit.setup.read_config and config_texts): e.g. as they were
+        when the fit was asked for, if it had to wait.
 
     Raises
     ------
     ConfigError
         If the configuration is invalid.
     """
-    file = _read_config(config)
+    file = _read_config(config, texts)
     directory, if_exists = _runs.run_dir(output_dir, if_exists, file)
     with (gbkfit.outputs.create(directory, 'fit', if_exists) as run,
           _runs.run_log(run)):
@@ -256,14 +262,17 @@ def _products_of_fit(output_dir: str, action: str, *kinds: str) -> list[str]:
     return files
 
 
-def _read_config(config: str) -> ConfigFile:
+def _read_config(
+        config: str, texts: Mapping[str, str] | None = None
+) -> ConfigFile:
     """
-    Read the configuration of a fit: of any section
-    (see setup.read_config), of which it uses those it needs (e.g. that
-    of a mock of the data is left), and a fitter.
+    Read the configuration of a fit, with texts in place of files, if
+    given: of any section (see setup.read_config), of which it uses
+    those it needs (e.g. that of a mock of the data is left), and a
+    fitter.
     """
     _log.info(f"reading configuration from file: {config}...")
-    file = gbkfit.setup.read_config(config)
+    file = gbkfit.setup.read_config(config, texts=texts)
     if 'fitter' not in file.config:
         raise ConfigError("a fit needs the section 'fitter'")
     return file

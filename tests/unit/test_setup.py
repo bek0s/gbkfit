@@ -285,6 +285,28 @@ def test_a_setup_takes_the_parameters_of_its_group():
         gbkfit.Setup(group, params)
 
 
+def test_a_configuration_is_read_later_as_its_texts_were(tmp_path):
+    # Of a setup of a project, with the piece it names: both changed
+    # since, and the piece then deleted
+    study = tmp_path / 'study'
+    gbkfit.project.create(str(study))
+    piece, filename = study / 'galaxies/disk.yaml', study / 'setups/one.yaml'
+    piece.write_text('components: [{type: old}]', encoding='utf-8')
+    filename.write_text(
+        'galaxies: [disk]\nobservations: []\nparams: {}', encoding='utf-8')
+    before = gbkfit.setup.read_config(str(filename))
+    texts = gbkfit.setup.config_texts(str(filename))
+    assert texts == {str(filename): filename.read_text(encoding='utf-8'),
+                     str(piece): piece.read_text(encoding='utf-8')}
+    piece.write_text('components: [{type: new}]', encoding='utf-8')
+    filename.write_text(
+        'galaxies: []\nobservations: []\nparams: {}', encoding='utf-8')
+    assert gbkfit.setup.read_config(str(filename)).config != before.config
+    piece.unlink()
+    after = gbkfit.setup.read_config(str(filename), texts=texts)
+    assert (after.config, after.sources) == (before.config, before.sources)
+
+
 def noisy_image(path, seed=1, size=(8, 8)):
     """
     Write an image of values of noise of errors 0.1, of a size (x, y),
