@@ -193,17 +193,14 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .sheet-body { flex: 1; min-height: 0; overflow: auto; }
 .sheet-foot { flex: none; min-height: 56px; display: flex; align-items: center; gap: 8px; padding: 8px var(--in); border-top: 1px solid var(--line); }
 @media (max-width: 1039px) { .app { --control: 190px; } }
-/* (what is beside it, with the button that folds it at its corner, in a
-   window that is narrow for both: the row at its top begins after it) */
+/* (what is beside it, with the button that folds it at its corner: the
+   row at its top begins after it) */
 .sheet-beside { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.tool-button.sheet-fold { position: absolute; z-index: 1; top: 6px; left: 9px; display: none; }
+.tool-button.sheet-fold { position: absolute; z-index: 1; top: 6px; left: 9px; }
 .sheet-fold:has(+ .picture > .tool-bar:first-child) { top: 9px; }
-@media (max-width: 1039px) {
-  .tool-button.sheet-fold { display: grid; }
-  .sheet-fold + .picture > .tool-bar:first-child, .sheet-fold + .home-fits > .ui-table-heading { padding-left: 46px; }
-  .sheet-layout[data-folded] { grid-template-columns: minmax(0, 1fr); }
-  .sheet-layout[data-folded] > .sheet { display: none; }
-}
+.sheet-fold + .picture > .tool-bar:first-child, .sheet-fold + .home-fits > .ui-table-heading { padding-left: 46px; }
+.sheet-layout[data-folded] { grid-template-columns: minmax(0, 1fr); }
+.sheet-layout[data-folded] > .sheet { display: none; }
 
 /* a block of a sheet: its head (its title, a note, what adds to it), and
    what it holds; a section, one whose title folds it (see

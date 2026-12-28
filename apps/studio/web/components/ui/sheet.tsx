@@ -3,8 +3,8 @@
 // the side the user prefers (Settings › Layout; the left by default), as
 // wide on every screen (by the width of the window: see styles.css). The
 // two swap in the page, not only on the screen, so that the keyboard (Tab)
-// and readers of screens follow them. In a window narrow for both, a
-// button at the corner of the picture folds the sheet away.
+// and readers of screens follow them. A button at the corner of the
+// picture folds the sheet away.
 import { useState, type ReactNode } from 'react';
 import { setPreference, usePreference } from '../../api/preferences';
 
