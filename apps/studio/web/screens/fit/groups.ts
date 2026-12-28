@@ -1,10 +1,11 @@
 // The parameters of a fit as its sheets list them: by what makes them (a
-// component of a galaxy, its mass, a lens, an observation), and how many
-// of them it frees.
+// component of a galaxy, its mass, a piece of a lens, an observation), and
+// how many of them it frees.
 import { inSentence } from '../../components/format';
 import { settingOf, type Param, type Setting } from '../../components/params';
 import { titled, type Defs } from '../../components/schema';
 import { componentName, componentsOf } from '../galaxy/options';
+import { pieceName, piecesOf } from '../lens/options';
 import { itemsOf, type Options } from './recipe';
 import type { SetupParam } from './Recipe';
 
@@ -17,12 +18,19 @@ export interface Group {
   params: SetupParam[];
 }
 
+// The options of the galaxies and of the lenses of a fit, in their order
+// (null: not read yet)
+export interface Models {
+  galaxies: (Options | null)[];
+  lenses: (Options | null)[];
+}
+
 // Parameters by their groups, in the order of the first of each, with all
 // of its own
-export function groupsOf(params: SetupParam[], setup: Options, galaxies: (Options | null)[], defs: Defs | undefined): Group[] {
+export function groupsOf(params: SetupParam[], setup: Options, models: Models, defs: Defs | undefined): Group[] {
   const groups = new Map<string, Group>();
   for (const p of params) {
-    const g = groupOf(p, setup, galaxies, defs);
+    const g = groupOf(p, setup, models, defs);
     const group = groups.get(g.key);
     if (group) group.params.push(p);
     else groups.set(g.key, { ...g, params: [p] });
@@ -31,9 +39,10 @@ export function groupsOf(params: SetupParam[], setup: Options, galaxies: (Option
 }
 
 // The group of a parameter: the component of a galaxy that makes it (its
-// name, and its type), the mass or the rest of a galaxy, a lens, or the
-// item it is of (e.g. an observation, of its offsets)
-function groupOf(param: SetupParam, setup: Options, galaxies: (Options | null)[], defs: Defs | undefined): { key: string; title: string; sub: string } {
+// name, and its type), the mass or the rest of a galaxy, the piece of a lens
+// or the rest of it, or the item it is of (e.g. an observation, of its
+// offsets)
+function groupOf(param: SetupParam, setup: Options, { galaxies, lenses }: Models, defs: Defs | undefined): { key: string; title: string; sub: string } {
   const [section, index, part, at] = param.owner;
   const several = itemsOf(setup, 'galaxies').length > 1;
   if (section === 'galaxies' && typeof index === 'number') {
@@ -49,8 +58,10 @@ function groupOf(param: SetupParam, setup: Options, galaxies: (Options | null)[]
     return { key: `g${index}`, title: `${prefix}galaxy`, sub: '' };
   }
   if (section === 'lenses' && typeof index === 'number') {
-    const item = itemsOf(setup, 'lenses')[index];
-    return { key: `l${index}`, title: item?.name ?? `lens ${index + 1}`, sub: 'lens' };
+    const lens = param.item || `lens ${index + 1}`;
+    const piece = part === 'pieces' && typeof at === 'number' && lenses[index] ? piecesOf(lenses[index])[at] : undefined;
+    if (!piece) return { key: `l${index}`, title: lens, sub: 'lens' };
+    return { key: `l${index}/p${at}`, title: `${lens} · ${pieceName(piece)}`, sub: inSentence(titled(defs, 'lens_piece', String(piece.type)).label) };
   }
   return { key: `i/${param.item}`, title: param.item || 'other', sub: '' };
 }

@@ -51,7 +51,7 @@ export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult
   });
   const so = run?.reports.at(-1)?.best;
   return {
-    groups: recipe ? groupsOf(params, recipe, galaxies, defs) : [],
+    groups: recipe ? groupsOf(params, recipe, { galaxies, lenses: itemsOf(recipe, 'lenses').map(({ options }) => options) }, defs) : [],
     values: result ? valuesOf(result, facts) : so ? valuesSoFar(so, params, facts) : [],
     masses,
   };

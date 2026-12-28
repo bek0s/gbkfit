@@ -15,7 +15,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LensParamInfo } from '../../api/client';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
-import { asList, formsOf, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
+import { formsOf, membersOf, propertiesOf, titleOf, typeOf, typesOf, withKey, type Defs, type Options } from '../../components/schema';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { fmt, inSentence, significant } from '../../components/format';
 import { ParamRow } from '../../components/ParamRow';
@@ -32,6 +32,7 @@ import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
 import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
+import { pieceName, piecesOf } from './options';
 import { bareView, LensPicture, type PictureNote, type Source } from './Picture';
 import { zoomed } from '../../components/SkyMarks';
 
@@ -52,7 +53,7 @@ export function LensScreen({ name }: { name: string }) {
   const head = useBlockHead(root, 'lenses', name);
   const options = draft.state?.options;
   const properties = useMemo(() => draft.state?.properties ?? {}, [draft.state]);
-  const pieces = asList(options?.pieces);
+  const pieces = piecesOf(options ?? {});
   const description = useLensDescription(root, options);
   // (the description of the options as they are: none while it comes; its
   // problems, or those of the options before, while it comes)
@@ -83,7 +84,7 @@ export function LensScreen({ name }: { name: string }) {
   const [frame, setFrame] = useState<LensFrame | null>(null);
   // (whether no piece is shown, none yet or every one hidden: the picture
   // shows the source as it is, of no call to the server)
-  const bare = pieces.length === 0 || (!failing && pieces.every((p) => ui.hidden.has(nameOf(p))));
+  const bare = pieces.length === 0 || (!failing && pieces.every((p) => ui.hidden.has(pieceName(p))));
   // (what the picture is of: the lens as it is described, its hidden
   // pieces left out by the server (the lens still the whole of it), at the
   // values of the properties of its parameters, or their defaults; asked
@@ -92,7 +93,7 @@ export function LensScreen({ name }: { name: string }) {
     if (!current || hasError(current.problems) || bare) return null;
     const described = current.parameters;
     const values = Object.fromEntries(described.map((p) => [p.name, properties[p.name] !== undefined ? properties[p.name] : p.default]));
-    const hidden = asList(current.of.pieces).flatMap((p, i) => (ui.hidden.has(nameOf(p)) ? [i] : []));
+    const hidden = piecesOf(current.of).flatMap((p, i) => (ui.hidden.has(pieceName(p)) ? [i] : []));
     return { lens: current.of, values, hidden };
   }, [current, bare, properties, ui.hidden]);
   const [asked] = useDebouncedValue(shown, 80);
@@ -259,7 +260,7 @@ function PiecesBlock({
   // (of the rows of the options of the pieces: e.g. the galaxies of the
   // project, of the mass of one)
   const ctx: RowsContext | null = defs && project !== null && blocks ? { defs, project, blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
-  const names = pieces.map(nameOf);
+  const names = pieces.map(pieceName);
   const open = ui.open ?? firstOpen(pieces);
   const freeName = (base: string, more: (k: number) => string) => {
     let name = base;
@@ -273,14 +274,14 @@ function PiecesBlock({
   };
   const add = (type: string) => {
     const name = freeName(type, (k) => `${type}${k}`);
-    draft.edit((s) => ({ ...s, options: { ...s.options, pieces: [...asList(s.options.pieces), name === type ? { type } : { type, name }] } }));
+    draft.edit((s) => ({ ...s, options: { ...s.options, pieces: [...piecesOf(s.options), name === type ? { type } : { type, name }] } }));
     onUi((u) => ({ ...u, open: new Set([...(u.open ?? firstOpen(pieces)), name]), selected: name }));
   };
   const rename = (from: string, to: string) => {
     if (!to || to === from || names.includes(to)) return;
     const moves = new Map((byPiece.get(from) ?? []).map((p) => [p.name, paramName(to, p.key)]));
     draft.edit((s) => ({
-      options: { ...s.options, pieces: asList(s.options.pieces).map((p) => (nameOf(p) === from ? { ...p, name: to } : p)) },
+      options: { ...s.options, pieces: piecesOf(s.options).map((p) => (pieceName(p) === from ? { ...p, name: to } : p)) },
       properties: Object.fromEntries(Object.entries(s.properties).map(([key, value]) => [moves.get(key) ?? key, value])),
     }));
     onUi((u) => renamed(u, from, to));
@@ -289,19 +290,19 @@ function PiecesBlock({
     const copy = freeName(`${from}_copy`, (k) => `${from}_copy${k}`);
     const own = byPiece.get(from) ?? [];
     draft.edit((s) => {
-      const list = asList(s.options.pieces);
-      const at = list.findIndex((p) => nameOf(p) === from);
+      const list = piecesOf(s.options);
+      const at = list.findIndex((p) => pieceName(p) === from);
       const copies = Object.fromEntries(own.filter((p) => s.properties[p.name] !== undefined).map((p) => [paramName(copy, p.key), s.properties[p.name]]));
       return { options: { ...s.options, pieces: [...list.slice(0, at + 1), { ...list[at], name: copy }, ...list.slice(at + 1)] }, properties: { ...s.properties, ...copies } };
     });
     onUi((u) => ({ ...u, open: new Set([...(u.open ?? firstOpen(pieces)), copy]), selected: copy }));
   };
   // (a piece replaced, by its name)
-  const setPiece = (name: string, next: Options) => draft.edit((s) => ({ ...s, options: { ...s.options, pieces: asList(s.options.pieces).map((p) => (nameOf(p) === name ? next : p)) } }));
+  const setPiece = (name: string, next: Options) => draft.edit((s) => ({ ...s, options: { ...s.options, pieces: piecesOf(s.options).map((p) => (pieceName(p) === name ? next : p)) } }));
   const remove = (gone: string) => {
     const dropped = new Set((byPiece.get(gone) ?? []).map((p) => p.name));
     draft.edit((s) => ({
-      options: { ...s.options, pieces: asList(s.options.pieces).filter((p) => nameOf(p) !== gone) },
+      options: { ...s.options, pieces: piecesOf(s.options).filter((p) => pieceName(p) !== gone) },
       properties: Object.fromEntries(Object.entries(s.properties).filter(([key]) => !dropped.has(key))),
     }));
     onUi((u) => renamed(u, gone, null));
@@ -473,7 +474,7 @@ export type Handles = ReturnType<typeof handlesOf>;
 // each in the picture (a click selects its piece)
 function centresOf(pieces: Options[], byPiece: Map<string, LensParamInfo[]>, values: Record<string, number>, hidden: Set<string>, selected: string | null) {
   return pieces.flatMap((piece, i) => {
-    const name = nameOf(piece);
+    const name = pieceName(piece);
     if (name === selected || hidden.has(name)) return [];
     const own = byPiece.get(name) ?? [];
     const x = own.find((p) => p.key === 'xpos')?.name;
@@ -490,12 +491,12 @@ export type Dots = ReturnType<typeof centresOf>;
 // place for a piece renamed since; each named for its piece as it is
 // (see paramName)
 function paramsByPiece(pieces: Options[], described: { parameters: LensParamInfo[]; of: Options } | undefined): Map<string, LensParamInfo[]> {
-  const before = asList(described?.of.pieces).map(nameOf);
-  const now = pieces.map(nameOf);
+  const before = piecesOf(described?.of ?? {}).map(pieceName);
+  const now = pieces.map(pieceName);
   const all = described?.parameters ?? [];
   return new Map(
     pieces.map((piece, i) => {
-      const name = nameOf(piece);
+      const name = pieceName(piece);
       const at = before.includes(name) ? before.indexOf(name) : i < before.length && !now.includes(before[i]) ? i : -1;
       return [name, all.filter((p) => p.owner[1] === at).map((p) => ({ ...p, name: paramName(name, p.key) }))];
     }),
@@ -508,14 +509,9 @@ function paramName(piece: string, key: string): string {
   return `${piece}_${key}`;
 }
 
-// The name of a piece (by default, that of its type)
-function nameOf(piece: Options): string {
-  return String(piece.name ?? piece.type);
-}
-
 // The pieces unfolded as the screen opens: the first
 function firstOpen(pieces: Options[]): Set<string> {
-  return new Set(pieces.slice(0, 1).map(nameOf));
+  return new Set(pieces.slice(0, 1).map(pieceName));
 }
 
 // The colour of the piece at a place

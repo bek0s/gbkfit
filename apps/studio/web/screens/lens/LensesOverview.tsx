@@ -9,9 +9,10 @@
 import { useMemo } from 'react';
 import { useBlockPath, useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
 import type { Problem } from '../../components/Problems';
-import { asList, isObject, titleOf, type Defs } from '../../components/schema';
+import { isObject, titleOf, type Defs } from '../../components/schema';
 import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
+import { pieceName, piecesOf } from './options';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Lens', by: 'name' },
@@ -46,7 +47,7 @@ function LensRow({ project, name, defs, modified, focus, onValues }: { project: 
   const problems = described ? (description.data.problems as Problem[]) : [];
   const none = <NoValue reading={options === undefined} />;
 
-  const pieces = options ? asList(options.pieces) : [];
+  const pieces = piecesOf(options ?? {});
   const kinds = pieces.map((p) => titleOf(defs, 'lens_piece', String(p.type)));
   const redshift = typeof options?.redshift === 'number' ? options.redshift : null;
   const source = typeof options?.source_redshift === 'number' ? options.source_redshift : null;
@@ -60,7 +61,7 @@ function LensRow({ project, name, defs, modified, focus, onValues }: { project: 
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder="lenses" name={name} focus={focus} problems={problems}>
-      <td title={pieces.map((p) => String(p.name ?? p.type)).join('\n') || undefined}>{kindsText ?? none}</td>
+      <td title={pieces.map((p) => pieceName(p)).join('\n') || undefined}>{kindsText ?? none}</td>
       <td className="ov-num">{redshift ?? none}</td>
       <td className="ov-num">{source ?? none}</td>
       <td className="ov-num">{params?.length ?? <NoValue reading={!description.isError} />}</td>

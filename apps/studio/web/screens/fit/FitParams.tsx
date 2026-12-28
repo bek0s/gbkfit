@@ -27,7 +27,7 @@ import { nameInPiece, pieceOf, piecesOf, useParamEdits, type EditsTo } from './e
 import { FitRow, priorText, settingText } from './FitRow';
 import { useFreeOptions } from './fitter';
 import { asParam, groupsOf } from './groups';
-import type { SetupParam } from './Recipe';
+import { useItemOptions, type SetupParam } from './Recipe';
 import { layeredPieces, leftoverKeys, ownProperties, sourceOf, withOwnProperty, type Options } from './recipe';
 import { radiiOf } from './resultValues';
 
@@ -74,6 +74,7 @@ export function FitParams({
   const [to, setTo] = useState<EditsTo>('fit');
   const edits = useParamEdits({ project, setup, draft, params, isDescribed, to });
   const { properties, settings } = edits;
+  const lenses = useItemOptions(project, setup, 'lenses');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   // (the row open, and the one whose expression is being typed)
@@ -93,7 +94,7 @@ export function FitParams({
   const leftovers = leftover.current.filter((key) => key in own);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const groups = groupsOf(params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w))), setup, galaxies, defs);
+  const groups = groupsOf(params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w))), setup, { galaxies, lenses }, defs);
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
   const current = selected !== null && order.includes(selected) ? selected : null;
   useEffect(() => {
@@ -204,7 +205,7 @@ export function FitParams({
                       onSet={(property) => edits.set(p, property)}
                       onMove={(property) => edits.move(p, property)}
                       onMoved={() => edits.moved(p)}
-                      ties={opened === p.name ? groupsOf(tieChoices(p, params, properties), setup, galaxies, defs) : []}
+                      ties={opened === p.name ? groupsOf(tieChoices(p, params, properties), setup, { galaxies, lenses }, defs) : []}
                       onTie={(expression) => edits.setTie(p, expression)}
                       isTying={tying === p.name}
                       onTying={(isTying) => setTying(isTying ? p.name : null)}

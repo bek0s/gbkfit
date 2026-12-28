@@ -34,6 +34,7 @@ import { BLOCK_ICONS } from '../../shell/blockIcons';
 import { useStudio } from '../../studio';
 import type { EditedBlock } from '../editing';
 import { componentsOf } from '../galaxy/options';
+import { piecesOf } from '../lens/options';
 import { BootstrapBlock } from './Bootstrap';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
 import { GalaxyPicture } from './pictures';
@@ -368,8 +369,8 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
   const whatOf = (i: number) => {
     const options = section === 'galaxies' ? galaxies[i] : lenses[i];
     if (!options) return '';
-    const [family, parts] = section === 'galaxies' ? ['component', componentsOf(options)] : ['lens', Array.isArray(options.pieces) ? options.pieces : []];
-    return parts.flatMap((part) => (isObject(part) && typeof part.type === 'string' ? [inSentence(titled(defs, family, part.type).label)] : [])).join(', ');
+    const [family, parts] = section === 'galaxies' ? ['component', componentsOf(options)] : ['lens_piece', piecesOf(options)];
+    return parts.flatMap((part) => (typeof part.type === 'string' ? [inSentence(titled(defs, family, part.type).label)] : [])).join(', ');
   };
   // (where the values of an item come from)
   const layered = layeredPieces(setup);
@@ -390,7 +391,7 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
             name={label}
             piece={item.piece}
             type={whatOf(i)}
-            picture={section === 'galaxies' && <GalaxyPicture project={project} item={item} options={galaxies[i]} valued={valued} size={MARK} label={label} />}
+            picture={section === 'galaxies' ? <GalaxyPicture project={project} item={item} options={galaxies[i]} valued={valued} size={MARK} label={label} /> : undefined}
             path={[section, i]}
             isFixed={isFixed}
             onRename={item.name !== null ? (name) => draft.edit((s) => withItemName(s, section, i, name, parametersOf(item.name), valued)) : undefined}

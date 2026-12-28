@@ -7,9 +7,11 @@
 // of its components, named on the line), each lens to every observation,
 // and each observation to its data. A click on a piece opens it.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { inSentence } from '../../components/format';
 import { isObject, titled, type Defs } from '../../components/schema';
 import { useStudio } from '../../studio';
 import { componentsOf } from '../galaxy/options';
+import { piecesOf } from '../lens/options';
 import { useItemOptions } from './Recipe';
 import { datasetOf, itemsOf, seenOf, type Options } from './recipe';
 
@@ -30,7 +32,7 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
   const galaxies = useItemOptions(project, setup, 'galaxies');
   const lenses = useItemOptions(project, setup, 'lenses');
   const observations = useItemOptions(project, setup, 'observations');
-  const titleOf = (family: string, type: unknown) => (typeof type === 'string' ? titled(defs, family, type).label.toLowerCase() : '');
+  const titleOf = (family: string, type: unknown) => (typeof type === 'string' ? inSentence(titled(defs, family, type).label) : '');
   // (the name of each galaxy in the fit, for what the observations see)
   const galaxyNames = galaxyItems.map((item, g) => item.name ?? (typeof galaxies[g]?.name === 'string' ? (galaxies[g]!.name as string) : null));
 
@@ -68,10 +70,9 @@ export function SetupMap({ project, setup, defs }: { project: string; setup: Opt
           {
             key: 'lenses',
             title: 'Lenses',
-            boxes: lensItems.map((item, l) => {
-              const pieces = lenses[l] && Array.isArray(lenses[l]!.pieces) ? (lenses[l]!.pieces as unknown[]) : [];
-              return <Box key={l} id={`l${l}`} title={item.name ?? item.piece ?? 'in place'} sub={pieces.map((p) => (isObject(p) ? titleOf('lens', p.type) : '')).filter(Boolean).join(' + ') || 'bends the light behind it'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! }) : undefined} />;
-            }),
+            boxes: lensItems.map((item, l) => (
+              <Box key={l} id={`l${l}`} title={item.name ?? item.piece ?? 'in place'} sub={piecesOf(lenses[l] ?? {}).map((p) => titleOf('lens_piece', p.type)).join(' · ') || '…'} onOpen={item.piece !== null ? () => go({ kind: 'block', folder: 'lenses', name: item.piece! }) : undefined} />
+            )),
           },
         ]
       : []),
