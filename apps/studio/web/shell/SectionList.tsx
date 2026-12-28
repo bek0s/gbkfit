@@ -12,6 +12,7 @@ import { usePieceFolders, useProject, useSchema } from '../api/queries';
 import { titleOf, type Defs } from '../components/schema';
 import { Button, Close, NavItem, TextField } from '../components/ui/basics';
 import { useStudio } from '../studio';
+import { useStart } from './Making';
 import { sectionNamed, type Group as GroupInfo, type SectionKey } from './sections';
 
 type ProjectInfo = components['schemas']['ProjectInfo'];
@@ -28,7 +29,8 @@ export function hasList(key: SectionKey): boolean {
 }
 
 export function SectionList({ section: key, width, onWidth, onHide }: { section: SectionKey; width: number; onWidth: (width: number) => void; onHide: () => void }) {
-  const { project, screen, go, startAdding } = useStudio();
+  const { project, screen, go } = useStudio();
+  const start = useStart();
   const section = sectionNamed(key);
   const [find, setFind] = useState('');
   const query = find.trim().toLowerCase();
@@ -41,7 +43,7 @@ export function SectionList({ section: key, width, onWidth, onHide }: { section:
           {section.title}
         </button>
         {single && (
-          <Button kind="small" title={`A new ${single.kind.toLowerCase()}`} onClick={() => startAdding(single.folder)}>
+          <Button kind="small" title={`A new ${single.kind.toLowerCase()}`} onClick={() => start(single.folder)}>
             + New
           </Button>
         )}
@@ -125,7 +127,8 @@ function Group({
   // Whether it shows its title (a section of one group needs none)
   titled: boolean;
 }) {
-  const { screen, go, startAdding } = useStudio();
+  const { screen, go } = useStudio();
+  const start = useStart();
   const info = useProject(project);
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   const family = usePieceFolders().data?.find((folder) => folder.name === group.folder)?.family;
@@ -140,7 +143,7 @@ function Group({
           <Button
             kind="small"
             title={`A new ${group.kind.toLowerCase()}`}
-            onClick={() => startAdding(group.folder)}
+            onClick={() => start(group.folder)}
           >
             + New
           </Button>

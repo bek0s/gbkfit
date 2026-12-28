@@ -67,6 +67,14 @@ export function useBlockActions(project: string, folder: string, name: string, d
 
 export function useBlockHead(project: string, folder: string, name: string, draft?: Draft, more?: MenuEntry[]) {
   const { path, entries, title: does, renaming, setRenaming, dialog } = useBlockActions(project, folder, name, draft, more);
+  // (one just made opens with its name to be typed)
+  const { unnamed, setUnnamed } = useStudio();
+  const isUnnamed = unnamed?.folder === folder && unnamed.name === name;
+  useEffect(() => {
+    if (!isUnnamed) return;
+    setRenaming(true);
+    setUnnamed(null);
+  }, [isUnnamed, setRenaming, setUnnamed]);
   const what = kindOf(folder).toLowerCase();
   const title = <BlockTitle key={name} project={project} folder={folder} name={name} path={path} renaming={renaming} onRenaming={setRenaming} />;
   const menu = (

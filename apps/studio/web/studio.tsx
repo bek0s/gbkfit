@@ -58,10 +58,17 @@ export interface Studio {
   // Where each section of the open project was left: its screen shown
   // last (a block of it, or its overview), by section
   places: Partial<Record<SectionKey, Screen>>;
-  // The folder a new block is being made in (null: none), and what starts
-  // to make one (null: no longer)
-  adding: string | null;
-  startAdding: (folder: string | null) => void;
+  // What is made (e.g. a new block) and then shown, once the user leaves the
+  // screen (if it cannot be made, the screen stays)
+  goToNew: (make: () => Promise<Screen>) => void;
+  // The block just made, whose name its screen opens to be typed (null:
+  // none)
+  unnamed: { folder: string; name: string } | null;
+  setUnnamed: (block: { folder: string; name: string } | null) => void;
+  // The new block that a dialog is about (see shell/Making; failed: why it
+  // could not be made; null: no dialog)
+  adding: { folder: string; failed?: string } | null;
+  setAdding: (block: { folder: string; failed?: string } | null) => void;
   // What Go to searches, while it is open (null: closed)
   searching: Searched | null;
   search: (what: Searched | null) => void;
@@ -112,7 +119,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setScreen(next);
     setScreenKey((key) => key + 1);
   }, []);
-  const [adding, setAdding] = useState<string | null>(null);
+  const [unnamed, setUnnamed] = useState<Studio['unnamed']>(null);
+  const [adding, setAdding] = useState<Studio['adding']>(null);
   const [searching, search] = useState<Searched | null>(null);
   const { canGoBack, canGoForward, push, moved } = useTrail();
 
@@ -198,22 +206,32 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (window.location.hash !== now) window.history.replaceState(window.history.state, '', now);
   }, [project, screen]);
 
-  // (a screen of a project shown, once the user leaves the last one)
-  const show = useCallback(
-    (path: string | null, next: Screen) =>
-      leaving(() => {
-        lose();
-        setProject(path);
-        setMissing(null);
-        showScreen(next);
-        // (the same address is no new entry of the history)
-        const to = address(path, next);
-        if (to !== window.location.hash) push(to);
-      }),
-    [leaving, setProject, showScreen, push],
+  const open = useCallback(
+    (path: string | null, next: Screen) => {
+      lose();
+      setProject(path);
+      setMissing(null);
+      showScreen(next);
+      // (the same address is no new entry of the history)
+      const to = address(path, next);
+      if (to !== window.location.hash) push(to);
+    },
+    [setProject, showScreen, push],
   );
+  // (a screen of a project shown, once the user leaves the last one)
+  const show = useCallback((path: string | null, next: Screen) => leaving(() => open(path, next)), [leaving, open]);
 
   const go = useCallback((next: Screen) => show(project, next), [project, show]);
+  const goToNew = useCallback(
+    (make: () => Promise<Screen>) =>
+      leaving(() =>
+        void make().then(
+          (made) => open(project, made),
+          () => undefined,
+        ),
+      ),
+    [leaving, open, project],
+  );
   const openProject = useCallback((path: string | null) => show(path, { kind: 'home' }), [show]);
 
   const showRun = useCallback(
@@ -305,10 +323,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     [project, renames],
   );
 
-  // (a dataset has a screen of its own to be made on, any other block a
-  // dialog that names it)
-  const startAdding = useCallback((folder: string | null) => (folder === 'datasets' ? go({ kind: 'new-dataset' }) : setAdding(folder)), [go]);
-
   const studio = useMemo<Studio>(
     () => ({
       project,
@@ -323,8 +337,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       places: project === null ? {} : (places[project] ?? {}),
       forgetProject,
       forgetVisit,
+      goToNew,
+      unnamed,
+      setUnnamed,
       adding,
-      startAdding,
+      setAdding,
       searching,
       search,
       canGoBack,
@@ -336,7 +353,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       askChanged,
       reopen,
     }),
-    [project, openProject, missing, recent, screen, screenKey, go, showRun, visited, places, forgetProject, forgetVisit, adding, startAdding, searching, canGoBack, canGoForward, movedProject, movedBlock, renamedTo, setUnsaved, askChanged, reopen],
+    [project, openProject, missing, recent, screen, screenKey, go, showRun, visited, places, forgetProject, forgetVisit, goToNew, unnamed, adding, searching, canGoBack, canGoForward, movedProject, movedBlock, renamedTo, setUnsaved, askChanged, reopen],
   );
   return (
     <StudioContext.Provider value={studio}>

@@ -20,6 +20,7 @@ import { inSentence, significant } from '../../components/format';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { ProblemField } from '../../components/Problems';
 import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
+import { freeName } from '../../components/names';
 import { DatasetThumbnail } from '../../components/Thumbnail';
 import { Button } from '../../components/ui/basics';
 import { Choice, Choices } from '../../components/ui/inputs';
@@ -35,7 +36,7 @@ import { componentsOf } from '../galaxy/options';
 import { BootstrapBlock } from './Bootstrap';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries, useFitterOptions } from './fitter';
 import { GalaxyPicture } from './pictures';
-import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
+import { datasetOf, depthText, itemsOf, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withoutKey, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 import type { SharedChanges } from './Runs';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
@@ -348,14 +349,14 @@ function ItemsBlock({ section, project, setup, draft, all, params, valued, galax
   const add = (piece: string) => {
     if (section === 'galaxies' && items.length === 1 && items[0].name === null) {
       // (the first is named as the second comes: each needs a name)
-      const first = nameFor(items[0].piece ?? 'galaxy', taken);
+      const first = freeName(items[0].piece ?? 'galaxy', taken);
       draft.edit((s) => {
         const named = withItemName(s, 'galaxies', 0, first, parametersOf(null), valued);
-        return withItems(named, 'galaxies', [...itemsOf(named, 'galaxies'), { name: nameFor(piece, [first, ...taken]), piece, options: null }], valued);
+        return withItems(named, 'galaxies', [...itemsOf(named, 'galaxies'), { name: freeName(piece, [first, ...taken]), piece, options: null }], valued);
       });
       return;
     }
-    const name = section === 'lenses' || items.length > 0 ? nameFor(piece, taken) : null;
+    const name = section === 'lenses' || items.length > 0 ? freeName(piece, taken) : null;
     onChange([...items, { name, piece, options: null }]);
   };
   // (what a galaxy is, its components; a lens, its pieces)

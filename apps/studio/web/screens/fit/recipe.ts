@@ -238,17 +238,6 @@ function withSeenRenamed(setup: Options, old: string | null, name: string | null
   return withSeens(setup, seensOf(setup).map((names) => (names && renamed(names).length ? renamed(names) : null)));
 }
 
-// A name for an item of a piece in the fit: the last part of its name, as
-// a name of parameters takes it (letters, digits and _), not one of those
-// taken
-export function nameFor(piece: string, taken: string[]): string {
-  let base = (piece.split('/').pop() ?? piece).replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || 'galaxy';
-  if (base === 'mass') base = 'galaxy';
-  let name = base;
-  for (let i = 2; taken.includes(name); i++) name = `${base}${i}`;
-  return name;
-}
-
 // The section datasets: the data of the observations, by position (a
 // list, or one item; none: no section)
 function datasetsOf(setup: Options): unknown[] {

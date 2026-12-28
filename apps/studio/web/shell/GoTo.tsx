@@ -12,6 +12,7 @@ import { inSentence, when } from '../components/format';
 import { FindIcon, SettingsIcon } from '../components/icons';
 import { useStudio, type Searched } from '../studio';
 import { BLOCK_ICONS, SECTION_ICONS } from './blockIcons';
+import { useStart } from './Making';
 import { projectName } from './ProjectMenu';
 import { useOpenSection } from './Rail';
 import { useCtrlKey } from './SectionList';
@@ -154,7 +155,8 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
 
 // All that is found under a tag, in the order it is shown
 function useFound(tag: Searched, onSettings: () => void): Found[] {
-  const { project, openProject, recent, visited, go, startAdding } = useStudio();
+  const { project, openProject, recent, visited, go } = useStudio();
+  const start = useStart();
   const openSection = useOpenSection();
   const info = useProject(project).data;
   const projects = useProjects().data;
@@ -196,9 +198,9 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
       icon: BLOCK_ICONS[folder],
       title: `New ${inSentence(kind)}`,
       section,
-      run: () => startAdding(folder),
+      run: () => start(folder),
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];
     return [...lately, ...(tag === 'all' ? found : found.filter((item) => item.section === tag))];
-  }, [tag, project, info, projects, recent, visited, go, openProject, openSection, startAdding, onSettings]);
+  }, [tag, project, info, projects, recent, visited, go, openProject, openSection, start, onSettings]);
 }

@@ -10,6 +10,7 @@ import { RemoveButton } from '../components/ui/overlays';
 import { Sheet, SheetLayout } from '../components/ui/sheet';
 import { TableHeading } from '../components/ui/table';
 import { BLOCK_ICONS } from '../shell/blockIcons';
+import { useStart } from '../shell/Making';
 import { UPDATE_FIRST, useOlder } from '../shell/Notices';
 import { RECENT } from '../shell/ProjectMenu';
 import { useStudio } from '../studio';
@@ -52,17 +53,18 @@ export function Home() {
 // The four steps to a first fit, each with whether it is done and what
 // makes it: the first not done stands out
 function Steps() {
-  const { project, startAdding, go } = useStudio();
+  const { project, go } = useStudio();
+  const start = useStart();
   const info = useProject(project).data;
   const has = (folder: string) => (info?.pieces[folder] ?? []).length > 0;
   // (the fit made last: to run)
   const times = Object.entries(info?.modified.setups ?? {}).sort(([, a], [, b]) => a.localeCompare(b));
   const fit = times.at(-1)?.[0];
   const steps = [
-    { title: 'Data', act: 'New dataset', run: () => startAdding('datasets'), done: has('datasets') },
-    { title: 'How it was observed', act: 'New observation', run: () => startAdding('observations'), done: has('observations') },
-    { title: 'A model', act: 'New galaxy', run: () => startAdding('galaxies'), done: has('galaxies') },
-    { title: 'The fit', ...(fit === undefined ? { act: 'New fit', run: () => startAdding('setups') } : { act: 'Open fit', run: () => go({ kind: 'block', folder: 'setups', name: fit }) }), done: false },
+    { title: 'Data', act: 'New dataset', run: () => start('datasets'), done: has('datasets') },
+    { title: 'How it was observed', act: 'New observation', run: () => start('observations'), done: has('observations') },
+    { title: 'A model', act: 'New galaxy', run: () => start('galaxies'), done: has('galaxies') },
+    { title: 'The fit', ...(fit === undefined ? { act: 'New fit', run: () => start('setups') } : { act: 'Open fit', run: () => go({ kind: 'block', folder: 'setups', name: fit }) }), done: false },
   ];
   const next = steps.findIndex((step) => !step.done);
   return (

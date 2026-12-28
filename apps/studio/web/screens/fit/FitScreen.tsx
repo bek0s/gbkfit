@@ -11,12 +11,13 @@
 // run of it on the server.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
-import { useCreateBlock, useDevices, useSetupDescription, useSetupObserved, useSubmitJob } from '../../api/queries';
+import { useDevices, useSetupDescription, useSetupObserved, useSubmitJob } from '../../api/queries';
 import { runFileName } from '../../components/comparison';
 import { hasError, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useLast } from '../../components/useLast';
 import { useBlockHead } from '../../shell/BlockMenu';
+import { useMake } from '../../shell/Making';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
@@ -25,7 +26,7 @@ import { DraftSheet } from './DraftSheet';
 import { useFitterOptions } from './fitter';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { useItemOptions, type SetupParam } from './Recipe';
-import { itemsOf, nameFor, needsSolve, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
+import { itemsOf, needsSolve, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
 import { valuesTable } from './resultTables';
 import { observationType, useFitRun } from './run';
 import { DeleteRunDialog, useFitRuns, useSharedChanges, type RunEntry } from './Runs';
@@ -37,7 +38,7 @@ import { LogText, RecipeText } from './Texts';
 const NO_PARAMS: SetupParam[] = [];
 
 export function FitScreen({ name }: { name: string }) {
-  const { project, screen, showRun, go } = useStudio();
+  const { project, screen, showRun } = useStudio();
   const root = project ?? '.';
   const draft = useEditedBlock(root, 'setups', name);
   const { path } = draft;
@@ -111,12 +112,7 @@ export function FitScreen({ name }: { name: string }) {
   };
   const sharedFitter = useFitterOptions(root, draft.options?.fitter);
   const shared = useSharedChanges(root, path, entries);
-  const create = useCreateBlock(root);
-  const makeFit = async () => {
-    const made = nameFor(name, draft.blocks.setups ?? []);
-    await create.mutateAsync({ folder: 'setups', name: made, content: draft.options });
-    go({ kind: 'block', folder: 'setups', name: made });
-  };
+  const make = useMake();
 
   const result = useRunResult(run);
   const galaxies = useItemOptions(root, settled ?? {}, 'galaxies');
@@ -147,7 +143,7 @@ export function FitScreen({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={shownProblems}>
       <section className="screen fit">
-        <ScreenHead title={head.title} saving={draft} error={submit.error?.message ?? create.error?.message} menu={head.menu} />
+        <ScreenHead title={head.title} saving={draft} error={submit.error?.message} menu={head.menu} />
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}
         {!setup ? (
           !draft.error && <p className="note screen-error">Reading the fit…</p>
@@ -175,7 +171,7 @@ export function FitScreen({ name }: { name: string }) {
                       refusal: description.data?.fit_refusal ?? noDevice,
                       onRun: () => void start().catch(() => undefined),
                     }}
-                    onNewFit={() => void makeFit().catch(() => undefined)}
+                    onNewFit={() => make('setups', draft.options, name)}
                   />
                 )
               }
