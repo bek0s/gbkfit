@@ -398,6 +398,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           <div className="dialog-form">
             <p>It was changed in another tab or program after you opened it. Reload drops your edits; Overwrite drops the other changes.</p>
             <div className="dialog-actions">
+              <Button onClick={() => answerChanged(null)}>Cancel</Button>
               <Button onClick={() => answerChanged('reload')}>Reload</Button>
               <Button kind="danger" onClick={() => answerChanged('overwrite')}>
                 Overwrite

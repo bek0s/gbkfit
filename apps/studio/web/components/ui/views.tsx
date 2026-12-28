@@ -9,7 +9,6 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ZoomWholeIcon } from '../icons';
 import { Caret } from './basics';
 import { DropMenu, type MenuEntry } from './overlays';
-import { SheetFold } from './sheet';
 
 export function Picture({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
@@ -20,20 +19,12 @@ export function Picture({ label, className, children }: { label: string; classNa
 }
 
 export function ViewBar({ children }: { children: ReactNode }) {
-  return (
-    <div className="view-bar">
-      <SheetFold />
-      {children}
-    </div>
-  );
+  return <div className="view-bar">{children}</div>;
 }
 
-// (alone: the picture has one view, and no tabs over its tools; it then has
-// the button that folds the sheet)
-export function ToolBar({ alone, children, end }: { alone?: boolean; children?: ReactNode; end?: ReactNode }) {
+export function ToolBar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   return (
     <div className="tool-bar">
-      {alone && <SheetFold />}
       {children}
       {end && <span className="tool-end">{end}</span>}
     </div>

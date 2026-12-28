@@ -193,10 +193,14 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .sheet-body { flex: 1; min-height: 0; overflow: auto; }
 .sheet-foot { flex: none; min-height: 56px; display: flex; align-items: center; gap: 8px; padding: 8px var(--in); border-top: 1px solid var(--line); }
 @media (max-width: 1039px) { .app { --control: 190px; } }
-/* (its button in a picture, in a window too narrow for both) */
-.tool-button.sheet-fold { display: none; }
+/* (what is beside it, with the button that folds it at its corner, in a
+   window too narrow for both: the row at its top begins after it) */
+.sheet-beside { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.tool-button.sheet-fold { position: absolute; z-index: 1; top: 6px; left: 9px; display: none; }
+.sheet-fold:has(+ .picture > .tool-bar:first-child) { top: 9px; }
 @media (max-width: 899px) {
-  .view-bar > .sheet-fold, .tool-bar > .sheet-fold { position: absolute; left: 9px; display: grid; }
+  .tool-button.sheet-fold { display: grid; }
+  .sheet-fold + .picture > .tool-bar:first-child, .sheet-fold + .home-fits > .ui-table-heading { padding-left: 46px; }
   .sheet-layout[data-folded] { grid-template-columns: minmax(0, 1fr); }
   .sheet-layout[data-folded] > .sheet { display: none; }
 }
@@ -312,6 +316,9 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .board-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 .board-grid { display: grid; align-items: start; justify-content: start; }
 .board-figure { min-width: 0; margin: 0; display: flex; flex-direction: column; }
+/* (what is said of a map beside its name, a number: whole, or not at all) */
+.board-figure:has(> .board-map) > .picture-name { flex-wrap: wrap; overflow: hidden; }
+.board-figure:has(> .board-map) > .picture-name b { min-width: 0; overflow: hidden; line-height: 20px; text-overflow: ellipsis; }
 .board-map { position: relative; background: var(--panel); }
 .board-bar { height: 36px; }
 .board-bar .colour-bar { padding-top: 10px; }
@@ -979,7 +986,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
    (Dockview, in the colours of the Studio), each its head (what it shows,
    its pills, its tools) over its body */
 .gv { --pic: 14px; }
-.gv .tool-button.sheet-fold { position: static; }
 .gv > .tool-bar { padding-right: 14px; }
 .gv-name { color: var(--muted); }
 .gv-seen { display: inline-flex; align-items: center; gap: 8px; }

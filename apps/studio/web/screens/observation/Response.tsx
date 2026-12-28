@@ -484,7 +484,6 @@ function Preview({
   return (
     <Picture label={`The ${family.toUpperCase()} drawn`}>
       <ToolBar
-        alone
         end={
           <Segments
             items={[

@@ -31,7 +31,6 @@ import { Caret } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { ChoiceBox } from '../../components/ui/rows';
-import { SheetFold } from '../../components/ui/sheet';
 import { Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { coloursOf, type Part } from './colours';
@@ -261,7 +260,6 @@ export function Views(props: ViewsProps) {
             </>
           }
         >
-          <SheetFold />
           <span className="gv-name">Views</span>
           <Segments
             items={PRESETS.map((preset) => ({ value: preset, label: preset, title: preset === '1' ? '1 view' : `${preset} views` }))}
@@ -342,17 +340,21 @@ function titleOf(kind: ViewKind, seenBy: string | null = null, dusty = false): {
   }
 }
 
+// The entry of the menu that a view is of, whatever its own switches show
+// (e.g. the quantity of a map)
+function entryKey(kind: ViewKind): string {
+  if (kind.kind === 'map') return `map ${kind.orientation}`;
+  if (kind.kind === 'extra') return `extra ${kind.name} ${JSON.stringify(kind.ids)}`;
+  return kind.kind;
+}
+
 // The menu of what a view shows: through the observation, the galaxy
 // itself, the extra outputs of the library
 function viewEntries(current: ViewKind | null, data: ViewsData, choose: (kind: ViewKind) => void): MenuEntry[] {
-  const same = (kind: ViewKind) => JSON.stringify(kind) === JSON.stringify(current);
-  const entry = (label: string, description: string, kind: ViewKind, disabled = false): MenuEntry => ({
-    label,
-    description,
-    current: same(kind),
-    disabled,
-    onClick: () => choose(kind),
-  });
+  const entry = (label: string, description: string, kind: ViewKind, disabled = false): MenuEntry => {
+    const isCurrent = current !== null && entryKey(kind) === entryKey(current);
+    return { label, description, current: isCurrent, disabled, onClick: () => isCurrent || choose(kind) };
+  };
   const extras = (data.render?.extras ?? []).filter((x) => x.ndim >= 1 && x.ndim <= 3);
   return [
     { section: data.seenBy ? `Through ${data.seenBy}` : 'Through an observation' },
