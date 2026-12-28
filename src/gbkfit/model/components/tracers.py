@@ -476,8 +476,8 @@ class _BandTracer(Tracer, abc.ABC):
 class ContinuumTracer(_BandTracer):
     """
     The continuum in a band (e.g. the light of the stars in an image):
-    of the components of a continuum that emit in the band
-    (see _BandTracer), flat across it.
+    of the components of a continuum that emit in the band, flat across
+    it.
 
     Parameters
     ----------
@@ -523,7 +523,7 @@ class LosvdTracer(_BandTracer):
     sight (LOSVD; e.g. the kinematics of pPXF), weighted by their light
     in a band: on a spectral axis of velocities, one row of light
     without a rest for each component of a continuum that emits in the
-    band (see _BandTracer), at its velocities, of its flux in the band.
+    band, at its velocities, of its flux in the band.
     Every component that emits in the band must move: the velocities of
     the stars are those of all their light, so a component without
     kinematics must be left out of what the observation sees (the
