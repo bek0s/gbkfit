@@ -129,6 +129,8 @@ h2 { margin: 0; font: var(--text-heading); }
 .list-title:hover, .list-title[aria-current="page"] { color: var(--accent-text); }
 /* (a word on what a block is: quiet, and coloured only by how a run went) */
 .list-detail { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font: var(--text-caption); }
+/* (whole in a menu, which has the room; the name is cut, if need be) */
+.ui-menu .list-detail { flex: none; max-width: none; }
 .list-detail[data-state="none"] { font-style: italic; }
 .list-detail[data-state="running"] { color: var(--accent-text); }
 .list-detail[data-state="failed"] { color: var(--err); }

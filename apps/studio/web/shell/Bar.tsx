@@ -96,7 +96,7 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
     <DropMenu
       label={group.title}
       entries={entries}
-      width={280}
+      width={340}
       target={
         <button type="button" className="bar-button bar-section" title={group.title}>
           {BLOCK_ICONS[folder]}
