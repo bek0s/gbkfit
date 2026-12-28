@@ -5,6 +5,7 @@
 // How a fit takes it (free or fixed, its limits) is set in the fit, not
 // here.
 import { useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { naturalSpan, type Param } from './params';
 import { NumberInput, Row, Track } from './ui/rows';
 import { unitText } from './units';
@@ -94,6 +95,37 @@ export function TieBox({ expression, onDone }: { expression: string; onDone: (ex
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
       }}
       aria-label="Its tie"
+    />
+  );
+}
+
+// The expression that a parameter follows, in the place of its value: as
+// it is left, another, or a number, which it then has instead; emptied, or
+// by Escape, as it was
+export function ExpressionBox({ expression, label, bad = false, onText, onNumber }: { expression: string; label: string; bad?: boolean; onText: (expression: string) => void; onNumber: (value: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const take = () => {
+    const text = typed?.trim() ?? '';
+    setTyped(null);
+    if (text === '' || text === expression) return;
+    if (Number.isNaN(Number(text))) onText(text);
+    else onNumber(Number(text));
+  };
+  return (
+    <input
+      className="sh-num sh-text"
+      aria-label={label}
+      title={typed === null ? expression : undefined}
+      value={typed ?? expression}
+      data-bad={bad || undefined}
+      spellCheck={false}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setTyped(event.currentTarget.value)}
+      onBlur={take}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') flushSync(() => setTyped(null));
+        if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+      }}
     />
   );
 }

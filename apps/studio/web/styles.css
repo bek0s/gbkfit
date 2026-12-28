@@ -1369,6 +1369,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .problem-field .sh-row .sh-num[data-bad]::placeholder { color: var(--err); }
 /* (a number longer than its box, whole as it is typed) */
 .sh-control > .sh-num[data-long]:focus { position: relative; z-index: 2; width: 130px; margin-right: calc(var(--box) - 130px); }
+/* (an expression as it is typed: all of the room of the value) */
+.sh-control > .sh-num[data-text]:focus { position: relative; z-index: 2; width: var(--control); margin-right: calc(var(--box) - var(--control)); text-align: left; }
 /* (a pair of the sky: x, the link that ties them or room, y) */
 .sh-pair { display: grid; grid-template-columns: var(--box) 24px var(--box); align-items: center; min-width: 0; }
 .sh-pair[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 5px; }

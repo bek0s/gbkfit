@@ -90,12 +90,14 @@ const BOX_CHARS = 8;
 // before it; it is an error of the screen (see refused).
 // Shown to 6 digits, small and large ones with an exponent (see
 // significant), fewer if they do not fit the box (see fitted; its value is
-// kept whole, and says so in its tooltip)
+// kept whole, and says so in its tooltip). A box that takes a text too
+// (e.g. an expression that the value follows) gives it as it is left.
 export function NumberInput({
   value,
   label,
   onChange,
   onClear,
+  onText,
   onDone,
   placeholder,
   valid = Number.isFinite,
@@ -111,6 +113,8 @@ export function NumberInput({
   label: string;
   onChange: (value: number) => void;
   onClear?: () => void;
+  // (what is left that is no number, if the box takes it)
+  onText?: (text: string) => void;
   // (as it is left)
   onDone?: () => void;
   placeholder?: string;
@@ -139,14 +143,16 @@ export function NumberInput({
   // value changes, e.g. by its slider)
   const [refused, setRefused] = useState<{ text: string; value: number | undefined } | null>(null);
   const wrong = refused !== null && refused.value === value ? refused.text : null;
-  const isRefused = (text: string) => text !== '' && !valid(Number(text));
+  // (not e.g. a minus alone, on the way to a number)
+  const isText = (text: string) => onText !== undefined && !/^[-+.]*$/.test(text) && Number.isNaN(Number(text));
+  const isRefused = (text: string) => text !== '' && !isText(text) && !valid(Number(text));
   const set = (next: number | undefined) => {
     if (next === undefined) onClear?.();
     else if (next !== value) onChange(next);
   };
   const take = (text: string) => {
     if (text === '' && onClear) onClear();
-    else if (text === '' || isRefused(text)) set(before.current);
+    else if (text === '' || isText(text) || isRefused(text)) set(before.current);
     else set(Number(text));
   };
   const whole = value === undefined ? '' : String(value);
@@ -165,6 +171,7 @@ export function NumberInput({
       disabled={disabled}
       data-bad={bad || (typing === null && wrong !== null) || undefined}
       data-long={(typing !== null && typing.length > chars) || undefined}
+      data-text={(typing !== null && isText(typing.trim())) || undefined}
       title={why ?? (title ?? (Number(short) === value ? undefined : whole))}
       onFocus={(event) => {
         before.current = value;
@@ -179,7 +186,8 @@ export function NumberInput({
         const text = typed.current?.trim();
         type(null);
         if (text !== undefined) {
-          if (settled) take(text);
+          if (isText(text)) onText?.(text);
+          else if (settled) take(text);
           setRefused(isRefused(text) ? { text, value: before.current } : null);
         }
         onDone?.();
