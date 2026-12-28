@@ -936,10 +936,12 @@ class Renders:
         of a run, its fit/restart.yaml), at the starts of its parameters
         (see ParamSpace.reference), its solved values solved there (a
         file of an older version of the format, e.g. of an older run, in
-        the current one; see _current_texts); adding the warnings of the
-        library to the notes, and telling the stage it reaches. The
-        fitter of the options is left out: the model needs none, and one
-        that is wrong (e.g. without the limits it needs) hides nothing.
+        the current one; see _current_texts); adding the warnings of its
+        evaluation to the notes (those of the setup itself are its
+        problems, see Setups.describe), and telling the stage it
+        reaches. The fitter of the options is left out: the model needs
+        none, and one that is wrong (e.g. without the limits it needs)
+        hides nothing.
 
         Raises
         ------
@@ -950,20 +952,19 @@ class Renders:
         tell('setting up')
         filename = self._workspace.path(path)
         try:
+            texts = _current_texts(filename) if setup is None \
+                else _model_texts(filename, setup)
+            description = gbkfit.setup.describe(filename, texts)
+            errors = [
+                p for p in description.problems if p.severity == 'error']
+            if errors:
+                raise Invalid(str(errors[0]))
+            group, space = description.group, description.params
+            if group is None or space is None:
+                raise Invalid("the setup has no galaxies and observations")
+            if not 0 <= observation < group.nobservations():
+                raise Invalid(f"the setup has no observation {observation}")
             with _noted(notes):
-                texts = _current_texts(filename) if setup is None \
-                    else _model_texts(filename, setup)
-                description = gbkfit.setup.describe(filename, texts)
-                errors = [
-                    p for p in description.problems if p.severity == 'error']
-                if errors:
-                    raise Invalid(str(errors[0]))
-                group, space = description.group, description.params
-                if group is None or space is None:
-                    raise Invalid("the setup has no galaxies and observations")
-                if not 0 <= observation < group.nobservations():
-                    raise Invalid(
-                        f"the setup has no observation {observation}")
                 with paths_relative_to(description.root or os.getcwd()):
                     loaded = gbkfit.setup.Setup(
                         group, space, description.likelihoods,

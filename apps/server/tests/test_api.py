@@ -607,6 +607,24 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
     assert observation['channels'] is None
 
 
+def test_a_setup_is_observed_with_the_notes_of_its_evaluation(
+        client, root, setup):
+    # The warnings of the setup itself (of data without errors) are its
+    # problems, not notes; that the galaxy is out of the field is one
+    write_data(root)
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    content['datasets'] = [dict(
+        type='pixel_brightness', data='data/map.fits', unit='Jy/beam')]
+
+    def notes():
+        return client.post('/api/v1/views/setup-observed', json=dict(
+            path=setup, setup=content, observation=0)).json()['notes']
+    assert notes() == []
+    content['params'] = ['disk', dict(properties=dict(xpos=500))]
+    [note] = notes()
+    assert note.startswith('no light of the model falls on')
+
+
 def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
         client, root, setup):
     # As its fits count them: the errors of the dataset; without errors,
