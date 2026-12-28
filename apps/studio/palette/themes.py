@@ -78,44 +78,41 @@ DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 # greys; near it, it is calmer, e.g. cyan on sea greys.)
 CHOICES: list[dict[str, Any]] = [
     # Plain greys, white or black: colour only for states and data;
-    # white by night, the warning less light; black by day, the error
-    # less dark; inferno, by day amp
+    # white by night, black by day; inferno, by day amp
     dict(
         id='graphite', label='Graphite',
         tint=dict(dark=(260, 0.004), light=(260, 0.002)),
         accent=dict(hue=(262, 0.006), lightness=dict(dark=0.93, light=0.22)),
-        targets={
-            'warn': dict(dark=8), 'err': dict(light=7.8),
-            'ok': dict(light=5)},
+        targets={'warn': dict(dark=8), 'ok': dict(light=5)},
         map=dict(dark='inferno', light='cmo.amp'), hue=250),
     # Blue greys, amber; by day its fills the amber of the night, with
     # dark text, its marks a deeper amber and its text an ochre; its
-    # warning towards red, deeper by day, its error crimson; inferno, by
+    # warning a yellow, deeper by day, away from the amber; inferno, by
     # day amp
     dict(
         id='amber', label='Amber',
         tint=dict(dark=(255, 0.022), light=(255, 0.009)),
         accent=dict(hue=(79, 0.135), fill='bright'),
-        warn=(40, 0.16), err=(350, 0.18),
+        warn=(105, 0.15), err=(18, 0.19),
         targets={
-            'ok': dict(dark=5.5, light=6), 'warn': dict(dark=8.5),
-            'accent-text': dict(light=8.5), 'err': dict(dark=4.6, light=11.5),
+            'accent-text': dict(light=8.5), 'err': dict(dark=4.6),
             'warn-fill': dict(light=6.5)},
         map=dict(dark='inferno', light='cmo.amp'), hue=80),
     # Warm greys: a charcoal by night, ivory by day; terracotta, its
-    # warning a yellow green gold and its error crimson, away from it;
-    # by night its fills standing out from its lighter greys; turbid, a
-    # map of sediment, by day bilbao
+    # warning a gold and its error a crimson red, away from it; by night
+    # its fills standing out from its lighter greys; turbid, a map of
+    # sediment, by day bilbao
     dict(
         id='clay', label='Clay',
         tint=dict(dark=(95, 0.006), light=(95, 0.012)), lift=0.07,
         accent=dict(hue=(40, 0.135), fill='bright'),
-        warn=(112, 0.14), err=(345, 0.17),
+        warn=(90, 0.15), err=(14, 0.19),
         targets={
             'accent': dict(dark=5), 'accent-text': dict(light=9.5),
-            'ok': dict(dark=5.5, light=7), 'warn': dict(dark=7.5, light=5.2),
-            'err': dict(dark=4.6, light=13), 'ok-fill': dict(dark=5.5),
-            'warn-fill': dict(dark=5.5, light=5.5), 'err-fill': dict(dark=5.5),
+            'warn': dict(dark=8), 'err': dict(dark=4.6, light=5.5),
+            'ok-fill': dict(dark=5.5, light=6),
+            'warn-fill': dict(dark=5.5, light=5.5),
+            'err-fill': dict(dark=5.5, light=5.5),
             'sel': dict(dark=8.5), 'sel-hover': dict(dark=11.5)},
         map=dict(dark='cmo.turbid', light='cmc.bilbao'), hue=40),
     # Violet greys, lavender; magma, by day acton
@@ -124,12 +121,11 @@ CHOICES: list[dict[str, Any]] = [
         tint=dict(dark=(290, 0.03), light=(290, 0.012)),
         accent=dict(hue=(288, 0.16)),
         map=dict(dark='magma', light='cmc.acton'), hue=290, line=225),
-    # Sea greys, cyan; by day success darker, away from the cyan; ice
+    # Sea greys, cyan; ice
     dict(
         id='glacier', label='Glacier',
         tint=dict(dark=(225, 0.026), light=(225, 0.0105)),
         accent=dict(hue=(220, 0.12)),
-        targets={'ok': dict(light=7), 'err': dict(light=11.5)},
         map='cmo.ice', hue=215, line=315),
 ]
 
@@ -174,16 +170,17 @@ TARGETS: dict[str, Any] = {
     'accent-text': dict(dark=6, light=5.6),
     'ok': dict(dark=7.2, light=6.2),
     'warn': dict(dark=9.5, light=4.6),
-    'err': dict(dark=4.8, light=9.8),
+    'err': dict(dark=4.8, light=6.5),
     'ok-fill': dict(dark=4.8, light=4.6),
     'warn-fill': dict(dark=4.8, light=4.6),
     'err-fill': dict(dark=4.8, light=4.6),
     'sel': dict(dark=9.5, light=8), 'sel-hover': dict(dark=12.5, light=11),
 }
 
-# The hues of the states, the same in every theme (unless a theme has
-# its own; success towards teal, the further from the error and the
-# warning with colour blindness)
+# The hues of the states, the same in every theme, as they are read
+# everywhere: an error red, a warning yellow, success green (towards
+# teal, the further from the two with colour blindness); of a theme whose
+# accent is near one of them, a red or a yellow a step away from it
 STATES = dict(ok=(160, 0.14), warn=(80, 0.15), err=(22, 0.18))
 
 # The colours of the roles of the components (what their light is:
@@ -195,6 +192,10 @@ STATES = dict(ok=(160, 0.14), warn=(80, 0.15), err=(22, 0.18))
 LINE_HUE = 240
 LINE_CHROMA = 0.13
 DUST = (60, 0.02)
+
+# How far the low end of the map of a theme is from its window (see
+# difference): a step that shows, as that of the panels does
+MAP_FROM_WINDOW = 4.0
 
 # The text on a fill: dark on a light one, white on a dark one, past
 # about the luminance at which white and the dark text are alike in
@@ -237,20 +238,23 @@ def _by_lightness(target: float) -> Meets:
         abs(lightness(colour) - lightness(surface)) >= target
 
 
-def _sampled(name: str, rising: bool | None = None) -> list[str]:
-    # A colour map of Matplotlib in steps, from its low end to its high
-    # one; or, of a sequential map, from dark to light, or the other way
-    # round; the grey of the Studio from black to white
-    if name == 'grey':
-        colours = [mix('#000000', '#ffffff', k / (STEPS - 1))
-                   for k in range(STEPS)]
-    else:
-        rgba = matplotlib.colormaps[name](np.linspace(0.0, 1.0, STEPS))
-        colours = [Color('srgb', [float(v) for v in rgb[:3]]).to_string(hex=True)
-                   for rgb in rgba]
-    if rising is not None and (lightness(colours[-1]) > lightness(colours[0])) != rising:
-        colours.reverse()
-    return colours
+def _sampled(
+        name: str, rising: bool | None = None, start: float = 0.0
+) -> list[str]:
+    # A colour map of Matplotlib (or the grey of the Studio, from black to
+    # white) in steps, from a fraction of it (start) to its end; a
+    # sequential one from dark to light (rising), or from light to dark
+    def colour(fraction: float) -> str:
+        if name == 'grey':
+            return mix('#000000', '#ffffff', fraction)
+        rgb = matplotlib.colormaps[name](fraction)[:3]
+        return Color('srgb', [float(v) for v in rgb]).to_string(hex=True)
+
+    at = np.linspace(start, 1.0, STEPS)
+    rises = lightness(colour(1.0)) > lightness(colour(0.0))
+    if rising is not None and rises != rising:
+        at = 1.0 - at
+    return [colour(float(fraction)) for fraction in at]
 
 
 def maps() -> dict[str, dict[str, Any]]:
@@ -371,11 +375,15 @@ def _scheme(
     ok_fill, warn_fill, err_fill = fill('ok'), fill('warn'), fill('err')
 
     # The ramps: the colour map of the theme, by night from dark to
-    # light, by day from light to dark; and the diverging one of the
-    # scheme
+    # light, by day from light to dark, from where it leaves the window,
+    # so that a map is seen as far as it goes; and the diverging one of
+    # the scheme
     chosen = choices['map']
-    seq = _sampled(chosen if isinstance(chosen, str) else chosen[kind],
-                   kind == 'dark')
+    name = chosen if isinstance(chosen, str) else chosen[kind]
+    ramps = (_sampled(name, kind == 'dark', start)
+             for start in np.arange(0.0, 0.5, 0.01))
+    seq = next(ramp for ramp in ramps
+               if difference(ramp[0], bg) >= MAP_FROM_WINDOW)
     div = _sampled(DIVERGING[kind])
     cats = _categories(choices, kind, order)
     dark_bg = oklch(SURFACES['dark']['bg'], choices['tint']['dark'][1],

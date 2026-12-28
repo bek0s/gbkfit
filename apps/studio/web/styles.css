@@ -3,8 +3,9 @@
    Mantine marks the root with it, see theme.ts), in the theme
    chosen. Every colour is a token, a CSS variable set from palette.ts in
    the theme and scheme in use (see theme.ts): no colour is written here.
-   The accent is what is chosen, focused or done (as text, --accent-text);
-   the warning, what is needed or doubtful. */
+   The accent is what is chosen, set, focused or done (as text,
+   --accent-text; as a fill, the one main action: see Button in
+   components/ui/basics.tsx); the warning, what is needed or doubtful. */
 /* (the type: every text has a role, --text-<role>, e.g. font:
    var(--text-label); see fonts.ts. The only sizes written here are those
    of signs drawn as icons, e.g. a plus) */
@@ -241,7 +242,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .tabs { display: flex; gap: 22px; height: 40px; min-width: 0; }
 .tab { flex: none; height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--fg2); font: var(--text-body); white-space: nowrap; }
 .tab:hover:not(:disabled), .tab[aria-expanded="true"] { color: var(--fg); }
-.tab:is([aria-selected="true"], [aria-pressed="true"]) { border-bottom-color: var(--fg); color: var(--fg); font-weight: 600; }
+.tab:is([aria-selected="true"], [aria-pressed="true"]) { border-bottom-color: var(--accent); color: var(--fg); font-weight: 600; }
 .tab:disabled { color: var(--muted); opacity: .6; }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab small { font: var(--text-body); color: var(--muted); }
@@ -801,10 +802,10 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 /* (a choice of a few: a track, the one chosen raised from it) */
 .ui-segments { padding: 2px; border-radius: 6px; background: var(--panel2); }
 .ui-segments .mantine-SegmentedControl-indicator { border-radius: 5px; background: var(--raise); box-shadow: 0 1px 2px var(--shadow); }
-:root[data-mantine-color-scheme="dark"] .ui-segments .mantine-SegmentedControl-indicator { background: var(--line2); }
+:root[data-mantine-color-scheme="dark"] .ui-segments .mantine-SegmentedControl-indicator { background: var(--sel); }
 .ui-segments .mantine-SegmentedControl-control { border: 0; }
 .ui-segments .mantine-SegmentedControl-label { height: 24px; display: flex; align-items: center; justify-content: center; padding: 0 10px; font: var(--text-label); color: var(--fg2); }
-.ui-segments .mantine-SegmentedControl-label[data-active] { color: var(--fg); font-weight: 600; }
+.ui-segments .mantine-SegmentedControl-label[data-active] { color: var(--accent-text); font-weight: 600; }
 .ui-segments .mantine-SegmentedControl-label[data-disabled] { opacity: .4; cursor: not-allowed; }
 .ui-segments-small .mantine-SegmentedControl-label { height: 20px; padding: 0 8px; font: var(--text-caption); }
 /* (as wide as it is bold, so that none moves as another is chosen) */
@@ -1447,7 +1448,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-track::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--line2); }
 .sh-fill { position: absolute; left: 0; top: 8px; height: 2px; border-radius: 2px; background: var(--muted); }
 .sh-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
-.sh-knob { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fg); }
+.sh-knob { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); }
 /* (a row that is only read, and the caption of a group of rows) */
 .sh-fact { min-height: 24px; }
 .sh-fact .sh-control > span { font: var(--text-data); color: var(--fg); overflow-wrap: anywhere; }

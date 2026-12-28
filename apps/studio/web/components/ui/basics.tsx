@@ -4,10 +4,12 @@
 import { ActionIcon, Button as MantineButton, CloseButton, NavLink, TextInput } from '@mantine/core';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 
-// A button: primary (the main action of a screen), danger (an action that
-// cannot be undone, e.g. delete), plain, quiet (of a bar), or a small
-// action beside a value (e.g. Import, clear). Other props
-// (and its ref) go to the button, so that it can be the target of a menu.
+// A button: primary (the main action, filled in the accent: one of the bar,
+// Save, and one of a screen, e.g. Run, or of a dialog, e.g. Create), danger
+// (in its place, an action that cannot be undone, e.g. Delete), plain (what
+// else can be done, outlined, e.g. Cancel, Edit), quiet (of a bar), or a
+// small action beside a value (e.g. + Add). Other props (and its ref) go to
+// the button, so that it can be the target of a menu.
 export function Button({
   kind = 'plain',
   onClick,

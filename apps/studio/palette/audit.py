@@ -23,7 +23,8 @@ were made): what every theme, in either scheme, is held to, measured
   floor for marks);
 - the ramps of the maps: the sequential one rising (or falling) in
   lightness at every step, over most of the range, its colour changing
-  about evenly; the diverging one about a grey middle, each arm away
+  about evenly, and its low end apart from the window, so that a map is
+  seen as far as it goes; the diverging one about a grey middle, each arm away
   from it steadily, the two alike in lightness. (The published colour
   maps are even by the measure of their authors, CAM02-UCS: by that of
   OKLab, the steps of their colour differ by up to about 2.6 times, and
@@ -250,6 +251,8 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     changes = [difference(a, b) for a, b in zip(ramp, ramp[1:])]
     at('seq: steps of lightness, least', min(rises), floor=0.02)
     at('seq: lightness spanned', abs(seq[-1] - seq[0]), floor=0.6)
+    at('seq: its low end apart from the window',
+       difference(ramp[0], s['bg']), floor=4)
     at('seq: steps of colour, most over least',
        max(changes) / min(changes), ceiling=3)
     div = steps('div')
