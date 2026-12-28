@@ -10,9 +10,12 @@ remote one through an SSH tunnel (ssh -L 8765:localhost:8765 HOST).
 """
 
 import argparse
+import contextlib
+import errno
 import logging
 import os
 import secrets
+import socket
 import sys
 import threading
 import webbrowser
@@ -21,6 +24,7 @@ from importlib.metadata import version
 import uvicorn
 
 from gbkfit_server.api import create_app
+from gbkfit_server.services.events import Events
 from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.server import Server
 
@@ -34,7 +38,8 @@ def _make_parser() -> argparse.ArgumentParser:
         '-v', '--version', action='version', version=version('gbkfit-server'))
     parser.add_argument(
         'folder', nargs='?', default='.',
-        help="the folder of the projects; default: the current one")
+        help="the folder of the projects, or of one; default: the current "
+             "one")
     parser.add_argument(
         '--ip', default='127.0.0.1',
         help="the address to listen on; default: 127.0.0.1 (this machine)")
@@ -64,6 +69,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
         parser.error("argument --jobs: must be at least 1")
+    if not 0 <= args.port <= 65535:
+        parser.error("argument --port: must be from 0 to 65535")
     if args.gpus is not None:
         # Of this process, and of those it starts (jobs and pictures)
         os.environ['CUDA_VISIBLE_DEVICES'] = ','.join(args.gpus)
@@ -72,16 +79,56 @@ def main() -> None:
             args.folder, LocalExecutor(args.jobs or len(args.gpus or [0])))
     except NotADirectoryError as e:
         parser.error(str(e))
+    try:
+        listener = _listen(args.ip, args.port)
+    except OSError as e:
+        parser.error(
+            f"port {args.port} is in use: give another one with --port"
+            if e.errno == errno.EADDRINUSE else
+            f"cannot listen on {args.ip}, port {args.port}: {e}")
     token = args.token or os.environ.get('GBKFIT_SERVER_TOKEN') \
         or secrets.token_urlsafe(32)
     logging.basicConfig(level=logging.INFO, format='{message}', style='{')
-    link = f"http://{args.ip}:{args.port}/?token={token}"
+    port = listener.getsockname()[1]
+    link = f"http://{args.ip}:{port}/?token={token}"
     print(
         f"gbkfit-server {version('gbkfit-server')}: serving "
         f"{server.workspace.root}\n    {link}", file=sys.stderr, flush=True)
     if args.open:
-        # Once the server listens
-        threading.Timer(1.0, webbrowser.open, [link]).start()
-    uvicorn.run(
-        create_app(server, token), host=args.ip, port=args.port,
-        log_level='warning')
+        # The page waits for the server, which listens already; in a
+        # thread, as some browsers return only once closed
+        threading.Thread(
+            target=webbrowser.open, args=[link], daemon=True).start()
+    app = uvicorn.Config(create_app(server, token), log_level='warning')
+    with contextlib.suppress(KeyboardInterrupt):
+        _WebServer(app, server.events).run([listener])
+
+
+class _WebServer(uvicorn.Server):
+    """
+    A web server that ends the events as it stops: it waits for every
+    response, and a page that is open follows them for ever.
+    """
+
+    def __init__(self, config: uvicorn.Config, events: Events):
+        super().__init__(config)
+        self._events = events
+
+    async def shutdown(
+            self, sockets: list[socket.socket] | None = None) -> None:
+        self._events.close()
+        await super().shutdown(sockets)
+
+
+def _listen(ip: str, port: int) -> socket.socket:
+    """
+    Return a socket that listens on a port (0: any that is free) of an
+    address.
+
+    Raises
+    ------
+    OSError
+        If it cannot, e.g. if the port is in use.
+    """
+    family = socket.AF_INET6 if ':' in ip else socket.AF_INET
+    return socket.create_server((ip, port), family=family)

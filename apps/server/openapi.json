@@ -5,6 +5,25 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/workspace": {
+      "get": {
+        "summary": "Workspace",
+        "description": "Return the folder that the server serves.",
+        "operationId": "workspace_api_v1_workspace_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "summary": "Projects",
@@ -8949,6 +8968,30 @@
         ],
         "title": "WidthInfo",
         "description": "A unit of the widths of an LSF, and its kind (see the library's\nWIDTH_KINDS; e.g. Angstrom, of wavelength)."
+      },
+      "WorkspaceInfo": {
+        "properties": {
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_project": {
+            "type": "boolean",
+            "title": "Is Project"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folder",
+          "name",
+          "is_project"
+        ],
+        "title": "WorkspaceInfo",
+        "description": "The folder that the server serves: its path (absolute) and its name,\nand whether it is itself a project ('.'), its only one."
       }
     }
   }

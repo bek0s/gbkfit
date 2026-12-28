@@ -3,6 +3,7 @@
 // only the files of data that GBKFIT reads are shown (as the server marks
 // them).
 import { useFolder } from '../api/queries';
+import { ofWorkspace } from '../api/workspace';
 import { sizeText } from './format';
 import { useRemembered } from './remember';
 import { Button, NavItem } from './ui/basics';
@@ -20,7 +21,7 @@ function parentOf(path: string): string {
 }
 
 export function FilePicker({ title, onChoose, onClose }: { title: string; onChoose: (path: string) => void; onClose: () => void }) {
-  const [folder, setFolder] = useRemembered('files-folder', WORKSPACE);
+  const [folder, setFolder] = useRemembered(ofWorkspace('files-folder'), WORKSPACE);
   const listing = useFolder(folder);
   const files = (listing.data?.files ?? []).filter((file) => file.data);
   return (

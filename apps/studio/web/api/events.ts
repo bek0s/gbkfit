@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type { Connection, EventMessage } from './events.worker';
 import type { components } from './schema';
 import { loadPreferences, preferencesChanged } from './preferences';
+import { servesAnother } from './workspace';
 import { tokenUrl } from './client';
 import { keys } from './queries';
 
@@ -18,6 +19,8 @@ export function useServerEvents(): Connection | null {
       switch (message.type) {
         case 'connected':
           setConnection('connected');
+          // (what the page shows is not of the folder served now)
+          void servesAnother().then((another) => another && window.location.reload());
           // (what changed while not connected)
           void client.invalidateQueries();
           void loadPreferences();

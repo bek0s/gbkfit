@@ -84,6 +84,11 @@ def test_the_api_needs_the_token(client):
         == '/api/v1'
 
 
+def test_the_server_says_which_folder_it_serves(client, root):
+    assert client.get('/api/v1/workspace').json() == dict(
+        folder=root, name=pathlib.Path(root).name, is_project=False)
+
+
 def test_a_job_writes_a_run_whose_arrays_are_read(client, setup):
     response = client.post('/api/v1/jobs', json=dict(task='eval', options=dict(
         mode='model', config=setup, profile_iters=0)))

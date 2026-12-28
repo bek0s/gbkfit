@@ -5,6 +5,7 @@ under it (see gbkfit.project), their files and their runs
 stay in it.
 """
 
+import contextlib
 import dataclasses
 import datetime
 import filecmp
@@ -133,7 +134,8 @@ class Workspace:
     Parameters
     ----------
     root : str
-        The folder.
+        The folder: of projects, or of one. One in a project (e.g. its
+        folder of data) stands for the project.
 
     Raises
     ------
@@ -145,11 +147,20 @@ class Workspace:
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
+        # A project that cannot be read says why once it is opened
+        with contextlib.suppress(ValueError):
+            if (project := gbkfit.project.find(self._root)) is not None:
+                self._root = project.path
 
     @property
     def root(self) -> str:
         """The folder (absolute)."""
         return self._root
+
+    @property
+    def is_project(self) -> bool:
+        """Whether the folder is itself a project ('.'), its only one."""
+        return os.path.isfile(os.path.join(self._root, gbkfit.project.MARKER))
 
     def path(self, relative: str) -> str:
         """

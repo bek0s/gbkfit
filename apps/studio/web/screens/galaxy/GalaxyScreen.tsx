@@ -8,6 +8,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { RenderLabel, useComponentTypes, useGalaxyCurves, useGalaxyValuesCheck, useProject } from '../../api/queries';
+import { ofWorkspace } from '../../api/workspace';
 import { asList, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
@@ -42,7 +43,7 @@ export function GalaxyScreen({ name }: { name: string }) {
 function GalaxyPage({ name }: { name: string }) {
   const { project } = useStudio();
   // (what sees it, remembered for it; the observations of the project)
-  const [seenBy, setSeenBy] = useRemembered<string | null>(`seen-by:${project}/${name}`, null);
+  const [seenBy, setSeenBy] = useRemembered<string | null>(ofWorkspace(`seen-by:${project}/${name}`), null);
   const observations = useProject(project).data?.pieces.observations ?? [];
   const draft = useGalaxyDraft(project ?? '.', name);
   const head = useBlockHead(project ?? '', 'galaxies', name);
@@ -50,7 +51,7 @@ function GalaxyPage({ name }: { name: string }) {
   // (the pieces of the sheet unfolded, by their keys (see Model), in the
   // order they were, remembered for the galaxy (none yet: its first
   // component); the component shown alone in the views)
-  const [unfolded, setUnfolded] = useRemembered<string[] | null>(`galaxy-pieces:${project}/${name}`, null);
+  const [unfolded, setUnfolded] = useRemembered<string[] | null>(ofWorkspace(`galaxy-pieces:${project}/${name}`), null);
   const [isolated, setIsolated] = useState<string | null>(null);
   // (the tab of the sheet: the model, or the list of the parameters)
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');

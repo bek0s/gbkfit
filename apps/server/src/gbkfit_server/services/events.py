@@ -32,11 +32,21 @@ class Events:
             queue.put_nowait(Event(kind, data))
 
     async def subscribe(self) -> AsyncIterator[Event]:
-        """Yield the events from now on, until the caller stops."""
+        """
+        Yield the events from now on, until the caller stops, or they
+        end (see close).
+        """
         queue: asyncio.Queue[Event] = asyncio.Queue()
         self._queues.add(queue)
         try:
             while True:
                 yield await queue.get()
+        except asyncio.QueueShutDown:
+            return
         finally:
             self._queues.discard(queue)
+
+    def close(self) -> None:
+        """End the events of every subscriber, once it has had them."""
+        for queue in self._queues:
+            queue.shutdown()

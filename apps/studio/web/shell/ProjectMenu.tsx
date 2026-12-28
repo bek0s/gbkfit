@@ -1,9 +1,11 @@
 // The project menu of the bar: the projects opened last, to switch to (each
 // can be taken off the list), and the search of all those of the
 // workspace; it makes a new project, and renames, deletes or closes the
-// open one. The start (no project) lists the same projects.
+// open one. The start (no project) lists the same projects. A workspace
+// that is itself a project has no other: its name alone.
 import { useState } from 'react';
 import { useCreateProject, useDeleteProject, useProjects, useRenameProject } from '../api/queries';
+import { workspace } from '../api/workspace';
 import { Button, Caret, Named, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
@@ -11,10 +13,10 @@ import { useStudio } from '../studio';
 // How many of what was opened last a list shows (the search has them all)
 export const RECENT = 5;
 
-// The name of a project for people: its folder in the workspace, or the
-// workspace itself ('.')
+// The name of a project for people: its folder in the workspace, or that of
+// the workspace, if it is itself the project ('.')
 export function projectName(path: string): string {
-  return path === '.' ? '(the workspace)' : path;
+  return path === '.' ? workspace().name : path;
 }
 
 export function ProjectMenu() {
@@ -39,6 +41,7 @@ export function ProjectMenu() {
     { label: 'Close project', onClick: () => openProject(null) },
   ];
   if (project === null) return <span className="bar-none">No project</span>;
+  if (workspace().is_project) return <span className="bar-alone">{projectName(project)}</span>;
   return (
     <>
       <DropMenu

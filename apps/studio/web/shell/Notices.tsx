@@ -30,7 +30,7 @@ export function Notices({ connection }: { connection: Connection | null }) {
   return (
     <div className="app-notices">
       {since !== null && <Notice>No connection to the server since {since}: nothing can be saved or run until it is back</Notice>}
-      {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints</Notice>}
+      {connection === 'refused' && <Notice>Not connected: open the link that the server printed as it started</Notice>}
       {older && (
         <Notice severity="warning">
           Made with an older GBKFIT: update the project to change or run anything in it
@@ -68,7 +68,7 @@ export function UpdateDialog({ project, onClose }: { project: string; onClose: (
     >
       <div className="dialog-form">
         <p>
-          A copy as it is now is kept beside it: <Named>{project}_old</Named>
+          A copy as it is now is kept beside it: <Named>{projectName(project)}_old</Named>
         </p>
         {update.error && <p className="error">{update.error.message}</p>}
         <div className="dialog-actions">

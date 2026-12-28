@@ -16,6 +16,7 @@ from astropy.io import fits
 
 import gbkfit.io
 import gbkfit.outputs
+import gbkfit.project
 from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices
 from gbkfit_server.services.errors import Invalid
@@ -78,6 +79,19 @@ def test_the_workspace_has_projects_and_stays_in_its_folder(root):
     assert project.pieces['observations'] == ['image']
     with pytest.raises(Invalid, match="out of the workspace"):
         server.workspace.read_text('../elsewhere.yaml')
+
+
+def test_a_folder_in_a_project_stands_for_the_project(root):
+    study = pathlib.Path(root, 'study')
+    assert not Server(root, LocalExecutor()).workspace.is_project
+    for folder in (study, study / 'observations'):
+        workspace = Server(str(folder), LocalExecutor()).workspace
+        assert (workspace.root, workspace.is_project) == (str(study), True)
+        assert workspace.projects() == ['.']
+    # One that cannot be read is served too, to say why
+    (study / gbkfit.project.MARKER).write_text('format: other\n')
+    workspace = Server(str(study), LocalExecutor()).workspace
+    assert (workspace.root, workspace.projects()) == (str(study), ['.'])
 
 
 def test_a_project_says_its_notes_types_times_and_latest_runs(root):

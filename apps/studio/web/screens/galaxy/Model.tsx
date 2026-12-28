@@ -14,6 +14,7 @@
 // and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
+import { ofWorkspace } from '../../api/workspace';
 import { asList, asOneOrList, choicesOf, freshName, getAt, isObject, memberOf, optionAbout, optionTitle, propertiesOf, requiredOf, restOf, retyped, setAt, startOf, startsWith, titled, typesOf, withinBounds, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
 import { componentName, componentsOf, lineList, lineName, ringRadii, roundStep } from './options';
 import { useRemembered } from '../../components/remember';
@@ -73,7 +74,7 @@ interface Folds {
 const massKey = (name: string) => `mass:${name}`;
 
 function useFolds(project: string, galaxy: string): Folds {
-  const [open, setOpen] = useRemembered<Record<string, string[]>>(`galaxy-folds:${project}/${galaxy}`, {});
+  const [open, setOpen] = useRemembered<Record<string, string[]>>(ofWorkspace(`galaxy-folds:${project}/${galaxy}`), {});
   return {
     isOpen: (owner, item) => open[owner]?.includes(item) ?? false,
     set: (owner, items, on) =>

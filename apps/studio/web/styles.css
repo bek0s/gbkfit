@@ -50,7 +50,9 @@ h2 { margin: 0; font: var(--text-heading); }
 /* (the path: a long name gives way, the project and the section stay) */
 .bar-project { max-width: 150px; }
 .bar-project span { overflow: hidden; text-overflow: ellipsis; }
-.bar-none { padding: 0 9px; color: var(--fg2); }
+.bar-none, .bar-alone { padding: 0 9px; }
+.bar-none { color: var(--fg2); }
+.bar-alone { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-slash { flex: none; font-style: normal; color: var(--line2); }
 .bar-section { padding: 0 7px; color: var(--fg2); }
 .bar-section > .icon { display: none; }

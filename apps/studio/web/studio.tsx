@@ -7,6 +7,7 @@
 // dialog; so does saving over what changed elsewhere.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useProjects } from './api/queries';
+import { ofWorkspace, workspace } from './api/workspace';
 import { Button } from './components/ui/basics';
 import { Dialog } from './components/ui/overlays';
 import { forgetRefused, refusedNow } from './components/ui/refused';
@@ -104,15 +105,24 @@ export function useStudio(): Studio {
   return studio;
 }
 
+// What the address of the page asks for: of a workspace that is itself a
+// project ('.'), always that one, and of another never (e.g. the server
+// was started inside a project before)
+function addressNow() {
+  const { project, screen } = parseAddress(window.location.hash);
+  if (workspace().is_project) return { project: '.', screen };
+  return { project: project === '.' ? null : project, screen };
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const projects = useProjects();
-  const [start] = useState(() => parseAddress(window.location.hash));
-  const [project, setProject] = useRemembered<string | null>('project', null, start.project);
+  const [start] = useState(addressNow);
+  const [project, setProject] = useRemembered<string | null>(ofWorkspace('project'), null, start.project);
   const [missing, setMissing] = useState<string | null>(null);
-  const [recent, setRecent] = useRemembered<Opened<{ path: string }>[]>('opened-projects', []);
-  const [visited, setVisited] = useRemembered<Record<string, Opened<{ screen: Screen }>[]>>('opened', {});
-  const [places, setPlaces] = useRemembered<Record<string, Partial<Record<SectionKey, Screen>>>>('places', {});
-  const [renames, setRenames] = useRemembered<Renames>('renames', { projects: {}, blocks: {} });
+  const [recent, setRecent] = useRemembered<Opened<{ path: string }>[]>(ofWorkspace('opened-projects'), []);
+  const [visited, setVisited] = useRemembered<Record<string, Opened<{ screen: Screen }>[]>>(ofWorkspace('opened'), {});
+  const [places, setPlaces] = useRemembered<Record<string, Partial<Record<SectionKey, Screen>>>>(ofWorkspace('places'), {});
+  const [renames, setRenames] = useRemembered<Renames>(ofWorkspace('renames'), { projects: {}, blocks: {} });
   const [screen, setScreen] = useState<Screen>(start.screen);
   const [screenKey, setScreenKey] = useState(0);
   // (another screen shown, of another key)
@@ -162,7 +172,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onPop = () => {
       moved();
-      const asked = parseAddress(window.location.hash);
+      const asked = addressNow();
       const next = { ...asked, project: asked.project ?? shown.current.project };
       // (the same screen, e.g. of a fit that shows another run: it stays,
       // with its edits)
@@ -188,15 +198,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [setProject, showScreen, push, moved]);
 
   // (projects gone from the workspace are closed and forgotten; one that
-  // was renamed opens by its name now)
+  // was renamed opens by its name now; one that was only remembered as the
+  // page started is not missed)
+  const remembered = useRef(start.project === null);
   useEffect(() => {
     const found = projects.data;
     if (found === undefined) return;
     if (project !== null && !found.includes(project)) {
       const now = nameNow(project, renames.projects, (path) => found.includes(path));
       setProject(now);
-      if (now === null) setMissing(project);
+      if (now === null && !remembered.current) setMissing(project);
     }
+    remembered.current = false;
     if (recent.some(({ path }) => !found.includes(path))) setRecent(recent.filter(({ path }) => found.includes(path)));
   }, [projects.data, project, recent, renames, setProject, setRecent]);
 

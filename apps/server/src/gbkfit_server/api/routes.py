@@ -9,6 +9,7 @@ sessions in the event loop of their services.
 import asyncio
 import dataclasses
 import functools
+import os
 import tempfile
 import urllib.parse
 from collections.abc import AsyncIterator, Iterator
@@ -58,7 +59,8 @@ from .models import (
     ProjectInfo, ProjectRename, ProjectRequest, RecipeInfo, RenderInfo,
     RotationInfo, RunCurvesRequest, RunInfo, SamplingInfo,
     SessionInfo, SessionRequest, SetupCurvesRequest, SetupFluxesRequest,
-    SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView)
+    SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView,
+    WorkspaceInfo)
 
 
 __all__ = [
@@ -106,6 +108,15 @@ ReadingDep = Annotated[Reading, Depends(_reading)]
 
 # The responses of frames of arrays
 _FRAME = {200: {'content': {'application/octet-stream': {}}}}
+
+
+@router.get('/workspace')
+def workspace(server: ServerDep) -> WorkspaceInfo:
+    """Return the folder that the server serves."""
+    folder = server.workspace.root
+    return WorkspaceInfo(
+        folder=folder, name=os.path.basename(folder) or folder,
+        is_project=server.workspace.is_project)
 
 
 @router.get('/projects')

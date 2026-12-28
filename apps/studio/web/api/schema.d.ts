@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workspace
+         * @description Return the folder that the server serves.
+         */
+        get: operations["workspace_api_v1_workspace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -3858,6 +3878,19 @@ export interface components {
             /** Kind */
             kind: string | null;
         };
+        /**
+         * WorkspaceInfo
+         * @description The folder that the server serves: its path (absolute) and its name,
+         *     and whether it is itself a project ('.'), its only one.
+         */
+        WorkspaceInfo: {
+            /** Folder */
+            folder: string;
+            /** Name */
+            name: string;
+            /** Is Project */
+            is_project: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -3867,6 +3900,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    workspace_api_v1_workspace_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceInfo"];
+                };
+            };
+        };
+    };
     projects_api_v1_projects_get: {
         parameters: {
             query?: never;

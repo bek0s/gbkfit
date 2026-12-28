@@ -2,8 +2,9 @@
 // theme chosen, its fonts and colours, see theme.ts, in the scheme of the
 // system unless another is chosen), the cache of the answers of the server
 // (refreshed by its events, see api/events.ts), and the Studio; started
-// once the preferences of the user are read (see api/preferences.ts),
-// so that it starts in them.
+// once the preferences of the user (see api/preferences.ts) and the
+// folder that the server serves (see api/workspace.ts) are read, so that
+// it starts in them.
 import '@mantine/core/styles.css';
 import './styles.css';
 import { MantineProvider } from '@mantine/core';
@@ -13,6 +14,7 @@ import { createRoot } from 'react-dom/client';
 import { takeToken } from './api/client';
 import { App } from './App';
 import { loadPreferences } from './api/preferences';
+import { loadWorkspace } from './api/workspace';
 import { mantineTheme, resolver, schemeManager, useTheme } from './theme';
 
 takeToken();
@@ -33,7 +35,7 @@ function Themed({ children }: { children: ReactNode }) {
   );
 }
 
-void loadPreferences().then(() =>
+void Promise.all([loadPreferences(), loadWorkspace()]).then(() =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Themed>

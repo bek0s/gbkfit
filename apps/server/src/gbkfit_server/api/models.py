@@ -122,6 +122,16 @@ class ServerInfo(BaseModel):
     pages: list[str]
 
 
+class WorkspaceInfo(BaseModel):
+    """
+    The folder that the server serves: its path (absolute) and its name,
+    and whether it is itself a project ('.'), its only one.
+    """
+    folder: str
+    name: str
+    is_project: bool
+
+
 class PieceReference(BaseModel):
     """A piece (or a setup) of a project: its folder and name."""
     folder: str
