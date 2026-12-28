@@ -96,9 +96,9 @@ function Corner({ names, units, samples }: { names: string[]; units: string[]; s
         const top = Math.max(...counts, 1);
         cells.push(
           <g key={`${row}-${col}`}>
-            <rect x={x} y={y} width={cell} height={cell} className="fx-cell" />
+            <rect x={x} y={y} width={cell} height={cell} className="posterior-cell" />
             {counts.map((c, b) => (
-              <rect key={b} x={x + (b * cell) / BINS + 0.5} y={y + cell - (c / top) * (cell - 6)} width={Math.max(0, cell / BINS - 1)} height={(c / top) * (cell - 6)} className="fx-bar" />
+              <rect key={b} x={x + (b * cell) / BINS + 0.5} y={y + cell - (c / top) * (cell - 6)} width={Math.max(0, cell / BINS - 1)} height={(c / top) * (cell - 6)} className="posterior-bar" />
             ))}
           </g>,
         );
@@ -111,7 +111,7 @@ function Corner({ names, units, samples }: { names: string[]; units: string[]; s
         const top = Math.max(...counts, 1);
         cells.push(
           <g key={`${row}-${col}`}>
-            <rect x={x} y={y} width={cell} height={cell} className="fx-cell" />
+            <rect x={x} y={y} width={cell} height={cell} className="posterior-cell" />
             {counts.map((c, k) =>
               c === 0 ? null : (
                 <rect key={k} x={x + ((k % BINS) * cell) / BINS} y={y + cell - (Math.floor(k / BINS) + 1) * (cell / BINS)} width={cell / BINS + 0.4} height={cell / BINS + 0.4} fill={`rgb(${rampColour(stops, 0.15 + 0.85 * Math.sqrt(c / top)).join(',')})`} />
@@ -125,7 +125,7 @@ function Corner({ names, units, samples }: { names: string[]; units: string[]; s
   const size = n * cell + (n - 1) * gap;
   const short = (v: number) => significant(v, 4);
   return (
-    <div className="fx-corner" ref={ref}>
+    <div className="posterior" ref={ref}>
       {cell > 0 && (
         <svg width={left + size} height={size + bottom} role="img" aria-label="The posterior: each free parameter, and each pair">
           {cells}
@@ -137,7 +137,7 @@ function Corner({ names, units, samples }: { names: string[]; units: string[]; s
                   {name}
                   {units[k] ? ` (${units[k]})` : ''}
                 </text>
-                <text x={left + k * (cell + gap) + cell / 2} y={size + 32} textAnchor="middle" className="fx-corner-value">
+                <text x={left + k * (cell + gap) + cell / 2} y={size + 32} textAnchor="middle" className="posterior-value">
                   {short(mid)} −{short(mid - low)} +{short(high - mid)}
                 </text>
               </g>

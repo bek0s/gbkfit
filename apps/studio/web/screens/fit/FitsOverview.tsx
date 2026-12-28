@@ -136,7 +136,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   // (why it cannot run, e.g. no data; null if it can)
   const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? null);
   // (the numbers of the run before, while one runs: marked as its)
-  const of = running && resultEntry ? <span className="fx-of" title={`Of ${runName(resultEntry)}, the last that ended`}>{runName(resultEntry)}</span> : null;
+  const of = running && resultEntry ? <span className="fits-of" title={`Of ${runName(resultEntry)}, the last that ended`}>{runName(resultEntry)}</span> : null;
   const number = (merit: 'chi2' | 'bic', text: (v: number) => string) => {
     const value = result?.[merit] ?? null;
     const least = best === null ? null : (results[best]?.[merit] ?? null);
@@ -146,7 +146,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
         <span className={of ? 'ov-faint' : undefined}>{text(value)}</span>
         {of}
         {best !== null && least !== null && (
-          <span className="fx-best-run" title={`Of ${runName(entries[best])}, the best of its runs of the same data (the lowest BIC)`}>
+          <span className="fits-best" title={`Of ${runName(entries[best])}, the best of its runs of the same data (the lowest BIC)`}>
             best {text(least)}
           </span>
         )}
@@ -183,7 +183,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
       <td className="ov-num">{entries.length}</td>
       <td>
         {latest && state ? (
-          <span className="fx-state">
+          <span className="run-state">
             <RunSign {...state} />
             {state.state === 'running' ? (
               <Progress report={progress ?? null} />
@@ -193,7 +193,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
               </span>
             )}
             {changes !== null && changes.all.length > 0 && (
-              <span className="fx-changed" title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}>
+              <span className="fits-changed" title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}>
                 changed since
               </span>
             )}
@@ -235,8 +235,8 @@ function Progress({ report }: { report: FitReport | null }) {
   const fixed = report.total !== null && report.done !== null && report.total > 0;
   const percent = fixed ? Math.floor((100 * report.done!) / report.total!) : 0;
   return (
-    <span className="fx-progress" title={`Stage: ${report.stage}`}>
-      <span className="fx-meter" data-moving={!fixed || undefined} role="progressbar" aria-valuenow={fixed ? percent : undefined} aria-valuemin={0} aria-valuemax={100} aria-label="How far the fit is">
+    <span className="fits-progress" title={`Stage: ${report.stage}`}>
+      <span className="fits-meter" data-moving={!fixed || undefined} role="progressbar" aria-valuenow={fixed ? percent : undefined} aria-valuemin={0} aria-valuemax={100} aria-label="How far the fit is">
         <i style={fixed ? { width: `${percent}%` } : undefined} />
       </span>
       {fixed ? (

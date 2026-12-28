@@ -1,7 +1,7 @@
 // The basic controls (of Mantine; see theme.ts): buttons of a few kinds,
 // buttons of an icon, a close button, a row of a list to navigate (a
 // block, a view, a file), text fields, a callout, and the tabs of the bar.
-import { ActionIcon, Alert, Button as MantineButton, CloseButton, NavLink, TextInput } from '@mantine/core';
+import { ActionIcon, Button as MantineButton, CloseButton, NavLink, TextInput } from '@mantine/core';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 
 // A button: primary (the main action of a screen), danger (an action that
@@ -229,14 +229,5 @@ export function Caret() {
     <svg className="ui-menu-caret" viewBox="0 0 12 12" aria-hidden="true">
       <path d="M2.5 4.3L6 7.8l3.5-3.5" />
     </svg>
-  );
-}
-
-// A note that asks for attention (e.g. a fix the data take)
-export function Callout({ children }: { children: ReactNode }) {
-  return (
-    <Alert variant="light" color="accent" radius="sm" className="ui-callout">
-      {children}
-    </Alert>
   );
 }

@@ -247,22 +247,9 @@ export function useChannel(path: string | null, hdu: number, channel: number, re
   });
 }
 
-// Channels of a cube (as useChannel), in their order (undefined until
-// read; the channel shown before at a place stays while the next comes);
-// without a path, none
-export function useChannels(path: string | null, hdu: number, channels: number[]) {
-  return useQueries({
-    queries: channels.map((channel) => ({
-      queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
-      enabled: path !== null,
-      placeholderData: keepPreviousData,
-      queryFn: () => readChannel(path ?? '', hdu, channel, null),
-    })),
-  }).map((result) => result.data);
-}
-
-// Channels of several cubes (as useChannels): of each cube (none: none),
-// its channels, in their order
+// Channels of several cubes (as useChannel): of each cube (none: none), its
+// channels, in their order (undefined until read; the channel shown before
+// at a place stays while the next comes)
 export function useChannelsOf(paths: (string | null)[], hdu: number, channels: number[]) {
   const results = useQueries({
     queries: keyed(
@@ -1519,18 +1506,11 @@ export function useSetupStartChi2(path: string, setup: Record<string, unknown> |
   return useSyncExternalStore((changed) => client.getQueryCache().subscribe(changed), read, read);
 }
 
-// The global profiles of the data of an observation and its model, and
-// the error of that of the data, if given (cubes of one shape, at their
-// paths; e.g. of useSetupObserved): their sums in each channel over the
-// pixels where the data have signal above a signal-to-noise ratio (see
-// the server's /views/profiles)
-export function useProfiles(data: string | undefined, model: string | undefined, error: string | undefined, snr: number) {
-  return useQuery(profilesQuery(data, model, error, snr));
-}
-
-// The global profiles of several models of one observation (as
-// useProfiles: of its data, each model and the error of the data), in
-// their order
+// The global profiles of the data of an observation and of each of several
+// models of it, in their order, and the error of that of the data, if given
+// (cubes of one shape, at their paths; e.g. of useSetupObserved): their sums
+// in each channel over the pixels where the data have signal above a
+// signal-to-noise ratio (see the server's /views/profiles)
 export function useProfilesOf(data: string | undefined, models: (string | undefined)[], error: string | undefined, snr: number) {
   return useQueries({ queries: keyed(models.map((model) => profilesQuery(data, model, error, snr))) });
 }

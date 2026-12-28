@@ -157,7 +157,7 @@ export function runState(entry: RunEntry, status: string | undefined, result: Fi
 // The sign of the state of a run, in its colour, with what it says on hover
 export function RunSign({ word, sign, state, warning }: ReturnType<typeof runState>) {
   return (
-    <span className="fx-state-sign" data-state={state} title={warning ?? word}>
+    <span className="run-state-sign" data-state={state} title={warning ?? word}>
       {sign}
     </span>
   );

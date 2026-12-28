@@ -146,28 +146,6 @@ export const FitIcon = () => (
   </Icon>
 );
 
-// The colour schemes: of the system (a screen), light (the sun), dark
-// (the moon)
-export const SystemIcon = () => (
-  <Icon>
-    <rect x="3" y="4.5" width="18" height="12" rx="1.5" />
-    <path d="M9 20h6M12 16.5V20" />
-  </Icon>
-);
-
-export const LightIcon = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-  </Icon>
-);
-
-export const DarkIcon = () => (
-  <Icon>
-    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
-  </Icon>
-);
-
 // The settings: a gear
 export const SettingsIcon = () => (
   <Icon>
@@ -188,14 +166,6 @@ export const SelectIcon = () => (
   <Icon>
     <path d="M3 3h3M9 3h3M3 3v3M3 9v3M3 12h3" />
     <path d="M10 10l10 4-4.2 1.8L14 20z" />
-  </Icon>
-);
-
-// The pan tool: arrows to the four sides
-export const PanIcon = () => (
-  <Icon>
-    <path d="M12 3v18M3 12h18" />
-    <path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
   </Icon>
 );
 
