@@ -39,8 +39,6 @@ export interface FitRowProps {
   param: Param & { solve: Options | null; step_scale: number | null };
   setting: Setting;
   property: unknown;
-  // Whether its value is set only as it is left, not as it is typed
-  settled: boolean;
   // The path of its property in the setup, of its problems
   path: Path;
   // The half-width of the field (arcsec), for the span of its slider
@@ -58,9 +56,6 @@ export interface FitRowProps {
   current: boolean;
   onFree: (free: boolean) => void;
   onSet: (property: unknown) => void;
-  // (as a slider is dragged, and as it is let go)
-  onMove: (property: unknown) => void;
-  onMoved: () => void;
   // What it can be tied to, by the groups of the list (once open); it tied
   // to an expression (null: to none)
   ties: { title: string; params: Param[] }[];
@@ -125,7 +120,7 @@ export function FitRow(props: FitRowProps) {
             placeholder={setting.values.length > 1 ? endsText(setting.values) : unsetText(param, property, badValue)}
             title={several ? `Sets all ${param.size} values at once: open the row for each\n${PASTE_NOTE}` : undefined}
             chars={CHARS.value}
-            settled={several || props.settled}
+            settled={several}
             bad={badValue}
             onChange={(v) => onSet(withValues(property, param, [v]))}
             onText={onTie}
@@ -305,7 +300,7 @@ function LimitInput({ param, own, name, end, bad, onChange }: { param: Param; ow
 // dragged, and they on their side of it (a fixed one: over its natural
 // span, without walls)
 function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
-  const { param, property, field, value, free, path, onMove, onMoved } = props;
+  const { param, property, field, value, free, path, onSet } = props;
   const [min, max] = free ? limits(props) : [null, null];
   const [least, most] = limitsOf(param, [null, null]);
   const bad = useProblemsAt([...path, 'value']) === 'error';
@@ -314,19 +309,19 @@ function LimitTrack(props: FitRowProps & { value: number; free: boolean }) {
   const { span, keepFor } = useSpan(value, () => (free ? limitedSpan(param, value, [min, max], field) : naturalSpan(param, value, field)), of([min, max]));
   const drag = (v: number) => {
     const kept = Math.min(Math.max(v, min ?? v), max ?? v);
-    if (isValid(kept, param)) onMove(withValues(property, param, [kept]));
+    if (isValid(kept, param)) onSet(withValues(property, param, [kept]));
   };
   const dragWall = (end: 'min' | 'max', v: number) => {
     const valid = Math.min(Math.max(v, least ?? v), most ?? v);
     const limit = end === 'min' ? Math.min(valid, value) : Math.max(valid, value);
     keepFor(of(end === 'min' ? [limit, max] : [min, limit]));
-    onMove(withFreeOption(property, end, limit));
+    onSet(withFreeOption(property, end, limit));
   };
   return (
     <div className="fit-slide" data-free={free || undefined} data-bad={bad || undefined}>
-      <Track at={placeIn(span, value)} label={param.title ?? param.name} onAt={(at) => drag(valueIn(span, at))} onEnd={onMoved}>
+      <Track at={placeIn(span, value)} label={param.title ?? param.name} onAt={(at) => drag(valueIn(span, at))}>
         {free && <div className="fit-zone" style={{ left: min === null ? 0 : trackPlace(placeIn(span, min)), right: max === null ? 0 : trackPlace(1 - placeIn(span, max)) }} />}
-        {([['min', min], ['max', max]] as const).map(([end, limit]) => limit !== null && <div key={end} className="fit-wall" title={`Drag the ${end}`} style={{ left: trackPlace(placeIn(span, limit)) }} {...dragsAlong((at) => dragWall(end, valueIn(span, at)), onMoved)} />)}
+        {([['min', min], ['max', max]] as const).map(([end, limit]) => limit !== null && <div key={end} className="fit-wall" title={`Drag the ${end}`} style={{ left: trackPlace(placeIn(span, limit)) }} {...dragsAlong((at) => dragWall(end, valueIn(span, at)))} />)}
       </Track>
     </div>
   );

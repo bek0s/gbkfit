@@ -348,21 +348,6 @@ export function withoutObservation(setup: Options, index: number, valued: Set<st
   return withSeens(withDatasets(next, kept(datasetsFor(setup, items.length))), kept(seensFor(setup, items.length)));
 }
 
-// A property of a parameter of an item (a galaxy or a lens, by its name in
-// the fit) in the names of its piece, which are without that of the item:
-// a tie of 'big_gas_incl' to 'big_disk_incl' is one to 'disk_incl'. Null
-// of a tie to a parameter of another item, which the piece does not have.
-export function pieceProperty(property: unknown, item: string, params: { name: string; item: string }[]): unknown {
-  if (typeof property !== 'string') return property;
-  let others = false;
-  const own = withNames(property, (name) => {
-    const param = params.find((p) => p.name === name);
-    if (param && param.item !== item) others = true;
-    return param && item ? name.slice(item.length + 1) : name;
-  });
-  return others ? null : own;
-}
-
 // What gives a parameter its properties, for people: the fit's own layer
 // (the setup itself), the values of a piece, or none (null)
 export function sourceOf(source: string | null | undefined, setupFile: string): { label: string; own: boolean } | null {

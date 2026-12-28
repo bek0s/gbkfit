@@ -264,9 +264,8 @@ export function trackPlace(at: number): string {
 }
 
 // What makes an element of a track (or the track) drag along it: the
-// fraction of the track under the pointer, as it moves; and what is done
-// as it is let go
-export function dragsAlong(onAt: (at: number) => void, onEnd?: () => void) {
+// fraction of the track under the pointer, as it moves
+export function dragsAlong(onAt: (at: number) => void) {
   const move = (event: React.PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.closest('.sh-track')!.getBoundingClientRect();
     onAt(Math.max(0, Math.min(1, (event.clientX - box.left - KNOB / 2) / (box.width - KNOB))));
@@ -284,17 +283,16 @@ export function dragsAlong(onAt: (at: number) => void, onEnd?: () => void) {
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event);
     },
-    onPointerUp: onEnd,
   };
 }
 
 // The way each arrow key moves the knob of a track
 const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
 
-// A track, its knob at a fraction of it; a drag or a click moves it (then
-// let go: onEnd), and of one with a step (a fraction), the arrow keys too;
-// what else is on it, under its knob
-export function Track({ at, label, step, onAt, onEnd, children }: { at: number; label?: string; step?: number; onAt: (at: number) => void; onEnd?: () => void; children?: ReactNode }) {
+// A track, its knob at a fraction of it; a drag or a click moves it, and of
+// one with a step (a fraction), the arrow keys too; what else is on it,
+// under its knob
+export function Track({ at, label, step, onAt, children }: { at: number; label?: string; step?: number; onAt: (at: number) => void; children?: ReactNode }) {
   return (
     <div
       className="sh-track"
@@ -308,7 +306,7 @@ export function Track({ at, label, step, onAt, onEnd, children }: { at: number; 
         event.preventDefault();
         onAt(Math.max(0, Math.min(1, at + by * step)));
       }}
-      {...dragsAlong(onAt, onEnd)}
+      {...dragsAlong(onAt)}
     >
       <div className="sh-fill" style={{ width: trackPlace(at) }} />
       {children}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentProperties, itemsOf, leftoverKeys, pieceProperty, withFitterOf, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withOwnProperty, withSolves, withValuesOf } from './recipe';
+import { currentProperties, itemsOf, leftoverKeys, withFitterOf, withItemName, withItems, withMissingResidual, withObservation, withoutItem, withOwnProperty, withSolves, withValuesOf } from './recipe';
 
 const galaxy = (piece: string, name: string | null = null) => ({ name, piece, options: null });
 
@@ -51,14 +51,6 @@ test('a galaxy renamed keeps its values, and the ties to them', () => {
   const fit = { galaxies: [{ name: 'big', use: 'ngc' }, { name: 'small', use: 'ugc' }], observations: ['hi'], params: { properties: own } };
   const params = withItemName(fit, 'galaxies', 0, 'main', ['big_vsys', 'big_incl'], new Set()).params;
   expect(params).toEqual({ properties: { small_vsys: 'main_vsys', small_incl: 'main_incl + small_posa', main_vsys: 5 } });
-});
-
-test('a tie is written in a galaxy by its own names, not one to another', () => {
-  const params = [{ name: 'big_incl', item: 'big' }, { name: 'big_posa', item: 'big' }, { name: 'small_incl', item: 'small' }];
-  expect(pieceProperty('2 * big_incl', 'big', params)).toBe('2 * incl');
-  expect(pieceProperty('small_incl', 'big', params)).toBeNull();
-  expect(pieceProperty(5, 'big', params)).toBe(5);
-  expect(pieceProperty('incl + 1', '', [{ name: 'incl', item: '' }])).toBe('incl + 1');
 });
 
 test('a flux scale without a value is solved from the data, in the recipe', () => {

@@ -3,11 +3,11 @@
 // Params): each a row (see FitRow: its value, its limits, whether the fit
 // frees it; opened, its slider and its other options) grouped by what makes
 // it (see groupsOf), under a head that stays in sight and names the columns.
-// A search finds them by title or name, and a menu beside it says where the
-// edits go (see useParamEdits). A value of the fit's own can go back to what
-// the layers before give it. Values of the fit that no parameter takes any
-// more (e.g. of a component since taken out of its galaxy) stand before the
-// others, to be removed.
+// A search finds them by title or name. An edit is of the fit alone (see
+// useParamEdits); a value of its own can go back to what the layers before
+// give it. Values of the fit that no parameter takes any more (e.g. of a
+// component since taken out of its galaxy) stand before the others, to be
+// removed.
 //
 // Keys, the list focused: Up and Down move; a digit (or a minus) starts
 // typing the value, Enter sets it; F frees or fixes it; T types an
@@ -19,11 +19,10 @@ import { Finder } from '../../components/ParamList';
 import { settingOf, tieChoices, withValues } from '../../components/params';
 import { ProblemField } from '../../components/Problems';
 import { isObject, titled, type Defs, type Path } from '../../components/schema';
-import { Button, Caret } from '../../components/ui/basics';
-import { DropMenu } from '../../components/ui/overlays';
+import { Button } from '../../components/ui/basics';
 import { isShortcut } from '../../components/useStepKeys';
 import type { EditedBlock } from '../editing';
-import { nameInPiece, pieceOf, piecesOf, useParamEdits, type EditsTo } from './edits';
+import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
 import { FitRow, priorText, settingText } from './FitRow';
 import { useFreeOptions } from './fitter';
 import { asParam, groupsOf } from './groups';
@@ -74,8 +73,7 @@ export function FitParams({
   jointPriors?: Options[];
   defs: Defs | undefined;
 }) {
-  const [to, setTo] = useState<EditsTo>('fit');
-  const edits = useParamEdits({ project, setup, draft, params, isDescribed, to });
+  const edits = useParamEdits(setup, draft, params);
   const { properties, settings } = edits;
   const lenses = useItemOptions(project, setup, 'lenses');
   const [query, setQuery] = useState('');
@@ -153,9 +151,7 @@ export function FitParams({
 
   return (
     <div className="fit-params">
-      <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()}>
-        {pieces.length > 0 && <EditsMenu to={to} piece={pieces.length === 1 ? pieces[0] : 'their galaxies'} onChange={setTo} />}
-      </Finder>
+      <Finder query={query} onQuery={setQuery} onLeave={() => list.current?.focus()} />
       <ProblemField path={['params']} label="The parameters">
         <div
           className="gp-list"
@@ -193,7 +189,6 @@ export function FitParams({
                       param={{ ...asParam(p), solve: p.solve, step_scale: p.step_scale }}
                       setting={settings.get(p.name)!}
                       property={properties[p.name]}
-                      settled={edits.isWritten(p)}
                       path={pathOf(p)}
                       field={FIELD}
                       radii={radiiOf(p, galaxies)}
@@ -206,8 +201,6 @@ export function FitParams({
                       current={current === p.name}
                       onFree={(free) => edits.setFree(p, free)}
                       onSet={(property) => edits.set(p, property)}
-                      onMove={(property) => edits.move(p, property)}
-                      onMoved={() => edits.moved(p)}
                       ties={opened === p.name ? groupsOf(tieChoices(p, params, properties), setup, { galaxies, lenses }, defs) : []}
                       onTie={(expression) => edits.setTie(p, expression)}
                       isTying={tying === p.name}
@@ -227,30 +220,7 @@ export function FitParams({
           )}
         </div>
       </ProblemField>
-      {edits.error && <p className="error fit-nothing">{edits.error}</p>}
     </div>
-  );
-}
-
-// Where the edits of the parameters go: to the fit alone, or to the values
-// of its galaxy, for every fit that uses it
-function EditsMenu({ to, piece, onChange }: { to: EditsTo; piece: string; onChange: (to: EditsTo) => void }) {
-  return (
-    <DropMenu
-      label="Where the edits go"
-      at="end"
-      width={240}
-      entries={[
-        { label: 'This fit', description: 'Only here', current: to === 'fit', onClick: () => onChange('fit') },
-        { label: piece, description: 'In every fit that uses it', current: to === 'pieces', onClick: () => onChange('pieces') },
-      ]}
-      target={
-        <button type="button" className="fit-edits">
-          Edits go to <b>{to === 'fit' ? 'this fit' : piece}</b>
-          <Caret />
-        </button>
-      }
-    />
   );
 }
 

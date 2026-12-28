@@ -417,9 +417,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .fit-param > .fit-line i { top: 0; height: 6px; }
 
 .fit-params { display: flex; flex-direction: column; min-height: 100%; }
-.fit-edits { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; margin-right: -6px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: var(--fg2); font: var(--text-body); white-space: nowrap; }
-.fit-edits b { max-width: 110px; overflow: hidden; color: var(--fg); font-weight: 600; text-overflow: ellipsis; }
-.fit-edits:hover, .fit-edits[aria-expanded="true"] { background: var(--panel2); }
 .fit-params-head > :nth-child(2) { padding-right: 9px; text-align: right; }
 .fit-params-head > :nth-child(3) { padding-left: 16px; white-space: nowrap; }
 .fit-params-head > :is(:nth-child(4), :nth-child(5)) { text-align: right; }
