@@ -555,10 +555,10 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 
 /* the texts of a fit, in the place of its pictures: its recipe, its log,
    and what it puts together */
-.board-code { margin: 0; color: var(--fg); font: var(--text-data); white-space: pre-wrap; overflow-wrap: anywhere; }
+.board-code { margin: 0; color: var(--fg); font: var(--text-code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .board-failure { margin-bottom: 14px; color: var(--err); }
 .board-curves { margin-left: -44px; }
-.fit-log { margin: 0; padding: 0; list-style: none; font: var(--text-data); }
+.fit-log { margin: 0; padding: 0; list-style: none; font: var(--text-code); white-space: pre-wrap; }
 .fit-log li { display: grid; grid-template-columns: 70px 76px minmax(0, 1fr); gap: 12px; padding: 2px 0; color: var(--fg); overflow-wrap: anywhere; }
 .fit-log li > :not(:last-child) { color: var(--muted); }
 .fit-log li[data-level="warning"] > :not(:first-child) { color: var(--warn); }

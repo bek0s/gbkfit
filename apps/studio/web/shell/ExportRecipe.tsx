@@ -26,7 +26,7 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
         {recipe && (
           <>
             <p>A zip, to run with:</p>
-            <code>{recipe.command}</code>
+            <code className="mono">{recipe.command}</code>
           </>
         )}
         {files.length > 0 && (
