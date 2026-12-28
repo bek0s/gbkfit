@@ -168,23 +168,38 @@ class Setups:
             parameters, problems, observations, description.fit_refusal(),
             errors, *_beside_properties(params))
 
-    def changes(self, path: str, since: str) -> list[Change] | None:
+    def changes(
+            self,
+            path: str,
+            since: str,
+            texts: Mapping[str, str] | None = None
+    ) -> list[Change] | None:
         """
-        Return what changed in the recipe of a fit since a run
-        (see recipe_changes): the recipe of a setup (its file as saved,
-        with the pieces it names in place), or that of a run, as it ran
-        (their paths relative to the workspace); None if either cannot
-        be read (e.g. the setup has an error, or the run kept no
-        configuration).
+        Return what changed from a recipe (since) to another (path), see
+        recipe_changes: each that of a setup (its file as saved, with
+        the pieces it names in place; the first, if given, of texts in
+        place of the files, e.g. of a job that waits, see Job), or that
+        of a run, as it ran (their paths relative to the workspace);
+        None if either cannot be read (e.g. the setup has an error, or
+        the run kept no configuration).
         """
         try:
-            before = self._ran(since)
-            full = self._workspace.path(path)
-            after = self._ran(path) if os.path.isdir(full) \
-                else gbkfit.setup.read_config(full).config
+            return recipe_changes(
+                self._recipe(since, texts), self._recipe(path))
         except (ConfigError, OSError, LookupError, ValueError):
             return None
-        return recipe_changes(before, after)
+
+    def _recipe(
+            self, path: str, texts: Mapping[str, str] | None = None
+    ) -> dict[str, Any]:
+        """
+        Return the configuration of a run as it ran, or of a setup, with
+        texts in place of files, if given (see changes).
+        """
+        full = self._workspace.path(path)
+        if os.path.isdir(full):
+            return self._ran(path)
+        return gbkfit.setup.read_config(full, texts=texts).config
 
     def _ran(self, run: str) -> dict[str, Any]:
         """

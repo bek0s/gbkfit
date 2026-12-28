@@ -1366,14 +1366,10 @@ export function useGalaxyCurves(project: string, galaxy: Record<string, unknown>
   return useGalaxyRender(project, galaxy, properties, 'sky', 64);
 }
 
-// A setup of a project of the given options (e.g. as it is edited), as
-// the library describes it (see the server's /setups/describe): its
-// parameters, each with the properties its layers give it and the file of
-// the layer that does, and its problems; the last stays while the next
-// comes
 // What changed in the recipe of a setup (its file as saved, with the
-// pieces it names in place), or of a run (as it ran), since a run (see the
-// server's /setups/changes; null: either cannot be read); that of a setup
+// pieces it names in place), or of a run (as it ran), since a run (its
+// folder, or the id of its job while it waits; see the server's
+// /setups/changes; null: either cannot be read); that of a setup
 // asked again as the pieces of its project change (version: e.g. their
 // times)
 export function useRecipeChanges(path: string | null, since: string | null, version = '') {
@@ -1426,6 +1422,11 @@ export function useJobProgress(job: string | null) {
   });
 }
 
+// A setup of a project of the given options (e.g. as it is edited), as
+// the library describes it (see the server's /setups/describe): its
+// parameters, each with the properties its layers give it and the file of
+// the layer that does, and its problems; the last stays while the next
+// comes
 export function useSetupDescription(path: string, setup: Record<string, unknown> | undefined) {
   return useQuery(setupDescriptionQuery(path, setup));
 }

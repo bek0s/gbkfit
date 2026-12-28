@@ -147,11 +147,14 @@ class LocalExecutor:
         try:
             process = await asyncio.create_subprocess_exec(
                 sys.executable, '-m', 'gbkfit.tasks', '--result',
-                result_file, task, json.dumps(options), cwd=cwd,
-                stdin=asyncio.subprocess.DEVNULL,
+                result_file, task, '-', cwd=cwd,
+                stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.PIPE, start_new_session=True)
         except OSError:
             os.remove(result_file)
             raise
+        # (closed once the task has read all of it)
+        process.stdin.write(json.dumps(options).encode())
+        process.stdin.close()
         return LocalProcess(process, result_file)

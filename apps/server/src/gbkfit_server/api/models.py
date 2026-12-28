@@ -565,7 +565,8 @@ class SetupInfo(BaseModel):
 class ChangesRequest(BaseModel):
     """
     The recipe of a fit (the path of a setup, or the folder of a run,
-    relative to the workspace), and the run that it is compared with
+    relative to the workspace), and the run that it is compared with,
+    by its folder, or while it waits for one, by the id of its job
     (see Setups.changes).
     """
     path: str

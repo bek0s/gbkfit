@@ -1068,7 +1068,8 @@ export interface paths {
          * Setup Changes
          * @description Return what changed in the recipe of a setup (its file as saved,
          *     with the pieces it names in place), or of a run (as it ran), since
-         *     another run; null if either cannot be read.
+         *     another run (one that waits: as its job was submitted); null if
+         *     either cannot be read.
          */
         post: operations["setup_changes_api_v1_setups_changes_post"];
         delete?: never;
@@ -1872,7 +1873,8 @@ export interface components {
         /**
          * ChangesRequest
          * @description The recipe of a fit (the path of a setup, or the folder of a run,
-         *     relative to the workspace), and the run that it is compared with
+         *     relative to the workspace), and the run that it is compared with,
+         *     by its folder, or while it waits for one, by the id of its job
          *     (see Setups.changes).
          */
         ChangesRequest: {

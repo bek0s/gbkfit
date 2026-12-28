@@ -125,7 +125,7 @@ export function useSharedChanges(project: string, path: string, entries: RunEntr
   const last = entries.findLast((entry, i) => results[i] !== null || entry.job?.state === 'queued' || entry.job?.state === 'running');
   // (the pieces that it names change too)
   const version = JSON.stringify(useProject(project).data?.modified ?? {});
-  const changes = useRecipeChanges(path, last?.run ?? null, version).data;
+  const changes = useRecipeChanges(path, last?.key ?? null, version).data;
   const schema = useSchema().data;
   return useMemo(() => {
     if (!last) return null;

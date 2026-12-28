@@ -222,6 +222,37 @@ def test_data_are_prepared_beside_a_running_fit(root, setup):
     assert after == ['running', 'queued', 'stopped', 'running']
 
 
+def test_a_job_that_waits_runs_what_it_was_submitted_with(root, setup):
+    # Its setup and a piece of it are changed while another runs: its run
+    # is of them as they were, and the next one as they are
+    params = pathlib.Path(root, 'study/params/disk.yaml')
+    text = params.read_text(encoding='utf-8')
+    changed = text.replace('30', '31')
+    assert changed != text
+
+    async def run():
+        server = Server(root, LocalExecutor())
+        options = dict(mode='model', config=setup, profile_iters=0)
+        first = server.jobs.submit('eval', options)
+        waiting = server.jobs.submit('eval', options)
+        params.write_text(changed, encoding='utf-8')
+        last = server.jobs.submit('eval', options)
+        assert 'texts' not in waiting.info()
+        # (what changed since it, as it has no run to compare with)
+        [change] = server.setups.changes(setup, setup, waiting.texts)
+        assert (change.before, change.after) == (30, 31)
+        assert server.setups.changes(setup, setup, last.texts) == []
+        return [await ended(job) for job in (first, waiting, last)]
+
+    def posa(job):
+        assert job.state == 'complete', job.output
+        config = yaml.load(pathlib.Path(root, job.run, 'config.yaml'))
+        return config['params']['properties']['posa']
+
+    first, waiting, last = asyncio.run(run())
+    assert [posa(job) for job in (first, waiting, last)] == [30, 30, 31]
+
+
 def test_the_devices_of_the_machine_start_with_its_processor():
     first, *cards = devices()
     assert (first.driver, first.name) == (dict(type='host'), 'Processor')

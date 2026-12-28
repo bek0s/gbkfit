@@ -2895,7 +2895,7 @@
     "/api/v1/setups/changes": {
       "post": {
         "summary": "Setup Changes",
-        "description": "Return what changed in the recipe of a setup (its file as saved,\nwith the pieces it names in place), or of a run (as it ran), since\nanother run; null if either cannot be read.",
+        "description": "Return what changed in the recipe of a setup (its file as saved,\nwith the pieces it names in place), or of a run (as it ran), since\nanother run (one that waits: as its job was submitted); null if\neither cannot be read.",
         "operationId": "setup_changes_api_v1_setups_changes_post",
         "requestBody": {
           "content": {
@@ -4586,7 +4586,7 @@
           "since"
         ],
         "title": "ChangesRequest",
-        "description": "The recipe of a fit (the path of a setup, or the folder of a run,\nrelative to the workspace), and the run that it is compared with\n(see Setups.changes)."
+        "description": "The recipe of a fit (the path of a setup, or the folder of a run,\nrelative to the workspace), and the run that it is compared with,\nby its folder, or while it waits for one, by the id of its job\n(see Setups.changes)."
       },
       "ChannelVelocities": {
         "properties": {

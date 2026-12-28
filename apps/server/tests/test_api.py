@@ -564,6 +564,26 @@ def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
     assert refusal(content) is None
 
 
+def test_a_recipe_says_what_changed_since_a_run_that_waits(client, setup):
+    # By the id of its job, as it has no folder yet: one runs before it
+    options = dict(mode='model', config=setup, profile_iters=0)
+    _, waiting = [
+        client.post('/api/v1/jobs', json=dict(
+            task='eval', options=options)).json() for _ in range(2)]
+    assert (waiting['state'], waiting['run']) == ('queued', None)
+
+    def changes():
+        return client.post('/api/v1/setups/changes', json=dict(
+            path=setup, since=waiting['id'])).json()
+    assert changes() == []
+    url = '/api/v1/pieces/study/params/disk.yaml'
+    params = client.get(url).json()
+    params['properties']['posa'] = 31
+    client.put(url, json=params)
+    [change] = changes()
+    assert (change['before'], change['after']) == (30, 31)
+
+
 def test_a_recipe_says_what_changed_since_a_run(client, setup):
     # Nothing as it ran; then a value of a piece that it names; the same
     # of a later run; a run that is not one cannot say

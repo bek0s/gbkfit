@@ -927,9 +927,14 @@ def setup_changes(
     """
     Return what changed in the recipe of a setup (its file as saved,
     with the pieces it names in place), or of a run (as it ran), since
-    another run; null if either cannot be read.
+    another run (one that waits: as its job was submitted); null if
+    either cannot be read.
     """
-    changes = server.setups.changes(request.path, request.since)
+    waiting = next(
+        (job for job in server.jobs.list() if job.id == request.since), None)
+    changes = server.setups.changes(request.path, request.since) \
+        if waiting is None else server.setups.changes(
+            request.path, waiting.options['config'], waiting.texts)
     return None if changes is None else [
         ChangeInfo.model_validate(change, from_attributes=True)
         for change in changes]

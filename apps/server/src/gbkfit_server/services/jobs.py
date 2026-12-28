@@ -20,6 +20,7 @@ from typing import Any, Literal
 
 import gbkfit.outputs
 import gbkfit.project
+import gbkfit.setup
 import gbkfit.tasks
 from gbkfit.config import (
     ConfigError, config_leaves, from_config, option_types, type_problem,
@@ -63,10 +64,12 @@ State = Literal[
 class Job:
     """
     A job: its id, task and options (those of the task, with its paths
-    relative to the workspace), its state, its run (relative to the
-    workspace), whether it is a preview of prep (its files stay in a
-    folder of their own until kept; see Jobs.submit), its state, its run
-    (relative to the workspace), the files that a job of prep prepared,
+    relative to the workspace), whether it is a preview of prep (its
+    files stay in a folder of their own until kept; see Jobs.submit),
+    the texts of its configuration and of the pieces that this names as
+    it was submitted, which its run is of (see
+    gbkfit.setup.config_texts), its state, its run (relative to the
+    workspace), the files that a job of prep prepared,
     by the options of their files (e.g. file_d; relative to the
     workspace; of moment maps, a list, None for a file not prepared;
     none for a preview removed), when it was created, started and ended
@@ -78,6 +81,7 @@ class Job:
     options: dict[str, Any]
     created: str
     preview: bool = False
+    texts: dict[str, str] | None = None
     state: State = 'queued'
     run: str | None = None
     files: dict[str, str | list[str | None]] | None = None
@@ -87,8 +91,10 @@ class Job:
     output: str = ''
 
     def info(self) -> dict[str, Any]:
-        """Return it as JSON values."""
-        return dataclasses.asdict(self)
+        """Return it as JSON values, without its texts."""
+        info = dataclasses.asdict(self)
+        del info['texts']
+        return info
 
 
 class Jobs:
@@ -140,7 +146,9 @@ class Jobs:
             self, task: str, options: Mapping[str, Any], preview: bool = False
     ) -> Job:
         """
-        Queue a job, and start it if there is room. A job of prep can be
+        Queue a job, and start it if there is room: of a task that makes
+        a run, with its configuration as it is now, whatever is changed
+        in it, or in its pieces, while it waits. A job of prep can be
         a preview: its files stay in a folder of their own (in that of
         its output_dir) to be looked at, until they are kept (see keep)
         or removed (as newer previews of that folder end, or as the
@@ -164,7 +172,8 @@ class Jobs:
             raise Invalid(f"the task {task} needs the option '{key}'")
         self._workspace.check_current(options[key])
         job = Job(
-            uuid.uuid4().hex[:12], task, dict(options), _now(), preview)
+            uuid.uuid4().hex[:12], task, dict(options), _now(), preview,
+            self._texts(options[key]) if task in _MAKE_RUN else None)
         self._jobs[job.id] = job
         self._queue.append(job)
         self._publish(job)
@@ -367,7 +376,19 @@ class Jobs:
             raise Invalid(f"cannot make the folder of the run: {e}") from e
         job.run = self._workspace.relative(path)
         return options | dict(
-            config=config, output_dir=path, if_exists='overwrite')
+            config=config, output_dir=path, if_exists='overwrite',
+            texts=job.texts)
+
+    def _texts(self, config: str) -> dict[str, str] | None:
+        """
+        Return the texts of a configuration and of its pieces
+        (see gbkfit.setup.config_texts); None if it cannot be read,
+        which its task says.
+        """
+        try:
+            return gbkfit.setup.config_texts(self._workspace.path(config))
+        except (ConfigError, OSError):
+            return None
 
     def _prep_options(
             self, task: str, options: Mapping[str, Any]
