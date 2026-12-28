@@ -56,7 +56,7 @@ _POINT_NAMES = ('r', 'theta')
 class AnisotropyFormula(JeansAnisotropy):
     """
     An anisotropy of a formula of the spherical radius r (arcsec) and
-    the polar angle theta from the axis of the spheroid (radians), whose
+    the polar angle theta from the axis of the spheroid (radians). Its
     other names are its parameters, in the language of the expressions
     of parameters (numbers, arithmetic, numpy: np.cos, np.exp, ...;
     see gbkfit.params.expressions). E.g.

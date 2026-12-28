@@ -203,7 +203,7 @@ def raise_missing_options(names: Iterable[str]) -> None:
         (ConfigErrors).
     """
     raise_all(
-        [ConfigError("required; give it", [name]) for name in sorted(names)],
+        [ConfigError("missing", [name]) for name in sorted(names)],
         "missing required options")
 
 

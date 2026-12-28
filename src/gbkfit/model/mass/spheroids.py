@@ -207,12 +207,13 @@ class _ShapedMass(MassComponent, abc.ABC):
 
 class MassSpheroid(_ShapedMass):
     """
-    A spheroid of luminous mass (e.g. a bulge, from its photometry, or
-    free): a profile (see profiles; Sersic, or nodewise) laid out in a
-    shape (a sphere, or flattened; see shapes). Its density, circular
-    velocity, forces and potential are those of the profile in the
-    shape, and its parameters those of both. (The mass that follows the
-    light of a spheroid of the galaxy is a TracedSpheroid.)
+    A spheroid of stars (e.g. a bulge) of a profile, spherical or
+    flattened. Its profile (see profiles; Sersic, or nodewise), from its
+    photometry or free, is laid out in its shape (see shapes). Its
+    density, circular velocity, forces and potential are those of the
+    profile in the shape, and its parameters those of both. (The mass
+    that follows the light of a spheroid of the galaxy is a
+    TracedSpheroid.)
 
     Parameters
     ----------
@@ -289,12 +290,12 @@ class MassSpheroid(_ShapedMass):
 
 class Halo(_ShapedMass):
     """
-    A dark matter halo: a profile (see halos), of the overdensity that
-    defines its mass M_D, radius r_D and concentration c = r_D / r_s
-    (see halo_params), laid out in a shape (a sphere, or flattened;
-    see shapes). Its density, circular velocity, forces and potential
-    are those of the profile in the shape, and its parameters those of
-    both.
+    A dark matter halo of a profile (e.g. NFW), spherical or flattened.
+    Its profile (see halos) is of the overdensity that defines its mass
+    M_D, radius r_D and concentration c = r_D / r_s (see halo_params),
+    laid out in its shape (see shapes). Its density, circular velocity,
+    forces and potential are those of the profile in the shape, and its
+    parameters those of both.
 
     A spherical halo can respond to the gravity of baryons, mass
     components of its model that give their masses within spheres

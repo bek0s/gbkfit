@@ -285,7 +285,7 @@ def item_file_problems(
         # Each value counts with an error of 1 in its unit
         problems.append(ConfigProblem(
             'warning', ['error'],
-            'no errors · give them, or the chi-square has no scale'))
+            'none given · without them the chi-square has no scale'))
     return problems, model
 
 

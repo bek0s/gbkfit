@@ -392,19 +392,19 @@ class MassDisk(MassComponent):
 
 class TracedDisk(MassDisk):
     """
-    A disk whose mass traces a disk component of the galaxy: the density
-    of the component (e.g. of its light, or the optical depth of its
-    dust) times a mass per unit of it, upsilon
-    (see surfaces.SurfaceComponent). Its vertical structure is the layer
-    of the component (each term of the pdf of its height; razor-thin for
-    a thin disk), unless another is given: a law (e.g. sech2, of the
-    scale height hz) or the layer of another disk component
-    (e.g. molecular gas from a CO surface density, in the layer of the
-    HI). In its own layer, its density is the sum over the terms of the
-    component of their surface density times the pdf of their height, at
-    the subnodes, and linear in R between them, as its gravity takes it
-    (so that its density, its mass and its forces are those of one
-    disk).
+    A disk whose mass follows a disk component of the galaxy (e.g. of
+    its light), by a mass per unit of it. Its density is that of the
+    component (e.g. of its light, or the optical depth of its dust)
+    times upsilon (see surfaces.SurfaceComponent). Its vertical
+    structure is the layer of the component (each term of the pdf of its
+    height; razor-thin for a thin disk), unless another is given: a law
+    (e.g. sech2, of the scale height hz) or the layer of another disk
+    component (e.g. molecular gas from a CO surface density, in the
+    layer of the HI). In its own layer, its density is the sum over the
+    terms of the component of their surface density times the pdf of
+    their height, at the subnodes, and linear in R between them, as its
+    gravity takes it (so that its density, its mass and its forces are
+    those of one disk).
 
     Parameters
     ----------

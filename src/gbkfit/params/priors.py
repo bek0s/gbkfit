@@ -204,7 +204,7 @@ class _RangePrior(Prior, abc.ABC):
 
 class PriorUniform(_RangePrior):
     """
-    A uniform prior.
+    A uniform prior: every value of its range is as likely.
 
     Parameters
     ----------

@@ -152,12 +152,12 @@ class DispersionEquilibrium(Serializable):
 
 class RHTraitEquilibrium(RHTrait):
     """
-    The thickness that the dispersion of a disk holds up against a
-    gravity (its option gravity, see BalanceGravity), which its galaxy
-    derives at each evaluation at the subnodes of the disk, linear
-    between them, from its vertical dispersion sigma_z at the midplane
-    (that of its dispersion traits, isothermal in z: its dispersion
-    height traits are 'one'). By gravity:
+    The thickness that the velocity dispersion of a disk holds up
+    against gravity. Its galaxy derives it at each evaluation at the
+    subnodes of the disk, linear between them, from its vertical
+    dispersion sigma_z at the midplane (that of its dispersion traits,
+    isothermal in z: its dispersion height traits are 'one'). By its
+    option gravity (see BalanceGravity):
 
     - 'galaxy': the profile of the vertical force of all the mass of its
       galaxy, rho(z) ~ exp(-(Phi(R, z) - Phi(R, 0)) / sigma_z^2),

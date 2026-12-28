@@ -261,7 +261,7 @@ KINEMATICS = dict(
           rhtraits=dict(type='gauss', zmax=1)),
      "a cone does not take density polar trait mixture_gauss"),
     (dict(rhtraits=None),
-     "rhtraits: required; give it"),
+     "rhtraits: missing"),
     # Not the advice of a disk (to give its equilibrium a zmax)
     (dict(rhtraits=dict(type='equilibrium', gravity='rotation')),
      "a cone does not take density height trait equilibrium"),

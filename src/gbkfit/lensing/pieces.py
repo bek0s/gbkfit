@@ -698,7 +698,7 @@ class LensSheet(LensPiece):
 class LensDeflectionMap(LensPiece):
     """
     A deflection given as maps of it (e.g. from a lens model of a
-    cluster), placed by their world coordinates (RA and Dec): at
+    cluster), placed by their coordinates (RA and Dec). The maps are at
     D_ls / D_s = 1 (the deflection angle, as the models of the Hubble
     Frontier Fields publish it), or quoted for a source (made for one
     source, as glafic and Lenstool make them; see Normalisation).

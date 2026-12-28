@@ -20,16 +20,16 @@ __all__ = [
 
 class LensGalaxyMass(LensPiece):
     """
-    The mass of a galaxy at the plane of its lens (see OfGalaxy): it
-    bends the light that passes the plane by the mass model of the
-    galaxy, laid out on the sky by the galaxy in each evaluation
-    (see GalaxyState.sky and SkyMass), which those who evaluate its lens
-    give it (see GalaxyBending and MassBending): its mass components
-    projected where the mass is on the sky (its centre, and its plane
-    for the parts that lie in it: the parameters that the galaxy has as
-    the mass of the piece, see Galaxy.sky_pdescs), and a part that
-    follows a component on the component (ring by ring for a disk, warps
-    included; see Galaxy.placed).
+    The mass model of a galaxy of the project, at the plane of the lens,
+    which bends the light behind it. The galaxy (see OfGalaxy) lays its
+    mass out on the sky in each evaluation (see GalaxyState.sky and
+    SkyMass), which those who evaluate its lens give it (see
+    GalaxyBending and MassBending): its mass components projected where
+    the mass is on the sky (its centre, and its plane for the parts that
+    lie in it: the parameters that the galaxy has as the mass of the
+    piece, see Galaxy.sky_pdescs), and a part that follows a component
+    on the component (ring by ring for a disk, warps included; see
+    Galaxy.placed).
 
     Its deflection is the deflection angle itself (alpha-hat,
     D_ls / D_s = 1; see Normalisation), that of the convergence

@@ -85,7 +85,7 @@ def test_a_configuration_that_cannot_be_read_has_an_error(tmp_path):
     text = f'version: {version}\nfitter: {{}}\n'
     assert describe(str(filename), {str(filename): text}).problems \
         == tuple(
-            ConfigProblem('error', [section], "required; give it")
+            ConfigProblem('error', [section], "missing")
             for section in ('galaxies', 'observations', 'params'))
 
 

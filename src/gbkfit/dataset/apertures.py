@@ -136,7 +136,7 @@ class ApertureEllipse(Aperture):
 
 class ApertureCircle(Aperture):
     """
-    A circle.
+    A circle around its centre (e.g. a fibre).
 
     Parameters
     ----------

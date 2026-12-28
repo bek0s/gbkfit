@@ -67,10 +67,11 @@ _EDGE_TOLERANCE = 1e-3
 
 class ObservationVisibilities(ObservationSky):
     """
-    Interferometric visibilities: the Fourier transform of the model
-    cube, seen through the instrument, at the baselines of each channel.
-    The cube is that of the model on the sky; its data are those of
-    DatasetVisibilities, and its transforms those of uv_transforms.
+    The Fourier transform of the model cube, at the baselines of each
+    channel, as an interferometer measures it: seen through the
+    instrument. The cube is that of the model on the sky; its data are
+    those of DatasetVisibilities, and its transforms those of
+    uv_transforms.
 
     The spatial pixels of the cube are the points of the sum of the
     transform, at their centres (not integrated over their area, which

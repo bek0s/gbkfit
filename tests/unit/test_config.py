@@ -156,7 +156,7 @@ def test_options_for_callable():
         return parse_options_for_callable(
             info, ellipse, ignore_params=['centre'])
     assert parse(axes=[2, 1], angle=3) == dict(axes=[2, 1], angle=3)
-    with pytest.raises(ConfigError, match="axes: required"):
+    with pytest.raises(ConfigError, match="axes: missing"):
         parse(angle=3)
     with pytest.raises(ConfigError, match="axes: must be of"):
         parse(axes=2)

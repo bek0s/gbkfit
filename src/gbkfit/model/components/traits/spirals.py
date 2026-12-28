@@ -372,20 +372,20 @@ class RPTraitSpiral(SpiralWave, RPTrait):
 
 class VPTraitSpiral(SpiralWave, VPTraitPlanar):
     """
-    The velocities of a spiral density wave in the gas of a disk
-    (see Spiral): the radial part v_R = e m (Omega - o) / k cos(phi) and
-    the tangential part v_t = -e kappa^2 / (2 k Omega) sin(phi), those
-    of the linearised continuity and Euler equations of tightly wound
-    arms with the phase phi = m (theta - p) - f; 0 where there is no
-    wave, where k is 0 or where the disk does not rotate. Inside
-    corotation, the gas flows inwards along trailing arms. DysmalPy's
-    SpiralDensityWave (after Davies et al. 2009, eqs. A10 and A11) takes
-    the same phase with the opposite signs, which do not satisfy the
-    continuity equation with it. Towards the edges of the radii of a
-    wave of the dispersion relation, k tends to 0 and the velocity grows
-    without bound (|v_R| = e c / |eta|, eta = k c / (m |Omega - o|)):
-    the linear theory does not hold there. Its density is the density
-    trait 'spiral' (see RPTraitSpiral).
+    The velocities of a spiral density wave in the gas of a disk, radial
+    and tangential. They are v_R = e m (Omega - o) / k cos(phi) and v_t
+    = -e kappa^2 / (2 k Omega) sin(phi) (see Spiral), those of the
+    linearised continuity and Euler equations of tightly wound arms with
+    the phase phi = m (theta - p) - f; 0 where there is no wave, where k
+    is 0 or where the disk does not rotate. Inside corotation, the gas
+    flows inwards along trailing arms. DysmalPy's SpiralDensityWave
+    (after Davies et al. 2009, eqs. A10 and A11) takes the same phase
+    with the opposite signs, which do not satisfy the continuity
+    equation with it. Towards the edges of the radii of a wave of the
+    dispersion relation, k tends to 0 and the velocity grows without
+    bound (|v_R| = e c / |eta|, eta = k c / (m |Omega - o|)): the linear
+    theory does not hold there. Its density is the density trait
+    'spiral' (see RPTraitSpiral).
     """
 
     @staticmethod

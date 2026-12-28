@@ -508,14 +508,14 @@ class LightMGE(LightProfile):
 
 class LightNodewise(LightProfile):
     """
-    A profile given at the nodes of its spheroid (its rnodes, see
-    Spheroid), laid out in a shape: seen face-on, its surface brightness
-    is the parameter i at each node but the last, where it is 0,
-    interpolated between them as the spheroid says (its interp: linear,
-    or a cubic, akima or pchip), and 0 beyond the last node; e.g. the
-    measured profile of a bulge, or a free one. Its density is the exact
-    spherical deprojection of that, laid out in the shape
-    (see mass.spherical.NodewiseSigma; a logarithmic cusp at the centre,
+    A profile given at the nodes of its spheroid, e.g. the measured
+    profile of a bulge, or a free one. Laid out in a shape and seen
+    face-on, its surface brightness is the parameter i at each node (its
+    rnodes, see Spheroid) but the last, where it is 0, interpolated
+    between them as the spheroid says (its interp: linear, or a cubic,
+    akima or pchip), and 0 beyond the last node. Its density is the
+    exact spherical deprojection of that, laid out in the shape (see
+    mass.spherical.NodewiseSigma; a logarithmic cusp at the centre,
     where the brightness falls), and its projection is exact. A
     brightness that rises outward too steeply has a negative density, of
     no model: an error (ModelEvaluationError).

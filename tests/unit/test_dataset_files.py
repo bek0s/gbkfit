@@ -150,7 +150,7 @@ def test_a_type_without_a_check_of_its_files_has_none():
         radius=dict(column='r', unit='kpc'))) == ()
     assert [(p.path, p.message) for p in errors_of(dict(
         type='profile', file='none.ecsv'))] == [
-        (['radius'], "required; give it")]
+        (['radius'], "missing")]
 
 
 def test_the_errors_of_reading_the_files_are_at_their_options(tmp_path):
@@ -307,7 +307,7 @@ def test_what_the_files_do_not_say_of_the_data_is_a_warning(tmp_path):
 
 def test_data_without_errors_are_a_warning(tmp_path):
     # Each value would count with an error of 1, whatever its noise
-    message = 'no errors · give them, or the chi-square has no scale'
+    message = 'none given · without them the chi-square has no scale'
     cube = dict(
         type='pixel_spectra', data=write(tmp_path, 'c', (6, 4, 5), CUBE),
         unit='Jy/beam')

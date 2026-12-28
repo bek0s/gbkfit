@@ -184,15 +184,16 @@ class Clouds(TypedSerializable, abc.ABC):
 
 class CloudsFixedCount(Clouds):
     """
-    A fixed number of clouds for each density trait (nclouds, about
-    that: each pool has at least one), shared evenly by its pools (see
-    fixed_counts), for all evaluations: as the flux of a pool changes,
-    its clouds stay where they are and their light changes with it, so
-    that the model changes continuously, and in proportion to the light
-    of each ring, as fits that take derivatives need. The counts depend
-    on the rings alone, not on the values of the parameters (as those
-    of BBarolo's CMODE 0, by the area of each ring). The clouds of a
-    pool share its flux equally.
+    A fixed number of clouds for each density trait: their light changes
+    with the parameters, not their number, as fits that take derivatives
+    need. The number (nclouds, or about that: each pool has at least
+    one) is shared evenly by the pools of the trait (see fixed_counts),
+    for all evaluations: as the flux of a pool changes, its clouds stay
+    where they are, so that the model changes continuously, and in
+    proportion to the light of each ring. The counts depend on the rings
+    alone, not on the values of the parameters (as those of BBarolo's
+    CMODE 0, by the area of each ring). The clouds of a pool share its
+    flux equally.
 
     A faint pool has as many clouds as a bright one, so the model has
     more noise for its number of clouds than if it had them by flux (as

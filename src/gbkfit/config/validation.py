@@ -120,7 +120,7 @@ def type_problem(value: Any, type_: Any) -> str | None:
     -------
     str or None
         The problem (e.g. "must be greater than 0; it is -1", or
-        "required; give it"), or None.
+        "missing"), or None.
 
     Raises
     ------
@@ -160,7 +160,7 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
     if value is None:
         if type(None) in union_members(type_):
             return None
-        return TypeError("required; give it")
+        return TypeError("missing")
     kinds = unit_kinds_of(type_)
     if kinds is not None and _lacks_unit(value):
         number = float(getattr(value, 'value', value))

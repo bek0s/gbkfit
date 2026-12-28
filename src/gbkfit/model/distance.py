@@ -100,11 +100,10 @@ class DistanceParameter(Distance):
 
 class DistanceCosmological(Distance):
     """
-    A distance given by the redshift of the galaxy (see Galaxy, which
-    must have one above 0): the angular diameter distance at it, in the
-    cosmology. It has no parameters: the galaxy has one redshift, and
-    the velocity offset is the systemic velocity of its components
-    (vsys).
+    The angular diameter distance at the redshift of the galaxy, in the
+    cosmology. The galaxy must have a redshift above 0 (see Galaxy). It
+    has no parameters: the galaxy has one redshift, and the velocity
+    offset is the systemic velocity of its components (vsys).
     """
 
     @staticmethod

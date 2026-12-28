@@ -116,11 +116,11 @@ exposure_parser = BasicParser(Exposure)
 
 class ObservationSlitlessSpectra(ObservationSky):
     """
-    Slitless spectra: the image of a grism (or prism) exposure, where
-    the light of each wavelength lands away from its place on the sky.
-    The light of each wavelength of an emission line lands on the
-    detector moved by the trace of the disperser (e.g. in the wide-field
-    slitless spectroscopy of JWST NIRCam or NIRISS).
+    An image through a grism (or prism): the light of each wavelength
+    lands away from its place on the sky. The light of each wavelength
+    of an emission line lands on the detector moved by the trace of the
+    disperser (e.g. in the wide-field slitless spectroscopy of JWST
+    NIRCam or NIRISS).
 
     The model is a spectral cube of the sky around the image, seen
     through the instrument (its PSF, which can vary with wavelength), of

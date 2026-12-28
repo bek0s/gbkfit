@@ -136,13 +136,13 @@ def test_component_loads(name):
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
 def test_required_traits_cannot_be_missing(name, key):
     message = component_error(name, **{key: ...})
-    assert f"{key}: required; give it" in message
+    assert f"{key}: missing" in message
 
 
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
 def test_required_traits_cannot_be_null(name, key):
     message = component_error(name, **{key: None})
-    assert f"{key}: required; give it" in message
+    assert f"{key}: missing" in message
 
 
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
@@ -222,8 +222,8 @@ def test_a_disk_is_thin_or_thick_by_its_type(name):
 
 
 @pytest.mark.parametrize('rhtraits, message', [
-    (..., "rhtraits: required; give it"),
-    (None, "rhtraits: required; give it")])
+    (..., "rhtraits: missing"),
+    (None, "rhtraits: missing")])
 @pytest.mark.parametrize('name', THICK_COMPONENTS)
 def test_a_thick_disk_needs_height_traits(name, rhtraits, message):
     assert message in component_error(name, rhtraits=rhtraits)
