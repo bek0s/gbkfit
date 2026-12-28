@@ -9,6 +9,7 @@
 import { useEffect, useState, type KeyboardEvent as KeyEvent, type PointerEvent as DragEvent, type ReactNode } from 'react';
 import type { components } from '../api/schema';
 import { usePieceFolders, useProject, useSchema } from '../api/queries';
+import { inSentence } from '../components/format';
 import { titleOf, type Defs } from '../components/schema';
 import { Button, Close, NavItem, TextField } from '../components/ui/basics';
 import { useStudio } from '../studio';
@@ -43,7 +44,7 @@ export function SectionList({ section: key, width, onWidth, onHide }: { section:
           {section.title}
         </button>
         {single && (
-          <Button kind="small" title={`A new ${single.kind.toLowerCase()}`} onClick={() => start(single.folder)}>
+          <Button kind="small" title={`A new ${inSentence(single.kind)}`} onClick={() => start(single.folder)}>
             + New
           </Button>
         )}
@@ -142,7 +143,7 @@ function Group({
           <span>{group.title}</span>
           <Button
             kind="small"
-            title={`A new ${group.kind.toLowerCase()}`}
+            title={`A new ${inSentence(group.kind)}`}
             onClick={() => start(group.folder)}
           >
             + New
@@ -160,7 +161,7 @@ function Group({
           />
         </div>
       ))}
-      {shown.length === 0 && <p className="list-note">{find ? 'Nothing found' : `No ${group.title.toLowerCase()} yet`}</p>}
+      {info.data && shown.length === 0 && <p className="list-note">{find ? 'Nothing found' : `No ${inSentence(group.title)} yet`}</p>}
       {shown.length < names.length && (
         <div className="list-more">
           <Button kind="small" onClick={() => setAll(true)}>

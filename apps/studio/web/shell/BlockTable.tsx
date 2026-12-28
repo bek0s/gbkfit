@@ -6,7 +6,7 @@
 // knows them only as each row tells it.
 import { Tooltip } from '@mantine/core';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { when } from '../components/format';
+import { inSentence, when } from '../components/format';
 import { LinkIcon } from '../components/icons';
 import { placeText, ProblemSign, problemText, type Problem } from '../components/Problems';
 import { useRemembered } from '../components/remember';
@@ -140,7 +140,7 @@ export function BlockRow({
 }) {
   const { go } = useStudio();
   const block = useBlockActions(project, folder, name);
-  const what = kindOf(folder).toLowerCase();
+  const what = inSentence(kindOf(folder));
   const rowRef = useRef<HTMLTableRowElement>(null);
   const { menu, onContextMenu } = useItemMenu({
     label: `The ${what} ${name}`,
@@ -209,7 +209,7 @@ export function timeOf(time: string | null): number | null {
 // none of that name
 export function BlockLink({ folder, name, exists }: { folder: string; name: string; exists: boolean }) {
   const { go } = useStudio();
-  const kind = kindOf(folder).toLowerCase();
+  const kind = inSentence(kindOf(folder));
   if (!exists) {
     return (
       <span className="ov-shared" data-missing title={`The project has no ${kind} ${name}`}>

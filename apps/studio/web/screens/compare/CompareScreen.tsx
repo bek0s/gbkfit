@@ -33,12 +33,12 @@ import { comparedRuns, comparisonOf, datasetNames, datasetsOf, onlyDataset, resu
 
 // A result of the comparison: its run, relative to the project, in its
 // colour (fitted null: the project has no such run), and its result in a
-// few numbers (null: none, or not read)
+// few numbers (null: none; undefined: not read yet)
 interface Result {
   run: string;
   colour: string;
   fitted: FittedRun | null;
-  glance: FitResultGlance | null;
+  glance: FitResultGlance | null | undefined;
 }
 
 export function CompareScreen({ name }: { name: string }) {
@@ -96,7 +96,7 @@ export function CompareScreen({ name }: { name: string }) {
                 />
               </Sheet>
             }
-            picture={shown.length ? <CompareBoard name={name} datasets={datasets} results={shown} /> : <p className="board-empty">No results yet</p>}
+            picture={shown.length ? <CompareBoard name={name} datasets={datasets} results={shown} /> : isRead && <p className="board-empty">No results yet</p>}
           />
         )}
       </section>
@@ -243,7 +243,7 @@ function ResultLine({
       <div className="sh-piece-text">
         <b>{title}</b>
         {run && several && <span>{run.datasets.length ? datasetNames([run]).join(' + ') : 'Its data are not known'}</span>}
-        {run && !glance && <span>No result{run.status !== 'complete' && `, ${run.status}`}</span>}
+        {run && glance === null && <span>No result{run.status !== 'complete' && `, ${run.status}`}</span>}
         {glance && (
           <span title={behind === null ? undefined : `ΔBIC: of the results that fitted ${onlyDataset(run!)} alone`}>
             {glance.chi2 !== null && `χ²ᵣ ${significant(glance.chi2, 4)}, `}

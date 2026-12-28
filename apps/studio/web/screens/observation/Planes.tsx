@@ -7,7 +7,7 @@
 // foot of the page. A drag can move the centre of a galaxy.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rampColour, rampStops, token, useColourMap, useScheme } from '../../components/colours';
-import { significant } from '../../components/format';
+import { readable } from '../../components/format';
 import { offsetText, robustRange, skyText, velocityRange, type Colours } from '../../components/MapPanel';
 import type { SkyFrame } from '../../components/sky';
 import { Compass, SkyMarks } from '../../components/SkyMarks';
@@ -214,7 +214,7 @@ export function SkyPlane({
 
 function valueText({ values, nx, unit }: SkyMap, [x, y]: [number, number]): string {
   const value = values[y * nx + x];
-  return Number.isFinite(value) ? `${significant(value, 4)}${unit ? ` ${unit}` : ''}` : 'no value';
+  return Number.isFinite(value) ? `${readable(value, 4)}${unit ? ` ${unit}` : ''}` : 'no value';
 }
 
 // The window of the pixels of a map shown: a square of the field's width

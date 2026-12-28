@@ -10,7 +10,7 @@
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import type { GalaxyRender } from '../api/queries';
-import { significant, tickText, ticks } from './format';
+import { readable, significant, tickText, ticks } from './format';
 
 const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
 // (a unit of fewer characters ends where the numbers under it do)
@@ -220,7 +220,7 @@ export function CurvePlot({
               <span key={c.name}>
                 <i style={{ background: paintOf(c.colour) }} />
                 {c.label}
-                <em>{significant(c.values[i!] as number, 4)}</em>
+                <em>{readable(c.values[i!] as number, 4)}</em>
               </span>
             ))}
             <small>{unit}</small>

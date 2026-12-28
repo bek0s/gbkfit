@@ -15,7 +15,7 @@ import { blockPath, useDescription, useLsfView, useObservationSampling, usePartD
 import { kept } from '../../components/arrays';
 import { ColourBar } from '../../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../../components/colours';
-import { grouped, significant, ticks } from '../../components/format';
+import { grouped, readable, significant, ticks } from '../../components/format';
 import { CutPlot } from '../../components/CutPlot';
 import { contourPath, widthAt, type Width } from '../../components/contour';
 import { LinkIcon, UnlinkIcon } from '../../components/icons';
@@ -662,12 +662,12 @@ function PsfFigure({ project, options, step, scale, problem }: { project: string
               )}
               {offsets(window[0], window[1], cx, data.step[0], w).map(({ v, at }) => (
                 <span key={v} className="psf-x" style={{ left: `${at * 100}%` }}>
-                  {significant(v, 3)}″
+                  {readable(v, 3)}″
                 </span>
               ))}
               {offsets(window[2], window[3], cy, data.step[1], h).map(({ v, at }) => (
                 <span key={v} className="psf-y" style={{ bottom: `${at * 100}%` }}>
-                  {significant(v, 3)}″
+                  {readable(v, 3)}″
                 </span>
               ))}
             </div>
@@ -748,7 +748,7 @@ function PsfProperties({ project, options, step }: { project: string; options: O
       <Fact title="FWHM" about="The full width at half maximum, along the major and the minor axes">
         {data === undefined ? '—' : major === undefined || minor === undefined ? 'none (a point)' : isRound ? `${significant(major, 3)}″, round` : `${significant(major, 3)}″ × ${significant(minor, 3)}″`}
       </Fact>
-      {!isRound && <Fact title="Major axis" about="The position angle of the major axis">{`${significant(angle, 3)}°, east of north`}</Fact>}
+      {!isRound && <Fact title="Major axis" about="The position angle of the major axis">{`${readable(angle, 3)}°, east of north`}</Fact>}
       <Fact title="Beam area" about="The area under the PSF when its peak is 1 (its solid angle): it converts data in Jy/beam, as radio data are, to flux per arcsec²">
         {data === undefined ? '—' : data.beam_area === null ? 'none' : `${significant(data.beam_area, 4)} arcsec²`}
       </Fact>

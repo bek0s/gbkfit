@@ -220,7 +220,7 @@ const DATA_SECTIONS = new Set<string | number>(['datasets', 'likelihoods']);
 
 // The places of the results of the runs of a fit that are better than one
 // (of a lower BIC, over as many data values), the best first
-function betterThan(results: (FitResultGlance | null)[], shown: FitResultGlance | null): number[] {
+function betterThan(results: (FitResultGlance | null | undefined)[], shown: FitResultGlance | null): number[] {
   const bicOf = (i: number) => results[i]?.bic ?? Infinity;
   const least = shown?.bic ?? -Infinity;
   return results

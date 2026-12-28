@@ -4,7 +4,7 @@
 // or solved says so. Under them, what is derived of them: by the recipe,
 // and of the mass of the galaxies. A search finds them by title or name.
 import type { SetupObserved } from '../../api/queries';
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { symbolOf, type MassScale } from '../../components/MassScales';
 import { Finder } from '../../components/ParamList';
 import { unitText } from '../../components/units';
@@ -36,7 +36,7 @@ export function RunValues({ run, result: { groups, values, masses }, placement, 
   const scales = masses.map(({ label, scales: all }) => ({ label, scales: all.filter((scale) => scale.value !== null && isFound([symbolOf(scale), scale.name, label])) })).filter((mass) => mass.scales.length > 0);
   const isSampled = result !== null && result.posterior !== null && result.bootstrap === null;
   const shift = placement?.vsys && placement.velocity !== null && result ? { element: placement.vsys, by: placement.velocity - (result.solutions[0]?.elements[placement.vsys] ?? NaN) } : null;
-  if (values.length === 0) return <p className="note fit-nothing">{run.failed ? <span className="error">{run.failed}</span> : run.isRunning ? 'No values yet' : 'No result'}</p>;
+  if (values.length === 0) return <p className="note fit-nothing">{run.failed ? <span className="error">{run.failed}</span> : run.isRunning ? 'No values yet' : run.isReading ? 'Reading the run…' : 'No result'}</p>;
   return (
     <>
       <Finder query={query} onQuery={onQuery} />
@@ -115,7 +115,7 @@ function ValueRow({ value, result, isUnmoved, shift }: { value: ResultValue; res
           </small>
         )}
       </td>
-      <td title={result && value.state === 'free' && result.posterior ? `${significant(result.solutions[0].free[element], 4)} at the best fit` : undefined}>{valueText(value)}</td>
+      <td title={result && value.state === 'free' && result.posterior ? `${readable(result.solutions[0].free[element], 4)} at the best fit` : undefined}>{valueText(value)}</td>
       {setBy ? (
         <td colSpan={2} title={setBy}>
           {setBy}
@@ -132,7 +132,7 @@ function ValueRow({ value, result, isUnmoved, shift }: { value: ResultValue; res
           </td>
           <td>
             {min !== null && max !== null && max > min ? (
-              <span className="fit-line" title={[start !== null && `started at ${significant(start, 4)}`, `between ${significant(min, 4)} and ${significant(max, 4)}`].filter(Boolean).join(', ')}>
+              <span className="fit-line" title={[start !== null && `started at ${readable(start, 4)}`, `between ${readable(min, 4)} and ${readable(max, 4)}`].filter(Boolean).join(', ')}>
                 {start !== null && <i data-start style={{ left: place(start) }} />}
                 <i style={{ left: place(value.value) }} />
               </span>

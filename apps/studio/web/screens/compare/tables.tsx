@@ -3,7 +3,7 @@
 // errors, marked where one differs from the best of them by more than their
 // errors, and where one ended at a limit of its range. Export saves each as
 // a file.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { csvText, type Cell } from '../../components/csv';
 import { duration, grouped, readable, significant } from '../../components/format';
 import { PictureName } from '../../components/MapPanel';
@@ -34,14 +34,14 @@ interface Row {
   cells: ReactNode[];
 }
 
-function ResultTable({ title, about, head, results, rows, several }: { title: string; about?: string; head: string; results: CompareResult[]; rows: Row[]; several: boolean }) {
+function ResultTable({ title, about, results, rows, several }: { title: string; about?: string; results: CompareResult[]; rows: Row[]; several: boolean }) {
   return (
     <section className="compare-table">
       <PictureName title={title} about={about} />
-      <table>
+      <table style={{ '--results': results.length } as CSSProperties}>
         <thead>
           <tr>
-            <th>{head}</th>
+            <th aria-label={title} />
             {results.map((result) => (
               <th key={result.run} data-hidden={result.isHidden || undefined} title={result.title}>
                 <i className="board-dot" style={{ background: result.colour }} />
@@ -108,8 +108,8 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
   ];
   return (
     <Tables name={`${name}-merits`} table={table}>
-      <ResultTable title="Merits" head="Merit" results={results} rows={rows} several={several} />
-      {differences.length > 0 && <ResultTable title="Recipe differences" head="Recipe" results={results} rows={differences.map(({ title, values }) => ({ key: title, title, cells: values.map((value) => value ?? '–') }))} several={false} />}
+      <ResultTable title="Merits" results={results} rows={rows} several={several} />
+      {differences.length > 0 && <ResultTable title="Recipe differences" results={results} rows={differences.map(({ title, values }) => ({ key: title, title, cells: values.map((value) => value ?? '–') }))} several={false} />}
     </Tables>
   );
 }
@@ -168,7 +168,7 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
     );
   return (
     <Tables name={`${name}-values`} table={table}>
-      {rows.length > 0 ? <ResultTable title="Best values" about={several ? 'positions from the reference position of each dataset' : undefined} head="Parameter" results={known.map((k) => k.result)} rows={rows} several={several} /> : <p className="note">No values yet</p>}
+      {rows.length > 0 ? <ResultTable title="Best values" about={several ? 'positions from the reference position of each dataset' : undefined} results={known.map((k) => k.result)} rows={rows} several={several} /> : <p className="note">No values yet</p>}
     </Tables>
   );
 }

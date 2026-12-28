@@ -16,7 +16,9 @@ const MENU_MOST = 420;
 // The least room under its button of a menu that finds (px): with less, and
 // more over it, it opens over it
 const MENU_LEAST = 260;
-export const SEARCHED = 10;
+const SEARCHED = 10;
+// The width of a menu that finds, unless it is given one (px)
+const FOUND = 260;
 
 // (the menu on the side of its button with the more room, as tall as that
 // room lets it be, less a margin, and at most `most` px; as wide as its
@@ -145,7 +147,7 @@ export function DropMenu({
     // (a menu that finds has no submenus: their entries are under their
     // label, as a section)
     const flat = entries.flatMap((entry) => ('entries' in entry ? [{ section: entry.label }, ...entry.entries] : [entry]));
-    return <SearchMenu target={target} entries={flat} label={label} position={position} width={width ?? (at === 'start' ? 'target' : 280)} filters={filters} />;
+    return <SearchMenu target={target} entries={flat} label={label} position={position} width={width ?? FOUND} filters={filters} />;
   }
   return (
     <Menu
@@ -263,7 +265,7 @@ function SearchMenu({
   entries: MenuEntry[];
   label: string;
   position: 'left-start' | 'bottom-end' | 'bottom-start';
-  width: number | 'target';
+  width: number;
   filters: boolean;
 }) {
   const [query, setQuery] = useState('');

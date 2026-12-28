@@ -253,16 +253,17 @@ export function OptionRow({
     const choices = choicesOf(all.length === 1 ? all[0] : { oneOf: all }) ?? [];
     const current = choices.find((c) => c.value === value);
     const byDefault = choices.find((c) => c.value === fallback);
-    const text = current ? current.title : value === undefined || value === null ? (from ?? (byDefault ? byDefault.title : 'By default')) : String(value);
+    const isUnset = value === undefined || value === null;
+    const text = current ? current.title : isUnset ? (from ?? (byDefault ? byDefault.title : 'By default')) : String(value);
     return row(
       <ChoiceBox
         label={heading}
         text={<span data-default={current ? undefined : true}>{text}</span>}
         title={about}
-        width={260}
         entries={[
-          ...(value !== undefined && value !== null && !required(node) ? [{ label: byDefault ? `By default (${byDefault.title})` : 'By default', onClick: () => onChange(undefined) }] : []),
-          ...choices.map((c) => ({ label: c.title, current: c.value === value, onClick: () => onChange(c.value === fallback ? undefined : c.value) })),
+          // (none given: its default is the one marked, if it is one of them)
+          ...((!isUnset || from || !byDefault) && !required(node) ? [{ label: from ?? (byDefault ? `By default (${byDefault.title})` : 'By default'), current: isUnset, onClick: () => onChange(undefined) }] : []),
+          ...choices.map((c) => ({ label: c.title, current: c.value === (isUnset && !from ? fallback : value), onClick: () => onChange(c.value === fallback ? undefined : c.value) })),
         ]}
       />);
   }
@@ -273,7 +274,6 @@ export function OptionRow({
         label={heading}
         text={<span data-default={value === undefined || value === null || undefined}>{from ?? (on ? 'On' : 'Off')}</span>}
         title={about}
-        width={160}
         entries={[
           { label: 'Off', current: !on, onClick: () => onChange(fallback === false || fallback === undefined || fallback === null ? undefined : false) },
           { label: 'On', current: on, onClick: () => onChange(fallback === true ? undefined : true) },
@@ -311,7 +311,6 @@ export function OptionRow({
           label={heading}
           text={<span data-default={names.length ? undefined : true}>{text}</span>}
           title={about}
-          width={260}
           entries={[
             { label: `All (${none})`, current: names.length === 0, onClick: () => onChange(undefined) },
             ...[...new Set([...choices, ...names])].map((name) => ({ label: name, current: names.includes(name), onClick: () => onChange(toggled(name).length ? toggled(name) : undefined) })),
@@ -541,7 +540,6 @@ export function NamePicker({ label, node, names, value, none = 'None', empty = '
   return (
     <ChoiceBox
       label={label}
-      width={260}
       text={<span data-default={chosen.length === 0 || undefined}>{text}</span>}
       title={text}
       entries={[
@@ -687,22 +685,21 @@ function ChoiceValueRow({
   }, [isValue, value]);
   const valued = isValue || own;
   const current = choices.find((c) => c.value === (value ?? fallback));
+  const pick = (next: unknown) => {
+    setOwn(false);
+    onChange(next);
+  };
   const entries = [
-    ...choices.map((c) => ({
-      label: c.title,
-      current: !valued && c === current,
-      onClick: () => {
-        setOwn(false);
-        onChange(c.value === fallback ? undefined : c.value);
-      },
-    })),
+    // (its default, unless it is one of the choices)
+    ...(choices.some((c) => c.value === fallback) || required(node) ? [] : [{ label: 'By default', current: !valued && !current, onClick: () => pick(undefined) }]),
+    ...choices.map((c) => ({ label: c.title, current: !valued && c === current, onClick: () => pick(c.value === fallback ? undefined : c.value) })),
     { label: 'A value of its own', current: valued, onClick: () => setOwn(true) },
   ];
   const unit = typeof node.unit === 'string' ? unitText(node.unit) : '';
   const valid = (v: number) => withinBounds(v, [valueNode, ...(isObject(valueNode.items) ? [valueNode.items as Schema] : [])]);
   const count = lengthOf(valueNode);
   const box = !valued ? (
-    <ChoiceBox label={heading} text={<span data-default={value === undefined || value === null || undefined}>{current?.title ?? 'By default'}</span>} title={about} width={260} entries={entries} />
+    <ChoiceBox label={heading} text={<span data-default={value === undefined || value === null || undefined}>{current?.title ?? 'By default'}</span>} title={about} entries={entries} />
   ) : isNumeric(valueNode) ? (
     <NumberInput value={typeof value === 'number' ? value : undefined} label={heading} placeholder="none" valid={valid} onChange={onChange} onClear={() => onChange(undefined)} />
   ) : count !== null && count >= 2 && count <= 4 ? (
@@ -776,7 +773,6 @@ function TypedRows({
             label={label}
             text={<span data-default={own || chosen ? undefined : true}>{text}</span>}
             title={about}
-            width={280}
             entries={[
               ...(optional ? [{ label: 'None', current: !own && !chosen, onClick: () => onChange(undefined) }] : []),
               ...named.map((choice) => ({ label: choice.title, current: choice === chosen, onClick: () => onChange(choice.value) })),

@@ -22,8 +22,9 @@ import { setTheme, useTheme } from '../theme';
 import { COLOUR_MAPS, setColourMap, useColourMap, type ColourChoice } from '../components/colours';
 import { CheckIcon } from '../components/icons';
 import { NavItem } from '../components/ui/basics';
-import { Check, Choice, Segments } from '../components/ui/inputs';
+import { Check, Segments } from '../components/ui/inputs';
 import { Dialog } from '../components/ui/overlays';
+import { ChoiceBox } from '../components/ui/rows';
 import type { Options } from '../components/schema';
 import { setSheetSide, useSheetSide, type SheetSide } from '../components/ui/sheet';
 
@@ -168,11 +169,10 @@ function Hardware() {
   const chosen = driver ? (deviceOf(devices, driver) ?? devices[0]) : (devices[1] ?? devices[0]);
   return (
     <Setting name="Previews" help="A fit has its own, beside Run">
-      <Choice
+      <ChoiceBox
         label="What renders the previews"
-        items={devices.map((device, i) => ({ value: String(i), label: deviceName(device, devices), description: memoryText(device) }))}
-        value={String(devices.indexOf(chosen))}
-        onChange={(i) => setPreference('pictures', devices[Number(i)].driver)}
+        text={chosen ? deviceName(chosen, devices) : ''}
+        entries={devices.map((device) => ({ label: deviceName(device, devices), description: memoryText(device), current: device === chosen, onClick: () => setPreference('pictures', device.driver) }))}
       />
     </Setting>
   );

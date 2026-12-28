@@ -1150,7 +1150,6 @@ function OnOff({ label, description, on, onChange }: { label: string; descriptio
       label={label}
       text={on ? 'On' : 'Off'}
       faint={!on}
-      width={300}
       entries={[
         { label: 'Off', current: !on, onClick: () => on && onChange(false) },
         { label: 'On', description, current: on, onClick: () => !on && onChange(true) },
@@ -1572,7 +1571,6 @@ function TypePick({ items, value, onChange, label, none }: { items: TypeChoice[]
   return (
     <ChoiceBox
       label={label}
-      width={300}
       text={current?.label ?? (value === '' ? (none ?? 'Choose…') : value)}
       faint={current === undefined && value === ''}
       entries={[

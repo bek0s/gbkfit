@@ -80,6 +80,10 @@ function Layout() {
 // The screen shown (made anew as another is shown: see the key of the
 // screen, useStudio().screenKey)
 function ScreenView({ screen }: { screen: Screen }) {
+  const info = useProject(useStudio().project);
+  // (nothing until the project is read: a screen would say that it has
+  // none of what is not known yet)
+  if (!info.data) return info.error && <p className="error screen-error">{info.error.message}</p>;
   switch (screen.kind) {
     case 'home':
       return <Home />;

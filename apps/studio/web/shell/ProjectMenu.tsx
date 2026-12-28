@@ -46,6 +46,7 @@ export function ProjectMenu() {
     <>
       <DropMenu
         label="The projects"
+        returnFocus={false}
         entries={entries}
         target={
           <button type="button" className="bar-button bar-project" title="The projects">

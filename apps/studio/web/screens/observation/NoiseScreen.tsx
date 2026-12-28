@@ -76,7 +76,7 @@ function TypeRow({ ctx, value, onChange }: { ctx: RowsContext; value: Options; o
     <ProblemField path={['type']} label="Kind">
       <Row
         title="Kind"
-        box={<ChoiceBox label="The kind of the noise" text={type?.label ?? String(value.type ?? 'none')} title={type?.description} width={300} entries={types.map((t) => ({ label: t.label, description: t.description, current: t.value === value.type, onClick: () => t.value !== value.type && onChange(retyped(ctx.defs, 'noise', value, t.value)) }))} />}
+        box={<ChoiceBox label="The kind of the noise" text={type?.label ?? String(value.type ?? 'none')} title={type?.description} entries={types.map((t) => ({ label: t.label, description: t.description, current: t.value === value.type, onClick: () => t.value !== value.type && onChange(retyped(ctx.defs, 'noise', value, t.value)) }))} />}
       />
     </ProblemField>
   );

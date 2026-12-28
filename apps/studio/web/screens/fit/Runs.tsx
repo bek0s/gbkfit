@@ -42,20 +42,22 @@ export interface FitResultGlance {
 }
 
 // The result of a run of a fit in a few numbers (see FitResultGlance);
-// none before it has one
-export function useResultGlance(run: string | null): FitResultGlance | null {
-  return useResultGlances(run === null ? [] : [run])[0] ?? null;
+// null before it has one, undefined until read
+export function useResultGlance(run: string | null): FitResultGlance | null | undefined {
+  const [glance] = useResultGlances(run === null ? [] : [run]);
+  return run === null ? null : glance;
 }
 
 // The results of runs of fits in a few numbers, in their order (see
-// FitResultGlance; null for one without a result yet)
-export function useResultGlances(runs: string[]): (FitResultGlance | null)[] {
+// FitResultGlance; null for one without a result yet, undefined until
+// read)
+export function useResultGlances(runs: string[]): (FitResultGlance | null | undefined)[] {
   const texts = useRunProductTexts(runs, 'fit_result');
   return useMemo(
     () =>
       texts.map((text) => {
         try {
-          if (!text) return null;
+          if (!text) return text === undefined ? undefined : null;
           const result = JSON.parse(text) as FitResult & { fitter?: { type?: string } };
           const best = result.solutions[0];
           return { chi2: best?.reduced_chi2 ?? null, bic: best?.bic ?? null, ndata: best?.nresiduals ?? null, warnings: warningsOf(result), fitter: result.fitter?.type ?? null };
@@ -63,9 +65,10 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null)[] {
           return null;
         }
       }),
-    // (as the texts change: a new list each time)
+    // (as the texts change: a new list each time; as JSON, one not read
+    // would be the same as none)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(texts)],
+    [texts.map(String).join('\n')],
   );
 }
 
@@ -136,7 +139,7 @@ export function nameOf({ number }: RunEntry): string {
 // job while it waits or runs, or if it failed before its end, which its
 // manifest cannot say if it was killed; else of its manifest; of one that
 // is done with something wrong, what (warning: all of it, in lines)
-export function runState(entry: RunEntry, status: string | undefined, result: FitResultGlance | null): { word: string; sign: string; state: string; warning: string | null } {
+export function runState(entry: RunEntry, status: string | undefined, result: FitResultGlance | null | undefined): { word: string; sign: string; state: string; warning: string | null } {
   const ofJob = entry.job?.state;
   const state = ofJob === 'queued' || ofJob === 'running' || (ofJob === 'failed' && status !== 'complete') ? ofJob : (status ?? ofJob ?? 'unknown');
   const signs: Record<string, [string, string]> = {

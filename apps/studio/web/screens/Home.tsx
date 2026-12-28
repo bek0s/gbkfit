@@ -19,33 +19,30 @@ import { FitTable } from './fit/FitsOverview';
 
 export function Home() {
   const { project } = useStudio();
-  const info = useProject(project);
-  const fits = info.data?.pieces.setups ?? [];
+  const info = useProject(project).data;
+  const fits = info?.pieces.setups ?? [];
   if (project === null) return null;
   return (
     <section className="screen">
-      {info.error && <p className="error screen-error">{info.error.message}</p>}
-      {info.data && (
-        <SheetLayout
-          sheet={
-            <Sheet label="The project" className="home-sheet">
-              <Recent />
-              <Notes project={project} />
-            </Sheet>
-          }
-          picture={
-            <div className="home-fits">
-              {info.data.runs.length === 0 && <Steps />}
-              {fits.length > 0 && (
-                <>
-                  <TableHeading title="Fits" count={fits.length} />
-                  <FitTable project={project} fits={fits} />
-                </>
-              )}
-            </div>
-          }
-        />
-      )}
+      <SheetLayout
+        sheet={
+          <Sheet label="The project" className="home-sheet">
+            <Recent />
+            <Notes project={project} />
+          </Sheet>
+        }
+        picture={
+          <div className="home-fits">
+            {info?.runs.length === 0 && <Steps />}
+            {fits.length > 0 && (
+              <>
+                <TableHeading title="Fits" count={fits.length} />
+                <FitTable project={project} fits={fits} />
+              </>
+            )}
+          </div>
+        }
+      />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // The marks of a picture of the sky (e.g. of a dataset, a lens, an
 // observation): its scale bar, its compass and its beam; and the round
 // fields that a zoom steps through.
-import { niceBelow, significant } from './format';
+import { niceBelow, readable, significant } from './format';
 import { directionOf, type SkyFrame } from './sky';
 
 // The beam of the data (the PSF of a radio map): its FWHM along its major
@@ -34,7 +34,7 @@ function BeamMark({ beam: { major, minor, angle, name = 'Beam' }, width, turn: [
   const side = `${(major / width) * 100}%`;
   return (
     <svg className="sky-beam" viewBox="0 0 100 100" style={{ width: side, height: side }}>
-      <title>{`${name}: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${significant(angle, 3)}°`}</title>
+      <title>{`${name}: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${readable(angle, 3)}°`}</title>
       <ellipse cx={50} cy={50} rx={(50 * minor) / major} ry={50} transform={`rotate(${(Math.atan2(dx, dy) * 180) / Math.PI} 50 50)`} />
     </svg>
   );
@@ -90,7 +90,7 @@ export function Compass({ rota = 0 }: { rota?: number }) {
   // (the corner off the edges of the box on the sides that the arms go)
   const [x, y] = [0, 1].map((i) => 32 - Math.max(0, ...arms.map(({ at }) => at[i])));
   return (
-    <svg className="sky-compass" viewBox="0 0 40 40" role="img" aria-label={`North ${rota === 0 ? 'up, east left' : `turned by ${significant(rota, 3)}°`}`}>
+    <svg className="sky-compass" viewBox="0 0 40 40" role="img" aria-label={`North ${rota === 0 ? 'up, east left' : `turned by ${readable(rota, 3)}°`}`}>
       <path d={`M${arms.map(({ arm }) => `${x + arm[0]} ${y + arm[1]}`).join(`L${x} ${y}L`)}`} />
       {arms.map(({ text, at }) => (
         <text key={text} x={x + at[0]} y={y + at[1] + 4} textAnchor="middle">

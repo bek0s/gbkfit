@@ -5,7 +5,7 @@
 // column of them pasted.
 import { useElementSize } from '@mantine/hooks';
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { significant, ticks } from '../../components/format';
+import { readable, significant, ticks } from '../../components/format';
 import { elementValues, naturalSpan, sliderReach, type Param } from '../../components/params';
 import { placeIn, useSpan, valueIn } from '../../components/ParamRow';
 import { NumberInput, Row, Track } from '../../components/ui/rows';
@@ -65,7 +65,7 @@ export function ValuesRow({
   const boxOfAll = <NumberInput {...box} value={uniform ? values[0] : undefined} placeholder="mixed" label={`${param.title ?? param.name}: ${all.toLowerCase()}`} onChange={setAll} onText={onText} onDone={again} />;
   const paste = (_: number, pasted: (number | undefined)[]) => {
     const wrong = pasted.find((v) => v !== undefined && !isValid(v, param));
-    if (wrong !== undefined) return `${significant(wrong, 5)}: it can be ${box.allowed}`;
+    if (wrong !== undefined) return `${readable(wrong, 5)}: it can be ${box.allowed}`;
     onValues(
       values.map((v, i) => pasted[i] ?? v),
       `${param.name}/pasted`,
@@ -83,7 +83,7 @@ export function ValuesRow({
         onOpen={onOpen}
         current={current}
         box={boxOfAll}
-        beside={<SmallCurve values={values} places={radii} reach={reach} title={`${param.size} ${radii ? 'rings' : 'values'}, ${significant(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`} />}
+        beside={<SmallCurve values={values} places={radii} reach={reach} title={`${param.size} ${radii ? 'rings' : 'values'}, ${readable(values[0], 3)} … ${significant(values.at(-1)!, 3)}${unit ? ` ${unit}` : ''}`} />}
       />
       {open && (
         <PasteColumns size={param.size} radii={radii} onPaste={paste}>
@@ -97,7 +97,7 @@ export function ValuesRow({
                 <>
                   <Track at={placeIn(reach, values.reduce((a, b) => a + b, 0) / values.length)} label={all} onAt={(at) => setAll(valueIn(reach, at))} />
                   {param.default !== null && (
-                    <button type="button" className="sh-icon" title={`Back to ${significant(param.default, 4)}`} aria-label={`${all}: back to ${significant(param.default, 4)}`} disabled={atDefault} onClick={() => setAll(param.default!)}>
+                    <button type="button" className="sh-icon" title={`Back to ${readable(param.default, 4)}`} aria-label={`${all}: back to ${readable(param.default, 4)}`} disabled={atDefault} onClick={() => setAll(param.default!)}>
                       ↺
                     </button>
                   )}
@@ -202,7 +202,7 @@ function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { p
           <rect x={ROOM.left} y={ROOM.top} width={wide} height={tall} />
           {ticks(low, high, 4).map((v) => (
             <text key={v} x={ROOM.left - 6} y={y(v)} dominantBaseline="central" textAnchor="end">
-              {significant(v, 4)}
+              {readable(v, 4)}
             </text>
           ))}
           {across.map((at) => (
@@ -218,7 +218,7 @@ function Graph({ param, values, radii, reach: [low, high], unit, onValues }: { p
           ))}
         </svg>
       )}
-      <p>{hover !== null && `${radii ? `Ring at ${significant(radii[hover], 4)}″` : `Value ${hover + 1}`}: ${significant(values[hover], 4)}${unit.length > 1 ? ' ' : ''}${unit}`}</p>
+      <p>{hover !== null && `${radii ? `Ring at ${significant(radii[hover], 4)}″` : `Value ${hover + 1}`}: ${readable(values[hover], 4)}${unit.length > 1 ? ' ' : ''}${unit}`}</p>
     </div>
   );
 }

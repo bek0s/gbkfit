@@ -6,7 +6,7 @@
 import { Fragment } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
-import { grouped, significant } from '../../components/format';
+import { grouped, readable, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { isReading, NO_ARRAYS, restOf, slotName, spectrumOf, type Resolved } from './model';
 import { restText, useAxisChoices } from './Spectral';
@@ -88,5 +88,5 @@ function beamText(beam: ArrayInfo['beam']): string {
   if (!beam) return '–';
   const { bmaj, bmin, bpa } = beam;
   if (Array.isArray(bmaj)) return `one per channel, ${significant(Math.min(...bmaj), 3)}″ to ${significant(Math.max(...bmaj), 3)}″`;
-  return `${significant(bmaj, 3)}″ × ${significant(Number(bmin), 3)}″ at ${significant(Number(bpa), 3)}°`;
+  return `${significant(bmaj, 3)}″ × ${significant(Number(bmin), 3)}″ at ${readable(Number(bpa), 3)}°`;
 }

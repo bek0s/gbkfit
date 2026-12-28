@@ -25,7 +25,7 @@ h2 { margin: 0; font: var(--text-heading); }
    rail of one shade, a step from that of the window. Narrower windows
    first lose words, then room: the width of the search, the words of the
    buttons, those of the rail */
-.app { --rail: 76px; --sheet: 470px; --search: 400px; height: 100%; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: 44px auto minmax(0, 1fr) 26px; }
+.app { --rail: 84px; --sheet: 470px; --search: 400px; height: 100%; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: 44px auto minmax(0, 1fr) 26px; }
 .app[data-list] { grid-template-columns: var(--rail) var(--list) minmax(0, 1fr); }
 @media (max-width: 1499px) { .app { --sheet: 434px; --search: 230px; } }
 @media (max-width: 1259px) { .app { --search: 160px; } }
@@ -88,7 +88,7 @@ h2 { margin: 0; font: var(--text-heading); }
 
 /* the rail: the sections, the settings at the foot */
 .rail { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-right: 1px solid var(--line); background: var(--chrome); min-height: 0; overflow: hidden auto; }
-.rail-item { flex: none; width: 72px; height: 50px; display: grid; place-items: center; align-content: center; gap: 3px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg2); font: var(--text-caption); }
+.rail-item { flex: none; width: 80px; height: 50px; display: grid; place-items: center; align-content: center; gap: 3px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg2); font: var(--text-caption); }
 .rail-item .icon { width: 19px; height: 19px; }
 .rail-item:hover { color: var(--fg); background: var(--panel2); }
 .rail-item[aria-current="page"] { color: var(--accent-text); background: var(--sel); font-weight: 600; }
@@ -293,7 +293,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
    the data of an observation, their sizes set by the room they have (see
    layout.ts) */
 .board { position: relative; }
-.board-busy { position: absolute; top: 0; right: 18px; height: 40px; display: flex; align-items: center; padding-left: 8px; background: var(--bg); color: var(--muted); font: var(--text-caption); }
+.board-busy { position: absolute; top: 0; right: 18px; height: 39px; display: flex; align-items: center; padding-left: 8px; background: var(--bg); color: var(--muted); font: var(--text-caption); }
 .board-busy[data-late] { color: var(--warn); }
 .board-alert { flex: none; margin: 0; padding: 8px 18px 8px var(--pic); border-bottom: 1px solid var(--line); color: var(--warn); font: var(--text-body); overflow-wrap: anywhere; }
 .board-text { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 14px var(--pic); }
@@ -525,11 +525,12 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .compare-gone { color: var(--err); }
 .compare-warned { color: var(--warn); }
 .compare-table { min-width: 0; width: fit-content; max-width: 100%; overflow-x: auto; }
-.compare-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.compare-table :is(th, td) { height: 30px; min-width: clamp(90px, 9vw, 150px); padding: 0 0 0 28px; border-bottom: 1px solid var(--line); color: var(--fg); font: var(--text-body); text-align: right; white-space: nowrap; }
+/* (each column as wide in every table, so that those of a result line up) */
+.compare-table table { --what: clamp(110px, 13vw, 200px); --result: clamp(150px, 12vw, 200px); table-layout: fixed; width: calc(var(--what) + var(--results) * var(--result)); border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.compare-table :is(th, td) { height: 30px; padding: 5px 0 5px 20px; border-bottom: 1px solid var(--line); color: var(--fg); font: var(--text-body); text-align: right; overflow-wrap: break-word; }
 .compare-table thead th { border-color: var(--line2); vertical-align: top; color: var(--fg2); font: var(--text-label); }
 .compare-table thead small { display: block; color: var(--muted); font: var(--text-caption); }
-.compare-table :is(th, td):first-child { position: sticky; left: 0; min-width: clamp(110px, 13vw, 200px); padding: 0; background: var(--bg); color: var(--fg2); text-align: left; }
+.compare-table :is(th, td):first-child { position: sticky; left: 0; width: var(--what); padding-left: 0; background: var(--bg); color: var(--fg2); text-align: left; }
 .compare-table small { color: var(--muted); font-size: inherit; }
 .compare-table [data-hidden] { opacity: .5; }
 .compare-value { padding: 1px 4px; margin-right: -4px; border-radius: 4px; }
@@ -547,9 +548,9 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .recipe-mark .icon { width: 18px; height: 18px; }
 .recipe-acts { display: flex; gap: 6px; margin: 4px 0 0 -8px; }
 .recipe-fixed { min-width: 0; margin: 0; padding: 0; border: 0; }
-.recipe-fixed .sh-num, .recipe-fixed .ui-choice, .recipe-fixed .ui-choice input { border-color: transparent; background: none; color: var(--fg); opacity: 1; cursor: default; }
+.recipe-fixed .sh-num:disabled { border-color: transparent; background: none; color: var(--fg); opacity: 1; cursor: default; }
 .recipe-fixed .sh-num { padding-left: 0; }
-.recipe-fixed .sh-choice > svg, .recipe-fixed .mantine-Input-section { display: none; }
+.recipe-fixed .sh-choice > svg { display: none; }
 
 /* the texts of a fit, in the place of its pictures: its recipe, its log,
    and what it puts together */
@@ -606,17 +607,14 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .error { margin: 0; padding: 4px 0; color: var(--err); white-space: pre-wrap; font: var(--text-data); }
 
 /* adding data, and a dataset */
-.kinds { display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
-.group-name { margin: 0; font: var(--text-caption); color: var(--faint); }
-.kinds .group-name { padding: 0 8px 3px; }
-/* (the datasets of a project of many: five and a half, the rest scrolled,
-   so that the kinds under them stay in view) */
-.kinds-few { max-height: 229px; overflow: auto; }
+/* (what a new observation is like, or of: a list of each, side by side) */
+.kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.kinds h3 { margin: 0 0 6px; font: var(--text-label); color: var(--fg2); }
 .kinds b { display: block; font: var(--text-body); font-weight: 600; }
 .kinds b + span { display: block; font: var(--text-caption); color: var(--muted); }
 /* (the files of the workspace: the list as tall whatever the folder has) */
 .picker-path { font: var(--text-label); color: var(--fg2); overflow-wrap: anywhere; }
-.picker-list { height: min(340px, 50vh); padding: 4px; border: 1px solid var(--line); border-radius: 6px; overflow: auto; }
+.picker-list, .kinds-list { height: min(340px, 50vh); padding: 4px; border: 1px solid var(--line); border-radius: 6px; overflow: auto; }
 .picker-list > .note { padding: 6px 8px; }
 /* (the name of a new block, asked for in the bar) */
 .name-input { width: 260px; max-width: 100%; min-width: 60px; height: 28px; margin-left: 4px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); font: var(--text-name); }
@@ -791,9 +789,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .ui-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A tag of what a thing is, in the colour of its kind (see Tag) */
 .ui-tag { flex: none; padding: 0 5px; border: 1px solid currentColor; border-radius: 999px; font: var(--text-data-small); font-size: 10.5px; line-height: 14px; white-space: nowrap; }
-.ui-choice-dropdown .mantine-Select-option { padding: 6px 10px; font: var(--text-body); }
-.ui-choice-dropdown .mantine-Select-option[data-combobox-selected] { color: var(--accent-text); background: transparent; }
-.ui-choice-dropdown .mantine-Select-option:hover { background: var(--panel2); }
 /* (a choice of a few: a track, the one chosen raised from it) */
 .ui-segments { padding: 2px; border-radius: 6px; background: var(--panel2); }
 .ui-segments .mantine-SegmentedControl-indicator { border-radius: 5px; background: var(--raise); box-shadow: 0 1px 2px var(--shadow); }
@@ -806,9 +801,6 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 /* (as wide as it is bold, so that none moves as another is chosen) */
 .ui-segment { display: grid; }
 .ui-segment::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
-.ui-choice-option { display: grid; gap: 1px; }
-/* (a long description, e.g. of a fitter, in three lines; all of it on hover) */
-.ui-choice-option small { font: var(--text-caption); color: var(--faint); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ui-menu .mantine-Menu-label { padding: 7px 9px 3px; font: var(--text-label); color: var(--faint); }
 /* the settings: the sections at the left, the settings of one at the
    right, and the file they are kept in under them */
@@ -817,6 +809,7 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .settings-page { display: grid; align-content: start; gap: 22px; }
 .setting { display: grid; gap: 8px; justify-items: start; }
 .setting h3 { margin: 0; font: var(--text-heading); }
+.setting .sh-choice { width: 280px; }
 .setting p { margin: -4px 0 2px; max-width: 60ch; font: var(--text-label); color: var(--muted); }
 .settings-file { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font: var(--text-caption); color: var(--faint); overflow-wrap: anywhere; }
 .settings-file code { font: var(--text-data-small); color: var(--muted); }
@@ -988,7 +981,7 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .gv > .tool-bar { padding-right: 14px; }
 .gv-name { color: var(--muted); }
 .gv-seen { display: inline-flex; align-items: center; gap: 8px; }
-.gv-seen .ui-choice { width: 160px; }
+.gv-seen .sh-choice { width: 160px; }
 .gv-alone .icon { width: 12px; height: 12px; color: var(--muted); }
 .gv-status { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .gv-status[data-bad] { color: var(--err); }
@@ -1713,10 +1706,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .problem-list-place { display: block; font: var(--text-label); color: var(--fg2); }
 .ds-name-field { min-width: 0; }
 /* (the header of the data, in the room of the viewer) */
+.tool-bar > .sh-choice { width: 180px; }
 .ds-header-file { font: var(--text-data-small); color: var(--faint); }
-/* (a choice of several: a button of the look of a Choice field) */
-.ui-choices .mantine-Input-input { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-choices [data-default] { color: var(--faint); }
 /* (what is done with a part shared by the project, under its options) */
 .ob-part-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0 -8px; }
 /* (in place of a picture, while there is nothing to draw: what it needs) */

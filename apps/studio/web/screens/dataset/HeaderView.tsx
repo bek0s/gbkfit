@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useHeader } from '../../api/queries';
 import { MiddleCut } from '../../components/ui/cut';
-import { Choice } from '../../components/ui/inputs';
+import { ChoiceBox } from '../../components/ui/rows';
 import { ToolBar } from '../../components/ui/views';
 
 export interface HeaderSource {
@@ -22,11 +22,10 @@ export function HeaderView({ sources }: { sources: HeaderSource[] }) {
     <>
       <ToolBar>
         {sources.length > 1 && (
-          <Choice
-            items={sources.map(({ key, title, path, hdu }) => ({ value: key, label: title, description: `${path.split('/').pop()} · HDU ${hdu}` }))}
-            value={source?.key ?? ''}
+          <ChoiceBox
             label="The header of"
-            onChange={setChosen}
+            text={source?.title ?? ''}
+            entries={sources.map(({ key, title, path, hdu }) => ({ label: title, description: `${path.split('/').pop()} · HDU ${hdu}`, current: key === source?.key, onClick: () => setChosen(key) }))}
           />
         )}
         {source && <MiddleCut text={`${source.path.split('/').pop()} · HDU ${source.hdu}`} title={source.path} className="ds-header-file" />}

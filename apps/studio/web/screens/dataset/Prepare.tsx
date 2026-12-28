@@ -8,7 +8,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { useMaps, useSpectrum, type Reading } from '../../api/queries';
 import { kept } from '../../components/arrays';
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { Button } from '../../components/ui/basics';
 import { Check, NumberField } from '../../components/ui/inputs';
@@ -173,7 +173,7 @@ function ValueRows({
             step={0.1}
             value={[low === null ? null : low / noise, high === null ? null : high / noise]}
             mark={0}
-            format={(at) => `${significant(at, 2)}σ`}
+            format={(at) => `${readable(at, 2)}σ`}
             label="The values kept, in units of the noise of the header"
             onChange={([low, high]) => onChange({ below: typed(low, 3, noise), above: typed(high, 3, noise) })}
           />
@@ -186,7 +186,7 @@ function ValueRows({
               max={range[1]}
               step={Number(significant((range[1] - range[0]) / 200, 1)) || 1}
               value={[low, high]}
-              format={(at) => significant(at, 3)}
+              format={(at) => readable(at, 3)}
               label={`The values kept of ${name}`}
               onChange={([low, high]) => onChange({ below: typed(low, 4), above: typed(high, 4) })}
             />
@@ -262,7 +262,7 @@ function ChannelSpan({ path, hdu, channels, reading }: { path: string; hdu: numb
   if (a == null || b == null) return null;
   return (
     <>
-      {significant(Math.min(a, b), 4)} to {significant(Math.max(a, b), 4)} {unitText(spectrum?.unit)}
+      {readable(Math.min(a, b), 4)} to {readable(Math.max(a, b), 4)} {unitText(spectrum?.unit)}
     </>
   );
 }

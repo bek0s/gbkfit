@@ -11,9 +11,10 @@
 import type { ReactNode } from 'react';
 import { useLines, type ObservationSampling } from '../../api/queries';
 import { BandRows } from '../../components/Bands';
+import { readable } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { formsOf, memberOf, optionAbout, propertiesOf, resolve, typesOf, withKey, type Options, type Schema } from '../../components/schema';
-import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, OWN_SECTIONS, PLACE_KEYS, retypedObservation, samplingKeys, short, withPath } from './model';
+import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, OWN_SECTIONS, PLACE_KEYS, retypedObservation, samplingKeys, withPath } from './model';
 import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { Caret } from '../../components/ui/basics';
 import { countText, MoreRows } from '../../components/ui/more';
@@ -104,7 +105,7 @@ export function SamplingSections({
           ? [{ section: 'Datasets' }, ...datasets.map((name) => ({ label: name, onClick: () => onCopy(name) }))]
           : [{ label: 'No datasets yet', onClick: () => {}, disabled: true }]),
         { line: true },
-        { label: 'As by default', description: 'Its sampling options removed', onClick: () => onChange(Object.fromEntries(Object.entries(options).filter(([key]) => !all.includes(key)))) },
+        { label: 'By default', description: 'Removes its sampling options', onClick: () => onChange(Object.fromEntries(Object.entries(options).filter(([key]) => !all.includes(key)))) },
       ]}
       target={
         <button type="button" className="section-menu" title="Copy the sampling of a dataset, or remove it">
@@ -159,10 +160,10 @@ export function SamplingSections({
 // km/s'); of one from the data, its channels, which no row has
 function samplingText(sampling: ObservationSampling | undefined, isFromData: boolean): string {
   const { field = null, channels = null } = sampling ?? {};
-  if (isFromData) return [FROM_DATA.toLowerCase(), channels && `${channels.size} channels of ${short(Math.abs(channels.step))} km/s`].filter(Boolean).join(', ');
+  if (isFromData) return [FROM_DATA.toLowerCase(), channels && `${channels.size} channels of ${readable(Math.abs(channels.step), 3)} km/s`].filter(Boolean).join(', ');
   const [w, h] = field?.size ?? [0, 0];
-  const across = field && (Math.abs(w - h) < 1e-6 * w ? `${short(w)}″` : `${short(w)}″ × ${short(h)}″`);
-  return [across, channels && `${short(channels.first, 4)} to ${short(channels.last, 4)} km/s`].filter(Boolean).join(', ');
+  const across = field && (Math.abs(w - h) < 1e-6 * w ? `${readable(w, 3)}″` : `${readable(w, 3)}″ × ${readable(h, 3)}″`);
+  return [across, channels && `${readable(channels.first, 4)} to ${readable(channels.last, 4)} km/s`].filter(Boolean).join(', ');
 }
 
 // The rows of a spectral axis: its channels (how many, how wide, the
@@ -249,9 +250,8 @@ function TracerRows({ ctx, options, member, onChange }: { ctx: RowsContext; opti
           <ChoiceBox
             label="What its data trace of the light"
             text={own ? (typed?.label ?? String(own.type)) : <span data-default>By default</span>}
-            width={280}
             entries={[
-              { label: 'By default (of its kind)', current: value == null, onClick: () => set(undefined) },
+              { label: 'By default', current: value == null, onClick: () => set(undefined) },
               ...types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => set({ type: t.value }) })),
             ]}
           />

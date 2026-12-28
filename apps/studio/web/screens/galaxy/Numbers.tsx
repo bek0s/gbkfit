@@ -7,7 +7,7 @@
 // so. Whether a fit frees it, and its limits then, are set in the fit;
 // those that its params block gives are kept as its value changes.
 import type { ReactNode } from 'react';
-import { significant } from '../../components/format';
+import { readable } from '../../components/format';
 import { ExpressionBox, ParamRow } from '../../components/ParamRow';
 import { settingOf, shortName, tiedValues, withValues, type Param, type Setting } from '../../components/params';
 import type { Options } from '../../components/schema';
@@ -31,7 +31,7 @@ export interface NumbersContext {
 function valuesText(values: number[]): string {
   if (values.length === 0) return '—';
   const [first, last] = [values[0], values[values.length - 1]];
-  return values.every((v) => v === first) ? significant(first, 4) : `${significant(first, 3)} … ${significant(last, 3)}`;
+  return values.every((v) => v === first) ? readable(first, 4) : `${readable(first, 3)} … ${readable(last, 3)}`;
 }
 
 // The text of the value of a setting: its values, a tie, or what the

@@ -72,24 +72,35 @@ export function memberOf(defs: Defs | undefined, family: string, type: unknown):
   return familyMembers(defs, family).find((m) => typeOf(m) === type);
 }
 
+// The types that the menus of a family have first, the common ones; the
+// others follow in the order of the schema
+const KERNELS = ['gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum'];
+const COMMON_TYPES: Record<string, string[]> = { gravity: ['newton'], psf: KERNELS, lsf: KERNELS };
+
 // The types of a family, with the title of each and what it is (the
 // first sentence of its description); of those given alone, if given
 // (e.g. those a cone takes)
 export function typesOf(defs: Defs | undefined, family: string, only?: string[] | null): TypeChoice[] {
   if (!defs) return [];
+  return typesAmong(familyMembers(defs, family), family).filter((t) => !only || only.includes(t.value));
+}
+
+// The types of some members of a family (see typesOf)
+export function typesAmong(members: Schema[], family: string): TypeChoice[] {
   // (each type once: a family can have two members of one type, e.g. of
   // options or of a file)
   const types = new Map<string, TypeChoice>();
-  for (const m of familyMembers(defs, family)) {
+  for (const m of members) {
     const type = typeOf(m)!;
-    if ((only && !only.includes(type)) || types.has(type)) continue;
+    if (types.has(type)) continue;
     types.set(type, {
       value: type,
       label: typeof m.title === 'string' ? m.title : type.replaceAll('_', ' '),
       description: typeof m.description === 'string' ? firstSentence(m.description) : undefined,
     });
   }
-  return [...types.values()];
+  const common = (COMMON_TYPES[family] ?? []).flatMap((type) => types.get(type) ?? []);
+  return [...new Set([...common, ...types.values()])];
 }
 
 // The title of a type of a family and what it is

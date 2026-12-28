@@ -317,13 +317,17 @@ export function Track({ at, label, step, onAt, onEnd, children }: { at: number; 
   );
 }
 
+// The width of a menu that says what its choices are (px)
+const DESCRIBED = 300;
+
 // A choice, in the box of a row: what is chosen (faint, e.g. of none),
-// and a menu of the choices
-export function ChoiceBox({ label, text, title, entries, width = 240, search, faint, bad, disabled, returnFocus }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; search?: boolean; faint?: boolean; bad?: boolean; disabled?: boolean; returnFocus?: boolean }) {
+// and a menu of the choices: as wide as they are, or as the box, unless
+// it says what they are
+export function ChoiceBox({ label, text, title, entries, width, search, faint, bad, disabled, returnFocus }: { label: string; text: ReactNode; title?: string; entries: MenuEntry[]; width?: number; search?: boolean; faint?: boolean; bad?: boolean; disabled?: boolean; returnFocus?: boolean }) {
   return (
     <DropMenu
       label={label}
-      width={width}
+      width={width ?? (entries.some((entry) => 'description' in entry && entry.description) ? DESCRIBED : undefined)}
       search={search}
       returnFocus={returnFocus}
       entries={entries}

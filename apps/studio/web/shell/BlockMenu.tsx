@@ -11,6 +11,7 @@ import { Tooltip } from '@mantine/core';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useBlockPath, useCopyBlock, useDeleteBlock, useProject, useReferences, useRenameBlock } from '../api/queries';
 import { useComparing } from '../components/comparison';
+import { inSentence } from '../components/format';
 import { MoreIcon } from '../components/icons';
 import { Button, Named } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
@@ -75,7 +76,7 @@ export function useBlockHead(project: string, folder: string, name: string, draf
     setRenaming(true);
     setUnnamed(null);
   }, [isUnnamed, setRenaming, setUnnamed]);
-  const what = kindOf(folder).toLowerCase();
+  const what = inSentence(kindOf(folder));
   const title = <BlockTitle key={name} project={project} folder={folder} name={name} path={path} renaming={renaming} onRenaming={setRenaming} />;
   const menu = (
     <>
@@ -118,7 +119,7 @@ function BlockTitle({
   renaming: boolean;
   onRenaming: (renaming: boolean) => void;
 }) {
-  const what = kindOf(folder).toLowerCase();
+  const what = inSentence(kindOf(folder));
   if (renaming) return <TitleInput project={project} folder={folder} name={name} path={path} onDone={() => onRenaming(false)} />;
   return (
     <h1 className="block-title">
@@ -174,7 +175,7 @@ function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
   // (let go by Escape, or kept: not kept again by the blur that follows)
   const dropped = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const what = kindOf(folder).toLowerCase();
+  const what = inSentence(kindOf(folder));
   // (a press anywhere else keeps the name, as a blur does: also where the
   // press does not take the focus, e.g. on a map)
   useEffect(() => {
@@ -245,7 +246,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const references = useReferences(path);
   // (not the comparisons of its fits, whose runs keep what they fitted)
   const named = (references.data ?? []).filter((block) => block.folder !== 'comparisons');
-  const what = kindOf(folder).toLowerCase();
+  const what = inSentence(kindOf(folder));
   // (of a fit: its runs, by their folders, which it asks about)
   const allRuns = useProject(project).data?.runs ?? [];
   const runs = folder === 'setups' ? allRuns.filter((run) => run.setup === name).map((run) => run.path) : [];

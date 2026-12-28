@@ -6,8 +6,7 @@
 import { useStudio } from '../../studio';
 import { OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { ProblemField } from '../../components/Problems';
-import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, retyped, typesOf, type Defs } from '../../components/schema';
-import { Choice } from '../../components/ui/inputs';
+import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, retyped, titleOf, typesOf, type Defs } from '../../components/schema';
 import { ChoiceBox, Row } from '../../components/ui/rows';
 import type { EditedBlock } from '../editing';
 import { withoutKey, type Options } from './recipe';
@@ -34,7 +33,6 @@ export function BootstrapBlock({ project, setup, draft, blocks, defs }: { projec
                 text={own ? 'On' : 'Off'}
                 faint={!own}
                 title={about}
-                width={160}
                 entries={[
                   { label: 'Off', current: !own, onClick: () => set(null) },
                   { label: 'On', current: own !== null, onClick: () => !own && set({ nsamples: rest.nsamples.default }) },
@@ -60,7 +58,6 @@ export function BootstrapBlock({ project, setup, draft, blocks, defs }: { projec
 // options, or the library's own (auto); or schemes by observation, as the
 // file gives them
 function SchemeRows({ ctx, title, about, value, onChange }: { ctx: RowsContext; title: string; about: string; value: unknown; onChange: (value: Options | undefined) => void }) {
-  const AUTO = 'auto';
   const path = ['bootstrap', 'scheme'];
   const own = isObject(value) && typeof value.type === 'string' ? value : null;
   const member = own && memberOf(ctx.defs, 'bootstrap_scheme', own.type);
@@ -73,11 +70,14 @@ function SchemeRows({ ctx, title, about, value, onChange }: { ctx: RowsContext; 
           title={title}
           titleProps={{ title: about }}
           box={
-            <Choice
+            <ChoiceBox
               label={title}
-              value={own ? String(own.type) : AUTO}
-              onChange={(next) => onChange(next === AUTO ? undefined : retyped(ctx.defs, 'bootstrap_scheme', own ?? {}, next))}
-              items={[{ value: AUTO, label: 'Auto', description: 'In blocks of twice the PSF and the LSF for data on pixels; from their errors for the others' }, ...typesOf(ctx.defs, 'bootstrap_scheme')]}
+              text={own ? titleOf(ctx.defs, 'bootstrap_scheme', String(own.type)) : 'Auto'}
+              faint={!own}
+              entries={[
+                { label: 'Auto', description: 'In blocks of twice the PSF and the LSF for data on pixels; from their errors for the others', current: !own, onClick: () => onChange(undefined) },
+                ...typesOf(ctx.defs, 'bootstrap_scheme').map((t) => ({ label: t.label, description: t.description, current: t.value === own?.type, onClick: () => t.value !== own?.type && onChange(retyped(ctx.defs, 'bootstrap_scheme', own ?? {}, t.value)) })),
+              ]}
             />
           }
         />

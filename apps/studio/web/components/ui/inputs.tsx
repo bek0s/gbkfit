@@ -1,135 +1,27 @@
 // Inputs (of Mantine; see theme.ts), with the conventions of the Studio:
 // a number field whose value is its text (blank: none), clamped to its
 // range as it is left; the parts of the text of a quantity; a choice of a
-// few (segments) or of a list (a field whose list drops as the menus do),
-// or of several of a list (a field of the same look); and a check.
-import { Checkbox, Input, SegmentedControl, Select, type ComboboxItem, type ComboboxItemGroup } from '@mantine/core';
-import { useRef, useState, type ComponentProps } from 'react';
-import { Caret } from './basics';
-import { DropMenu } from './overlays';
-import { NumberInput } from './rows';
+// few (segments), or of several of a list; and a check.
+import { Checkbox, SegmentedControl } from '@mantine/core';
+import type { ComponentProps } from 'react';
+import { ChoiceBox, NumberInput } from './rows';
 
-// The most choices of a list it shows without a search: a longer one is
-// searched, as it is typed into
-const SEARCHED = 10;
-
-// Several of a list of choices, or all of them (none chosen), as a field
-// of the look of Choice whose menu toggles each (those chosen marked);
-// those chosen that the list has not stay, to be taken out
+// Several of a list of choices, or all of them (none chosen): a box whose
+// menu toggles each (those chosen marked); those chosen that the list has
+// not stay, to be taken out
 export function Choices({ items, value, onChange, label, all }: { items: string[]; value: string[]; onChange: (value: string[]) => void; label: string; all: string }) {
   const toggled = (item: string) => (value.includes(item) ? value.filter((v) => v !== item) : [...value, item]);
   const text = value.length ? value.join(', ') : all;
   return (
-    <DropMenu
+    <ChoiceBox
       label={label}
+      text={text}
+      title={text}
+      faint={value.length === 0}
       entries={[
         { label: all.charAt(0).toUpperCase() + all.slice(1), current: value.length === 0, onClick: () => onChange([]) },
         ...[...new Set([...items, ...value])].map((item) => ({ label: item, current: value.includes(item), onClick: () => onChange(toggled(item)) })),
       ]}
-      target={
-        <Input component="button" type="button" size="xs" pointer className="ui-choice ui-choices" title={text} aria-label={label} rightSection={<Caret />} rightSectionPointerEvents="none">
-          <span data-default={value.length ? undefined : true}>{text}</span>
-        </Input>
-      }
-    />
-  );
-}
-
-// One of a list of choices (some can be off, and each can say what it
-// is under its label, and be of a group, under its heading: consecutive
-// choices of one group are), as a field whose list drops as the menus do
-// (see overlays); searched, if long (see SEARCHED). A click on the field
-// opens its list (and leaves it open as the field is searched, to place
-// the caret); one on its chevron opens or closes it.
-export function Choice({
-  items,
-  value,
-  onChange,
-  label,
-  title,
-  placeholder,
-  disabled = false,
-}: {
-  items: { value: string; label: string; disabled?: boolean; description?: string; group?: string }[];
-  // (none of the items: the placeholder shows)
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-  title?: string;
-  placeholder?: string;
-  // (none can be chosen yet: e.g. until another field is)
-  disabled?: boolean;
-}) {
-  const described = new Map(items.map((item) => [item.value, item.description]));
-  // (the choices of no group, and the groups of the others, in order)
-  const data: (ComboboxItem | ComboboxItemGroup<ComboboxItem, string>)[] = [];
-  for (const { value, label, disabled, group } of items) {
-    const item = { value, label, disabled };
-    const last = data.at(-1);
-    if (group === undefined) data.push(item);
-    else if (last && 'group' in last && last.group === group) last.items.push(item);
-    else data.push({ group, items: [item] });
-  }
-  const [opened, setOpened] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  // (whether it was open as its chevron was pressed: the press, out of
-  // the field, closes it, before the click)
-  const wasOpen = useRef(false);
-  return (
-    <Select
-      ref={field}
-      dropdownOpened={opened}
-      onDropdownOpen={() => setOpened(true)}
-      onDropdownClose={() => setOpened(false)}
-      rightSection={<Caret />}
-      rightSectionPointerEvents="all"
-      rightSectionProps={{
-        onMouseDown: (event) => {
-          event.preventDefault();
-          wasOpen.current = opened;
-        },
-        // (opened as a click on the field opens it, the one chosen marked;
-        // the field keeps the focus, or takes it, for the keys of the list)
-        onClick: () => {
-          if (disabled) return;
-          if (wasOpen.current) setOpened(false);
-          else {
-            field.current?.focus();
-            field.current?.click();
-          }
-        },
-      }}
-      data={data}
-      searchable={items.length > SEARCHED}
-      // (as it is searched, its first match is marked, which Enter takes)
-      selectFirstOptionOnChange
-      nothingFoundMessage="None matches"
-      // (null for a value of none of the items: Mantine would keep showing
-      // the item chosen before)
-      value={items.some((item) => item.value === value) ? value : null}
-      onChange={(next) => next !== null && onChange(next)}
-      allowDeselect={false}
-      checkIconPosition="right"
-      maxDropdownHeight={340}
-      comboboxProps={{ offset: 4, shadow: 'md' }}
-      renderOption={({ option }) => {
-        const description = described.get(option.value);
-        return description ? (
-          <div className="ui-choice-option">
-            <span>{option.label}</span>
-            <small title={description}>{description}</small>
-          </div>
-        ) : (
-          option.label
-        );
-      }}
-      aria-label={label}
-      title={title}
-      placeholder={placeholder}
-      disabled={disabled}
-      size="xs"
-      className="ui-choice"
-      classNames={{ dropdown: 'ui-menu ui-choice-dropdown' }}
     />
   );
 }

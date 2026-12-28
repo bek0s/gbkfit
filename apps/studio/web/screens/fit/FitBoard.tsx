@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import { useComponentTypes, useRunCurves, useSchema, useSetupCurves, useSetupObserved, type SetupObserved } from '../../api/queries';
 import { csvText } from '../../components/csv';
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { save } from '../../components/save';
 import { titled, type Defs } from '../../components/schema';
 import type { MenuEntry } from '../../components/ui/overlays';
@@ -144,8 +144,8 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
 function placementMiss({ placement, velocities }: SetupObserved): string | null {
   if (placement?.in_field === false) return 'The centre of the galaxy is out of the field';
   if (placement?.in_channels === false && placement.velocity !== null && velocities?.length) {
-    const range = `${significant(Math.min(...velocities), 4)} to ${significant(Math.max(...velocities), 4)} km/s`;
-    return `The systemic velocity, ${significant(placement.velocity, 4)} km/s, is out of the channels (${range})`;
+    const range = `${readable(Math.min(...velocities), 4)} to ${readable(Math.max(...velocities), 4)} km/s`;
+    return `The systemic velocity, ${readable(placement.velocity, 4)} km/s, is out of the channels (${range})`;
   }
   return null;
 }

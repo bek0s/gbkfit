@@ -5,6 +5,7 @@
 // and forward, Go to and New; at the right the actions of the screen.
 import type { ReactNode } from 'react';
 import { usePieceFolders, useProject, useSchema } from '../api/queries';
+import { inSentence } from '../components/format';
 import { BackIcon, ForwardIcon, Logo } from '../components/icons';
 import type { Defs } from '../components/schema';
 import { Caret } from '../components/ui/basics';
@@ -82,7 +83,7 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
   if (group === undefined) return null;
   const names = info?.pieces[folder] ?? [];
   const entries: MenuEntry[] = [
-    { label: `All ${/^[A-Z]{2}/.test(group.title) ? group.title : group.title.toLowerCase()}`, picture: <span className="count">{names.length}</span>, onClick: () => go(overviewOf(folder)) },
+    { label: `All ${inSentence(group.title)}`, picture: info && <span className="count">{names.length}</span>, onClick: () => go(overviewOf(folder)) },
     { line: true },
     ...names.map((each) => ({
       label: each,

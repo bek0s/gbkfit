@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 import { elementsOf, freeOption, limitedSpan, limitsOf, naturalSpan, priorFits, propertyOf, SEVERAL, withFreedom, withFreeOption, withValue, withValues, type Element, type Param, type Setting } from '../../components/params';
 import { ExpressionBox, placeIn, useSpan, valueIn } from '../../components/ParamRow';
 import { useProblemsAt } from '../../components/Problems';
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { isObject, memberOf, optionAbout, optionTitle, propertiesOf, titleOf, typesOf, type Defs, type Options, type Path } from '../../components/schema';
 import { ChoiceBox, dragsAlong, NumberInput, Track, trackPlace } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
@@ -242,7 +242,7 @@ function FreeBox({ name, free, onFree }: { name: string; free: boolean | 'mixed'
 function endsText(values: number[]): string {
   if (values.length === 0) return 'none';
   const [first, last] = [values[0], values[values.length - 1]];
-  return values.every((v) => v === first) ? significant(first, 4) : `${significant(first, 3)}…${significant(last, 3)}`;
+  return values.every((v) => v === first) ? readable(first, 4) : `${readable(first, 3)}…${readable(last, 3)}`;
 }
 
 // What a box says of a value that is not set: the default of its

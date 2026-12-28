@@ -19,12 +19,12 @@ import { blockPath, keys, useDescribeObservation, useFitterKinds, usePiece, useP
 import { inSentence, significant } from '../../components/format';
 import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { ProblemField } from '../../components/Problems';
-import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
+import { isObject, memberOf, propertiesOf, retyped, titled, titleOf, typesOf, type Defs } from '../../components/schema';
 import { freeName } from '../../components/names';
 import { keyName } from '../../components/params';
 import { DatasetThumbnail } from '../../components/Thumbnail';
 import { Button } from '../../components/ui/basics';
-import { Choice, Choices } from '../../components/ui/inputs';
+import { Choices } from '../../components/ui/inputs';
 import { countText, MoreRows } from '../../components/ui/more';
 import type { MenuEntry } from '../../components/ui/overlays';
 import { AddMenu, nothingToAdd, PieceBlock, PieceHead } from '../../components/ui/pieces';
@@ -492,7 +492,7 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
         ) : (
           <>
             <Fixed isFixed={isFixed}>
-              <Row heading title="Likelihood" box={<Choice label="The likelihood of the observations" value={type} onChange={(next) => set(retyped(defs, 'likelihood', own ?? {}, next))} items={typesOf(defs, 'likelihood')} />} />
+              <Row heading title="Likelihood" box={<ChoiceBox label="The likelihood of the observations" text={titleOf(defs, 'likelihood', type)} faint={!own} entries={typesOf(defs, 'likelihood').map((t) => ({ label: t.label, description: t.description, current: t.value === type, onClick: () => t.value !== type && set(retyped(defs, 'likelihood', own ?? {}, t.value)) }))} />} />
             </Fixed>
             {defs && member && (
               <MoreRows id="likelihood-options" title="Its options" summary={countText(optionKeys.filter((key) => own?.[key] != null).length)}>

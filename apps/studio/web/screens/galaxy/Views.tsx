@@ -28,8 +28,9 @@ import type { Options } from '../../components/schema';
 import { frameAbout, type SkyFrame } from '../../components/sky';
 import { AddButton } from '../../components/ui/pieces';
 import { Caret } from '../../components/ui/basics';
-import { Choice, Segments } from '../../components/ui/inputs';
+import { Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
+import { ChoiceBox } from '../../components/ui/rows';
 import { SheetFold } from '../../components/ui/sheet';
 import { Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
 import { unitText } from '../../components/units';
@@ -250,11 +251,11 @@ export function Views(props: ViewsProps) {
               <ToolMenu label="How the light is drawn" text="Display" width={190} entries={[{ section: 'Scale of the light' }, ...LIGHT_SCALES.map(({ value, label }) => ({ label, current: value === scale, onClick: () => setScale(value) }))]} />
               <span className="gv-seen">
                 <span className="gv-name">Seen by</span>
-                <Choice
-                  items={[{ value: '', label: 'No observation' }, ...observations.map((name) => ({ value: name, label: name }))]}
-                  value={seen ?? ''}
-                  onChange={(next) => pick(next === '' ? null : next)}
+                <ChoiceBox
                   label="The observation that sees the galaxy"
+                  text={seen ?? 'No observation'}
+                  faint={seen === null}
+                  entries={[{ label: 'No observation', current: seen === null, onClick: () => pick(null) }, ...observations.map((name) => ({ label: name, current: name === seen, onClick: () => pick(name) }))]}
                 />
               </span>
             </>

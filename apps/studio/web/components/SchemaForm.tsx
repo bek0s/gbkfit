@@ -17,7 +17,7 @@ import { useFileSource } from './FileSources';
 import { joinPath } from './FilePicker';
 import { ProblemField } from './Problems';
 import { UnitMenu, useQuantity } from './Quantity';
-import { choicesOf, formLabel, isObject, memberOf, membersOf, optionAbout, optionTitle, propertiesOf, requiredOf, resolve, retypedAs, startOfMember, typeOf, withinBounds, withKey, type Defs, type Options, type Path, type Schema } from './schema';
+import { choicesOf, formLabel, isObject, memberOf, membersOf, optionAbout, optionTitle, propertiesOf, requiredOf, resolve, retypedAs, startOfMember, typeOf, typesAmong, withinBounds, withKey, type Defs, type Options, type Path, type Schema } from './schema';
 import { Button, Close } from './ui/basics';
 import type { MenuEntry } from './ui/overlays';
 import { ChoiceBox, ListInput, NumberInput, Row, TextBox, Track } from './ui/rows';
@@ -355,13 +355,7 @@ function MemberRows({
   const ofType = members.filter((m) => typeOf(m) === type);
   const fit = ofType.filter((m) => Object.keys(options).every((key) => key === 'type' || key in propertiesOf(m)));
   const member = fit.includes(ofType[chosen]) ? ofType[chosen] : (fit[0] ?? ofType[0]);
-  // (in the order of their texts, the common ones first; others after)
-  const rank = (t: string) => (TYPE_ORDER.includes(t) ? TYPE_ORDER.indexOf(t) : TYPE_ORDER.length);
-  const types = [...new Set(members.map((m) => typeOf(m)!))].sort((a, b) => rank(a) - rank(b));
-  const titled = (t: string) => {
-    const title = members.find((m) => typeOf(m) === t)?.title;
-    return typeof title === 'string' ? title : t;
-  };
+  const types = typesAmong(members, family);
   // (another member keeps the options it has too, and starts the others as
   // the library does)
   const startAs = (of: Schema[]) => onChange(retypedAs(of, options, { type: typeOf(of[0]), ...startOfMember(of[0]) }));
@@ -374,10 +368,8 @@ function MemberRows({
             <ChoiceBox
               label={`What ${title.toLowerCase()} is given by`}
               text={formLabel(member, ofType)}
-              width={260}
               entries={ofType.map((m, i) => ({
                 label: formLabel(m, ofType),
-                description: m.form as string | undefined,
                 current: m === member,
                 onClick: () => {
                   setChosen(i);
@@ -400,14 +392,15 @@ function MemberRows({
         box={
           <ChoiceBox
             label={title}
-            text={type === undefined ? <span data-default>{nullable ? 'None' : 'Choose'}</span> : titled(type)}
-            width={300}
+            text={type === undefined ? <span data-default>{nullable ? 'None' : 'Choose'}</span> : (types.find((t) => t.value === type)?.label ?? type)}
             entries={[
               ...(nullable ? [{ label: 'None', current: type === undefined, onClick: () => onChange(undefined) }] : []),
-              ...types.map((t) => {
-                const of = members.filter((m) => typeOf(m) === t);
-                return { label: titled(t), description: of[0].description as string | undefined, current: t === type, onClick: () => t !== type && startAs(of) };
-              }),
+              ...types.map((t) => ({
+                label: t.label,
+                description: t.description,
+                current: t.value === type,
+                onClick: () => t.value !== type && startAs(members.filter((m) => typeOf(m) === t.value)),
+              })),
               ...(named.length > 0 ? [{ section: 'Shared' }, ...named.map((name) => ({ label: name, onClick: () => onChange(name) }))] : []),
             ]}
           />
@@ -418,11 +411,6 @@ function MemberRows({
     </>
   );
 }
-
-// The order of the types of the instruments in their menus: the common
-// ones first (others after them; their titles and what each is come from
-// the library)
-const TYPE_ORDER = ['point', 'gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum', 'convolution'];
 
 // A list of members of a family (e.g. the PSFs of a sum), in a group: the
 // rows of each, which can go, and a button for another

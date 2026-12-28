@@ -21,7 +21,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
 import { ColourBar } from '../../components/ColourBar';
 import { mapUnit, SNR } from '../../components/CubeViewer';
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { LinePick, lineShown } from '../../components/LinePick';
 import { offsetText, PictureName } from '../../components/MapPanel';
 import { placeIn, valueIn } from '../../components/ParamRow';
@@ -36,7 +36,7 @@ import { Fact, NumberInput, Row, Track } from '../../components/ui/rows';
 import { FieldTool, Picture, PlotKey, ToolBar, ToolMenu, ViewTabs } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useLast } from '../../components/useLast';
-import { short, type Ellipse } from './model';
+import type { Ellipse } from './model';
 import { mapRange, SkyPlane, type SkyMap } from './Planes';
 import { knobSpans, seesLines, startKnobs, testGalaxy, type TestKnobs } from './testGalaxy';
 
@@ -250,8 +250,9 @@ export function ObservationPicture({
   // (nothing drawn yet, and nothing to draw: what the observation needs,
   // each leading to its field)
   if (!mainMap && (!couldDraw || !field)) {
+    const isReading = couldDraw && sampling === undefined;
     return (
-      <Nothing title="Nothing to draw yet">
+      <Nothing title={isReading ? 'Reading the observation…' : 'Nothing to draw yet'}>
         {needed.length > 0 ? (
           <div className="ob-needs">
             {needed.map(({ label, lead }) => (
@@ -427,7 +428,7 @@ function GalaxyFacts({ params, placement, moved }: { params: string | null; plac
       <Fact title="Centre" about="From the reference position of the observation; +x to the west, +y to the north">
         {centre ? `${offsetText([centre[0], centre[1]], 4)}${moved ? ', moved' : ''}` : '—'}
       </Fact>
-      <Fact title="Systemic velocity">{velocity === null ? '—' : `${short(velocity, 4)} km/s`}</Fact>
+      <Fact title="Systemic velocity">{velocity === null ? '—' : `${readable(velocity, 4)} km/s`}</Fact>
     </>
   );
 }
@@ -501,7 +502,7 @@ function galaxyMapOf(render: ReturnType<typeof useGalaxyRender>['data'], quantit
 // Why the galaxy is not all in the observation, if it is not
 function outsideText({ in_field: inField, in_channels: inChannels, velocity }: NonNullable<Observed['placement']>): string | null {
   if (inField === false) return 'its centre is outside the field';
-  if (inChannels === false && velocity !== null) return `its velocity, ${short(velocity, 4)} km/s, is outside the channels`;
+  if (inChannels === false && velocity !== null) return `its velocity, ${readable(velocity, 4)} km/s, is outside the channels`;
   return null;
 }
 

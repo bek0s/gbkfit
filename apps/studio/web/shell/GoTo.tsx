@@ -7,9 +7,10 @@
 // of the tag, or Backspace with nothing typed, lets the tag go. With no
 // project open it finds projects alone.
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useProject, useProjects } from '../api/queries';
+import { usePieceFolders, useProject, useProjects, useSchema } from '../api/queries';
 import { inSentence, when } from '../components/format';
 import { FindIcon, SettingsIcon } from '../components/icons';
+import { titleOf, type Defs } from '../components/schema';
 import { useStudio, type Searched } from '../studio';
 import { BLOCK_ICONS, SECTION_ICONS } from './blockIcons';
 import { useStart } from './Making';
@@ -26,6 +27,8 @@ interface Found {
   title: string;
   // What it is, or when it was opened
   note?: string;
+  // What it is found by too, not shown (e.g. its type in its file)
+  also?: string;
   // The section it is of, or makes a block of (none: of all the Studio)
   section?: Searched;
   run: () => void;
@@ -70,7 +73,7 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
   const query = text.trim().toLowerCase();
   const all = useFound(tag, onSettings);
   const matches = useMemo(() => {
-    if (query) return all.filter((item) => !item.key.startsWith('recent/') || tag === 'recent').filter((item) => `${item.group ?? ''} ${item.title} ${item.note ?? ''}`.toLowerCase().includes(query)).slice(0, SHOWN);
+    if (query) return all.filter((item) => !item.key.startsWith('recent/') || tag === 'recent').filter((item) => `${item.group ?? ''} ${item.title} ${item.note ?? ''} ${item.also ?? ''}`.toLowerCase().includes(query)).slice(0, SHOWN);
     if (tag === 'recent' || tag === 'projects') return all;
     const counts: Record<string, number> = {};
     return all.filter(({ group = '' }) => (counts[group] = (counts[group] ?? 0) + 1) <= PER_GROUP).slice(0, SHOWN);
@@ -88,17 +91,25 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
     if (!item.stays) close();
     item.run();
   };
-  const placeholder = tag === 'all' ? 'Go to anything' : tag === 'projects' ? 'Find a project' : `Find in ${titleOfTag(tag).toLowerCase()}`;
+  const placeholder = tag === 'all' ? 'Go to anything' : tag === 'projects' ? 'Find a project' : `Find in ${inSentence(titleOfTag(tag))}`;
   return (
     <div className="goto-scrim" onMouseDown={close}>
-      <div className="goto-box" role="dialog" aria-label="Go to" onMouseDown={(event) => event.stopPropagation()}>
+      <div
+        className="goto-box"
+        role="dialog"
+        aria-label="Go to"
+        onMouseDown={(event) => {
+          event.stopPropagation();
+          // (the input keeps the focus)
+          if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+        }}
+      >
         <div className="goto-field">
           {tag !== 'all' && (
             <span className="goto-tag">
               {titleOfTag(tag)}
-              {/* (the input keeps the focus) */}
               {!fixed && (
-                <button type="button" aria-label="Search the whole project" title="Search the whole project" onMouseDown={(event) => event.preventDefault()} onClick={widen}>
+                <button type="button" aria-label="Search the whole project" title="Search the whole project" onClick={widen}>
                   ×
                 </button>
               )}
@@ -160,6 +171,8 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
   const openSection = useOpenSection();
   const info = useProject(project).data;
   const projects = useProjects().data;
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  const families = usePieceFolders().data;
   return useMemo<Found[]>(() => {
     if (tag === 'projects') {
       const opened = new Map(recent.map(({ path, at }) => [path, at]));
@@ -176,18 +189,22 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     );
     if (tag === 'recent') return lately;
     const groups = SECTIONS.flatMap((section) => section.groups.map((group) => ({ ...group, section: section.key })));
-    const blocks = groups.flatMap(({ folder, title, section }) =>
-      (info?.pieces[folder] ?? []).map((name) => ({
-        key: `${folder}/${name}`,
-        group: title,
-        icon: BLOCK_ICONS[folder],
-        title: name,
-        // (its type, e.g. pixel_spectra, is found by what is typed too)
-        note: info?.types?.[folder]?.[name] ?? undefined,
-        section,
-        run: () => go({ kind: 'block', folder, name }),
-      })),
-    );
+    const blocks = groups.flatMap(({ folder, title, section }) => {
+      const family = families?.find((each) => each.name === folder)?.family;
+      return (info?.pieces[folder] ?? []).map((name) => {
+        const type = info?.types?.[folder]?.[name] ?? undefined;
+        return {
+          key: `${folder}/${name}`,
+          group: title,
+          icon: BLOCK_ICONS[folder],
+          title: name,
+          note: type && family ? titleOf(defs, family, type) : undefined,
+          also: type,
+          section,
+          run: () => go({ kind: 'block', folder, name }),
+        };
+      });
+    });
     const screens = [
       ...SECTIONS.map(({ key, title }) => ({ key: `section/${key}`, group: 'Screens', icon: SECTION_ICONS[key], title, run: () => openSection(key) })),
       { key: 'settings', group: 'Screens', icon: <SettingsIcon />, title: 'Settings', run: onSettings },
@@ -202,5 +219,5 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];
     return [...lately, ...(tag === 'all' ? found : found.filter((item) => item.section === tag))];
-  }, [tag, project, info, projects, recent, visited, go, openProject, openSection, start, onSettings]);
+  }, [tag, project, info, projects, defs, families, recent, visited, go, openProject, openSection, start, onSettings]);
 }

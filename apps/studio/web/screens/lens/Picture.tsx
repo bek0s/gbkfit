@@ -16,7 +16,7 @@ import type { LensFrame, LensView } from '../../api/queries';
 import { ColourBar, type Scale } from '../../components/ColourBar';
 import { rampColour, rampStops, signedLog, useColourMap, useScheme } from '../../components/colours';
 import { KeyLine } from '../../components/CurvePlot';
-import { fmt, significant, ticks } from '../../components/format';
+import { fmt, readable, significant, ticks } from '../../components/format';
 import { PictureName } from '../../components/MapPanel';
 import { placeIn, valueIn } from '../../components/ParamRow';
 import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
@@ -345,12 +345,12 @@ function Plane({
         <>
           {numbers(cx, place.x).map((x) => (
             <span key={x} className="ln-number" data-axis="x" style={{ left: place.x(x) }}>
-              {significant(x, 3)}″
+              {readable(x, 3)}″
             </span>
           ))}
           {numbers(cy, place.y).map((y) => (
             <span key={y} className="ln-number" data-axis="y" style={{ top: place.y(y) }}>
-              {significant(y, 3)}″
+              {readable(y, 3)}″
             </span>
           ))}
           <svg className="ln-over" width={width} height={width}>
@@ -413,7 +413,7 @@ function ImagePlane({
     [valueAt, mode],
   );
   // (the light to a thousandth of that of the centre of the source)
-  const read = (x: number, y: number) => (mode === 'images' ? `light ${Number(valueAt(x, y).toFixed(3))}` : `${mode === 'mu' ? 'μ' : 'κ'} ${significant(valueAt(x, y), 3)}`);
+  const read = (x: number, y: number) => (mode === 'images' ? `light ${Number(valueAt(x, y).toFixed(3))}` : `${mode === 'mu' ? 'μ' : 'κ'} ${readable(valueAt(x, y), 3)}`);
   return (
     <Plane view={view} half={view.half} map={map} diverging={COLOURS[mode].diverging} read={read} label="What the lens makes of the source">
       {(place) => (
@@ -450,7 +450,7 @@ function SourcePlane({ view, source, curves, onSource }: { view: LensView; sourc
 // The numbers of the test source, and how many times it is magnified
 function TestSource({ view, source, onSource }: { view: LensView; source: Source; onSource: (source: Source) => void }) {
   const magnification = useMemo(() => magnificationOf(view, source), [view, source]);
-  const times = significant(magnification, 3);
+  const times = readable(magnification, 3);
   const magnified = times === '1' ? 'not magnified' : `magnified ${times} times`;
   const [cx, cy] = view.centre;
   const largest = LARGEST_SOURCE * view.half;
@@ -521,7 +521,7 @@ function HandleShapes({ handles, half, place, onHandle }: { handles: NonNullable
           onHandle(keys.posa!, angle(x, y));
           onHandle(keys.gamma!, Math.hypot(x, y) / (half * 8));
         })}
-        {words(length * ux, length * uy, -14, `γ ${fmt(v('gamma'))} · ${significant(posa, 3)}°`)}
+        {words(length * ux, length * uy, -14, `γ ${fmt(v('gamma'))} · ${readable(posa, 3)}°`)}
       </g>
     );
   }
@@ -565,7 +565,7 @@ function HandleShapes({ handles, half, place, onHandle }: { handles: NonNullable
                   <tspan dy={-3}> {fmt(size)}″ · </tspan>
                 </>
               )}
-              {significant(posa, 3)}°{keys.q && ` · q ${fmt(q)}`}
+              {readable(posa, 3)}°{keys.q && ` · q ${fmt(q)}`}
             </>,
           )}
         </>

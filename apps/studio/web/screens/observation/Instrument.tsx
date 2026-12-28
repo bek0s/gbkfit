@@ -9,7 +9,7 @@
 // copies the beam of a dataset (as a PSF).
 import { formLabel, formsOf, isObject, optionTitle, propertiesOf, requiredOf, retyped, typesOf, withKey, type Options, type Schema } from '../../components/schema';
 import { OptionRow, pairText, type RowsContext } from '../../components/OptionRows';
-import { objectAt, short, type Ellipse } from './model';
+import { objectAt, type Ellipse } from './model';
 import { ProblemField } from '../../components/Problems';
 import { ChoiceBox, Row } from '../../components/ui/rows';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -17,7 +17,7 @@ import { Button, Caret } from '../../components/ui/basics';
 import { EyeButton } from '../../components/ui/pieces';
 import { Section } from '../../components/ui/section';
 import { unitText } from '../../components/units';
-import { significant } from '../../components/format';
+import { readable } from '../../components/format';
 
 // A piece of options of an observation (a part of its instrument, its
 // noise): the family of its options in the schema (its key), its title,
@@ -243,7 +243,7 @@ export function OwnRows({ ctx, family, path, value, onChange }: { ctx: RowsConte
 // formLabel: e.g. 'Major FWHM, Minor FWHM')
 function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPick: (form: Schema) => void }) {
   const label = (m: Schema) => formLabel(m, forms);
-  return <ChoiceBox label="The form of its options" text={label(form)} width={260} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
+  return <ChoiceBox label="The form of its options" text={label(form)} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
 }
 
 // The options of a shared part as they are there, a row each, read only
@@ -270,7 +270,7 @@ function SharedRows({ defs, family, name, options }: { defs: RowsContext['defs']
 }
 
 function valueText(value: unknown): string {
-  if (typeof value === 'number') return significant(value, 4);
+  if (typeof value === 'number') return readable(value, 4);
   if (typeof value === 'string') return value;
   if (Array.isArray(value) && value.every((v) => typeof v === 'number')) return pairText(value);
   return '…';
@@ -281,8 +281,8 @@ function valueText(value: unknown): string {
 export function psfText(psf: Ellipse | null, pixel: number | null): string | null {
   if (psf === null) return null;
   const isRound = Math.abs(psf.major - psf.minor) <= 1e-3 * psf.major;
-  const across = pixel === null ? '' : `, ${short(psf.major / pixel, 2)} pixels`;
-  return `FWHM ${short(psf.major)}″${isRound ? '' : ` × ${short(psf.minor)}″`}${across}`;
+  const across = pixel === null ? '' : `, ${readable(psf.major / pixel, 2)} pixels`;
+  return `FWHM ${readable(psf.major, 3)}″${isRound ? '' : ` × ${readable(psf.minor, 3)}″`}${across}`;
 }
 
 // The width of an LSF in words: its FWHM (km/s; null: it has none, e.g. a
@@ -290,10 +290,10 @@ export function psfText(psf: Ellipse | null, pixel: number | null): string | nul
 // known) it spans
 export function lsfText(fwhm: number | null, channel: number | null): string {
   if (fwhm === null) return 'More than one peak';
-  return `FWHM ${short(fwhm)} km/s${channel === null ? '' : `, ${short(fwhm / channel, 2)} channels`}`;
+  return `FWHM ${readable(fwhm, 3)} km/s${channel === null ? '' : `, ${readable(fwhm / channel, 2)} channels`}`;
 }
 
 // The width of a primary beam in words, as given
 function beamText(value: unknown): string | null {
-  return isObject(value) && typeof value.fwhm === 'number' ? `FWHM ${short(value.fwhm)}″` : null;
+  return isObject(value) && typeof value.fwhm === 'number' ? `FWHM ${readable(value.fwhm, 3)}″` : null;
 }

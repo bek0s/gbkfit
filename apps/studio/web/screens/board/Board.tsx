@@ -138,15 +138,14 @@ export function Board({
       {(views.length > 0 || texts.length > 0) && (
         <ViewTabs label={label} items={views} value={view} onChange={(next) => change({ view: next, text: null })} texts={texts} text={text?.key ?? null} onText={(key) => change({ text: key })} />
       )}
-      {isBusy ? (
-        <span className="board-busy">evaluating…</span>
-      ) : (
-        lateness && (
-          <span className="board-busy" data-late title={lateness}>
-            before the error
-          </span>
-        )
-      )}
+      {/* (with nothing shown yet, what is in its place says it) */}
+      {isBusy
+        ? models.length > 0 && <span className="board-busy">evaluating…</span>
+        : lateness && (
+            <span className="board-busy" data-late title={lateness}>
+              before the error
+            </span>
+          )}
       {text ? (
         <div className="board-text">{text.content}</div>
       ) : (

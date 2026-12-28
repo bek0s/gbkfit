@@ -41,7 +41,8 @@ export function RunsBar({ project, entries, current, onShow }: { project: string
       created: manifest?.created ?? entry.job?.created ?? null,
       chi2: chi2 === null ? null : significant(chi2, 4),
       value: chi2,
-      converged: result !== null && !result.warnings.some(({ kind }) => kind === 'not_converged'),
+      isRead: result !== undefined,
+      converged: !!result && !result.warnings.some(({ kind }) => kind === 'not_converged'),
     };
   });
   // (the last shown of those that the row leaves out)
@@ -51,7 +52,7 @@ export function RunsBar({ project, entries, current, onShow }: { project: string
     if (isOlder) setOlder(current.key);
   }, [isOlder, current]);
   const { shown, lowest, isLowestSaid } = shownRuns(runs, roomOf(width), current?.key ?? null, older);
-  const textOf = (run: (typeof runs)[number]) => (run.chi2 !== null ? `χ²ᵣ ${run.chi2}` : run.isGoing ? run.state.word.toLowerCase() : 'no result');
+  const textOf = (run: (typeof runs)[number]) => (run.chi2 !== null ? `χ²ᵣ ${run.chi2}` : run.isGoing ? run.state.word.toLowerCase() : run.isRead ? 'no result' : '…');
   const ofKey = (key: string) => runs.find((run) => run.key === key)!;
   const fitted = runs.filter((run) => run.value !== null).map((run) => run.entry);
   return (

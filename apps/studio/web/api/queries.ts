@@ -493,9 +493,9 @@ export function useSetupCurves(path: string, setup: Record<string, unknown> | un
 }
 
 // The texts of the products of a kind of runs, in their order (e.g. the
-// result of each of their fits; undefined until read, or of a run without
-// one), read again as each run's manifest changes (see useRun)
-export function useRunProductTexts(runs: string[], kind: string): (string | undefined)[] {
+// result of each of their fits; null of a run without one, undefined until
+// read), read again as each run's manifest changes (see useRun)
+export function useRunProductTexts(runs: string[], kind: string): (string | null | undefined)[] {
   const manifests = useQueries({
     // (none of a run not known: '')
     queries: keyed(runs.map((run) => runQuery(run === '' ? null : run))),
@@ -512,7 +512,10 @@ export function useRunProductTexts(runs: string[], kind: string): (string | unde
         queryFn: () => readText(at?.path ?? ''),
       })),
     ),
-  }).map((result) => result.data);
+  }).map((result, i) => {
+    const isKnown = runs[i] === '' || manifests[i].data !== undefined || manifests[i].isError;
+    return (isKnown && paths[i] === null) || result.isError ? null : result.data;
+  });
 }
 
 export function useJobs() {
