@@ -50,7 +50,7 @@ __all__ = [
 ]
 
 
-SURFACES = ('chrome', 'bg', 'field', 'panel', 'panel2', 'raise')
+SURFACES = ('bg', 'field', 'panel', 'panel2', 'raise')
 
 # The accent and the states, as fills and as text; and the floors of
 # their pairs, at a glance and with colour blindness: clearly apart at a
@@ -138,8 +138,7 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     # Text
     at('fg: lightness from the surfaces', apart(s['fg']), floor=0.61)
     at('fg2: lightness from the surfaces', apart(s['fg2']), floor=0.51)
-    at('muted: lightness from the surfaces', apart(s['muted']), floor=0.43)
-    for name in ('muted', 'faint', 'accent-text', 'ok', 'warn', 'err'):
+    for name in ('muted', 'accent-text', 'ok', 'warn', 'err'):
         at(f'{name}: WCAG as text on the surfaces',
            least(lambda x: contrast(s[name], x)), floor=4.5)
     at('fg: WCAG on the window (not too sharp)',
@@ -194,8 +193,6 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
 
     at('panel apart from the window (lightness)',
        abs(L('panel') - L('bg')), floor=0.02)
-    at('frame apart from the window (lightness)',
-       abs(L('chrome') - L('bg')), floor=0.02)
     at('field apart from the panel (lightness)',
        abs(L('panel') - L('field')), floor=0.012)
     at('raised apart from the panel (lightness)',
@@ -209,7 +206,6 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
        ceiling=0.035 if kind == 'dark' else 0.015)
     if kind == 'dark':
         at('window not black (lightness)', L('bg'), floor=0.15)
-        at('frame not black (lightness)', L('chrome'), floor=0.12)
     else:
         at('panel not white (lightness)', L('panel'), ceiling=0.98)
 

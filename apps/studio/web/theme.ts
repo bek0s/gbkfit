@@ -30,7 +30,7 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
       accent: tuple(shades.accent),
       err: tuple(shades.err),
       // (from the text of the dark scheme to its background)
-      dark: tuple([dark.fg, dark.fg2, dark.muted, dark.faint, dark.line2, dark.line, dark.raise, dark.panel2, dark.panel, dark.bg]),
+      dark: tuple([dark.fg, dark.fg2, dark.muted, dark.muted, dark.line2, dark.line, dark.raise, dark.panel2, dark.panel, dark.bg]),
       gray: tuple(greys),
     },
     primaryColor: 'accent',
@@ -57,12 +57,12 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
 const components = {
   '--mantine-color-body': 'var(--raise)',
   '--mantine-color-text': 'var(--fg)',
-  '--mantine-color-dimmed': 'var(--faint)',
+  '--mantine-color-dimmed': 'var(--muted)',
   '--mantine-color-default': 'var(--field)',
   '--mantine-color-default-hover': 'var(--panel2)',
   '--mantine-color-default-color': 'var(--fg)',
   '--mantine-color-default-border': 'var(--line2)',
-  '--mantine-color-placeholder': 'var(--faint)',
+  '--mantine-color-placeholder': 'var(--muted)',
   '--mantine-color-anchor': 'var(--accent-text)',
   '--mantine-color-accent-text': 'var(--accent-text)',
   '--mantine-color-accent-outline': 'var(--accent-text)',

@@ -85,7 +85,7 @@ export function Profiles({
     if (quantity === 'speed') {
       if (all.vcirc) curves.push({ name: 'vcirc', label: 'circular speed of the mass', colour: 'fg', values: all.vcirc, width: 2.4 });
       for (const name of Object.keys(all).filter((n) => n.startsWith('vcirc_'))) {
-        curves.push({ name, label: `mass of ${name.slice(6)}`, colour: massColours.get(name.slice(6)) ?? 'faint', values: all[name], dash: '8 3 2 3', width: 1.2 });
+        curves.push({ name, label: `mass of ${name.slice(6)}`, colour: massColours.get(name.slice(6)) ?? 'muted', values: all[name], dash: '8 3 2 3', width: 1.2 });
       }
     }
     for (const { name, component, word, dash } of motionsOf(all, quantity)) {

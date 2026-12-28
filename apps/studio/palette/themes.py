@@ -141,11 +141,11 @@ CHOICES: list[dict[str, Any]] = [
 # and what is pointed at (panel2) further from the window than they are
 SURFACES = dict(
     dark=dict(
-        chrome=0.21, bg=0.17, field=0.24, panel=0.21, panel2=0.267,
-        raise_=0.24, line=0.295, line2=0.435),
+        bg=0.17, field=0.24, panel=0.21, panel2=0.267, raise_=0.24,
+        line=0.295, line2=0.435),
     light=dict(
-        chrome=0.976, bg=1.0, field=1.0, panel=0.976, panel2=0.944,
-        raise_=1.0, line=0.91, line2=0.82))
+        bg=1.0, field=1.0, panel=0.976, panel2=0.944, raise_=1.0,
+        line=0.91, line2=0.82))
 
 # The targets the lightness of the colours is solved to, on the surface
 # least in contrast with them (of the window, the fields, the panels,
@@ -167,7 +167,7 @@ SURFACES = dict(
 # colour blindness: by night the error the least light and the warning
 # the most, by day the other way round.
 TARGETS: dict[str, Any] = {
-    'fg': 0.62, 'fg2': 0.52, 'muted': 0.44, 'faint': 4.6,
+    'fg': 0.62, 'fg2': 0.52, 'muted': 4.6,
     'accent': dict(dark=6, light=4.6),
     'accent-fill': dict(light=7),
     'accent-mark': dict(light=3.6),
@@ -315,9 +315,9 @@ def _scheme(
 ) -> dict[str, str]:
     hue, chroma = choices['tint'][kind]
     surface = _surfaces(choices, kind)
-    chrome, bg, field, panel, panel2, raise_ = (
+    bg, field, panel, panel2, raise_ = (
         surface[name]
-        for name in ('chrome', 'bg', 'field', 'panel', 'panel2', 'raise'))
+        for name in ('bg', 'field', 'panel', 'panel2', 'raise'))
 
     def target(name):
         return choices.get('targets', {}).get(name, {}).get(
@@ -328,7 +328,7 @@ def _scheme(
     accent_hue = choices['accent']['hue']
     given = choices['accent'].get('lightness')
     dark_text = oklch(0.2, 0.03, accent_hue[0])
-    plain = [chrome, bg, field, panel, panel2, raise_]
+    plain = [bg, field, panel, panel2, raise_]
     if given:
         accent = accent_fill = oklch(given[kind], accent_hue[1], accent_hue[0])
     elif kind == 'dark':
@@ -386,9 +386,7 @@ def _scheme(
         **surface,
         'fg': text(_by_lightness(TARGETS['fg'])),
         'fg2': fg2,
-        'muted': text(lambda t, s: _by_lightness(TARGETS['muted'])(t, s)
-                      and _by_wcag(4.5)(t, s)),
-        'faint': text(_by_wcag(TARGETS['faint'])),
+        'muted': text(_by_wcag(TARGETS['muted'])),
         'accent': accent,
         'accent-fill': accent_fill,
         'accent-text': accent_text,
@@ -447,14 +445,13 @@ def build(choices: dict[str, Any]) -> dict[str, Any]:
     steps = SURFACES['light']
     greys = [oklch(value, chroma, hue) for value in (
         steps['panel2'], steps['bg'], 0.905, steps['line'], steps['line2'],
-        0.7)]
+        0.7, 0.58)]
     return dict(
         id=choices['id'],
         label=choices['label'],
         dark=dark,
         light=light,
-        greys=[*greys, light['faint'], light['muted'], light['fg2'],
-               light['fg']],
+        greys=[*greys, light['muted'], light['fg2'], light['fg']],
         shades=dict(
             accent=_shades(dark['accent-fill'], light['accent-fill']),
             err=_shades(dark['err-fill'], light['err-fill'])))
