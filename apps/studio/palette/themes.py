@@ -77,10 +77,21 @@ DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 # opposite the tint of the greys stands out most, e.g. amber on blue
 # greys; near it, it is calmer, e.g. cyan on sea greys.)
 CHOICES: list[dict[str, Any]] = [
-    # The first look of the Studio: blue greys, amber; by day its fills
-    # the amber of the night, with dark text, its marks a deeper amber
-    # and its text an ochre; its warning towards red, deeper by day, its
-    # error crimson; inferno, by day amp
+    # Plain greys, white or black: colour only for states and data;
+    # white by night, the warning less light; black by day, the error
+    # less dark; inferno, by day amp
+    dict(
+        id='graphite', label='Graphite',
+        tint=dict(dark=(260, 0.004), light=(260, 0.002)),
+        accent=dict(hue=(262, 0.006), lightness=dict(dark=0.93, light=0.22)),
+        targets={
+            'warn': dict(dark=8), 'err': dict(light=7.8),
+            'ok': dict(light=5)},
+        map=dict(dark='inferno', light='cmo.amp'), hue=250),
+    # Blue greys, amber; by day its fills the amber of the night, with
+    # dark text, its marks a deeper amber and its text an ochre; its
+    # warning towards red, deeper by day, its error crimson; inferno, by
+    # day amp
     dict(
         id='amber', label='Amber',
         tint=dict(dark=(255, 0.022), light=(255, 0.009)),
@@ -104,7 +115,8 @@ CHOICES: list[dict[str, Any]] = [
             'accent': dict(dark=5), 'accent-text': dict(light=9.5),
             'ok': dict(dark=5.5, light=7), 'warn': dict(dark=7.5, light=5.2),
             'err': dict(dark=4.6, light=13), 'ok-fill': dict(dark=5.5),
-            'warn-fill': dict(dark=5.5, light=5.5), 'err-fill': dict(dark=5.5)},
+            'warn-fill': dict(dark=5.5, light=5.5), 'err-fill': dict(dark=5.5),
+            'sel': dict(dark=8.5), 'sel-hover': dict(dark=11.5)},
         map=dict(dark='cmo.turbid', light='cmc.bilbao'), hue=40),
     # Violet greys, lavender; magma, by day acton
     dict(
@@ -119,32 +131,21 @@ CHOICES: list[dict[str, Any]] = [
         accent=dict(hue=(220, 0.12)),
         targets={'ok': dict(light=7), 'err': dict(light=11.5)},
         map='cmo.ice', hue=215, line=315),
-    # Plain greys, white or black: colour only for states and data;
-    # white by night, the warning less light; black by day, the error
-    # less dark; Oslo, blue greys
-    dict(
-        id='graphite', label='Graphite',
-        tint=dict(dark=(260, 0.004), light=(260, 0.002)),
-        accent=dict(hue=(262, 0.006), lightness=dict(dark=0.93, light=0.22)),
-        targets={
-            'warn': dict(dark=8), 'err': dict(light=7.8),
-            'ok': dict(light=5)},
-        map='cmc.oslo', hue=250),
 ]
 
 # The lightness of the surfaces, the same in every theme (but for the
-# lift of its dark ones): the window darkest, the fields sunk below the
-# panels, which stand clear of it, and what is raised over them lighter
-# still; the frame (the bar and the rail) a step darker than the window,
-# so that the work stands forward of it; no black by night (light text
-# on it blurs), no white by day (it glares)
+# lift of its dark ones): the window, where the pictures are, white by
+# day and near black by night, as the maps fade into it; the bars and
+# the panels one step from it, alike, so that they read as one frame
+# about the work; the fields and what is raised apart from the panels,
+# and what is pointed at (panel2) further from the window than they are
 SURFACES = dict(
     dark=dict(
-        chrome=0.135, bg=0.165, field=0.19, panel=0.222, panel2=0.255,
-        raise_=0.29, line=0.322, line2=0.395),
+        chrome=0.21, bg=0.17, field=0.24, panel=0.21, panel2=0.267,
+        raise_=0.24, line=0.295, line2=0.435),
     light=dict(
-        chrome=0.9, bg=0.932, field=0.958, panel=0.972, panel2=0.95,
-        raise_=0.988, line=0.875, line2=0.81))
+        chrome=0.976, bg=1.0, field=1.0, panel=0.976, panel2=0.944,
+        raise_=1.0, line=0.91, line2=0.82))
 
 # The targets the lightness of the colours is solved to, on the surface
 # least in contrast with them (of the window, the fields, the panels,
@@ -169,7 +170,7 @@ TARGETS: dict[str, Any] = {
     'fg': 0.62, 'fg2': 0.52, 'muted': 0.44, 'faint': 4.6,
     'accent': dict(dark=6, light=4.6),
     'accent-fill': dict(light=7),
-    'accent-mark': dict(light=3.3),
+    'accent-mark': dict(light=3.6),
     'accent-text': dict(dark=6, light=5.6),
     'ok': dict(dark=7.2, light=6.2),
     'warn': dict(dark=9.5, light=4.6),
@@ -177,7 +178,7 @@ TARGETS: dict[str, Any] = {
     'ok-fill': dict(dark=4.8, light=4.6),
     'warn-fill': dict(dark=4.8, light=4.6),
     'err-fill': dict(dark=4.8, light=4.6),
-    'sel': 7, 'sel-hover': 10,
+    'sel': dict(dark=9.5, light=8), 'sel-hover': dict(dark=12.5, light=11),
 }
 
 # The hues of the states, the same in every theme (unless a theme has
@@ -343,7 +344,7 @@ def _scheme(
 
     def opacity(name):
         return solve(0.02, 0.6, lambda a: difference(
-            over(panel, accent_fill, a), panel) >= TARGETS[name])
+            over(panel, accent_fill, a), panel) >= target(name))
 
     sel, sel_hover = opacity('sel'), opacity('sel-hover')
     surfaces = [*plain, over(panel, accent_fill, sel)]

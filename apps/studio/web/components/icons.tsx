@@ -52,6 +52,82 @@ export const ObservationIcon = () => (
   </Icon>
 );
 
+// A PSF: a source, and how wide it is seen
+export const PsfIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="3.2" />
+    <circle cx="12" cy="12" r="8.5" />
+  </Icon>
+);
+
+// An LSF: a line, as wide as it is seen
+export const LsfIcon = () => (
+  <Icon>
+    <path d="M3 19h18" />
+    <path d="M4 17c4.5 0 4.5-12 8-12s3.5 12 8 12" />
+  </Icon>
+);
+
+// The noise of an observation: a spectrum of it
+export const NoiseIcon = () => (
+  <Icon>
+    <path d="M3 13l2.5-4 2.5 7 2.5-10 3 12 2.5-8 2 4 3-3" />
+  </Icon>
+);
+
+// A fitter: its settings
+export const FitterIcon = () => (
+  <Icon>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Icon>
+);
+
+// New: a plus
+export const PlusIcon = () => (
+  <Icon>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+// Find: a magnifier
+export const FindIcon = () => (
+  <Icon>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L20 20" />
+  </Icon>
+);
+
+// Back and forward, among the screens one was on
+export const BackIcon = () => (
+  <Icon>
+    <path d="M19 12H5" />
+    <path d="M11 6l-6 6 6 6" />
+  </Icon>
+);
+
+export const ForwardIcon = () => (
+  <Icon>
+    <path d="M5 12h14" />
+    <path d="M13 6l6 6-6 6" />
+  </Icon>
+);
+
+export const UndoIcon = () => (
+  <Icon>
+    <path d="M8 5L4 9l4 4" />
+    <path d="M4 9h10a5 5 0 0 1 0 10h-3" />
+  </Icon>
+);
+
+export const RedoIcon = () => (
+  <Icon>
+    <path d="M16 5l4 4-4 4" />
+    <path d="M20 9H10a5 5 0 0 0 0 10h3" />
+  </Icon>
+);
+
 // Compare: two pictures side by side
 export const CompareIcon = () => (
   <Icon>
@@ -59,21 +135,6 @@ export const CompareIcon = () => (
     <rect x="13.5" y="5" width="7.5" height="14" rx="1.5" />
     <path d="M5.5 15l2-3 1.5 1.5" />
     <path d="M16 15l2-4 1.5 2.5" />
-  </Icon>
-);
-
-// The list beside the screen, to show or hide
-export const ListIcon = () => (
-  <Icon>
-    <path d="M4 6h16M4 12h16M4 18h16" />
-  </Icon>
-);
-
-// A pin: keeps something in place (e.g. the list beside the screen)
-export const PinIcon = () => (
-  <Icon>
-    <path d="M9 4h6l-1 6 3 3H7l3-3z" />
-    <path d="M12 13v7" />
   </Icon>
 );
 
@@ -115,7 +176,6 @@ export const SettingsIcon = () => (
   </Icon>
 );
 
-// The select tool: a pointer at the corner of a dashed box
 // A check: a choice made (e.g. in a menu)
 export const CheckIcon = () => (
   <Icon>
@@ -123,6 +183,7 @@ export const CheckIcon = () => (
   </Icon>
 );
 
+// The select tool: a pointer at the corner of a dashed box
 export const SelectIcon = () => (
   <Icon>
     <path d="M3 3h3M9 3h3M3 3v3M3 9v3M3 12h3" />

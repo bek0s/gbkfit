@@ -10,15 +10,15 @@
 // see SaveControls); Run saves it, and queues a run of it on the server.
 import { upperFirst, useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useDevices, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
-import { isObject, titleOf, type Defs } from '../../components/schema';
+import { useDevices, useSetupDescription, useSetupStartChi2, useSubmitJob } from '../../api/queries';
+import { isObject } from '../../components/schema';
 import { significant } from '../../components/format';
 import { useLast } from '../../components/useLast';
 import { Button } from '../../components/ui/basics';
-import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
+import { hasError, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { settingOf, valueAt, withValues } from '../../components/params';
@@ -68,7 +68,6 @@ export function FitScreen({ name }: { name: string }) {
   // number yet, which the address shows it by)
   const [awaited, setAwaited] = useState<string | null>(null);
   const submit = useSubmitJob();
-  const defs = useSchema().data?.$defs as Defs | undefined;
   const errors = hasError(problems);
   // (why the library cannot fit it, e.g. no data; null if it can)
   const refusal = description.data?.fit_refusal ?? null;
@@ -103,20 +102,10 @@ export function FitScreen({ name }: { name: string }) {
     });
   if (project === null) return null;
   const setup = draft.options;
-  const observations = setup ? itemsOf(setup, 'observations').length : 0;
-  const fitter = setup?.fitter;
-  const fitterText = typeof fitter === 'string' ? fitter : isObject(fitter) && typeof fitter.type === 'string' ? titleOf(defs, 'fitter', fitter.type) : 'no fitter';
   return (
     <ProblemsProvider problems={shownProblems}>
     <section className="screen fx-screen">
-      <ScreenHead
-        up="fit"
-        tags={[`${observations} ${observations === 1 ? 'observation' : 'observations'}`, fitterText]}
-        title={head.title}
-      >
-        <ProblemCounter />
-        <SaveControls saving={draft} primary={false} />
-        {submit.error && <span className="error">{submit.error.message}</span>}
+      <ScreenHead title={head.title} saving={draft} error={submit.error?.message} menu={head.menu}>
         {setup && <DeviceMenu setup={setup} onChange={(driver) => draft.edit((s) => ({ ...s, driver }))} />}
         <Button
           kind="primary"
@@ -126,7 +115,6 @@ export function FitScreen({ name }: { name: string }) {
         >
           Run
         </Button>
-        {head.menu}
       </ScreenHead>
       {draft.error && <p className="error screen-error">{draft.error.message}</p>}
       {!setup ? (
@@ -134,7 +122,6 @@ export function FitScreen({ name }: { name: string }) {
       ) : (
         <SheetLayout
           className="fx-body"
-          width={420}
           sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={described} derived={description.data?.derived} jointPriors={description.data?.joint_priors} />}
           picture={
             <FitPicture project={project} name={name} path={path} awaited={awaited} onAwait={setAwaited} onStarts={startFrom} edited={draft.dirty} setup={settled}>

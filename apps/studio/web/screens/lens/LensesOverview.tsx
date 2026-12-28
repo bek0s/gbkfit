@@ -14,8 +14,6 @@ import { asList, isObject, titleOf, type Defs } from '../../components/schema';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../components/remember';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 
 const COLUMNS: Column[] = [
@@ -40,7 +38,6 @@ export function LensesOverview() {
   if (project === null) return null;
   return (
     <section className="screen ov-screen">
-      <ScreenHead title={sectionNamed('lenses').overview?.title ?? 'Lenses'} />
       <div className="ov-scroll">
         <TableHeading title="Lenses" count={names.length} addLabel="Add a lens" onAdd={() => startAdding('lenses')} />
         {names.length === 0 ? (

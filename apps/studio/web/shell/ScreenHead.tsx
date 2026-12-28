@@ -1,67 +1,15 @@
-// The head of a screen, the same height on every screen, its name always
-// in the same place: above the name, the way back to the overview of its
-// section (an arrow and the overview's name, e.g. "← Datasets", as Apple's
-// and GitHub's back links name the page they go to), or what it is (its
-// eyebrow, of a block of a section with no overview yet), or nothing (a
-// page of the top: Home, an overview); beside the name, what the block is
-// in tags (e.g. "Cube"), or a note (e.g. the counts of a project); and its
-// actions at the end. (What a block uses and what uses it are no part of
-// the head: they belong to the body of its screen.) A screen that edits a block says there whether its
-// edits are saved, with undo and redo, Revert and Save (see SaveControls).
+// The head of a screen, in the bar of the Studio (see Bar), the same on
+// every screen: the name of what it shows, with a dot while it has edits
+// not saved; the counts of its errors and warnings; undo and redo; Revert
+// and Save, or the actions of the screen in their place; and its menu. Why
+// something of it failed is said on a line under the bar.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Button } from '../components/ui/basics';
-import { useStudio } from '../studio';
-import { UPDATE_FIRST, useOlder } from './Notices';
-import { sectionNamed, type SectionKey } from './sections';
-
-export function ScreenHead({
-  eyebrow,
-  title,
-  tags = [],
-  note,
-  up,
-  children,
-}: {
-  // What it is, above its name (of a screen with no way back)
-  eyebrow?: ReactNode;
-  title: ReactNode;
-  // What it is, beside its name (e.g. the kind of a dataset)
-  tags?: string[];
-  // A word beside the name (e.g. how many blocks a page of them lists)
-  note?: ReactNode;
-  // The section whose overview the screen goes back to
-  up?: SectionKey;
-  children?: ReactNode;
-}) {
-  const { go } = useStudio();
-  const overview = up === undefined ? undefined : sectionNamed(up).overview;
-  return (
-    <div className="screen-head">
-      <div className="screen-title">
-        {overview && up !== undefined ? (
-          <button className="screen-up" onClick={() => go({ kind: 'section', key: up })}>
-            <svg className="icon" viewBox="0 0 16 16" aria-hidden>
-              <path d="M13 8H3.5M7.5 4 3.5 8l4 4" />
-            </svg>
-            {overview.title}
-          </button>
-        ) : (
-          eyebrow !== undefined && <div className="eyebrow">{eyebrow}</div>
-        )}
-        <div className="screen-name">
-          {typeof title === 'string' ? <h1>{title}</h1> : title}
-          {tags.map((tag) => (
-            <span key={tag} className="screen-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
-      </div>
-      {note}
-      {children !== undefined && <div className="head-actions">{children}</div>}
-    </div>
-  );
-}
+import { RedoIcon, UndoIcon } from '../components/icons';
+import { ProblemCounter } from '../components/Problems';
+import { BarButton, Button } from '../components/ui/basics';
+import { InPlace } from '../components/ui/places';
+import { Slash } from './Bar';
+import { Notice, UPDATE_FIRST, useOlder } from './Notices';
 
 // The saving of the edits of a screen
 export interface Saving {
@@ -81,66 +29,94 @@ export interface Saving {
   canRedo?: boolean;
 }
 
-// Whether the edits of a screen are saved (or what its file lacks, though
-// nothing was edited); undo and redo, of an editor
-// with a history; Revert, and Save (the primary action, unless the screen
-// has another). Ctrl+S saves, Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y)
-// redoes, but in a field of text, whose own undo it is. Of an editor that
-// saves each change as it is made (auto), only whether it is saved.
-export function SaveControls({ saving: s, primary = true, auto = false }: { saving: Saving; primary?: boolean; auto?: boolean }) {
-  const older = useOlder();
-  const save = () => void s.save().catch(() => undefined);
-  useSaveKeys({ ...s, save }, auto);
-  const lacking = s.lacking ?? 0;
-  const status = s.saving ? 'Saving…' : lacking > 0 ? `${lacking} ${lacking === 1 ? 'value' : 'values'} not in its file` : s.dirty ? 'Not saved' : 'Saved';
+export function ScreenHead({
+  title,
+  dirty = false,
+  saving,
+  error,
+  menu,
+  children,
+}: {
+  // The name of what it shows, or its field
+  title: ReactNode;
+  // Whether it has edits not saved (of a screen that saves in its own way)
+  dirty?: boolean;
+  // How its edits are saved
+  saving?: Saving;
+  // Why something of it failed, beside its saving
+  error?: string;
+  menu?: ReactNode;
+  // Its other actions
+  children?: ReactNode;
+}) {
+  const lacking = saving?.lacking ?? 0;
+  const failed = saving?.saveError?.message ?? error;
   return (
     <>
-      {s.undo && !auto && (
-        <div className="head-history" role="group" aria-label="History">
-          <button onClick={s.undo} disabled={!s.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
-            <svg className="icon" viewBox="0 0 24 24">
-              <path d="M9 14 4 9l5-5" />
-              <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-            </svg>
-          </button>
-          <button onClick={s.redo} disabled={!s.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
-            <svg className="icon" viewBox="0 0 24 24">
-              <path d="m15 14 5-5-5-5" />
-              <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
-            </svg>
-          </button>
-        </div>
-      )}
-      <span
-        className="head-status"
-        data-dirty={(s.dirty && lacking === 0) || undefined}
-        data-lacking={lacking > 0 || undefined}
-        title={lacking > 0 ? 'The defaults are shown in their place. A fit needs them in the file: Save writes them' : undefined}
-        role="status"
-      >
-        {status}
-      </span>
-      {s.saveError && <span className="error">{s.saveError.message}</span>}
-      {!auto && (
-        <>
-          <Button disabled={!s.dirty || lacking > 0} onClick={s.revert}>
-            Revert
-          </Button>
-          <Button kind={primary ? 'primary' : undefined} disabled={!s.dirty || s.saving || older} onClick={save} title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'}>
-            Save
-          </Button>
-        </>
+      <InPlace name="name">
+        <Slash />
+        {title}
+        {(dirty || (saving?.dirty && lacking === 0)) && <span className="bar-dirty" role="status" title="Not saved" aria-label="Not saved" />}
+      </InPlace>
+      <InPlace name="actions">
+        <ProblemCounter warnings={lacking > 0 ? [`${lacking} ${lacking === 1 ? 'value' : 'values'} not in its file: Save writes ${lacking === 1 ? 'it' : 'them'}`] : []} />
+        <span className="bar-divider" />
+        {saving && <SaveControls saving={saving} />}
+        {children}
+        {menu}
+      </InPlace>
+      {failed !== undefined && (
+        <InPlace name="notices">
+          <Notice>{failed}</Notice>
+        </InPlace>
       )}
     </>
   );
 }
 
+// Undo and redo, of an editor with a history; Revert, and Save. Ctrl+S
+// saves, Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) redoes, but in a field
+// of text, whose own undo it is.
+function SaveControls({ saving: s }: { saving: Saving }) {
+  const older = useOlder();
+  const save = () => void s.save().catch(() => undefined);
+  useSaveKeys({ ...s, save });
+  return (
+    <>
+      {s.undo && (
+        <div className="bar-history" role="group" aria-label="History">
+          <button type="button" className="bar-button bar-icon" onClick={s.undo} disabled={!s.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+            <UndoIcon />
+          </button>
+          <button type="button" className="bar-button bar-icon" onClick={s.redo} disabled={!s.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+            <RedoIcon />
+          </button>
+        </div>
+      )}
+      <BarButton disabled={!s.dirty || (s.lacking ?? 0) > 0} title="Back to what is saved" onClick={s.revert}>
+        Revert
+      </BarButton>
+      <SaveButton disabled={!s.dirty || older} saving={s.saving} title={older ? UPDATE_FIRST : 'Save (Ctrl+S)'} onClick={save} />
+    </>
+  );
+}
+
+// Save, which says so while it does
+export function SaveButton({ disabled, saving, title, onClick }: { disabled: boolean; saving: boolean; title?: string; onClick: () => void }) {
+  return (
+    <span className="bar-save">
+      <Button kind="primary" full disabled={disabled || saving} title={title} onClick={onClick}>
+        {saving ? 'Saving…' : 'Save'}
+      </Button>
+    </span>
+  );
+}
+
 // The keys of saving: Ctrl+S, and undo and redo (in no field of text)
-function useSaveKeys(s: Omit<Saving, 'save'> & { save: () => void }, auto: boolean) {
+function useSaveKeys(s: Omit<Saving, 'save'> & { save: () => void }) {
   const latest = useRef(s);
   latest.current = s;
   useEffect(() => {
-    if (auto) return;
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
       const { dirty, saving, save, undo, redo } = latest.current;
@@ -165,5 +141,5 @@ function useSaveKeys(s: Omit<Saving, 'save'> & { save: () => void }, auto: boole
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [auto]);
+  }, []);
 }

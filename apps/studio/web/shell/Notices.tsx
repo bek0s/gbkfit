@@ -1,13 +1,15 @@
-// What concerns every screen, on lines under the bar: that the server is
+// Lines under the bar: what concerns every screen, that the server is
 // gone (see api/events.ts), and that the project was made with an older
-// GBKFIT, whose format this one updates: nothing is saved in it before.
+// GBKFIT, whose format this one updates: nothing is saved in it before;
+// and what a screen says there (see ScreenHead).
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Connection } from '../api/events.worker';
 import { useMigrateProject, useProject } from '../api/queries';
 import { whenBriefly } from '../components/format';
 import { ProblemSign, type Severity } from '../components/Problems';
-import { Button } from '../components/ui/basics';
+import { Button, Named } from '../components/ui/basics';
 import { Dialog } from '../components/ui/overlays';
+import { Place } from '../components/ui/places';
 import { useStudio } from '../studio';
 import { projectName } from './ProjectMenu';
 
@@ -27,22 +29,23 @@ export function Notices({ connection }: { connection: Connection | null }) {
   const since = useMemo(() => (connection === 'disconnected' ? whenBriefly(new Date().toISOString()) : null), [connection]);
   return (
     <div className="app-notices">
-      {since !== null && <Notice>No connection to the server since {since}: the page shows what was known then, and nothing can be saved or run until it is back.</Notice>}
-      {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints.</Notice>}
+      {since !== null && <Notice>No connection to the server since {since}: nothing can be saved or run until it is back</Notice>}
+      {connection === 'refused' && <Notice>Not connected: the server was started again. Open the link that it prints</Notice>}
       {older && (
         <Notice severity="warning">
-          Made with an older GBKFIT: update the project to change or run anything in it.
+          Made with an older GBKFIT: update the project to change or run anything in it
           <Button kind="primary" onClick={() => setUpdating(true)}>
             Update…
           </Button>
         </Notice>
       )}
+      <Place name="notices" />
       {updating && project !== null && <UpdateDialog project={project} onClose={() => setUpdating(false)} />}
     </div>
   );
 }
 
-function Notice({ severity = 'error', children }: { severity?: Severity; children: ReactNode }) {
+export function Notice({ severity = 'error', children }: { severity?: Severity; children: ReactNode }) {
   return (
     <div className="app-notice" data-severity={severity} role={severity === 'error' ? 'alert' : 'status'}>
       <ProblemSign severity={severity} />
@@ -55,10 +58,17 @@ function Notice({ severity = 'error', children }: { severity?: Severity; childre
 export function UpdateDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const update = useMigrateProject();
   return (
-    <Dialog title="Update the project" onClose={onClose}>
+    <Dialog
+      title={
+        <>
+          Update project <Named>{projectName(project)}</Named>?
+        </>
+      }
+      onClose={onClose}
+    >
       <div className="dialog-form">
         <p>
-          <b className="mono">{projectName(project)}</b> was made with an older GBKFIT. This rewrites its blocks for this one. A copy of all of it as it is now is kept beside it, with <span className="mono">_old</span> after its name.
+          A copy as it is now is kept beside it: <Named>{project}_old</Named>
         </p>
         {update.error && <p className="error">{update.error.message}</p>}
         <div className="dialog-actions">

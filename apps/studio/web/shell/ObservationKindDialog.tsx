@@ -58,8 +58,7 @@ export function ObservationKindDialog({ project, folder, onDone }: AdderProps) {
   return (
     <Dialog title="New observation" onClose={onDone}>
       <div className="naming">
-        <TextField autoFocus mono value={name} placeholder="name, e.g. ngc1313" label="The name of the new observation" onChange={setName} />
-        <p className="naming-note">A name can have folders, e.g. ngc1313/hi.</p>
+        <TextField autoFocus mono value={name} placeholder="Name" label="The name of the new observation" onChange={setName} />
         <div className="kinds">
           {datasets.length > 0 && (
             <section>

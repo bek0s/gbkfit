@@ -1,40 +1,54 @@
-// The start, with no project open: make one, open one of the workspace,
-// or one of those opened last; and which one the workspace does not have,
-// if the address asked for it.
-import { Button, NavItem } from '../components/ui/basics';
+// The start, with no project open: make one, or open one of those opened
+// last (of those of the workspace, if none was); and which one the
+// workspace does not have, if the address asked for it.
 import { useState } from 'react';
-import { ProjectDialogs, projectName } from '../shell/ProjectMenu';
+import { useProjects } from '../api/queries';
+import { when } from '../components/format';
+import { Button, Named } from '../components/ui/basics';
+import { RemoveButton } from '../components/ui/overlays';
+import { NewProjectDialog, projectName, RECENT } from '../shell/ProjectMenu';
 import { useStudio } from '../studio';
 
 export function Welcome() {
-  const { openProject, missing, recent } = useStudio();
-  const [dialog, setDialog] = useState<'new' | 'open' | null>(null);
+  const { openProject, missing, recent, forgetProject, search } = useStudio();
+  const all = useProjects().data ?? [];
+  const [making, setMaking] = useState(false);
+  const listed: { path: string; at?: string }[] = (recent.length > 0 ? recent : all.map((path) => ({ path }))).slice(0, RECENT);
   return (
     <section className="screen">
       <div className="welcome">
         <h1>GBKFIT Studio</h1>
-        <p>Everything lives in a project: a folder of the workspace with its data, its galaxies and its fits.</p>
         {missing !== null && (
           <p className="error">
-            No project <b>{projectName(missing)}</b> in this workspace.
+            No project <Named>{projectName(missing)}</Named> in this workspace
           </p>
         )}
-        <div className="welcome-actions">
-          <Button kind="primary" onClick={() => setDialog('new')}>
-            New project…
-          </Button>
-          <Button onClick={() => setDialog('open')}>Open a project…</Button>
-        </div>
-        {recent.length > 0 && (
-          <div className="recent">
-            <div className="eyebrow">Recent</div>
-            {recent.map((path) => (
-              <NavItem key={path} mono label={projectName(path)} onClick={() => openProject(path)} />
+        <Button kind="primary" onClick={() => setMaking(true)}>
+          New project…
+        </Button>
+        {listed.length > 0 && (
+          <div className="welcome-projects">
+            <h2>{recent.length > 0 ? 'Recent' : 'Projects'}</h2>
+            {listed.map(({ path, at }) => (
+              <div key={path} className="ui-line ui-removable">
+                <button type="button" onClick={() => openProject(path)}>
+                  <b>{projectName(path)}</b>
+                  {at && <small>{when(at)}</small>}
+                </button>
+                {at && <RemoveButton label="Remove from Recent" onRemove={() => forgetProject(path)} />}
+              </div>
             ))}
+            {all.length > listed.length && (
+              <div className="ui-line">
+                <button type="button" onClick={() => search('projects')}>
+                  More…
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
-      <ProjectDialogs dialog={dialog} onClose={() => setDialog(null)} />
+      {making && <NewProjectDialog onClose={() => setMaking(false)} />}
     </section>
   );
 }

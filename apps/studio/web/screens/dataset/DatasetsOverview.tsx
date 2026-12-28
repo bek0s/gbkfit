@@ -17,8 +17,6 @@ import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../components/remember';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { useDatasetProblems, useDatasetTitle, useKindInfo, useResolved } from './hooks';
 import { draftOfDataset, isReading, kindOfType, NO_DRAFT, slotTitle } from './model';
@@ -54,7 +52,6 @@ export function DatasetsOverview() {
   if (project === null) return null;
   return (
     <section className="screen ov-screen">
-      <ScreenHead title={sectionNamed('data').overview?.title ?? 'Datasets'} />
       <div className="ov-scroll">
         <TableHeading title="Datasets" count={names.length} addLabel="Add a dataset" onAdd={() => startAdding('datasets')} />
         {names.length === 0 ? (

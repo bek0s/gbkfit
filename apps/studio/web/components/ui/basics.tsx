@@ -52,6 +52,15 @@ export function Button({
   );
 }
 
+// A quiet button of the bar of the Studio, or of a bar as it
+export function BarButton({ title, disabled, onClick, children }: { title?: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="bar-button" title={title} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
 // A button of an icon (or a sign), named for screen readers
 export function IconButton({
   label,
@@ -151,7 +160,8 @@ export function TextField({
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  label: string;
+  // (a text, unless it is shown)
+  label: ReactNode;
   showLabel?: boolean;
   search?: boolean;
   autoFocus?: boolean;
@@ -166,7 +176,7 @@ export function TextField({
       onChange={(event) => onChange(event.currentTarget.value)}
       placeholder={placeholder}
       label={showLabel ? label : undefined}
-      aria-label={showLabel ? undefined : label}
+      aria-label={showLabel || typeof label !== 'string' ? undefined : label}
       autoFocus={autoFocus}
       data-autofocus={autoFocus || undefined}
       onKeyDown={onKeyDown}
@@ -205,6 +215,20 @@ export function Tag({ tone, children, title }: { tone: string; children: ReactNo
     <span className="ui-tag" style={{ color: tone }} title={title}>
       {children}
     </span>
+  );
+}
+
+// The name of a thing in a sentence, as its files have it
+export function Named({ children }: { children: ReactNode }) {
+  return <span className="ui-named">{children}</span>;
+}
+
+// The sign of a button that opens a menu
+export function Caret() {
+  return (
+    <svg className="ui-menu-caret" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M2.5 4.3L6 7.8l3.5-3.5" />
+    </svg>
   );
 }
 

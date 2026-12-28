@@ -26,7 +26,9 @@ type Role = { weight: 400 | 600; size: number; line: number; family: keyof typeo
 export const TYPE = {
   // the title of a screen (e.g. the name of a block)
   title: { weight: 600, size: 20, line: 1.25, family: 'display' },
-  // the title of a dialog or of an empty stage, a step, the logo
+  // the name of what the screen shows, in the bar
+  name: { weight: 600, size: 15, line: 1.25, family: 'sans' },
+  // the title of a dialog or of an empty stage
   subtitle: { weight: 600, size: 16, line: 1.25, family: 'display' },
   // the title of a section (e.g. of a dock, a figure, a setting)
   heading: { weight: 600, size: 13, line: 1.3, family: 'display' },

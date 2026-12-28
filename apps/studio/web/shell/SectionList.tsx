@@ -3,23 +3,20 @@
 // that makes a new block (see Making): in the head of a list of one
 // group, on each group of the others. Each block says what it is in a
 // word, where that helps to tell them apart (a dataset its kind, an
-// observation its data, a fit how its latest run went). It opens over the
-// screen as a section of the rail is clicked, and closes as the mouse
-// leaves it (or Escape, or a block opens); pinned, it stays beside the
-// screen, as the list of the section on the stage (Ctrl+B pins it or
-// not), as wide as its edge is dragged.
+// observation its data, a fit how its latest run went). Ctrl+B shows it
+// beside the screen, as the list of the section on the stage, or hides
+// it; it is as wide as its edge is dragged.
 import { useEffect, useState, type KeyboardEvent as KeyEvent, type PointerEvent as DragEvent, type ReactNode } from 'react';
 import type { components } from '../api/schema';
 import { usePieceFolders, useProject, useSchema } from '../api/queries';
-import { PinIcon } from '../components/icons';
 import { titleOf, type Defs } from '../components/schema';
-import { Button, IconButton, NavItem, TextField } from '../components/ui/basics';
+import { Button, Close, NavItem, TextField } from '../components/ui/basics';
 import { useStudio } from '../studio';
 import { sectionNamed, type Group as GroupInfo, type SectionKey } from './sections';
 
 type ProjectInfo = components['schemas']['ProjectInfo'];
 
-// The widths of a pinned list (px): its least, its most, and as it starts
+// The widths of the list (px): its least, its most, and as it starts
 export const LIST_WIDTHS = { least: 180, most: 480, start: 248 };
 
 // The blocks a group shows before 'show all'
@@ -30,23 +27,7 @@ export function hasList(key: SectionKey): boolean {
   return sectionNamed(key).groups.length > 0;
 }
 
-export function SectionList({
-  section: key,
-  pinned,
-  onPin,
-  onOpen,
-  width,
-  onWidth,
-}: {
-  section: SectionKey;
-  pinned: boolean;
-  onPin: (pinned: boolean) => void;
-  // Called when a block opens (e.g. to close the list over the screen)
-  onOpen: () => void;
-  // The width of a pinned list, and what sets it as its edge is dragged
-  width?: number;
-  onWidth?: (width: number) => void;
-}) {
+export function SectionList({ section: key, width, onWidth, onHide }: { section: SectionKey; width: number; onWidth: (width: number) => void; onHide: () => void }) {
   const { project, screen, go, startAdding } = useStudio();
   const section = sectionNamed(key);
   const [find, setFind] = useState('');
@@ -56,51 +37,30 @@ export function SectionList({
   return (
     <nav className="list" aria-label={`The ${section.title.toLowerCase()} of the project`}>
       <div className="list-head">
-        {section.overview ? (
-          <button
-            className="list-title"
-            aria-current={screen.kind === 'section' && screen.key === key ? 'page' : undefined}
-            title={`All the ${section.title.toLowerCase()}, at a glance`}
-            onClick={() => {
-              go({ kind: 'section', key });
-              onOpen();
-            }}
-          >
-            {section.title}
-          </button>
-        ) : (
-          <b>{section.title}</b>
-        )}
+        <button className="list-title" aria-current={screen.kind === 'section' ? 'page' : undefined} title="All, at a glance" onClick={() => go({ kind: 'section', key })}>
+          {section.title}
+        </button>
         {single && (
-          <Button
-            kind="small"
-            title={`A new ${single.kind.toLowerCase()}`}
-            onClick={() => {
-              startAdding(single.folder);
-              onOpen();
-            }}
-          >
+          <Button kind="small" title={`A new ${single.kind.toLowerCase()}`} onClick={() => startAdding(single.folder)}>
             + New
           </Button>
         )}
-        <IconButton label={pinned ? 'Unpin the list: it opens from the rail (Ctrl+B)' : 'Pin the list beside the screen (Ctrl+B)'} pressed={pinned} onClick={() => onPin(!pinned)}>
-          <PinIcon />
-        </IconButton>
+        <Close label="Hide the list (Ctrl+B)" onClick={onHide} />
       </div>
       <div className="list-find">
-        <TextField search value={find} placeholder="Filter" label={`Filter the ${section.title.toLowerCase()}`} onChange={setFind} />
+        <TextField search value={find} placeholder="Find" label={`Find in the ${section.title.toLowerCase()}`} onChange={setFind} />
       </div>
       <div className="list-groups">
         {section.groups.map((group) => (
-          <Group key={group.folder} project={project} group={group} find={query} titled={single === null} onOpen={onOpen} />
+          <Group key={group.folder} project={project} group={group} find={query} titled={single === null} />
         ))}
       </div>
-      {pinned && width !== undefined && onWidth && <ListEdge width={width} onWidth={onWidth} />}
+      <ListEdge width={width} onWidth={onWidth} />
     </nav>
   );
 }
 
-// The edge of a pinned list, dragged (or moved by the arrow keys) to make
+// The edge of the list, dragged (or moved by the arrow keys) to make
 // it wider or narrower; a double click sets it back
 function ListEdge({ width, onWidth }: { width: number; onWidth: (width: number) => void }) {
   const set = (next: number) => onWidth(Math.round(Math.min(LIST_WIDTHS.most, Math.max(LIST_WIDTHS.least, next))));
@@ -157,7 +117,6 @@ function Group({
   group,
   find,
   titled,
-  onOpen,
 }: {
   project: string;
   group: GroupInfo;
@@ -165,7 +124,6 @@ function Group({
   find: string;
   // Whether it shows its title (a section of one group needs none)
   titled: boolean;
-  onOpen: () => void;
 }) {
   const { screen, go, startAdding } = useStudio();
   const info = useProject(project);
@@ -182,10 +140,7 @@ function Group({
           <Button
             kind="small"
             title={`A new ${group.kind.toLowerCase()}`}
-            onClick={() => {
-              startAdding(group.folder);
-              onOpen();
-            }}
+            onClick={() => startAdding(group.folder)}
           >
             + New
           </Button>
@@ -198,14 +153,11 @@ function Group({
             mono
             right={info.data && detailOf(group.folder, name, info.data, defs, family)}
             active={screen.kind === 'block' && screen.folder === group.folder && screen.name === name}
-            onClick={() => {
-              go({ kind: 'block', folder: group.folder, name });
-              onOpen();
-            }}
+            onClick={() => go({ kind: 'block', folder: group.folder, name })}
           />
         </div>
       ))}
-      {shown.length === 0 && <p className="list-note">{find ? 'None by that name.' : `No ${group.title.toLowerCase()} yet.`}</p>}
+      {shown.length === 0 && <p className="list-note">{find ? 'Nothing found' : `No ${group.title.toLowerCase()} yet`}</p>}
       {shown.length < names.length && (
         <div className="list-more">
           <Button kind="small" onClick={() => setAll(true)}>
@@ -217,10 +169,10 @@ function Group({
   );
 }
 
-// What a block of the list is, in a word or two (none where its name says
+// What a block of a list is, in a word or two (none where its name says
 // enough): a member of a family (e.g. a PSF; see usePieceFolders) its
 // type, a fit how its latest run went
-function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined, family: string | null | undefined): ReactNode {
+export function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined, family: string | null | undefined): ReactNode {
   const type = info.types?.[folder]?.[name];
   if (family) return detail(type ? titleOf(defs, family, type) : null);
   if (folder === 'setups') {

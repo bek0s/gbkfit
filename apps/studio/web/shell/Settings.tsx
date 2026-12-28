@@ -1,8 +1,9 @@
-// The settings of the user, in a dialog that a button of a gear opens, at
-// the end of the bar; by section, chosen at its left:
+// The settings of the user, in a dialog that the rail and Go to open; by
+// section, chosen at its left:
 //  - Appearance: the colour scheme (that of the system, light or dark;
 //    see theme.ts), and the theme, each shown by a sample of the Studio in
 //    its colours, in the scheme in use;
+//  - Layout: the side of the options of a screen;
 //  - Maps: the colour map of the maps of values (also chosen from the
 //    colour bar of a map), and whether it is inverted;
 //  - Hardware: where the pictures of models are rendered.
@@ -11,7 +12,7 @@
 // could not be kept, e.g. a file edited by hand that is no longer valid
 // JSON). The mark of
 // the tab of the browser is in the accent of the theme.
-import { ActionIcon, useComputedColorScheme, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
+import { useComputedColorScheme, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { colourMaps, STEPS, THEMES, type Scheme } from '../palette';
 import { setPreference, usePreference, usePreferencesStatus } from '../api/preferences';
@@ -19,7 +20,7 @@ import { useDevices } from '../api/queries';
 import { deviceName, deviceOf, isDriver, memoryText } from '../components/devices';
 import { setTheme, useTheme } from '../theme';
 import { COLOUR_MAPS, setColourMap, useColourMap, type ColourChoice } from '../components/colours';
-import { CheckIcon, SettingsIcon } from '../components/icons';
+import { CheckIcon } from '../components/icons';
 import { NavItem } from '../components/ui/basics';
 import { Check, Choice, Segments } from '../components/ui/inputs';
 import { Dialog } from '../components/ui/overlays';
@@ -29,22 +30,14 @@ import { setSheetSide, useSheetSide, type SheetSide } from '../components/ui/she
 const SECTIONS = ['Appearance', 'Layout', 'Maps', 'Hardware'] as const;
 type Section = (typeof SECTIONS)[number];
 
-export function SettingsButton() {
-  const [open, setOpen] = useState(false);
+// (the mark of the tab, in the accent of the theme)
+export function useTabMark(): void {
   const theme = useTheme();
   const inUse = useComputedColorScheme('dark');
   useEffect(() => markTab(theme[inUse].accent), [theme, inUse]);
-  return (
-    <>
-      <ActionIcon variant="subtle" color="gray" size="md" aria-label="Settings" title="Settings" className="ui-settings-button" onClick={() => setOpen(true)}>
-        <SettingsIcon />
-      </ActionIcon>
-      {open && <SettingsDialog onClose={() => setOpen(false)} />}
-    </>
-  );
 }
 
-function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<Section>('Appearance');
   const { file, problem } = usePreferencesStatus();
   return (
@@ -64,7 +57,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       ) : (
         file && (
           <p className="settings-file">
-            Saved for you in <code>{file}</code>, whatever folder the server serves.
+            Kept in <code>{file}</code>
           </p>
         )
       )}
@@ -89,9 +82,9 @@ function Appearance() {
   const theme = useTheme();
   return (
     <>
-      <Setting name="Colour scheme" help="System follows the setting of this computer, day or night.">
+      <Setting name="Light or dark">
         <Segments<MantineColorScheme>
-          label="Colour scheme"
+          label="Light or dark"
           value={colorScheme}
           onChange={setColorScheme}
           items={[
@@ -101,7 +94,7 @@ function Appearance() {
           ]}
         />
       </Setting>
-      <Setting name="Theme" help={`Each has a light and a dark scheme; shown here in the ${inUse} one.`}>
+      <Setting name="Theme">
         <div className="theme-choices" role="radiogroup" aria-label="Theme">
           {THEMES.map((each) => (
             <button
@@ -128,12 +121,9 @@ function Appearance() {
 function Layout() {
   const side = useSheetSide();
   return (
-    <Setting
-      name="The sheet of a screen"
-      help="Where the options of what a screen edits go (a dataset, an observation, a galaxy), beside its picture: on the left, before what they show, or on the right, at the edge of the window."
-    >
+    <Setting name="Options of a screen">
       <Segments<SheetSide>
-        label="The side of the sheet"
+        label="The side of the options of a screen"
         value={side}
         onChange={setSheetSide}
         items={[
@@ -153,7 +143,7 @@ function Maps() {
     <>
       <Setting
         name="Colour map"
-        help="Of the maps of values, e.g. a flux or a dispersion; also chosen from the colour bar of a map. Maps about a middle, e.g. velocities or residuals, keep their two colours."
+        help="Except velocities and residuals"
       >
         <div className="map-choices" role="radiogroup" aria-label="Colour map">
           {COLOUR_MAPS.map(({ name, label }) => (
@@ -177,9 +167,9 @@ function Hardware() {
   const driver = usePreference<Options | null>('pictures', isDriver, null);
   const chosen = driver ? (deviceOf(devices, driver) ?? devices[0]) : (devices[1] ?? devices[0]);
   return (
-    <Setting name="The pictures of the Studio" help="What renders the models that the screens show, e.g. of a galaxy as you edit it. A fit has a choice of its own, beside its Run.">
+    <Setting name="Previews" help="A fit has its own, beside Run">
       <Choice
-        label="What renders the pictures of the Studio"
+        label="What renders the previews"
         items={devices.map((device, i) => ({ value: String(i), label: deviceName(device, devices), description: memoryText(device) }))}
         value={String(devices.indexOf(chosen))}
         onChange={(i) => setPreference('pictures', devices[Number(i)].driver)}

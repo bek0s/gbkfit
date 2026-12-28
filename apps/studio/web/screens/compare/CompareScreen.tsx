@@ -18,9 +18,10 @@ import { grouped, significant, when } from '../../components/format';
 import { titleOf, type Defs } from '../../components/schema';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
+import { ProblemsProvider } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { DatasetKind, DatasetPicture } from '../fit/pictures';
@@ -53,18 +54,15 @@ export function CompareScreen({ name }: { name: string }) {
   const shown: CompareResult[] = results.flatMap(({ run, colour, fitted: f }) => (f ? [{ run: f.run, title: runTitle(f.setup, f.number), name: runFileName(f.setup, f.number), colour, datasets: datasetsOf(f), hidden: hidden.has(run) }] : []));
   if (project === null) return null;
   return (
+    <ProblemsProvider problems={[]}>
     <section className="screen cp-screen">
-      <ScreenHead up="compare" tags={[...(datasets.length ? [datasets.length === 1 ? datasets[0] : `${datasets.length} datasets`] : []), `${runs.length} ${runs.length === 1 ? 'result' : 'results'}`]} title={head.title}>
-        <SaveControls saving={edited} />
-        {head.menu}
-      </ScreenHead>
+      <ScreenHead title={head.title} saving={edited} menu={head.menu} />
       {edited.error && <p className="error screen-error">{edited.error.message}</p>}
       {!edited.options || !fitted ? (
         <p className="note screen-error">Reading the comparison…</p>
       ) : (
         <SheetLayout
           className="cp-body"
-          width={400}
           sheet={
             <aside className="lp-sheet ob-sheet cp-sheet" aria-label="The comparison">
               {datasets.length > 0 && <DatasetsGroup project={project} datasets={datasets} pieces={edited.blocks.datasets ?? []} runs={found} defs={defs} />}
@@ -83,6 +81,7 @@ export function CompareScreen({ name }: { name: string }) {
         />
       )}
     </section>
+    </ProblemsProvider>
   );
 }
 

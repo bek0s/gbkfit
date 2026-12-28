@@ -8,13 +8,13 @@
 // it. Its edits are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { usePartDescription } from '../../api/queries';
-import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { retyped, titled, typesOf, type Options } from '../../components/schema';
 import { Dock, DockSection } from '../../components/ui/dock';
 import { ChoiceBox, Row } from '../../components/ui/rows';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { UsedBy } from '../../shell/UsedBy';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
@@ -41,18 +41,13 @@ export function NoiseScreen({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen nz-screen">
-        <ScreenHead up="observations" tags={type ? [type.label] : []} title={head.title}>
-          <ProblemCounter />
-          <SaveControls saving={edited} />
-          {head.menu}
-        </ScreenHead>
+        <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <p className="error screen-error">{edited.error.message}</p>}
         {!options || !ctx ? (
           <p className="note screen-error">Reading the noise model…</p>
         ) : (
           <SheetLayout
             className="nz-body"
-            width={400}
             sheet={
               <Dock label="The noise model">
                 <DockSection id="noise-options" title="Options">

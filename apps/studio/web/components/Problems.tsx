@@ -12,10 +12,11 @@
 // view, marked, its tooltip open, focused) until the next click or key. A
 // fold (see ui/fold) can say the worst of
 // the problems inside it, e.g. on the head of a folded section.
-import { Popover, Tooltip } from '@mantine/core';
+import { Tooltip } from '@mantine/core';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { isWithin, openFolds, useFold, type Fold } from './ui/fold';
+import { DropPanel } from './ui/overlays';
 import { useRefused } from './ui/refused';
 
 export type Severity = 'error' | 'warning';
@@ -303,9 +304,11 @@ export function useProblemList(): { problem: Problem; label: string; place: stri
 
 // The count of the errors (the numbers typed that no field can take among
 // them, see refused) and of the warnings, of a fixed width; a click lists
-// them all, each leading to its field
-export function ProblemCounter() {
+// them all, each leading to its field; warnings: those of the screen that
+// are of no field (e.g. of its file)
+export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[] }) {
   const { problems } = useRegistry();
+  const others = ofScreen.map((message) => ({ problem: { severity: 'warning' as const, message }, place: '', lead: null }));
   const refused = useRefused().map(({ label, message, element }) => ({
     problem: { severity: 'error' as const, message },
     place: label,
@@ -314,50 +317,54 @@ export function ProblemCounter() {
       element.current?.focus({ preventScroll: true });
     },
   }));
-  const list = [...refused, ...useProblemList()];
-  const [open, setOpen] = useState(false);
+  const list = [...refused, ...useProblemList(), ...others];
   const errors = refused.length + problems.filter((problem) => problem.severity === 'error').length;
   const warnings = list.length - errors;
   return (
-    <Popover opened={open} onChange={setOpen} position="bottom-end" offset={6} shadow="md" width={420}>
-      <Popover.Target>
-        <button
-          type="button"
-          className="problem-counter"
-          disabled={list.length === 0}
-          aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
-          onClick={() => setOpen((was) => !was)}
-        >
-          <span data-severity="error" data-none={errors === 0 || undefined}>
+    <DropPanel
+      title="Errors and warnings"
+      position="bottom-end"
+      width={420}
+      buttonClass="problem-counter"
+      className="problem-list"
+      target={
+        <>
+          <span data-severity="error" data-none={errors === 0 || undefined} aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}`}>
             <ProblemSign severity="error" />
             {errors}
           </span>
-          <span data-severity="warning" data-none={warnings === 0 || undefined}>
+          <span data-severity="warning" data-none={warnings === 0 || undefined} aria-label={`${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}>
             <ProblemSign severity="warning" />
             {warnings}
           </span>
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown className="problem-list">
-        {list.map(({ problem, place, lead }, i) => (
-          <button
-            key={i}
-            type="button"
-            className="problem-list-item"
-            data-severity={problem.severity}
-            onClick={() => {
-              setOpen(false);
-              lead();
-            }}
-          >
-            <ProblemSign severity={problem.severity} />
-            <span className="problem-list-text">
-              {place && <span className="problem-list-place">{place}</span>}
-              {problem.message}
-            </span>
-          </button>
-        ))}
-      </Popover.Dropdown>
-    </Popover>
+        </>
+      }
+    >
+      {(close) =>
+        list.length === 0 ? (
+          <p>No errors, no warnings</p>
+        ) : (
+          list.map(({ problem, place, lead }, i) => (
+            <button
+              key={i}
+              type="button"
+              className="problem-list-item"
+              data-severity={problem.severity}
+              disabled={lead === null}
+              onClick={() => {
+                close();
+                lead?.();
+              }}
+            >
+              <ProblemSign severity={problem.severity} />
+              <span className="problem-list-text">
+                {place && <span className="problem-list-place">{place}</span>}
+                {problem.message}
+              </span>
+            </button>
+          ))
+        )
+      }
+    </DropPanel>
   );
 }

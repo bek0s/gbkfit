@@ -1,14 +1,15 @@
-// The Studio: the bar (the project, Go to in the middle, New and the
-// activity of the server), the rail of its sections down the left, the
-// list of a section (opened over the stage by a click on the rail, or
-// pinned beside it, as wide as its edge is dragged), and the stage, with
-// one screen at a time.
+// The Studio: the bar (the project, the path to what is shown, Go to in
+// the middle, New, and the actions of the screen), the lines under it,
+// the rail of its sections down the left, the list of a section (beside
+// the rail, if the user asks for it, as wide as its edge is dragged), the
+// stage, with one screen at a time, and the bar at the foot (what the
+// server does, and what is under the pointer).
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useServerEvents } from './api/events';
 import { useProject } from './api/queries';
 import { inSentence } from './components/format';
-import { Logo } from './components/icons';
 import { Button } from './components/ui/basics';
+import { PlacesProvider } from './components/ui/places';
 import { Dataset, NewDataset } from './screens/dataset/DatasetScreen';
 import { DatasetsOverview } from './screens/dataset/DatasetsOverview';
 import { isKind } from './screens/dataset/model';
@@ -29,14 +30,16 @@ import { NoiseScreen } from './screens/observation/NoiseScreen';
 import { ResponseScreen } from './screens/observation/Response';
 import { useRemembered } from './components/remember';
 import { Welcome } from './screens/Welcome';
-import { ActivityPill } from './shell/Activity';
-import { Adding, GoTo, NewMenu } from './shell/Making';
-import type { Screen } from './shell/navigation';
+import { Bar } from './shell/Bar';
+import { GoTo } from './shell/GoTo';
+import { Adding } from './shell/Making';
+import { overviewOf, type Screen } from './shell/navigation';
 import { Notices } from './shell/Notices';
-import { ProjectMenu } from './shell/ProjectMenu';
 import { Rail } from './shell/Rail';
 import { hasList, LIST_WIDTHS, SectionList, useCtrlKey } from './shell/SectionList';
-import { kindOf, sectionNamed, sectionOf, sectionOfFolder, type SectionKey } from './shell/sections';
+import { groupOf, kindOf, sectionOf } from './shell/sections';
+import { SettingsDialog, useTabMark } from './shell/Settings';
+import { StatusBar } from './shell/StatusBar';
 import { StudioProvider, useStudio } from './studio';
 
 export function App() {
@@ -50,68 +53,28 @@ export function App() {
 function Layout() {
   const { project, screen, screenKey } = useStudio();
   const connection = useServerEvents();
-  const [pinned, setPinned] = useRemembered('list-pinned', false);
+  const [listing, setListing] = useRemembered('list-pinned', false);
   const [width, setWidth] = useRemembered('list-width', LIST_WIDTHS.start);
-  const [peeking, setPeeking] = useState<SectionKey | null>(null);
-  const closing = useRef<number | undefined>(undefined);
-  const current = sectionOf(screen);
-  const listed = project !== null && pinned && hasList(current);
-  // (the list over the screen stays while the mouse is on it or on the
-  // rail, and goes a moment after it leaves both)
-  const stay = () => window.clearTimeout(closing.current);
-  const leave = () => {
-    stay();
-    closing.current = window.setTimeout(() => setPeeking(null), 300);
-  };
-  // (a click on the rail shows the list of its section over the screen; a
-  // second click on it hides it)
-  const peek = (key: SectionKey) => {
-    stay();
-    setPeeking((was) => (!pinned && project !== null && hasList(key) && was !== key ? key : null));
-  };
-  const pin = (next: boolean) => {
-    setPinned(next);
-    setPeeking(null);
-  };
-  useCtrlKey('b', useCallback(() => pin(!pinned), [pinned])); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setPeeking(null);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  const [settings, setSettings] = useState(false);
+  const openSettings = useCallback(() => setSettings(true), []);
+  const section = sectionOf(screen);
+  const listed = project !== null && listing && hasList(section);
+  useTabMark();
+  useCtrlKey('b', useCallback(() => setListing((was) => !was), [setListing]));
   return (
-    <div className="app" data-list={listed ? 'pinned' : 'none'} style={{ '--list': `${width}px` } as CSSProperties}>
-      <header className="bar">
-        <div className="bar-start">
-          <div className="logo">
-            <Logo />
-            <span className="logo-text">
-              GBKFIT <span>Studio</span>
-            </span>
-          </div>
-          <div className="bar-project">
-            <ProjectMenu />
-          </div>
-        </div>
-        <GoTo />
-        <div className="bar-end">
-          <NewMenu />
-          <ActivityPill connection={connection} />
-        </div>
-      </header>
-      <Notices connection={connection} />
-      <Rail onPeek={peek} onLeave={leave} />
-      {listed && <SectionList section={current} pinned onPin={pin} onOpen={() => undefined} width={width} onWidth={setWidth} />}
-      <main className="stage">
-        {peeking !== null && (
-          <div className="list-flyout" onMouseEnter={stay} onMouseLeave={leave}>
-            <SectionList section={peeking} pinned={false} onPin={pin} onOpen={() => setPeeking(null)} />
-          </div>
-        )}
-        {project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}
-      </main>
-      <Adding />
-    </div>
+    <PlacesProvider>
+      <div className="app" data-list={listed || undefined} style={{ '--list': `${width}px` } as CSSProperties}>
+        <Bar />
+        <Notices connection={connection} />
+        <Rail onSettings={openSettings} />
+        {listed && <SectionList section={section} width={width} onWidth={setWidth} onHide={() => setListing(false)} />}
+        <main className="stage">{project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}</main>
+        <StatusBar connection={connection} />
+        <Adding />
+        <GoTo onSettings={openSettings} />
+        {settings && <SettingsDialog onClose={() => setSettings(false)} />}
+      </div>
+    </PlacesProvider>
   );
 }
 
@@ -128,11 +91,11 @@ function ScreenView({ screen }: { screen: Screen }) {
       if (screen.key === 'galaxies') return <GalaxiesOverview />;
       if (screen.key === 'lenses') return <LensesOverview />;
       if (screen.key === 'observations') return <ObservationsOverview />;
-      return <EmptySection section={screen.key} />;
+      return <Home />;
     case 'block':
       return <BlockView folder={screen.folder} name={screen.name} />;
     case 'new-dataset':
-      if (!isKind(screen.data)) return <Pending eyebrow="New dataset" title="This kind of data comes later" />;
+      if (!isKind(screen.data)) return <Pending title={<h1 className="bar-title">New dataset</h1>} />;
       return <NewDataset kind={screen.data} />;
   }
 }
@@ -170,7 +133,6 @@ function MissingBlock({ folder, name, names }: { folder: string; name: string; n
     else void refetch();
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
   if (now !== null) return null;
-  const section = sectionNamed(sectionOfFolder(folder));
   return (
     <section className="screen empty-section">
       <div className="empty-section-body">
@@ -178,27 +140,7 @@ function MissingBlock({ folder, name, names }: { folder: string; name: string; n
           No {inSentence(kindOf(folder))} {name} in the project
         </h1>
         <div className="empty-section-actions">
-          <Button onClick={() => go({ kind: 'section', key: section.key })}>{section.overview?.title ?? section.title}</Button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// A section of blocks with none: what it holds, and how to make the first
-function EmptySection({ section }: { section: SectionKey }) {
-  const { startAdding } = useStudio();
-  const { title, groups } = sectionNamed(section);
-  return (
-    <section className="screen empty-section">
-      <div className="empty-section-body">
-        <h1>No {title.toLowerCase()} yet</h1>
-        <div className="empty-section-actions">
-          {groups.map((group) => (
-            <Button key={group.folder} kind={group === groups[0] ? 'primary' : undefined} onClick={() => startAdding(group.folder)}>
-              New {group.kind.toLowerCase()}…
-            </Button>
-          ))}
+          <Button onClick={() => go(overviewOf(folder))}>{groupOf(folder)?.title ?? 'Home'}</Button>
         </div>
       </div>
     </section>

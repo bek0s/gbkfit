@@ -13,8 +13,6 @@ import { grouped, when } from '../../components/format';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../components/remember';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { useResultGlances } from '../fit/Runs';
 import { Warned } from './Warned';
@@ -40,7 +38,6 @@ export function CompareOverview() {
   if (project === null) return null;
   return (
     <section className="screen ov-screen">
-      <ScreenHead title={sectionNamed('compare').overview?.title ?? 'Compare'} />
       <div className="ov-scroll">
         <TableHeading title="Comparisons" count={names.length} addLabel="Add a comparison" onAdd={() => startAdding('comparisons')} />
         {names.length === 0 ? (

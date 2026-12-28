@@ -56,10 +56,10 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
 
 // (the colours of the components are the tokens of the page)
 const components = {
-  '--mantine-color-body': 'var(--panel)',
+  '--mantine-color-body': 'var(--raise)',
   '--mantine-color-text': 'var(--fg)',
   '--mantine-color-dimmed': 'var(--faint)',
-  '--mantine-color-default': 'var(--panel)',
+  '--mantine-color-default': 'var(--field)',
   '--mantine-color-default-hover': 'var(--panel2)',
   '--mantine-color-default-color': 'var(--fg)',
   '--mantine-color-default-border': 'var(--line2)',

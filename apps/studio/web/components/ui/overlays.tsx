@@ -7,8 +7,8 @@
 // than the window lets it be, and then scrolls; one of many items (more
 // than SEARCHED) has a field at its top that finds them, and a list at
 // most MENU_MOST tall.
-import { Combobox, Menu, Modal, useCombobox, type PopoverProps } from '@mantine/core';
-import { cloneElement, Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Combobox, Menu, Modal, Popover, useCombobox, type PopoverProps } from '@mantine/core';
+import { cloneElement, Fragment, useEffect, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 
 // The most a menu that finds is tall (px), and the most items a menu (or
 // a list, e.g. of a popover) has without a field to find them
@@ -43,7 +43,7 @@ const fittedList = fittedTo(MENU_MOST);
 const MENU_WIDEST = 420;
 
 // (wide: for more than a form, e.g. the settings)
-export function Dialog({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function Dialog({ title, onClose, wide, children }: { title: ReactNode; onClose: () => void; wide?: boolean; children: ReactNode }) {
   return (
     <Modal opened onClose={onClose} title={title} size={wide ? 640 : 'md'} yOffset="12vh" className="ui-dialog">
       {children}
@@ -51,12 +51,58 @@ export function Dialog({ title, onClose, wide, children }: { title: string; onCl
   );
 }
 
-// An item of a menu: an action (current: the one in use; with a picture
-// after its label, at the end of the item, e.g. a swatch), or the label of
-// the items after it; an action can say what it is under its label, and
-// be disabled (its description then says why)
+// A panel that opens from a button of a bar (which has target as what it
+// holds), with more than a menu can hold (e.g. a list with buttons):
+// Escape, or a click elsewhere, closes it; content is given what closes it
+export function DropPanel({
+  target,
+  title,
+  buttonClass,
+  position,
+  width,
+  className,
+  children,
+}: {
+  target: ReactNode;
+  title: string;
+  buttonClass?: string;
+  position: PopoverProps['position'];
+  width: number;
+  className: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  return (
+    <Popover opened={open} onChange={setOpen} position={position} offset={5} width={width}>
+      <Popover.Target>
+        <button type="button" className={`bar-button ${buttonClass ?? ''}`} title={title} onClick={() => setOpen(!open)}>
+          {target}
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown className={className} aria-label={title}>
+        {children(close)}
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+// An item of a menu: an action (current: the one in use; with an icon
+// before its label, and a picture after it, at the end of the item, e.g. a
+// swatch), a line between groups of items, or the label of the items after
+// it; an action can say what it is under its label, and be disabled (its
+// description then says why); and one of a list that the user can shorten
+// (e.g. of what was opened last) can be taken off it: by a × under the
+// mouse, or the Delete key
 export type MenuEntry =
-  | { label: string; onClick: () => void; current?: boolean; picture?: ReactNode; description?: string; disabled?: boolean }
+  | { label: string; onClick: () => void; current?: boolean; icon?: ReactNode; picture?: ReactNode; description?: string; disabled?: boolean; onRemove?: () => void; removeLabel?: string }
+  | { line: true }
   // (a heading; with a tone, a CSS colour, its filter chip takes it, see
   // DropMenu's filters)
   | { section: string; tone?: string }
@@ -92,7 +138,7 @@ export function DropMenu({
   search?: boolean;
 }) {
   const position = at === 'side' ? 'left-start' : at === 'end' ? 'bottom-end' : 'bottom-start';
-  if (search || entries.filter((entry) => !('section' in entry)).length > SEARCHED) {
+  if (search || entries.filter((entry) => 'label' in entry).length > SEARCHED) {
     // (a menu that finds has no submenus: their entries are under their
     // label, as a section)
     const flat = entries.flatMap((entry) => ('entries' in entry ? [{ section: entry.label }, ...entry.entries] : [entry]));
@@ -143,8 +189,12 @@ function menuItems(entries: MenuEntry[]): ReactNode {
         </Menu.Sub.Target>
         <Menu.Sub.Dropdown className="ui-menu ui-menu-scroll">{menuItems(entry.entries)}</Menu.Sub.Dropdown>
       </Menu.Sub>
+    ) : 'line' in entry ? (
+      <Menu.Divider key={`line-${i}`} />
+    ) : entry.onRemove ? (
+      <RemovableItem key={`${entry.label}-${i}`} entry={entry} onRemove={entry.onRemove} />
     ) : (
-      <Menu.Item key={`${entry.label}-${i}`} onClick={entry.onClick} disabled={entry.disabled} rightSection={entry.picture} data-current={entry.current || undefined}>
+      <Menu.Item key={`${entry.label}-${i}`} onClick={entry.onClick} disabled={entry.disabled} leftSection={entry.icon} rightSection={entry.picture} data-current={entry.current || undefined}>
         {entry.label}
         {entry.description && <div className="ui-menu-description">{entry.description}</div>}
       </Menu.Item>
@@ -153,6 +203,44 @@ function menuItems(entries: MenuEntry[]): ReactNode {
 }
 
 type Action = Extract<MenuEntry, { onClick: () => void }>;
+
+// (an item with its ×, a button within it: so it is no button itself)
+function RemovableItem({ entry, onRemove }: { entry: Action; onRemove: () => void }) {
+  return (
+    <Menu.Item
+      component="div"
+      className="ui-removable"
+      onClick={entry.onClick}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === 'Delete') onRemove();
+        else if (event.key === 'Enter' || event.key === ' ') (event.currentTarget as HTMLElement).click();
+      }}
+      rightSection={<RemoveButton label={entry.removeLabel ?? 'Remove'} onRemove={onRemove} />}
+    >
+      {entry.label}
+    </Menu.Item>
+  );
+}
+
+// The × of an item of a list (which has the class ui-removable), seen while
+// the mouse is on the item
+export function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      className="ui-remove"
+      tabIndex={-1}
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        onRemove();
+      }}
+    >
+      ×
+    </button>
+  );
+}
 
 // A menu of many items, with a field at its top that finds them (by their
 // labels and what they are): typed in as it opens, the arrow keys move
@@ -194,9 +282,10 @@ function SearchMenu({
   }, [opened, query, combobox]);
   // (the items by their sections, those found)
   const actions: Action[] = [];
-  const groups: { section: string | null; tone?: string; items: number[] }[] = [];
+  const groups: { section: string | null; tone?: string; lined?: boolean; items: number[] }[] = [];
   for (const entry of entries) {
     if ('section' in entry) groups.push({ section: entry.section, tone: entry.tone, items: [] });
+    else if ('line' in entry) groups.push({ section: null, lined: true, items: [] });
     // (submenus come flat, see DropMenu)
     else if ('onClick' in entry) {
       if (groups.length === 0) groups.push({ section: null, items: [] });
@@ -216,7 +305,8 @@ function SearchMenu({
       return (
         <Combobox.Option key={i} value={String(i)} disabled={action.disabled} data-current={action.current || undefined}>
           <span className="ui-search-option">
-            {action.label}
+            {action.icon}
+            <span>{action.label}</span>
             {action.picture}
           </span>
           {action.description && <div className="ui-menu-description">{action.description}</div>}
@@ -275,7 +365,10 @@ function SearchMenu({
                   {options(group.items)}
                 </Combobox.Group>
               ) : (
-                <Fragment key={g}>{options(group.items)}</Fragment>
+                <Fragment key={g}>
+                  {group.lined && g > 0 && <hr className="ui-menu-line" />}
+                  {options(group.items)}
+                </Fragment>
               ),
             )
           )}

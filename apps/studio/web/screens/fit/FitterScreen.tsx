@@ -10,12 +10,12 @@
 // written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { useFitterKinds, useFitterProblems, useReferences } from '../../api/queries';
-import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { typesOf, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import { DropMenu } from '../../components/ui/overlays';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import type { RowsContext } from '../../components/OptionRows';
@@ -35,24 +35,18 @@ export function FitterScreen({ name }: { name: string }) {
   const kinds = useFitterKinds().data ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;
-  const title = types.find((t) => t.value === type)?.label;
   const ctx: RowsContext | null = defs ? { defs, project: root, blocks: edited.blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
   if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ft-screen">
-        <ScreenHead up="fit" tags={title ? [title] : []} title={head.title}>
-          <ProblemCounter />
-          <SaveControls saving={edited} />
-          {head.menu}
-        </ScreenHead>
+        <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <p className="error screen-error">{edited.error.message}</p>}
         {!options || !ctx || !defs ? (
           <p className="note screen-error">Reading the fitter…</p>
         ) : (
           <SheetLayout
             className="ft-body"
-            width={400}
             sheet={
               // (its options take the rows of the sheet of an observation)
               <aside className="lp-sheet ob-sheet ft-sheet" aria-label="The fitter">

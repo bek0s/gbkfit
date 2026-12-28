@@ -1,15 +1,15 @@
-// The project button of the bar. Its menu lists the projects to switch
-// to (those opened last first, then the others of the workspace), makes a
-// new project or opens one by its folder, and renames, deletes or closes
-// the open one. Its dialogs serve the start (no project) too.
+// The project menu of the bar: the projects opened last, to switch to (each
+// can be taken off the list), and the search of all those of the
+// workspace; it makes a new project, and renames, deletes or closes the
+// open one. The start (no project) lists the same projects.
 import { useState } from 'react';
-import { useCreateProject, useDeleteProject, useProject, useProjects, useRenameProject } from '../api/queries';
-import { Button, NavItem, TextField } from '../components/ui/basics';
+import { useCreateProject, useDeleteProject, useProjects, useRenameProject } from '../api/queries';
+import { Button, Caret, Named, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 
-// The projects the menu lists to switch to
-const SWITCH = 8;
+// How many of what was opened last a list shows (the search has them all)
+export const RECENT = 5;
 
 // The name of a project for people: its folder in the workspace, or the
 // workspace itself ('.')
@@ -18,57 +18,49 @@ export function projectName(path: string): string {
 }
 
 export function ProjectMenu() {
-  const { project, openProject, recent } = useStudio();
-  const others = useProjects().data ?? [];
-  const [dialog, setDialog] = useState<'new' | 'open' | 'rename' | 'delete' | null>(null);
-  // (the projects to switch to, at most SWITCH)
-  const listed = [...recent, ...others.filter((path) => !recent.includes(path))].slice(0, SWITCH);
+  const { project, openProject, recent, forgetProject, search } = useStudio();
+  const all = useProjects().data ?? [];
+  const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
+  const listed = recent.slice(0, RECENT).map(({ path }) => path);
+  const close = () => setDialog(null);
   const entries: MenuEntry[] = [
-    ...(listed.length > 0 ? [{ section: 'Projects' }] : []),
-    ...listed.map((path) => ({ label: projectName(path), onClick: () => openProject(path), current: path === project })),
-    { section: 'More' },
+    ...(listed.length > 0 ? [{ section: 'Recent projects' }] : []),
+    ...listed.map((path) =>
+      path === project
+        ? { label: projectName(path), onClick: () => openProject(path), current: true }
+        : { label: projectName(path), onClick: () => openProject(path), onRemove: () => forgetProject(path), removeLabel: 'Remove from Recent' },
+    ),
+    ...(all.length > listed.length ? [{ label: 'More…', onClick: () => search('projects') }] : []),
+    { line: true },
     { label: 'New project…', onClick: () => setDialog('new') },
-    { label: 'Open a project…', onClick: () => setDialog('open') },
-    ...(project !== null
-      ? [
-          { label: 'Rename the project…', onClick: () => setDialog('rename') },
-          { label: 'Delete the project…', onClick: () => setDialog('delete') },
-          { label: 'Close the project', onClick: () => openProject(null) },
-        ]
-      : []),
+    { line: true },
+    { label: 'Rename project…', onClick: () => setDialog('rename') },
+    { label: 'Delete project…', onClick: () => setDialog('delete') },
+    { label: 'Close project', onClick: () => openProject(null) },
   ];
+  if (project === null) return <span className="bar-none">No project</span>;
   return (
-    <div className="project-menu">
+    <>
       <DropMenu
         label="The projects"
         entries={entries}
         target={
-          <Button full right="▾" title="The projects">
-            <span className="project-name">{project === null ? 'No project' : projectName(project)}</span>
-          </Button>
+          <button type="button" className="bar-button bar-project" title="The projects">
+            <span>{projectName(project)}</span>
+            <Caret />
+          </button>
         }
       />
-      {dialog === 'rename' && project !== null ? (
-        <RenameProjectDialog project={project} onClose={() => setDialog(null)} />
-      ) : dialog === 'delete' && project !== null ? (
-        <DeleteProjectDialog project={project} onClose={() => setDialog(null)} />
-      ) : (
-        <ProjectDialogs dialog={dialog === 'new' || dialog === 'open' ? dialog : null} onClose={() => setDialog(null)} />
-      )}
-    </div>
+      {dialog === 'new' && <NewProjectDialog onClose={close} />}
+      {dialog === 'rename' && <RenameProjectDialog project={project} onClose={close} />}
+      {dialog === 'delete' && <DeleteProjectDialog project={project} onClose={close} />}
+    </>
   );
-}
-
-// The dialog of a new project, or of opening one, if any
-export function ProjectDialogs({ dialog, onClose }: { dialog: 'new' | 'open' | null; onClose: () => void }) {
-  if (dialog === 'new') return <NewProjectDialog onClose={onClose} />;
-  if (dialog === 'open') return <OpenProjectDialog onClose={onClose} />;
-  return null;
 }
 
 // A new project: its folder in the workspace, made with the folders of its
 // blocks; it opens once made
-function NewProjectDialog({ onClose }: { onClose: () => void }) {
+export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const { openProject } = useStudio();
   const create = useCreateProject();
   const [path, setPath] = useState('');
@@ -88,8 +80,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
           });
         }}
       >
-        <TextField autoFocus mono showLabel value={path} placeholder="e.g. ngc1313" label="Folder of the project, in the workspace" onChange={setPath} />
-        <p className="note">It holds the data, the galaxies and the fits of the study.</p>
+        <TextField autoFocus mono value={path} placeholder="Name" label="Name" onChange={setPath} />
         {create.error && <p className="error">{create.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
@@ -102,40 +93,6 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Open a project of the workspace, found by its path
-function OpenProjectDialog({ onClose }: { onClose: () => void }) {
-  const { project, openProject } = useStudio();
-  const projects = useProjects();
-  const [find, setFind] = useState('');
-  const query = find.trim().toLowerCase();
-  const shown = (projects.data ?? []).filter((path) => path.toLowerCase().includes(query));
-  return (
-    <Dialog title="Open a project" onClose={onClose}>
-      <TextField search autoFocus value={find} placeholder="Find a project" label="Find a project" onChange={setFind} />
-      <div className="dialog-list">
-        {projects.error && <p className="error">{projects.error.message}</p>}
-        {shown.map((path) => (
-          <NavItem
-            key={path}
-            mono
-            label={projectName(path)}
-            active={path === project}
-            onClick={() => {
-              onClose();
-              openProject(path);
-            }}
-          />
-        ))}
-        {projects.data !== undefined && shown.length === 0 && (
-          <p className="note">
-            {projects.data.length === 0 ? 'The workspace has no projects yet.' : `No project called “${find.trim()}”.`}
-          </p>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
 // Move the open project to another folder of the workspace (its blocks
 // name their files relative to it, so they follow)
 function RenameProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
@@ -144,7 +101,7 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
   const [path, setPath] = useState(project);
   const folder = path.trim();
   return (
-    <Dialog title="Rename the project" onClose={onClose}>
+    <Dialog title="Rename project" onClose={onClose}>
       <form
         className="dialog-form"
         onSubmit={(event) => {
@@ -161,8 +118,7 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
           );
         }}
       >
-        <TextField autoFocus mono showLabel value={path} label="Folder of the project, in the workspace" onChange={setPath} />
-        <p className="note">Its folder moves, with its data and runs. Not while a job of it runs.</p>
+        <TextField autoFocus mono value={path} label="Name" onChange={setPath} />
         {rename.error && <p className="error">{rename.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
@@ -178,13 +134,17 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
 // Delete the open project and all its files, once its path is typed
 function DeleteProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
   const { movedProject } = useStudio();
-  const info = useProject(project);
   const remove = useDeleteProject();
   const [typed, setTyped] = useState('');
-  const blocks = Object.values(info.data?.pieces ?? {}).reduce((n, names) => n + names.length, 0);
-  const runs = info.data?.runs.length ?? 0;
   return (
-    <Dialog title="Delete the project" onClose={onClose}>
+    <Dialog
+      title={
+        <>
+          Delete project <Named>{project}</Named>?
+        </>
+      }
+      onClose={onClose}
+    >
       <form
         className="dialog-form"
         onSubmit={(event) => {
@@ -198,16 +158,24 @@ function DeleteProjectDialog({ project, onClose }: { project: string; onClose: (
           });
         }}
       >
-        <p>
-          This deletes the folder <b className="mono">{project}</b> and everything in it: its {blocks}{' '}
-          {blocks === 1 ? 'block' : 'blocks'}, its {runs} {runs === 1 ? 'run' : 'runs'}, and its copies of the data. It cannot be undone.
-        </p>
-        <TextField autoFocus mono showLabel value={typed} label="Type the folder of the project to confirm" onChange={setTyped} />
+        <p>This cannot be undone.</p>
+        <TextField
+          autoFocus
+          mono
+          showLabel
+          value={typed}
+          label={
+            <>
+              Type <Named>{project}</Named> to confirm
+            </>
+          }
+          onChange={setTyped}
+        />
         {remove.error && <p className="error">{remove.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
           <Button kind="danger" submit disabled={typed !== project || remove.isPending}>
-            Delete the project
+            Delete
           </Button>
         </div>
       </form>

@@ -18,8 +18,8 @@ import { isObject, titleOf, type Defs, type Options } from '../../components/sch
 import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, problemsOf, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../components/remember';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { kindOf, sectionNamed } from '../../shell/sections';
+import { overviewOf } from '../../shell/navigation';
+import { kindOf } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { FROM_DATA } from '../../components/OptionRows';
 import { noiseOf, objectAt, pairOf, textAt } from './model';
@@ -64,24 +64,22 @@ function partColumns(title: string, size: string, by: string): Column[] {
 }
 
 export function ObservationsOverview() {
-  const { project, startAdding } = useStudio();
+  const { project, startAdding, screen, go } = useStudio();
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
   const defs = useSchema().data?.$defs as Defs | undefined;
-  const [shown, setShown] = useRemembered<Folder>('observations:tab', 'observations');
   if (project === null) return null;
-  const tab = TABS.find((each) => each.key === shown) ?? TABS[0];
+  const tab = TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   const names = pieces[tab.key] ?? [];
   const modified = info?.modified[tab.key] ?? {};
   return (
     <section className="screen ov-screen">
-      <ScreenHead title={sectionNamed('observations').overview?.title ?? 'Observations'} />
       <div className="ov-scroll">
         <TableTabs
           label="The blocks of the section"
           tabs={TABS.map(({ key, title, tip }) => ({ key, title, tip, count: (pieces[key] ?? []).length }))}
           shown={tab.key}
-          onShow={setShown}
+          onShow={(folder) => go(overviewOf(folder))}
           addLabel={tab.adds}
           onAdd={() => startAdding(tab.key)}
         />

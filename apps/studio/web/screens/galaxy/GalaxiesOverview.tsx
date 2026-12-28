@@ -20,8 +20,6 @@ import { Cut } from '../../components/ui/cut';
 import { pieceColour } from '../../components/ui/pieces';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { valueText } from './Numbers';
 import { unitText } from '../../components/units';
@@ -51,7 +49,6 @@ export function GalaxiesOverview() {
   if (project === null) return null;
   return (
     <section className="screen ov-screen">
-      <ScreenHead title={sectionNamed('galaxies').overview?.title ?? 'Galaxies'} />
       <div className="ov-scroll">
         <TableHeading title="Galaxies" count={names.length} addLabel="Add a galaxy" onAdd={() => startAdding('galaxies')} />
         {names.length === 0 ? (

@@ -9,13 +9,13 @@
 // edited as a whole, and saved or reverted (see editing).
 import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useDatasetGives, useGivenByDataset, useLsfView, useObservationDescription, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
-import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { hasError, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { isObject, memberOf, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/schema';
 import { hasOption, instrumentParts, noiseOf, objectAt, psfEllipse, textAt, withSampling } from './model';
 import type { RowsContext } from '../../components/OptionRows';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { InstrumentBlock } from './Instrument';
@@ -130,18 +130,13 @@ export function ObservationScreen({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ob-screen">
-        <ScreenHead up="observations" title={head.title}>
-          <ProblemCounter />
-          <SaveControls saving={edited} />
-          {head.menu}
-        </ScreenHead>
+        <ScreenHead title={head.title} saving={edited} menu={head.menu} />
         {edited.error && <p className="error screen-error">{edited.error.message}</p>}
         {!options || !ctx ? (
           <p className="note screen-error">Reading the observation…</p>
         ) : (
           <SheetLayout
             className="ob-body"
-            width={400}
             sheet={
               <aside className="lp-sheet ob-sheet" aria-label="The observation">
                 <KindBlock ctx={ctx} options={options} member={member} onChange={set} />

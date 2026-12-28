@@ -12,8 +12,8 @@ were made): what every theme, in either scheme, is held to, measured
 - the accent and the states, as text and as fills, told apart at a
   glance, and not alike with red or green colour blindness;
 - a selection seen on a panel, and apart from a hovered row;
-- the surfaces apart in steps that show (the frame below the window),
-  tinted little, neither black nor white;
+- the surfaces apart in steps that show, tinted little, and none
+  black;
 - the colours of the roles of the components (their tags): legible as
   text, apart from the accent and the states (that of lines, a hue among
   hues, the more), and from each other, with colour blindness too;
@@ -192,10 +192,10 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
     def L(name):
         return lightness(s[name])
 
-    at('panel above the window (lightness)',
-       abs(L('panel') - L('bg')), floor=0.035)
-    at('frame below the window (lightness)',
-       L('bg') - L('chrome'), floor=0.02)
+    at('panel apart from the window (lightness)',
+       abs(L('panel') - L('bg')), floor=0.02)
+    at('frame apart from the window (lightness)',
+       abs(L('chrome') - L('bg')), floor=0.02)
     at('field apart from the panel (lightness)',
        abs(L('panel') - L('field')), floor=0.012)
     at('raised apart from the panel (lightness)',

@@ -26,8 +26,7 @@ import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, problemsOf, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../components/remember';
-import { ScreenHead } from '../../shell/ScreenHead';
-import { sectionNamed } from '../../shell/sections';
+import { overviewOf } from '../../shell/navigation';
 import { useStudio } from '../../studio';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';
@@ -42,21 +41,19 @@ const TABS: { key: Folder; title: string; adds: string }[] = [
 ];
 
 export function FitsOverview() {
-  const { project, startAdding } = useStudio();
+  const { project, startAdding, screen, go } = useStudio();
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
-  const [shown, setShown] = useRemembered<Folder>('fit:tab', 'setups');
   if (project === null) return null;
-  const tab = TABS.find((each) => each.key === shown) ?? TABS[0];
+  const tab = TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   return (
     <section className="screen fx-overview">
-      <ScreenHead title={sectionNamed('fit').overview?.title ?? 'Fits'} />
       <div className="ov-scroll">
         <TableTabs
           label="The blocks of the section"
           tabs={TABS.map(({ key, title }) => ({ key, title, count: (pieces[key] ?? []).length }))}
           shown={tab.key}
-          onShow={setShown}
+          onShow={(folder) => go(overviewOf(folder))}
           addLabel={tab.adds}
           onAdd={() => startAdding(tab.key)}
         />
@@ -80,7 +77,7 @@ const FIT_COLUMNS: Column[] = [
   { key: 'bic', title: 'BIC', by: 'the BIC of its latest result', numeric: true },
 ];
 
-function FitTable({ project, fits }: { project: string; fits: string[] }) {
+export function FitTable({ project, fits }: { project: string; fits: string[] }) {
   const defs = useSchema().data?.$defs as Defs | undefined;
   const info = useProject(project).data;
   // (the times of the pieces of the project: a recipe that names one

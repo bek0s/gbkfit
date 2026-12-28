@@ -14,15 +14,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlockPath, useCreateBlock, useDeleteData, useDescriptions, useKeepJob, usePiece, usePreparation, useProject } from '../../api/queries';
 import { kept } from '../../components/arrays';
-import { Button } from '../../components/ui/basics';
-import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
+import { BarButton, Button } from '../../components/ui/basics';
+import { ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
 import { Dock, DockSection } from '../../components/ui/dock';
 import { Segments } from '../../components/ui/inputs';
-import { useBlockHead } from '../../shell/BlockMenu';
+import { HeadMenu, useBlockHead } from '../../shell/BlockMenu';
 import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
 import { UsedBy } from '../../shell/UsedBy';
 import { useStudio } from '../../studio';
-import { ScreenHead } from '../../shell/ScreenHead';
+import { SaveButton, ScreenHead } from '../../shell/ScreenHead';
 import { useSaveBlocks, useUnsaved } from '../editing';
 import { Files } from './Files';
 import { DataProperties } from './Properties';
@@ -56,7 +56,7 @@ import {
   type Resolved,
 } from './model';
 import { PrepareForm } from './Prepare';
-import { CopyConfig } from './CopyConfig';
+import { useCopyConfig } from './copyConfig';
 import { hasSpectralChoices, SpectralFields } from './Spectral';
 import { DatasetViewer, type Selection } from './Viewer';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -79,7 +79,6 @@ export function NewDataset({ kind }: { kind: Kind }) {
   const root = project ?? '.';
   const taken = useProject(project).data?.pieces.datasets ?? [];
   const editor = useEditor(root, kind, newDraft(kind));
-  const title = useDatasetTitle(KINDS[kind].type);
   const create = useCreateBlock(root);
   // (the name follows the file of the data until the user types one)
   const [name, setName] = useState('');
@@ -101,19 +100,19 @@ export function NewDataset({ kind }: { kind: Kind }) {
     trimmed === '' ? [{ severity: 'error', path: ['name'], message: 'name missing' }] : taken.includes(trimmed) ? [{ severity: 'error', path: ['name'], message: `name '${trimmed}' taken` }] : [];
   const problems = [...editor.problems, ...nameProblems, ...failure(commit.error)];
   useUnsaved(firstFile !== undefined || named);
+  const copying = useCopyConfig(editor.options);
   if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ds-screen">
         <ScreenHead
-          up="data"
-          tags={title ? [title, 'New'] : ['New']}
+          menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
           title={
             <ProblemField path={['name']} label="Name" className="ds-name-field">
               <input
                 className="name-input"
                 value={name}
-                placeholder="Name of the dataset"
+                placeholder="Name"
                 aria-label="Name of the dataset"
                 onChange={(event) => {
                   setName(event.target.value);
@@ -123,14 +122,12 @@ export function NewDataset({ kind }: { kind: Kind }) {
             </ProblemField>
           }
         >
-          {commit.phase && <span className="note">{commit.phase}</span>}
-          <ProblemCounter />
-          <CopyConfig options={editor.options} />
-          <Button onClick={() => go({ kind: 'home' })}>Cancel</Button>
-          <Button kind="primary" disabled={hasErrors(problems) || editor.reading || commit.busy} onClick={commit.commit}>
-            Add to the project
-          </Button>
+          <BarButton title="Leaves without making it" onClick={() => go({ kind: 'section', key: 'data' })}>
+            Discard
+          </BarButton>
+          <SaveButton disabled={hasErrors(problems) || editor.reading} saving={commit.busy} title={commit.phase ?? undefined} onClick={commit.commit} />
         </ScreenHead>
+        {copying.said}
         <EditorBody project={root} editor={editor} />
       </section>
     </ProblemsProvider>
@@ -149,7 +146,8 @@ export function Dataset({ name }: { name: string }) {
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
   const title = useDatasetTitle(options?.type);
-  const head = useBlockHead(root, 'datasets', name);
+  const copying = useCopyConfig(options);
+  const head = useBlockHead(root, 'datasets', name, undefined, copying.entries);
   const older = useOlder();
   const draft = useMemo(() => (info && options ? draftOfDataset(info, options, root) : NOTHING), [info, options, root]);
   const resolved = useResolved(kind ?? 'cube', draft);
@@ -178,21 +176,18 @@ export function Dataset({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={datasetProblems}>
     <section className="screen ds-screen">
-      <ScreenHead up="data" title={head.title} tags={title ? [title] : []}>
-        <ProblemCounter />
-        {options && <CopyConfig options={options} />}
+      <ScreenHead title={head.title} menu={head.menu}>
         {info && (
-          <Button disabled={older} title={older ? UPDATE_FIRST : undefined} onClick={startEditing}>
+          <Button disabled={older} title={older ? UPDATE_FIRST : 'Changes its files and how they are prepared'} onClick={startEditing}>
             Edit
           </Button>
         )}
-        {head.menu}
       </ScreenHead>
+      {copying.said}
       {unread && <p className="error screen-error">{unread}</p>}
       {info && options && (
         <SheetLayout
           className="ds-body"
-          width={380}
           picture={
             <div className="ds-view">
               <DatasetViewer
@@ -209,7 +204,7 @@ export function Dataset({ name }: { name: string }) {
               <DockSection id="ds-made" title="Made from">
                 {preparation.isLoading ? <p className="note">…</p> : <MadeFrom project={root} info={info} dataset={options} record={record} />}
               </DockSection>
-              <DockSection id="ds-files" title="Files">
+              <DockSection id="ds-files" title="Files" note={title}>
                 <Files project={root} resolved={resolved} />
               </DockSection>
               <DockSection id="ds-properties" title="Properties">
@@ -251,7 +246,6 @@ function EditDataset({
   const { project } = useStudio();
   const root = project ?? '.';
   const editor = useEditor(root, info.kind, initial);
-  const title = useDatasetTitle(info.type);
   // (edited since it opened: from the dataset as it was then)
   const saving = useSaveBlocks(root, [{ folder: 'datasets', name, saved }], true);
   const remove = useDeleteData();
@@ -270,19 +264,18 @@ function EditDataset({
   });
   const dirty = JSON.stringify(editor.state.draft) !== JSON.stringify(initial);
   useUnsaved(dirty);
+  const copying = useCopyConfig(savedAgain(info, saved, editor.options, false));
   const problems = [...editor.problems, ...failure(commit.error)];
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ds-screen">
-        <ScreenHead up="data" title={name} tags={title ? [title, 'Editing'] : ['Editing']}>
-          {commit.phase && <span className="note">{commit.phase}</span>}
-          <ProblemCounter />
-          <CopyConfig options={savedAgain(info, saved, editor.options, false)} />
-          <Button onClick={onDone}>Cancel</Button>
-          <Button kind="primary" disabled={hasErrors(problems) || editor.reading || commit.busy || !dirty} onClick={commit.commit}>
-            Save
-          </Button>
+        <ScreenHead title={<h1 className="bar-title">{name}</h1>} dirty={dirty} menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}>
+          <BarButton title="Leaves it as it was" onClick={onDone}>
+            Cancel
+          </BarButton>
+          <SaveButton disabled={hasErrors(problems) || editor.reading || !dirty} saving={commit.busy} title={commit.phase ?? undefined} onClick={commit.commit} />
         </ScreenHead>
+        {copying.said}
         <EditorBody project={root} editor={editor} />
       </section>
     </ProblemsProvider>
@@ -391,6 +384,7 @@ function useCommit(project: string, editor: Editor, write: (content: Record<stri
 
 function EditorBody({ project, editor }: { project: string; editor: Editor }) {
   const { kind, state, resolved, prepared, previewStatus } = editor;
+  const title = useDatasetTitle(KINDS[kind].type);
   const { draft } = state;
   const [showing, setShowing] = useState<'original' | 'prepared'>('original');
   // (a selection of each view, of the data it was made on: their pixels
@@ -437,7 +431,6 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
   return (
     <SheetLayout
       className="ds-body"
-      width={380}
       picture={
         <div className="ds-view">
           <DatasetViewer
@@ -453,7 +446,7 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
       }
       sheet={
         <Dock label="The dataset">
-          <DockSection id="ds-files" title="Files">
+          <DockSection id="ds-files" title="Files" note={title}>
             <Files
               project={project}
               resolved={resolved}

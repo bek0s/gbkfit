@@ -12,10 +12,10 @@ import { asList, type Options } from '../../components/schema';
 import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
 import { forRender } from '../../components/params';
-import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { partsOf } from './colours';
@@ -103,11 +103,7 @@ function GalaxyPage({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={problems}>
     <section className="screen gx-screen">
-      <ScreenHead up="galaxies" title={head.title}>
-        <ProblemCounter />
-        <SaveControls saving={draft} />
-        {head.menu}
-      </ScreenHead>
+      <ScreenHead title={head.title} saving={draft} menu={head.menu} />
       {draft.error && <p className="error screen-error">{draft.error.message}</p>}
       {draft.error && !draft.loaded ? null : !draft.loaded ? (
         <div className="gx-loading" aria-busy="true">
@@ -116,7 +112,6 @@ function GalaxyPage({ name }: { name: string }) {
       ) : (
         <SheetLayout
           className="gx-body"
-          width={400}
           sheet={
             <section className="gm-sheet" aria-label="The galaxy">
               <div className="gm-tabs" role="tablist">

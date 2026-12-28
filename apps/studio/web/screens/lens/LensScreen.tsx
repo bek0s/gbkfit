@@ -20,14 +20,14 @@ import { OptionRows, type RowsContext } from '../../components/OptionRows';
 import { fmt, significant } from '../../components/format';
 import { ParamRow } from '../../components/ParamRow';
 import { naturalSpan, settingOf, withValues } from '../../components/params';
-import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { hasError, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useLast } from '../../components/useLast';
 import { settled, snap } from '../../components/values';
 import { useBlockHead } from '../../shell/BlockMenu';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
 import { useLensDraft, type LensDraft } from './draft';
@@ -143,18 +143,13 @@ export function LensScreen({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={shownProblems}>
       <section className="screen">
-        <ScreenHead up="lenses" title={head.title}>
-          <ProblemCounter />
-          <SaveControls saving={draft} />
-          {head.menu}
-        </ScreenHead>
+        <ScreenHead title={head.title} saving={draft} menu={head.menu} />
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}
         {draft.error && !draft.loaded ? null : !draft.loaded || !options ? (
           <p className="note screen-error">Reading the lens…</p>
         ) : (
           <SheetLayout
             className="ob-body"
-            width={400}
             sheet={
               <aside className="lp-sheet" aria-label="The lens">
                 <LensBlock draft={draft} options={options} viewSource={drawn?.source_redshift ?? null} />

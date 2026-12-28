@@ -20,15 +20,15 @@ import { CutPlot } from '../../components/CutPlot';
 import { contourPath, widthAt, type Width } from '../../components/contour';
 import { LinkIcon, UnlinkIcon } from '../../components/icons';
 import { MapView } from '../../components/MapView';
-import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { SchemaForm } from '../../components/SchemaForm';
-import { titleOf, unitKinds, type Options } from '../../components/schema';
+import { unitKinds, type Options } from '../../components/schema';
 import { SpectrumPlot } from '../../components/SpectrumPlot';
 import { Choice, NumberField, QuantityInput, Segments, splitQuantity } from '../../components/ui/inputs';
 import { Dock, DockSection } from '../../components/ui/dock';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
-import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
+import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { draftOfDataset, kindOfType } from '../dataset/model';
@@ -182,16 +182,11 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   return (
     <ProblemsProvider problems={problems}>
     <section className="screen response-screen">
-      <ScreenHead up="observations" tags={options && typeof options.type === 'string' ? [titleOf(defs, family, options.type)] : []} title={head.title}>
-        <ProblemCounter />
-        <SaveControls saving={edited} />
-        {head.menu}
-      </ScreenHead>
+      <ScreenHead title={head.title} saving={edited} menu={head.menu} />
       {edited.error && <p className="error screen-error">{edited.error.message}</p>}
       {options !== undefined && shown !== undefined && (
         <SheetLayout
           className="rs-body"
-          width={400}
           picture={
             <div className="rs-view">
             <Preview

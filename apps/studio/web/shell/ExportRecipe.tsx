@@ -21,17 +21,17 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
     onClose();
   };
   return (
-    <Dialog title="Export the recipe" onClose={onClose}>
+    <Dialog title="Export recipe" onClose={onClose}>
       <div className="dialog-form">
         {recipe && (
           <>
-            <p>A zip that runs on any computer with GBKFIT, on its processor (the device chosen here is left out). In its folder, run:</p>
+            <p>A zip, to run with:</p>
             <code>{recipe.command}</code>
           </>
         )}
         {files.length > 0 && (
           <>
-            <Check checked={withFiles} onChange={setWithFiles} label={`With the files that it names, ${size}`} />
+            <Check checked={withFiles} onChange={setWithFiles} label={`With its data files, ${size}`} />
             <ul className="export-files" data-left={!withFiles || undefined}>
               {files.map((file) => (
                 <li key={file.name}>
@@ -40,7 +40,7 @@ export function ExportRecipeDialog({ path, onClose }: { path: string; onClose: (
                 </li>
               ))}
             </ul>
-            {!withFiles && <p>It runs once they are in its folder, by these names.</p>}
+            {!withFiles && <p>It needs them in its folder, by these names.</p>}
           </>
         )}
         {error && <p className="error">{error.message}</p>}
