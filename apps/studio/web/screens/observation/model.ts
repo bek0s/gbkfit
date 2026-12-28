@@ -54,9 +54,7 @@ export function kindsOf(defs: Defs | undefined): { type: string; title: string; 
 // first colon), else its first sentence
 export function kindLine(description: unknown): string {
   if (typeof description !== 'string') return '';
-  const sentence = firstSentence(description);
-  const clause = sentence.split(':')[0].replace(/\.$/, '');
-  return clause.trim();
+  return firstSentence(description).split(':')[0].trim();
 }
 
 // The options of the sampling of a kind (see the module; also those in

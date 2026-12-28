@@ -90,7 +90,7 @@ describe('a map that nothing is given of', () => {
     expect(problemsOf(resolve('moments', draft(EMPTY_ITEM), files))).toEqual([{ severity: 'error', path: ['files'], message: 'no map has data' }]);
   });
   it('needs its data once it has anything else', () => {
-    expect(problemsOf(resolve('moments', draft({ ...EMPTY_ITEM, errorValue: '2' }), files))).toEqual([{ severity: 'error', path: ['moment1', 'data'], message: 'data missing' }]);
+    expect(problemsOf(resolve('moments', draft({ ...EMPTY_ITEM, errorValue: '2' }), files))).toEqual([{ severity: 'error', path: ['moment1', 'data'], message: 'missing' }]);
   });
 });
 

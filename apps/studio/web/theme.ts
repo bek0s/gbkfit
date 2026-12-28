@@ -73,6 +73,9 @@ const components = {
   '--mantine-color-accent-filled-hover': 'var(--accent-hover)',
   '--mantine-color-err-filled-hover': 'var(--err-hover)',
   '--mantine-color-success': 'var(--ok)',
+  // (the ground of a filled button that cannot be used: Mantine's own is,
+  // by night, that of the dialogs, on which the button has no shape)
+  '--mantine-color-disabled': 'var(--line)',
   // (the light variant of the accent, e.g. the row chosen in a list, or a
   // callout: the selection, see through over what is under it, rather than
   // Mantine's own, a darkened accent the same over any surface)

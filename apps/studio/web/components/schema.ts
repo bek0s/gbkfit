@@ -113,12 +113,13 @@ export function titleOf(defs: Defs | undefined, family: string, type: string): s
   return titled(defs, family, type).label;
 }
 
-// The first sentence of a text (not cut at e.g. or i.e.)
+// The first sentence of a text, without its period (not cut at e.g. or
+// i.e.)
 export function firstSentence(text: string): string {
   const ends = /\.(?=\s+[A-Z(]|\s*$)/g;
   for (let end = ends.exec(text); end !== null; end = ends.exec(text)) {
     const sentence = text.slice(0, end.index + 1);
-    if (!ABBREVIATION.test(sentence)) return sentence.trim();
+    if (!ABBREVIATION.test(sentence)) return sentence.slice(0, -1).trim();
   }
   return text.trim();
 }

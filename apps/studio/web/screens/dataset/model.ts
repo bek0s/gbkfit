@@ -670,7 +670,7 @@ function inputProblems(resolved: Resolved): Problem[] {
     const item = draft.items[slot.key];
     const data = of.found.data;
     const file = item.files.data?.file.split('/').pop();
-    if (item.files.data === undefined) problems.push(error([slot.key, 'data'], 'data missing'));
+    if (item.files.data === undefined) problems.push(error([slot.key, 'data'], 'missing'));
     else if (of.errors.data) problems.push(error([slot.key, 'data'], `'${file}' unreadable · ${of.errors.data}`));
     else if (data !== undefined) {
       if (planeToChoose(item.files.data, data)) problems.push(error([slot.key, 'data', 'plane'], `plane not chosen · one of ${imagesOf(data).length}`));
@@ -683,7 +683,7 @@ function inputProblems(resolved: Resolved): Problem[] {
         else if (role === 'error' && array !== undefined && item.errorValue === null && errorKindOf(item, of) === null)
           problems.push(error([slot.key, 'error_kind'], 'error kind missing · σ, σ² or 1/σ²'));
       }
-      if (item.errorValue?.trim() === '') problems.push(error([slot.key, 'error'], 'error value missing'));
+      if (item.errorValue?.trim() === '') problems.push(error([slot.key, 'error'], 'value missing'));
       else if (item.errorValue !== null && !(Number(item.errorValue) > 0)) problems.push(error([slot.key, 'error'], `error '${item.errorValue}' not > 0`));
     }
   }

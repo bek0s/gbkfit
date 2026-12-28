@@ -103,7 +103,7 @@ export function NewDataset() {
     go({ kind: 'block', folder: 'datasets', name: trimmed });
   });
   const nameProblems: Problem[] =
-    trimmed === '' ? [{ severity: 'error', path: ['name'], message: 'name missing' }] : taken.includes(trimmed) ? [{ severity: 'error', path: ['name'], message: `name '${trimmed}' taken` }] : [];
+    trimmed === '' ? [{ severity: 'error', path: ['name'], message: 'missing' }] : taken.includes(trimmed) ? [{ severity: 'error', path: ['name'], message: `'${trimmed}' taken` }] : [];
   const problems = [...editor.problems, ...nameProblems, ...failure(commit.error)];
   useUnsaved(firstFile !== undefined || named);
   const copying = useCopyConfig(editor.options);
