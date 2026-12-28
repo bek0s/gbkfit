@@ -404,10 +404,10 @@ class LikelihoodGauss(Likelihood):
 
     config_titles = dict(
         weights='Weights',
-        missing_residual='Residual of a missing value',
+        missing_residual='Residual of missing model values',
         upper_limits='Upper limits',
         fitted_noise='Fitted noise',
-        white_floor='White floor')
+        white_floor='Share of uncorrelated noise')
 
     @staticmethod
     def type() -> str:

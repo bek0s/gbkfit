@@ -816,7 +816,7 @@ class TracedSpheroid(MassComponent):
 
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(upsilon=ParamScalarDesc(
-            title='Mass-to-light ratio',
+            title='Mass per unit light',
             desc="the mass per unit of the light of the spheroid", min=0,
             default=1))
 

@@ -91,7 +91,7 @@ class FitterMultiStart(Fitter):
     config_titles = dict(
         local='Optimizer',
         nstarts='Starts',
-        nsolutions='Most solutions',
+        nsolutions='Maximum solutions',
         tolerance='Distance of distinct minima')
 
     @staticmethod

@@ -110,14 +110,14 @@ class FitterScipyLeastSquares(Fitter):
     config_titles = dict(
         method='Method',
         jac='Finite differences',
-        x_scale='Scale of the values',
+        x_scale='Parameter scaling',
         loss='Loss',
         f_scale='Scale of the loss',
-        max_nfev='Most evaluations',
-        ftol='Tolerance of the cost',
-        xtol='Tolerance of the values',
-        gtol='Tolerance of the gradient',
-        step='Step of the differences')
+        max_nfev='Maximum evaluations',
+        ftol='Chi-square tolerance',
+        xtol='Parameter tolerance',
+        gtol='Gradient tolerance',
+        step='Finite-difference step')
 
     config_unset = dict(
         max_nfev='100 for each free value',

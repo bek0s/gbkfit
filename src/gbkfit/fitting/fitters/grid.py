@@ -155,7 +155,7 @@ class FitterGrid(Fitter):
 
     config_titles = dict(
         batch='Points per batch',
-        max_points='Most points',
+        max_points='Maximum points',
         n='Values per element')
 
     @staticmethod

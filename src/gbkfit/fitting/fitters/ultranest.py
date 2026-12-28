@@ -78,11 +78,11 @@ class FitterUltraNest(Fitter):
         'nested', ('posterior', 'evidence'), fit_param_class=FitParamPrior)
 
     config_titles = dict(
-        min_num_live_points='Fewest live points',
+        min_num_live_points='Minimum live points',
         dlogz='Error of the evidence to stop at',
         frac_remain='Fraction of the evidence left',
-        min_ess='Fewest effective samples',
-        max_ncalls='Most evaluations',
+        min_ess='Minimum effective samples',
+        max_ncalls='Maximum evaluations',
         verbose='Print the progress')
 
     requires = {'ultranest': "pip install 'gbkfit[ultranest]'"}

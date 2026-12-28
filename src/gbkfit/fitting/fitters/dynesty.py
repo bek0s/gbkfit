@@ -59,7 +59,7 @@ class _FitterDynesty(Fitter, abc.ABC):
         nlive='Live points',
         bound='Bounds',
         sample='Sampling',
-        maxcall='Most evaluations',
+        maxcall='Maximum evaluations',
         verbose='Print the progress')
 
     requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}

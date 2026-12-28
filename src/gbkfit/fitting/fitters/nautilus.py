@@ -91,7 +91,7 @@ class FitterNautilus(Fitter):
         n_batch='Evaluations per batch',
         f_live='Fraction of the evidence left',
         n_eff='Effective sample size',
-        n_like_max='Most evaluations',
+        n_like_max='Maximum evaluations',
         discard_exploration='Discard the exploration',
         timeout='Time limit',
         verbose='Print the progress')

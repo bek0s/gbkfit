@@ -320,7 +320,7 @@ class ObservationSky(Observation, abc.ABC):
     # and their smoothing
     config_titles = dict(size='Pixels') | GRID_TITLES | dict(
         spectral='Spectral axis',
-        smooth_weights='Smooth weights',
+        smooth_weights='Smooth the model weights',
         median_size='Median filter',
         source_grid='Source-plane grid',
         instrument='Instrument',

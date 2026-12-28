@@ -90,11 +90,11 @@ class FitterLMFitLeastSquares(Fitter):
 
     config_titles = dict(
         method='Method',
-        max_nfev='Most evaluations',
-        ftol='Tolerance of the chi-square',
-        xtol='Tolerance of the values',
-        gtol='Tolerance of the gradient',
-        step='Step of the differences')
+        max_nfev='Maximum evaluations',
+        ftol='Chi-square tolerance',
+        xtol='Parameter tolerance',
+        gtol='Gradient tolerance',
+        step='Finite-difference step')
 
     config_unset = dict(
         max_nfev='2000 (free values + 1)',

@@ -84,7 +84,7 @@ class FreeElement(Serializable):
     config_titles = dict(
         value='Value', min='Min', max='Max', prior='Prior', sigma='Sigma',
         width='Width of the starts', n='Values per element',
-        step='Step of the differences')
+        step='Finite-difference step')
     # One value for each element of a vector (see parse_properties)
     config_options = {
         f'*{name}': Sequence[type_] for name, type_ in dict(

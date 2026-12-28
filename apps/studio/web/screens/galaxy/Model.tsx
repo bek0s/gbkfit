@@ -675,7 +675,7 @@ function subtitleOf(part: PartInfo, section: Section): string {
 
 // The keys of a part in the configuration, for the tooltip of its title;
 // none if they only say its title again (e.g. 'opacity', or 'equilibrium'
-// of 'Equilibrium dispersion')
+// of 'Dispersion from equilibrium')
 function keysOf(title: string, keys: string[]): string | null {
   const plain = (text: string) => ` ${text.toLowerCase().replace(/_/g, ' ')} `;
   return keys.length === 1 && plain(title).includes(plain(keys[0])) ? null : keys.join(' · ');

@@ -136,7 +136,7 @@ class FitterDNest4(Fitter):
         backtracking='Backtracking',
         beta='Evenness of the levels',
         max_saves='Saves to end at',
-        min_rows='Fewest rows of tables',
+        min_rows='Minimum table rows',
         verbose='Print the progress')
 
     @staticmethod

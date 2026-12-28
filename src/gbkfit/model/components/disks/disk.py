@@ -213,7 +213,7 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
 
     config_titles = dict(
         pressure_support='Pressure support',
-        fluid='Gas disks of the mass',
+        fluid='Mass disks that are gas',
         loose='Centre per ring',
         tilted='Orientation per ring',
         clouds='Clouds')
@@ -636,7 +636,7 @@ class ThickDisk(Disk, abc.ABC):
     shape_name = 'thick_disk'
     shape_title = 'Thick disk'
 
-    config_titles = dict(equilibrium='Equilibrium dispersion')
+    config_titles = dict(equilibrium='Dispersion from equilibrium')
     config_start = ThinDisk.config_start | dict(
         rhtraits=dict(type='sech2', zmax=6))
 

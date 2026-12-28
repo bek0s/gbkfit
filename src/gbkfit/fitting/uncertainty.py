@@ -63,8 +63,8 @@ class UncertaintyOptions(Serializable):
     """
 
     config_titles = dict(
-        covariance='Covariance',
-        scale='Scale by the chi-square',
+        covariance='Parameter errors',
+        scale='Scale errors by reduced chi-square',
         laplace_samples='Laplace samples',
         rcond='Cut of singular values')
 

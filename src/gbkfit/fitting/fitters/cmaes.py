@@ -168,9 +168,9 @@ class FitterCMAES(Fitter):
         popsize='First population',
         restarts='Restarts',
         bipop='Alternate population sizes',
-        maxfevals='Most evaluations',
-        tolfun='Tolerance of the merit',
-        tolx='Tolerance of the step',
+        maxfevals='Maximum evaluations',
+        tolfun='Merit tolerance',
+        tolx='Step tolerance',
         sigma='Sigma',
         verbose='Print the progress')
 
