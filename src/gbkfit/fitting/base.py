@@ -8,7 +8,7 @@ import dataclasses
 import importlib.metadata
 import logging
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Literal, NamedTuple, Self,
     TypeAlias)
@@ -25,7 +25,7 @@ from gbkfit.fitting._orientations import in_range
 from gbkfit.fitting.evaluation_log import EvaluationLog
 from gbkfit.fitting.fitparams import FitParam, FitParamClass
 from gbkfit.fitting.problem import FitProblem, Merit
-from gbkfit.fitting.progress import FitWork, ProgressObserver
+from gbkfit.fitting.progress import ProgressObserver
 from gbkfit.fitting.result import (
     Evidence, FitResult, FitSolution, Posterior)
 from gbkfit.fitting.uncertainty import (
@@ -337,21 +337,21 @@ class Fitter(TypedSerializable, abc.ABC):
         """
         return {}
 
-    def work(self, fit_params: Mapping[str, FitParam]) -> FitWork | None:
+    def step_models(self, nfree: int) -> int | None:
         """
-        Return how many models a fit of free elements evaluates (without
-        those of its uncertainty), as far as its options tell.
+        Return the models that each step of a fit evaluates, which its
+        progress tells (see FitProgress).
 
         Parameters
         ----------
-        fit_params : Mapping of str to FitParam
-            The options of each free element (see check).
+        nfree : int
+            The number of free elements.
 
         Returns
         -------
-        FitWork or None
-            Its work; None if its options do not tell (e.g. of nested
-            sampling).
+        int or None
+            The models; None if it does not go by steps of as many
+            models each (e.g. nested sampling).
         """
         return None
 
@@ -434,7 +434,7 @@ class Fitter(TypedSerializable, abc.ABC):
         problem = FitProblem(
             objective, params, [p.prior() for p in fit_params.values()],
             observers, control=control, log=log, pool=pool,
-            merit=self._merit, work=self.work(fit_params))
+            merit=self._merit, step_models=self.step_models(len(fit_params)))
         try:
             return self._fit(problem, params, fit_params, uncertainty)
         finally:

@@ -344,24 +344,6 @@ class Merits:
 
 
 @dataclasses.dataclass
-class FitCost:
-    """
-    What a fit of a setup costs (see Renders.fit_cost): the time of a
-    model (of all its observations, compared with their data; seconds);
-    the models that its fitter evaluates, as far as they are known
-    before it runs, in parts of so many models each (of a unit,
-    e.g. 'step'; the number of parts, None if it stops at a tolerance;
-    see gbkfit.fitting.FitWork); and the refits of its bootstrap, None
-    without one.
-    """
-    seconds: float
-    models: int | None
-    unit: str | None
-    parts: int | None
-    refits: int | None
-
-
-@dataclasses.dataclass
 class Observed:
     """
     A galaxy as an observation sees it (see Renders.observed): the type
@@ -974,49 +956,6 @@ class Renders:
                     yield loaded, loaded.evaluate(space.free_reference())
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
-
-    def fit_cost(
-            self,
-            path: str,
-            setup: Mapping[str, Any],
-            progress: Callable[[str], None] | None = None
-    ) -> FitCost:
-        """
-        Return what a fit of a setup of the given options costs, as the
-        file of a path of a project (relative to the workspace; e.g. as
-        it is edited; see FitCost): the time of its models is measured
-        on the driver that the setup itself names, that of the fit
-        (see gbkfit.setup.model_seconds); telling progress the stage it
-        reaches, if given.
-
-        Raises
-        ------
-        Invalid
-            If the setup has an error, no data or no free parameter, or
-            its driver is not of this machine.
-        """
-        tell = progress or _quiet
-        tell('setting up')
-        filename = self._workspace.path(path)
-        try:
-            config = gbkfit.setup.read_config(
-                filename, texts={filename: config_text(setup)})
-            # The time is that of one model: workers evaluate several
-            config.config.pop('workers', None)
-            with gbkfit.setup.load(config) as loaded:
-                fitter, params = loaded.fitter(), loaded.params()
-                work = None if fitter is None else fitter.work(
-                    fitter.load_fit_params(params))
-                tell('timing')
-                seconds = gbkfit.setup.model_seconds(loaded)
-                bootstrap = loaded.bootstrap_options()
-        except (ConfigError, ValueError, TypeError, RuntimeError,
-                ImportError, OSError) as e:
-            raise Invalid(error_message(e)) from e
-        models, unit, parts = work or (None, None, None)
-        return FitCost(
-            seconds, models, unit, parts,
-            None if bootstrap is None else bootstrap.nsamples())
 
     def run_curves(
             self,

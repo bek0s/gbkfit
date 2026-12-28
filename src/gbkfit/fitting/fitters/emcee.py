@@ -3,7 +3,6 @@ The emcee MCMC sampler.
 """
 
 import typing
-from collections.abc import Mapping
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
@@ -17,7 +16,6 @@ from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
 from gbkfit.fitting.fitters._detail import (
     FitterWalkers, library_seed, start_walkers)
 from gbkfit.fitting.problem import FitProblem
-from gbkfit.fitting.progress import FitWork
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 
 if TYPE_CHECKING:
@@ -112,8 +110,8 @@ class FitterEmcee(FitterWalkers):
     def libraries(self) -> tuple[str, ...]:
         return ('emcee',)
 
-    def work(self, fit_params: Mapping[str, FitParam]) -> FitWork:
-        return FitWork(self._walkers(len(fit_params)), 'step', self._nsteps)
+    def step_models(self, nfree: int) -> int:
+        return self._walkers(nfree)
 
     def dump(self) -> dict[str, Any]:
         return dict(

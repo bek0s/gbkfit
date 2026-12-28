@@ -1,20 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { costText, stoppedText, timeLeft } from './time';
+import { stoppedText, timeLeft } from './time';
 
 const report = (stage: string, elapsed: number, done: number | null, total: number | null) => ({ stage, elapsed, done, total });
 
-describe('how long a fit takes', () => {
-  it('is that of all its models, if their number is known', () => {
-    expect(costText({ seconds: 0.025, models: 64, unit: 'step', parts: 2500, refits: null }, 1)).toBe('A model takes about 25 ms, the fit (160 000 models) about 1 h 06 min.');
-    expect(costText({ seconds: 0.025, models: 64, unit: 'step', parts: 2500, refits: null }, 4)).toBe('A model takes about 25 ms, the fit (160 000 models) about 16 min 40 s on 4 workers.');
-  });
-
-  it('is that of a step of one that stops at a tolerance, or of a model', () => {
-    expect(costText({ seconds: 0.08, models: 11, unit: 'step', parts: null, refits: 20 }, 1)).toBe('A model takes about 80 ms, a step (11 models) about 880 ms; then 20 refits.');
-    expect(costText({ seconds: 1.234, models: null, unit: null, parts: null, refits: null }, 1)).toBe('A model takes about 1.2 s.');
-  });
-
-  it('is what is left at the pace of the latest reports, as it runs', () => {
+describe('the time left of a fit', () => {
+  it('is at the pace of its latest reports', () => {
     expect(timeLeft([report('fit', 0, 0, 100), report('fit', 10, 20, 100)])).toBe(40);
     // (its bootstrap has a pace of its own)
     const fit = report('fit', 60, null, null);

@@ -36,7 +36,6 @@ __all__ = [
     'Diagnostic',
     'FieldInfo',
     'FileEntry',
-    'FitCostInfo',
     'FitCurvesInfo',
     'FittedDatasetInfo',
     'FittedRunInfo',
@@ -660,22 +659,6 @@ class FluxesInfo(BaseModel):
     unit: str
     total: float
     parts: list[PartFluxInfo]
-
-
-class FitCostInfo(BaseModel):
-    """
-    What a fit of a setup costs: the time of a model on the device that
-    the setup names (seconds, measured), the models that its fitter
-    evaluates, as far as they are known before it runs, in parts of so
-    many models each (of a unit, e.g. 'step'; and how many parts, if it
-    does not stop at a tolerance), and the refits of its bootstrap, if
-    it has one.
-    """
-    seconds: float
-    models: int | None
-    unit: Literal['step', 'point', 'save'] | None
-    parts: int | None
-    refits: int | None
 
 
 class DeviceInfo(BaseModel):

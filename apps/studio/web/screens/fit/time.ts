@@ -1,11 +1,7 @@
-// How long a fit takes, in words: before it runs, from the time of a
-// model, which the server measures, and the models that its fitter
-// evaluates (see the server's /setups/cost); and as it runs, from its
-// reports (see the library's FitProgress).
-import type { FitReport, useSetupCost } from '../../api/queries';
-import { duration, grouped, significant } from '../../components/format';
-
-export type FitCost = NonNullable<ReturnType<typeof useSetupCost>['data']>;
+// How far a fit is, as it runs, from its reports (see the library's
+// FitProgress)
+import type { FitReport } from '../../api/queries';
+import { grouped } from '../../components/format';
 
 // The reports that the pace of a fit is taken from: the latest ones, as
 // it can change (e.g. on a machine that does something else too), and the
@@ -13,21 +9,6 @@ export type FitCost = NonNullable<ReturnType<typeof useSetupCost>['data']>;
 // what it had done
 const RECENT = 10;
 const SPAN = 1;
-
-// A time that can be short (e.g. '80 ms', '1.2 s', '14 min 06 s')
-export function shortTime(seconds: number): string {
-  if (seconds < 1) return `${significant(1000 * seconds, 2)} ms`;
-  return seconds < 10 ? `${significant(seconds, 2)} s` : duration(seconds);
-}
-
-// What a fit of a cost takes on a number of workers: the time of a model,
-// and of all of its models, if they are known, else of a step of it
-export function costText({ seconds, models, unit, parts, refits }: FitCost, workers: number): string {
-  const on = workers > 1 ? ` on ${workers} workers` : '';
-  const all = models === null ? null : models * (parts ?? 1);
-  const time = all === null ? '' : `, ${parts === null ? `a ${unit}` : 'the fit'} (${grouped(all)} models) about ${shortTime((all * seconds) / workers)}${on}`;
-  return `A model takes about ${shortTime(seconds)}${time}${refits === null ? '' : `; then ${grouped(refits)} refits`}.`;
-}
 
 type Progress = Pick<FitReport, 'stage' | 'elapsed' | 'done' | 'total'>;
 

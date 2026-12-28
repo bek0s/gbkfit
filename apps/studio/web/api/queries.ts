@@ -569,18 +569,6 @@ export function useDevices() {
   return useQuery({ queryKey: ['devices'], refetchInterval: 15_000, queryFn: () => data(api.GET('/api/v1/devices')) });
 }
 
-// What a fit of a setup of the given options costs (see the server's
-// /setups/cost): asked again as anything but the values of its parameters
-// changes, or how many are free, which its description says (free)
-export function useSetupCost(path: string, setup: Record<string, unknown> | undefined, free: string, enabled: boolean) {
-  return useQuery({
-    queryKey: keys.view('setup-cost', path, JSON.stringify({ ...setup, params: undefined }), free),
-    enabled: enabled && setup !== undefined,
-    retry: false,
-    queryFn: ({ signal }) => data(api.POST('/api/v1/setups/cost', { signal, body: { path, setup: setup ?? {} } })),
-  });
-}
-
 // Keep the files of a preview of prep (see the server's JobRequest);
 // resolves to the job, of the files kept
 export function useKeepJob() {

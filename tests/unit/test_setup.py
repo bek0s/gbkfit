@@ -285,23 +285,6 @@ def test_a_setup_takes_the_parameters_of_its_group():
         gbkfit.Setup(group, params)
 
 
-def test_the_models_of_a_setup_are_timed_at_new_values(tmp_path):
-    # Each evaluated anew, as those of a fit
-    config = dict(
-        version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
-        observations=[imaged()],
-        datasets=[noisy_image(tmp_path / 'image.fits')], params=PARAMS)
-    with gbkfit.load(config) as loaded:
-        timers = loaded.group_plan().timers()
-        seconds = gbkfit.setup.model_seconds(loaded, most=0)
-        assert 0 < seconds < 60
-        assert timers.stats()['model_eval'].to_dict()['count'] == 2
-    del config['datasets']
-    with gbkfit.load(config | dict(observations=[observation()])) as loaded:
-        with pytest.raises(ValueError, match='no observation has data'):
-            gbkfit.setup.model_seconds(loaded)
-
-
 def noisy_image(path, seed=1, size=(8, 8)):
     """
     Write an image of values of noise of errors 0.1, of a size (x, y),

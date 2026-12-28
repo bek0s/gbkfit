@@ -23,7 +23,6 @@ from gbkfit.fitting.fitters._detail import (
     LOWEST_LOG_LIKELIHOOD, library_seed)
 from gbkfit.fitting.fitters._tables import TableLayout, table_layout
 from gbkfit.fitting.problem import FitProblem
-from gbkfit.fitting.progress import FitWork
 from gbkfit.fitting.result import Evidence
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 
@@ -150,9 +149,6 @@ class FitterDNest4(Fitter):
     def libraries(self) -> tuple[str, ...]:
         # DNest4 is built into gbkfit
         return ()
-
-    def work(self, fit_params: Mapping[str, FitParam]) -> FitWork:
-        return FitWork(self._save_interval, 'save', self._max_saves)
 
     def dump(self) -> dict[str, Any]:
         return dict(

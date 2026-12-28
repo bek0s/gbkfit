@@ -1,9 +1,8 @@
 // The foot of the sheet of a new run: how many of its parameters the fit
-// frees, and the reduced χ² where it starts, beside that of the last run
-// (how long it takes in the tooltip); or, of one that cannot run, why; then
-// where it runs, and Run.
+// frees, and the reduced χ² where it starts, beside that of the last run;
+// or, of one that cannot run, why; then where it runs, and Run.
 import { lowerFirst } from '@mantine/hooks';
-import { useSetupCost, useSetupStartChi2 } from '../../api/queries';
+import { useSetupStartChi2 } from '../../api/queries';
 import { significant } from '../../components/format';
 import { useProblemList } from '../../components/Problems';
 import { Button } from '../../components/ui/basics';
@@ -12,7 +11,6 @@ import { countsText } from './groups';
 import type { SetupParam } from './Recipe';
 import { datasetOf, itemsOf, type Options } from './recipe';
 import { nameOf, useFitRuns, useResultGlances, type SharedChanges } from './Runs';
-import { costText } from './time';
 
 // Whether a recipe can run, as the library and the machine say, and what
 // runs it
@@ -54,11 +52,8 @@ export function DraftFoot({
   const lacks = lackOf(setup);
   const change = shared !== null && shared.changed.length > 0 ? `Changed since ${shared.since}` : null;
   const reason = failed ?? errors[0]?.problem.message ?? lacks ?? change ?? refusal;
-  // (a model is timed once the pictures have their first one)
   const chi2 = useSetupStartChi2(path, setup);
-  const cost = useSetupCost(path, setup, countsText(params), chi2 !== null && reason === null);
   const last = useLastResult(project, name, path);
-  const time = cost.data ? costText(cost.data, typeof setup.workers === 'number' ? setup.workers : 1) : cost.error ? `Its time is not known: ${cost.error.message}` : undefined;
   const starts = chi2 === null ? '' : `Starts at χ²ᵣ ${significant(chi2, 4)}${last ? `, ${last.name}: ${significant(last.chi2, 4)}` : ''}`;
   return (
     <>
@@ -73,7 +68,7 @@ export function DraftFoot({
             {reason}
           </span>
         ) : (
-          <span title={[starts, time].filter(Boolean).join('\n')}>{isPending ? 'Checking…' : starts}</span>
+          <span title={starts || undefined}>{isPending ? 'Checking…' : starts}</span>
         )}
       </div>
       <span className="fit-foot-end">

@@ -46,7 +46,7 @@ from .models import (
     CheckResult, ComponentPartInfo, ComponentType, CopyRequest, CubeRenderInfo,
     DatasetGivesInfo, DatasetGivesRequest, DatasetMapRequest,
     DatasetMomentsRequest, DatasetPictureInfo, DatasetPictureRequest,
-    DatasetRequest, DeviceInfo, FitCostInfo, FitCurvesInfo, FittedRunInfo,
+    DatasetRequest, DeviceInfo, FitCurvesInfo, FittedRunInfo,
     FitterKindInfo, FitterRequest, FluxesInfo, FolderInfo,
     GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
     GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
@@ -933,22 +933,6 @@ def setup_changes(
     return None if changes is None else [
         ChangeInfo.model_validate(change, from_attributes=True)
         for change in changes]
-
-
-@router.post('/setups/cost')
-async def setup_cost(
-        server: ServerDep, request: SetupRequest, connection: Request
-) -> FitCostInfo:
-    """
-    Measure what a fit of a setup of the given options costs, before it
-    runs (see Renders.fit_cost): the time of a model on the device that
-    the setup names, and how many models its fitter evaluates.
-    """
-    cost = await server.renders.render(
-        'fit_cost', dict(path=request.path, setup=request.setup),
-        f"the time of a model of {request.path.rsplit('/', 1)[-1]}",
-        connection.is_disconnected)
-    return FitCostInfo.model_validate(cost, from_attributes=True)
 
 
 @router.get('/recipes/{path:path}')

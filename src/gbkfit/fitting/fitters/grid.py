@@ -17,7 +17,6 @@ from gbkfit.fitting.base import (
     FitRun, Fitter, FitterInfo, MeritChoice, NoSolutionError)
 from gbkfit.fitting.fitparams import FitParam
 from gbkfit.fitting.problem import FitProblem
-from gbkfit.fitting.progress import FitWork
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 from gbkfit.params import FreeElement, Prior
 
@@ -168,11 +167,6 @@ class FitterGrid(Fitter):
 
     def libraries(self) -> tuple[str, ...]:
         return ()
-
-    def work(self, fit_params: Mapping[str, FitParam]) -> FitWork:
-        params = typing.cast(Mapping[str, FitParamGrid], fit_params)
-        return FitWork(1, 'point', math.prod(
-            len(param.values()) for param in params.values()))
 
     def dump(self) -> dict[str, Any]:
         return dict(
