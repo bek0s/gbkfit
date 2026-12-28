@@ -3,23 +3,20 @@
 // section (its observations, and the PSFs, LSFs and noise they can share
 // by name), each with how many there are, and a table of the blocks of the
 // tab shown (see BlockRow), which the page remembers. An observation has
-// its kind, its grid (its own: the data a setup pairs it with have
-// theirs), and its PSF, LSF and noise in a few words, each with a link to
-// its block if it is shared; a shared part has its kind and its size (the
-// FWHM of a PSF or an LSF as the server draws it, the level of a noise). A
-// sign before a name says the worst of its problems, as the library finds
-// them (of an observation, alone), all of them on hover. A click on the
-// head of a column sorts by it, as the page remembers.
+// its kind, its pixels and channels (its own: the data a setup pairs it
+// with have theirs), and its PSF, LSF and noise in a few words, each with a
+// link to its block if it is shared; a shared part has its kind and its
+// size (the FWHM of a PSF or an LSF as the server draws it, the level of a
+// noise). A sign after a name says the worst of its problems, as the
+// library finds them (of an observation, alone), all of them on hover. A
+// click on the head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
 import { blockPath, useBlockPath, useLsfView, useObservationDescription, usePartDescription, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
-import { significant, when } from '../../components/format';
-import { LinkIcon } from '../../components/icons';
+import { inSentence, significant } from '../../components/format';
 import { isObject, titleOf, type Defs, type Options } from '../../components/schema';
-import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
-import { BlockRow, ColumnHeads, problemsOf, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../components/remember';
+import { Tabs, ViewBar } from '../../components/ui/views';
+import { BlockLink, BlockRow, BlockTable, NoValue, problemsOf, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
 import { overviewOf } from '../../shell/navigation';
-import { kindOf } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { FROM_DATA } from '../../components/OptionRows';
 import { noiseOf, objectAt, pairOf, textAt } from './model';
@@ -27,19 +24,18 @@ import { noiseOf, objectAt, pairOf, textAt } from './model';
 // The folders of the section, a tab each
 type Folder = 'observations' | 'psfs' | 'lsfs' | 'noise';
 
-const NOISE_TIP = 'Added to mock data';
-
-const TABS: { key: Folder; title: string; adds: string; tip?: string }[] = [
-  { key: 'observations', title: 'Observations', adds: 'Add an observation' },
-  { key: 'psfs', title: 'PSFs', adds: 'Add a PSF' },
-  { key: 'lsfs', title: 'LSFs', adds: 'Add an LSF' },
-  { key: 'noise', title: 'Noise', adds: 'Add a noise', tip: NOISE_TIP },
+const TABS: { key: Folder; title: string; tip?: string }[] = [
+  { key: 'observations', title: 'Observations' },
+  { key: 'psfs', title: 'PSFs' },
+  { key: 'lsfs', title: 'LSFs' },
+  { key: 'noise', title: 'Noise', tip: 'Added to mock data' },
 ];
 
 const OBSERVATION_COLUMNS: Column[] = [
   { key: 'name', title: 'Observation', by: 'name' },
   { key: 'kind', title: 'Kind', by: 'kind' },
-  { key: 'grid', title: 'Grid', by: 'the number of values', numeric: true },
+  { key: 'pixels', title: 'Pixels', by: 'the number of pixels', numeric: true },
+  { key: 'channels', title: 'Channels', by: 'the number of channels', numeric: true },
   { key: 'psf', title: 'PSF', by: 'the FWHM of the PSF' },
   { key: 'lsf', title: 'LSF', by: 'the FWHM of the LSF' },
   { key: 'noise', title: 'Noise', by: 'the noise added to mock data' },
@@ -64,71 +60,36 @@ function partColumns(title: string, size: string, by: string): Column[] {
 }
 
 export function ObservationsOverview() {
-  const { project, startAdding, screen, go } = useStudio();
+  const { project, screen, go } = useStudio();
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
   const defs = useSchema().data?.$defs as Defs | undefined;
   if (project === null) return null;
   const tab = TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
-  const names = pieces[tab.key] ?? [];
-  const modified = info?.modified[tab.key] ?? {};
+  const folder = tab.key;
+  const names = pieces[folder] ?? [];
+  const modified = info?.modified[folder] ?? {};
   return (
-    <section className="screen ov-screen">
-      <div className="ov-scroll">
-        <TableTabs
-          label="The blocks of the section"
-          tabs={TABS.map(({ key, title, tip }) => ({ key, title, tip, count: (pieces[key] ?? []).length }))}
-          shown={tab.key}
-          onShow={(folder) => go(overviewOf(folder))}
-          addLabel={tab.adds}
-          onAdd={() => startAdding(tab.key)}
-        />
-        {tab.key === 'observations' ? (
-          <ObservationTable project={project} names={names} pieces={pieces} defs={defs} modified={modified} />
-        ) : (
-          // (one table of each kind: its order and its rows its own)
-          <PartTable key={tab.key} project={project} folder={tab.key} names={names} defs={defs} modified={modified} />
-        )}
-      </div>
+    <section className="screen">
+      <ViewBar>
+        <Tabs label="The blocks of the section" items={TABS.map(({ key, title, tip }) => ({ value: key, label: title, title: tip, count: (pieces[key] ?? []).length }))} value={folder} onChange={(next) => go(overviewOf(next))} />
+      </ViewBar>
+      {folder === 'observations' ? (
+        <BlockTable id="observations" columns={OBSERVATION_COLUMNS} names={names} none="No observations yet">
+          {(row) => <ObservationRow project={project} pieces={pieces} defs={defs} modified={modified[row.name] ?? null} {...row} />}
+        </BlockTable>
+      ) : (
+        // (one table of each kind: its order and its rows its own)
+        <BlockTable key={folder} id={folder} columns={PART_COLUMNS[folder]} names={names} none={`No ${inSentence(tab.title)} yet`}>
+          {(row) => <PartRow project={project} folder={folder} defs={defs} modified={modified[row.name] ?? null} {...row} />}
+        </BlockTable>
+      )}
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
 // The observations
-
-function ObservationTable({
-  project,
-  names,
-  pieces,
-  defs,
-  modified,
-}: {
-  project: string;
-  names: string[];
-  // The blocks of the project, by folder
-  pieces: Record<string, string[]>;
-  defs: Defs | undefined;
-  // When the file of each last changed (ISO 8601)
-  modified: Record<string, string>;
-}) {
-  const [sort, setSort] = useRemembered<Sort>('observations:sort', { column: 'name', down: false });
-  // (the values of each row, as it reads them)
-  const [values, report] = useRowValues();
-  const sorted = sortedKeys(names, values, sort);
-  const focusOf = useRowFocus(sorted);
-  if (names.length === 0) return <p className="ov-empty">The project has no observation yet: how an instrument sees the galaxies.</p>;
-  return (
-    <table className="ov-table">
-      <ColumnHeads columns={OBSERVATION_COLUMNS} sort={sort} onSort={setSort} />
-      <tbody>
-        {sorted.map((name) => (
-          <ObservationRow key={name} project={project} name={name} pieces={pieces} defs={defs} modified={modified[name] ?? null} focus={focusOf(name)} onValues={report} />
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 function ObservationRow({
   project,
@@ -140,15 +101,12 @@ function ObservationRow({
   onValues,
 }: {
   project: string;
-  name: string;
+  // The blocks of the project, by folder
   pieces: Record<string, string[]>;
   defs: Defs | undefined;
   // When its file last changed (ISO 8601; null: not known)
   modified: string | null;
-  // How the keyboard reaches it (see useRowFocus)
-  focus: RowFocus;
-  onValues: (name: string, row: RowValues | null) => void;
-}) {
+} & TableRow) {
   const options = optionsOf(usePiece(useBlockPath(project, 'observations', name)).data);
   const title = (family: string, type: unknown) => titleOf(defs, family, String(type));
   // (the path of the block of the project a part names; null: none, or
@@ -170,36 +128,36 @@ function ObservationRow({
   const psf = usePartSize(project, 'psf', psfOptions, null);
   const lsf = usePartSize(project, 'lsf', lsfOptions, rest);
 
-  const reading = options === undefined;
-  const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
+  const none = <NoValue reading={options === undefined} />;
   const kindTitle = options ? title('observation', options.type) : null;
-  const grid = gridOf(options);
+  // (its own; null: it gives none)
+  const pixels = options?.size == null ? null : pairOf(options.size);
+  const channelCount = objectAt(options ?? {}, 'spectral').size;
+  const channels = typeof channelCount === 'number' ? channelCount : null;
   const psfText = partText(instrument.psf, psfOptions, psf, (type) => title('psf', type), pathOf('psfs', instrument.psf) !== null);
   const lsfText = partText(instrument.lsf, lsfOptions, lsf, (type) => title('lsf', type), pathOf('lsfs', instrument.lsf) !== null);
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
   const described = useObservationDescription(project, options, [psfPiece, lsfPiece, noisePiece]);
   const problems = problemsOf({ ...described, data: described.data?.problems });
+  // (a size that it has not: that of the data of a fit, or none)
+  const unsized = (key: string) => (described.data?.from_data.includes(key) ? <span className="ov-faint">{FROM_DATA}</span> : none);
 
   // (what the row sorts by)
-  const time = modified === null ? null : Date.parse(modified);
+  const time = timeOf(modified);
   const row = useMemo<RowValues>(
-    () => ({ name, kind: kindTitle, grid: grid?.count ?? null, psf: psf.value, lsf: lsf.value, noise: noiseText, modified: time }),
-    [name, kindTitle, grid?.count, psf.value, lsf.value, noiseText, time],
+    () => ({ name, kind: kindTitle, pixels: pixels && pixels[0] * pixels[1], channels, psf: psf.value, lsf: lsf.value, noise: noiseText, modified: time }),
+    [name, kindTitle, pixels?.join(), channels, psf.value, lsf.value, noiseText, time],
   );
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder="observations" name={name} focus={focus} problems={problems}>
-      <td>{kindTitle ?? dash}</td>
-      <td className="ov-num">{grid?.text ?? (described.data?.from_data.length ? <span className="ov-faint">{FROM_DATA}</span> : dash)}</td>
-      <PartCell folder="psfs" value={instrument.psf} exists={pathOf('psfs', instrument.psf) !== null} text={psfText ?? dash} tip={psf.error} />
-      <PartCell folder="lsfs" value={instrument.lsf} exists={pathOf('lsfs', instrument.lsf) !== null} text={lsfText ?? dash} tip={lsf.error} />
-      <PartCell
-        folder="noise"
-        value={options?.noise}
-        exists={pathOf('noise', options?.noise) !== null}
-        text={noiseText ?? dash}
-      />
-      <td className="ov-time">{modified === null ? dash : when(modified)}</td>
+      <td>{kindTitle ?? none}</td>
+      <td className="ov-num">{pixels?.join(' × ') ?? unsized('size')}</td>
+      <td className="ov-num">{channels ?? unsized('spectral')}</td>
+      <PartCell folder="psfs" value={instrument.psf} exists={pathOf('psfs', instrument.psf) !== null} text={psfText ?? none} tip={psf.error} />
+      <PartCell folder="lsfs" value={instrument.lsf} exists={pathOf('lsfs', instrument.lsf) !== null} text={lsfText ?? none} tip={lsf.error} />
+      <PartCell folder="noise" value={options?.noise} exists={pathOf('noise', options?.noise) !== null} text={noiseText ?? none} />
+      <TimeCell time={modified} />
     </BlockRow>
   );
 }
@@ -218,134 +176,41 @@ function PartCell({ folder, value, exists, text, tip }: { folder: string; value:
   );
 }
 
-// A link in a row to a block of the project it names (not a click on the
-// row), as a chip with a sign of a link; its name alone if the project has
-// none of that name
-function BlockLink({ folder, name, exists }: { folder: string; name: string; exists: boolean }) {
-  const { go } = useStudio();
-  const kind = kindOf(folder).toLowerCase();
-  if (!exists) {
-    return (
-      <span className="ov-shared" data-missing title={`The project has no ${kind} ${name}`}>
-        <LinkIcon />
-        {name}
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      // (not a stop of Tab: the row is)
-      tabIndex={-1}
-      className="ov-shared"
-      title={`Shared: open the ${kind} ${name}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        go({ kind: 'block', folder, name });
-      }}
-    >
-      <LinkIcon />
-      {name}
-    </button>
-  );
-}
-
 // A PSF or an LSF of an observation in a few words, its kind and its size
 // (e.g. 'Gaussian 3.53″'), of its options (of the project, if it has the
 // block it names, or in place); '…' while they are read, none if it has
 // none or they cannot be
 function partText(value: unknown, options: Options | undefined, size: Size, titleOf: (type: unknown) => string, exists: boolean): ReactNode | null {
   if (value == null || (typeof value === 'string' && !exists)) return null;
-  if (options === undefined) return <span className="ov-faint">…</span>;
+  if (options === undefined) return <NoValue reading />;
   return `${titleOf(options.type)}${size.text ? ` ${size.text}` : ''}`;
-}
-
-// The grid of an observation in a few words (e.g. '114 × 114 · 115': its
-// pixels, and its channels if it has them), and its number of values,
-// which its column sorts by: its size, and the number of its channels if
-// given; none if it has none
-function gridOf(options: Options | undefined): { text: string; count: number } | null {
-  if (!options || options.size == null) return null;
-  const channels = objectAt(options, 'spectral').size;
-  return gridText(typeof channels === 'number' ? [...pairOf(options.size), channels] : pairOf(options.size));
-}
-
-function gridText(shape: number[]): { text: string; count: number } {
-  const [x, y, channels] = shape;
-  return { text: `${[x, y].filter((n) => n !== undefined).join(' × ')}${channels !== undefined ? ` · ${channels}` : ''}`, count: shape.reduce((a, b) => a * b, 1) };
 }
 
 // ---------------------------------------------------------------------------
 // The shared parts: PSFs, LSFs and noise
 
-function PartTable({
-  project,
-  folder,
-  names,
-  defs,
-  modified,
-}: {
-  project: string;
-  folder: Exclude<Folder, 'observations'>;
-  names: string[];
-  defs: Defs | undefined;
-  modified: Record<string, string>;
-}) {
-  const [sort, setSort] = useRemembered<Sort>(`${folder}:sort`, { column: 'name', down: false });
-  const [values, report] = useRowValues();
-  const sorted = sortedKeys(names, values, sort);
-  const focusOf = useRowFocus(sorted);
-  if (names.length === 0) return <p className="ov-empty">None shared: each observation gives its own.</p>;
-  return (
-    <table className="ov-table">
-      <ColumnHeads columns={PART_COLUMNS[folder]} sort={sort} onSort={setSort} />
-      <tbody>
-        {sorted.map((name) => (
-          <PartRow key={name} project={project} folder={folder} name={name} defs={defs} modified={modified[name] ?? null} focus={focusOf(name)} onValues={report} />
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function PartRow({
-  project,
-  folder,
-  name,
-  defs,
-  modified,
-  focus,
-  onValues,
-}: {
-  project: string;
-  folder: Exclude<Folder, 'observations'>;
-  name: string;
-  defs: Defs | undefined;
-  modified: string | null;
-  focus: RowFocus;
-  onValues: (name: string, row: RowValues | null) => void;
-}) {
+// (modified: when its file last changed, ISO 8601; null: not known)
+function PartRow({ project, folder, name, defs, modified, focus, onValues }: { project: string; folder: Exclude<Folder, 'observations'>; defs: Defs | undefined; modified: string | null } & TableRow) {
   const options = optionsOf(usePiece(useBlockPath(project, folder, name)).data);
   const family = folder === 'psfs' ? 'psf' : folder === 'lsfs' ? 'lsf' : 'noise';
   // (of an LSF, as its widths give it: at no rest, which those of
   // wavelength or frequency cannot be drawn at)
   const drawn = usePartSize(project, family === 'noise' ? null : family, options, null);
   const size = family === 'noise' ? noiseLevel(options) : drawn;
-  const reading = options === undefined;
-  const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
+  const none = <NoValue reading={options === undefined} />;
   const described = usePartDescription(project, family, options);
   const problems = problemsOf({ ...described, data: described.data?.problems });
   const kindTitle = options && typeof options.type === 'string' ? titleOf(defs, family, options.type) : null;
-  const time = modified === null ? null : Date.parse(modified);
+  const time = timeOf(modified);
   const row = useMemo<RowValues>(() => ({ name, kind: kindTitle, size: size.value, modified: time }), [name, kindTitle, size.value, time]);
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder={folder} name={name} focus={focus} problems={problems}>
-      <td>{kindTitle ?? dash}</td>
+      <td>{kindTitle ?? none}</td>
       <td className="ov-num" title={size.error ?? undefined}>
-        {size.text ?? dash}
+        {size.text ?? none}
       </td>
-      <td className="ov-time">{modified === null ? dash : when(modified)}</td>
+      <TimeCell time={modified} />
     </BlockRow>
   );
 }

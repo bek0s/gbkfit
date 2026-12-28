@@ -33,11 +33,11 @@ export function Home() {
             </Sheet>
           }
           picture={
-            <div className="ov-scroll">
+            <div className="home-fits">
               {info.data.runs.length === 0 && <Steps />}
               {fits.length > 0 && (
                 <>
-                  <TableHeading title="Fits" count={fits.length} addLabel="Add a fit" />
+                  <TableHeading title="Fits" count={fits.length} />
                   <FitTable project={project} fits={fits} />
                 </>
               )}

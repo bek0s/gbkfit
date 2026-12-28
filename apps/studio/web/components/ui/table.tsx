@@ -1,82 +1,45 @@
 // The parts of a table of blocks (e.g. the datasets of a project): its
-// heading (what it lists, how many, and the way to add one: at its top,
-// however long it is), the heads of its columns, which sort it, and its
-// rows, which the keyboard reaches. Its cells are never wrapped: a long
-// text is cut (see Cut), a table too wide for its place scrolls.
-import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+// heading, if what is over it does not say what it lists, the place it
+// scrolls in, the heads of its columns, which sort it, and its rows, which
+// the keyboard reaches. Its cells are never wrapped: a long text is cut
+// (see Cut), a table too wide for its place scrolls.
+import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 
-export function TableHeading({ title, count, onAdd, addLabel }: { title: string; count: number; onAdd?: () => void; addLabel: string }) {
+export function TableHeading({ title, count }: { title: string; count: number }) {
   return (
     <div className="ui-table-heading">
       <h2>{title}</h2>
       <span className="ui-table-count">{count}</span>
-      {onAdd && (
-        <button type="button" className="ui-table-add" aria-label={addLabel} title={addLabel} onClick={onAdd}>
-          + Add
-        </button>
-      )}
     </div>
   );
 }
 
-// A tab of a table of several kinds of blocks: its key, its title, how
-// many blocks it holds, and what it is on hover (none: its title says it)
-export interface TableTab<K extends string> {
-  key: K;
-  title: string;
-  count: number;
-  tip?: string;
-}
-
-// The heading of a table of several kinds of blocks, in place of its
-// title: a tab for each kind (the one shown, chosen; the arrows go from
-// tab to tab), and the button that adds a block of the kind shown
-export function TableTabs<K extends string>({
-  label,
-  tabs,
-  shown,
-  onShow,
-  onAdd,
-  addLabel,
-}: {
-  label: string;
-  tabs: readonly TableTab<K>[];
-  shown: K;
-  onShow: (key: K) => void;
-  onAdd?: () => void;
-  addLabel: string;
-}) {
-  const moveBy = (event: KeyboardEvent<HTMLButtonElement>, by: number) => {
-    const at = tabs.findIndex((tab) => tab.key === shown);
-    const next = (at + by + tabs.length) % tabs.length;
-    event.preventDefault();
-    onShow(tabs[next].key);
-    (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
-  };
+// The place of a table: as it scrolls, the heads of its columns stay at
+// the top, its first column (what each row is) at the left and its last
+// (what is done with a row) at the right; it is marked while some of the
+// table is hidden at a side (see styles.css)
+export function TablePlace({ children }: { children: ReactNode }) {
+  const place = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState({ before: false, after: false });
+  useLayoutEffect(() => {
+    const element = place.current!;
+    const look = () => {
+      const before = element.scrollLeft > 0;
+      const after = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      setHidden((was) => (was.before === before && was.after === after ? was : { before, after }));
+    };
+    const observer = new ResizeObserver(look);
+    observer.observe(element);
+    observer.observe(element.firstElementChild!);
+    element.addEventListener('scroll', look, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', look);
+    };
+  }, []);
   return (
-    <div className="ui-table-heading">
-      <div className="ui-table-tabs" role="tablist" aria-label={label}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={tab.key === shown}
-            tabIndex={tab.key === shown ? 0 : -1}
-            title={tab.tip}
-            onClick={() => onShow(tab.key)}
-            onKeyDown={(event) => (event.key === 'ArrowRight' ? moveBy(event, 1) : event.key === 'ArrowLeft' ? moveBy(event, -1) : undefined)}
-          >
-            {tab.title}
-            <span className="ui-table-count">{tab.count}</span>
-          </button>
-        ))}
-      </div>
-      {onAdd && (
-        <button type="button" className="ui-table-add" aria-label={addLabel} title={addLabel} onClick={onAdd}>
-          + Add
-        </button>
-      )}
+    <div ref={place} className="ov-scroll" data-before={hidden.before || undefined} data-after={hidden.after || undefined}>
+      {children}
     </div>
   );
 }
@@ -118,7 +81,7 @@ export function SortHead({
       <button type="button" className="ui-sort" data-active={active || undefined} title={`Sort by ${by}`} onClick={() => onSort({ column, down: active ? !sort.down : downFirst })}>
         {children}
         <span className="ui-sort-sign" aria-hidden>
-          {active ? (sort.down ? '▼' : '▲') : ''}
+          {active ? (sort.down ? '↓' : '↑') : ''}
         </span>
       </button>
     </th>

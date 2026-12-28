@@ -2,18 +2,15 @@
 // any lens is opened: one row each (see BlockRow), with its pieces (their
 // kinds; their names on hover), its redshift and that of the source its
 // quoted strengths are of, how many parameters it has, and when its file
-// last changed; a sign before its name says the worst of its problems,
+// last changed; a sign after its name says the worst of its problems,
 // all of them on hover. What the library says of it (its parameters and
 // problems) is of the lens as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
 import { useBlockPath, useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
-import { when } from '../../components/format';
 import type { Problem } from '../../components/Problems';
 import { asList, isObject, titleOf, type Defs } from '../../components/schema';
-import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
-import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../components/remember';
+import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 
 const COLUMNS: Column[] = [
@@ -26,72 +23,36 @@ const COLUMNS: Column[] = [
 ];
 
 export function LensesOverview() {
-  const { project, startAdding } = useStudio();
+  const { project } = useStudio();
   const info = useProject(project).data;
-  const names = info?.pieces.lenses ?? [];
   const defs = useSchema().data?.$defs as Defs | undefined;
-  const [sort, setSort] = useRemembered<Sort>('lenses:sort', { column: 'name', down: false });
-  // (the values of each row, as it reads them)
-  const [values, report] = useRowValues();
-  const sorted = sortedKeys(names, values, sort);
-  const focusOf = useRowFocus(sorted);
   if (project === null) return null;
   return (
-    <section className="screen ov-screen">
-      <div className="ov-scroll">
-        <TableHeading title="Lenses" count={names.length} addLabel="Add a lens" onAdd={() => startAdding('lenses')} />
-        {names.length === 0 ? (
-          <p className="ov-empty">The project has no lens yet: the mass in front of a galaxy that bends its light, made of pieces such as an SIE and a shear.</p>
-        ) : (
-          <table className="ov-table">
-            <ColumnHeads columns={COLUMNS} sort={sort} onSort={setSort} />
-            <tbody>
-              {sorted.map((name) => (
-                <LensRow key={name} project={project} name={name} defs={defs} modified={info?.modified.lenses?.[name] ?? null} focus={focusOf(name)} onValues={report} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <section className="screen">
+      <BlockTable id="lenses" columns={COLUMNS} names={info?.pieces.lenses ?? []} none="No lenses yet">
+        {(row) => <LensRow project={project} defs={defs} modified={info?.modified.lenses?.[row.name] ?? null} {...row} />}
+      </BlockTable>
     </section>
   );
 }
 
-function LensRow({
-  project,
-  name,
-  defs,
-  modified,
-  focus,
-  onValues,
-}: {
-  project: string;
-  name: string;
-  defs: Defs | undefined;
-  // When its file last changed (ISO 8601; null: not known)
-  modified: string | null;
-  // How the keyboard reaches it (see useRowFocus)
-  focus: RowFocus;
-  onValues: (name: string, row: RowValues | null) => void;
-}) {
+// (modified: when its file last changed, ISO 8601; null: not known)
+function LensRow({ project, name, defs, modified, focus, onValues }: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'lenses', name)).data;
   const options = isObject(piece) ? piece : undefined;
   const description = useLensDescription(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;
   const problems = described ? (description.data.problems as Problem[]) : [];
-  const reading = options === undefined;
-  const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
-  // (of what the library says: while it is to come; none if it failed)
-  const later = <span className="ov-faint">{description.isError ? '—' : '…'}</span>;
+  const none = <NoValue reading={options === undefined} />;
 
   const pieces = options ? asList(options.pieces) : [];
   const kinds = pieces.map((p) => titleOf(defs, 'lens_piece', String(p.type)));
   const redshift = typeof options?.redshift === 'number' ? options.redshift : null;
   const source = typeof options?.source_redshift === 'number' ? options.source_redshift : null;
   // (what the row sorts by)
-  const time = modified === null ? null : Date.parse(modified);
-  const kindsText = kinds.join(' · ') || null;
+  const time = timeOf(modified);
+  const kindsText = kinds.join(', ') || null;
   const row = useMemo<RowValues>(
     () => ({ name, pieces: kindsText, redshift, source, parameters: params?.length ?? null, modified: time }),
     [name, kindsText, redshift, source, params?.length, time],
@@ -99,11 +60,11 @@ function LensRow({
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder="lenses" name={name} focus={focus} problems={problems}>
-      <td title={pieces.map((p) => String(p.name ?? p.type)).join('\n') || undefined}>{kindsText ?? dash}</td>
-      <td className="ov-num">{redshift ?? dash}</td>
-      <td className="ov-num">{source ?? dash}</td>
-      <td className="ov-num">{params?.length ?? later}</td>
-      <td className="ov-time">{modified === null ? dash : when(modified)}</td>
+      <td title={pieces.map((p) => String(p.name ?? p.type)).join('\n') || undefined}>{kindsText ?? none}</td>
+      <td className="ov-num">{redshift ?? none}</td>
+      <td className="ov-num">{source ?? none}</td>
+      <td className="ov-num">{params?.length ?? <NoValue reading={!description.isError} />}</td>
+      <TimeCell time={modified} />
     </BlockRow>
   );
 }

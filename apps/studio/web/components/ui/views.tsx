@@ -192,10 +192,11 @@ export function MoreTab({ label, entries }: { label: string; entries: MenuEntry[
   );
 }
 
-// A button of the tools of an icon, pressed while what it turns on is on
-export function ToolButton({ label, pressed, disabled, onClick, children }: { label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+// A button of the tools of an icon, pressed while what it turns on is on;
+// its label is its tooltip, unless it has another (e.g. why it is off)
+export function ToolButton({ label, title = label, pressed, disabled, onClick, children }: { label: string; title?: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className="tool-button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+    <button type="button" className="tool-button" title={title} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       {children}
     </button>
   );

@@ -1,22 +1,23 @@
 // The datasets of the project at a glance, the screen of the section
 // before any dataset is opened: one row each (a click opens it; its menu,
-// at its end or of a right click, renames or deletes it), with what it is
-// (its kind), its pixels and channels and their size, its beam, the unit
-// of its values (of each map of moments, if theirs differ), whether prep
-// made its files, and when its file last changed; a sign before its name
-// says the worst of its problems (see problemsOf), all of them on hover;
-// a long name or unit is cut (all of it on hover). A click on the head of
-// a column sorts by it, as the page remembers: a pair of numbers (the
-// pixels, their size, the beam) by the area it spans.
+// at its end or of a right click, renames or deletes it), with a small
+// picture of it, what it is (its kind), its pixels and channels and their
+// size, its beam, the unit of its values (of each map of moments, if
+// theirs differ), whether its files are copies that prep edited, and when
+// its file last changed; a sign after its name says the worst of its
+// problems (see problemsOf), all of them on hover; a long name or unit is
+// cut (all of it on hover). A click on the head of a column sorts by it,
+// as the page remembers: a pair of numbers (the pixels, their size, the
+// beam) by the area it spans.
 import { useMemo } from 'react';
 import type { components } from '../../api/schema';
 import { useBlockPath, usePiece, usePreparation, useProject } from '../../api/queries';
-import { significant, when } from '../../components/format';
+import { significant } from '../../components/format';
+import { hasError } from '../../components/Problems';
+import { DatasetThumbnail } from '../../components/Thumbnail';
 import { unitText } from '../../components/units';
 import { Cut } from '../../components/ui/cut';
-import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
-import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../components/remember';
+import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 import { useDatasetProblems, useDatasetTitle, useKindInfo, useResolved } from './hooks';
 import { draftOfDataset, isReading, kindOfType, NO_DRAFT, slotTitle } from './model';
@@ -33,7 +34,7 @@ const COLUMNS: Column[] = [
   { key: 'channels', title: 'Channels', by: 'the number of channels', numeric: true },
   { key: 'beam', title: 'Beam', by: 'the area of the beam', numeric: true },
   { key: 'unit', title: 'Unit', by: 'unit' },
-  { key: 'prepared', title: 'Prepared', by: 'whether prep made the files' },
+  { key: 'prepared', title: 'Edited copy', by: 'whether its files are edited copies' },
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
@@ -41,51 +42,20 @@ const COLUMNS: Column[] = [
 const UNIT_CAP = 20;
 
 export function DatasetsOverview() {
-  const { project, startAdding } = useStudio();
+  const { project } = useStudio();
   const info = useProject(project).data;
-  const names = info?.pieces.datasets ?? [];
-  const [sort, setSort] = useRemembered<Sort>('datasets:sort', { column: 'name', down: false });
-  // (the values of each row, as it reads them)
-  const [values, report] = useRowValues();
-  const sorted = sortedKeys(names, values, sort);
-  const focusOf = useRowFocus(sorted);
   if (project === null) return null;
   return (
-    <section className="screen ov-screen">
-      <div className="ov-scroll">
-        <TableHeading title="Datasets" count={names.length} addLabel="Add a dataset" onAdd={() => startAdding('datasets')} />
-        {names.length === 0 ? (
-          <p className="ov-empty">The project has no data yet: a cube or maps from FITS files, prepared and kept beside their originals.</p>
-        ) : (
-          <table className="ov-table">
-            <ColumnHeads columns={COLUMNS} sort={sort} onSort={setSort} />
-            <tbody>
-              {sorted.map((name) => (
-                <DatasetRow key={name} project={project} name={name} modified={info?.modified.datasets?.[name] ?? null} focus={focusOf(name)} onValues={report} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <section className="screen">
+      <BlockTable id="datasets" columns={COLUMNS} names={info?.pieces.datasets ?? []} none="No datasets yet">
+        {(row) => <DatasetRow project={project} modified={info?.modified.datasets?.[row.name] ?? null} {...row} />}
+      </BlockTable>
     </section>
   );
 }
 
-function DatasetRow({
-  project,
-  name,
-  modified,
-  focus,
-  onValues,
-}: {
-  project: string;
-  name: string;
-  // When its file last changed (ISO 8601; null: not known)
-  modified: string | null;
-  // How the keyboard reaches it (see useRowFocus)
-  focus: RowFocus;
-  onValues: (name: string, row: RowValues | null) => void;
-}) {
+// (modified: when its file last changed, ISO 8601; null: not known)
+function DatasetRow({ project, name, modified, focus, onValues }: { project: string; modified: string | null } & TableRow) {
   const options = usePiece(useBlockPath(project, 'datasets', name)).data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
@@ -98,7 +68,7 @@ function DatasetRow({
   const failed = arrays?.errors.data;
   const maps = kind === 'moments' ? Object.keys(draft.items).length : null;
   const reading = options === undefined || (array === undefined && failed === undefined);
-  const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
+  const none = <NoValue reading={reading} />;
   const preparation = usePreparation(item?.files.data?.file ?? null);
   const problems = useDatasetProblems(project, resolved, info !== undefined && !isReading(resolved));
   // (the unit of the values: of each map, as given or as its header says,
@@ -113,33 +83,37 @@ function DatasetRow({
   const unit = perMap ? 'per map' : (units[0]?.unit ?? null);
   const [pixels, pixelSize, channelCount, beamSize] = array ? [array.shape[0] * array.shape[1], pixelSide(array), kind === 'cube' ? array.shape[2] : null, beamSide(array)] : [null, null, null, null];
   const prepared = preparation.isLoading ? null : preparation.data ? 'yes' : 'no';
-  const time = modified === null ? null : Date.parse(modified);
+  const time = timeOf(modified);
   const row = useMemo<RowValues>(
     () => ({ name, kind: kindTitle, pixels, pixelSize, channels: channelCount, beam: beamSize, unit, prepared, modified: time }),
     [name, kindTitle, pixels, pixelSize, channelCount, beamSize, unit, prepared, time],
   );
   useReportRow(name, row, onValues);
+  // (one with an error has no picture)
+  const pictured = array && !hasError(problems) ? name : null;
   return (
-    <BlockRow project={project} folder="datasets" name={name} focus={focus} problems={problems}>
+    <BlockRow project={project} folder="datasets" name={name} focus={focus} problems={problems} picture={<DatasetThumbnail project={project} dataset={pictured} label={name} size={26} />}>
       <td>
-        {kindTitle ?? dash}
-        {maps !== null && <span className="ov-faint"> · {maps}</span>}
+        {kindTitle ?? none}
+        {maps !== null && `, ${maps}`}
       </td>
-      <td className="ov-num">{array ? `${array.shape[0]} × ${array.shape[1]}` : dash}</td>
-      <td className="ov-num">{array?.step ? pixelSizeText(array.step) : dash}</td>
-      <td className="ov-num">{array ? (kind === 'cube' ? channels(array) : '—') : dash}</td>
-      <td className="ov-num">{array ? beam(array) : dash}</td>
-      <td className="ov-unit">
+      <td className="ov-num">{array ? `${array.shape[0]} × ${array.shape[1]}` : none}</td>
+      <td className="ov-num">{array?.step ? pixelSizeText(array.step) : none}</td>
+      <td className="ov-num">{array && kind === 'cube' ? channels(array) : none}</td>
+      <td className="ov-num">{(array && beam(array)) ?? none}</td>
+      <td>
         {perMap ? (
           <span title={units.map(({ map, unit }) => `${map}: ${unit}`).join('\n')}>per map</span>
         ) : unit ? (
           <Cut max={UNIT_CAP} title={unit} />
+        ) : array ? (
+          'no unit'
         ) : (
-          dash
+          none
         )}
       </td>
-      <td>{prepared ?? dash}</td>
-      <td className="ov-time">{modified === null ? dash : when(modified)}</td>
+      <td>{prepared === 'yes' ? 'yes' : <NoValue reading={prepared === null} />}</td>
+      <TimeCell time={modified} />
     </BlockRow>
   );
 }
@@ -175,10 +149,10 @@ function channels(array: ArrayInfo): string {
 }
 
 // The beam of the data (FWHM, arcsec): its axes, or that it changes from
-// channel to channel; none if its header gives none
-function beam(array: ArrayInfo): string {
+// channel to channel (null: its header gives none)
+function beam(array: ArrayInfo): string | null {
   const { bmaj, bmin } = array.beam ?? {};
   if (Array.isArray(bmaj) || Array.isArray(bmin)) return 'per channel';
-  if (typeof bmaj !== 'number' || typeof bmin !== 'number') return '—';
+  if (typeof bmaj !== 'number' || typeof bmin !== 'number') return null;
   return `${significant(bmaj, 3)}″ × ${significant(bmin, 3)}″`;
 }

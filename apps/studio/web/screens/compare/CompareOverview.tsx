@@ -9,10 +9,8 @@
 import { useMemo } from 'react';
 import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
-import { grouped, when } from '../../components/format';
-import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
-import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
-import { useRemembered } from '../../components/remember';
+import { grouped } from '../../components/format';
+import { BlockRow, BlockTable, NoValue, TimeCell, timeOf, useReportRow, type Column, type RowValues, type TableRow } from '../../shell/BlockTable';
 import { useStudio } from '../../studio';
 import { useResultGlances } from '../fit/Runs';
 import { Warned } from './Warned';
@@ -28,36 +26,20 @@ const COLUMNS: Column[] = [
 ];
 
 export function CompareOverview() {
-  const { project, startAdding } = useStudio();
+  const { project } = useStudio();
   const info = useProject(project).data;
-  const names = info?.pieces.comparisons ?? [];
-  const [sort, setSort] = useRemembered<Sort>('comparisons:sort', { column: 'name', down: false });
-  const [values, report] = useRowValues();
-  const sorted = sortedKeys(names, values, sort);
-  const focusOf = useRowFocus(sorted);
   if (project === null) return null;
   return (
-    <section className="screen ov-screen">
-      <div className="ov-scroll">
-        <TableHeading title="Comparisons" count={names.length} addLabel="Add a comparison" onAdd={() => startAdding('comparisons')} />
-        {names.length === 0 ? (
-          <p className="ov-empty">The project has no comparison yet: the results of fits side by side.</p>
-        ) : (
-          <table className="ov-table">
-            <ColumnHeads columns={COLUMNS} sort={sort} onSort={setSort} />
-            <tbody>
-              {sorted.map((name) => (
-                <ComparisonRow key={name} project={project} name={name} modified={info?.modified.comparisons?.[name] ?? null} focus={focusOf(name)} onValues={report} />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <section className="screen">
+      <BlockTable id="comparisons" columns={COLUMNS} names={info?.pieces.comparisons ?? []} none="No comparisons yet">
+        {(row) => <ComparisonRow project={project} modified={info?.modified.comparisons?.[row.name] ?? null} {...row} />}
+      </BlockTable>
     </section>
   );
 }
 
-function ComparisonRow({ project, name, modified, focus, onValues }: { project: string; name: string; modified: string | null; focus: RowFocus; onValues: (name: string, row: RowValues | null) => void }) {
+// (modified: when its file last changed, ISO 8601; null: not known)
+function ComparisonRow({ project, name, modified, focus, onValues }: { project: string; modified: string | null } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
   const runs = comparedRuns(piece);
   const fitted = useFittedRuns(project).data ?? [];
@@ -70,27 +52,24 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
   const ranked = comparable.map((run, i) => ({ title: runTitle(run.setup, run.number), bic: glances[i]?.bic ?? null, warnings: glances[i]?.warnings ?? [] })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
   const best = ranked[0] ?? null;
   const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
-  const time = modified === null ? null : Date.parse(modified);
+  const time = timeOf(modified);
   const row = useMemo<RowValues>(() => ({ name, datasets, results: runs.length, best: best?.title ?? null, next, modified: time }), [name, datasets, runs.length, best?.title, next, time]);
   useReportRow(name, row, onValues);
-  const dash = <span className="ov-faint">—</span>;
   return (
     <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>
-      <td>{datasets || <span className="ov-faint">none yet</span>}</td>
+      <td>{datasets || <NoValue />}</td>
       <td className="ov-num">{runs.length}</td>
       <td>
         {best ? (
           <>
             {best.title} <Warned warnings={best.warnings} />
           </>
-        ) : runs.length === 1 ? (
-          <span className="ov-faint">one result</span>
         ) : (
-          dash
+          <NoValue />
         )}
       </td>
-      <td className="ov-num">{next === null ? dash : `+${grouped(next)}`}</td>
-      <td className="ov-time">{modified === null ? dash : when(modified)}</td>
+      <td className="ov-num">{next === null ? <NoValue /> : `+${grouped(next)}`}</td>
+      <TimeCell time={modified} />
     </BlockRow>
   );
 }

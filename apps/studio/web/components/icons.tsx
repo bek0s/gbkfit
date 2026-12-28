@@ -222,6 +222,20 @@ export const ClearIcon = () => (
   </Icon>
 );
 
+// Run (a fit): a triangle
+export const PlayIcon = () => (
+  <Icon>
+    <path d="M8 5l11 7-11 7z" />
+  </Icon>
+);
+
+// Stop (what runs): a square
+export const StopIcon = () => (
+  <Icon>
+    <path d="M7 7h10v10H7z" />
+  </Icon>
+);
+
 // Linked (e.g. the x and y of a size, kept one): two links of a chain
 export const LinkIcon = () => (
   <Icon>

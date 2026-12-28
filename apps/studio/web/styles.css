@@ -443,7 +443,9 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 /* (it grows with its text down to the foot of the window, then scrolls) */
 .home-notes textarea { flex: 0 1 auto; min-height: 84px; field-sizing: content; resize: none; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); color: var(--fg); font: var(--text-body); }
 .home-notes-actions { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
-.home-first { margin-bottom: 24px; }
+.home-fits { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.home-fits > .ui-table-heading { padding: 14px var(--in) 0; }
+.home-first { flex: none; padding: 14px var(--in) 10px; }
 .home-first ol { width: min(560px, 100%); margin: 0; padding: 0; list-style: none; }
 .home-first li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 0; }
 .home-first li > span { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 50%; font: var(--text-label); }
@@ -1631,18 +1633,16 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    runs, how far it is: a bar filled to its fraction (of a fitter of a
    fixed length), else a stripe that moves; the numbers of the run before,
    while one runs, marked as its */
-.fx-fits .fx-state { gap: 5px; }
-.fx-progress { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; }
+.ov-row .fx-state { gap: 6px; font: inherit; color: inherit; vertical-align: top; }
+.fx-progress { min-width: 290px; display: inline-flex; align-items: center; gap: 6px; }
 .fx-meter { position: relative; display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
 .fx-meter i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
 .fx-meter[data-moving] i { width: 30%; animation: fx-meter-move 1.6s ease-in-out infinite; }
 @keyframes fx-meter-move { from { left: -30%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .fx-meter[data-moving] i { left: 0; width: 100%; opacity: .35; animation: none; } }
-.fx-percent { font: var(--text-data-small); color: var(--fg); }
 .fx-changed { color: var(--accent-text); }
 .fx-best-run { display: block; font: var(--text-caption); color: var(--faint); }
-.fx-of { margin-left: 4px; font: var(--text-data-small); color: var(--faint); }
-.ov-table td.fx-act { width: 1%; }
+.fx-of { margin-left: 6px; font: var(--text-caption); color: var(--faint); }
 
 /* the sheet of a fit (see screens/fit/Recipe): its tabs, as the galaxy's;
    its recipe, the blocks of the sheet of an observation; its parameters,
@@ -1765,18 +1765,32 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ft-yes { color: var(--ok); }
 .ft-no { color: var(--faint); }
 
-/* overviews: the screen of all the blocks of a section, a table of them */
-.ov-scroll { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 12px 18px 24px; }
-.ov-empty { margin: 0; color: var(--faint); font: var(--text-body); }
-.ov-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.ov-table th { padding: 6px 10px; text-align: left; white-space: nowrap; font: var(--text-caption); color: var(--faint); border-bottom: 1px solid var(--line); }
-.ov-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--fg2); font: var(--text-label); white-space: nowrap; vertical-align: middle; }
-.ov-table th.ov-num, .ov-table td.ov-num { text-align: right; }
-.ov-table td.ov-num, .ov-table .ov-unit, .ov-table .ov-time { font: var(--text-data-small); }
+/* overviews: the screen of all the blocks of a section, a table of them.
+   As it scrolls, the heads of its columns stay at the top, the name of
+   each row at the left and what is done with it at the right: a line, or
+   a shade, says that there is more under them */
+.screen > .view-bar { --pic: var(--in); }
+.ov-scroll { flex: 1; min-height: 0; overflow: auto; margin: 0 var(--in); padding-bottom: 24px; }
+.ov-empty { margin: auto; color: var(--muted); font: var(--text-body); }
+.ov-table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.ov-table th { padding: 9px 20px 7px 0; text-align: left; white-space: nowrap; font: var(--text-caption); color: var(--muted); border-bottom: 1px solid var(--line2); }
+.ov-table td { height: 34px; padding: 3px 20px 3px 0; border-bottom: 1px solid var(--line); color: var(--fg); font: var(--text-body); white-space: nowrap; vertical-align: middle; }
+.ov-table :is(th, td).ov-num { text-align: right; }
+.ov-scroll th { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.ov-scroll :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.ov-scroll :is(th, td):last-child { position: sticky; right: 0; z-index: 1; padding-right: 0; background: var(--bg); }
+.ov-scroll th:is(:first-child, :last-child) { z-index: 3; }
+.ov-scroll[data-before] :is(th, td):first-child { box-shadow: inset -1px 0 0 var(--line2); }
+.ov-scroll[data-after] td:last-child::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 32px; background: linear-gradient(to right, transparent, var(--bg)); pointer-events: none; }
 .ov-row { cursor: pointer; }
-.ov-row:hover td, .ov-row:focus-visible td { background: var(--panel2); }
-.ov-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ov-table .ov-name { color: var(--fg); font: var(--text-data); }
+.ov-row:is(:hover, :focus-visible) td { background: var(--panel); }
+.ov-scroll[data-after] .ov-row:is(:hover, :focus-visible) td:last-child::before { background: linear-gradient(to right, transparent, var(--panel)); }
+/* (the ring of the focus, of its cells: those that stay in their place
+   cover that of the row) */
+.ov-row:focus-visible { outline: none; }
+.ov-row:focus-visible td { --ring: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); box-shadow: var(--ring); }
+.ov-row:focus-visible td:first-child { box-shadow: var(--ring), inset 2px 0 0 var(--accent); }
+.ov-row:focus-visible td:last-child { box-shadow: var(--ring), inset -2px 0 0 var(--accent); }
 .ui-cut { display: inline-block; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* (text cut in its middle: as wide as all of it at most, which a line of
    no height holds, or as its place, e.g. a flex item that grows) */
@@ -1826,49 +1840,53 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .file-text { font: var(--text-data-small); color: var(--faint); }
 /* (a unit that is not one) */
 .file-unread { color: var(--err); }
-.ov-name-box { position: relative; display: flex; align-items: center; width: 100%; }
+/* (the name of a row: a link, after its picture, before the sign of its
+   problems; as it is renamed, the field over it, in its place) */
+.ov-name-box { display: flex; align-items: center; gap: 9px; }
+.ov-name-place { position: relative; min-width: 0; }
+.ov-name-text { text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 4px; }
+.ov-row:hover .ov-name-text { text-decoration-color: currentColor; }
 .ov-row[data-renaming] .ov-name-text { visibility: hidden; }
 .ov-row[data-renaming] td { background: var(--sel); }
+.ov-sign { flex: none; display: inline-flex; }
+.ov-sign .problem-sign { width: 14px; height: 14px; }
+.ov-sign .problem-sign[data-severity="error"] { color: var(--err); }
+.ov-sign .problem-sign[data-severity="warning"] { color: var(--warn); }
+.ov-row .thumbnail { border-radius: 3px; background: var(--panel2); }
 .ov-faint { color: var(--faint); }
 /* (the parts of a block, e.g. the components of a galaxy, each a dot of its colour and its kind) */
 .ov-parts { display: inline-flex; gap: 12px; }
 .ov-part { display: inline-flex; align-items: center; gap: 6px; }
 .ov-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-/* (a link in a row to a block it names: plain, e.g. a dataset; or, of a
-   part an observation shares, a chip after what the part is) */
+/* (a link in a row to a block that others share: a chip, after what the
+   block is) */
 .ov-given { display: inline-flex; align-items: center; gap: 8px; }
 .ov-shared { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; border: 0; border-radius: 4px; background: var(--sel); color: var(--accent-text); font: var(--text-data-small); cursor: pointer; }
 .ov-shared:hover { text-decoration: underline; text-underline-offset: 2px; }
 .ov-shared .icon { width: 12px; height: 12px; }
 .ov-shared[data-missing] { background: none; color: var(--faint); cursor: default; text-decoration: none; }
-.ov-sign { flex: none; display: inline-flex; width: 18px; }
-.ov-sign .problem-sign[data-severity="error"] { color: var(--err); }
-.ov-sign .problem-sign[data-severity="warning"] { color: var(--warn); }
-.ov-table td.ov-more { width: 1%; padding: 0 6px; text-align: right; line-height: 0; }
+/* (what is done with a row, quiet until the row is pointed at) */
+.ov-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.ov-acts :is(.tool-button, .ui-item-menu-button) { width: 26px; height: 26px; color: var(--faint); opacity: 1; }
+.ov-row:is(:hover, :focus-visible) .ov-acts :is(.tool-button, .ui-item-menu-button):not(:disabled) { color: var(--fg); }
+.ov-acts .tool-button:disabled { opacity: .45; }
 /* (the menu of an item of a list, see components/ui/itemMenu: its button
    shows as the pointer, or the focus, is on the item) */
 .ui-item-menu { position: relative; }
 .ui-item-menu-button { width: 26px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); vertical-align: middle; opacity: 0; cursor: pointer; }
-:is(.ov-row, .fx-run-card):is(:hover, :focus-visible) .ui-item-menu-button, .fx-run-card:focus-within .ui-item-menu-button, .ui-item-menu-button[aria-expanded="true"] { opacity: 1; }
+.fx-run-card:is(:hover, :focus-visible, :focus-within) .ui-item-menu-button, .ui-item-menu-button[aria-expanded="true"] { opacity: 1; }
 .ui-item-menu-button:hover { background: var(--panel); color: var(--fg); }
-.name-input-row { position: absolute; left: 14px; right: -4px; top: -3px; bottom: -3px; min-width: 0; padding: 0 3px; border: 1px solid var(--accent); border-radius: 3px; background: var(--field); color: var(--fg); font: var(--text-data); }
+.name-input-row { position: absolute; left: -4px; right: -4px; top: -3px; bottom: -3px; min-width: 0; padding: 0 3px; border: 1px solid var(--accent); border-radius: 3px; background: var(--field); color: var(--fg); font: var(--text-data); }
 .name-input-row[data-error] { border-color: var(--err); }
 .name-input-row:focus { outline: none; }
-.ui-table-heading { display: flex; align-items: baseline; gap: 10px; }
+.ui-table-heading { flex: none; display: flex; align-items: baseline; gap: 9px; }
 .ui-table-heading h2 { font: var(--text-heading); color: var(--fg); }
-.ui-table-count { color: var(--faint); font: var(--text-data-small); }
-.ui-table-add { padding: 2px 6px; border: 0; border-radius: 4px; background: none; color: var(--accent-text); font: var(--text-label); cursor: pointer; }
-.ui-table-add:hover { background: var(--panel2); }
-/* (the tabs of a table of several kinds of blocks, in place of its title:
-   the same height, their text where a title starts) */
-.ui-table-tabs { display: flex; align-items: baseline; gap: 2px; margin: -2px 0 -2px -9px; }
-.ui-table-tabs button { display: inline-flex; align-items: baseline; gap: 8px; padding: 2px 9px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: var(--text-heading); cursor: pointer; }
-.ui-table-tabs button:hover { background: var(--panel2); color: var(--fg); }
-.ui-table-tabs button[aria-selected="true"] { background: var(--sel); color: var(--accent-text); }
-.ui-table-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ui-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
-.ui-sort:hover, .ui-sort[data-active] { color: var(--fg2); }
-.ui-sort-sign { width: 8px; font-size: 8px; }
+.ui-table-count { color: var(--muted); font: var(--text-body); }
+/* (the head of a column: the sign of its order in the gap after it, so
+   that no head moves as the table is sorted) */
+.ui-sort { position: relative; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.ui-sort:hover, .ui-sort[data-active] { color: var(--fg); }
+.ui-sort-sign { position: absolute; left: calc(100% + 4px); }
 
 /* the display of problems (see components/Problems.tsx): a rule at the
    side of a field in the colour of its worst problem, its problems in a
