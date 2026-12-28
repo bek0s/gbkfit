@@ -4,11 +4,11 @@
 // dispersion (along each direction, of one that is not isotropic), their
 // density (each relative to its peak, on a logarithmic axis: densities of
 // different units, e.g. of gas and of starlight, side by side), and their
-// orientation (their position angle and inclination). Each curve is in
-// the colour of its component, and its dash says its direction (the key
-// gives the two apart). The
-// library gives them (see its GalaxyFunctions): of a disk along its
-// radius, of a cone from its apex, of a spheroid from its axis.
+// orientation (their position angle and inclination). Each curve is in the
+// colour of its component, and its dash says its direction (the key gives
+// the two apart). The library gives them (see its GalaxyFunctions): of a
+// disk along its radius, of a cone from its apex, of a spheroid from its
+// axis.
 import type { GalaxyRender } from '../../api/queries';
 import { CurvePlot, type Curve } from '../../components/CurvePlot';
 import { componentName, componentsOf } from './options';
@@ -80,14 +80,16 @@ export function Profiles({
   const all = render?.curves ?? {};
   let unit = 'km/s';
   if (quantity === 'speed' || quantity === 'dispersion') {
+    // (the circular speeds under the others: a component that the mass
+    // moves turns at them)
+    if (quantity === 'speed') {
+      if (all.vcirc) curves.push({ name: 'vcirc', label: 'circular speed of the mass', colour: 'fg', values: all.vcirc, width: 2.4 });
+      for (const name of Object.keys(all).filter((n) => n.startsWith('vcirc_'))) {
+        curves.push({ name, label: `mass of ${name.slice(6)}`, colour: massColours.get(name.slice(6)) ?? 'faint', values: all[name], dash: '8 3 2 3', width: 1.2 });
+      }
+    }
     for (const { name, component, word, dash } of motionsOf(all, quantity)) {
       curves.push({ name, label: `${nameOf(component)} · ${word}`, group: nameOf(component), meaning: word, colour: colourOf(component), values: all[name], dash });
-    }
-    if (quantity === 'speed') {
-      if (all.vcirc) curves.push({ name: 'vcirc', label: 'circular speed of the mass', colour: 'muted', values: all.vcirc, width: 1.4 });
-      for (const name of Object.keys(all).filter((n) => n.startsWith('vcirc_'))) {
-        curves.push({ name, label: `mass · ${name.slice(6)}`, colour: massColours.get(name.slice(6)) ?? 'faint', values: all[name], dash: '2 3', width: 1.2 });
-      }
     }
   } else if (quantity === 'density') {
     // (each relative to its peak)
@@ -110,11 +112,6 @@ export function Profiles({
       curves.push({ name, label: `${nameOf(parsed.component)} · ${meaning}`, group: nameOf(parsed.component), meaning, colour: colourOf(parsed.component), values: all[name], dash: incl ? '5 3' : undefined });
     }
   }
-  const empty: Record<ProfileQuantity, string> = {
-    speed: 'No speeds: they are drawn of the components that move by traits or by the Jeans equations.',
-    dispersion: 'No dispersion: it is drawn of the components that move by traits or by the Jeans equations.',
-    density: 'No densities: no component has any.',
-    orientation: 'No orientation: the components have no position angle or inclination.',
-  };
+  const empty: Record<ProfileQuantity, string> = { speed: 'No speeds', dispersion: 'No dispersion', density: 'No densities', orientation: 'No orientation' };
   return <CurvePlot curves={curves} radius={all.radius ?? []} rings={rings} unit={unit} empty={render ? empty[quantity] : 'Rendering…'} log={quantity === 'density'} />;
 }

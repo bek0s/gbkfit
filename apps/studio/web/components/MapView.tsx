@@ -35,6 +35,21 @@ export function rescale(box: Region, [fx, fy]: [number, number], [tx, ty]: [numb
   return [...along(x0, x1, fx, tx), ...along(y0, y1, fy, ty)];
 }
 
+// The part of a map that is shown: its middle, as fractions of the width
+// and the height of the map, and its side, of the larger side of the map
+export interface ZoomView {
+  cx: number;
+  cy: number;
+  side: number;
+}
+
+// The part shown as something else keeps it (null: the map whole), and how
+// it changes
+export interface KeptZoom {
+  view: ZoomView | null;
+  onView: (view: ZoomView | null) => void;
+}
+
 // The view of a map of nx by ny pixels, of a ratio of their height to
 // their width on the sky: a window of its pixels, square on the sky (as
 // wide as its larger side, about its middle, when it is shown whole), so
@@ -43,12 +58,12 @@ export function rescale(box: Region, [fx, fy]: [number, number], [tx, ty]: [numb
 // the rest clear. How the wheel zooms it about a pixel (by a factor, at
 // least LEAST pixels across), how it zooms to a box (the box in its
 // middle), and how a drag pans it (its middle kept on the map). It is kept
-// as fractions of the map, so that it stays as the map is made again at
+// (here, or by what the map is of, e.g. several maps of one field) as
+// fractions of the map, so that it stays as the map is made again at
 // another size (e.g. a render).
-export function useZoom(nx: number, ny: number, ratio = 1, least = 8) {
-  // (its middle, as fractions of the width and the height of the map, and
-  // its side, of the larger side of the map; null: the map whole)
-  const [view, setView] = useState<{ cx: number; cy: number; side: number } | null>(null);
+export function useZoom(nx: number, ny: number, ratio = 1, kept?: KeptZoom, least = 8) {
+  const own = useState<ZoomView | null>(null);
+  const [view, setView] = kept ? [kept.view, kept.onView] : own;
   // (the width and the height of a pixel, in units of the shorter: lengths
   // on the sky are in it)
   const [w, h] = ratio > 1 ? [1, ratio] : [1 / ratio, 1];

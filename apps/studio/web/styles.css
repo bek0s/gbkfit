@@ -731,125 +731,88 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 }
 
 /* The screen of a galaxy (screens/galaxy): its sheet, the model, beside
-   its picture, the views, as tall as the stage; each scrolls on its own.
-   The view is the largest: its map as large as its place, its curves
-   under it. */
+   its picture, the views. */
 
-/* the view */
-.gx-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; }
-.gx-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
-.gx-isolate { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
-.gx-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--muted); font: var(--text-label); }
-.gx-chip i { width: 7px; height: 7px; border-radius: 50%; }
-.gx-chip:hover { color: var(--fg); }
-.gx-chip[data-on] { border-color: var(--accent); background: var(--sel); color: var(--fg); }
-.gx-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.gx-empty { margin: auto; text-align: center; }
-.gx-empty p:first-child { margin: 0 0 4px; font: var(--text-subtitle); }
-/* (what a map of a pane has over its corner: that it is being made, its
-   scale, what selects on it) */
-.gx-over { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 6px; padding: 1px 2px 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--bg) 85%, transparent); font: var(--text-caption); color: var(--fg2); }
+/* (a map: in the middle of its view; while it comes, what is in its place) */
+.gx-render { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .gx-render .map-figure { margin: 0 auto; }
-.gx-render { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.map-panel > .gx-map-wait { width: min(100%, 480px); height: auto; aspect-ratio: 1; border-radius: 4px; }
-.map-panel > .gx-error { position: static; transform: none; }
+.map-panel > .gx-map-wait { width: min(100%, 480px); margin: 0 auto; height: auto; aspect-ratio: 1; border-radius: 4px; }
 .gx-map-wait { width: 100%; height: 100%; background: linear-gradient(110deg, var(--panel2) 30%, var(--raise) 50%, var(--panel2) 70%) 0 0 / 300% 100%; animation: gx-wait 1.4s linear infinite; }
 @keyframes gx-wait { to { background-position: -150% 0; } }
-.gx-busy { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: gx-pulse 0.9s ease-in-out infinite alternate; }
-@keyframes gx-pulse { from { opacity: .25; } to { opacity: 1; } }
-.gx-map-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; color: var(--muted); font: var(--text-body); text-align: center; pointer-events: none; }
+.gx-map-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; color: var(--muted); font: var(--text-body); text-align: center; }
 .gx-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .gx-arrows line { stroke: var(--hint-fg); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
 .gx-arrows path { fill: var(--hint-fg); }
 .gx-arrow-halo line { stroke: var(--bg); stroke-width: 3.6; opacity: .7; }
 .gx-arrow-halo path { fill: var(--bg); stroke: var(--bg); stroke-width: 1.5; opacity: .7; }
-.gx-error { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: min(560px, 90%); margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--err-fill) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--panel) 92%, var(--err-fill)); color: var(--err); font: var(--text-data); white-space: pre-wrap; }
+/* (why a view cannot be drawn: in its middle, or over its last picture) */
+.gx-error { max-width: min(560px, 90%); margin: auto; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--err-fill) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--panel) 92%, var(--err-fill)); color: var(--err); font: var(--text-body); overflow-wrap: anywhere; }
+.gx-error[data-over] { position: absolute; left: 50%; bottom: 12px; width: max-content; transform: translateX(-50%); }
 
-/* the curves */
-.gx-curves { position: relative; flex: none; padding: 8px 10px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.gx-curves-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding: 0 2px 2px; }
-.gx-curves-title { font: var(--text-heading); color: var(--fg2); }
-.gx-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font: var(--text-caption); color: var(--muted); }
-.gx-legend i { display: inline-block; width: 16px; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
-.gx-curves svg { display: block; touch-action: none; }
-.gx-curves-empty { padding: 26px 4px 30px; }
-.gx-grid { stroke: var(--line); stroke-dasharray: 2 4; }
+/* a plot of curves (see components/CurvePlot): its area, its key under it,
+   and what is read where the mouse is; and of positions and velocities */
+.gx-plot { position: relative; min-width: 0; min-height: 0; height: 100%; }
+.gx-plot svg { display: block; touch-action: none; }
+.gx-plot:has(> .gx-plot-area) { display: flex; flex-direction: column; gap: 4px; }
+.gx-plot-area { position: relative; flex: 1; min-height: 0; }
+.gx-curves-empty { margin: auto; color: var(--muted); font: var(--text-body); }
+.gx-grid { stroke: var(--line); }
 .gx-axis { stroke: var(--line2); }
-.gx-tick { fill: var(--faint); font: var(--text-data-small); }
+.gx-tick { fill: var(--fg2); font: var(--text-tick); }
 .gx-ring { stroke: var(--muted); stroke-width: 1.5; }
 .gx-cursor line { stroke: var(--muted); stroke-dasharray: 3 3; }
-.gx-cursor circle { stroke: var(--panel); stroke-width: 1.5; }
+.gx-cursor circle { stroke: var(--bg); stroke-width: 1.5; }
 .gx-curves-read { position: absolute; top: 36px; z-index: 2; display: grid; gap: 2px; min-width: 170px; padding: 7px 9px; border: 1px solid var(--line2); border-radius: 8px; background: var(--raise); box-shadow: 0 10px 30px -12px var(--shadow); font: var(--text-caption); color: var(--fg2); pointer-events: none; }
 .gx-curves-read b { font: var(--text-data-small); font-weight: 600; color: var(--fg); }
 .gx-curves-read span { display: flex; align-items: center; gap: 6px; }
 .gx-curves-read span i { width: 7px; height: 7px; border-radius: 50%; }
 .gx-curves-read em { margin-left: auto; padding-left: 10px; font: var(--text-data-small); font-style: normal; color: var(--fg); }
 .gx-curves-read small { color: var(--faint); font: var(--text-data-small); }
+.gx-key { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 0 4px 0 44px; font: var(--text-label); color: var(--fg2); }
+.gx-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gx-key i { width: 8px; height: 8px; border-radius: 50%; }
+.gx-key svg { flex: none; width: 22px; height: 8px; }
+.gx-pv { position: absolute; image-rendering: pixelated; }
+.gx-pv-over { position: absolute; inset: 0; }
+.gx-pv-model { fill: none; stroke: var(--fg); stroke-width: 1.4; stroke-dasharray: 5 3; opacity: .85; }
 
-/* (a link-like button of the views) */
-.gx-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: var(--text-label); }
-.gx-link:hover { text-decoration: underline; }
-/* a parameter, set (see ParamField: in the popover of its number) */
-.gx-param { display: grid; gap: 5px; }
-.gx-param-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.gx-param-name { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; font: var(--text-body); color: var(--fg); }
-.gx-param-name code { font: var(--text-data-small); color: var(--faint); }
-.gx-param-name code.gx-param-symbol { font: var(--text-data); color: var(--fg); }
-.gx-param-name small { font: var(--text-caption); color: var(--faint); }
-.gx-values { display: grid; grid-template-columns: minmax(0, 1fr) 78px auto 18px; column-gap: 6px; row-gap: 8px; }
-.gx-values > * { grid-column: 1 / -1; }
-.gx-single { display: grid; grid-template-columns: subgrid; align-items: center; }
-.gx-slider { position: relative; }
-.gx-slider .ui-slider { position: relative; z-index: 1; }
-.gx-reset { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); font-size: 13px; line-height: 1; }
-.gx-reset:hover { color: var(--fg); }
-.gx-tied { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--bg); }
-.gx-tied code { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--text-data); color: var(--fg2); }
-.gx-profile { display: grid; gap: 6px; }
-.gx-profile-plot { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.gx-profile-plot svg { display: block; cursor: crosshair; touch-action: none; }
-.gx-profile-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
-.gx-profile-point { fill: var(--panel); stroke: var(--accent); stroke-width: 1.6; }
-.gx-profile-point[data-on] { fill: var(--accent); }
-.gx-profile-read { margin-top: -2px; font: var(--text-data-small); color: var(--faint); }
+/* the slices of the light, side by side, and the light in three
+   dimensions */
+.gx-slices { display: flex; justify-content: center; gap: 18px; height: 100%; min-height: 0; container: slices / size; }
+/* (each as wide as its map, a square over its colour bar and under its
+   name, so that they stand together in the middle) */
+.gx-slices > * { flex: 1; min-width: 0; min-height: 0; max-width: calc(100cqh - 58px); }
+.gx-volume { position: relative; height: 100%; min-height: 0; }
+.gx-volume-canvas { position: absolute; inset: 0; }
+.gx-volume-canvas canvas { display: block; cursor: grab; }
 
-/* (the plots of a parameter and the curves are as wide as their place:
-   their own width never widens it) */
-.gx-param, .gx-profile { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.gx-profile-plot svg, .gx-curves svg { width: 100%; max-width: 100%; }
-.gx-curves { min-width: 0; }
 .gx-loading { flex: 1; min-height: 0; display: flex; padding: 14px; }
 .gx-loading .gx-map-wait { flex: 1; border-radius: 12px; }
 
-/* the views, in the picture: a bar (the presets, what sees the galaxy,
-   whether it is rendering) over the views, arranged freely (Dockview, in
-   the colours of the Studio), each its head (what it shows, its switches,
-   maximise, close) over its body */
-.gv { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.gv-tool { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-bottom: 1px solid var(--line); }
-.gv-lab { font: var(--text-label); color: var(--muted); }
-.gv-mini { display: inline-flex; border: 1px solid var(--line2); border-radius: 5px; overflow: hidden; background: var(--raise); }
-.gv-mini button { min-width: 28px; height: 26px; padding: 0 9px; border: 0; border-right: 1px solid var(--line); background: none; color: var(--fg2); font: var(--text-label); }
-.gv-mini button:last-child { border-right: 0; }
-.gv-mini button:hover { background: var(--sel); color: var(--accent-text); }
-.gv-add { height: 26px; padding: 0 8px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: var(--text-label); }
-.gv-add:hover { color: var(--fg); background: var(--panel2); }
-.gv-seen { width: 220px; }
-.gv-status { min-width: 0; margin-left: auto; overflow: hidden; font: var(--text-data-small); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+/* the views, in the picture: one row of tools over them, arranged freely
+   (Dockview, in the colours of the Studio), each its head (what it shows,
+   its pills, its tools) over its body */
+.gv { --pic: 14px; }
+.gv .tool-button.sheet-fold { position: static; }
+.gv > .tool-bar { padding-right: 14px; }
+.gv-name { color: var(--muted); }
+.gv-seen { display: inline-flex; align-items: center; gap: 8px; }
+.gv-seen .ui-choice { width: 160px; }
+.gv-alone .icon { width: 12px; height: 12px; color: var(--muted); }
+.gv-status { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .gv-status[data-bad] { color: var(--err); }
-.gv-empty { display: grid; place-items: center; min-height: 0; padding: 14px; }
-.gv-empty > .gx-map-wait { width: 100%; height: 100%; border-radius: 8px; }
-/* (the views shrink with the screen: the dock lays them out again in the
-   width it is given, never wider; it takes the size of its own element,
-   so the margin is its frame's) */
-.gv-dock-frame { min-width: 0; min-height: 0; display: grid; padding: 8px; }
-.gv-dock { min-width: 0; min-height: 0; overflow: hidden; }
+.gv-empty { flex: 1; display: grid; place-items: center; min-height: 0; padding: 14px; color: var(--muted); }
+.gv-empty > .gx-map-wait { border-radius: 8px; }
+/* (the dock lays the views out in the size it is given, never larger; in a
+   narrow picture, as tall as its views under one another need, scrolled) */
+.gv-dock-frame { flex: 1; min-width: 0; min-height: 0; padding: 8px; overflow: hidden auto; }
+.gv-dock { width: 100%; height: 100%; }
 .dockview-theme-studio {
   --dv-paneview-active-outline-color: var(--accent);
   --dv-tabs-and-actions-container-font-size: 12px;
-  --dv-tabs-and-actions-container-height: 36px;
+  --dv-tabs-and-actions-container-height: 34px;
   --dv-tabs-and-actions-container-background-color: var(--panel);
-  --dv-group-view-background-color: var(--panel);
+  --dv-group-view-background-color: var(--bg);
   --dv-drag-over-background-color: color-mix(in srgb, var(--accent) 18%, transparent);
   --dv-drag-over-border-color: var(--accent);
   --dv-edge-dock-indicator-color: var(--accent);
@@ -891,70 +854,40 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
   --dv-tab-group-line-height: 2px;
   --dv-tab-group-line-opacity: 0.6;
 }
-.dockview-theme-studio .dv-groupview { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.dockview-theme-studio .dv-groupview { border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; }
 .dockview-theme-studio .dv-tabs-and-actions-container { border-bottom: 1px solid var(--line); }
 .dockview-theme-studio .dv-tab { padding: 0; }
 .dockview-theme-studio .dv-tab:focus-within, .dockview-theme-studio .dv-tab:focus { outline: none; }
-.gv-head { display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; padding: 0 6px 0 8px; cursor: grab; container-type: inline-size; container-name: gv-head; }
-.gv-pick { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 7px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--fg); font: var(--text-label); font-weight: 600; white-space: nowrap; }
-.gv-pick small { font-weight: 400; color: var(--muted); }
-.gv-pick::after { content: "\25BE"; color: var(--faint); font-weight: 400; }
-.gv-pick:hover, .gv-pick[aria-expanded="true"] { border-color: var(--line2); background: var(--raise); }
-/* (its switches at its right, before its tools; narrow, a menu of them) */
-.gv-tail { margin-left: auto; display: flex; align-items: center; min-width: 0; }
-.gv-switches { display: flex; gap: 3px; overflow: hidden; }
-.gv-switches button { height: 22px; padding: 0 7px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: var(--text-caption); white-space: nowrap; }
-.gv-switches button:hover { color: var(--fg); }
-.gv-switches button[data-on] { background: var(--sel); color: var(--accent-text); font-weight: 600; }
-.gv-switch-menu { display: none; height: 22px; padding: 0 7px; border: 0; border-radius: 4px; background: var(--sel); color: var(--accent-text); font: var(--text-caption); font-weight: 600; white-space: nowrap; }
-.gv-switch-menu::after { content: " \25BE"; font-weight: 400; font-size: 10px; }
-@container gv-head (max-width: 430px) {
+.gv-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 4px 0 4px; cursor: grab; container: gv-head / inline-size; }
+.gv-pick { flex: none; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 7px; border: 0; border-radius: 5px; background: none; color: var(--fg); font: var(--text-label); font-weight: 600; white-space: nowrap; }
+.gv-pick:hover, .gv-pick[aria-expanded="true"] { background: var(--panel2); }
+.gv-head > small { min-width: 0; overflow: hidden; font: var(--text-label); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+/* (its pills; narrow, a menu of them) */
+.gv-switches, .gv-switch-menu { flex: none; margin-left: auto; }
+.gv-switch-menu { display: none; }
+.gv-switch-menu .tool-menu { height: 24px; font: var(--text-label); }
+@container gv-head (max-width: 470px) {
   .gv-switches { display: none; }
-  .gv-switch-menu { display: inline-block; }
+  .gv-switch-menu { display: block; }
 }
-/* (what maximises and closes it, as the head is pointed at; kept when it
-   is maximised) */
-.gv-x { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); font: 14px/1 var(--sans); opacity: 0; transition: opacity .1s; }
-.gv-head:hover .gv-x, .gv-head:focus-within .gv-x, .gv-head[data-max] .gv-x { opacity: 1; }
-.gv-x:hover { background: var(--panel2); color: var(--fg); }
-.gv-body { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 8px; overflow: hidden; }
+/* (its tools, in a room of their own: shown as it is pointed at, or while
+   one of them is on) */
+.gv-tools { flex: none; display: inline-flex; align-items: center; margin-left: auto; opacity: 0; transition: opacity .1s; }
+:is(.gv-switches, .gv-switch-menu) ~ .gv-tools { margin-left: 0; }
+.dv-groupview:hover .gv-tools, .gv-tools:focus-within, .gv-tools:has([aria-pressed="true"]) { opacity: 1; }
+.gv-tools .tool-button { width: 26px; height: 26px; }
+.gv-tools :is(.icon, .tool-sign) { width: 14px; height: 14px; }
+.gv-body { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 10px; overflow: hidden; }
 .gv-body > * { flex: 1; min-height: 0; }
-.gv-note { margin: auto; text-align: center; }
-.gx-plot { position: relative; min-width: 0; min-height: 0; height: 100%; }
-.gx-plot svg { display: block; touch-action: none; }
-/* (a plot of curves: its area, and its key under it) */
-.gx-plot:has(> .gx-plot-area) { display: flex; flex-direction: column; gap: 6px; }
-.gx-plot-area { position: relative; flex: 1; min-height: 0; }
-.gx-unit { font-style: italic; }
-.gx-key { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; padding: 0 4px 0 44px; font: var(--text-caption); color: var(--fg2); }
-.gx-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.gx-key i { width: 8px; height: 8px; border-radius: 50%; }
-.gx-key svg { flex: none; width: 22px; height: 8px; }
-.gx-key-meaning { color: var(--muted); }
-.gx-pv-frame { fill: none; stroke: var(--line2); }
-.gx-pv-model { fill: none; stroke: var(--fg); stroke-width: 1.4; stroke-dasharray: 5 3; opacity: .85; }
-.gx-pv-cursor { stroke: var(--fg2); stroke-width: 1; opacity: .6; }
-.gx-slices { display: flex; align-items: center; justify-content: center; gap: 12px; height: 100%; }
-.gx-slices figure { margin: 0; display: grid; gap: 5px; justify-items: center; }
-.gx-slices canvas { border-radius: 3px; image-rendering: auto; }
-.gx-slices figcaption { font: var(--text-data-small); color: var(--muted); }
-.gx-volume { position: relative; height: 100%; min-height: 0; }
-.gx-volume-canvas { position: absolute; inset: 0; }
-.gx-volume-canvas canvas { display: block; cursor: grab; }
-.gx-volume-hint { position: absolute; left: 6px; bottom: 4px; font: var(--text-caption); color: var(--faint); pointer-events: none; }
-.gx-view-error { position: static; transform: none; margin: auto; }
+.gv-body:has(> .gx-seen) { padding: 0; }
+/* (the numbers of a colour bar reach beyond its ends) */
+.gv-body .map-panel { margin-inline: -10px; padding-inline: 10px; }
+.gv-body > :is(.gv-note, .gx-error) { flex: none; }
+.gv-body > .gv-note { margin: auto; color: var(--muted); text-align: center; }
 
 /* the model of a galaxy, in the blocks of its sheet (see .sh-*): the
    galaxy, its mass, its components */
 .gm { display: grid; align-content: start; min-width: 0; }
-/* (the kind of the distance, a menu at the title of its row; the gravity,
-   a menu in the head of the mass, faint of a galaxy of no mass; their
-   hover a tint, past their text) */
-.gm-title-menu, .gm-gravity { display: inline-flex; align-items: baseline; gap: 4px; margin: -2px -5px; padding: 2px 5px; border: 0; border-radius: 5px; background: none; color: var(--fg); font: var(--text-label); cursor: pointer; }
-.gm-gravity { margin: -2px 0; font-weight: 600; }
-.gm-title-menu::after, .gm-gravity::after { content: "\25BE"; color: var(--faint); font-size: 10px; font-weight: 400; }
-.gm-title-menu:hover, .gm-title-menu[aria-expanded="true"], .gm-gravity:hover, .gm-gravity[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 13%, transparent); }
-.gm-gravity[data-idle] { color: var(--faint); }
 /* (a choice in the box of a row: what is chosen, from its left, and a
    caret) */
 .sh-num.sh-choice[data-faint] { color: var(--faint); }
@@ -963,97 +896,69 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .sh-choice .gm-dmark { margin-right: 4px; vertical-align: -2px; color: var(--muted); }
 button.sh-num { cursor: pointer; }
 button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--muted); }
-/* (the box of a parameter set in what opens from it: the first and the
-   last of its values; its tie, dashed, with its value at its end) */
-.sh-num.gm-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
-.gm-box > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gm-box > em { flex: none; font-style: normal; color: var(--faint); }
-.sh-num.gm-box:is([data-kind="tied"], [data-kind="solved"], [data-kind="other"]) { border-style: dashed; background: none; color: var(--fg2); }
+/* (in the place of a box: words, not to be set there; and the value now of
+   a parameter that follows an expression) */
+.gm-words { font: var(--text-label); color: var(--muted); }
+.sh-control > .gm-now { flex: none; max-width: 40%; font: var(--text-data); color: var(--muted); }
+/* (a parameter of several values: its small curve in the place of a
+   slider; opened, their graph, a row for all of them, and a table on the
+   grid of the rows) */
+.gm-small-curve svg { display: block; width: 100%; height: 18px; }
+.gm-small-curve path { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.gm-small-curve .gm-small-points { stroke-width: 4.5; stroke-linecap: round; }
+.gm-values { display: grid; grid-template-columns: minmax(0, 1fr) var(--box) calc(var(--control) - var(--box)); padding: 4px 0 10px; }
+.gm-values > * { grid-column: 1 / -1; }
+.gm-graph svg { display: block; cursor: ns-resize; touch-action: none; overflow: visible; }
+.gm-graph rect { fill: var(--bg); stroke: var(--line2); }
+.gm-graph text { fill: var(--fg2); font: var(--text-tick); }
+.gm-graph line { stroke: var(--line2); }
+.gm-graph path { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
+.gm-graph circle { fill: var(--bg); stroke: var(--accent); stroke-width: 1.8; }
+.gm-graph circle[data-on] { fill: var(--accent); }
+.gm-graph p { height: 18px; margin: 2px 0 0; font: var(--text-label); color: var(--muted); text-align: right; }
 /* (an unfolded component: its sections, each under a quiet caption, of
    items that fold and rows; an item, its line and its rows under its
    title, what adds to it at their foot) */
-.gm-sec { display: grid; gap: 2px; }
-.gm-cap { margin: 8px 0 2px; padding-left: 4px; font: var(--text-caption); font-size: 10px; line-height: 12px; color: var(--faint); }
+.gm-sec { display: grid; }
+.gm-cap { margin: 10px 0 2px; font: var(--text-label); color: var(--faint); }
 .gm-item { display: grid; gap: 2px; }
-.gm-item-head { display: grid; width: 100%; grid-template-columns: 12px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 4px; border: 0; border-radius: 6px; background: none; color: var(--fg); text-align: left; cursor: pointer; }
+.gm-item-head { display: grid; width: 100%; grid-template-columns: 12px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 29px; padding: 0 6px 0 0; border: 0; border-radius: 6px; background: none; color: var(--fg); text-align: left; cursor: pointer; }
 .gm-item-head:hover { background: var(--panel2); }
 .gm-item-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.gm-item-head b { font: var(--text-label); font-weight: 400; white-space: nowrap; }
+.gm-item-head b { font: var(--text-label); color: var(--fg); white-space: nowrap; }
 .gm-item[data-open] > .gm-item-head .sh-chev, .gm-item[data-open] > .problem-field > .gm-item-head .sh-chev { transform: rotate(90deg); }
-.gm-item-sum { min-width: 0; overflow: hidden; color: var(--faint); font: var(--text-data-small); text-overflow: ellipsis; white-space: nowrap; }
+.gm-item-sum { min-width: 0; overflow: hidden; color: var(--muted); font: var(--text-label); text-overflow: ellipsis; white-space: nowrap; }
 .gm-free { color: var(--accent-text); font: var(--text-caption); white-space: nowrap; }
-.gm-item-body { display: grid; gap: 2px; margin-left: 20px; }
-/* (a subtitle of an item, e.g. the centre of a frame, with the switch of
-   a value per ring) */
-.gm-sub { display: flex; align-items: center; gap: 8px; height: 26px; padding-left: 4px; font: var(--text-label); font-weight: 600; color: var(--fg); }
-.gm-rs { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px 0 6px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--muted); font: var(--text-caption); white-space: nowrap; cursor: pointer; }
-.gm-rs:hover { border-color: var(--muted); color: var(--fg2); }
-.gm-rs[aria-pressed="true"] { border-color: var(--accent); background: var(--sel); color: var(--fg); }
-.gm-rs[aria-pressed="true"] .gm-rmark { color: var(--accent-text); }
-.gm-adds { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 0 4px 4px; }
-.gm-plus { padding: 0; border: 0; background: none; color: var(--faint); font: var(--text-caption); white-space: nowrap; cursor: pointer; }
-.gm-plus:hover, .gm-plus[aria-expanded="true"] { color: var(--accent-text); }
+.gm-item-body { display: grid; margin-left: 20px; }
+.gm-adds { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2px 0 4px; }
 /* (the traits of an item, divided, and the rows of its rings; what
-   changes them shown as they are pointed at) */
-.gm-trait, .gm-rings { display: grid; gap: 2px; }
-.gm-trait + .gm-trait { padding-top: 2px; border-top: 1px dashed var(--line); }
-:is(.gm-trait, .gm-rings) .sh-control > .ui-close, .gm-trait .gm-x { opacity: 0; transition: opacity .1s; }
-:is(.gm-trait, .gm-rings):is(:hover, :focus-within) :is(.sh-control > .ui-close, .gm-x) { opacity: 1; }
-.gm-opt { height: 20px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--faint); font: var(--text-caption); white-space: nowrap; }
-.gm-opt:hover, .gm-opt[data-on] { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg); }
+   removes one in the margin of the sheet, shown as they are pointed at) */
+.gm-trait, .gm-rings { display: grid; }
+.gm-trait + .gm-trait { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+:is(.gm-trait, .gm-rings) .sh-control > .ui-close { position: absolute; right: -18px; width: 18px; min-width: 18px; opacity: 0; transition: opacity .1s; }
+:is(.gm-trait, .gm-rings):is(:hover, :focus-within) .sh-control > .ui-close { opacity: 1; }
 /* (options as a form: other options of an item, or those no row takes) */
 .gm-object { display: flex; align-items: flex-start; gap: 6px; }
 .gm-object > .schema-form { flex: 1; min-width: 0; }
-.gm-radii { margin: 2px 0 4px 4px; padding: 4px 7px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data); resize: vertical; outline: none; }
-.gm-radii:focus { border-color: var(--accent); }
-.gm-ring-line { position: relative; height: 9px; margin: 2px 10px 6px; border-bottom: 1px solid var(--line2); }
+.sh-num.gm-radii { height: auto; padding: 4px 7px; resize: vertical; }
+.gm-ring-line { position: relative; height: 9px; margin: 4px 2px 8px; border-bottom: 1px solid var(--line2); }
 .gm-ring-line i { position: absolute; bottom: -1px; width: 1.5px; height: 8px; transform: translateX(-50%); background: var(--accent); }
 .gm-form { margin: 2px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); }
 .gm-form .schema-row { grid-template-columns: 110px minmax(0, 1fr); }
-.gm-lines { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 26px; }
-/* (the lines of a component, in a box as the values of the other rows: its
-   named lines, or any line; and what names one) */
-.gm-lines-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; min-height: 26px; padding: 2px 3px 2px 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
-.gm-lines-any { font: var(--text-data); font-style: italic; color: var(--faint); }
-.gm-lines-input { flex: 1 1 60px; min-width: 60px; height: 20px; padding: 0; border: 0; outline: none; background: none; color: var(--fg); font: var(--text-data); }
-.gm-lines-input::placeholder { font-style: italic; color: var(--faint); }
-/* (a field of text in a row, as wide as a box of lines; its placeholder
-   as those of the boxes, e.g. auto) */
-.gm-text-line { display: block; min-width: 0; }
-.gm-text-line input::placeholder { font-style: italic; color: var(--faint); }
-.gm-lines-add { margin-left: auto; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); font: 15px/1 var(--sans); cursor: pointer; }
-.gm-lines-add:hover, .gm-lines-add[aria-expanded="true"] { color: var(--accent-text); background: var(--panel2); }
-.gm-line { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 3px 0 8px; border-radius: 10px; background: var(--panel2); font: var(--text-data-small); color: var(--fg); }
-.gm-x { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--faint); font: 13px/1 var(--sans); }
-.gm-x:hover { color: var(--err); }
-.gm-note { font: var(--text-caption); color: var(--faint); }
-/* (in a summary: the title of a part, a direction with its mark) */
-.gm-pw { color: var(--faint); }
-.gm-dir { margin-left: 4px; white-space: nowrap; }
-.gm-dir .gm-dmark { margin-right: 2px; vertical-align: -1px; }
-/* (the marks of a value per ring and of a direction, see Marks.tsx) */
-.gm-rmark { flex: none; width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+/* (the lines or the bands of a component, in the place of a box) */
+.gm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 26px; }
+/* (the mark of a direction, see Marks.tsx) */
 .gm-dmark { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .gm-dmark .gm-mark-dot { fill: currentColor; stroke: none; }
-/* (the problems, if any: how many, and those of the galaxy as a whole) */
-.gm-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.gm-link:hover { text-decoration-thickness: 2px; }
-/* (a button that adds, e.g. in the recipe of a fit) */
-.gm-add { padding: 2px 4px; border: 0; border-radius: 5px; background: none; color: var(--accent-text); font: var(--text-label); font-weight: 600; }
-.gm-add:hover, .gm-add[aria-expanded="true"] { background: var(--sel); }
 
 /* the parameters, one list: a search, filters, the rows by group (see
    .sh-row), keys */
-.gp { display: grid; gap: 8px; padding: 12px 14px 24px; }
-.gp-find { display: flex; align-items: center; height: 28px; padding: 0 6px 0 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
+.gp-finder { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px var(--in); border-bottom: 1px solid var(--line); background: var(--panel); }
+.gp-finder > .gp-find { flex: 1 1 120px; min-width: 0; }
+.gp-find { display: flex; align-items: center; height: 28px; padding: 0 5px 0 9px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
 .gp-find:focus-within { border-color: var(--accent); }
 .gp-find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: var(--text-label); outline: none; }
 .gp-kbd { display: inline-block; margin: 0 4px 0 0; padding: 1px 5px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); font: var(--text-data-small); line-height: 14px; }
-.gp-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.gp-filters button { height: 24px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 12px; background: none; color: var(--muted); font: var(--text-caption); }
-.gp-filters button:hover { color: var(--fg); }
-.gp-filters button[aria-pressed="true"] { border-color: var(--accent); background: var(--sel); color: var(--accent-text); }
-.gp-filters em { margin-left: 4px; font: var(--text-data-small); font-style: normal; color: var(--faint); }
 .gp-list { display: grid; outline: none; border-radius: 6px; }
 .gp-list:focus-visible:not(:has(.sh-row[data-current])) { box-shadow: 0 0 0 2px var(--sel); }
 .gp-group { display: grid; }
@@ -1061,6 +966,16 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gp-ghead i { width: 8px; height: 8px; border-radius: 50%; }
 .gp-tie.sh-num { border-color: var(--accent); text-align: left; }
 .gp-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font: var(--text-caption); color: var(--faint); }
+/* (of a galaxy: the rows in blocks, a row of the keys tinted from edge to
+   edge; under them the keys, or, while a value is typed, what can be) */
+.gp-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.gp-none { padding: 16px var(--in); }
+.gp-list .sh-block .sh-row[data-current] { box-shadow: calc(-1 * var(--in)) 0 0 var(--sel), var(--in) 0 0 var(--sel); }
+.gp > .gp-foot { margin: 0; padding: 12px var(--in) 14px; font: var(--text-label); color: var(--muted); }
+.gp-foot > p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; }
+.gp-foot code { font: var(--text-data); color: var(--fg); }
+.gp-foot span { white-space: nowrap; }
+.gp-list:has(.sh-num:focus) + .gp-foot > .gp-keys, .gp-list:not(:has(.sh-num:focus)) + .gp-foot > .gp-typing { display: none; }
 
 /* (the values of a parameter, a line of a fixed height each, on the
    columns of the grid that they are in; see components/ValuesTable) */
@@ -1070,12 +985,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .vt-place { font: var(--text-data-small); color: var(--muted); }
 .vt-line > .sh-num { height: 22px; padding: 0 6px; font: var(--text-data-small); }
 
-/* (the popover of a parameter: it, to set) */
-.gm-pop { padding: 12px 12px 10px; border: 1px solid var(--line2); border-radius: 9px; background: var(--raise); }
-@media (prefers-reduced-motion: no-preference) {
-  .gm-pop { animation: gm-pop-in .12s ease-out; }
-}
-@keyframes gm-pop-in { from { transform: translateY(-4px); opacity: 0; } }
+
 
 /* the screens of datasets: what a row of their sheet is, and its value,
    which starts at one edge in every part (--named: the room of the name) */
@@ -1263,17 +1173,20 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 /* a galaxy seen by an observation (see screens/galaxy/Seen.tsx): the
    notes of the library over the viewer, or why the observation cannot see
    it; and what sees it, in the toolbar of the galaxy */
-.gx-seen-by { display: flex; align-items: center; gap: 8px; font: var(--text-label); color: var(--muted); }
-.gx-seen-by .ui-choice { width: 180px; }
-.gx-seen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.gx-seen-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.gx-seen-view > .picture { --pic: 40px; flex: 1; container: picture / size; }
-/* (a cube in a pane too low for its map over its spectrum: side by side) */
+.gx-seen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gx-seen > .picture { --pic: 40px; flex: 1; container: picture / size; }
+.gx-seen > .obs-notes { flex: none; max-height: 58px; margin: 8px 10px 0; overflow: auto; }
+.gx-seen > .gv-note { margin: auto; color: var(--muted); }
+/* (a cube in a view too low for its map over its spectrum: side by side;
+   too narrow for that too: its map as wide as the view, scrolled) */
 @container picture (max-height: 480px) and (min-width: 440px) {
   .picture-body { flex-direction: row; gap: 48px; }
   .picture-body > .spectrum-figure { flex: 1; }
 }
-.gx-seen-wait { flex: 1; border-radius: 12px; }
+@container picture (max-height: 480px) and (max-width: 439px) {
+  .picture-body { overflow: hidden auto; }
+  .picture-body > .map-panel { flex: none; height: calc(100cqw - var(--pic) + 46px); }
+}
 .obs-notes { margin: 0; padding: 6px 9px 6px 24px; border-left: 3px solid var(--warn-fill); border-radius: 4px; background: color-mix(in srgb, var(--warn-fill) 11%, transparent); font: var(--text-label); color: var(--fg2); overflow-wrap: anywhere; }
 .obs-problem { display: grid; gap: 8px; justify-items: start; max-width: 720px; margin: 24px auto; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--err-fill) 40%, transparent); border-radius: 8px; background: var(--panel); }
 .obs-problem p { margin: 0; font: var(--text-body); }
@@ -1285,16 +1198,18 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    sheet starts at one edge; its column of units as wide as the sheet's
    units need (--unit) */
 .sh-count { font-weight: 400; color: var(--faint); }
-.sh-acts { margin-left: auto; display: flex; gap: 2px; }
+.sh-acts { margin-left: auto; display: flex; gap: 14px; }
 .sh-icon { width: 24px; height: 24px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }
 /* (its hover a tint of the text, to show on any ground: the hover and the
    selection of the line of a piece too; so while its menu is open) */
 .sh-icon:not(:disabled):hover, .sh-icon[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg); }
 .sh-icon:disabled { color: var(--faint); opacity: .4; cursor: default; }
 .sh-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.sh-add { color: var(--accent-text); }
+/* (what adds, in words) */
+.sh-add { flex: none; height: 24px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: 5px; background: none; color: var(--fg2); font: var(--text-label); white-space: nowrap; }
+.sh-add:hover, .sh-add[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg); }
 .sh-note { margin: 0; color: var(--muted); font: var(--text-caption); }
-.mass-scales { margin: 2px 0 6px; padding-left: 4px; color: var(--faint); font: var(--text-caption); }
+.mass-scales { margin: 2px 0 6px; color: var(--muted); font: var(--text-caption); }
 .mass-scales > span > span { white-space: nowrap; }
 .fx-card > .mass-scales { margin: 4px 14px 12px; padding: 0; }
 .sh-rows, .sh-pieces { display: grid; }
@@ -1319,7 +1234,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 @media (prefers-reduced-motion: reduce) { .sh-chev { transition: none; } }
 .sh-dot { margin-top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--piece); }
 .sh-piece-text { display: grid; gap: 2px; min-width: 0; }
-.sh-piece-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 21px; }
+.sh-piece-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 21px; padding-top: 2px; }
 .sh-piece-name b { font: var(--text-body); font-weight: 600; color: var(--fg); }
 .sh-piece-type { font: var(--text-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-sum { font: var(--text-data-small); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1339,9 +1254,13 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-control > :is(.sh-num:not(.sh-text, .sh-choice), .sh-pair:not([data-count], [data-from]), .sh-icon, .sh-state, .ui-close, .ob-unit-pick) { flex: none; }
 .sh-control > .sh-num:not(.sh-text, .sh-choice) { width: var(--box); }
 /* (one that opens: a tint from edge to edge of the sheet) */
-.sh-opens { margin: 0 -6px; padding: 0 6px; border-radius: 5px; cursor: pointer; }
+.sh-opens { margin: 0 -6px 0 -16px; padding: 0 6px 0 16px; border-radius: 5px; cursor: pointer; }
 .sh-opens:hover, .sh-opens[data-open] { background: var(--panel2); }
-.sh-opens[data-open] { padding-bottom: 8px; }
+/* (its chevron, in the margin of its title) */
+.sh-unfold { position: absolute; left: 0; top: 6px; display: grid; padding: 2px 1px; border: 0; border-radius: 4px; background: none; }
+.sh-unfold:hover .sh-chev { stroke: var(--fg); }
+.sh-unfold:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sh-unfold[aria-expanded="true"] .sh-chev { transform: rotate(90deg); }
 /* (the row the keys act on, in a list: selected, as every selection) */
 .sh-row[data-current] { background: var(--sel); }
 .sh-title { display: grid; min-width: 0; padding: 3px 0; }
@@ -1455,7 +1374,10 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 /* (the marks of the sky, over any picture of it: in the text of the page
    over a halo of its ground) */
 .sky-scale, .sky-compass, .sky-beam { position: absolute; pointer-events: none; }
-.sky-scale { right: 10px; bottom: 10px; padding-bottom: 3px; border-bottom: 2px solid var(--fg); color: var(--fg); font: var(--text-tick); text-align: center; text-shadow: 0 0 3px var(--bg), 0 0 2px var(--bg); }
+.sky-scale { right: 10px; bottom: 10px; height: 2px; background: var(--fg); box-shadow: 0 0 2px var(--bg); }
+/* (its label over its middle, or, longer than it, over it from its right
+   end) */
+.sky-scale > span { position: absolute; right: 0; bottom: 4px; min-width: 100%; color: var(--fg); font: var(--text-tick); text-align: center; text-shadow: 0 0 3px var(--bg), 0 0 2px var(--bg); white-space: nowrap; }
 .sky-compass { right: 8px; top: 6px; width: 34px; height: 34px; overflow: visible; }
 .sky-compass path { fill: none; stroke: var(--fg); stroke-width: 1.8; }
 .sky-compass text { font: var(--text-tick); fill: var(--fg); stroke: var(--bg); stroke-width: 2.4; paint-order: stroke; }

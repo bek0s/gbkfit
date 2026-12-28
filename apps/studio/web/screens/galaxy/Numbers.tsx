@@ -1,22 +1,21 @@
-// The parameters of a galaxy as rows of its sheet (see ParamRow), in its
-// model and in the list of its parameters: of one value, it typed in its
-// box, or set by the slider at its side. One of several values (e.g. one
-// per ring): the first and the last of them in its box; one tied to an
-// expression: its tie, and its value if it is that of another; one set
-// otherwise in its params block (e.g. by element): it says so. A click on
-// one of these opens it to set (see ParamField): its values (a profile),
-// or its tie. Whether a fit frees it, and its limits then, are set in the
-// fit; those that its params block gives are kept as its value changes.
-import { Popover } from '@mantine/core';
+// The parameters of a galaxy as rows of its sheet, in its model and in the
+// list of its parameters. One value: typed in its box, or set by the slider
+// at its side (see ParamRow); several (e.g. one per ring): see ValuesRow.
+// Any box takes an expression too, which the parameter then follows: the
+// box shows it, its value now beside it, and a number typed in it frees the
+// parameter. One set otherwise in its params block (e.g. by element) says
+// so. Whether a fit frees it, and its limits then, are set in the fit;
+// those that its params block gives are kept as its value changes.
 import type { ReactNode } from 'react';
 import { significant } from '../../components/format';
-import { ParamRow } from '../../components/ParamRow';
-import { Row } from '../../components/ui/rows';
-import type { GalaxyDraft } from './draft';
-import type { Options } from '../../components/schema';
+import { ExpressionBox, ParamRow } from '../../components/ParamRow';
 import { settingOf, shortName, tiedValues, withValues, type Param, type Setting } from '../../components/params';
-import { ParamField } from './ParamField';
+import type { Options } from '../../components/schema';
+import { Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
+import { settled } from '../../components/values';
+import type { GalaxyDraft } from './draft';
+import { ValuesRow } from './ValuesRow';
 
 export interface NumbersContext {
   draft: GalaxyDraft;
@@ -42,6 +41,12 @@ export function valueText(setting: Setting): string {
   return 'values' in setting ? valuesText(setting.values) : 'set in its params';
 }
 
+// A text of values with their unit (one of a sign, e.g. °, right after)
+function withUnit(text: string, param: Param): string {
+  const unit = unitText(param.unit);
+  return `${text}${unit.length > 1 ? ' ' : ''}${unit}`;
+}
+
 // What sets the property of a parameter (undefined: none, its default);
 // the edits of one gesture (e.g. the drag of a slider) one step of history
 function propertySetter(draft: GalaxyDraft, param: Param) {
@@ -53,8 +58,8 @@ function propertySetter(draft: GalaxyDraft, param: Param) {
 }
 
 // A parameter as a row (see the module): its title (else its short name),
-// and under it its name, or a note given; limit: the most its lengths
-// reach (e.g. the height of a trait)
+// and a note under it, if given; limit: the most its lengths reach (e.g.
+// the height of a trait)
 export function ParamLine({
   ctx,
   param,
@@ -63,23 +68,17 @@ export function ParamLine({
   open,
   onOpen,
   current,
-  title,
   note,
-  box,
 }: {
   ctx: NumbersContext;
   param: Param;
   rings: number[] | null;
   limit?: number;
-  // (of one of several values, or tied)
+  // (of one of several values)
   open: boolean;
   onOpen: () => void;
   current?: boolean;
-  // (e.g. a menu, of the distance)
-  title?: ReactNode;
   note?: ReactNode;
-  // (in place of its box: e.g. its tie, as it is typed)
-  box?: ReactNode;
 }) {
   const { draft, options, params } = ctx;
   const properties = draft.state?.properties ?? {};
@@ -87,65 +86,46 @@ export function ParamLine({
   const property = properties[param.name];
   const set = propertySetter(draft, param);
   const field = limit === undefined ? ctx.field : Math.min(ctx.field, limit);
-  const heading = title ?? param.title ?? shortName(param, options, params);
-  if (param.size === 1 && (setting.kind === 'fixed' || setting.kind === 'free')) {
+  const title = param.title ?? shortName(param, options, params);
+  if ('values' in setting) {
+    const setValues = (values: number[], gesture: string) => set(withValues(property, param, values), gesture);
+    const row = { param, title, note, field, current, onText: (expression: string) => set(expression) };
+    return param.size === 1 ? (
+      <ParamRow {...row} value={setting.values[0] ?? param.default ?? 0} onValue={(v) => setValues([v], param.name)} />
+    ) : (
+      <ValuesRow {...row} values={setting.values} rings={rings} open={open} onOpen={onOpen} onValues={setValues} />
+    );
+  }
+  const row = { title, titleProps: { title: [param.desc, param.name].filter(Boolean).join('\n') }, unit: unitText(param.unit), sub: note, current };
+  if (setting.kind === 'tied') {
+    const now = tiedValues(setting.expression, properties, params);
+    const untie = (value: number) => {
+      const v = settled(value, param);
+      if (v !== null) set(v);
+    };
     return (
-      <ParamRow
-        param={param}
-        title={heading}
-        value={setting.values[0] ?? param.default ?? 0}
-        field={field}
-        onValue={(v) => set(withValues(property, param, [v]), param.name)}
-        note={note}
-        current={current}
-        box={box}
+      <Row
+        {...row}
+        box={<ExpressionBox expression={setting.expression} label={title} onText={(expression) => set(expression)} onNumber={untie} />}
+        beside={now.length > 0 && <span className="gm-now" title="Its value now">{valuesText(now)}</span>}
       />
     );
   }
-  const several = param.size > 1 ? `${param.name} · ${rings?.length === param.size ? 'per ring' : `${param.size} values`}` : param.name;
-  const values = setting.kind === 'tied' ? tiedValues(setting.expression, properties, params) : [];
-  return (
-    <Popover opened={open} onChange={(next) => next !== open && onOpen()} position="bottom-end" offset={4} width={320} shadow="md" withinPortal trapFocus={false} classNames={{ dropdown: 'gm-pop' }}>
-      <Popover.Target>
-        <Row
-          title={heading}
-          titleProps={{ title: [param.desc, several].filter(Boolean).join('\n') }}
-          unit={'values' in setting || setting.kind === 'tied' ? unitText(param.unit) : undefined}
-          sub={note}
-          open={open}
-          onOpen={onOpen}
-          // (Escape closes what sets it, the focus on its box)
-          onKeyDown={(event) => event.key === 'Escape' && open && onOpen()}
-          current={current}
-          box={
-            box ?? (
-              <button type="button" className="sh-num sh-text gm-box" data-kind={setting.kind === 'fixed' || setting.kind === 'free' ? 'many' : setting.kind} title={valueText(setting)} onClick={onOpen}>
-                <span>{valueText(setting)}</span>
-                {values.length > 0 && <em>{valuesText(values)}</em>}
-              </button>
-            )
-          }
-        />
-      </Popover.Target>
-      <Popover.Dropdown>
-        <ParamField
-          param={param}
-          label={shortName(param, options, params)}
-          setting={setting}
-          field={field}
-          rings={rings}
-          onValues={(next, gesture) => set(withValues(property, param, next), gesture)}
-          onUntie={() => set(undefined)}
-        />
-      </Popover.Dropdown>
-    </Popover>
-  );
+  return <Row {...row} box={<span className="gm-words" title="By element, solved from the data, or by a transform">Set in its params</span>} />;
 }
 
 // The text of a parameter's value (see valueText), for lines that list them
-// (a unit of a sign, e.g. °, right after the value)
 export function paramText(ctx: NumbersContext, param: Param): string {
   const setting = settingOf(ctx.draft.state?.properties ?? {}, param);
-  const unit = 'values' in setting ? unitText(param.unit) : '';
-  return `${shortName(param, ctx.options, ctx.params)} ${valueText(setting)}${unit.length > 1 ? ' ' : ''}${unit}`;
+  const text = valueText(setting);
+  return `${shortName(param, ctx.options, ctx.params)} ${'values' in setting ? withUnit(text, param) : text}`;
+}
+
+// The value of a parameter with its unit, if it is known (null: e.g. of one
+// that follows an expression, which the fit works out)
+export function knownText(ctx: NumbersContext, param: Param): string | null {
+  const properties = ctx.draft.state?.properties ?? {};
+  const setting = settingOf(properties, param);
+  const values = 'values' in setting ? setting.values : setting.kind === 'tied' ? tiedValues(setting.expression, properties, ctx.params) : [];
+  return values.length > 0 ? withUnit(valuesText(values), param) : null;
 }

@@ -52,9 +52,12 @@ export function ValuesTable({
 }
 
 // The cell of a number box: its line (see data-line), and its place among
-// the cells, after what the line is; null of a box that is of no line
+// the cells, after what the line is; null of a box that is of no line. The
+// box of a row of a sheet (see Row), of the line that the row is.
 function cellOf(target: EventTarget): { line: number; column: number } | null {
   const line = target instanceof HTMLInputElement ? target.parentElement : null;
+  const row = line?.matches('.sh-control') ? line.parentElement : null;
+  if (row?.dataset.line !== undefined) return { line: Number(row.dataset.line), column: 0 };
   if (line?.dataset.line === undefined) return null;
   return { line: Number(line.dataset.line), column: [...line.children].indexOf(target as HTMLInputElement) - 1 };
 }

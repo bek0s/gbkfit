@@ -1,38 +1,38 @@
 // The model of a galaxy, as its sheet shows it (see ui/pieces and
 // ui/rows): the galaxy as a whole (its distance and its redshift, rows),
-// its mass (under its gravity, a piece each part) and its components (a
-// piece each). A piece is a line (its name and type, and folded, what it
-// is in a few words) that unfolds, as many as wanted, kept as the page is
-// reloaded; a click on its line selects it. An unfolded component is in
-// sections in the order of its configuration (its geometry, its traits,
-// its light, its physics), each under a quiet caption, of items (its
-// parts: e.g. its frame, its velocity) that fold, each a line (its title,
-// and folded, what it has in a few words; which are open is remembered),
-// and rows of single settings. Every row is on the grid of the sheet:
-// what it is, its value (one column for the whole sheet), its slider or
-// its unit. A problem marks where it is, the piece, item or row of its
-// option (see Problems), and the counter in the head of the screen lists
-// them.
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+// its mass (its gravity, and a piece each part) and its components (a
+// piece each). A piece is a line (its name and type, and in its tooltip
+// what it is in a few words) that a click unfolds, as many as wanted, kept
+// as the page is reloaded. An unfolded component is in sections in the
+// order of its configuration (its geometry, its traits, its light, its
+// physics), each under a quiet caption, of items (its parts: e.g. its
+// frame, its velocity) that fold, each a line (its title, and what it has
+// in a few words; which are open is remembered), and rows of single
+// settings. Every row is on the grid of the sheet: what it is with its
+// unit, its value (one column for the whole sheet), its slider. A problem
+// marks where it is, the piece, item or row of its option (see Problems),
+// and the counter in the head of the screen lists them.
+import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { asList, asOneOrList, choicesOf, freshName, getAt, isObject, memberOf, optionTitle, propertiesOf, requiredOf, restOf, retyped, setAt, startOf, startsWith, titled, typesOf, withinBounds, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
-import { componentName, componentsOf, itemText, lineList, lineName, ringRadii, roundStep } from './options';
+import { asList, asOneOrList, choicesOf, freshName, getAt, isObject, memberOf, optionAbout, optionTitle, propertiesOf, requiredOf, restOf, retyped, setAt, startOf, startsWith, titled, typesOf, withinBounds, type Defs, type Options, type Path, type Schema, type TypeChoice } from '../../components/schema';
+import { componentName, componentsOf, lineList, lineName, ringRadii, roundStep } from './options';
 import { useRemembered } from '../../components/remember';
 import { ownedBy, settingOf, type Param } from '../../components/params';
 import { SchemaForm } from '../../components/SchemaForm';
-import { NamePicker, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
-import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
-import { significant } from '../../components/format';
+import { NamePicker, OptionRow, OptionRows, TextBox, type RowsContext } from '../../components/OptionRows';
+import { familyOfOption, HEAD_OPTIONS, nameBase, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
+import { inSentence, significant } from '../../components/format';
 import { useProjectBands } from '../../components/Bands';
 import { MassScales, type MassScale } from '../../components/MassScales';
 import { ProblemField } from '../../components/Problems';
-import { Close, Tag, TextField } from '../../components/ui/basics';
+import { lengthText } from '../../components/SkyMarks';
+import { Chip, Close, Tag } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
+import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
 import type { DescribedState, EditHow, GalaxyDraft } from './draft';
-import { DirectionMark, RingMark } from './Marks';
-import { ParamLine, paramText, type NumbersContext } from './Numbers';
+import { DirectionMark } from './Marks';
+import { knownText, ParamLine, paramText, type NumbersContext } from './Numbers';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;
@@ -139,16 +139,14 @@ export interface ModelProps {
   colours: string[];
   massColours: string[];
   // The pieces unfolded, by their keys (a component's name, see massKey),
-  // in the order they were; the piece selected
+  // in the order they were
   open: string[];
   onOpen: (change: (open: string[]) => string[]) => void;
-  selected: string | null;
-  onSelect: (key: string | null) => void;
   isolated: string | null;
   onIsolate: (name: string | null) => void;
 }
 
-export function Model({ draft, project, galaxy, field, masses, colours, massColours, open, onOpen, selected, onSelect, isolated, onIsolate }: ModelProps) {
+export function Model({ draft, project, galaxy, field, masses, colours, massColours, open, onOpen, isolated, onIsolate }: ModelProps) {
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = draft.state?.options ?? {};
   const components = componentsOf(options);
@@ -175,41 +173,15 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
     // (the options of a galaxy name no blocks of the project)
     rows: draft.defs ? { defs: draft.defs, project, blocks: {}, parts: namesOf(options), none: 'auto' } : null,
   };
-  // (Escape selects none)
-  useEffect(() => {
-    if (selected === null) return;
-    const key = (event: KeyboardEvent) => event.key === 'Escape' && !(event.target instanceof HTMLInputElement) && onSelect(null);
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [selected, onSelect]);
-
-  // (a piece folded or unfolded by its chevron; selected by its line, and
-  // unfolded, or, if it was, folded and selected no longer; kept where it
-  // is)
+  // (a piece folded or unfolded, kept where it is)
   const fold = (key: string, line: HTMLElement) => {
     keep(line);
     onOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
   };
-  const select = (key: string, line: HTMLElement) => {
-    keep(line);
-    if (selected === key) {
-      onSelect(null);
-      onOpen((o) => o.filter((k) => k !== key));
-      return;
-    }
-    onSelect(key);
-    onOpen((o) => (o.includes(key) ? o : [...o, key]));
-  };
   // (what the sheet shows of a piece, as its key is replaced, or gone)
-  const rekey = (from: string, to: string | null) => {
-    onOpen((o) => o.flatMap((k) => (k !== from ? [k] : to === null ? [] : [to])));
-    if (selected === from) onSelect(to);
-  };
-  // (a piece added or copied: unfolded and selected)
-  const show = (key: string) => {
-    onOpen((o) => [...o.filter((k) => k !== key), key]);
-    onSelect(key);
-  };
+  const rekey = (from: string, to: string | null) => onOpen((o) => o.flatMap((k) => (k !== from ? [k] : to === null ? [] : [to])));
+  // (a piece added or copied: unfolded)
+  const show = (key: string) => onOpen((o) => [...o.filter((k) => k !== key), key]);
 
   const addComponent = (type: string) => {
     // (several components are all named: one without a name is named
@@ -272,8 +244,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
       <section className="sh-block">
         <ProblemField path={['mass']} label="Mass">
           <h3 className="sh-head">
-            Mass <span className="sh-count">{mass.length}</span>
-            <Gravity ctx={ctx} hasMass={mass.length > 0} />
+            Mass {mass.length > 0 && <span className="sh-count">{mass.length}</span>}
             <span className="sh-acts">
               {foldAll('part of the mass', massKeys)}
               <AddMenu label="Add a part of the mass" width={320} entries={massTypes.map((t) => ({ label: t.label, description: t.description, onClick: () => addMass(t.value) }))} />
@@ -283,7 +254,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
         <GravityRows ctx={ctx} />
         {mass.length > 0 && components.length > 0 && <MovedByMass draft={draft} components={components} />}
         {mass.length === 0 ? (
-          <p className="sh-note">No mass: the motions are as the traits give them.</p>
+          <p className="sh-note">No mass yet</p>
         ) : (
           <div className="sh-pieces">
             {mass.map((item, i) => (
@@ -295,9 +266,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
                 colour={massColours[i]}
                 components={components}
                 open={open.includes(massKeys[i])}
-                selected={selected === massKeys[i]}
                 onFold={(line) => fold(massKeys[i], line)}
-                onSelect={(line) => select(massKeys[i], line)}
                 onRekey={rekey}
               />
             ))}
@@ -308,7 +277,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
       <section className="sh-block">
         <ProblemField path={['components']} label="Components">
           <h3 className="sh-head">
-            Components <span className="sh-count">{components.length}</span>
+            Components {components.length > 0 && <span className="sh-count">{components.length}</span>}
             <span className="sh-acts">
               {foldAll('component', componentKeys)}
               <AddMenu label="Add a component" width={320} entries={componentEntries} filters />
@@ -316,7 +285,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
           </h3>
         </ProblemField>
         {components.length === 0 ? (
-          <p className="sh-note">No components: nothing emits light.</p>
+          <p className="sh-note">No components yet</p>
         ) : (
           <div className="sh-pieces">
             {components.map((component, i) => (
@@ -327,9 +296,7 @@ export function Model({ draft, project, galaxy, field, masses, colours, massColo
                 component={component}
                 colour={colours[i]}
                 open={open.includes(componentKeys[i])}
-                selected={selected === componentKeys[i]}
                 onFold={(line) => fold(componentKeys[i], line)}
-                onSelect={(line) => select(componentKeys[i], line)}
                 onRekey={rekey}
                 onShow={show}
                 isolated={isolated === componentKeys[i]}
@@ -416,67 +383,34 @@ export function kpcPerArcsecOf(galaxy: Omit<DescribedState, 'options'>): number 
 // ---------------------------------------------------------------------
 // The galaxy as a whole
 
-// The menu of the types of a family (e.g. of the distance), the current
-// marked; a first choice of none, if given
-function typeEntries(defs: Defs | undefined, family: string, current: string, onChange: (type: string) => void, none?: string): MenuEntry[] {
-  return [
-    ...(none ? [{ label: none, current: current === '', onClick: () => onChange('') }] : []),
-    ...typesOf(defs, family).map((t) => ({ label: t.label, description: t.description, current: t.value === current, onClick: () => t.value !== current && onChange(t.value) })),
-  ];
-}
-
-// The galaxy as a whole: its distance (its kind a menu, at its title; of
-// a parameter, its row, else where it comes from in a box; the length of
-// an arcsec there under its title) and its redshift
+// The galaxy as a whole: its distance (its kind, a choice, and its
+// parameter, if it is one; the length of an arcsec there, if it is known,
+// in the head) and its redshift
 function GalaxyBlock({ ctx }: { ctx: Ctx }) {
   const { defs, options, params, set } = ctx;
   const distance = isObject(options.distance) ? options.distance : null;
-  const distanceParam = params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
   const distanceType = String(distance?.type ?? '');
   const z = typeof options.redshift === 'number' ? options.redshift : undefined;
+  const properties = (defs?.Galaxy as Schema | undefined)?.properties as Record<string, Schema> | undefined;
   // (of the bounds of the library: e.g. blueshifts, above -1)
-  const redshift = ((defs?.Galaxy as Schema | undefined)?.properties as Record<string, Schema> | undefined)?.redshift;
+  const redshift = properties?.redshift;
   const redshiftValid = (v: number) => withinBounds(v, redshift ? ((redshift.anyOf as Schema[] | undefined) ?? [redshift]).filter((b) => b.type === 'number') : []);
-  const scale = ctx.kpcPerArcsec === null ? undefined : `1″ = ${significant(ctx.kpcPerArcsec * 1000, 3)} pc`;
-  const kind = (
-    <DropMenu
-      label="The distance of the galaxy"
-      width={300}
-      entries={typeEntries(defs, 'distance', distanceType, (type) => set(['distance'], type === '' ? undefined : retyped(defs, 'distance', distance, type)), 'None')}
-      target={
-        <button type="button" className="gm-title-menu" title="The distance of the galaxy: click to change its kind">
-          Distance
-        </button>
-      }
-    />
-  );
   return (
     <section className="sh-block">
       {/* (the home of the problems of no other place) */}
       <ProblemField path={[]} label="Galaxy">
-        <h3 className="sh-head">Galaxy</h3>
+        <h3 className="sh-head">
+          Galaxy {ctx.kpcPerArcsec !== null && <span className="sh-count">1″ = {lengthText(ctx.kpcPerArcsec, 3)}</span>}
+        </h3>
       </ProblemField>
       <div className="sh-rows">
         <ProblemField path={['distance']} label="Distance">
-        {distance && distanceParam ? (
-          <ParamLine
-            ctx={ctx}
-            param={distanceParam}
-            rings={null}
-            title={kind}
-            note={scale}
-            open={ctx.row === distanceParam.name}
-            onOpen={() => ctx.onRow(distanceParam.name)}
-          />
-        ) : distance ? (
           <Row
-            title={kind}
-            sub={scale}
-            box={<span className="sh-num sh-text ob-ro">{titled(defs, 'distance', distanceType).label.toLowerCase()}</span>}
+            title="Distance"
+            titleProps={{ title: optionAbout(properties?.distance, 'distance') }}
+            box={<TypePick items={typesOf(defs, 'distance')} value={distanceType} none="None" label="The distance of the galaxy" onChange={(type) => set(['distance'], type === '' ? undefined : retyped(defs, 'distance', distance, type))} />}
           />
-        ) : (
-          <Row title={kind} sub="none: angles only" />
-        )}
+          <ParamRows ctx={ctx} owned={ownedBy(params, ['distance'])} rings={null} />
         </ProblemField>
         <ProblemField path={['redshift']} label="Redshift">
           <Row
@@ -496,41 +430,27 @@ function MovedByMass({ draft, components }: { draft: GalaxyDraft; components: Op
   const moved = draft.movedByMass;
   if (moved === null) return null;
   return (
-    <p className="sh-note">
-      {moved.length > 0 ? `It moves ${moved.map((i) => componentName(components[i], i)).join(', ')}.` : `It moves nothing: no component has the velocity “${titled(draft.defs, 'vpt', 'mass').label}”.`}
-    </p>
-  );
-}
-
-// The gravity of the galaxy, in the head of its mass (how its mass moves
-// what it holds): its kind, a menu (faint, of a galaxy of no mass yet)
-function Gravity({ ctx, hasMass }: { ctx: Ctx; hasMass: boolean }) {
-  const { defs, options, set } = ctx;
-  const gravity = isObject(options.gravity) ? options.gravity : null;
-  const gravityType = String(gravity?.type ?? 'newton');
-  return (
-    <DropMenu
-      label="The gravity of the galaxy"
-      width={300}
-      entries={typeEntries(defs, 'gravity', gravityType, (type) => set(['gravity'], type === 'newton' ? undefined : retyped(defs, 'gravity', gravity, type)))}
-      target={
-        <button type="button" className="gm-gravity" data-idle={!hasMass || undefined} title={hasMass ? 'The gravity of the mass' : 'The gravity of the mass (it has none yet)'}>
-          {titled(defs, 'gravity', gravityType).label}
-        </button>
-      }
+    <Row
+      title="Components it moves"
+      titleProps={{ title: `Those of the velocity “${titled(draft.defs, 'vpt', 'mass').label}”, or that move by the Jeans equations or orbits: the others move as their own velocity says` }}
+      box={<span className="gm-words">{moved.map((i) => componentName(components[i], i)).join(', ') || 'none'}</span>}
     />
   );
 }
 
-// The parameters and the options of the gravity (Newton's has none), rows
-// under the head of the mass
+// The gravity of the galaxy (how its mass moves what it holds): its kind,
+// a choice, and its parameters and options (Newton's has none)
 function GravityRows({ ctx }: { ctx: Ctx }) {
-  const { defs, options, params } = ctx;
-  const gravity = isObject(options.gravity) ? options.gravity : null;
-  if (!gravity) return null;
+  const { defs, options, params, set } = ctx;
+  const gravity = isObject(options.gravity) ? options.gravity : { type: 'newton' };
   const keys = Object.keys(propertiesOfType(defs, gravity.type, 'gravity')).filter((key) => key !== 'type');
   return (
     <ProblemField path={['gravity']} label="Gravity" className="sh-rows">
+      <Row
+        title="Gravity"
+        titleProps={{ title: 'The gravity of the mass (gravity)' }}
+        box={<TypePick items={typesOf(defs, 'gravity')} value={String(gravity.type)} label="The gravity of the galaxy" onChange={(type) => set(['gravity'], type === 'newton' ? undefined : retyped(defs, 'gravity', gravity, type))} />}
+      />
       <ParamRows ctx={ctx} owned={ownedBy(params, ['gravity'])} rings={null} />
       <OtherOptions ctx={ctx} owner={gravity} family="gravity" base={['gravity']} keys={keys} />
     </ProblemField>
@@ -546,9 +466,7 @@ function ComponentPiece({
   component,
   colour,
   open,
-  selected,
   onFold,
-  onSelect,
   onRekey,
   onShow,
   isolated,
@@ -559,9 +477,7 @@ function ComponentPiece({
   component: Options;
   colour: string;
   open: boolean;
-  selected: boolean;
   onFold: (line: HTMLElement) => void;
-  onSelect: (line: HTMLElement) => void;
   // (what the sheet does as a piece is renamed or removed, or copied)
   onRekey: (from: string, to: string | null) => void;
   onShow: (key: string) => void;
@@ -618,31 +534,24 @@ function ComponentPiece({
     );
     onShow(copyName);
   };
-  // (its role: of lines, of a continuum, or dust, see RoleTag)
-  const role = ctx.types?.[String(component.type)];
   const remove = () => {
     if (isolated) onIsolate(null);
     set(base, undefined, { moved: removedFrom(['components'], index) });
     onRekey(name, null);
   };
   return (
-    <div className="sh-piece" data-open={open || undefined} data-selected={selected || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
+    <div className="sh-piece" data-open={open || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
       <ProblemField path={base} label={name}>
       <PieceHead
         kind="component"
         name={name}
-        // (its shape, and its role in its tag: e.g. 'Thin disk' 'lines')
-        type={role?.shape_title ?? titled(defs, 'component', String(component.type)).label}
-        tag={role && <RoleTag role={role.role} title={role.role_title} />}
-        summary={glanceOf(ctx, component, parts)}
-        badge={extentOf(component, radii)}
+        type={typeWords(defs, 'component', component.type)}
+        about={glanceOf(ctx, component, parts)}
         open={open}
-        selected={selected}
         onFold={onFold}
-        onSelect={onSelect}
         onRename={rename}
         menu={[
-          { label: isolated ? 'Show all in the views' : 'Show it alone in the views', onClick: () => onIsolate(isolated ? null : name) },
+          ...(components.length > 1 || isolated ? [{ label: isolated ? 'Show all in the views' : 'Show it alone in the views', onClick: () => onIsolate(isolated ? null : name) }] : []),
           { label: 'Duplicate', onClick: duplicate },
           { label: 'Remove', onClick: remove },
         ]}
@@ -658,47 +567,46 @@ function ComponentPiece({
   );
 }
 
-// A component in a few words: its parts, each its title and its items'
-// types (a height after its trait, a direction after its speed), and the
-// lines it emits
-function glanceOf(ctx: Ctx, component: Options, parts: PartInfo[]): ReactNode {
-  const { defs } = ctx;
-  // (its lines or bands first, and whether it absorbs its lines: its role
-  // is the tag of its line, see RoleTag)
+// The type of an item of a family within a sentence, by its title (e.g.
+// 'exponential', 'NFW halo', 'uniform per ring')
+function typeWords(defs: Defs | undefined, family: string, type: unknown): string {
+  return inSentence(titled(defs, family, String(type)).label).replace(/ \(per ring\)$/, ' per ring');
+}
+
+// A component in a few words, a line each of what it has: its rings, its
+// lines or bands, and its parts
+function glanceOf(ctx: Ctx, component: Options, parts: PartInfo[]): string {
   const names = lineList(component.lines ?? component.bands).map(lineName);
-  const own = [...names, ...(isObject(component.self_absorption) ? ['self-absorbing'] : [])];
-  const words: ReactNode[] = own.length > 0 ? [<span key="role">{own.join(' ')}</span>] : [];
-  for (const part of parts) {
-    const value = component[part.option];
-    if (value === undefined || value === null || part.family === null) continue;
-    const items = asList(value);
-    if (items.length === 0) continue;
-    const heights = part.heights ? (Array.isArray(component[part.heights.option]) ? (component[part.heights.option] as unknown[]) : [component[part.heights.option]]) : [];
-    const text = items.map((item, i) => {
-      const height = heights.length === 1 ? (i === items.length - 1 ? heights[0] : undefined) : heights[i];
-      return (
-        <span key={i}>
-          {i > 0 && ' + '}
-          {titled(defs, part.family!, String(item.type)).label.toLowerCase()}
-          {typeof item.direction === 'string' && (
-            <span className="gm-dir">
-              <DirectionMark direction={item.direction} />
-              {item.direction}
-            </span>
-          )}
-          {isObject(height) && ` × ${titled(defs, part.heights!.family!, String(height.type)).label.toLowerCase()}`}
-        </span>
-      );
-    });
-    words.push(
-      <span key={part.option}>
-        {words.length > 0 && ' · '}
-        <span className="gm-pw">{part.title.toLowerCase()} </span>
-        {text}
-      </span>,
-    );
-  }
-  return words;
+  return [
+    ...(ringRadii(component.rnodes).length > 0 ? [`Radii: ${ringsText(ctx, component.rnodes)}`] : []),
+    ...(names.length > 0 ? [`${component.bands === undefined ? 'Lines' : 'Bands'}: ${names.join(', ')}`] : []),
+    ...parts.filter((part) => part.family !== null && asList(component[part.option]).length > 0).map((part) => `${part.title}: ${itemsText(ctx.defs, part, component)}`),
+  ].join('\n');
+}
+
+// The items of a part of a component (or of what holds it) in words: their
+// types, the directions they are along, and their heights (one of each, or
+// one that they share), e.g. 'arctan, tangential; uniform, radial'
+function itemsText(defs: Defs | undefined, part: PartInfo, holder: Options): string {
+  const items = asList(holder[part.option]);
+  const given = part.heights ? holder[part.heights.option] : undefined;
+  const isShared = items.length > 1 && isObject(given);
+  const heights = asHeights(given);
+  const heightWords = (height: unknown) => (isObject(height) ? [`${typeWords(defs, part.heights!.family!, height.type)} in height`] : []);
+  const each = items.map((item, i) => [typeWords(defs, part.family!, item.type), ...(typeof item.direction === 'string' ? [directionWords(defs, part.family!, item)] : []), ...(isShared ? [] : heightWords(heights[i]))].join(', '));
+  return [each.join('; '), ...(isShared ? heightWords(given) : [])].join(', ');
+}
+
+// The heights of the items of a part, as a list (null: none): one for
+// each, or the one that they share
+function asHeights(given: unknown): unknown[] {
+  return Array.isArray(given) ? given : given === undefined || given === null ? [] : [given];
+}
+
+// The direction of a trait within a sentence (e.g. 'tangential')
+function directionWords(defs: Defs | undefined, family: string, item: Options): string {
+  const choice = choicesOf(propertiesOf(memberOf(defs, family, item.type)).direction)?.find((c) => c.value === item.direction);
+  return inSentence((choice?.title ?? String(item.direction)).split(',')[0]);
 }
 
 // ---------------------------------------------------------------------
@@ -717,9 +625,10 @@ const SECTIONS: { key: Section; title: string }[] = [
 
 // The options of the rings of a component (or its shells, or the nodes of
 // the traits of a spheroid), shown with them: their width and
-// interpolation, the sides of a cone, and a centre and an orientation per
-// ring (the switches of the lines of its frame, if it has them)
-const RING_OPTIONS = ['tilted', 'loose', 'sides', 'interp', 'rstep'];
+// interpolation, the sides of a cone; and those that give each ring its own
+// centre or orientation, with its frame, if it has one
+const RING_OPTIONS = ['sides', 'rstep', 'interp', 'loose', 'tilted'];
+const FRAME_OPTIONS = ['loose', 'tilted'];
 // The extent of a spheroid, at the top of its geometry
 const EXTENT_OPTIONS = ['rmax'];
 // The options and the parts of the motion of a component (of the orbits
@@ -739,13 +648,6 @@ const PHYSICS_PARTS = ['pressure_support', 'clouds', 'rhtraits', 'equilibrium'];
 // centre (and the depth of a point), systemic velocity, orientation and
 // the wall of a cone
 const FRAME_PARAMS = ['xpos', 'ypos', 'depth', 'vsys', 'posa', 'incl', 'wall'];
-// The lines of the frame, each with the option that gives it a value per
-// ring: its centre (and systemic velocity), and its orientation
-const FRAME_LINES = [
-  { title: 'Centre', keys: ['xpos', 'ypos', 'depth', 'vsys'], option: 'loose' },
-  { title: 'Orientation', keys: ['posa', 'incl'], option: 'tilted' },
-];
-
 // Whether a parameter is of a key of its component (e.g. 'disk_posa', of
 // 'posa')
 function isOfKey(param: Param, key: string): boolean {
@@ -771,9 +673,9 @@ function subtitleOf(part: PartInfo, section: Section): string {
   return part.title.toLowerCase() === title.toLowerCase() ? part.option.charAt(0).toUpperCase() + part.option.slice(1) : part.title;
 }
 
-// The keys of a part in the configuration, as the line of its item shows
-// them unfolded; none if they only say its title again (e.g. 'opacity',
-// or 'equilibrium' of 'Equilibrium dispersion')
+// The keys of a part in the configuration, for the tooltip of its title;
+// none if they only say its title again (e.g. 'opacity', or 'equilibrium'
+// of 'Equilibrium dispersion')
 function keysOf(title: string, keys: string[]): string | null {
   const plain = (text: string) => ` ${text.toLowerCase().replace(/_/g, ' ')} `;
   return keys.length === 1 && plain(title).includes(plain(keys[0])) ? null : keys.join(' · ');
@@ -785,11 +687,11 @@ function about(description: unknown, key: string): string {
   return typeof description === 'string' ? `${description} (${key})` : key;
 }
 
-// An item of a piece: its line (its chevron and title; folded, what it
-// has in a few words, unfolded, its keys), which folds or unfolds it;
-// unfolded, its rows under it, and at their foot what adds to it. Its line
-// is the home of the problems of its option (its path), if it has one, and
-// of another shown in it (e.g. the heights of its traits).
+// An item of a piece: its line (its chevron, its title and what it has in
+// a few words; its values, if they are given, in its tooltip), which folds
+// or unfolds it; unfolded, its rows under it, and at their foot what adds
+// to it. Its line is the home of the problems of its option (its path), if
+// it has one, and of another shown in it (e.g. the heights of its traits).
 function Group({
   title,
   keys,
@@ -799,6 +701,7 @@ function Group({
   other,
   fold,
   summary,
+  values,
   children,
 }: {
   title: string;
@@ -808,16 +711,17 @@ function Group({
   path?: Path;
   other?: Path;
   fold: Fold;
-  summary: ReactNode;
+  summary: string;
+  values?: string;
   children: ReactNode;
 }) {
   const head = (
-    <button type="button" className="gm-item-head" aria-expanded={fold.open} title={`${fold.open ? 'Fold' : 'Unfold'} it (Alt: every item)`} onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}>
+    <button type="button" className="gm-item-head" aria-expanded={fold.open} title={[!fold.open && (values || summary), 'Alt: every item'].filter(Boolean).join('\n')} onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}>
       <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
         <path d="M6 4l4 4-4 4" />
       </svg>
-      <b title={description}>{title}</b>
-      <span className="gm-item-sum">{fold.open ? keys : summary}</span>
+      <b title={[description, keys].filter(Boolean).join('\n') || undefined}>{title}</b>
+      <span className="gm-item-sum">{summary}</span>
     </button>
   );
   return (
@@ -877,10 +781,10 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   const lightOptions = pick(LIGHT_OPTIONS);
   const placed = new Set([...ringOptions, ...extent, ...motionOptions, ...lightOptions, 'rnodes', 'fluid']);
   const others = settings.filter((key) => !placed.has(key));
-  // (a value per ring of its centre or its orientation: a switch of the
-  // line of its frame that has them, not an option of its rings)
-  const switches = FRAME_LINES.filter((line) => ringOptions.includes(line.option) && frame.some((p) => line.keys.some((key) => isOfKey(p, key)))).map((line) => line.option);
-  const ringLines = ringOptions.filter((key) => !switches.includes(key));
+  // (a value per ring of its centre or its orientation: with its frame,
+  // if it has one)
+  const frameOptions = frame.length > 0 ? ringOptions.filter((key) => FRAME_OPTIONS.includes(key)) : [];
+  const ringLines = ringOptions.filter((key) => !frameOptions.includes(key));
   const foldOf = foldsOf(ctx, componentName(component, index));
   // (the section of its light; of dust, its dust, which emits none)
   const dust = types?.[String(component.type)]?.role === 'dust';
@@ -900,9 +804,13 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         title="Frame"
         description="Its centre, orientation and systemic velocity, and its other parameters of its own"
         fold={foldOf('frame')}
-        summary={frame.map((p) => paramText(ctx, p)).join(' · ')}
+        summary={frameText(ctx, frame)}
+        values={frame.map((p) => paramText(ctx, p)).join(' · ')}
       >
-        <FrameLines ctx={ctx} component={component} base={base} params={frame} rings={rings} switches={switches} />
+        <ParamRows ctx={ctx} owned={frame} rings={rings} />
+        {frameOptions.map((key) => (
+          <OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />
+        ))}
       </Group>,
     );
   }
@@ -921,11 +829,13 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         title="Motion"
         description="How it moves (e.g. by the Jeans equations): the parameters and the options of its motion"
         fold={foldOf('motion')}
-        summary={[
-          ...motionParts.filter(has).map((part) => itemText(component[part.option])),
-          ...[...partParams, ...motion].map((p) => paramText(ctx, p)),
-          ...motionOptions.filter((key) => component[key] !== undefined).map((key) => optionText(component, key)),
-        ].join(' · ')}
+        summary={
+          [
+            ...motionParts.filter(has).map((part) => itemsText(defs, part, component)),
+            ...motionOptions.filter((key) => component[key] !== undefined).map((key) => optionText(ctx, component, key)),
+          ].join(', ') || BY_DEFAULT
+        }
+        values={[...partParams, ...motion].map((p) => paramText(ctx, p)).join(' · ')}
       >
         {motionParts.map((part) => (
           <SingleLine key={part.option} ctx={ctx} part={part} path={[...base, part.option]} rings={rings} />
@@ -948,9 +858,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
       if (has(part) || !part.optional) groups.traits.push(<TraitGroup key={part.option} ctx={ctx} part={part} base={base} rings={rings} fold={foldOf(part.option)} />);
       else {
         feet.traits.push(
-          <AddPart key={part.option} ctx={ctx} part={part} base={base} onAdded={shown}>
-            + {title.toLowerCase()}
-          </AddPart>,
+          <AddPart key={part.option} ctx={ctx} part={part} base={base} onAdded={shown} />,
         );
       }
     } else if (part.option === 'lines' || part.option === 'bands') {
@@ -964,7 +872,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         );
       groups.light.push(
         <Fragment key={part.option}>
-          <Row title={part.title} box={box} />
+          <Row title={part.title} titleProps={{ title: about(part.description, part.option) }} box={box} />
           <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
           {lightOptions.map((key) => (
             <TextLine key={key} ctx={ctx} owner={component} base={base} option={key} placeholder="of the data" />
@@ -972,14 +880,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         </Fragment>,
       );
     } else if (part.option === 'self_absorption') {
-      if (has(part)) groups.light.push(<SelfAbsorptionGroup key="self_absorption" ctx={ctx} part={part} parts={parts} base={base} component={component} rings={rings} foldOf={foldOf} />);
-      else {
-        feet.light.push(
-          <AddPart key="self_absorption" ctx={ctx} part={part} base={base} onAdded={shown}>
-            + {title.toLowerCase()}
-          </AddPart>,
-        );
-      }
+      groups.light.push(<SelfAbsorption key={part.option} ctx={ctx} part={part} parts={parts} base={base} component={component} rings={rings} foldOf={foldOf} />);
     } else if (section === 'geometry') {
       // (the profile and shape of a spheroid)
       const removable = part.optional && has(part);
@@ -992,11 +893,10 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
           path={path}
           add={has(part) ? undefined : <AddPart ctx={ctx} part={part} base={base} onAdded={shown} />}
           fold={foldOf(part.option)}
-          summary={itemText(component[part.option])}
+          summary={!has(part) ? 'none' : part.family === null ? 'on' : itemsText(defs, part, component)}
         >
           {part.family !== null && has(part) && <OneItem ctx={ctx} part={part} path={path} rings={rings} onRemove={removable ? () => ctx.set(path, undefined) : undefined} />}
           {part.family === null && has(part) && <ObjectItem ctx={ctx} part={part} path={path} onRemove={removable ? () => ctx.set(path, undefined) : undefined} />}
-          {!has(part) && <Row title={title} sub="none" />}
         </Group>,
       );
     } else groups[section].push(<SingleLine key={part.option} ctx={ctx} part={part} path={path} rings={rings} />);
@@ -1005,7 +905,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   if (settings.includes('fluid')) groups.physics.push(<FluidLine key="fluid" ctx={ctx} component={component} base={base} />);
   if (others.length > 0) {
     groups.geometry.push(
-      <Group key="others" title="Options" keys={others.join(' · ')} fold={foldOf('others')} summary={others.filter((key) => component[key] !== undefined).map((key) => optionText(component, key)).join(' · ') || 'as by default'}>
+      <Group key="others" title="More options" keys={others.join(' · ')} fold={foldOf('others')} summary={optionsText(ctx, component, others)}>
         <OtherOptions ctx={ctx} owner={component} base={base} keys={others} />
       </Group>,
     );
@@ -1024,25 +924,50 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   );
 }
 
-// An option of a component in a few words: its key and its value
-function optionText(component: Options, key: string): string {
-  const value = component[key];
-  return `${key} ${isObject(value) || Array.isArray(value) ? JSON.stringify(value) : String(value)}`;
+// What says that nothing of an item is set
+const BY_DEFAULT = 'by default';
+
+// An option of a component (or of what else of a family) in a few words: its
+// choice (e.g. 'spheres'), or its title and its value
+function optionText(ctx: Ctx, owner: Options, key: string, family = 'component'): string {
+  const node = propertiesOfType(ctx.defs, owner.type, family)[key];
+  const value = owner[key];
+  const choice = choicesOf(node)?.find((c) => c.value === value);
+  if (choice) return inSentence(choice.title);
+  const title = inSentence(optionTitle(node, key));
+  if (typeof value === 'boolean') return value ? title : `no ${title}`;
+  return isObject(value) || Array.isArray(value) ? title : `${title} ${String(value)}`;
+}
+
+// Those of some options that are set, in a few words
+function optionsText(ctx: Ctx, owner: Options, keys: string[], family = 'component'): string {
+  return keys.filter((key) => owner[key] !== undefined).map((key) => optionText(ctx, owner, key, family)).join(', ') || BY_DEFAULT;
+}
+
+// The frame of a component in a few words: how it is turned, or, of one
+// that is not (e.g. a point), where it is
+function frameText(ctx: Ctx, params: Param[]): string {
+  const words = (key: string, text: (value: string) => string) => {
+    const param = params.find((p) => isOfKey(p, key));
+    const value = param && knownText(ctx, param);
+    return value ? [text(value)] : [];
+  };
+  const turned = [...words('incl', (value) => `${value} inclined`), ...words('posa', (value) => `${value} on the sky`), ...words('wall', (value) => `walls at ${value} of the axis`)];
+  const place = [...words('xpos', (value) => value), ...words('ypos', (value) => value)];
+  return turned.length > 0 ? turned.join(', ') : place.length > 0 ? `at ${place.join(', ')}` : '';
 }
 
 // The rings of a component (or its shells, or the nodes of a spheroid,
 // radii on its midplane): an item of how many, to what radius, which
-// unfolds into
-// how they are given, and a row for each of their options. Nodes a
-// component can be without (a spheroid's: by default, 0 and its largest
-// radius) can be added and removed.
+// unfolds into how they are given, and a row for each of their options.
+// Nodes a component can be without (a spheroid's: by default, 0 and its
+// largest radius) can be added and removed.
 function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: Ctx; component: Options; base: Path; option: string; title: string; keys: string[]; fold: Fold }) {
   const { defs, set } = ctx;
   const path = [...base, option];
   const value = component[option];
   const given = value !== undefined && value !== null;
   const required = requiredOf(memberOf(defs, 'component', component.type)).includes(option);
-  const unset = 'at 0 and its largest radius';
   // (added: to the largest radius of the component, in a few)
   const start = () => {
     set(path, { max: typeof component.rmax === 'number' ? component.rmax : 10, len: 5 });
@@ -1054,65 +979,14 @@ function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: 
       keys={option}
       path={path}
       fold={fold}
-      summary={given ? ringsText(component, value) : unset}
-      add={
-        !given && !required ? (
-          <button type="button" className="gm-plus" onClick={start}>
-            + add
-          </button>
-        ) : undefined
-      }
+      summary={given ? ringsText(ctx, value) : 'at 0 and its largest radius'}
+      add={!given && !required ? <AddButton what={ringUnit(component)} onClick={start} /> : undefined}
     >
-      {given ? (
-        <RingsRows ctx={ctx} unit={ringUnit(component)} value={value} onChange={(next) => set(path, next)} onRemove={required ? undefined : () => set(path, undefined)} />
-      ) : (
-        <Row title="Radii" sub={unset} />
-      )}
+      {given && <RingsRows unit={ringUnit(component)} value={value} onChange={(next) => set(path, next)} onRemove={required ? undefined : () => set(path, undefined)} />}
       {keys.map((key) => (
         <OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />
       ))}
     </Group>
-  );
-}
-
-// The frame of a component (its own parameters: those that place it, and
-// others of its own, e.g. the flux of a point): its centre and its
-// orientation, each under a subtitle with the switch of a value per ring
-// if it has one, and its others after them
-function FrameLines({ ctx, component, base, params, rings, switches }: { ctx: Ctx; component: Options; base: Path; params: Param[]; rings: number[] | null; switches: string[] }) {
-  // (in the order of their keys, e.g. xpos, ypos, vsys)
-  const lines = FRAME_LINES.map((line) => ({ ...line, params: line.keys.flatMap((key) => params.filter((p) => isOfKey(p, key))) }));
-  const rest = params.filter((p) => !lines.some((line) => line.params.includes(p)));
-  return (
-    <>
-      {lines
-        .filter((line) => line.params.length > 0)
-        .map((line) => (
-          <Fragment key={line.title}>
-            <div className="gm-sub">
-              {line.title}
-              {switches.includes(line.option) && <RingSwitch ctx={ctx} component={component} base={base} option={line.option} />}
-            </div>
-            <ParamRows ctx={ctx} owned={line.params} rings={rings} />
-          </Fragment>
-        ))}
-      <ParamRows ctx={ctx} owned={rest} rings={rings} />
-    </>
-  );
-}
-
-// The switch of a value per ring of what a line of the frame holds (of
-// its centre, loose; of its orientation, tilted)
-function RingSwitch({ ctx, component, base, option }: { ctx: Ctx; component: Options; base: Path; option: string }) {
-  const node = propertiesOfType(ctx.defs, component.type)[option] ?? {};
-  const fallback = node.default === true;
-  const on = (component[option] ?? fallback) === true;
-  const title = typeof node.title === 'string' ? node.title : option;
-  return (
-    <button type="button" className="gm-rs" aria-pressed={on} title={`${title} (${option})`} onClick={() => ctx.set([...base, option], !on === fallback ? undefined : !on, { moved: inPlace })}>
-      <RingMark />
-      per ring
-    </button>
   );
 }
 
@@ -1153,52 +1027,37 @@ function lineable(node: Schema): boolean {
   return branches.length === 1 && (branches[0].type === 'number' || branches[0].type === 'integer');
 }
 
-// A part a component does not have, to add (by its "+ ..." or what is
-// given): of one type, added at once; else its types to choose from
-function AddPart({ ctx, part, base, onAdded, children }: { ctx: Ctx; part: PartInfo; base: Path; onAdded?: () => void; children?: ReactNode }) {
+// What adds a part that a component does not have (e.g. '+ Add selection'):
+// of one type, at once; else its types to choose from
+function AddPart({ ctx, part, base, onAdded }: { ctx: Ctx; part: PartInfo; base: Path; onAdded?: () => void }) {
   const { defs } = ctx;
-  const path = [...base, part.option];
-  const label = children ?? '+ add';
   const title = about(part.description, part.option);
   const set = (value: unknown) => {
-    ctx.set(path, value);
+    ctx.set([...base, part.option], value);
     onAdded?.();
   };
-  if (part.family === null) {
-    const start = part.def && defs?.[part.def] ? startOfDef(defs[part.def]) : {};
-    return (
-      <button type="button" className="gm-plus" title={title} onClick={() => set(start)}>
-        {label}
-      </button>
-    );
-  }
-  const types = typesOf(defs, part.family, part.types);
-  const add = (type: string) => set(withDirection(startOf(defs, part.family!, type), part));
-  if (types.length === 1) {
-    return (
-      <button type="button" className="gm-plus" title={title} onClick={() => add(types[0].value)}>
-        {label}
-      </button>
-    );
-  }
-  return (
-    <DropMenu
-      label={`Add ${part.title.toLowerCase()}`}
-      width={300}
-      entries={types.map((t) => ({ label: t.label, description: t.description, onClick: () => add(t.value) }))}
-      target={
-        <button type="button" className="gm-plus" title={title}>
-          {label}
-        </button>
-      }
-    />
-  );
+  if (part.family === null) return <AddButton what={itemWord(part)} title={title} onClick={() => set(startOfPart(defs, part))} />;
+  const family = part.family;
+  return <AddTyped part={part} types={typesOf(defs, family, part.types)} title={title} onAdd={(type) => set(withDirection(startOf(defs, family, type), part))} />;
 }
 
-// The start of options of their own (e.g. the clouds of a disk): their
+// What adds an item to a part, of one of its types: at once, if it has one
+function AddTyped({ part, types, title, onAdd }: { part: PartInfo; types: TypeChoice[]; title?: string; onAdd: (type: string) => void }) {
+  const what = itemWord(part);
+  if (types.length === 1) return <AddButton what={what} title={title ?? types[0].description} onClick={() => onAdd(types[0].value)} />;
+  return <DropMenu label={`Add ${what}`} width={300} entries={types.map((t) => ({ label: t.label, description: t.description, onClick: () => onAdd(t.value) }))} target={<AddButton what={what} title={title} />} />;
+}
+
+// An item of a part within a sentence (e.g. 'selection', of 'Selections')
+function itemWord(part: PartInfo): string {
+  const title = inSentence(part.title);
+  return part.many ? title.replace(/s$/, '') : title;
+}
+
+// The start of a part of options of its own (e.g. the clouds of a disk): its
 // example (see the library's start_config)
-function startOfDef(def: Schema): Options {
-  const example = (def.examples as unknown[] | undefined)?.[0];
+function startOfPart(defs: Defs | undefined, part: PartInfo): Options {
+  const example = part.def ? (defs?.[part.def]?.examples as unknown[] | undefined)?.[0] : undefined;
   return isObject(example) ? example : {};
 }
 
@@ -1251,17 +1110,7 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
   let pick: ReactNode;
   let rows: ReactNode = null;
   if (part.family === null) {
-    const start = part.def && defs?.[part.def] ? startOfDef(defs[part.def]) : {};
-    pick = (
-      <ChoiceBox
-        label={part.title}
-        text={item ? 'on' : 'off'}
-        entries={[
-          { label: 'Off', current: item === null, onClick: () => set(path, undefined) },
-          { label: 'On', description: part.description, current: item !== null, onClick: () => item === null && set(path, start) },
-        ]}
-      />
-    );
+    pick = <OnOff label={part.title} description={part.description} on={item !== null} onChange={(on) => set(path, on ? startOfPart(defs, part) : undefined)} />;
     if (item && part.def && defs?.[part.def]) {
       const node = defs[part.def];
       rows = ctx.rows && <OptionRows ctx={ctx.rows} node={node} keys={optionsOf(defs, node, new Set())} path={path} value={item} onChange={(next) => set(path, next, { moved: inPlace })} />;
@@ -1272,7 +1121,6 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
       <TypePick
         items={typesOf(defs, family, part.types)}
         value={String(item?.type ?? '')}
-        text={item ? String(item.type) : 'none'}
         none={part.optional ? 'None' : undefined}
         label={part.title}
         onChange={(type) => set(path, type === '' ? undefined : retyped(defs, family, item, type))}
@@ -1291,6 +1139,22 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
       {rows}
       {item && part.family !== null && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />}
     </>
+  );
+}
+
+// A part of options of its own that a component has or not, a choice
+function OnOff({ label, description, on, onChange }: { label: string; description?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <ChoiceBox
+      label={label}
+      text={on ? 'On' : 'Off'}
+      faint={!on}
+      width={300}
+      entries={[
+        { label: 'Off', current: !on, onClick: () => on && onChange(false) },
+        { label: 'On', description, current: on, onClick: () => !on && onChange(true) },
+      ]}
+    />
   );
 }
 
@@ -1323,11 +1187,9 @@ function namesOf(options: Options): Names {
   return { components: named(options.components), mass: named(options.mass) };
 }
 
-// A list of traits (e.g. the velocity of a disk), an item under its title
-// and its keys (of its traits and their heights): the rows of each trait,
-// with the height paired with it (or one that they share, after them),
-// and at their foot what adds one; folded, their types, directions and
-// heights
+// A list of traits (e.g. the velocity of a disk), an item: the rows of
+// each trait, with the height paired with it (or one that they share, after
+// them), and at their foot what adds one
 function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo; base: Path; rings: number[] | null; fold: Fold }) {
   const { defs, draft, options } = ctx;
   const family = part.family!;
@@ -1388,30 +1250,10 @@ function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo
   const types = typesOf(defs, family, part.types);
   // (heights that can be none show where they are given; none given, what
   // gives one to all)
-  const hlist = Array.isArray(given) ? given : given === undefined || given === null ? [] : [given];
+  const hlist = asHeights(given);
   const noHeights = !!heights && heights.nullable && !hlist.some(isObject);
   const shown = (i: number) => !!heights && !shared && (!heights.nullable || isObject(hlist[i]));
   const heightActions = heights !== null && hpath !== null && (noHeights || (items.length > 1 && (shared || given !== undefined)));
-  const typeOf = (value: unknown) => (isObject(value) ? String(value.type) : '');
-  const summary =
-    items.length === 0
-      ? 'none'
-      : [
-          ...items.map((item, i) => (
-            <span key={i}>
-              {i > 0 && ' · '}
-              {typeOf(item)}
-              {typeof item.direction === 'string' && (
-                <span className="gm-dir">
-                  <DirectionMark direction={item.direction} />
-                  {item.direction}
-                </span>
-              )}
-              {shown(i) && ` ↳ ${typeOf(hlist[i])}`}
-            </span>
-          )),
-          ...(shared ? [<span key="all"> · ↳ all {typeOf(hlist[0])}</span>] : []),
-        ];
   return (
     <Group
       title={part.title}
@@ -1420,33 +1262,16 @@ function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo
       path={listPath}
       other={hpath ?? undefined}
       fold={fold}
-      summary={summary}
+      summary={items.length === 0 ? 'none' : itemsText(defs, part, getAt(options, base) as Options)}
       add={
         <>
-          {types.length === 1 ? (
-            <button type="button" className="gm-plus" title={types[0].description} onClick={() => add(types[0].value)}>
-              + add
-            </button>
-          ) : (
-            <DropMenu
-              label={`Add to the ${part.title.toLowerCase()}`}
-              width={300}
-              entries={types.map((t) => ({ label: t.label, description: t.description, onClick: () => add(t.value) }))}
-              target={
-                <button type="button" className="gm-plus">
-                  + add
-                </button>
-              }
-            />
-          )}
+          <AddTyped part={part} types={types} onAdd={add} />
           {heightActions &&
             (noHeights ? (
-              <button type="button" className="gm-plus" title={heights.description} onClick={() => ctx.set(hpath, newHeight())}>
-                + height
-              </button>
+              <AddButton what="height" title={heights.description} onClick={() => ctx.set(hpath, newHeight())} />
             ) : (
-              <button type="button" className="gm-plus" onClick={() => share(!shared)}>
-                {shared ? 'a height for each' : 'one height for all'}
+              <button type="button" className="sh-add" onClick={() => share(!shared)}>
+                {shared ? 'A height for each' : 'One height for all'}
               </button>
             ))}
         </>
@@ -1463,7 +1288,6 @@ function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo
           <HeightLine ctx={ctx} part={heights} path={[...hpath!, 0]} count={1} rings={rings} all />
         </div>
       )}
-      {items.length === 0 && <Row title={part.title} sub="none" />}
     </Group>
   );
 }
@@ -1499,7 +1323,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
     <>
       <Row
         title={typeTitle(family)}
-        box={<TypePick items={typesOf(defs, family, part.types)} value={String(item.type ?? '')} text={String(item.type ?? '')} label={`The type of the ${part.title.toLowerCase()}`} onChange={(type) => set(path, retyped(defs, family, item, type))} />}
+        box={<TypePick items={typesOf(defs, family, part.types)} value={String(item.type ?? '')} label={`The type of the ${inSentence(part.title)}`} onChange={(type) => set(path, retyped(defs, family, item, type))} />}
         beside={onRemove && <Close label="Remove it" onClick={onRemove} />}
       />
       {directions && directions.length > 0 && (
@@ -1511,7 +1335,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
               text={
                 <>
                   <DirectionMark direction={direction} />
-                  {direction}
+                  {directions.find((d) => String(d.value) === direction)?.title ?? direction}
                 </>
               }
               title={directions.find((d) => String(d.value) === direction)?.title ?? direction}
@@ -1558,15 +1382,13 @@ function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: Pa
   return (
     <>
       <Row
-        title="Height profile"
-        sub={all && 'of them all'}
+        title={all ? 'Height of all' : 'Height'}
         titleProps={{ title: part.title }}
         box={
           <TypePick
             items={typesOf(defs, family, part.types)}
             value={String(item?.type ?? '')}
-            text={item ? String(item.type) : 'none'}
-            none={part.nullable ? 'The same at every height' : undefined}
+            none={part.nullable ? 'Constant' : undefined}
             label={part.title}
             onChange={(type) => set(type === '' ? null : retyped(defs, family, item, type))}
           />
@@ -1601,11 +1423,10 @@ function followable(components: Options[], type: unknown): Options[] {
   return components.filter((c) => nameBase(String(c.type)) === nameBase(String(type)));
 }
 
-// A part of the mass: a piece as a component is (its name and type, and
-// folded, its parts, what it follows and its numbers in a few words);
-// unfolded, a row each of what it follows and of its parts of a type
-// (e.g. the profile of a halo), and its parameters and its options, each
-// an item that folds
+// A part of the mass: a piece as a component is (its name, its type and
+// what it is made of or follows, its numbers in the tooltip); unfolded, a
+// row each of what it follows, of its parts of a type (e.g. the profile of
+// a halo) and of its parameters, and its other options, an item that folds
 function MassPiece({
   ctx,
   index,
@@ -1613,9 +1434,7 @@ function MassPiece({
   colour,
   components,
   open,
-  selected,
   onFold,
-  onSelect,
   onRekey,
 }: {
   ctx: Ctx;
@@ -1625,9 +1444,7 @@ function MassPiece({
   colour: string;
   components: Options[];
   open: boolean;
-  selected: boolean;
   onFold: (line: HTMLElement) => void;
-  onSelect: (line: HTMLElement) => void;
   onRekey: (from: string, to: string | null) => void;
 }) {
   const { defs, options, params, set } = ctx;
@@ -1664,12 +1481,10 @@ function MassPiece({
   });
   const name = String(item.name ?? '');
   const key = massKey(name);
-  // (in a few words: the types of what it is made of, e.g. the profile of a
-  // halo; what it follows; its numbers)
-  const inner = Object.entries(item)
-    .filter(([option, value]) => option !== 'type' && isObject(value) && typeof value.type === 'string')
-    .map(([option, value]) => titled(defs, familyOfOption(defs, 'mass_component', item.type, option) ?? '', String((value as Options).type)).label);
-  const words = [...inner, followed ? `follows ${String(followed)}` : null, ...owned.slice(0, 3).map((p) => paramText(ctx, p))].filter(Boolean);
+  // (in a few words: its type, those of what it is made of, e.g. the
+  // profile of a halo, and what it follows)
+  const inner = Object.entries(item).flatMap(([option, value]) => (option !== 'type' && isObject(value) && typeof value.type === 'string' ? [typeWords(defs, familyOf(option) ?? '', value.type)] : []));
+  const words = [typeWords(defs, 'mass_component', item.type), ...inner, ...(followed ? [`follows ${String(followed)}`] : [])].join(', ');
   // (the components it can follow; the one it follows, if not of them)
   const choices = followable(components, item.type).map((c) => componentName(c, components.indexOf(c)));
   const foldOf = foldsOf(ctx, key);
@@ -1693,17 +1508,15 @@ function MassPiece({
     onRekey(key, null);
   };
   return (
-    <div className="sh-piece" data-open={open || undefined} data-selected={selected || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
+    <div className="sh-piece" data-open={open || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
       <ProblemField path={path} label={name}>
       <PieceHead
         kind="part of the mass"
         name={name}
-        type={titled(defs, 'mass_component', String(item.type)).label}
-        summary={words.join(' · ')}
+        type={words}
+        about={ownedBy(params, path).map((p) => paramText(ctx, p)).join(' · ')}
         open={open}
-        selected={selected}
         onFold={onFold}
-        onSelect={onSelect}
         onRename={rename}
         menu={[{ label: 'Remove', onClick: remove }]}
         menuTitle="Rename, remove"
@@ -1716,16 +1529,16 @@ function MassPiece({
               key={option}
               title="Follows"
               titleProps={{ title: option }}
-              sub={choices.length === 0 && typeof item[option] !== 'string' && 'no component of its kind to follow'}
               box={
-                (choices.length > 0 || typeof item[option] === 'string') && (
+                choices.length > 0 || typeof item[option] === 'string' ? (
                   <TypePick
                     items={[...(typeof item[option] === 'string' && !choices.includes(item[option]) ? [item[option]] : []), ...choices].map((choice) => ({ value: choice, label: choice }))}
                     value={String(item[option] ?? '')}
-                    text={typeof item[option] === 'string' ? item[option] : undefined}
                     label="The component it follows"
                     onChange={(choice) => set([...path, option], choice)}
                   />
+                ) : (
+                  <span className="gm-words">No component of its kind</span>
                 )
               }
             />
@@ -1733,14 +1546,10 @@ function MassPiece({
           {typed.map((option) => (
             <SingleLine key={option} ctx={ctx} part={partOf(option)} path={[...path, option]} rings={null} />
           ))}
-          {owned.length > 0 && (
-            <Group title="Parameters" fold={foldOf('parameters')} summary={owned.map((p) => paramText(ctx, p)).join(' · ')}>
-              <ParamRows ctx={ctx} owned={owned} rings={null} />
-            </Group>
-          )}
+          <ParamRows ctx={ctx} owned={owned} rings={null} />
           <MassScales scales={ctx.masses.filter((scale) => scale.component === name)} />
           {others.length > 0 && (
-            <Group title="Options" keys={others.join(' · ')} fold={foldOf('options')} summary={others.filter((option) => item[option] !== undefined).map((option) => optionText(item, option)).join(' · ') || 'as by default'}>
+            <Group title="More options" keys={others.join(' · ')} fold={foldOf('options')} summary={optionsText(ctx, item, others, 'mass_component')}>
               <OtherOptions ctx={ctx} owner={item} family="mass_component" base={path} keys={others} />
             </Group>
           )}
@@ -1754,19 +1563,20 @@ function MassPiece({
 // Small parts
 
 // A type of a family to choose (e.g. of a velocity trait), in the box of a
-// row: its title (or the text given, e.g. its type), a menu of the types,
-// each with what it is; none, if it can be
-function TypePick({ items, value, onChange, label, none, text }: { items: TypeChoice[]; value: string; onChange: (type: string) => void; label: string; none?: string; text?: string }) {
+// row: its title, a menu of the types, each with what it is; none, if it
+// can be
+function TypePick({ items, value, onChange, label, none }: { items: TypeChoice[]; value: string; onChange: (type: string) => void; label: string; none?: string }) {
   const current = items.find((t) => t.value === value);
+  const pick = (type: string) => type !== value && onChange(type);
   return (
     <ChoiceBox
       label={label}
       width={300}
-      text={text ?? current?.label ?? (value === '' ? (none ?? 'Choose…') : value)}
-      title={current?.label}
+      text={current?.label ?? (value === '' ? (none ?? 'Choose…') : value)}
+      faint={current === undefined && value === ''}
       entries={[
-        ...(none ? [{ label: none, current: value === '', onClick: () => onChange('') }] : []),
-        ...items.map((t) => ({ label: t.label, description: t.description, current: t.value === value, onClick: () => onChange(t.value) })),
+        ...(none ? [{ label: none, current: value === '', onClick: () => pick('') }] : []),
+        ...items.map((t) => ({ label: t.label, description: t.description, current: t.value === value, onClick: () => pick(t.value) })),
       ]}
     />
   );
@@ -1774,13 +1584,19 @@ function TypePick({ items, value, onChange, label, none, text }: { items: TypeCh
 
 type RingsForm = 'sep' | 'len' | 'list';
 
+// How the radii of rings are given, by the form of their option
+const RINGS_FORMS: { value: RingsForm; label: string }[] = [
+  { value: 'sep', label: 'Evenly, every so far' },
+  { value: 'len', label: 'Evenly, so many' },
+  { value: 'list', label: 'At the radii given' },
+];
+
 // The radii of the rings (or shells): {max, sep}, {max, len} or a list of
-// them; a row of how they are given (how many, and how far they reach,
-// under it; a change of form keeps the reach of the rings and about their
-// number), and of their largest radius and their separation or number,
-// or the list of them; what removes them, if they can be; and
-// where they are, marks along a line
-function RingsRows({ ctx, unit, value, onChange, onRemove }: { ctx: Ctx; unit: string; value: unknown; onChange: (value: unknown) => void; onRemove?: () => void }) {
+// them; a row of how they are given (a change of form keeps the reach of
+// the rings and about their number), and of their largest radius and their
+// separation or number, or the list of them; what removes them, if they
+// can be; and where they are, marks along a line
+function RingsRows({ unit, value, onChange, onRemove }: { unit: string; value: unknown; onChange: (value: unknown) => void; onRemove?: () => void }) {
   const form: RingsForm = Array.isArray(value) ? 'list' : isObject(value) && 'len' in value ? 'len' : 'sep';
   const radii = ringRadii(value);
   const max = radii.length ? radii[radii.length - 1] : 16;
@@ -1792,37 +1608,20 @@ function RingsRows({ ctx, unit, value, onChange, onRemove }: { ctx: Ctx; unit: s
     else onChange(radii);
   };
   const positive = (v: number) => Number.isFinite(v) && v > 0;
-  const reach = ctx.kpcPerArcsec !== null && radii.length > 0 ? ` · to ${significant(max * ctx.kpcPerArcsec, 3)} kpc` : '';
   return (
     <div className="gm-rings">
       <Row
         title="Radii"
-        sub={`${radii.length} ${unit}${reach}`}
-        box={
-          <ChoiceBox
-            label={`How the ${unit} are given`}
-            width={220}
-            text={{ sep: 'every', len: 'count', list: 'list' }[form]}
-            entries={[
-              { label: 'Evenly, every so far', current: form === 'sep', onClick: () => toForm('sep') },
-              { label: 'Evenly, so many', current: form === 'len', onClick: () => toForm('len') },
-              { label: 'At the radii given', current: form === 'list', onClick: () => toForm('list') },
-            ]}
-          />
-        }
+        box={<ChoiceBox label={`How the ${unit} are given`} text={RINGS_FORMS.find((each) => each.value === form)!.label} entries={RINGS_FORMS.map((each) => ({ label: each.label, current: each.value === form, onClick: () => each.value !== form && toForm(each.value) }))} />}
         beside={onRemove && <Close label={`Remove the ${unit}`} onClick={onRemove} />}
       />
       {form === 'list' ? (
-        <RadiiText radii={radii} onCommit={onChange} />
+        <Row title="List" unit="″" box={<RadiiText radii={radii} onCommit={onChange} />} />
       ) : (
         <>
-          <Row
-            title="Largest radius"
-            box={<NumberInput value={numberOr(options.max)} label="The largest radius" valid={positive} settled onChange={(m) => onChange({ ...options, max: m })} />}
-            unit="″"
-          />
+          <Row title="Largest radius" unit="″" box={<NumberInput value={numberOr(options.max)} label="The largest radius" valid={positive} settled onChange={(m) => onChange({ ...options, max: m })} />} />
           {form === 'sep' ? (
-            <Row title="Separation" box={<NumberInput value={numberOr(options.sep)} label="The separation" valid={positive} settled onChange={(sep) => onChange({ ...options, sep })} />} unit="″" />
+            <Row title="Separation" unit="″" box={<NumberInput value={numberOr(options.sep)} label="The separation" valid={positive} settled onChange={(sep) => onChange({ ...options, sep })} />} />
           ) : (
             <Row title="Number" box={<NumberInput value={numberOr(options.len)} label="The number" valid={(n) => Number.isInteger(n) && n >= 2} settled onChange={(len) => onChange({ ...options, len })} />} />
           )}
@@ -1847,7 +1646,7 @@ function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: num
   const [text, setText] = useState<string | null>(null);
   return (
     <textarea
-      className="gm-radii"
+      className="sh-num sh-text gm-radii"
       value={text ?? radii.join(', ')}
       rows={2}
       onChange={(event) => setText(event.currentTarget.value)}
@@ -1874,38 +1673,25 @@ function RoleTag({ role, title }: { role: string; title: string }) {
   return <Tag tone={roleTone(role)}>{title.toLowerCase()}</Tag>;
 }
 
-// An option of text of a component (e.g. the unit of its light) as a row,
-// its field as wide as a box of lines: set as it is entered or left
+// An option of text of a component (e.g. the unit of its light) as a row
 // (emptied: left out)
 function TextLine({ ctx, owner, base, option, placeholder }: { ctx: Ctx; owner: Options; base: Path; option: string; placeholder: string }) {
-  const node = propertiesOfType(ctx.defs, owner.type)[option] ?? {};
-  const title = typeof node.title === 'string' ? node.title : option;
-  const value = typeof owner[option] === 'string' ? (owner[option] as string) : '';
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    if (text === null) return;
-    const next = text.trim();
-    setText(null);
-    if (next !== value) ctx.set([...base, option], next || undefined, { moved: inPlace });
-  };
+  const node = propertiesOfType(ctx.defs, owner.type)[option];
+  const title = optionTitle(node, option);
   return (
     <Row
       title={title}
-      titleProps={{ title: about(node.description, option) }}
-      box={
-        <span className="gm-text-line">
-          <TextField value={text ?? value} placeholder={placeholder} label={title} mono onChange={setText} onBlur={commit} onKeyDown={(event) => event.key === 'Enter' && commit()} />
-        </span>
-      }
+      titleProps={{ title: optionAbout(node, option) }}
+      box={<TextBox value={typeof owner[option] === 'string' ? owner[option] : ''} placeholder={placeholder} label={title} onChange={(text) => ctx.set([...base, option], text || undefined, { moved: inPlace })} />}
     />
   );
 }
 
 // The self-absorption of a component of lines (see the library's
-// LineOpacity): unfolded, the coefficients of its lines, density traits
-// as its density traits are (of the types it takes), a list of one line
-// without a name or one of each named line; at its foot, what removes it
-function SelfAbsorptionGroup({
+// LineOpacity): on or off, and on, the coefficients of its lines, density
+// traits as its density traits are (of the types it takes), a list of one
+// line without a name or one of each named line
+function SelfAbsorption({
   ctx,
   part,
   parts,
@@ -1923,6 +1709,7 @@ function SelfAbsorptionGroup({
   foldOf: (key: string) => Fold;
 }) {
   const path = [...base, part.option];
+  const on = isObject(component[part.option]);
   const names = lineList(component.lines).map(lineName);
   const density = parts.find((p) => p.option === 'rptraits');
   const coefficients = (option: string, title: string): PartInfo => ({
@@ -1938,117 +1725,91 @@ function SelfAbsorptionGroup({
     directions: null,
     heights: null,
   });
+  // (the lists of traits, each with where it is)
+  const lists = names.length === 0 ? [{ base: path, list: coefficients('coefficients', 'Coefficients') }] : names.map((name) => ({ base: [...path, 'coefficients'], list: coefficients(name, `Coefficients of ${name}`) }));
   return (
-    <Group
-      title={part.title}
-      description={part.description}
-      path={path}
-      fold={foldOf(part.option)}
-      summary={names.length > 0 ? `of ${names.join(', ')}` : 'of its line'}
-      add={
-        <button type="button" className="gm-plus" onClick={() => ctx.set(path, undefined)}>
-          remove
-        </button>
-      }
-    >
-      {names.length === 0 ? (
-        <TraitGroup ctx={ctx} part={coefficients('coefficients', 'Coefficients')} base={path} rings={rings} fold={foldOf(`${part.option}.coefficients`)} />
-      ) : (
-        names.map((name) => <TraitGroup key={name} ctx={ctx} part={coefficients(name, `Coefficients of ${name}`)} base={[...path, 'coefficients']} rings={rings} fold={foldOf(`${part.option}.${name}`)} />)
-      )}
-    </Group>
+    <>
+      <ProblemField path={path} label={part.title}>
+        <Row title={part.title} titleProps={{ title: about(part.description, part.option) }} box={<OnOff label={part.title} description={part.description} on={on} onChange={(next) => ctx.set(path, next ? startOfPart(ctx.defs, part) : undefined)} />} />
+      </ProblemField>
+      {on && lists.map(({ base: at, list }) => <TraitGroup key={list.option} ctx={ctx} part={list} base={at} rings={rings} fold={foldOf(`${part.option}.${list.option}`)} />)}
+    </>
   );
 }
 
-// The bands of a component of a continuum, in its row, in a box as its
-// lines are: every band by default; else the bands named, each that can be
-// removed, a field that names one, and a menu of those of the images of
-// the project (one of another name is of the section bands of a setup)
+// The lines or the bands of a component, in their row: the names of those
+// it has, each with what removes it, and what adds one
+function NameChips({ names, titleOf, what, onRemove, children }: { names: string[]; titleOf: (i: number) => string; what: string; onRemove: (i: number) => void; children: ReactNode }) {
+  return (
+    <div className="gm-chips">
+      {names.map((name, i) => (
+        <Chip key={name} title={titleOf(i)} onRemove={() => onRemove(i)} removeLabel={`Remove the ${what} ${name}`}>
+          {name}
+        </Chip>
+      ))}
+      {children}
+    </div>
+  );
+}
+
+// A list of lines or bands as its option holds it (none: left out; one:
+// alone)
+const asGiven = (list: unknown[]) => (list.length === 0 ? undefined : list.length === 1 ? list[0] : list);
+
+// The bands of a component of a continuum: every band by default; else
+// those named, of the images of the project, or by a name typed (one of the
+// section bands of a setup)
 function BandsLine({ project, bands: value, onChange }: { project: string; bands: unknown; onChange: (bands: unknown) => void }) {
-  const [text, setText] = useState('');
-  const known = useProjectBands(project);
+  const [naming, setNaming] = useState(false);
   const bands = lineList(value);
   const named = bands.map(lineName);
-  const set = (next: unknown[]) => onChange(next.length === 0 ? undefined : next.length === 1 ? next[0] : next);
-  const add = () => {
-    const name = text.trim();
-    if (name && !named.includes(name)) set([...bands, known.find((band) => band.name === name) ?? name]);
-    setText('');
-  };
+  const known = useProjectBands(project).filter((band) => !named.includes(band.name));
+  const add = (band: unknown) => onChange(asGiven([...bands, band]));
+  const title = 'Name a band: one of the images of the project, or of a setup (none named: every band)';
   return (
-    <div className="gm-lines-box">
-      {bands.map((band, i) => (
-        <span key={i} className="gm-line" title={i === 0 ? 'Its flux from the density' : 'A ratio of flux to the first'}>
-          {lineName(band)}
-          <button type="button" className="gm-x" aria-label={`Remove the band ${lineName(band)}`} onClick={() => set(bands.filter((_, j) => j !== i))}>
-            ×
-          </button>
-        </span>
-      ))}
-      <input
-        className="gm-lines-input"
-        value={text}
-        placeholder={bands.length === 0 ? 'every band' : '+ band'}
-        aria-label="Name a band"
-        title="The bands it emits in: those of the images of the project, or of a setup"
-        spellCheck={false}
-        onChange={(event) => setText(event.currentTarget.value)}
-        onKeyDown={(event) => event.key === 'Enter' && add()}
-        onBlur={add}
-      />
-      {known.some((band) => !named.includes(band.name)) && (
+    <NameChips names={named} what="band" titleOf={(i) => (i === 0 ? 'Its flux from the density' : 'A ratio of flux to the first')} onRemove={(i) => onChange(asGiven(bands.toSpliced(i, 1)))}>
+      {naming ? (
+        <NameText
+          value=""
+          onCommit={(name) => {
+            setNaming(false);
+            if (!named.includes(name)) add(known.find((band) => band.name === name) ?? name);
+          }}
+          onCancel={() => setNaming(false)}
+        />
+      ) : known.length === 0 ? (
+        <AddButton title={title} onClick={() => setNaming(true)} />
+      ) : (
         <DropMenu
           label="Add a band"
           width={260}
-          entries={known.filter((band) => !named.includes(band.name)).map((band) => ({ label: band.name, description: band.wavelength, onClick: () => set([...bands, band]) }))}
-          target={
-            <button type="button" className="gm-lines-add" aria-label="Add a band" title="Add a band of the images of the project">
-              +
-            </button>
-          }
+          returnFocus={false}
+          entries={[...known.map((band) => ({ label: band.name, description: band.wavelength, onClick: () => add(band) })), { line: true as const }, { label: 'Another…', onClick: () => setNaming(true) }]}
+          target={<AddButton title={title} />}
         />
       )}
-    </div>
+    </NameChips>
   );
 }
 
-// The lines of a component of lines, in its row: by default one line
-// at the velocity of the spectral axis, whatever it is; else lines of the
-// catalogue (or of the configuration, kept as they are), the first the one
-// whose flux the density gives, the others of a ratio of flux to it
+// The lines of a component of lines: by default one line at the velocity
+// of the spectral axis, whatever it is; else lines of the catalogue (or of
+// the configuration, kept as they are), the first the one whose flux the
+// density gives, the others of a ratio of flux to it
 function LinesLine({ lines: value, onChange }: { lines: unknown; onChange: (lines: unknown) => void }) {
   const catalogue = (useLines().data ?? []) as { name: string; rest: string }[];
   const lines = lineList(value);
-  const rests = new Map(catalogue.map((l) => [l.name, l.rest]));
-  const set = (next: unknown[]) => onChange(next.length === 0 ? undefined : next.length === 1 ? next[0] : next);
   const named = lines.map(lineName);
+  const restOfLine = (name: string) => catalogue.find((line) => line.name === name)?.rest ?? 'A line of the configuration';
   return (
-    <div className="gm-lines-box">
-      {lines.length === 0 ? (
-        <span className="gm-lines-any" title="No line named: one line, which a spectral axis sees as the line of its data, whatever it is">
-          any line
-        </span>
-      ) : (
-        lines.map((line, i) => (
-          <span key={i} className="gm-line" title={`${rests.get(lineName(line)) ?? 'A line of the configuration'}${i === 0 ? ' · its flux from the density' : ' · a ratio of flux to the first'}`}>
-            {lineName(line)}
-            <button type="button" className="gm-x" aria-label={`Remove the line ${lineName(line)}`} onClick={() => set(lines.filter((_, j) => j !== i))}>
-              ×
-            </button>
-          </span>
-        ))
-      )}
+    <NameChips names={named} what="line" titleOf={(i) => `${restOfLine(named[i])}${i === 0 ? ' · its flux from the density' : ' · a ratio of flux to the first'}`} onRemove={(i) => onChange(asGiven(lines.toSpliced(i, 1)))}>
       <DropMenu
         label="Add a line"
         width={260}
-        entries={catalogue.filter((l) => !named.includes(l.name)).map((l) => ({ label: l.name, description: l.rest, onClick: () => set([...lines, l.name]) }))}
-        target={
-          <button type="button" className="gm-lines-add" aria-label="Add a line" title="Name a line of the catalogue">
-            +
-          </button>
-        }
+        entries={catalogue.filter((line) => !named.includes(line.name)).map((line) => ({ label: line.name, description: line.rest, onClick: () => onChange(asGiven([...lines, line.name])) }))}
+        target={<AddButton title="Name a line of the catalogue (none named: one line, that of the data, whatever it is)" />}
       />
-    </div>
+    </NameChips>
   );
 }
 
@@ -2067,10 +1828,12 @@ function omitKeys(options: Options, keys: Set<string>): Options {
   return Object.fromEntries(Object.entries(options).filter(([key]) => !keys.has(key)));
 }
 
-// The rings (or shells) of a component in a few words: how many and to
-// what radius
-function ringsText(component: Options, value: unknown): string {
+// The radii of the rings (or shells) of a component in a few words: how
+// many, and how far they reach (in kpc too, if its distance is known)
+function ringsText(ctx: Ctx, value: unknown): string {
   const radii = ringRadii(value);
-  const max = radii.length ? radii[radii.length - 1] : 0;
-  return `${radii.length} ${ringUnit(component)} · 0–${Number(max.toPrecision(4))}″`;
+  if (radii.length === 0) return 'none';
+  const [first, last] = [radii[0], radii[radii.length - 1]].map((radius) => significant(radius, 4));
+  const reach = ctx.kpcPerArcsec === null ? '' : ` (${lengthText(radii[radii.length - 1] * ctx.kpcPerArcsec, 3)})`;
+  return `${radii.length}, from ${first} to ${last}″${reach}`;
 }

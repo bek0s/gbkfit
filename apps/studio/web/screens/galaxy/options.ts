@@ -25,13 +25,6 @@ export function lineName(line: unknown): string {
   return typeof line === 'string' ? line : String((line as Options | null)?.name ?? '?');
 }
 
-// An item of a part in a few words (e.g. the extinction law of dust): its
-// type; none if it has none
-export function itemText(value: unknown): string {
-  if (!isObject(value)) return 'none';
-  return typeof value.type === 'string' ? value.type : 'on';
-}
-
 // The galaxy with the coefficients of the self-absorption of each
 // component in step with its lines: of one unnamed line, one set of
 // traits; of named lines, the traits of each by its name (kept where it

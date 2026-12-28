@@ -14,14 +14,15 @@ export interface Beam {
 }
 
 // The marks over a map (its pixels on the sky, and how many it is across):
-// a scale bar at its right, and at its left the beam (none, if it is not
-// known, or too large for the part of the map shown)
-export function SkyMarks({ frame, across, beam }: { frame: SkyFrame; across: number; beam?: Beam | null }) {
+// a scale bar at its right (its length in kpc too, if it is known), and at
+// its left the beam (none, if it is not known, or too large for the part
+// of the map shown)
+export function SkyMarks({ frame, across, beam, kpcPerArcsec }: { frame: SkyFrame; across: number; beam?: Beam | null; kpcPerArcsec?: number | null }) {
   const width = across * Math.abs(frame.step[0]);
   return (
     <>
       {beam && beam.major < 0.4 * width && <BeamMark beam={beam} width={width} turn={directionOf(beam.angle, frame)} />}
-      <ScaleBar length={barLength(width / 2)} half={width / 2} />
+      <ScaleBar length={barLength(width / 2)} half={width / 2} kpcPerArcsec={kpcPerArcsec} />
     </>
   );
 }
@@ -58,12 +59,19 @@ export function barLength(half: number): number {
 
 // A bar of a length, in the lower right of a plane of a half-width (its
 // label of the same size in every plane)
-export function ScaleBar({ length, half }: { length: number; half: number }) {
+export function ScaleBar({ length, half, kpcPerArcsec = null }: { length: number; half: number; kpcPerArcsec?: number | null }) {
   return (
     <span className="sky-scale" style={{ width: `${(length / (2 * half)) * 100}%` }}>
-      {significant(length, 3)}″
+      <span>
+        {significant(length, 3)}″{kpcPerArcsec !== null && ` ${lengthText(length * kpcPerArcsec)}`}
+      </span>
     </span>
   );
+}
+
+// A length in space, in kpc, or, of less than a tenth of one, in pc
+export function lengthText(kpc: number, digits = 2): string {
+  return kpc < 0.1 ? `${significant(kpc * 1000, digits)} pc` : `${significant(kpc, digits)} kpc`;
 }
 
 // North up, east left: two arms from a corner, as sky charts mark them

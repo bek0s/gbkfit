@@ -198,18 +198,32 @@ export function withNames(expression: string, replaced: (name: string) => string
   return expression.replace(NAME, replaced);
 }
 
-// The parameters that a parameter can be tied to by their name alone:
-// those of its unit, and of its size or of one value; not itself, nor
-// those tied to it, directly or through others (a tie to one of them
-// would go round in a circle), nor those solved, known only after them
-export function tieChoices<P extends Pick<Param, 'name' | 'size' | 'unit' | 'default'>>(param: P, params: P[], properties: Properties): P[] {
+// What makes a parameter: the component (or the part of the mass) of a
+// galaxy, or another item of its options (e.g. an observation of a fit)
+function makerOf(owner: Path): string {
+  const at = owner.findIndex((key) => key === 'components' || key === 'mass');
+  return ownerKey(owner.slice(0, Math.max(at, 0) + 2));
+}
+
+// What a parameter is, whatever makes it (e.g. a position angle)
+function kindOf(param: Pick<Param, 'name' | 'title' | 'unit'>): string {
+  return `${param.title ?? param.name.slice(param.name.lastIndexOf('_') + 1)}, ${param.unit}`;
+}
+
+// The parameters that a parameter is offered to be tied to: the same one
+// of the other components (e.g. their position angles), of its size or of
+// one value; not those tied to it, directly or through others (a tie to
+// one of them would go round in a circle), nor those solved, known only
+// after them
+export function tieChoices<P extends Pick<Param, 'name' | 'title' | 'size' | 'unit' | 'default' | 'owner'>>(param: P, params: P[], properties: Properties): P[] {
   const ties = Object.entries(properties).flatMap(([key, property]) => [property].flat().flatMap((item) => (typeof item === 'string' ? [{ name: keyName(key), reads: item.match(NAME) ?? [] }] : [])));
   const followers = new Set([param.name]);
   for (let before = 0; before < followers.size; ) {
     before = followers.size;
     for (const tie of ties) if (tie.reads.some((name) => followers.has(name))) followers.add(tie.name);
   }
-  return params.filter((p) => !followers.has(p.name) && p.unit === param.unit && (p.size === 1 || p.size === param.size) && settingOf(properties, p).kind !== 'solved');
+  const [kind, maker] = [kindOf(param), makerOf(param.owner)];
+  return params.filter((p) => kindOf(p) === kind && makerOf(p.owner) !== maker && (p.size === 1 || p.size === param.size) && !followers.has(p.name) && settingOf(properties, p).kind !== 'solved');
 }
 
 // The values of a parameter tied to another, or to an element of it (e.g.

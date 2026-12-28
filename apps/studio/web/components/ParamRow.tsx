@@ -42,21 +42,21 @@ export function ParamRow({
   title,
   note,
   current,
-  box,
   onValue,
+  onText,
 }: {
   param: Param;
   value: number;
   // The half-width of the field of the view (arcsec), for the reach of the
   // sliders of lengths and positions
   field: number;
-  // (else its own; e.g. a menu, of a distance)
+  // (else its own)
   title?: ReactNode;
   note?: ReactNode;
   current?: boolean;
-  // (in place of its box and its slider: e.g. its tie, as it is typed)
-  box?: ReactNode;
   onValue: (value: number) => void;
+  // (an expression typed in its box, which it then follows)
+  onText?: (expression: string) => void;
 }) {
   const { span, again } = useSpan(value, () => naturalSpan(param, value, field), String(field));
   const set = (v: number) => {
@@ -71,8 +71,8 @@ export function ParamRow({
       unit={unitText(param.unit)}
       sub={note}
       current={current}
-      box={box ?? <NumberInput value={value} label={name} valid={(v) => isValid(v, param)} allowed={rangeText(param.range)} onChange={set} onDone={again} />}
-      beside={box === undefined && <Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />}
+      box={<NumberInput value={value} label={name} valid={(v) => isValid(v, param)} allowed={rangeText(param.range)} onChange={set} onText={onText} onDone={again} />}
+      beside={<Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />}
     />
   );
 }

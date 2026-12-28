@@ -2,17 +2,19 @@
 // light, velocity or dispersion, of all its components or of one, as
 // seen, face-on (its motions in its plane as arrows) or edge-on. The map
 // is in a map panel (see MapPanel: as every map of the Studio), rendered at
-// about its size on the screen, about the galaxy. Light can be shown on a
-// linear, square-root or logarithmic scale.
+// about its size on the screen, about the galaxy; its light on the scale
+// of all the views (see light).
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import { useGalaxyRender, type GalaxyRender } from '../../api/queries';
 import type { Scale } from '../../components/ColourBar';
 import { MapPanel, SelectTools, useMapLook, velocityRange } from '../../components/MapPanel';
-import type { Region } from '../../components/MapView';
+import type { KeptZoom, Region } from '../../components/MapView';
 import type { Options } from '../../components/schema';
 import { frameAbout } from '../../components/sky';
-import { Segments } from '../../components/ui/inputs';
+import { lightOn } from './light';
+import { PaneTools } from './paneTools';
+import { ViewError } from './ViewError';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type Quantity = 'light' | 'velocity' | 'dispersion';
@@ -59,13 +61,6 @@ export function hasHeight(galaxy: Options): boolean {
   });
 }
 
-// The scales of a light (see Scale)
-const SCALES: { value: Scale; label: string; title: string }[] = [
-  { value: 'linear', label: 'lin', title: 'Linear' },
-  { value: 'sqrt', label: '√', title: 'Square root' },
-  { value: 'log', label: 'log', title: 'Logarithmic' },
-];
-
 // (a change within this long of the last is one of a gesture: see
 // renderSize)
 const SETTLE_MS = 350;
@@ -80,10 +75,16 @@ export interface RenderMapProps {
   quantity: Quantity;
   // The component shown alone, if any
   isolated: string | null;
+  // The scale of its light
+  scale: Scale;
+  // The part of it shown, which the views share
+  zoom: KeptZoom;
+  // The length of an arcsec at the galaxy (kpc), if known
+  kpcPerArcsec: number | null;
 }
 
 // A render of the galaxy: its map, in a map panel, as large as its place
-export function RenderMap({ project, galaxy, properties, orientation, quantity, isolated }: RenderMapProps) {
+export function RenderMap({ project, galaxy, properties, orientation, quantity, isolated, scale, zoom, kpcPerArcsec }: RenderMapProps) {
   const { ref: box, width, height } = useElementSize();
   const side = Math.max(120, Math.min(width, height - 40));
   const key = JSON.stringify([galaxy, properties, orientation]);
@@ -94,7 +95,6 @@ export function RenderMap({ project, galaxy, properties, orientation, quantity, 
   const last = useRef<GalaxyRender | undefined>(undefined);
   if (render.data) last.current = render.data;
   const shown = render.data ?? last.current;
-  const [scale, setScale] = useState<Scale>('sqrt');
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
@@ -103,7 +103,7 @@ export function RenderMap({ project, galaxy, properties, orientation, quantity, 
   const map = useMemo(() => (shown ? mapOf(shown, what, isolated, scale) : null), [shown, what, isolated, scale]);
   const unit = quantity === 'light' ? '' : 'km/s';
   const frame = useMemo(() => (shown ? frameAbout(shown.centre, shown.step, [n, n]) : null), [shown, n]);
-  const look = useMapLook([n, n], frame);
+  const look = useMapLook([n, n], frame, undefined, zoom);
   return (
     <div className="gx-render" ref={box}>
       <MapPanel
@@ -119,21 +119,23 @@ export function RenderMap({ project, galaxy, properties, orientation, quantity, 
         pixels={false}
         smooth
         label={`The ${quantity} of the galaxy`}
-        note={render.error ? <p className="gx-error">{render.error.message}</p> : <div className="gx-map-wait" />}
+        kpcPerArcsec={kpcPerArcsec}
+        note={render.error ? <ViewError message={render.error.message} /> : <div className="gx-map-wait" />}
         over={(_, window) => (
           <>
             {arrows && shown && <Arrows render={shown} component={isolated} window={window} />}
-            {map && !map.any && <p className="gx-map-note">{quantity === 'light' ? 'No light here' : `No ${quantity} here: it needs motions, and light to weigh them`}</p>}
-            {render.error && shown && <p className="gx-error">{render.error.message}</p>}
-            <div className="gx-over">
-              {render.isFetching && <span className="gx-busy" title="Rendering" />}
-              {arrows && map?.any && <span>speed in the plane</span>}
-              {quantity === 'light' && <Segments small items={SCALES} value={scale} onChange={setScale} label="The scale of the light" />}
-              <SelectTools look={look} />
-            </div>
+            {map && !map.any && (
+              <p className="gx-map-note" title={quantity === 'light' ? undefined : 'It needs motions, and light to weigh them'}>
+                No {quantity} here
+              </p>
+            )}
+            {render.error && shown && <ViewError message={render.error.message} over />}
           </>
         )}
       />
+      <PaneTools>
+        <SelectTools look={look} />
+      </PaneTools>
     </div>
   );
 }
@@ -205,12 +207,8 @@ function mapOf(render: GalaxyRender, quantity: Shown, component: string | null, 
     const bar = velocityRange(range);
     return { shown: values, range: bar, values, bar, any: true };
   }
-  // (light: from none to its peak, on its scale; the log over 4 decades)
-  const peak = Math.max(range[1], 1e-30);
-  const floor = peak * 1e-4;
-  const on = (v: number) => (scale === 'linear' ? v : scale === 'sqrt' ? Math.sqrt(Math.max(0, v)) : Math.log10(Math.max(v, floor)));
-  const shown = values.map((v) => (v > 0 ? on(v) : NaN));
-  return { shown, range: [on(scale === 'log' ? floor : 0), on(peak)], values, bar: [scale === 'log' ? floor : 0, peak], any: true };
+  const drawn = lightOn(scale, range[1]);
+  return { shown: values.map(drawn.on), range: drawn.range, values, bar: drawn.bar, any: true };
 }
 
 function finiteRange(values: Float32Array): [number, number] | null {

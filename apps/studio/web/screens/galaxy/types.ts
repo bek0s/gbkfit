@@ -147,16 +147,6 @@ export function roleText(types: ComponentTypes | undefined, component: Options):
   return [role ?? String(component.type ?? ''), ...names].join(' ');
 }
 
-// The extent of a component, for its line: its rings, shells or nodes, or
-// how far a spheroid is drawn
-export function extentOf(component: Options, radii: number[]): string {
-  if (radii.length > 1) {
-    return `${radii.length} ${ringUnit(component)} · 0–${Number(radii[radii.length - 1].toPrecision(4))}″`;
-  }
-  if (typeof component.rmax === 'number') return `to ${component.rmax}″`;
-  return '';
-}
-
 // The family of an option of a type of a family (e.g. 'halo_profile', of
 // the profile of a halo), if its value is a member of one
 export function familyOfOption(defs: Defs | undefined, family: string, type: unknown, option: string): string | null {

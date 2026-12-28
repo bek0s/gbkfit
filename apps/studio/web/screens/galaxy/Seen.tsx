@@ -14,7 +14,9 @@ import { useMemo, useState } from 'react';
 import { useBlockPath, useObserved, usePiece, type GalaxyRender } from '../../api/queries';
 import { CubeViewer } from '../../components/CubeViewer';
 import { MapsViewer, type MapItem } from '../../components/MapsViewer';
+import { problemText } from '../../components/Problems';
 import type { Region } from '../../components/MapView';
+import { Picture } from '../../components/ui/views';
 import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '../../components/sky';
 import type { Options } from '../../components/schema';
 
@@ -48,26 +50,28 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
   const isMoved = shift !== null && observed.data?.placement?.in_channels !== false;
   return (
     <div className="gx-seen">
-      <div className="gx-seen-view">
-        {observed.data && (isMoved || observed.data.notes.length > 0) && (
-          <ul className="obs-notes" aria-label="Notes of the observation">
-            {isMoved && <li>The galaxy is out of the field of '{observation}': the field is moved to it.</li>}
-            {observed.data.notes.map((note, i) => (
-              <li key={i}>{note}</li>
-            ))}
-          </ul>
-        )}
-        {observed.error && (
-          <div className="obs-problem">
-            <p>
-              <b>{observation}</b> cannot see this galaxy:
-            </p>
-            <p className="error">{observed.error.message}</p>
-          </div>
-        )}
-        {!observed.error && !observed.data && <div className="gx-map-wait gx-seen-wait" />}
-        {!observed.error && observed.data && <Shown key={observation} observed={observed.data} shift={shift} />}
-      </div>
+      {observed.data && (isMoved || observed.data.notes.length > 0) && (
+        <ul className="obs-notes" aria-label="Notes of the observation">
+          {isMoved && <li>The galaxy is out of the field of {observation}: the field is moved to it</li>}
+          {observed.data.notes.map((note, i) => (
+            <li key={i}>{note}</li>
+          ))}
+        </ul>
+      )}
+      {observed.error && (
+        <div className="obs-problem">
+          <p>
+            <b>{observation}</b> cannot see this galaxy
+          </p>
+          <p className="error">{problemText(observed.error.message)}</p>
+        </div>
+      )}
+      {!observed.error && !observed.data && <div className="gx-map-wait" />}
+      {!observed.error && observed.data && (
+        <Picture label={`The galaxy as ${observation} sees it`}>
+          <Shown key={observation} observed={observed.data} shift={shift} />
+        </Picture>
+      )}
     </div>
   );
 }
@@ -93,7 +97,7 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
   const [band, setBand] = useState<[number, number] | null>(null);
   const models = observed.arrays.filter((array) => array.kind === 'model');
   if (!SHOWN.includes(observed.type) || models.length === 0) {
-    return <p className="note">The Studio does not show this kind of observation ({observed.type.replaceAll('_', ' ')}) yet.</p>;
+    return <p className="gv-note">Not drawn yet: {observed.type.replaceAll('_', ' ')}</p>;
   }
   const [model] = models;
   const kept = frameOf(model.step, model.rpix, observed.rota);

@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GalaxyVolume } from '../../api/queries';
-import { rampColour, rampStops, useColourMap } from '../../components/colours';
+import { rampColour, rampStops, useColourMap, useScheme } from '../../components/colours';
+import { ViewError } from './ViewError';
 
 // The most steps of a ray through the box
 const STEPS = 320;
@@ -56,18 +57,16 @@ void main() {
   span.x = max(span.x, 0.0);
   float dt = length(box) / steps;
   vec3 p = vOrigin + span.x * direction;
-  // (the light of the voxels along the ray, each in the colour of its
-  // brightness, added up; faint light fades out rather than darkens)
-  vec3 sum = vec3(0.0);
+  // (the light of the voxels along the ray, added up, in the colour that a
+  // map has of it; the faint light fades into the ground)
+  float sum = 0.0;
   for (float t = span.x; t < span.y; t += dt) {
-    float d = texture(volume, p / box + 0.5).r;
-    sum += texture(ramp, vec2(0.3 + 0.7 * d, 0.5)).rgb * d * gain * dt;
+    sum += texture(volume, p / box + 0.5).r * gain * dt;
     p += direction * dt;
   }
-  vec3 shown = vec3(1.0) - exp(-sum);
-  float alpha = max(max(shown.r, shown.g), shown.b);
-  if (alpha < 0.002) discard;
-  colour = vec4(shown / alpha, alpha);
+  float light = 1.0 - exp(-sum);
+  if (light < 0.004) discard;
+  colour = vec4(texture(ramp, vec2(light, 0.5)).rgb, smoothstep(0.0, 0.3, light));
 }
 `;
 
@@ -77,6 +76,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
   const scene = useRef<{ renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; controls: OrbitControls; material: THREE.ShaderMaterial; mesh: THREE.Mesh; draw: () => void } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const colourMap = useColourMap();
+  const scheme = useScheme();
 
   // (the renderer, camera and controls, once)
   useEffect(() => {
@@ -150,8 +150,8 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     texture.needsUpdate = true;
     const size = new THREE.Vector3(nx * volume.step, ny * volume.step, Math.max(nz, 1) * volume.depthStep);
     size.divideScalar(Math.max(size.x, size.y, size.z));
-    // (the gain of the light: the brightest column along z, face-on, about
-    // white, however thin the galaxy is in its box)
+    // (the gain of the light: the brightest column along z, face-on, near
+    // the end of the ramp, however thin the galaxy is in its box)
     let column = 0;
     for (let i = 0; i < nx * ny; i++) {
       let sum = 0;
@@ -183,7 +183,7 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     s.material.uniforms.ramp.value?.dispose();
     s.material.uniforms.ramp.value = ramp;
     s.draw();
-  }, [colourMap]);
+  }, [colourMap, scheme]);
 
   // (as large as its place)
   useEffect(() => {
@@ -196,9 +196,9 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
   }, [width, height]);
 
   return (
-    <div className="gx-volume" ref={box}>
+    <div className="gx-volume" ref={box} title="Drag: turn · wheel: zoom">
       <div className="gx-volume-canvas" ref={holder} />
-      {failed ? <p className="gx-error gx-view-error">The 3d view needs WebGL2: {failed}</p> : <span className="gx-volume-hint">drag: turn · wheel: zoom</span>}
+      {failed && <ViewError message={`The 3d view needs WebGL2: ${failed}`} />}
     </div>
   );
 }

@@ -204,17 +204,22 @@ export function Segments<T extends string>({
   items,
   value,
   onChange,
+  onAgain,
   label,
   small,
 }: {
   items: { value: T; label: string; disabled?: boolean; title?: string }[];
   value: T | null;
   onChange: (value: T) => void;
+  // What a click on the one chosen does (none: nothing; e.g. a preset laid
+  // out anew)
+  onAgain?: (value: T) => void;
   label: string;
   small?: boolean;
 }) {
   return (
     <SegmentedControl
+      onClick={onAgain && ((event) => value !== null && event.target instanceof HTMLInputElement && event.target.value === value && onAgain(value))}
       data={items.map(({ value: each, label: text, disabled, title }) => ({ value: each, label: <span className="ui-segment" data-text={text} title={title}>{text}</span>, disabled }))}
       value={value ?? ''}
       onChange={(next) => onChange(next as T)}

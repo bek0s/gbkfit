@@ -1,17 +1,7 @@
-// Small marks of the sheet of a galaxy, drawn in the colour of their text:
-// a value per ring (two rings), and the directions of the speeds and the
-// dispersions of traits (see the directions of the library's traits).
+// The marks of the directions of the speeds and the dispersions of the
+// traits of a galaxy (see the directions of the library's traits), drawn in
+// the colour of their text.
 import type { ReactNode } from 'react';
-
-// A value per ring
-export function RingMark() {
-  return (
-    <svg className="gm-rmark" viewBox="0 0 10 10" aria-hidden="true">
-      <circle cx="5" cy="5" r="4" />
-      <circle cx="5" cy="5" r="1.5" />
-    </svg>
-  );
-}
 
 // The marks of the directions, by name: around the centre (tan), away from
 // it in the plane (rad), up (ver), towards the observer (los), away from

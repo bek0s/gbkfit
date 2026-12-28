@@ -49,9 +49,8 @@ function GalaxyPage({ name }: { name: string }) {
   useUnsaved(draft.edited);
   // (the pieces of the sheet unfolded, by their keys (see Model), in the
   // order they were, remembered for the galaxy (none yet: its first
-  // component); the one selected)
+  // component); the component shown alone in the views)
   const [unfolded, setUnfolded] = useRemembered<string[] | null>(`galaxy-pieces:${project}/${name}`, null);
-  const [selected, setSelected] = useState<string | null>(null);
   const [isolated, setIsolated] = useState<string | null>(null);
   // (the tab of the sheet: the model, or the list of the parameters)
   const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
@@ -103,7 +102,7 @@ function GalaxyPage({ name }: { name: string }) {
 
   return (
     <ProblemsProvider problems={problems}>
-    <section className="screen gx-screen">
+    <section className="screen">
       <ScreenHead title={head.title} saving={draft} menu={head.menu} />
       {draft.error && <p className="error screen-error">{draft.error.message}</p>}
       {draft.error && !draft.loaded ? null : !draft.loaded ? (
@@ -138,8 +137,6 @@ function GalaxyPage({ name }: { name: string }) {
                     massColours={parts.mass.map((part) => part.colour)}
                     open={open}
                     onOpen={(change) => setUnfolded((o) => change(o ?? names.slice(0, 1)))}
-                    selected={selected}
-                    onSelect={setSelected}
                     isolated={isolated}
                     onIsolate={setIsolated}
                   />
@@ -160,6 +157,7 @@ function GalaxyPage({ name }: { name: string }) {
               components={drawnParts.components}
               mass={drawnParts.mass}
               isolated={isolated}
+              onShowAll={() => setIsolated(null)}
               kpcPerArcsec={drawn ? kpcPerArcsecOf(drawn) : null}
               rings={rings}
             />

@@ -23,7 +23,7 @@ import { ColourBar, type Scale } from './ColourBar';
 import { UNSTRETCHED, useStretches } from './colours';
 import { significant, ticks } from './format';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from './icons';
-import { MapView, rescale, useZoom, type Region } from './MapView';
+import { MapView, rescale, useZoom, type KeptZoom, type Region } from './MapView';
 import { regionStats, statsText } from './regions';
 import { pixelRatio, skyOf, type SkyFrame } from './sky';
 import { SkyMarks, type Beam } from './SkyMarks';
@@ -42,7 +42,8 @@ const GESTURES = 'Wheel: zoom · drag: pan · right drag: colours · double clic
 // How the maps of a viewer are looked at: the part of them shown, the
 // selection (one box of pixels: that of the viewer, if it keeps one, or
 // else its own), and whether a drag selects one; kept as the viewer shows
-// another map of the same field
+// another map of the same field (or its zoom, by what several maps share
+// it with: see KeptZoom)
 export interface MapLook {
   shape: [number, number];
   frame: SkyFrame | null;
@@ -53,9 +54,9 @@ export interface MapLook {
   setSelecting: (on: boolean) => void;
 }
 
-export function useMapLook(shape: [number, number], frame: SkyFrame | null, kept?: { selection: Region | null; onSelection: (selection: Region | null) => void }): MapLook {
+export function useMapLook(shape: [number, number], frame: SkyFrame | null, kept?: { selection: Region | null; onSelection: (selection: Region | null) => void }, keptZoom?: KeptZoom): MapLook {
   const [ny, nx] = shape;
-  const zoom = useZoom(nx, ny, pixelRatio(frame));
+  const zoom = useZoom(nx, ny, pixelRatio(frame), keptZoom);
   const [selecting, setSelecting] = useState(false);
   // (its own is kept with the shape it is of, e.g. of a render made again
   // at another size)
@@ -90,7 +91,7 @@ export function SelectTools({ look: { selecting, setSelecting, selection, zoom }
 
 // The field of the maps, in arcsec (in pixels, if their size on the sky is
 // not known)
-export function MapField({ look: { zoom, frame } }: { look: MapLook }) {
+export function MapField({ look: { zoom, frame } }: { look: Pick<MapLook, 'zoom' | 'frame'> }) {
   const [x0, x1] = zoom.shown;
   const across = x1 - x0 + 1;
   return (
@@ -130,6 +131,8 @@ export interface MapPanelProps {
   pixels?: boolean;
   // The beam of the data, drawn in its corner
   beam?: Beam | null;
+  // The length of an arcsec at the galaxy (kpc), said at its scale bar
+  kpcPerArcsec?: number | null;
   // A pixel picked (marked), and what a click picks (none: nothing)
   mark?: [number, number];
   onPick?: (x: number, y: number) => void;
@@ -167,6 +170,7 @@ export function MapPanel({
   stretchKey,
   pixels = true,
   beam = null,
+  kpcPerArcsec = null,
   mark,
   onPick,
   onHover,
@@ -227,7 +231,7 @@ export function MapPanel({
               onStretch={setStretch}
               label={label}
             />
-            {frame && <SkyMarks frame={frame} across={shown[1] - shown[0] + 1} beam={beam} />}
+            {frame && <SkyMarks frame={frame} across={shown[1] - shown[0] + 1} beam={beam} kpcPerArcsec={kpcPerArcsec} />}
             {numbers && <PixelNumbers shown={shown} shape={shape} />}
             {over?.([square.side, square.side], shown)}
             {selection !== null && (

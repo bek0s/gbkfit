@@ -82,10 +82,13 @@ export function duration(seconds: number): string {
   return `${s} s`;
 }
 
-// A name (e.g. of a kind of block) within a sentence: lower case, but an
-// acronym (e.g. 'PSF' stays, 'Galaxy' is 'galaxy')
+// A name (e.g. of a kind of block, or of a type of the library) within a
+// sentence: lower case, but an acronym, or the name of a person (e.g. 'PSF'
+// and 'Jeans spheroid' stay, 'Galaxy' is 'galaxy')
+const PEOPLE = /^(Blumenthal|Brandt|Burkert|Cautun|Courteau|Dekel|Einasto|Epinat|Gauss|Gnedin|Hanning|Hu-Sawicki|Jeans|Lorentz|Moffat|Newton|Palatini|Poisson|Rix|Sersic|Student|Zhao)/;
+
 export function inSentence(name: string): string {
-  return /^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+  return /^[A-Z]{2}/.test(name) || PEOPLE.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
 // A name within a sentence after its article, as it is said: 'an' before
@@ -104,7 +107,7 @@ export function ticks(low: number, high: number, count: number): number[] {
   const power = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power;
   const result = [];
-  for (let t = Math.ceil(low / step) * step; t <= high + 1e-9 * span; t += step) result.push(Math.abs(t) < 1e-12 ? 0 : t);
+  for (let t = Math.ceil(low / step) * step; t <= high + 1e-9 * span; t += step) result.push(Math.abs(t) < 1e-9 * step ? 0 : t);
   return result;
 }
 

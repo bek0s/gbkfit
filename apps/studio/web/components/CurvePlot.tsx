@@ -1,17 +1,20 @@
 // Curves of a galaxy along its radius (see the server's /views/galaxy),
 // drawn on one plot that fills its place: each its label, colour and dash,
-// the unit at the top of the axis of values, a key under the plot (of
-// curves of components, their colours and, apart, what their dashes
-// mean; of others, each), and a readout of every curve at the radius under
-// the pointer; the rings of a component marked on the axis of radii. What the curves are is up to the views (see Profiles): the
-// speeds, dispersions and densities of the components, their orientation
-// along their rings, the circular speeds of the mass.
+// the unit over the axis of values, a key under the plot (of curves of
+// components, their colours and, apart, what their dashes mean; of others,
+// each), and a readout of every curve at the radius under the pointer; the
+// rings of a component marked on the axis of radii. What the curves are is
+// up to the views (see Profiles): the speeds, dispersions and densities of
+// the components, their orientation along their rings, the circular speeds
+// of the mass.
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import type { GalaxyRender } from '../api/queries';
 import { significant, ticks } from './format';
 
-const PAD = { left: 44, right: 14, top: 20, bottom: 22 };
+const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
+
+const RADIUS = { name: 'radius', unit: '″' };
 
 // The most decades of a logarithmic axis, below its highest value
 const LOG_DECADES = 5;
@@ -61,7 +64,7 @@ export function massCurves(render: Pick<GalaxyRender, 'curves'>, colours: Map<st
   // (of the components that rotate: not e.g. a cone that flows out only)
   for (const name of names.filter((n) => (n === 'rotation' || n.startsWith('rotation_')) && render.curves[n].some((v) => v !== null && v !== 0))) {
     const component = own(name, 'rotation');
-    curves.push({ name, label: `rotation · ${component || 'component'}`, colour: colours.get(component) ?? 'fg2', values: render.curves[name], width: 1.4 });
+    curves.push({ name, label: `rotation of ${component || 'the component'}`, colour: colours.get(component) ?? 'fg2', values: render.curves[name], width: 1.4 });
   }
   return curves;
 }
@@ -78,6 +81,7 @@ export function CurvePlot({
   unit,
   empty: emptyText,
   log = false,
+  across = RADIUS,
 }: {
   curves: Curve[];
   // The radii of the curves (arcsec), and those of the rings to mark
@@ -91,6 +95,8 @@ export function CurvePlot({
   // most LOG_DECADES below the highest value; values at or below 0 not
   // drawn)
   log?: boolean;
+  // What the radii are, if they are not radii
+  across?: { name: string; unit: string };
 }) {
   const { ref, width, height } = useElementSize();
   const keyed = curves.filter((c) => c.group !== undefined);
@@ -166,23 +172,26 @@ export function CurvePlot({
               onPointerLeave={() => setAt(null)}
             >
               {unit && (
-                <text className="gx-tick gx-unit" x={PAD.left - 6} y={PAD.top - 8} textAnchor="end">
+                <text className="gx-tick" x={0} y={PAD.top - 8}>
                   {unit}
                 </text>
               )}
               {yTicks.map((t) => (
                 <g key={t}>
                   <line className={t === 0 || (log && t === yTicks[0]) ? 'gx-axis' : 'gx-grid'} x1={PAD.left} x2={PAD.left + plotW} y1={y(t)} y2={y(t)} />
-                  <text className="gx-tick" x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end">
+                  <text className="gx-tick" x={PAD.left - 6} y={y(t) + 4} textAnchor="end">
                     {significant(t, 3)}
                   </text>
                 </g>
               ))}
               {ticks(0, rmax, Math.max(2, Math.floor(plotW / 70))).map((t) => (
-                <text key={t} className="gx-tick" x={x(t)} y={height - 6} textAnchor={x(t) > width - PAD.right - 12 ? 'end' : 'middle'}>
-                  {significant(t, 3)}″
+                <text key={t} className="gx-tick" x={x(t)} y={PAD.top + plotH + 15} textAnchor={x(t) > width - PAD.right - 12 ? 'end' : 'middle'}>
+                  {significant(t, 3)}
                 </text>
               ))}
+              <text className="gx-tick" x={PAD.left + plotW / 2} y={PAD.top + plotH + 30} textAnchor="middle">
+                {across.unit ? `${across.name}, ${across.unit}` : across.name}
+              </text>
               {rings?.map((r, i) => (r <= rmax ? <line key={i} className="gx-ring" x1={x(r)} x2={x(r)} y1={PAD.top + plotH} y2={PAD.top + plotH - 5} /> : null))}
               {curves.map((c) => (c.band ? <path key={`${c.name}-band`} className="gx-band" d={bandPath(c, c.band)} style={{ fill: paintOf(c.colour) }} /> : null))}
               {curves.map((c) => (
@@ -201,7 +210,10 @@ export function CurvePlot({
         )}
         {at !== null && read.length > 0 && (
           <div className="gx-curves-read" style={{ left: Math.min(width - 190, Math.max(0, x(at) + 10)) }}>
-            <b>{significant(at, 3)}″</b>
+            <b>
+              {significant(at, 3)}
+              {across.unit}
+            </b>
             {read.map(({ c, i }) => (
               <span key={c.name}>
                 <i style={{ background: paintOf(c.colour) }} />
@@ -217,13 +229,13 @@ export function CurvePlot({
         <div className="gx-key">
           {groups.map(([group, colour]) => (
             <span key={`g-${group}`}>
-              <i style={{ background: paintOf(colour) }} />
+              <KeyLine colour={colour} />
               {group}
             </span>
           ))}
           {meanings.length > 0 &&
             meanings.map((c) => (
-              <span key={`m-${c.meaning}`} className="gx-key-meaning">
+              <span key={`m-${c.meaning}`}>
                 <KeyLine colour="muted" dash={c.dash} width={c.width} />
                 {c.meaning}
               </span>

@@ -14,8 +14,8 @@ import { useRefusal } from './refused';
 // its box, and what is beside the box (e.g. a slider, a pill); what it
 // holds across the row under them. A box of a number is as wide as a
 // number; any other takes the room that what is beside it leaves. One that
-// opens (onOpen) is opened by a click on it, but on what it holds that
-// takes a click (its box, its pill, its slider).
+// opens (onOpen; a chevron before its title says so) is opened by a click
+// on it, but on what it holds that takes a click (its box, its slider).
 export function Row({
   title,
   titleProps,
@@ -60,6 +60,13 @@ export function Row({
         })
       }
     >
+      {onOpen && (
+        <button type="button" className="sh-unfold" aria-expanded={open ?? false} aria-label={open ? 'Fold' : 'Unfold'} onClick={onOpen}>
+          <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 4l4 4-4 4" />
+          </svg>
+        </button>
+      )}
       <div className="sh-title">
         <b {...titleProps}>
           {title}

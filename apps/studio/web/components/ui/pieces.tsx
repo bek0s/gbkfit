@@ -1,9 +1,9 @@
 // The pieces of the sheets of the screens that edit a model (the pieces
 // of a lens; the components and the parts of the mass of a galaxy): a
-// block of them under its head (its title, how many, what unfolds or
+// block of them under its head (its title, how many, what unfolds and
 // folds them all and what adds one; see FoldAll, AddMenu), each a line
 // that unfolds into its body (see PieceHead).
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { DropMenu, type MenuEntry } from './overlays';
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
@@ -20,29 +20,30 @@ export function pieceColour(i: number): string {
 
 // The line of a piece: its chevron, which folds or unfolds it, and only
 // that (none if it has nothing to unfold); its colour (that of the piece,
-// --piece), name and type (words, or a box that changes it), and,
-// folded, what it is in a few words; a badge at the end of the line of its
-// name, which gives way first when the line is short (then its type);
-// its eye (or the room for one, so that nothing moves as it comes); and
-// its menu, if it has anything in it, which renames it (onRename, if it
-// can be renamed; the field of its name in its place) and does what else
-// is given, or what else is at its end (e.g. what removes it). A click on
-// the line selects it (unfolded, if it was folded) or, if it is selected,
-// selects it no longer (see onSelect); of one that is not selected, folds
-// or unfolds it. What folds or selects it is given the line.
+// --piece), name and type (words, or a box that changes it); folded, what
+// it is in a few words, under its name (summary) or in its tooltip
+// (about), if given; a badge at the end of the line of its name, which
+// gives way first when the line is short (then its type); its eye (or the
+// room for one, so that nothing moves as it comes); and its menu, if it
+// has anything in it, which renames it (onRename, if it can be renamed;
+// the field of its name in its place) and does what else is given, or what
+// else is at its end (e.g. what removes it). A click on the line folds or
+// unfolds it, or, of a piece that can be selected, selects it (unfolded, if
+// it was folded) or, if it is selected, selects it no longer (see
+// onSelect). What folds or selects it is given the line.
 export function PieceHead({
   kind,
   name,
   type,
   summary,
+  about,
   badge,
   badgeTitle,
-  tag,
   open,
   foldable = true,
   selected,
   onFold,
-  onSelect,
+  onSelect = onFold,
   onRename,
   eye,
   menu,
@@ -53,18 +54,16 @@ export function PieceHead({
   kind: string;
   name: string;
   type?: ReactNode;
-  summary: ReactNode;
+  summary?: ReactNode;
+  about?: string;
   badge?: ReactNode;
   badgeTitle?: string;
-  // (what kind of thing it is, after its type, e.g. the role of a
-  // component; see Tag)
-  tag?: ReactNode;
   open: boolean;
   // (whether it has anything to unfold)
   foldable?: boolean;
+  // (undefined: it is not one of those that are selected)
   selected?: boolean;
   onFold: (line: HTMLElement) => void;
-  // (none: it is not selected)
   onSelect?: (line: HTMLElement) => void;
   onRename?: (name: string) => void;
   eye?: ReactNode;
@@ -103,7 +102,7 @@ export function PieceHead({
         <span className="sh-fold" aria-hidden="true" />
       )}
       <span className="sh-dot" />
-      <span className="sh-piece-text">
+      <span className="sh-piece-text" title={open ? undefined : about}>
         <span className="sh-piece-name">
           {renaming ? (
             <span onClick={stop} onKeyDown={stop}>
@@ -120,12 +119,11 @@ export function PieceHead({
             <b>{name}</b>
           )}
           <span className="sh-piece-type">{type}</span>
-          {tag}
           <span className="sh-badge" title={badgeTitle}>
             {badge}
           </span>
         </span>
-        {!open && <span className="sh-sum">{summary}</span>}
+        {!open && summary && <span className="sh-sum">{summary}</span>}
       </span>
       {eye ?? <span className="sh-eye-room" />}
       {entries.length > 0 && (
@@ -190,41 +188,30 @@ export function NameText({ value, onCommit, onCancel }: { value: string; onCommi
   );
 }
 
-// What unfolds every piece of a block and what folds them all (of a kind,
-// e.g. 'piece'), each disabled when there is nothing to do
+// What unfolds every piece of a block, or, once they all are, folds them
+// (of a kind, e.g. 'piece'; none of a block of no pieces)
 export function FoldAll({ what, canUnfold, canFold, onUnfold, onFold }: { what: string; canUnfold: boolean; canFold: boolean; onUnfold: () => void; onFold: () => void }) {
+  if (!canUnfold && !canFold) return null;
+  const title = `${canUnfold ? 'Unfold' : 'Fold'} every ${what}`;
   return (
-    <>
-      <button type="button" className="sh-icon" title={`Unfold every ${what}`} aria-label={`Unfold every ${what}`} disabled={!canUnfold} onClick={onUnfold}>
-        <svg viewBox="0 0 16 16">
-          <path d="M4 6l4-4 4 4M4 10l4 4 4-4" />
-        </svg>
-      </button>
-      <button type="button" className="sh-icon" title={`Fold every ${what}`} aria-label={`Fold every ${what}`} disabled={!canFold} onClick={onFold}>
-        <svg viewBox="0 0 16 16">
-          <path d="M4 2l4 4 4-4M4 14l4-4 4 4" />
-        </svg>
-      </button>
-    </>
+    <button type="button" className="sh-icon" title={title} aria-label={title} onClick={canUnfold ? onUnfold : onFold}>
+      <svg viewBox="0 0 16 16">
+        <path d={canUnfold ? 'M4 6l4-4 4 4M4 10l4 4 4-4' : 'M4 2l4 4 4-4M4 14l4-4 4 4'} />
+      </svg>
+    </button>
   );
 }
 
-// What adds a piece to a block: a +, a menu of what can be added
-export function AddMenu({ label, entries, width = 300, filters = false }: { label: string; entries: MenuEntry[]; width?: number; filters?: boolean }) {
+// A button that adds something, in words (e.g. '+ Add', '+ Add velocity')
+export function AddButton({ what, ...rest }: { what?: string } & Omit<ComponentPropsWithRef<'button'>, 'type' | 'className' | 'children'>) {
   return (
-    <DropMenu
-      label={label}
-      width={width}
-      at="end"
-      entries={entries}
-      filters={filters}
-      target={
-        <button type="button" className="sh-icon sh-add" title={label} aria-label={label}>
-          <svg viewBox="0 0 16 16">
-            <path d="M8 3v10M3 8h10" />
-          </svg>
-        </button>
-      }
-    />
+    <button {...rest} type="button" className="sh-add">
+      + Add{what && ` ${what}`}
+    </button>
   );
+}
+
+// What adds a piece to a block: a menu of what can be added
+export function AddMenu({ label, entries, width = 300, filters = false }: { label: string; entries: MenuEntry[]; width?: number; filters?: boolean }) {
+  return <DropMenu label={label} width={width} at="end" entries={entries} filters={filters} target={<AddButton title={label} />} />;
 }
