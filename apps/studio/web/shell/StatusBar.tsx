@@ -43,7 +43,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
         title="What the server is doing"
         position="top-start"
         width={400}
-        buttonClass="status-activity"
+        buttonClass="bar-button status-activity"
         className="activity"
         target={
           <>

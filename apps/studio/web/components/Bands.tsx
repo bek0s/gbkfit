@@ -42,7 +42,6 @@ export function BandRows({ ctx, node, value, path, onChange }: { ctx: RowsContex
         title="Band"
         titleProps={{ title: 'The filter of the image: dust of an extinction law dims it at its wavelength, and a component can have its own flux in it' }}
         box={<TextBox value={name} label="The name of its band" placeholder="not known" onChange={(text) => onChange(text === '' ? undefined : (known.find((k) => k.name === text) ?? { name: text }))} />}
-        wideBox
       />
       {name !== '' && wavelength && (
         <OptionRow

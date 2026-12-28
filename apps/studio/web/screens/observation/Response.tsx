@@ -25,7 +25,7 @@ import { SchemaForm } from '../../components/SchemaForm';
 import { unitKinds, type Options } from '../../components/schema';
 import { SpectrumPlot } from '../../components/SpectrumPlot';
 import { Choice, NumberField, QuantityInput, Segments, splitQuantity } from '../../components/ui/inputs';
-import { Dock, DockSection } from '../../components/ui/dock';
+import { Section } from '../../components/ui/section';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
 import { ScreenHead } from '../../shell/ScreenHead';
@@ -34,7 +34,7 @@ import { useEditedBlock } from '../editing';
 import { draftOfDataset, kindOfType } from '../dataset/model';
 import { useKindInfo } from '../dataset/hooks';
 import { objectAt, textAt } from './model';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
 
 export type Family = 'psf' | 'lsf';
 
@@ -186,7 +186,6 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
       {edited.error && <p className="error screen-error">{edited.error.message}</p>}
       {options !== undefined && shown !== undefined && (
         <SheetLayout
-          className="rs-body"
           picture={
             <div className="rs-view">
             <Preview
@@ -201,8 +200,8 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
             </div>
           }
           sheet={
-            <Dock label={`The ${family.toUpperCase()}`}>
-              <DockSection id={`${family}-options`} title="Options">
+            <Sheet label={`The ${family.toUpperCase()}`}>
+              <Section id={`${family}-options`} title="Options">
                 {edited.defs ? (
                   <ProblemField path={[]} label="Options">
                     <SchemaForm defs={defs} def={family} project={project} value={options} onChange={edited.set} firstTypes={FIRST_TYPES} sliders />
@@ -210,14 +209,14 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
                 ) : (
                   <p className="note">Reading the options of the library…</p>
                 )}
-              </DockSection>
+              </Section>
               {family === 'psf' ? (
                 <PsfProperties project={project} options={shown} step={step} />
               ) : (
                 edited.defs && <LsfProperties project={project} path={path} options={shown} units={units} />
               )}
               <UsedBy path={path} />
-            </Dock>
+            </Sheet>
           }
         />
       )}
@@ -658,7 +657,6 @@ function PsfPreview({ project, options, step, scale, tools, problem }: PreviewPr
           <ColourBar
             range={range}
             diverging={false}
-            horizontal
             unit={log ? 'Log₁₀ of the fraction of the peak' : 'Fraction of the peak'}
             stretch={stretch}
             onReset={() => setStretch(UNSTRETCHED)}
@@ -686,7 +684,7 @@ function PsfProperties({ project, options, step }: { project: string; options: O
   // (none from a server older than its measure: that of its beam)
   const axes = data === undefined ? null : ((data.axes ?? (data.fwhm === null ? null : [data.fwhm, data.fwhm, null])) as [number, number, number | null] | null);
   return (
-    <DockSection id="psf-resolution" title="Resolution">
+    <Section id="psf-resolution" title="Resolution">
       {data === undefined ? (
         <p className="note">Measuring…</p>
       ) : (
@@ -715,7 +713,7 @@ function PsfProperties({ project, options, step }: { project: string; options: O
             <dd>{data.beam_area === null ? 'None' : `${significant(data.beam_area, 4)} arcsec²`}</dd>
           </dl>
       )}
-    </DockSection>
+    </Section>
   );
 }
 
@@ -765,7 +763,6 @@ function LsfPlot({ values: drawn, step, fwhm, unit, scale }: { values: number[];
       values={scaled(values, peak, scale)}
       spectral={values.map((_, i) => (i - centre) * step)}
       unit={unit}
-      valueUnit={log ? 'Log₁₀ of the fraction of the peak' : 'Fraction of the peak'}
       channel={centre}
       limits={log ? [FLOOR, 0] : null}
       zero={!log}
@@ -788,14 +785,14 @@ function LsfProperties({ project, path, options, units }: { project: string; pat
   const given = useLsfView(project, options, { step: null, rest: null, unit: units.own === 'km/s' ? null : units.own, channel: null }, asGiven && units.known).data;
   const both = asGiven && inVelocity;
   return (
-    <DockSection id="lsf-resolution" title="Resolution">
+    <Section id="lsf-resolution" title="Resolution">
       <dl className="facts">
         {both && <dt className="group">As given</dt>}
         {asGiven && <Widths view={given} resolving={units.own === 'km/s'} />}
         {both && <dt className="group">In velocity</dt>}
         {inVelocity && <InVelocity project={project} path={path} options={options} units={units} />}
       </dl>
-    </DockSection>
+    </Section>
   );
 }
 

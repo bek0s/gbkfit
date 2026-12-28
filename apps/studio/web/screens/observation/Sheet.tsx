@@ -17,6 +17,7 @@ import { formsOf, isObject, memberOf, propertiesOf, resolve, typesOf, withKey, t
 import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, objectAt, PLACE_KEYS, retypedObservation, samplingKeys, short, withPath } from './model';
 import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '../../components/OptionRows';
 import { FoldScope } from '../../components/ui/fold';
+import { Caret } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Row } from '../../components/ui/rows';
 import { splitQuantity } from '../../components/ui/inputs';
@@ -192,7 +193,6 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
           <Row
             title="Tracer"
             sub="what the data trace"
-            wideBox
             box={
               <DropMenu
                 label="What its data trace of the light"
@@ -202,8 +202,9 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
                   ...types.map((t) => ({ label: t.label, current: own?.type === t.value, onClick: () => set({ type: t.value }) })),
                 ]}
                 target={
-                  <button type="button" className="sh-num gm-choice">
-                    <span data-default={value == null || undefined}>{own ? titleOf('tracer', own.type) : 'by default'}</span>
+                  <button type="button" className="sh-num sh-choice">
+                    <span data-default={value == null || undefined}>{own ? titleOf('tracer', own.type) : 'By default'}</span>
+                    <Caret />
                   </button>
                 }
               />

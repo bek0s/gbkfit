@@ -21,6 +21,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
 import { isObject, type Options } from '../../components/schema';
+import { Caret } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
 import { LinePick, lineShown } from '../../components/LinePick';
 import { useLast } from '../../components/useLast';
@@ -313,8 +314,9 @@ export function ObservationPicture({
               ...galaxies.map((name) => ({ label: name, current: picked === name, onClick: () => pick(name) })),
             ]}
             target={
-              <button type="button" className="sh-num gm-choice ob-pick-box">
-                <span>{picked ?? 'test galaxy'}</span>
+              <button type="button" className="sh-num sh-choice ob-pick-box">
+                <span>{picked ?? 'Test galaxy'}</span>
+                <Caret />
               </button>
             }
           />

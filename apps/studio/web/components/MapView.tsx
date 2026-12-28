@@ -80,7 +80,10 @@ export function useZoom(nx: number, ny: number, ratio = 1, least = 8) {
     if (view === null) return;
     setView({ ...view, cx: Math.min(1, Math.max(0, view.cx + dx / nx)), cy: Math.min(1, Math.max(0, view.cy + dy / ny)) });
   };
-  return { zoomed: view !== null, whole: () => setView(null), zoomAt, zoomTo, panBy, shown };
+  // (about the middle of what is shown, by the buttons)
+  const zoomBy = (factor: number) => zoomAt((shown[0] + shown[1]) / 2, (shown[2] + shown[3]) / 2, factor);
+  const closest = (view?.side ?? 1) * big <= Math.min(least, big) * 1.001;
+  return { zoomed: view !== null, closest, whole: () => setView(null), zoomAt, zoomBy, zoomTo, panBy, shown };
 }
 
 // Whether Space is held (a drag then pans, as in image editors), not as it

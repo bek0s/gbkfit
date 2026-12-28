@@ -13,7 +13,8 @@ import { useRemembered } from '../../components/remember';
 import { componentName, componentsOf, ringRadii } from './options';
 import { forRender } from '../../components/params';
 import { ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
+import { Tabs } from '../../components/ui/views';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
@@ -111,18 +112,21 @@ function GalaxyPage({ name }: { name: string }) {
         </div>
       ) : (
         <SheetLayout
-          className="gx-body"
           sheet={
-            <section className="gm-sheet" aria-label="The galaxy">
-              <div className="gm-tabs" role="tablist">
-                <button role="tab" aria-selected={tab === 'model'} onClick={() => setTab('model')}>
-                  Model
-                </button>
-                <button role="tab" aria-selected={tab === 'params'} onClick={() => setTab('params')}>
-                  Parameters <span>{draft.params.length}</span>
-                </button>
-              </div>
-              <div className="gm-scroll">
+            <Sheet
+              label="The galaxy"
+              head={
+                <Tabs
+                  label="Its options"
+                  items={[
+                    { value: 'model', label: 'Model' },
+                    { value: 'params', label: 'Parameters', count: draft.params.length },
+                  ]}
+                  value={tab}
+                  onChange={setTab}
+                />
+              }
+            >
                 {tab === 'model' ? (
                   <Model
                     draft={draft}
@@ -142,8 +146,7 @@ function GalaxyPage({ name }: { name: string }) {
                 ) : (
                   <Params draft={draft} field={field} masses={masses} colours={colours} types={types} defs={draft.defs} />
                 )}
-              </div>
-            </section>
+            </Sheet>
           }
           picture={
             <Views

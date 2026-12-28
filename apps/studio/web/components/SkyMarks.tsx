@@ -1,7 +1,41 @@
-// The marks of a picture of the sky (e.g. of a lens, of an observation):
-// its scale bar and its compass, and the round fields that a zoom steps
-// through.
+// The marks of a picture of the sky (e.g. of a dataset, a lens, an
+// observation): its scale bar, its compass and its beam; and the round
+// fields that a zoom steps through.
 import { niceBelow, significant } from './format';
+import { directionOf, type SkyFrame } from './sky';
+
+// The beam of the data (the PSF of a radio map): its FWHM along its major
+// and its minor axis (arcsec), and the position angle of its major axis
+// (degrees, from north to east)
+export interface Beam {
+  major: number;
+  minor: number;
+  angle: number;
+}
+
+// The marks over a map (its pixels on the sky, and how many it is across):
+// a scale bar at its right, and at its left the beam (none, if it is not
+// known, or too large for the part of the map shown)
+export function SkyMarks({ frame, across, beam }: { frame: SkyFrame; across: number; beam?: Beam | null }) {
+  const width = across * Math.abs(frame.step[0]);
+  return (
+    <>
+      {beam && beam.major < 0.4 * width && <BeamMark beam={beam} width={width} turn={directionOf(beam.angle, frame)} />}
+      <ScaleBar length={barLength(width / 2)} half={width / 2} />
+    </>
+  );
+}
+
+// (in a box as wide as it is long, so that it keeps clear of the edges
+// whatever its angle)
+function BeamMark({ beam: { major, minor, angle }, width, turn: [dx, dy] }: { beam: Beam; width: number; turn: [number, number] }) {
+  const side = `${(major / width) * 100}%`;
+  return (
+    <span className="sky-beam" style={{ width: side, height: side }} title={`The beam: ${significant(major, 3)}″ × ${significant(minor, 3)}″ at ${significant(angle, 3)}°`}>
+      <i style={{ width: `${(minor / major) * 100}%`, rotate: `${Math.atan2(dx, dy)}rad` }} />
+    </span>
+  );
+}
 
 // The round fields (their width, arcsec, times a power of ten) a zoom
 // steps through: those the server fits the field to (see its lenses)
@@ -22,11 +56,11 @@ export function barLength(half: number): number {
   return niceBelow((2 * half) / 5);
 }
 
-// A bar of a length, in the lower left of a plane of a half-width (its
+// A bar of a length, in the lower right of a plane of a half-width (its
 // label of the same size in every plane)
 export function ScaleBar({ length, half }: { length: number; half: number }) {
   return (
-    <span className="lp-scale" style={{ width: `${(length / (2 * half)) * 100}%` }}>
+    <span className="sky-scale" style={{ width: `${(length / (2 * half)) * 100}%` }}>
       {significant(length, 3)}″
     </span>
   );
@@ -35,7 +69,7 @@ export function ScaleBar({ length, half }: { length: number; half: number }) {
 // North up, east left: two arms from a corner, as sky charts mark them
 export function Compass() {
   return (
-    <svg className="lp-compass" viewBox="0 0 40 40" aria-label="North up, east left">
+    <svg className="sky-compass" viewBox="0 0 40 40" aria-label="North up, east left">
       <path d="M32 32V14M32 32H14" />
       <text x={32} y={10} textAnchor="middle">N</text>
       <text x={7} y={32} textAnchor="middle" dominantBaseline="central">E</text>

@@ -15,7 +15,7 @@ import { ProblemField } from '../../components/Problems';
 import { FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, Row } from '../../components/ui/rows';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
-import { Button } from '../../components/ui/basics';
+import { Button, Caret } from '../../components/ui/basics';
 import { unitText } from '../../components/units';
 import { significant } from '../../components/format';
 
@@ -214,8 +214,9 @@ export function Part({
         filters
         entries={choices}
         target={
-          <button type="button" className="sh-num gm-choice ob-part-pick" title={`Its ${part.what}: none, of its own of a type, or shared`}>
+          <button type="button" className="sh-num sh-choice ob-part-pick" title={`Its ${part.what}: none, of its own of a type, or shared`}>
             <span data-default={value == null || undefined}>{text}</span>
+            <Caret />
           </button>
         }
       />
@@ -279,7 +280,6 @@ export function OwnRows({ ctx, family, path, value, onChange, subs = {} }: { ctx
       {forms.length > 1 && form && (
         <Row
           title="Given by"
-          wide
           box={
             <FormPick
               forms={forms}
@@ -342,7 +342,7 @@ function SharedRows({ defs, family, name, options }: { defs: RowsContext['defs']
             key={key}
             title={optionTitle(properties[key], key)}
             sub={`set in ${name}`}
-            box={<span className="sh-num ob-ro">{valueText(v)}</span>}
+            box={<span className={typeof v === 'number' ? 'sh-num ob-ro' : 'sh-num sh-text ob-ro'}>{valueText(v)}</span>}
             unit={typeof properties[key]?.unit === 'string' ? unitText(properties[key].unit as string) : ''}
           />
         ))}

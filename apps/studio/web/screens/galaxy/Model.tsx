@@ -472,8 +472,7 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
           <Row
             title={kind}
             sub={scale}
-            wide
-            box={<span className="sh-num ob-ro fx-ro">{titled(defs, 'distance', distanceType).label.toLowerCase()}</span>}
+            box={<span className="sh-num sh-text ob-ro">{titled(defs, 'distance', distanceType).label.toLowerCase()}</span>}
           />
         ) : (
           <Row title={kind} sub="none: angles only" />
@@ -965,7 +964,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         );
       groups.light.push(
         <Fragment key={part.option}>
-          <Row title={part.title} wideBox box={box} />
+          <Row title={part.title} box={box} />
           <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
           {lightOptions.map((key) => (
             <TextLine key={key} ctx={ctx} owner={component} base={base} option={key} placeholder="of the data" />
@@ -1501,7 +1500,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
       <Row
         title={typeTitle(family)}
         box={<TypePick items={typesOf(defs, family, part.types)} value={String(item.type ?? '')} text={String(item.type ?? '')} label={`The type of the ${part.title.toLowerCase()}`} onChange={(type) => set(path, retyped(defs, family, item, type))} />}
-        tools={onRemove && <Close label="Remove it" onClick={onRemove} />}
+        beside={onRemove && <Close label="Remove it" onClick={onRemove} />}
       />
       {directions && directions.length > 0 && (
         <Row
@@ -1811,7 +1810,7 @@ function RingsRows({ ctx, unit, value, onChange, onRemove }: { ctx: Ctx; unit: s
             ]}
           />
         }
-        tools={onRemove && <Close label={`Remove the ${unit}`} onClick={onRemove} />}
+        beside={onRemove && <Close label={`Remove the ${unit}`} onClick={onRemove} />}
       />
       {form === 'list' ? (
         <RadiiText radii={radii} onCommit={onChange} />
@@ -1893,7 +1892,6 @@ function TextLine({ ctx, owner, base, option, placeholder }: { ctx: Ctx; owner: 
     <Row
       title={title}
       titleProps={{ title: about(node.description, option) }}
-      wideBox
       box={
         <span className="gm-text-line">
           <TextField value={text ?? value} placeholder={placeholder} label={title} mono onChange={setText} onBlur={commit} onKeyDown={(event) => event.key === 'Enter' && commit()} />

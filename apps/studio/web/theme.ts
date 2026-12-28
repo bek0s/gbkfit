@@ -1,8 +1,8 @@
 // The look of the components of Mantine (see components/ui), made that of
 // the page in the theme chosen (palette.ts): its type (fonts.ts, also the
-// CSS variables of the page: the fonts, --sans, --display, --mono, and the
-// roles of text, --text-<role>; Mantine's sizes those of the roles, its
-// compact controls, xs, of the text of controls), and its colours in
+// CSS variables of the page: the fonts, --sans, --mono, and the roles of
+// text, --text-<role>; Mantine's sizes those of the roles, its compact
+// controls, xs, of the text of controls), and its colours in
 // the scheme in use: the tokens of the page as CSS variables, its accent
 // as their primary colour, its error as their red, its greys as those
 // Mantine draws its dark scheme (dark) and its light one (gray) with (no
@@ -24,7 +24,6 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
   return createTheme({
     fontFamily: FONTS.sans,
     fontFamilyMonospace: FONTS.mono,
-    headings: { fontFamily: FONTS.display },
     fontSizes: { xs: px(TYPE.label.size), sm: px(TYPE.body.size), md: px(TYPE.body.size), lg: px(TYPE.subtitle.size), xl: px(TYPE.title.size) },
     lineHeights: { xs: `${TYPE.label.line}`, sm: `${TYPE.body.line}`, md: `${TYPE.body.line}`, lg: `${TYPE.subtitle.line}`, xl: `${TYPE.title.line}` },
     colors: {

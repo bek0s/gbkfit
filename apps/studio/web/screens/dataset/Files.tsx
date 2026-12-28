@@ -1,4 +1,4 @@
-// The files of a dataset, in the dock: for each item (the cube, the flux
+// The files of a dataset, in its sheet: for each item (the cube, the flux
 // map, or each moment map), its data, its errors (a file, or one value)
 // and its mask, a row each, and the footprint of the dataset. A row says
 // what is read, a line a fact (see components/FileEditor): where it comes

@@ -23,6 +23,8 @@ import { ProblemField, useProblemReveal } from '../../components/Problems';
 import { unitText } from '../../components/units';
 import { isObject, memberOf, propertiesOf, retyped, titled, typesOf, type Defs } from '../../components/schema';
 import { Button } from '../../components/ui/basics';
+import { Sheet } from '../../components/ui/sheet';
+import { Tabs } from '../../components/ui/views';
 import { Choice, Choices } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
@@ -87,18 +89,23 @@ export function FitSheet({
   const valued = new Set(pieces?.params ?? []);
   const galaxies = useItemOptions(project, setup, 'galaxies');
   return (
-      <section className="gm-sheet fx-sheet" aria-label="The fit">
-        <div className="gm-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'recipe'} onClick={() => setTab('recipe')}>
-            Recipe
-          </button>
-          <button role="tab" aria-selected={tab === 'params'} onClick={() => setTab('params')}>
-            Parameters <span>{params.length}</span>
-          </button>
-        </div>
-        <div className="gm-scroll">
+      <Sheet
+        label="The fit"
+        className="fx-sheet"
+        head={
+          <Tabs
+            label="Its options"
+            items={[
+              { value: 'recipe', label: 'Recipe' },
+              { value: 'params', label: 'Parameters', count: params.length },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        }
+      >
           {tab === 'recipe' ? (
-            <div className="lp-sheet ob-sheet fx-recipe">
+            <div className="fx-recipe">
               <div className="fx-group" data-kind="dataset">
                 <DatasetsBlock project={project} setup={setup} draft={draft} all={pieces?.datasets ?? []} samplings={samplings} defs={defs} />
               </div>
@@ -120,8 +127,7 @@ export function FitSheet({
               <FitParams project={project} path={path} setup={setup} draft={draft} params={params} described={described} valued={valued} galaxies={galaxies} derived={derived} jointPriors={jointPriors} defs={defs} />
             </div>
           )}
-        </div>
-      </section>
+      </Sheet>
   );
 }
 
@@ -474,7 +480,6 @@ function ObservationsBlock({
                     <ProblemField path={['seen', i]} catches={['seen']} label={`What observation ${i + 1} sees`}>
                       <Row
                         title="Sees"
-                        wideBox
                         box={<Choices label="What the observation sees of the galaxies" items={seeable} value={names ?? []} all="everything" onChange={(next) => draft.edit((s) => withSeen(s, i, next.length ? next : null))} />}
                       />
                     </ProblemField>
@@ -482,22 +487,19 @@ function ObservationsBlock({
                       <Row
                         title="Errors"
                         titleProps={{ title: 'The errors of its data, as the fit counts them: their noise' }}
-                        wideBox
-                        box={<span className="sh-num ob-ro fx-ro" title={errorsText(errors[i])}>{errorsText(errors[i])}</span>}
+                        box={<span className="sh-num sh-text ob-ro" title={errorsText(errors[i])}>{errorsText(errors[i])}</span>}
                       />
                     )}
                     <Row
                       title="Noise"
                       titleProps={{ title: 'The noise of its mock data (its option noise)' }}
-                      wideBox
-                      box={<span className="sh-num ob-ro fx-ro">{typeof noise === 'string' ? `${noise}, for mock data` : isObject(noise) ? `${String(noise.type)}, its own, for mock data` : 'none: no mock data'}</span>}
+                      box={<span className="sh-num sh-text ob-ro">{typeof noise === 'string' ? `${noise}, for mock data` : isObject(noise) ? `${String(noise.type)}, its own, for mock data` : 'none: no mock data'}</span>}
                     />
                     {samplings[i] && (
                       <Row
                         title="Grid"
                         titleProps={{ title: 'Its pixels and channels, as the fit makes them: those of its dataset, if it has one' }}
-                        wideBox
-                        box={<span className="sh-num ob-ro fx-ro" title={gridText(samplings[i], dataset !== null)}>{gridText(samplings[i], dataset !== null)}</span>}
+                        box={<span className="sh-num sh-text ob-ro" title={gridText(samplings[i], dataset !== null)}>{gridText(samplings[i], dataset !== null)}</span>}
                       />
                     )}
                   </div>
@@ -553,10 +555,10 @@ function LikelihoodRows({ project, setup, draft, defs }: { project: string; setu
   return (
     <ProblemField path={['likelihoods']} label="The likelihood">
       {isObject(likelihoods) && !own ? (
-        <Row title="Likelihood" wideBox box={<span className="sh-num ob-ro fx-ro">by observation, in the file</span>} />
+        <Row title="Likelihood" box={<span className="sh-num sh-text ob-ro">by observation, in the file</span>} />
       ) : (
         <>
-          <Row title="Likelihood" wideBox box={<Choice label="The likelihood of the observations" value={type} onChange={(next) => set(retyped(defs, 'likelihood', own ?? {}, next))} items={typesOf(defs, 'likelihood')} />} />
+          <Row title="Likelihood" box={<Choice label="The likelihood of the observations" value={type} onChange={(next) => set(retyped(defs, 'likelihood', own ?? {}, next))} items={typesOf(defs, 'likelihood')} />} />
           {defs && member && (
             <OptionRows
               ctx={{ defs, project, blocks, openBlock: (folder, name) => go({ kind: 'block', folder, name }) }}

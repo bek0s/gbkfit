@@ -1,4 +1,4 @@
-// How a dataset of the project was made, in the dock: of its files as
+// How a dataset of the project was made, in its sheet: of its files as
 // they are, or of copies that prep made (as the server recorded it): from
 // which original files, with which edits, and when. The originals stay in
 // the project, so that the dataset can be prepared again from them (Edit);

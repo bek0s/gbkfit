@@ -1,31 +1,28 @@
-// The rows of the sheets of the screens that edit a model (of a lens, of
-// a galaxy), on one grid for the whole sheet, so that every value starts
-// at one edge: what a row is (its title, and a note under it), its value
-// in a box, and its unit; and what the rows hold: numbers, typed or
-// dragged, tracks and choices.
+// The rows of the sheets of the screens, on one grid for all of them, so
+// that every value starts at one edge: what a row is (its title and unit,
+// and a note under it), and its value in a box; and what the rows hold:
+// numbers, typed or dragged, tracks and choices.
 import { useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { fitted } from '../format';
 import { snap } from '../values';
+import { Caret } from './basics';
 import { DropMenu, type MenuEntry } from './overlays';
 import { useRefusal } from './refused';
 
-// A row: what it is (its title, and a line under it), its box, its unit
-// and its pill, or what changes it (tools, e.g. a slider) in their place,
-// or its box across them (wide), or across its unit alone (wideBox, e.g. a
-// choice of long titles); what it holds across the row under them. One
-// that opens (onOpen) is opened by a click on it, but on what it holds
-// that takes a click (its box, its pill, its slider).
+// A row: what it is (its title, its unit after it, and a line under it),
+// its box, and what is beside the box (e.g. a slider, a pill); what it
+// holds across the row under them. A box of a number is as wide as a
+// number; any other takes the room that what is beside it leaves. One that
+// opens (onOpen) is opened by a click on it, but on what it holds that
+// takes a click (its box, its pill, its slider).
 export function Row({
   title,
   titleProps,
+  unit,
   sub,
   box,
-  unit,
-  pill,
-  tools,
-  wide,
-  wideBox,
+  beside,
   open,
   onOpen,
   current,
@@ -37,13 +34,10 @@ export function Row({
   title: ReactNode;
   // (of its title: e.g. what drags its value, a tooltip)
   titleProps?: HTMLAttributes<HTMLElement>;
+  unit?: string;
   sub?: ReactNode;
   box?: ReactNode;
-  unit?: ReactNode;
-  pill?: ReactNode;
-  tools?: ReactNode;
-  wide?: boolean;
-  wideBox?: boolean;
+  beside?: ReactNode;
   open?: boolean;
   onOpen?: () => void;
   // (the row the keys act on, in a list)
@@ -67,40 +61,23 @@ export function Row({
       }
     >
       <div className="sh-title">
-        <b {...titleProps}>{title}</b>
+        <b {...titleProps}>
+          {title}
+          {unit && <i>{unit}</i>}
+        </b>
         {sub && <small>{sub}</small>}
       </div>
-      {wide ? (
-        <div className="sh-wide">{box}</div>
-      ) : wideBox ? (
-        <>
-          <div className="sh-wide-box">{box}</div>
-          {pill || <span className="sh-pill-room" />}
-        </>
-      ) : (
-        <>
-          {box || <span />}
-          {tools !== undefined ? (
-            <span className="sh-tools">{tools}</span>
-          ) : (
-            <>
-              {/* (a unit longer than its cell cut, all of it in its tooltip) */}
-              <span className="sh-unit" title={typeof unit === 'string' && unit.length > 6 ? unit : undefined}>
-                {unit}
-              </span>
-              {/* (the room of a pill, which a sheet without pills drops) */}
-              {pill || <span className="sh-pill-room" />}
-            </>
-          )}
-        </>
-      )}
+      <div className="sh-control">
+        {box}
+        {beside}
+      </div>
       {children}
     </div>
   );
 }
 
 // The characters a number box shows of its value, at most (see fitted)
-const BOX_CHARS = 9;
+const BOX_CHARS = 8;
 
 // A number, typed: a click (or Tab) selects it, whole, to type another
 // over it; set as it is typed once it is a valid one (not before: e.g. not
@@ -306,8 +283,9 @@ export function ChoiceBox({ label, text, title, entries, width = 240, faint, bad
       width={width}
       entries={entries}
       target={
-        <button type="button" className="sh-num gm-choice" data-faint={faint || undefined} data-bad={bad || undefined} disabled={disabled} title={title ?? (typeof text === 'string' ? text : undefined)}>
+        <button type="button" className="sh-num sh-choice" data-faint={faint || undefined} data-bad={bad || undefined} disabled={disabled} title={title ?? (typeof text === 'string' ? text : undefined)}>
           <span>{text}</span>
+          <Caret />
         </button>
       }
     />

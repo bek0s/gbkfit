@@ -1,39 +1,40 @@
 // A cube, to look at: its data, or the cube of their errors or of their
 // mask (its layers), one map at a time: a channel, or one of the quick
 // moment maps of the data (a look, measured here; not part of the
-// dataset, as its corner says; unless the moments are shown elsewhere,
-// e.g. of a galaxy), chosen in its head: the first three as segments, the
-// others in a menu beside them; in a map panel (see MapPanel: as every map
-// of the Studio). Its selection (a box of the map, see MapPanel; a band of
+// dataset, as its name says; unless the moments are shown elsewhere, e.g.
+// of a galaxy), a tab each, the seldom seen under More, and its texts
+// (e.g. the header of its file) after them; in a map panel (see MapPanel:
+// as every map of the Studio). Its selection (a box of the map; a band of
 // channels, dragged on the spectrum) is made to look at: the total
 // spectrum is of it, and the spectrum zooms to the band; it is never kept.
 // A crop (an edit of the dataset, set from the selection; see Edits) is
-// outlined. Under the map, the channel shown, or the mask of the moments
+// outlined. Among the tools, the channel shown, or the mask of the moments
 // (all those of a dataset of its signal alone, or else those grown by
-// prep's tools from seeds above a number of times the noise) and their
-// channels, in a row of one height, so that the map keeps its size; and
-// the spectrum of
-// the pixel under the pointer, or of the one picked (a click), or else the
-// total of the selection (or of the cube), with the channel marked (a
-// click on the spectrum shows its channel; a drag selects a band). What
-// the spectrum is of, and the band, are cleared at its head, or by Esc.
-// The values out of the range kept are blank on the channel map of the
-// data.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// prep's tools from seeds above a number of times the noise); and under
+// the map the spectrum of the pixel under the pointer, or of the one
+// picked (a click), or else the total of the selection (or of the cube),
+// with the channel marked (a click on the spectrum shows its channel; a
+// drag selects a band). What the spectrum is of, and the band, are cleared
+// at its head, or by Esc. The values out of the range kept are blank on
+// the channel map of the data.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { ArrayInfo } from '../api/client';
 import type { FrameArray } from '../api/frames';
 import { useChannel, useDatasetMoments, useMoments, useSpectrum, type DatasetOf, type ErrorKind, type MapSource, type Reading } from '../api/queries';
+import { beamAt } from './arrays';
 import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
-import { MapPanel, robustRange, type Colours } from './MapPanel';
+import { MapField, MapPanel, PictureName, robustRange, SelectTools, useMapLook, type Colours } from './MapPanel';
 import type { Region } from './MapView';
 import { SpectrumPlot, valueRange } from './SpectrumPlot';
 import type { SkyFrame } from './sky';
 import { unitText } from './units';
-import { IconButton } from './ui/basics';
+import { Caret, IconButton } from './ui/basics';
 import { Check, NumberField, Segments } from './ui/inputs';
-import { DropMenu } from './ui/overlays';
-import { StepSlider } from './ui/sliders';
+import { DropPanel } from './ui/overlays';
+import { NumberInput } from './ui/rows';
+import { Stepper, ToolBar, ViewTabs, type PictureText, type ViewItem } from './ui/views';
 
 // A cube of a dataset: its data (the first), their errors or their mask;
 // its array in its file (of a map, which image of an array of several),
@@ -92,8 +93,10 @@ export function CubeViewer({
   kept = null,
   onSelection,
   onBand,
-  actions,
+  texts,
+  tools,
   frame = null,
+  beam = null,
   noiseless = false,
   moments: which = 'all',
   reading = null,
@@ -115,10 +118,13 @@ export function CubeViewer({
   crop?: Region | null;
   cropChannels?: [number, number] | null;
   kept?: [number | null, number | null] | null;
-  // What the head of the viewer has at its right (e.g. a toggle)
-  actions?: ReactNode;
+  // Its texts, and what the tools begin with (e.g. a toggle)
+  texts?: PictureText[];
+  tools?: ReactNode;
   // The pixels of the map on the sky (none: not known)
   frame?: SkyFrame | null;
+  // The beam of its data, drawn on its maps
+  beam?: ArrayInfo['beam'];
   // Whether it is a model without noise (e.g. a render of a galaxy): its
   // moments are of all its voxels at first, and are not of a dataset
   noiseless?: boolean;
@@ -140,6 +146,8 @@ export function CubeViewer({
   vsys?: number | null;
 }) {
   const [nx, ny, nchannels] = shape;
+  // (the text shown, by its key; null: a view)
+  const [text, setText] = useState<string | null>(null);
   const [layerKey, setLayerKey] = useState<Layer['key']>('data');
   const [view, setView] = useState<View>('channel');
   // (within the cube: one made again can have fewer channels, e.g. a render)
@@ -184,7 +192,6 @@ export function CubeViewer({
   const withMoments = which !== 'none';
   const shown: View = withMoments && layer.key === 'data' ? view : 'channel';
   const ofData = layer.key === 'data';
-  const more = MORE_MOMENTS.find((m) => m.view === shown);
   const plane = useChannel(layer.path, layer.hdu, channel, reading);
   const method = MOMENTS.find((m) => m.view === shown)?.method ?? 'moments';
   // (the moments of the channels selected, or else of those of the crop)
@@ -214,7 +221,7 @@ export function CubeViewer({
   const spectralUnit = unitText(spectrum.data?.unit);
   const channelText = (c: number) => {
     const at = spectralOf(c);
-    return at === undefined ? String(c) : `${c} · ${significant(at, 4)} ${spectralUnit}`;
+    return at === undefined ? String(c) : `${c}, ${significant(at, 4)} ${spectralUnit}`;
   };
   const bandText = ([c0, c1]: [number, number]) => {
     const [a, b] = [spectralOf(c0), spectralOf(c1)];
@@ -241,17 +248,27 @@ export function CubeViewer({
   const range: [number, number] =
     (shown !== 'channel' ? map && robustRange(map.values, colours) : layer.key === 'mask' ? [0, 1] : plane.data?.range) ?? [0, 1];
   const error = shown === 'channel' ? plane.error : moments.error;
+  const look = useMapLook([ny, nx], frame, {
+    selection,
+    onSelection: (region) => {
+      // (the spectrum then of the selection)
+      setPixel(null);
+      onSelection(region);
+    },
+  });
+  // (the channels stepped through: of the window of the spectrum)
+  const [firstShown, lastShown] = spectrumZoom ?? [0, nchannels - 1];
+  const step = (by: number) => setChannel((c) => Math.min(lastShown, Math.max(firstShown, Math.min(c, nchannels - 1) + by)));
   // (the arrow keys step through the channels, as a channel is shown, unless
-  // they move something else: a field, a slider, a choice)
+  // they move something else: a field, a slider, a tab, a choice)
   useEffect(() => {
     if (shown !== 'channel') return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || target.closest('input, textarea, select, [role="slider"], [role="radiogroup"], [role="listbox"], [role="menu"]'))) return;
+      if (target && (target.isContentEditable || target.closest('input, textarea, select, [role="slider"], [role="tablist"], [role="radiogroup"], [role="listbox"], [role="menu"]'))) return;
       event.preventDefault();
-      const [first, last] = spectrumZoom ?? [0, nchannels - 1];
-      setChannel((c) => Math.min(last, Math.max(first, Math.min(c, nchannels - 1) + (event.key === 'ArrowRight' ? 1 : -1))));
+      step(event.key === 'ArrowRight' ? 1 : -1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -286,218 +303,230 @@ export function CubeViewer({
     const first = Math.min(nchannels - n, Math.max(0, Math.round(at - ((at - c0) * n) / (c1 - c0 + 1))));
     setSpectrumZoom([first, first + n - 1]);
   };
+  const isMoment = shown !== 'channel';
+  // (its views, the first with a tab of their own)
+  const views = useMemo<ViewItem<View>[]>(
+    () => [
+      { value: 'channel', label: 'Channel', title: 'One channel of the cube at a time' },
+      ...(which === 'all' ? FIRST_MOMENTS : []).map((m) => ({ value: m.view, label: m.title, disabled: !ofData, title: ofData ? `≈ ${m.text}` : 'The moments are of the data' })),
+    ],
+    [which, ofData],
+  );
+  const mapTitle = isMoment ? MOMENTS.find((m) => m.view === shown)!.title : 'Channel';
+  const shownText = texts?.find(({ key }) => key === text);
   return (
-    <div className="viewer">
-      <div className="viewer-head">
-        {withMoments && (
-          <div className="viewer-views">
-            <Segments<View>
-              items={[
-                { value: 'channel', label: 'Channel', title: 'One channel of the cube at a time' },
-                ...(which === 'all' ? FIRST_MOMENTS : []).map((m) => ({ value: m.view, label: m.title, disabled: !ofData, title: ofData ? `≈ ${m.text}` : 'The moments are of the data' })),
-              ]}
-              value={more ? null : shown}
-              onChange={setView}
-              label="The view of the cube"
-            />
-            <DropMenu
-              label="More moments"
-              at="end"
-              width={320}
-              entries={MORE_MOMENTS.map((m) => ({ label: m.title, description: m.text, current: shown === m.view, disabled: !ofData, onClick: () => setView(m.view) }))}
-              target={
-                <button className="viewer-more" data-on={more ? true : undefined} title="The shape of each spectrum: its skewness and kurtosis, or h3 and h4 of a Gauss-Hermite series">
-                  {more ? more.title : 'More'} ▾
-                </button>
-              }
-            />
-          </div>
-        )}
-        {layers.length > 1 ? (
-          <Segments items={layers.map((l) => ({ value: l.key, label: l.title }))} value={layer.key} onChange={setLayerKey} label="The cube shown" />
-        ) : (
-          !withMoments && <h2>{data.title}</h2>
-        )}
-        {shown !== 'channel' && <LinePick lines={lines} chosen={line} onChoose={setLine} />}
-        <span className="viewer-head-gap" />
-        {actions}
-      </div>
-      <div className="viewer-body">
-        <div className="viewer-main">
-          <MapPanel
-            values={map?.values ?? null}
-            shape={[ny, nx]}
-            range={range}
-            diverging={colours !== 'sequential'}
-            unit={mapUnit(shown, layer.unit)}
-            stretchKey={`${layer.key}/${shown}`}
-            frame={frame}
-            selection={selection}
-            onSelection={(region) => {
-              // (the spectrum then of the selection)
-              setPixel(null);
-              onSelection(region);
-            }}
-            kept={shown === 'channel' && layer.key === 'data' ? kept : null}
-            mark={pixel ?? undefined}
-            onPick={(x, y) => setPixel([x, y])}
-            onHover={hoverAt}
-            outline={crop}
-            label={shown === 'channel' ? `A channel of the ${layer.title.toLowerCase()}` : `The ${shown} map of the data`}
-            note={
-              error ? (
-                <p className="error">{error.message}</p>
-              ) : isEmpty ? (
-                <p className="note">{snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}</p>
-              ) : shown !== 'channel' && moments.isPending ? (
-                <p className="note">{method === 'gauss_hermite' ? 'Fitting a Gauss-Hermite series to each spectrum…' : 'Measuring the moments of the cube…'}</p>
-              ) : null
-            }
-            tags={
-              shown !== 'channel' && (
-                <span
-                  className="map-source derived"
-                  title={noiseless ? 'A quick moment map, measured here from the cube' : 'A quick moment map of the data, measured here from the cube; the dataset stays a cube'}
+    <>
+      <ViewTabs<View>
+        label="Views of the cube"
+        items={views}
+        more={withMoments ? MORE_MOMENTS.map((m) => ({ value: m.view, label: m.title, description: m.text, disabled: !ofData })) : []}
+        value={shown}
+        onChange={(next) => {
+          setText(null);
+          setView(next);
+        }}
+        texts={texts}
+        text={shownText?.key ?? null}
+        onText={setText}
+      />
+      {shownText ? (
+        shownText.content
+      ) : (
+        <>
+          <ToolBar
+            end={
+              <>
+                <MapField look={look} />
+                <DropPanel
+                  title="How the spectrum is shown"
+                  buttonClass="tool-menu"
+                  position="bottom-end"
+                  width={310}
+                  className="tool-panel"
+                  target={
+                    <>
+                      Display
+                      <Caret />
+                    </>
+                  }
                 >
-                  {noiseless ? '≈ quick look' : '≈ quick look · not part of the dataset'}
-                </span>
-              )
+                  {() => (
+                    <>
+                      <h3>Spectrum</h3>
+                      <Check
+                        checked={autoscale}
+                        label="Autoscale"
+                        title="The range of the values is that of the spectrum shown; off, it is the one typed"
+                        onChange={(on) => {
+                          // (turned off: the ends typed start from those shown)
+                          if (!on) setLimits(autoRange);
+                          setAutoscale(on);
+                        }}
+                      />
+                      <div className="tool-range">
+                        From
+                        <NumberField value={autoscale ? autoRange[0] : limits[0]} disabled={autoscale} label="The bottom of the values shown" onChange={(low) => setLimits([low, limits[1]])} />
+                        to
+                        <NumberField value={autoscale ? autoRange[1] : limits[1]} disabled={autoscale} label="The top of the values shown" onChange={(high) => setLimits([limits[0], high])} />
+                        {layer.unit && <span>{unitText(layer.unit)}</span>}
+                      </div>
+                    </>
+                  )}
+                </DropPanel>
+              </>
             }
-          />
-          {shown === 'channel' ? (
-            // (the channel shown: set on the spectrum, or stepped by the
-            // arrow keys)
-            <div className="viewer-controls viewer-controls-row" title="The grip of the line on the spectrum drags the channel; a click on the spectrum shows its channel; ← and → step through them">
-              <span className="control-text">Channel {channelText(channel)}</span>
-            </div>
-          ) : (
-            // (the value at the side, not on the handle, which would cover
-            // the colour bar at the end)
-            <div
-              className="viewer-controls viewer-controls-row"
-              title={
-                isSignalAlone
-                  ? 'The dataset keeps its signal alone (e.g. by the mask of its light, or without noise): the moments are of all its voxels'
-                  : 'The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)'
+          >
+            {tools}
+            {layers.length > 1 && <Segments items={layers.map((l) => ({ value: l.key, label: l.title }))} value={layer.key} onChange={setLayerKey} label="The cube shown" />}
+            {isMoment ? (
+              <>
+                <LinePick lines={lines} chosen={line} onChoose={setLine} />
+                {!isSignalAlone && (
+                  <label
+                    className="tool-value"
+                    title="The moments are of the voxels connected to those above this many times the noise (their errors, or without them, measured), down to half of it, in the larger regions (0: all of them)"
+                  >
+                    Signal from
+                    <NumberInput value={snr} label="The signal-to-noise ratio of the mask of the moments" valid={(x) => Number.isFinite(x) && x >= 0} allowed="0 or more" settled onChange={setSnr} />
+                    σ
+                  </label>
+                )}
+              </>
+            ) : (
+              <Stepper
+                text={spectralOf(channel) === undefined ? `Channel ${channel}` : `${significant(spectralOf(channel)!, 4)} ${spectralUnit}`}
+                before="The channel before (←)"
+                after="The next channel (→)"
+                onBefore={channel > firstShown ? () => step(-1) : undefined}
+                onAfter={channel < lastShown ? () => step(1) : undefined}
+              />
+            )}
+            <SelectTools look={look} />
+          </ToolBar>
+          <div className="picture-body">
+            <MapPanel
+              look={look}
+              title={mapTitle}
+              about={
+                isMoment ? (
+                  <span
+                    title={
+                      isSignalAlone
+                        ? 'Measured here from the cube. The dataset keeps its signal alone (e.g. by the mask of its light, or without noise): it is of all its voxels'
+                        : noiseless
+                          ? 'Measured here from the cube'
+                          : 'Measured here from the cube; the dataset stays a cube'
+                    }
+                  >
+                    ≈ quick look{channels !== null && `, ${bandText(channels)}`}
+                  </span>
+                ) : (
+                  `number ${channelText(channel)}`
+                )
               }
-            >
-              <span className="control-text">
-                {isSignalAlone ? 'moments of all the voxels kept' : snr === 0 ? 'moments of all the voxels' : `moments of the signal from ${snr}σ`}
-                {channels !== null && ` · ${bandText(channels)}`}
-              </span>
-              {!isSignalAlone && (
-                <StepSlider
-                  min={0}
-                  max={6}
-                  step={0.5}
-                  value={snr}
-                  format={(x) => (x === 0 ? 'All' : `${x}σ`)}
-                  label="The signal-to-noise ratio of the mask of the moments"
-                  onChange={setSnr}
-                />
-              )}
-            </div>
-          )}
-          <div className="spectrum-head">
-            {/* (what the spectrum is of, and the unit of its values: of a pixel
-                hovered or picked, or else the sum of the pixels of the
-                selection or of the cube; a picked pixel can go) */}
-            <span className="spectrum-what">
-              <span
-                data-hover={hover !== null || undefined}
+              values={map?.values ?? null}
+              range={range}
+              diverging={colours !== 'sequential'}
+              unit={mapUnit(shown, layer.unit)}
+              stretchKey={`${layer.key}/${shown}`}
+              beam={beamAt(beam, isMoment ? null : channel)}
+              kept={!isMoment && ofData ? kept : null}
+              mark={pixel ?? undefined}
+              onPick={(x, y) => setPixel([x, y])}
+              onHover={hoverAt}
+              outline={crop}
+              label={isMoment ? `The ${shown} map of the data` : `A channel of the ${layer.title.toLowerCase()}`}
+              note={
+                error ? (
+                  <p className="error">{error.message}</p>
+                ) : isEmpty ? (
+                  <p className="note">{snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}</p>
+                ) : isMoment && moments.isPending ? (
+                  <p className="note">{method === 'gauss_hermite' ? 'Fitting a Gauss-Hermite series to each spectrum…' : 'Measuring the moments of the cube…'}</p>
+                ) : null
+              }
+            />
+            <div className="spectrum-figure">
+              {/* (what the spectrum is of, and the unit of its values: of a
+                  pixel hovered or picked, or else the sum of the pixels of
+                  the selection or of the cube; a picked pixel can go) */}
+              <PictureName
                 title={
-                  hover !== null
-                    ? 'The pixel under the pointer (a click keeps it)'
-                    : pixel !== null
-                      ? 'The pixel picked'
-                      : 'The sum of the pixels in each channel (the pointer over the map shows a pixel)'
+                  <span
+                    title={
+                      hover !== null
+                        ? 'The pixel under the pointer (a click keeps it)'
+                        : pixel !== null
+                          ? 'The pixel picked'
+                          : 'The sum of the pixels in each channel (the pointer over the map shows a pixel)'
+                    }
+                  >
+                    {layer.key !== 'data' && `${layer.title}, `}
+                    {shownPixel !== null ? `Pixel ${shownPixel[0]}, ${shownPixel[1]}` : selection === null ? 'Whole field' : 'Selection'}
+                  </span>
                 }
+                about={[shownPixel === null && 'sum', unitText(layer.unit)].filter(Boolean).join(', ')}
               >
-                {layer.key !== 'data' && `${layer.title} of `}
-                {shownPixel !== null ? `Pixel ${shownPixel[0]}, ${shownPixel[1]}` : `Σ ${selection === null ? 'cube' : 'selection'}`}
-                {layer.unit && <span className="spectrum-unit"> · {unitText(layer.unit)}</span>}
-              </span>
-              {hover === null && pixel !== null && (
-                <IconButton label="Clear the pixel picked (Esc)" onClick={() => setPixel(null)}>
-                  <ClearIcon />
-                </IconButton>
-              )}
-              {band !== null && (
-                <>
-                  <span title="The channels selected on the spectrum">· {bandText(band)}</span>
-                  <IconButton label="Clear the channels (Esc)" onClick={() => onBand(null)}>
+                {hover === null && pixel !== null && (
+                  <IconButton label="Clear the pixel picked (Esc)" onClick={() => setPixel(null)}>
                     <ClearIcon />
                   </IconButton>
-                </>
-              )}
-            </span>
-            <span className="spectrum-actions">
-              <span className="spectrum-scale">
-                <Check
-                  checked={autoscale}
-                  label="Autoscale"
-                  title="The range of the values is that of the spectrum shown; off, it is the one typed"
-                  onChange={(on) => {
-                    // (turned off: the ends typed start from those shown)
-                    if (!on && spectrum.data) {
-                      const [low, high] = valueRange(spectrum.data.values, spectrumZoom);
-                      setLimits([significant(low, 3), significant(high, 3)]);
-                    }
-                    setAutoscale(on);
+                )}
+                {band !== null && (
+                  <>
+                    <span title="The channels selected on the spectrum">{bandText(band)}</span>
+                    <IconButton label="Clear the channels (Esc)" onClick={() => onBand(null)}>
+                      <ClearIcon />
+                    </IconButton>
+                  </>
+                )}
+                <span className="picture-name-end">
+                  <IconButton label="Zoom to the selected channels (the wheel zooms about the pointer)" disabled={band === null} onClick={() => band && setSpectrumZoom(band)}>
+                    <ZoomSelectionIcon />
+                  </IconButton>
+                  <IconButton label="The whole spectrum, and its values" disabled={spectrumZoom === null && autoscale} onClick={showWholeSpectrum}>
+                    <ZoomWholeIcon />
+                  </IconButton>
+                </span>
+              </PictureName>
+              {spectrum.error && <p className="error">{spectrum.error.message}</p>}
+              {spectrum.data && (
+                <SpectrumPlot
+                  values={spectrum.data.values}
+                  spectral={spectrum.data.spectral}
+                  unit={unitText(spectrum.data.unit)}
+                  channel={channel}
+                  band={band}
+                  marked={cropChannels}
+                  onPick={showChannel}
+                  onScrub={showChannel}
+                  onReveal={(c) => {
+                    // (the window moved to have it in its middle, as wide)
+                    if (spectrumZoom === null) return;
+                    const n = spectrumZoom[1] - spectrumZoom[0] + 1;
+                    const first = Math.min(nchannels - n, Math.max(0, c - Math.floor(n / 2)));
+                    setSpectrumZoom([first, first + n - 1]);
                   }}
+                  menu={(at) => [
+                    ...(band ? [{ label: 'Zoom to the selected channels', onClick: () => setSpectrumZoom(band) }] : []),
+                    ...(spectrumZoom
+                      ? [
+                          { label: 'Zoom out', onClick: () => zoomSpectrum(at, 0.5) },
+                          { label: 'The whole spectrum', onClick: showWholeSpectrum },
+                        ]
+                      : []),
+                  ]}
+                  onBand={onBand}
+                  window={spectrumZoom}
+                  limits={autoscale ? null : typedRange}
+                  onZoom={zoomSpectrum}
                 />
-                <NumberField value={autoscale ? autoRange[0] : limits[0]} disabled={autoscale} label="The bottom of the values shown" onChange={(low) => setLimits([low, limits[1]])} />
-                <span>–</span>
-                <NumberField value={autoscale ? autoRange[1] : limits[1]} disabled={autoscale} label="The top of the values shown" onChange={(high) => setLimits([limits[0], high])} />
-              </span>
-              <IconButton label="Zoom to the selected channels (the wheel zooms about the pointer)" disabled={band === null} onClick={() => band && setSpectrumZoom(band)}>
-                <ZoomSelectionIcon />
-              </IconButton>
-              <IconButton
-                label="The whole spectrum, and its values"
-                disabled={spectrumZoom === null && autoscale}
-                onClick={showWholeSpectrum}
-              >
-                <ZoomWholeIcon />
-              </IconButton>
-            </span>
+              )}
+            </div>
           </div>
-          {spectrum.error && <p className="error">{spectrum.error.message}</p>}
-          {spectrum.data && (
-            <SpectrumPlot
-              values={spectrum.data.values}
-              spectral={spectrum.data.spectral}
-              unit={unitText(spectrum.data.unit)}
-              channel={channel}
-              band={band}
-              marked={cropChannels}
-              onPick={showChannel}
-              onScrub={showChannel}
-              onReveal={(c) => {
-                // (the window moved to have it in its middle, as wide)
-                if (spectrumZoom === null) return;
-                const n = spectrumZoom[1] - spectrumZoom[0] + 1;
-                const first = Math.min(nchannels - n, Math.max(0, c - Math.floor(n / 2)));
-                setSpectrumZoom([first, first + n - 1]);
-              }}
-              menu={(at) => [
-                ...(band ? [{ label: 'Zoom to the selected channels', onClick: () => setSpectrumZoom(band) }] : []),
-                ...(spectrumZoom
-                  ? [
-                      { label: 'Zoom out', onClick: () => zoomSpectrum(at, 0.5) },
-                      { label: 'The whole spectrum', onClick: showWholeSpectrum },
-                    ]
-                  : []),
-              ]}
-              onBand={onBand}
-              window={spectrumZoom}
-              limits={autoscale ? null : typedRange}
-              onZoom={zoomSpectrum}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </>
   );
 }
 

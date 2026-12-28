@@ -1,62 +1,133 @@
 // A map of values as every viewer of the Studio shows it, the same on every
 // screen (the data of a dataset, a channel or a moment of a cube, a galaxy
-// as it is or as an observation sees it, the data of an observation): the
-// map, as large as its place allows, with its colour bar at its side, its
-// tools over its top right corner, and under it one line, always there: at
-// the left, what the pointer is over (its pixel, its place on the sky in
-// arcsec from the reference pixel, as xpos and ypos are measured, and its
-// value), else the size of what is shown; at the right, the selection
-// with the statistics of the map in it, and a button that clears it.
+// as it is or as an observation sees it, the data of an observation): its
+// name over it, the map, as large as its place allows, with its marks of
+// the sky (see SkyMarks), and its colour bar under it. What the pointer is
+// over (its pixel, its place on the sky in arcsec from the reference
+// pixel, as xpos and ypos are measured, and its value) shows in the bar at
+// the foot of the page; the selection, with the statistics of the map in
+// it and a button that clears it, over its corner.
 //
 // Its gestures (see MapView): the wheel zooms about the pointer, a drag
 // pans the map zoomed, a drag with the right button stretches its
 // colours, a double click shows it whole, a click picks a pixel (if the
-// viewer has a use for one). The select tool (a button, pressed while it
-// is on) makes a drag draw a box instead: one box, the selection, which
-// the next replaces; the button at its statistics, or Esc, clears it.
+// viewer has a use for one). How it is looked at (its zoom, its selection)
+// is that of its viewer (see useMapLook), whose tools change it too: the
+// field (see MapField), and the tool that selects (see SelectTools), a
+// button, pressed while it is on, which makes a drag draw a box instead:
+// one box, the selection, which the next replaces; the button at its
+// statistics, or Esc, clears it.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ColourBar } from './ColourBar';
+import { ColourBar, type Scale } from './ColourBar';
 import { UNSTRETCHED, useStretches } from './colours';
 import { significant } from './format';
-import { ClearIcon, SelectIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
+import { ClearIcon, SelectIcon, ZoomSelectionIcon } from './icons';
 import { MapView, rescale, useZoom, type Region } from './MapView';
 import { regionStats, statsText } from './regions';
 import { pixelRatio, skyOf, type SkyFrame } from './sky';
+import { SkyMarks, type Beam } from './SkyMarks';
 import { IconButton } from './ui/basics';
+import { InPlace } from './ui/places';
+import { FieldTool, ToolButton } from './ui/views';
 
-// The width of the side of a map (its colour bar), with its gap, and the
-// height of the line under it, with its gap
-const SIDE = 76;
-const UNDER = 46;
+// The heights of the name over a map and of its colour bar under it, each
+// with its gap
+const OVER = 24;
+const UNDER = 36;
 
 const GESTURES = 'Wheel: zoom · drag: pan · right drag: colours · double click: whole';
 
-export interface MapPanelProps {
-  // The values drawn (ny by nx; none yet: the note shows instead), the
-  // shape of the map (ny, nx), the range of the colours, and whether they
-  // diverge about its middle
-  values: Float32Array | null;
+// How the maps of a viewer are looked at: the part of them shown, the
+// selection (one box of pixels: that of the viewer, if it keeps one, or
+// else its own), and whether a drag selects one; kept as the viewer shows
+// another map of the same field
+export interface MapLook {
   shape: [number, number];
+  frame: SkyFrame | null;
+  zoom: ReturnType<typeof useZoom>;
+  selection: Region | null;
+  select: (box: Region | null) => void;
+  selecting: boolean;
+  setSelecting: (on: boolean) => void;
+}
+
+export function useMapLook(shape: [number, number], frame: SkyFrame | null, kept?: { selection: Region | null; onSelection: (selection: Region | null) => void }): MapLook {
+  const [ny, nx] = shape;
+  const zoom = useZoom(nx, ny, pixelRatio(frame));
+  const [selecting, setSelecting] = useState(false);
+  // (its own is kept with the shape it is of, e.g. of a render made again
+  // at another size)
+  const [own, setOwn] = useState<{ box: Region; of: [number, number] } | null>(null);
+  const selection = kept ? kept.selection : own && rescale(own.box, own.of, [nx, ny]);
+  const select = (box: Region | null) => (kept ? kept.onSelection(box) : setOwn(box && { box, of: [nx, ny] }));
+  // (Esc clears it)
+  const clear = useRef(() => {});
+  clear.current = () => select(null);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && clear.current();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return { shape, frame, zoom, selection, select, selecting, setSelecting };
+}
+
+// The tools of a selection: what makes a drag draw it, and what shows it
+// as large as the map
+export function SelectTools({ look: { selecting, setSelecting, selection, zoom } }: { look: MapLook }) {
+  return (
+    <span className="tool-group">
+      <ToolButton label={selecting ? 'Select: on (a drag draws a box)' : 'Select a box of the map'} pressed={selecting} onClick={() => setSelecting(!selecting)}>
+        <SelectIcon />
+      </ToolButton>
+      <ToolButton label="Zoom to the selection" disabled={selection === null} onClick={() => selection && zoom.zoomTo(selection)}>
+        <ZoomSelectionIcon />
+      </ToolButton>
+    </span>
+  );
+}
+
+// The field of the maps, in arcsec (in pixels, if their size on the sky is
+// not known)
+export function MapField({ look: { zoom, frame } }: { look: MapLook }) {
+  const [x0, x1] = zoom.shown;
+  const across = x1 - x0 + 1;
+  return (
+    <FieldTool
+      text={frame ? `${significant(across * Math.abs(frame.step[0]), 3)}″` : `${across} px`}
+      whole="The whole map (double click)"
+      onWider={zoom.zoomed ? () => zoom.zoomBy(1 / 1.5) : undefined}
+      onNarrower={zoom.closest ? undefined : () => zoom.zoomBy(1.5)}
+      onWhole={zoom.zoomed ? zoom.whole : undefined}
+    />
+  );
+}
+
+export interface MapPanelProps {
+  look: MapLook;
+  // Its name over it, and what is said of it beside the name (none: no
+  // room is kept for them, e.g. in a pane, whose head names it)
+  title?: ReactNode;
+  about?: ReactNode;
+  // The values drawn (ny by nx; none yet: the note shows instead), the
+  // range of the colours, and whether they diverge about its middle
+  values: Float32Array | null;
   range: [number, number];
   diverging?: boolean;
   // The values read under the pointer and in the selection, if not those
   // drawn (e.g. a light drawn on a scale), and their unit
   read?: Float32Array;
   unit: string;
-  // The range of the colour bar, if not that of the colours (e.g. a light
-  // drawn on a scale), and what goes under it
+  // The range of the colour bar, if not that of the colours, and its scale
+  // (of a light drawn on a scale)
   bar?: [number, number];
-  side?: ReactNode;
+  scale?: Scale;
   // (the stretches of the colours are kept for each key, e.g. each map)
   stretchKey: string;
-  // The pixels on the sky (none: not known), and whether the pixels are
-  // worth naming (not of a render, whose pixels change with its size)
-  frame?: SkyFrame | null;
+  // Whether the pixels are worth naming (not of a render, whose pixels
+  // change with its size)
   pixels?: boolean;
-  // The selection (one box of pixels; none if not given: of the map
-  // alone), and how it changes
-  selection?: Region | null;
-  onSelection?: (selection: Region | null) => void;
+  // The beam of the data, drawn in its corner
+  beam?: Beam | null;
   // A pixel picked (marked), and what a click picks (none: nothing)
   mark?: [number, number];
   onPick?: (x: number, y: number) => void;
@@ -69,31 +140,27 @@ export interface MapPanelProps {
   // (drawn smoothly: a render, rather than pixels of data)
   smooth?: boolean;
   label: string;
-  // What shows in place of the map while it has no values, what goes over
-  // its top left corner (e.g. its file), and what is drawn over it (of the
-  // size of the map on the screen, and the pixels shown)
+  // What shows in place of the map while it has no values, and what is
+  // drawn over it (of the size of the map on the screen, and the pixels
+  // shown)
   note?: ReactNode;
-  // What is said of the map after its size (e.g. how many of its pixels a
-  // fit counts)
-  about?: string;
-  tags?: ReactNode;
   over?: (size: [number, number], shown: Region) => ReactNode;
 }
 
 export function MapPanel({
+  look,
+  title,
+  about,
   values,
-  shape,
   range,
   diverging = false,
   read,
   unit,
   bar,
-  side,
+  scale,
   stretchKey,
-  frame = null,
   pixels = true,
-  selection,
-  onSelection,
+  beam = null,
   mark,
   onPick,
   onHover,
@@ -104,121 +171,87 @@ export function MapPanel({
   smooth = false,
   label,
   note,
-  about,
-  tags,
   over,
 }: MapPanelProps) {
-  const [ny, nx] = shape;
-  const { zoomed, whole, zoomAt, zoomTo, panBy, shown } = useZoom(nx, ny, pixelRatio(frame));
+  const { shape, frame, zoom, selection, select, selecting } = look;
+  const nx = shape[1];
+  const { shown } = zoom;
   // (a square, the same for every map, whatever its shape, and as it
   // zooms: see useZoom)
-  const fitted = useFitted(1, 1, SIDE, UNDER);
+  const square = useSquare(UNDER + (title ? OVER : 0));
   const [stretch, setStretch] = useStretches(stretchKey);
   const [hover, setHover] = useState<[number, number] | null>(null);
-  const [selecting, setSelecting] = useState(false);
-  // (a selection of the map alone, if the viewer keeps none: kept with
-  // the shape it is of, e.g. of a render made again at another size)
-  const [own, setOwn] = useState<{ box: Region; of: [number, number] } | null>(null);
-  const controlled = onSelection !== undefined;
-  const selected = controlled ? (selection ?? null) : own && rescale(own.box, own.of, [nx, ny]);
-  const select = (box: Region | null) => (controlled ? onSelection(box) : setOwn(box && { box, of: [nx, ny] }));
-  // (Esc clears it)
-  const clear = useRef(() => {});
-  clear.current = () => select(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && clear.current();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   const readValues = read ?? values;
   const hovered = (at: [number, number]) => {
     const value = readValues?.[at[1] * nx + at[0]];
     return value === undefined || !Number.isFinite(value) ? 'no value' : `${significant(value, 4)}${unit ? ` ${unit}` : ''}`;
   };
-  // (the part of the map shown, within it)
-  const [w, h] = [Math.min(nx - 1, shown[1]) - Math.max(0, shown[0]) + 1, Math.min(ny - 1, shown[3]) - Math.max(0, shown[2]) + 1];
   return (
-    <div className="map-panel">
-      <div className="viewer-stage" ref={fitted.stage}>
-        {!values && note}
-        {values && fitted.size && (
-          <div className="map-block" style={{ width: fitted.size[0] + SIDE }}>
-          <div className="viewer-map">
-            <div className="viewer-canvas" data-smooth={smooth || undefined} style={{ width: fitted.size[0], height: fitted.size[1] }}>
-              <MapView
-                values={values}
-                shape={shape}
-                range={range}
-                diverging={diverging}
-                kept={kept}
-                out={out}
-                window={shown}
-                mark={mark}
-                region={selected}
-                outline={outline}
-                contour={contour}
-                onPick={onPick}
-                onRegion={selecting ? select : undefined}
-                onZoom={zoomAt}
-                onPan={panBy}
-                onWhole={whole}
-                onHover={(at) => {
-                  setHover(at);
-                  onHover?.(at);
-                }}
-                stretch={stretch}
-                onStretch={setStretch}
-                label={label}
-              />
-              {over?.(fitted.size, shown)}
-              {tags && <div className="map-tags">{tags}</div>}
-              <div className="map-tools" title={GESTURES}>
-                <IconButton label={selecting ? 'Select: on (a drag draws a box)' : 'Select a box of the map'} pressed={selecting} onClick={() => setSelecting(!selecting)}>
-                  <SelectIcon />
-                </IconButton>
-                <span className="map-tools-gap" />
-                <IconButton label="Zoom to the selection" disabled={selected === null} onClick={() => selected && zoomTo(selected)}>
-                  <ZoomSelectionIcon />
-                </IconButton>
-                <IconButton label="The whole map (double click)" disabled={!zoomed} onClick={whole}>
-                  <ZoomWholeIcon />
+    <div className="map-panel" ref={square.stage}>
+      {!values && note}
+      {values && square.side !== undefined && (
+        <figure className="map-figure" style={{ width: square.side }}>
+          {title && <PictureName title={title} about={about} />}
+          <div className="map-canvas" title={GESTURES} data-smooth={smooth || undefined} style={{ height: square.side }}>
+            <MapView
+              values={values}
+              shape={shape}
+              range={range}
+              diverging={diverging}
+              kept={kept}
+              out={out}
+              window={shown}
+              mark={mark}
+              region={selection}
+              outline={outline}
+              contour={contour}
+              onPick={onPick}
+              onRegion={selecting ? select : undefined}
+              onZoom={zoom.zoomAt}
+              onPan={zoom.panBy}
+              onWhole={zoom.whole}
+              onHover={(at) => {
+                setHover(at);
+                onHover?.(at);
+              }}
+              stretch={stretch}
+              onStretch={setStretch}
+              label={label}
+            />
+            {frame && <SkyMarks frame={frame} across={shown[1] - shown[0] + 1} beam={beam} />}
+            {over?.([square.side, square.side], shown)}
+            {selection !== null && (
+              <div className="map-selection">
+                <span>{selectionText(selection, readValues, nx, unit, pixels ? null : frame)}</span>
+                <IconButton label="Clear the selection (Esc)" onClick={() => select(null)}>
+                  <ClearIcon />
                 </IconButton>
               </div>
-            </div>
-            <div className="map-side" style={{ height: fitted.size[1] }}>
-              <ColourBar range={bar ?? range} diverging={diverging} unit={unit} stretch={stretch} onReset={() => setStretch(UNSTRETCHED)} />
-              {side}
-            </div>
+            )}
           </div>
-          <div className="map-status">
-            <span className="map-status-at" data-hover={hover !== null || undefined}>
-              {hover !== null ? (
-                <>
-                  {pixels && <span>Pixel {hover[0]}, {hover[1]} ·</span>}
-                  {frame && <span title="Arcsec on the sky from the reference pixel, as the centre of a galaxy (xpos, ypos) is set">{skyText(hover, frame)} ·</span>}
-                  <b>{hovered(hover)}</b>
-                </>
-              ) : (
-                <span>{[sizeText(w, h, frame, pixels), about].filter(Boolean).join(' · ')}</span>
-              )}
-            </span>
-            <span className="map-status-selection">
-              {selected !== null ? (
-                <>
-                  <span>{selectionText(selected, readValues, nx, unit, pixels ? null : frame)}</span>
-                  <IconButton label="Clear the selection (Esc)" onClick={() => select(null)}>
-                    <ClearIcon />
-                  </IconButton>
-                </>
-              ) : (
-                selecting && <span className="map-status-hint">Drag a box on the map</span>
-              )}
-            </span>
-          </div>
-          </div>
-        )}
-      </div>
+          <ColourBar range={bar ?? range} scale={scale} diverging={diverging} unit={unit} stretch={stretch} onReset={() => setStretch(UNSTRETCHED)} />
+        </figure>
+      )}
+      {hover !== null && (
+        <InPlace name="readout">
+          {pixels && `Pixel ${hover[0]}, ${hover[1]} · `}
+          {frame && `${skyText(hover, frame)} · `}
+          {hovered(hover)}
+        </InPlace>
+      )}
     </div>
+  );
+}
+
+// The name of a picture, over it from where it begins, and what is said of
+// it
+export function PictureName({ title, about, children }: { title: ReactNode; about?: ReactNode; children?: ReactNode }) {
+  return (
+    <figcaption className="picture-name">
+      <b>{title}</b>
+      {about && <span>{about}</span>}
+      {children}
+    </figcaption>
   );
 }
 
@@ -231,13 +264,8 @@ function skyText(pixel: [number, number], frame: SkyFrame): string {
 // statistics of the values in it)
 function selectionText(box: Region, values: Float32Array | null | undefined, nx: number, unit: string, sky: SkyFrame | null): string {
   const [w, h] = [box[1] - box[0] + 1, box[3] - box[2] + 1];
-  const size = sky ? sizeText(w, h, sky, false) : `${w} × ${h} px`;
-  return `Selection ${size}${values ? ` · ${statsText(regionStats(values, nx, box), unit, w * h)}` : ''}`;
-}
-
-function sizeText(w: number, h: number, frame: SkyFrame | null, pixels: boolean): string {
-  const sky = frame && `${significant(w * Math.abs(frame.step[0]), 3)}″ × ${significant(h * Math.abs(frame.step[1]), 3)}″`;
-  return [pixels && `${w} × ${h} px`, sky].filter(Boolean).join(' · ');
+  const size = sky ? `${significant(w * Math.abs(sky.step[0]), 3)}″ × ${significant(h * Math.abs(sky.step[1]), 3)}″` : `${w} × ${h} px`;
+  return `${size}${values ? ` · ${statsText(regionStats(values, nx, box), unit, w * h)}` : ''}`;
 }
 
 function signed(value: number): string {
@@ -245,22 +273,19 @@ function signed(value: number): string {
   return value < -1e-9 ? `−${text}` : text;
 }
 
-// The size of a map of nx by ny pixels in the space of its stage, less that
-// of its side and of what is under it (undefined until the stage is
-// measured)
-export function useFitted(nx: number, ny: number, side = SIDE, under = 0) {
+// The side of the largest square in the space of a stage, less what is
+// over and under it (undefined until the stage is measured)
+export function useSquare(room: number) {
   const stage = useRef<HTMLDivElement>(null);
-  const [space, setSpace] = useState<[number, number] | null>(null);
+  const [side, setSide] = useState<number>();
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setSpace([entry.contentRect.width, entry.contentRect.height]));
+    const observer = new ResizeObserver(([entry]) => setSide(Math.max(0, Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height - room)))));
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
-  if (space === null) return { stage, size: undefined };
-  const scale = Math.max(0, Math.min((space[0] - side) / nx, (space[1] - under) / ny));
-  return { stage, size: [Math.floor(nx * scale), Math.floor(ny * scale)] as [number, number] };
+  }, [room]);
+  return { stage, side };
 }
 
 // How the colours of a map span its values: from the low to the high

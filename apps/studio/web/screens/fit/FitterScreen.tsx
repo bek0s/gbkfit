@@ -13,7 +13,7 @@ import { useFitterKinds, useFitterProblems, useReferences } from '../../api/quer
 import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { typesOf, type Defs, type Options, type TypeChoice } from '../../components/schema';
 import { DropMenu } from '../../components/ui/overlays';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
@@ -46,14 +46,12 @@ export function FitterScreen({ name }: { name: string }) {
           <p className="note screen-error">Reading the fitter…</p>
         ) : (
           <SheetLayout
-            className="ft-body"
             sheet={
-              // (its options take the rows of the sheet of an observation)
-              <aside className="lp-sheet ob-sheet ft-sheet" aria-label="The fitter">
+              <Sheet label="The fitter">
                 <TypeBlock options={options} types={types} kinds={kinds} defs={defs} onChange={edited.set} />
                 <OptionsBlock ctx={ctx} options={options} onChange={edited.set} />
                 <UsedByBlock path={edited.path} />
-              </aside>
+              </Sheet>
             }
             picture={<FitterKinds kinds={kinds} types={types} current={type} />}
           />

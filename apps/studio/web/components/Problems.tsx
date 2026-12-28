@@ -325,7 +325,7 @@ export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[
       title="Errors and warnings"
       position="bottom-end"
       width={420}
-      buttonClass="problem-counter"
+      buttonClass="bar-button problem-counter"
       className="problem-list"
       target={
         <>

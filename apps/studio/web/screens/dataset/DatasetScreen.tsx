@@ -1,6 +1,6 @@
 // The screens of a dataset: a new one, and one of the project (to look at,
 // or to edit). Each is a view of its data (as large as the screen allows)
-// and a dock at its side: its files, its spectral axis, the edits that
+// and a sheet at its side: its files, its spectral axis, the edits that
 // prep makes (Prepare), what GBKFIT reads from its header, and, for one of
 // the project, how it was made.
 //
@@ -16,7 +16,7 @@ import { useBlockPath, useCreateBlock, useDeleteData, useDescriptions, useKeepJo
 import { kept } from '../../components/arrays';
 import { BarButton, Button } from '../../components/ui/basics';
 import { ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
-import { Dock, DockSection } from '../../components/ui/dock';
+import { Section } from '../../components/ui/section';
 import { Segments } from '../../components/ui/inputs';
 import { HeadMenu, useBlockHead } from '../../shell/BlockMenu';
 import { UPDATE_FIRST, useOlder } from '../../shell/Notices';
@@ -59,7 +59,8 @@ import { PrepareForm } from './Prepare';
 import { useCopyConfig } from './copyConfig';
 import { hasSpectralChoices, SpectralFields } from './Spectral';
 import { DatasetViewer, type Selection } from './Viewer';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
+import { Picture } from '../../components/ui/views';
 
 const hasErrors = (problems: readonly Problem[]) => problems.some((problem) => problem.severity === 'error');
 
@@ -187,9 +188,8 @@ export function Dataset({ name }: { name: string }) {
       {unread && <p className="error screen-error">{unread}</p>}
       {info && options && (
         <SheetLayout
-          className="ds-body"
           picture={
-            <div className="ds-view">
+            <Picture label="The data">
               <DatasetViewer
                 resolved={resolved}
                 dataset={hasErrors(datasetProblems) || isReading(resolved) ? null : { project: root, options }}
@@ -197,26 +197,26 @@ export function Dataset({ name }: { name: string }) {
                 selection={selection}
                 onSelection={setSelection}
               />
-            </div>
+            </Picture>
           }
           sheet={
-            <Dock label="The dataset">
-              <DockSection id="ds-made" title="Made from">
+            <Sheet label="The dataset">
+              <Section id="ds-made" title="Made from">
                 {preparation.isLoading ? <p className="note">…</p> : <MadeFrom project={root} info={info} dataset={options} record={record} />}
-              </DockSection>
-              <DockSection id="ds-files" title="Files" note={title}>
+              </Section>
+              <Section id="ds-files" title="Files" note={title}>
                 <Files project={root} resolved={resolved} />
-              </DockSection>
-              <DockSection id="ds-properties" title="Properties">
+              </Section>
+              <Section id="ds-properties" title="Properties">
                 <DataProperties resolved={resolved} />
-              </DockSection>
+              </Section>
               {hasSpectralChoices(resolved) && (
-                <DockSection id="ds-spectral" title="Spectral axis">
+                <Section id="ds-spectral" title="Spectral axis">
                   <SpectralFields resolved={resolved} />
-                </DockSection>
+                </Section>
               )}
               <UsedBy path={path} />
-            </Dock>
+            </Sheet>
           }
         />
       )}
@@ -430,9 +430,8 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
         };
   return (
     <SheetLayout
-      className="ds-body"
       picture={
-        <div className="ds-view">
+        <Picture label="The data">
           <DatasetViewer
             key={view}
             resolved={shown}
@@ -440,13 +439,13 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
             edits={view === 'original' ? draft.edits : null}
             selection={selections[view]}
             onSelection={(next) => setSelections({ ...selections, [view]: next })}
-            actions={toggle}
+            tools={toggle}
           />
-        </div>
+        </Picture>
       }
       sheet={
-        <Dock label="The dataset">
-          <DockSection id="ds-files" title="Files" note={title}>
+        <Sheet label="The dataset">
+          <Section id="ds-files" title="Files" note={title}>
             <Files
               project={project}
               resolved={resolved}
@@ -456,17 +455,17 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
               onFootprint={state.setFootprint}
               onEdits={state.setEdits}
             />
-          </DockSection>
-          <DockSection id="ds-properties" title="Properties">
+          </Section>
+          <Section id="ds-properties" title="Properties">
             <DataProperties resolved={resolved} />
-          </DockSection>
+          </Section>
           {hasSpectralChoices(resolved) && (
-            <DockSection id="ds-spectral" title="Spectral axis">
+            <Section id="ds-spectral" title="Spectral axis">
               <SpectralFields resolved={resolved} onChange={state.setSpectral} />
-            </DockSection>
+            </Section>
           )}
           {first && kept(first).length === KINDS[kind].ndim && (
-            <DockSection
+            <Section
               id="ds-prepare"
               title="Prepare"
               note={hasEdits(draft.edits, keys) ? 'edited copies' : 'optional'}
@@ -482,9 +481,9 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
                 <PrepareForm resolved={resolved} onEdits={state.setEdits} onCropToSelection={cropToSelection} />
                 <PreviewBar editor={editor} onShow={() => setShowing('prepared')} />
               </ProblemField>
-            </DockSection>
+            </Section>
           )}
-        </Dock>
+        </Sheet>
       }
     />
   );

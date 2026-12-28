@@ -1,6 +1,7 @@
 // The arrays of a file (e.g. the HDUs of a FITS file, see ArrayInfo) as
 // GBKFIT reads them: without their axes of length 1, by name or by index
 import type { ArrayInfo } from '../api/client';
+import type { Beam } from './SkyMarks';
 
 // The shape of an array without its axes of length 1, as GBKFIT reads it
 export function kept(array: ArrayInfo): number[] {
@@ -23,6 +24,14 @@ export function arrayRef(arrays: ArrayInfo[], array: ArrayInfo): string | number
 
 export function arrayLabel(array: ArrayInfo): string {
   return array.name || `array ${array.index}`;
+}
+
+// The beam of an array to draw on its map: at a channel, if it has one of
+// each (none, if it has none, or one of each and the map is of several)
+export function beamAt(beam: ArrayInfo['beam'] | undefined, channel: number | null): Beam | null {
+  if (!beam) return null;
+  const [major, minor, angle] = [beam.bmaj, beam.bmin, beam.bpa].map((axis) => (Array.isArray(axis) ? (channel === null ? undefined : axis[channel]) : axis));
+  return major && minor && angle !== undefined ? { major, minor, angle } : null;
 }
 
 // The images of an array of several that is described as one of them (see

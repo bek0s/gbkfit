@@ -612,7 +612,7 @@ function ListField({ node, value, onChange }: { node: Schema; value: unknown; on
       {items.map((item, i) => (
         <div key={i} className="schema-item">
           <div className="schema-item-head">
-            <span className="eyebrow">
+            <span className="group-name">
               {title} {i + 1}
             </span>
             <Close label={`Remove ${title} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} />

@@ -1,18 +1,23 @@
-// Maps on one grid (e.g. moment maps), to look at: one at a time, chosen in
-// its head (as segments, or of many, from a list); its data, or the map of
-// their errors or of their mask (its layers); in a map panel (see
-// MapPanel: as every map of the Studio). A crop (an edit) is outlined, and
-// the pixels the edits leave out are blank on the data. Over its corner,
-// its file.
-import { useState, type ReactNode } from 'react';
+// Maps on one grid (e.g. moment maps), to look at: one at a time, a tab
+// each (the first few, the others under More), and its texts (e.g. the
+// headers of their files) after them; its data, or the map of their errors
+// or of their mask (its layers, chosen among the tools); in a map panel
+// (see MapPanel: as every map of the Studio). A crop (an edit) is
+// outlined, and the pixels the edits leave out are blank on the data.
+import { useMemo, useState, type ReactNode } from 'react';
+import type { ArrayInfo } from '../api/client';
 import { useDatasetMap, useMap, type DatasetOf } from '../api/queries';
+import { beamAt } from './arrays';
 import type { Layer } from './CubeViewer';
-import { MapPanel, robustRange, type Colours } from './MapPanel';
+import { MapField, MapPanel, robustRange, SelectTools, useMapLook, type Colours } from './MapPanel';
 import type { Region } from './MapView';
 import type { SkyFrame } from './sky';
 import { unitText } from './units';
-import { MiddleCut } from './ui/cut';
-import { Choice, Segments } from './ui/inputs';
+import { Segments } from './ui/inputs';
+import { ToolBar, ViewTabs, type PictureText } from './ui/views';
+
+// (the most maps with a tab of their own)
+const TABS = 4;
 
 // A map: its key, its title, how its colours run (sequential, diverging
 // about its median, or about 0), and its layers (its data first)
@@ -30,8 +35,10 @@ export function MapsViewer({
   onSelection,
   crop = null,
   out = null,
-  actions,
+  texts,
+  tools,
   frame = null,
+  beam = null,
   dataset = null,
 }: {
   maps: MapItem[];
@@ -42,9 +49,13 @@ export function MapsViewer({
   crop?: Region | null;
   // The pixels the edits leave out (1; null: none), of every map
   out?: Uint8Array | null;
-  actions?: ReactNode;
+  // Its texts, and what the tools begin with (e.g. a toggle)
+  texts?: PictureText[];
+  tools?: ReactNode;
   // The pixels of the maps on the sky (none: not known)
   frame?: SkyFrame | null;
+  // The beam of their data, drawn on them
+  beam?: ArrayInfo['beam'];
   // The dataset they are of, whose data show as a fit has them: blank where
   // it leaves them out (none: as they are in their files)
   dataset?: DatasetOf | null;
@@ -52,6 +63,8 @@ export function MapsViewer({
   const [nx, ny] = shape;
   const [mapKey, setMapKey] = useState(maps[0]?.key);
   const [layerKey, setLayerKey] = useState<Layer['key']>('data');
+  // (the text shown, by its key; null: a map)
+  const [text, setText] = useState<string | null>(null);
   // (a map gone, the first; a layer it has not, its data)
   const map = maps.find((m) => m.key === mapKey) ?? maps[0];
   const layer = map.layers.find((l) => l.key === layerKey) ?? map.layers[0];
@@ -65,47 +78,56 @@ export function MapsViewer({
   // values, as the map's colours run)
   const colours = layer.key === 'data' ? map.colours : 'sequential';
   const range: [number, number] = values ? (layer.key === 'mask' ? [0, 1] : robustRange(values, colours)) : [0, 1];
+  const look = useMapLook([ny, nx], frame, { selection, onSelection });
+  const shownText = texts?.find(({ key }) => key === text);
+  const [items, more] = useMemo(() => {
+    const tabs = maps.map((m) => ({ value: m.key, label: m.title }));
+    return tabs.length > TABS ? [tabs.slice(0, TABS - 1), tabs.slice(TABS - 1)] : [tabs, []];
+  }, [maps]);
+  const unit = unitText(isFitted ? fitted.unit : layer.unit);
   return (
-    <div className="viewer">
-      <div className="viewer-head">
-        {maps.length > 4 ? (
-          <Choice items={maps.map((m) => ({ value: m.key, label: m.title }))} value={map.key} onChange={setMapKey} label="The map shown" />
-        ) : maps.length > 1 ? (
-          <Segments items={maps.map((m) => ({ value: m.key, label: m.title }))} value={map.key} onChange={setMapKey} label="The map shown" />
-        ) : (
-          <h2>{map.title}</h2>
-        )}
-        {map.layers.length > 1 && (
-          <Segments items={map.layers.map((l) => ({ value: l.key, label: l.title }))} value={layer.key} onChange={setLayerKey} label="The layer of the map shown" />
-        )}
-        <span className="viewer-head-gap" />
-        {actions}
-      </div>
-      <div className="viewer-body">
-        <div className="viewer-main">
-          <MapPanel
-            values={values ?? null}
-            shape={[ny, nx]}
-            range={range}
-            diverging={colours !== 'sequential'}
-            unit={unitText(isFitted ? fitted.unit : layer.unit)}
-            stretchKey={`${map.key}/${layer.key}`}
-            frame={frame}
-            selection={selection}
-            onSelection={onSelection}
-            out={layer.key === 'data' ? out : null}
-            outline={crop}
-            label={`The ${layer.title.toLowerCase()} of ${map.title}`}
-            note={plane.error ? <p className="error">{plane.error.message}</p> : null}
-            about={counted !== null && values && counted < values.length ? `${counted} of ${values.length} pixels are fitted` : undefined}
-            tags={
-              <span className="map-source">
-                <MiddleCut text={layer.path.split('/').pop()!} title={layer.path} />
-              </span>
-            }
-          />
-        </div>
-      </div>
-    </div>
+    <>
+      <ViewTabs
+        label="Maps"
+        items={items}
+        more={more}
+        value={map.key}
+        onChange={(key) => {
+          setText(null);
+          setMapKey(key);
+        }}
+        texts={texts}
+        text={shownText?.key ?? null}
+        onText={setText}
+      />
+      {shownText ? (
+        shownText.content
+      ) : (
+        <>
+          <ToolBar end={<MapField look={look} />}>
+            {tools}
+            {map.layers.length > 1 && <Segments items={map.layers.map((l) => ({ value: l.key, label: l.title }))} value={layer.key} onChange={setLayerKey} label="The layer of the map shown" />}
+            <SelectTools look={look} />
+          </ToolBar>
+          <div className="picture-body">
+            <MapPanel
+              look={look}
+              title={isData ? map.title : `${map.title}, ${layer.title.toLowerCase()}`}
+              about={counted !== null && values && counted < values.length ? `${counted} of ${values.length} pixels are fitted` : undefined}
+              values={values ?? null}
+              range={range}
+              diverging={colours !== 'sequential'}
+              unit={unit}
+              stretchKey={`${map.key}/${layer.key}`}
+              beam={beamAt(beam, null)}
+              out={isData ? out : null}
+              outline={crop}
+              label={`The ${layer.title.toLowerCase()} of ${map.title}`}
+              note={plane.error ? <p className="error">{plane.error.message}</p> : null}
+            />
+          </div>
+        </>
+      )}
+    </>
   );
 }

@@ -10,7 +10,7 @@
 import { Popover } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { significant } from '../../components/format';
-import { ParamRow, TitleOf } from '../../components/ParamRow';
+import { ParamRow } from '../../components/ParamRow';
 import { Row } from '../../components/ui/rows';
 import type { GalaxyDraft } from './draft';
 import type { Options } from '../../components/schema';
@@ -108,18 +108,18 @@ export function ParamLine({
     <Popover opened={open} onChange={(next) => next !== open && onOpen()} position="bottom-end" offset={4} width={320} shadow="md" withinPortal trapFocus={false} classNames={{ dropdown: 'gm-pop' }}>
       <Popover.Target>
         <Row
-          title={<TitleOf title={heading} unit={'values' in setting || setting.kind === 'tied' ? param.unit : null} />}
-          titleProps={{ title: param.desc ?? undefined }}
-          sub={note ?? several}
+          title={heading}
+          titleProps={{ title: [param.desc, several].filter(Boolean).join('\n') }}
+          unit={'values' in setting || setting.kind === 'tied' ? unitText(param.unit) : undefined}
+          sub={note}
           open={open}
           onOpen={onOpen}
           // (Escape closes what sets it, the focus on its box)
           onKeyDown={(event) => event.key === 'Escape' && open && onOpen()}
           current={current}
-          wide
           box={
             box ?? (
-              <button type="button" className="sh-num gm-box" data-kind={setting.kind === 'fixed' || setting.kind === 'free' ? 'many' : setting.kind} title={valueText(setting)} onClick={onOpen}>
+              <button type="button" className="sh-num sh-text gm-box" data-kind={setting.kind === 'fixed' || setting.kind === 'free' ? 'many' : setting.kind} title={valueText(setting)} onClick={onOpen}>
                 <span>{valueText(setting)}</span>
                 {values.length > 0 && <em>{valuesText(values)}</em>}
               </button>

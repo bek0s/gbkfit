@@ -7,14 +7,15 @@
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo, useRef, useState } from 'react';
 import { useGalaxyRender, type GalaxyRender } from '../../api/queries';
-import { MapPanel, velocityRange } from '../../components/MapPanel';
+import type { Scale } from '../../components/ColourBar';
+import { MapPanel, SelectTools, useMapLook, velocityRange } from '../../components/MapPanel';
 import type { Region } from '../../components/MapView';
 import type { Options } from '../../components/schema';
 import { frameAbout } from '../../components/sky';
+import { Segments } from '../../components/ui/inputs';
 
 export type Orientation = 'sky' | 'face-on' | 'edge-on';
 export type Quantity = 'light' | 'velocity' | 'dispersion';
-type Scale = 'linear' | 'sqrt' | 'log';
 
 // The faintest light whose velocity and dispersion show, of the peak of
 // the light (an exponential disk has light everywhere)
@@ -58,6 +59,13 @@ export function hasHeight(galaxy: Options): boolean {
   });
 }
 
+// The scales of a light (see Scale)
+const SCALES: { value: Scale; label: string; title: string }[] = [
+  { value: 'linear', label: 'lin', title: 'Linear' },
+  { value: 'sqrt', label: '√', title: 'Square root' },
+  { value: 'log', label: 'log', title: 'Logarithmic' },
+];
+
 // (a change within this long of the last is one of a gesture: see
 // renderSize)
 const SETTLE_MS = 350;
@@ -77,7 +85,7 @@ export interface RenderMapProps {
 // A render of the galaxy: its map, in a map panel, as large as its place
 export function RenderMap({ project, galaxy, properties, orientation, quantity, isolated }: RenderMapProps) {
   const { ref: box, width, height } = useElementSize();
-  const side = Math.max(120, Math.min(width - 76, height - 40));
+  const side = Math.max(120, Math.min(width, height - 40));
   const key = JSON.stringify([galaxy, properties, orientation]);
   const [settledKey] = useDebouncedValue(key, SETTLE_MS);
   const size = renderSize(side || 400, useMemo(() => hasDepth(galaxy), [galaxy]), settledKey !== key);
@@ -95,46 +103,36 @@ export function RenderMap({ project, galaxy, properties, orientation, quantity, 
   const map = useMemo(() => (shown ? mapOf(shown, what, isolated, scale) : null), [shown, what, isolated, scale]);
   const unit = quantity === 'light' ? '' : 'km/s';
   const frame = useMemo(() => (shown ? frameAbout(shown.centre, shown.step, [n, n]) : null), [shown, n]);
+  const look = useMapLook([n, n], frame);
   return (
     <div className="gx-render" ref={box}>
       <MapPanel
+        look={look}
         values={map?.shown ?? null}
         read={map?.values}
-        shape={[n, n]}
         range={map?.range ?? [0, 1]}
         bar={map?.bar}
+        scale={quantity === 'light' ? scale : 'linear'}
         diverging={what === 'velocity'}
         unit={unit}
         stretchKey={`galaxy/${quantity}`}
-        frame={frame}
         pixels={false}
         smooth
         label={`The ${quantity} of the galaxy`}
         note={render.error ? <p className="gx-error">{render.error.message}</p> : <div className="gx-map-wait" />}
-        tags={
-          <>
-            {render.isFetching && <span className="gx-busy" title="Rendering" />}
-            {arrows && map?.any && <span className="map-source">speed in the plane</span>}
-          </>
-        }
         over={(_, window) => (
           <>
             {arrows && shown && <Arrows render={shown} component={isolated} window={window} />}
             {map && !map.any && <p className="gx-map-note">{quantity === 'light' ? 'No light here' : `No ${quantity} here: it needs motions, and light to weigh them`}</p>}
             {render.error && shown && <p className="gx-error">{render.error.message}</p>}
+            <div className="gx-over">
+              {render.isFetching && <span className="gx-busy" title="Rendering" />}
+              {arrows && map?.any && <span>speed in the plane</span>}
+              {quantity === 'light' && <Segments small items={SCALES} value={scale} onChange={setScale} label="The scale of the light" />}
+              <SelectTools look={look} />
+            </div>
           </>
         )}
-        side={
-          quantity === 'light' && (
-            <div className="gx-scale" role="group" aria-label="The scale of the light">
-              {(['linear', 'sqrt', 'log'] as Scale[]).map((s) => (
-                <button key={s} data-on={scale === s || undefined} onClick={() => setScale(s)} title={{ linear: 'Linear', sqrt: 'Square root', log: 'Logarithmic' }[s]}>
-                  {{ linear: 'lin', sqrt: '√', log: 'log' }[s]}
-                </button>
-              ))}
-            </div>
-          )
-        }
       />
     </div>
   );

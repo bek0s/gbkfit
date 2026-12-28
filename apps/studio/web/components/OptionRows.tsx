@@ -18,6 +18,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from './Problems';
 import { choicesOf, formsOf, isObject, membersOf, optionAbout, optionTitle, propertiesOf, resolve, retyped, typeOf, typesOf, withinBounds, type Defs, type Options, type Schema } from './schema';
 import { FileBox, SchemaForm } from './SchemaForm';
+import { Caret } from './ui/basics';
 import { splitQuantity } from './ui/inputs';
 import { DropMenu } from './ui/overlays';
 import { ChoiceBox, NumberInput, Row } from './ui/rows';
@@ -49,7 +50,7 @@ export interface RowsContext {
 // What an option that the data of a fit give reads as (see RowsContext),
 // and the shapes whose box says it, as wide as its column (of the others,
 // the line under the title)
-export const FROM_DATA = 'from the data';
+export const FROM_DATA = 'From the data';
 const SAYS_FROM_DATA: Shape[] = ['choice', 'switch', 'integer', 'number', 'pair', 'values', 'numbers', 'quantity'];
 
 // The pairs of the sky whose x and y a row links (one value typed sets
@@ -236,9 +237,9 @@ export function OptionRow({
   const unset = typeof node.unset === 'string' ? node.unset : undefined;
   const from = (value === undefined || value === null) && ctx.fromData?.includes(String(path[0])) ? FROM_DATA : undefined;
   const line = from ? (SAYS_FROM_DATA.includes(shape) ? undefined : from) : sub ?? (unset ? (value === undefined || value === null ? unset : ' ') : hold ? ' ' : undefined);
-  const row = (box: ReactNode, extra: { unit?: ReactNode; wide?: boolean; wideBox?: boolean } = {}) => (
+  const row = (box: ReactNode, beside?: ReactNode) => (
     <ProblemField path={path} label={label ?? heading}>
-      <Row title={heading} titleProps={{ title: about }} sub={line} box={box} unit={extra.unit ?? shownUnit} wide={extra.wide} wideBox={extra.wideBox} />
+      <Row title={heading} titleProps={{ title: about }} unit={shownUnit} sub={line} box={box} beside={beside} />
     </ProblemField>
   );
   // (a name of a block of the project, e.g. the galaxy whose mass a piece
@@ -248,14 +249,13 @@ export function OptionRow({
   const parts = folder === undefined ? undefined : ctx.parts?.[folder];
   const named = parts ?? (folder === undefined ? undefined : ctx.blocks[folder]);
   if (named) {
-    return row(<NamePicker label={heading} node={node} names={named} value={value} empty={parts ? undefined : `The project has no ${folder}`} onChange={onChange} />, { wideBox: true });
+    return row(<NamePicker label={heading} node={node} names={named} value={value} empty={parts ? undefined : `The project has no ${folder}`} onChange={onChange} />);
   }
   if (shape === 'choice') {
     const choices = choicesOf(all.length === 1 ? all[0] : { oneOf: all }) ?? [];
     const current = choices.find((c) => c.value === value);
     const byDefault = choices.find((c) => c.value === fallback);
-    const text = current ? current.title : value === undefined || value === null ? (from ?? (byDefault ? byDefault.title : 'by default')) : String(value);
-    const long = choices.some((c) => c.title.length > 11);
+    const text = current ? current.title : value === undefined || value === null ? (from ?? (byDefault ? byDefault.title : 'By default')) : String(value);
     return row(
       <ChoiceBox
         label={heading}
@@ -266,25 +266,21 @@ export function OptionRow({
           ...(value !== undefined && value !== null && !required(node) ? [{ label: byDefault ? `By default (${byDefault.title})` : 'By default', onClick: () => onChange(undefined) }] : []),
           ...choices.map((c) => ({ label: c.title, current: c.value === value, onClick: () => onChange(c.value === fallback ? undefined : c.value) })),
         ]}
-      />,
-      { wideBox: long || from !== undefined },
-    );
+      />);
   }
   if (shape === 'switch') {
     const on = value === undefined || value === null ? fallback === true : value === true;
     return row(
       <ChoiceBox
         label={heading}
-        text={<span data-default={value === undefined || value === null || undefined}>{from ?? (on ? 'on' : 'off')}</span>}
+        text={<span data-default={value === undefined || value === null || undefined}>{from ?? (on ? 'On' : 'Off')}</span>}
         title={about}
         width={160}
         entries={[
           { label: 'Off', current: !on, onClick: () => onChange(fallback === false || fallback === undefined || fallback === null ? undefined : false) },
           { label: 'On', current: on, onClick: () => onChange(fallback === true ? undefined : true) },
         ]}
-      />,
-      { wideBox: from !== undefined },
-    );
+      />);
   }
   if (shape === 'integer' || shape === 'number') {
     return row(
@@ -293,7 +289,7 @@ export function OptionRow({
         label={heading}
         placeholder={from ?? (typeof fallback === 'number' ? String(fallback) : required(node) ? 'required' : unset ? 'auto' : (ctx.none ?? 'none'))}
         valid={(v) => withinBounds(v, all.filter(isNumeric))}
-        className={from && 'ob-from-data'}
+        className={from && 'sh-text'}
         onChange={(v) => onChange(v === fallback ? undefined : v)}
         onClear={() => onChange(undefined)}
       />,
@@ -305,7 +301,7 @@ export function OptionRow({
     if (shape === 'pair') return row(<AxesInput value={value} fallback={fallback} from={from} count={2} label={heading} linkable={LINKED_PAIRS.includes(name)} valid={valid} onChange={onChange} />);
     if (shape === 'values') return row(<AxesInput value={value} fallback={fallback} from={from} count={lengthOf(all[0]) ?? 2} label={heading} linkable={false} valid={valid} onChange={onChange} />);
     // (a list of long numbers, across the unit too)
-    return row(<ListInput value={value} label={heading} none={from ?? ctx.none} valid={valid} onChange={onChange} />, { wideBox: from !== undefined || pairText(value).length > 11 });
+    return row(<ListInput value={value} label={heading} none={from ?? ctx.none} valid={valid} onChange={onChange} />);
   }
   if (shape === 'names') {
     const names = Array.isArray(value) ? value.map(String) : [];
@@ -322,11 +318,9 @@ export function OptionRow({
             { label: `All (${none})`, current: names.length === 0, onClick: () => onChange(undefined) },
             ...[...new Set([...choices, ...names])].map((name) => ({ label: name, current: names.includes(name), onClick: () => onChange(toggled(name).length ? toggled(name) : undefined) })),
           ]}
-        />,
-        { wideBox: true },
-      );
+        />);
     }
-    return row(<TextBox value={names.join(', ')} label={heading} placeholder={none} onChange={(typed) => onChange(namesOf(typed))} />, { wideBox: true });
+    return row(<TextBox value={names.join(', ')} label={heading} placeholder={none} onChange={(typed) => onChange(namesOf(typed))} />);
   }
   if (shape === 'quantity') {
     const kinds = all.find((n) => isObject(n.unitKinds))?.unitKinds as Record<string, string[]> | undefined;
@@ -341,12 +335,11 @@ export function OptionRow({
         label={heading}
         placeholder={from ?? 'none'}
         valid={Number.isFinite}
-        className={from && 'ob-from-data'}
+        className={from && 'sh-text'}
         onChange={(v) => onChange(`${v} ${chosen}`.trim())}
         onClear={() => onChange(undefined)}
       />,
-      {
-        unit: kinds ? (
+      kinds ? (
           <DropMenu
             label={`The unit of ${heading.toLowerCase()}`}
             width={200}
@@ -354,13 +347,13 @@ export function OptionRow({
             target={
               <button type="button" className="ob-unit-pick" title="Its unit">
                 {unitText(chosen)}
+                <Caret />
               </button>
             }
           />
-        ) : (
-          chosen
-        ),
-      },
+      ) : (
+        chosen
+      ),
     );
   }
   if (shape === 'measure') {
@@ -374,9 +367,7 @@ export function OptionRow({
       <span className="ob-measure">
         <ListInput value={given.value} label={heading} valid={Number.isFinite} onChange={(v) => set(v, unitGiven)} />
         <TextBox value={unitGiven} label={`The unit of ${heading.toLowerCase()}`} placeholder="unit" narrow onChange={(u) => set(given.value, u)} />
-      </span>,
-      { wideBox: true },
-    );
+      </span>);
   }
   if (shape === 'choiceValue') {
     return <ChoiceValueRow name={name} node={node} all={all} heading={heading} about={about} line={line} label={label ?? heading} path={path} value={value} fallback={fallback} onChange={onChange} />;
@@ -465,20 +456,19 @@ export function OptionRow({
     );
   }
   if (shape === 'file') {
-    return row(<FileBox project={ctx.project} value={value} onChange={onChange} />, { wideBox: true });
+    return row(<FileBox project={ctx.project} value={value} onChange={onChange} />);
   }
   if (shape === 'text') {
-    return row(<TextBox value={typeof value === 'string' ? value : ''} label={heading} placeholder={typeof fallback === 'string' ? fallback : 'none'} onChange={(text) => onChange(text === '' ? undefined : text)} />, { wideBox: true });
+    return row(<TextBox value={typeof value === 'string' ? value : ''} label={heading} placeholder={typeof fallback === 'string' ? fallback : 'none'} onChange={(text) => onChange(text === '' ? undefined : text)} />);
   }
   // (any other form: the schema's own, across the row)
   return (
     <ProblemField path={path} label={label ?? heading}>
       <div className="ob-form-row">
-        <Row title={heading} titleProps={{ title: about }} sub={line} />
+        <Row title={heading} titleProps={{ title: about }} unit={shownUnit} sub={line} />
         <div className="gm-form">
           {/* (the form of the option itself, its title the row's) */}
           <SchemaForm defs={defs} node={node} project={ctx.project} value={value as Options} onChange={onChange} blocks={ctx.blocks} openBlock={ctx.openBlock} />
-          {shownUnit && <span className="sh-unit">{shownUnit}</span>}
         </div>
       </div>
     </ProblemField>
@@ -545,7 +535,7 @@ export function NamePicker({ label, node, names, value, none = 'None', empty = '
   const chosen = typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
   const set = (next: string[]) => onChange(next.length === 0 ? undefined : one && next.length === 1 ? next[0] : next);
   const shown = (name: string) => (names.includes(name) ? name : `${name} (missing)`);
-  const text = chosen.length > 0 ? chosen.join(', ') : one && !many && node.default === undefined ? 'none' : none;
+  const text = chosen.length > 0 ? chosen.join(', ') : one && !many && node.default === undefined ? 'None' : none;
   return (
     <ChoiceBox
       label={label}
@@ -710,7 +700,7 @@ function ChoiceValueRow({
   const valid = (v: number) => withinBounds(v, [valueNode, ...(isObject(valueNode.items) ? [valueNode.items as Schema] : [])]);
   const count = lengthOf(valueNode);
   const box = !valued ? (
-    <ChoiceBox label={heading} text={<span data-default={value === undefined || value === null || undefined}>{current?.title ?? 'by default'}</span>} title={about} width={260} entries={entries} />
+    <ChoiceBox label={heading} text={<span data-default={value === undefined || value === null || undefined}>{current?.title ?? 'By default'}</span>} title={about} width={260} entries={entries} />
   ) : isNumeric(valueNode) ? (
     <NumberInput value={typeof value === 'number' ? value : undefined} label={heading} placeholder="none" valid={valid} onChange={onChange} onClear={() => onChange(undefined)} />
   ) : count !== null && count >= 2 && count <= 4 ? (
@@ -725,14 +715,15 @@ function ChoiceValueRow({
       entries={entries}
       target={
         <button type="button" className="ob-unit-pick" title="A choice, or a value of its own">
-          {unit || '▾'}
+          {unit}
+          <Caret />
         </button>
       }
     />
   );
   return (
     <ProblemField path={path} label={label}>
-      <Row title={heading} titleProps={{ title: about }} sub={line} box={box} wideBox={!valued || undefined} unit={valued ? menu : undefined} data-option={name} />
+      <Row title={heading} titleProps={{ title: about }} sub={line} box={box} beside={valued && menu} data-option={name} />
     </ProblemField>
   );
 }
@@ -772,14 +763,13 @@ function TypedRows({
   const chosen = named.find((choice) => choice.value === value);
   const types = typesOf(ctx.defs, family);
   const form = own ? formsOf(ctx.defs, family, own).form : undefined;
-  const text = own ? (types.find((t) => t.value === own.type)?.label ?? String(own.type ?? '')) : (chosen?.title ?? 'none');
+  const text = own ? (types.find((t) => t.value === own.type)?.label ?? String(own.type ?? '')) : (chosen?.title ?? 'None');
   return (
     <ProblemField path={path} label={label}>
       <Row
         title={heading}
         titleProps={{ title: about }}
         sub={line}
-        wideBox
         box={
           <ChoiceBox
             label={label}
@@ -793,7 +783,7 @@ function TypedRows({
             ]}
           />
         }
-        pill={
+        beside={
           onRemove && (
             <button type="button" className="sh-icon" title="Remove it" aria-label={`Remove ${label.toLowerCase()}`} onClick={onRemove}>
               <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -819,7 +809,7 @@ function RecordItem({ ctx, record, heading, label, path, value, onChange, onRemo
     <ProblemField path={path} label={label}>
       <Row
         title={heading}
-        pill={
+        beside={
           <button type="button" className="sh-icon" title="Remove it" aria-label={`Remove ${label.toLowerCase()}`} onClick={onRemove}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
@@ -841,7 +831,7 @@ function ListInput({ value, label, none = 'none', valid, onChange }: { value: un
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input
-      className="sh-num"
+      className="sh-num sh-text"
       aria-label={label}
       value={typing ?? listText(value)}
       placeholder={none}
@@ -885,7 +875,7 @@ export function TextBox({ value, label, placeholder, narrow = false, onChange }:
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input
-      className={narrow ? 'sh-num ob-text-box ob-unit-box' : 'sh-num ob-text-box'}
+      className={narrow ? 'sh-num sh-text ob-unit-box' : 'sh-num sh-text'}
       aria-label={label}
       value={typing ?? value}
       placeholder={placeholder}

@@ -7,7 +7,7 @@ import { useNotes, useProject, useSaveNotes } from '../api/queries';
 import { when } from '../components/format';
 import { Button } from '../components/ui/basics';
 import { RemoveButton } from '../components/ui/overlays';
-import { SheetLayout } from '../components/ui/sheet';
+import { Sheet, SheetLayout } from '../components/ui/sheet';
 import { TableHeading } from '../components/ui/table';
 import { BLOCK_ICONS } from '../shell/blockIcons';
 import { UPDATE_FIRST, useOlder } from '../shell/Notices';
@@ -27,10 +27,10 @@ export function Home() {
       {info.data && (
         <SheetLayout
           sheet={
-            <aside className="home-sheet" aria-label="The project">
+            <Sheet label="The project" className="home-sheet">
               <Recent />
               <Notes project={project} />
-            </aside>
+            </Sheet>
           }
           picture={
             <div className="ov-scroll">

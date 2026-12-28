@@ -266,7 +266,7 @@ function Bar({ title, range, diverging = false, grey = false, unit }: { title: s
   return (
     <div className="fx-bd-colour" data-grey={grey || undefined}>
       <span>{title}</span>
-      <ColourBar range={range} diverging={diverging} unit={unit} horizontal />
+      <ColourBar range={range} diverging={diverging} unit={unit} />
     </div>
   );
 }

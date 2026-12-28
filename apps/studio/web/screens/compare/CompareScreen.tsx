@@ -19,7 +19,7 @@ import { titleOf, type Defs } from '../../components/schema';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
 import { ProblemsProvider } from '../../components/Problems';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
@@ -62,9 +62,8 @@ export function CompareScreen({ name }: { name: string }) {
         <p className="note screen-error">Reading the comparison…</p>
       ) : (
         <SheetLayout
-          className="cp-body"
           sheet={
-            <aside className="lp-sheet ob-sheet cp-sheet" aria-label="The comparison">
+            <Sheet label="The comparison">
               {datasets.length > 0 && <DatasetsGroup project={project} datasets={datasets} pieces={edited.blocks.datasets ?? []} runs={found} defs={defs} />}
               <ResultsGroup
                 results={results}
@@ -75,7 +74,7 @@ export function CompareScreen({ name }: { name: string }) {
                 onHide={(run) => setHidden((h) => (h.has(run) ? new Set([...h].filter((r) => r !== run)) : new Set([...h, run])))}
                 onChange={(next) => edited.set(comparisonOf(next))}
               />
-            </aside>
+            </Sheet>
           }
           picture={shown.length ? <ComparePicture project={project} name={name} datasets={datasets} results={shown} /> : <p className="cp-empty">Add a result: the best fit of a run, of any dataset.</p>}
         />

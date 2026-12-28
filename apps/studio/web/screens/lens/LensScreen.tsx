@@ -23,7 +23,7 @@ import { naturalSpan, settingOf, withValues } from '../../components/params';
 import { hasError, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useLast } from '../../components/useLast';
 import { settled, snap } from '../../components/values';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -149,12 +149,11 @@ export function LensScreen({ name }: { name: string }) {
           <p className="note screen-error">Reading the lens…</p>
         ) : (
           <SheetLayout
-            className="ob-body"
             sheet={
-              <aside className="lp-sheet" aria-label="The lens">
+              <Sheet label="The lens">
                 <LensBlock draft={draft} options={options} viewSource={drawn?.source_redshift ?? null} />
                 <PiecesBlock draft={draft} options={options} pieces={pieces} byPiece={byPiece} properties={properties} field={field} ui={ui} onUi={setUi} onProperty={setProperty} />
-              </aside>
+              </Sheet>
             }
             picture={
               <LensPicture
@@ -441,7 +440,7 @@ function SourceOption({ own, lens, onChange }: { own: number | null; lens: numbe
           onClear={() => onChange(undefined)}
         />
       }
-      pill={
+      beside={
         own !== null && (
           <button type="button" className="sh-state" title={lens === null ? "Drop its own: use the lens's" : `Drop its own: use the lens's, z ${zText(lens)}`} aria-label="Use the source redshift of the lens" onClick={() => onChange(undefined)}>
             reset

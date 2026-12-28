@@ -1,4 +1,4 @@
-// The spectral axis of a cube, in the dock: a row for each of its options
+// The spectral axis of a cube, in its sheet: a row for each of its options
 // (its type, its unit, the convention of its velocities, and the line that
 // is 0 km/s, at the redshift of the galaxy). Each shows what the header
 // says, or a field, once the library finds a problem of that option (see

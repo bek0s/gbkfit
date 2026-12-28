@@ -6,20 +6,13 @@
 // check.
 import { Autocomplete, Checkbox, defaultOptionsFilter, Input, SegmentedControl, Select, type ComboboxItem, type ComboboxItemGroup, type OptionsFilter } from '@mantine/core';
 import { useRef, useState, type ComponentProps } from 'react';
+import { Caret } from './basics';
 import { DropMenu } from './overlays';
 import { NumberInput } from './rows';
 
 // The most choices of a list it shows without a search: a longer one is
 // searched, as it is typed into
 const SEARCHED = 10;
-
-// The caret of a field that drops a menu, as that of the menus of the
-// rows (see ChoiceBox)
-const CARET = (
-  <span className="ui-caret" aria-hidden="true">
-    {'\u25BE'}
-  </span>
-);
 
 // Several of a list of choices, or all of them (none chosen), as a field
 // of the look of Choice whose menu toggles each (those chosen marked);
@@ -35,7 +28,7 @@ export function Choices({ items, value, onChange, label, all }: { items: string[
         ...[...new Set([...items, ...value])].map((item) => ({ label: item, current: value.includes(item), onClick: () => onChange(toggled(item)) })),
       ]}
       target={
-        <Input component="button" type="button" size="xs" pointer className="ui-choice ui-choices" title={text} aria-label={label} rightSection={CARET} rightSectionPointerEvents="none">
+        <Input component="button" type="button" size="xs" pointer className="ui-choice ui-choices" title={text} aria-label={label} rightSection={<Caret />} rightSectionPointerEvents="none">
           <span data-default={value.length ? undefined : true}>{text}</span>
         </Input>
       }
@@ -89,7 +82,7 @@ export function Choice({
       dropdownOpened={opened}
       onDropdownOpen={() => setOpened(true)}
       onDropdownClose={() => setOpened(false)}
-      rightSection={CARET}
+      rightSection={<Caret />}
       rightSectionPointerEvents="all"
       rightSectionProps={{
         onMouseDown: (event) => {
@@ -222,7 +215,7 @@ export function Segments<T extends string>({
 }) {
   return (
     <SegmentedControl
-      data={items.map(({ value: each, label: text, disabled, title }) => ({ value: each, label: title ? <span title={title}>{text}</span> : text, disabled }))}
+      data={items.map(({ value: each, label: text, disabled, title }) => ({ value: each, label: <span className="ui-segment" data-text={text} title={title}>{text}</span>, disabled }))}
       value={value ?? ''}
       onChange={(next) => onChange(next as T)}
       aria-label={label}

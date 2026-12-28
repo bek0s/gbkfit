@@ -65,7 +65,7 @@ export function DropPanel({
 }: {
   target: ReactNode;
   title: string;
-  buttonClass?: string;
+  buttonClass: string;
   position: PopoverProps['position'];
   width: number;
   className: string;
@@ -82,7 +82,7 @@ export function DropPanel({
   return (
     <Popover opened={open} onChange={setOpen} position={position} offset={5} width={width}>
       <Popover.Target>
-        <button type="button" className={`bar-button ${buttonClass ?? ''}`} title={title} onClick={() => setOpen(!open)}>
+        <button type="button" className={buttonClass} title={title} onClick={() => setOpen(!open)}>
           {target}
         </button>
       </Popover.Target>

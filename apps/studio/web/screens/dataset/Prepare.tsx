@@ -1,5 +1,5 @@
 // The edits that prep makes to the files of a new dataset (see
-// gbkfit.tasks.prep), in the dock: crop them (typed, or to the selection
+// gbkfit.tasks.prep), in its sheet: crop them (typed, or to the selection
 // on the map and the spectrum), make the errors of a cube from its noise,
 // leave out values (out of a range, or outliers) and then all but the
 // largest regions of the pixels left, crop to the pixels left, and pad.

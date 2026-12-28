@@ -4,14 +4,13 @@
 // header of its data, as it is in the file (see HeaderView). The edits of
 // a new dataset show over its data: the crop outlined, and the values
 // left out blank.
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useMaps, type DatasetOf } from '../../api/queries';
 import { arrayLabel, imagesOf, kept } from '../../components/arrays';
 import { CubeViewer, type Layer } from '../../components/CubeViewer';
 import type { Region } from '../../components/MapView';
 import { MapsViewer, type MapItem } from '../../components/MapsViewer';
 import { frameOf } from '../../components/sky';
-import { Segments } from '../../components/ui/inputs';
 import { HeaderView, type HeaderSource } from './HeaderView';
 import {
   cropRegion,
@@ -42,7 +41,7 @@ export function DatasetViewer({
   edits,
   selection,
   onSelection,
-  actions: more,
+  tools,
 }: {
   resolved: Resolved;
   // The dataset as it stands, whose maps are of its values as a fit has
@@ -52,8 +51,8 @@ export function DatasetViewer({
   edits: Edits | null;
   selection: Selection;
   onSelection: (selection: Selection) => void;
-  // What the head of the view has at its right (e.g. original or prepared)
-  actions?: ReactNode;
+  // What the tools begin with (e.g. original or prepared)
+  tools?: ReactNode;
 }) {
   const { kind, slots, draft, arrays } = resolved;
   const info = KINDS[kind];
@@ -65,30 +64,13 @@ export function DatasetViewer({
   // (maps of another shape than the first are not shown)
   const fitting = shown.filter((slot) => kept(arrays[slot.key].found.data!).join() === shape?.join());
   const out = useLeftOut(resolved, fitting.map((slot) => slot.key), edits);
-  const [showing, setShowing] = useState<'data' | 'header'>('data');
   // (the header of the data of each item read)
   const sources: HeaderSource[] = slots.flatMap((slot) => {
     const data = arrays[slot.key]?.found.data;
     const file = draft.items[slot.key].files.data?.file;
     return data && file ? [{ key: slot.key, title: slotName(slot), path: file, hdu: data.index }] : [];
   });
-  const actions = (
-    <>
-      {sources.length > 0 && (
-        <Segments
-          items={[
-            { value: 'data', label: 'Data' },
-            { value: 'header', label: 'Header' },
-          ]}
-          value={showing}
-          label="What the view shows"
-          onChange={setShowing}
-        />
-      )}
-      {more}
-    </>
-  );
-  if (showing === 'header' && sources.length > 0) return <HeaderView sources={sources} actions={actions} />;
+  const texts = sources.length > 0 ? [{ key: 'header', title: 'Header', content: <HeaderView sources={sources} /> }] : [];
   if (shape === null) return <Empty resolved={resolved} />;
   if (kind === 'cube') {
     const key = shown[0].key;
@@ -107,7 +89,9 @@ export function DatasetViewer({
         crop={crop}
         cropChannels={channels}
         kept={edits ? keptValues(edits, key) : null}
-        actions={actions}
+        beam={arrays[key].found.data?.beam}
+        texts={texts}
+        tools={tools}
         reading={resolved.reading}
         dataset={dataset}
       />
@@ -130,7 +114,9 @@ export function DatasetViewer({
       crop={edits && cropRegion(edits, shape)}
       out={out}
       dataset={dataset}
-      actions={actions}
+      beam={arrays[fitting[0].key]?.found.data?.beam}
+      texts={texts}
+      tools={tools}
     />
   );
 }

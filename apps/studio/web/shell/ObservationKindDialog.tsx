@@ -62,12 +62,12 @@ export function ObservationKindDialog({ project, folder, onDone }: AdderProps) {
         <div className="kinds">
           {datasets.length > 0 && (
             <section>
-              <h3 className="eyebrow">Like a dataset: its pixels, channels and beam</h3>
+              <h3 className="group-name">Like a dataset: its pixels, channels and beam</h3>
               <div className="kinds-few">{datasets.map((dataset) => item(dataset, dataset, lineOf(dataset), () => makeLike(dataset)))}</div>
             </section>
           )}
           <section>
-            {datasets.length > 0 && <h3 className="eyebrow">Of a kind</h3>}
+            {datasets.length > 0 && <h3 className="group-name">Of a kind</h3>}
             {kindsOf(defs).map((kind) => item(kind.type, kind.title, kind.line, () => make({ type: kind.type, ...startOfMember(memberOf(defs, 'observation', kind.type)) })))}
           </section>
         </div>

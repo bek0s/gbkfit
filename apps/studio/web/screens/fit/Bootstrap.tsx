@@ -32,7 +32,7 @@ export function BootstrapBlock({ project, setup, draft, blocks, defs }: { projec
             box={
               <ChoiceBox
                 label="Bootstrap"
-                text={<span data-default={own ? undefined : true}>{own ? 'on' : 'off'}</span>}
+                text={<span data-default={own ? undefined : true}>{own ? 'On' : 'Off'}</span>}
                 title={about}
                 width={160}
                 entries={[
@@ -67,12 +67,11 @@ function SchemeRows({ ctx, title, about, value, onChange }: { ctx: RowsContext; 
   return (
     <ProblemField path={path} label={title}>
       {isObject(value) && !own ? (
-        <Row title={title} wideBox box={<span className="sh-num ob-ro fx-ro">by observation, in the file</span>} />
+        <Row title={title} box={<span className="sh-num sh-text ob-ro">by observation, in the file</span>} />
       ) : (
         <Row
           title={title}
           titleProps={{ title: about }}
-          wideBox
           box={
             <Choice
               label={title}

@@ -14,14 +14,14 @@ import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockvie
 import 'dockview-react/dist/styles/dockview.css';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { useComponentTypes, useGalaxyCube, useGalaxyCurves, useGalaxyExtra, useGalaxyVolume, usePV, type GalaxyExtraInfo, type GalaxyRender } from '../../api/queries';
-import { MapPanel } from '../../components/MapPanel';
+import { MapPanel, SelectTools, useMapLook } from '../../components/MapPanel';
 import { Choice } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { CurvePlot, massCurves } from '../../components/CurvePlot';
 import { coloursOf, type Part } from './colours';
 import { componentsOf } from './options';
 import type { Options } from '../../components/schema';
-import { frameAbout } from '../../components/sky';
+import { frameAbout, type SkyFrame } from '../../components/sky';
 import { unitText } from '../../components/units';
 import { preference, setPreference } from '../../api/preferences';
 import { PVPlot } from './PV';
@@ -471,20 +471,28 @@ function ExtraView({ data, galaxy, extra }: { data: ViewsData; galaxy: Options; 
   if (shown.kind === 'curve') {
     return <CurvePlot curves={[{ name: 'extra', label: rendered.data?.title ?? '', colour: 'accent', values: shown.values }]} radius={shown.values.map((_, i) => i)} unit={rendered.data?.unit ?? ''} empty="No values." />;
   }
+  return <ExtraMap map={shown} name={extra.name} title={rendered.data?.title ?? extra.name} />;
+}
+
+function ExtraMap({ map, name, title }: { map: { values: Float32Array; nx: number; ny: number; range: [number, number]; unit: string; frame: SkyFrame }; name: string; title: string }) {
+  const look = useMapLook([map.ny, map.nx], map.frame);
   return (
     <div className="gx-render">
       <MapPanel
-        values={shown.values}
-        shape={[shown.ny, shown.nx]}
-        range={shown.range}
-        diverging={shown.unit === 'km/s' && extra.name.startsWith('v')}
-        unit={shown.unit}
-        stretchKey={`extra/${extra.name}`}
-        frame={shown.frame}
+        look={look}
+        values={map.values}
+        range={map.range}
+        diverging={map.unit === 'km/s' && name.startsWith('v')}
+        unit={map.unit}
+        stretchKey={`extra/${name}`}
         pixels={false}
         smooth
-        label={rendered.data?.title ?? extra.name}
-        note={<div className="gx-map-wait" />}
+        label={title}
+        over={() => (
+          <div className="gx-over">
+            <SelectTools look={look} />
+          </div>
+        )}
       />
     </div>
   );

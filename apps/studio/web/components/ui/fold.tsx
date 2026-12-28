@@ -1,5 +1,5 @@
 // The folds of a page: parts that can hide what they hold (e.g. a section
-// of the dock), each giving what it holds the way to open it. Folds nest,
+// of a sheet), each giving what it holds the way to open it. Folds nest,
 // so that what is inside one (e.g. the field a problem leads to) can open
 // all those around it to be seen. A fold hides what it holds rather than
 // dropping it, so that what is inside stays known while folded.

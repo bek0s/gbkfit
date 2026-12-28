@@ -13,7 +13,7 @@ import { hasError, ProblemsProvider, problemText, type Problem } from '../../com
 import { isObject, memberOf, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/schema';
 import { hasOption, instrumentParts, noiseOf, objectAt, psfEllipse, textAt, withSampling } from './model';
 import type { RowsContext } from '../../components/OptionRows';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
@@ -136,9 +136,8 @@ export function ObservationScreen({ name }: { name: string }) {
           <p className="note screen-error">Reading the observation…</p>
         ) : (
           <SheetLayout
-            className="ob-body"
             sheet={
-              <aside className="lp-sheet ob-sheet" aria-label="The observation">
+              <Sheet label="The observation">
                 <KindBlock ctx={ctx} options={options} member={member} onChange={set} />
                 {member && (
                   <>
@@ -164,7 +163,7 @@ export function ObservationScreen({ name }: { name: string }) {
                     <MoreBlock ctx={ctx} options={options} member={member} onChange={set} />
                   </>
                 )}
-              </aside>
+              </Sheet>
             }
             picture={
               <ObservationPicture

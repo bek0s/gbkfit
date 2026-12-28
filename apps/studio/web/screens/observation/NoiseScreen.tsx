@@ -10,9 +10,9 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { usePartDescription } from '../../api/queries';
 import { ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { retyped, titled, typesOf, type Options } from '../../components/schema';
-import { Dock, DockSection } from '../../components/ui/dock';
+import { Section } from '../../components/ui/section';
 import { ChoiceBox, Row } from '../../components/ui/rows';
-import { SheetLayout } from '../../components/ui/sheet';
+import { Sheet, SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { UsedBy } from '../../shell/UsedBy';
@@ -47,19 +47,18 @@ export function NoiseScreen({ name }: { name: string }) {
           <p className="note screen-error">Reading the noise model…</p>
         ) : (
           <SheetLayout
-            className="nz-body"
             sheet={
-              <Dock label="The noise model">
-                <DockSection id="noise-options" title="Options">
+              <Sheet label="The noise model">
+                <Section id="noise-options" title="Options">
                   <ProblemField path={[]} label="Options">
-                    <div className="sh-rows ob-sheet nz-rows">
+                    <div className="sh-rows">
                       <TypeRow ctx={ctx} value={options} onChange={edited.set} />
                       <OwnRows ctx={ctx} family="noise" path={[]} value={options} onChange={edited.set} />
                     </div>
                   </ProblemField>
-                </DockSection>
+                </Section>
                 <UsedBy path={edited.path} />
-              </Dock>
+              </Sheet>
             }
             picture={
               <div className="nz-view">
@@ -87,7 +86,6 @@ function TypeRow({ ctx, value, onChange }: { ctx: RowsContext; value: Options; o
     <ProblemField path={['type']} label="Type">
       <Row
         title="Type"
-        wide
         box={<ChoiceBox label="The type of the noise" text={text} width={300} entries={types.map((t) => ({ label: t.label, description: t.description, current: t.value === value.type, onClick: () => t.value !== value.type && onChange(retyped(ctx.defs, 'noise', value, t.value)) }))} />}
       />
     </ProblemField>

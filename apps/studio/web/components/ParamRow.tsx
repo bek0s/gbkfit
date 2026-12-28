@@ -1,6 +1,6 @@
 // A parameter of a galaxy or a lens as a row of its sheet (see ui/rows):
-// its title and unit, its name (or a note) under them, its value in its
-// box, and a slider over its span (see naturalSpan). A value is settled as
+// its title and unit (its name in its tooltip), a note under them, its
+// value in its box, and a slider over its span (see naturalSpan). A value is settled as
 // it is set (see settled); one that it cannot take stays as typed, marked.
 // How a fit takes it (free or fixed, its limits) is set in the fit, not
 // here.
@@ -51,7 +51,6 @@ export function ParamRow({
   field: number;
   // (else its own; e.g. a menu, of a distance)
   title?: ReactNode;
-  // (in place of its name)
   note?: ReactNode;
   current?: boolean;
   // (in place of its box and its slider: e.g. its tie, as it is typed)
@@ -66,13 +65,13 @@ export function ParamRow({
   const name = param.title ?? param.name;
   return (
     <Row
-      title={<TitleOf title={title ?? name} unit={param.unit} />}
-      titleProps={{ title: param.desc ?? undefined }}
-      sub={note ?? param.name}
+      title={title ?? name}
+      titleProps={{ title: [param.desc, param.name].filter(Boolean).join('\n') }}
+      unit={unitText(param.unit)}
+      sub={note}
       current={current}
-      wide={box !== undefined}
       box={box ?? <NumberInput value={value} label={name} valid={(v) => isValid(v, param)} allowed={rangeText(param.range)} onChange={set} onDone={again} />}
-      tools={<Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />}
+      beside={box === undefined && <Track at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />}
     />
   );
 }
@@ -84,7 +83,7 @@ export function TieBox({ expression, onDone }: { expression: string; onDone: (ex
   const escaped = useRef(false);
   return (
     <input
-      className="sh-num gp-tie"
+      className="sh-num sh-text gp-tie"
       autoFocus
       value={text}
       placeholder="e.g. gas_incl"
