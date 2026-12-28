@@ -42,7 +42,8 @@ export function CompareOverview() {
 function ComparisonRow({ project, name, modified, focus, onValues }: { project: string; modified: string | null } & TableRow) {
   const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
   const runs = comparedRuns(piece);
-  const fitted = useFittedRuns(project).data ?? [];
+  const known = useFittedRuns(project).data;
+  const fitted = known ?? [];
   const found = runs.flatMap((run) => fitted.find((f) => f.run === joinPath(project, run)) ?? []);
   const datasets = datasetNames(found).join(', ');
   // (the results that fitted a dataset alone, if all of them the same)
@@ -51,13 +52,14 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
   const glances = useResultGlances(comparable.map((run) => run.run));
   const ranked = comparable.map((run, i) => ({ title: runTitle(run.setup, run.number), bic: glances[i]?.bic ?? null, warnings: glances[i]?.warnings ?? [] })).filter((r) => r.bic !== null).sort((a, b) => a.bic! - b.bic!);
   const best = ranked[0] ?? null;
+  const none = <NoValue reading={piece === undefined || known === undefined || glances.includes(undefined)} />;
   const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
   const time = timeOf(modified);
   const row = useMemo<RowValues>(() => ({ name, datasets, results: runs.length, best: best?.title ?? null, next, modified: time }), [name, datasets, runs.length, best?.title, next, time]);
   useReportRow(name, row, onValues);
   return (
     <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>
-      <td>{datasets || <NoValue />}</td>
+      <td>{datasets || none}</td>
       <td className="ov-num">{runs.length}</td>
       <td>
         {best ? (
@@ -65,10 +67,10 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
             {best.title} <Warned warnings={best.warnings} />
           </>
         ) : (
-          <NoValue />
+          none
         )}
       </td>
-      <td className="ov-num">{next === null ? <NoValue /> : `+${grouped(next)}`}</td>
+      <td className="ov-num">{next === null ? none : `+${grouped(next)}`}</td>
       <TimeCell time={modified} />
     </BlockRow>
   );

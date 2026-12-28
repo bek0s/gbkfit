@@ -108,6 +108,9 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const better = betterThan(results, result);
   const changesSince = useRecipeChangesSince(resultEntry?.run ?? null, better.map((i) => entries[i].run ?? ''));
   const best = better.find((_, i) => changesSince[i]?.every((change) => !DATA_SECTIONS.has(change.path[0]))) ?? null;
+  // (how it ended is known once its result is read too)
+  const isRead = running || latest?.run == null || (manifest !== undefined && results.at(-1) !== undefined);
+  const none = <NoValue reading={setup === undefined} />;
   const progress = useJobProgress(running ? (latest?.job?.id ?? null) : null).data;
   const ended = latest?.run && !running ? latest.run : null;
   const changes = useChangeTexts(path, ended, version);
@@ -143,7 +146,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const number = (merit: 'chi2' | 'bic', text: (v: number) => string) => {
     const value = result?.[merit] ?? null;
     const least = best === null ? null : (results[best]?.[merit] ?? null);
-    if (value === null) return <NoValue />;
+    if (value === null) return <NoValue reading={resultEntry !== null && results[shown] === undefined} />;
     return (
       <>
         <span className={of ? 'ov-faint' : undefined}>{text(value)}</span>
@@ -181,12 +184,12 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
         )
       }
     >
-      <td>{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : <NoValue />}</td>
-      <td>{data ? <Cut max={LIST_CAP} title={data} /> : <NoValue />}</td>
-      <td>{typeof fitter === 'string' ? <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} /> : fitterType ? titleOf(defs, 'fitter', fitterType) : <NoValue />}</td>
+      <td>{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : none}</td>
+      <td>{data ? <Cut max={LIST_CAP} title={data} /> : none}</td>
+      <td>{typeof fitter === 'string' ? <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} /> : fitterType ? titleOf(defs, 'fitter', fitterType) : none}</td>
       <td className="ov-num">{entries.length}</td>
       <td>
-        {latest && state ? (
+        {latest && state && isRead ? (
           <span className="run-state">
             <RunSign {...state} />
             {state.state === 'running' ? (
@@ -203,7 +206,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
             )}
           </span>
         ) : (
-          <NoValue />
+          <NoValue reading={!isRead} />
         )}
       </td>
       <td className="ov-num">{number('chi2', (v) => significant(v, 4))}</td>

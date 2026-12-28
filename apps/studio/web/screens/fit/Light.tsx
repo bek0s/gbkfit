@@ -4,7 +4,7 @@
 // its share of the whole, and of a model with dust, its flux without it
 // and how much of it the dust takes.
 import type { SetupFluxes } from '../../api/queries';
-import { significant } from '../../components/format';
+import { readable, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 
 // A row of the table of an observation: a galaxy, a component of it, a
@@ -87,7 +87,7 @@ export function FluxTable({ fluxes }: { fluxes: SetupFluxes }) {
           <tr key={key} data-whole={key === 'whole' || undefined}>
             <td style={{ paddingLeft: 14 * depth }}>{name}</td>
             <td>
-              {significant(flux, 4)} <i>{unitText(fluxes.unit)}</i>
+              {readable(flux, 4)} <i>{unitText(fluxes.unit)}</i>
             </td>
             {rows.length > 1 && <td>{percent(flux / fluxes.total)}</td>}
             {dusty && (

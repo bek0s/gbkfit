@@ -10,7 +10,7 @@
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import type { GalaxyRender } from '../api/queries';
-import { readable, significant, tickText, ticks } from './format';
+import { readable, tickText, ticks } from './format';
 
 const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
 // (a unit of fewer characters ends where the numbers under it do)
@@ -188,7 +188,7 @@ export function CurvePlot({
               ))}
               {ticks(0, rmax, Math.max(2, Math.floor(plotW / 70))).map((t) => (
                 <text key={t} className="gx-tick" x={x(t)} y={PAD.top + plotH + 15} textAnchor={x(t) > width - PAD.right - 12 ? 'end' : 'middle'}>
-                  {significant(t, 3)}
+                  {readable(t, 3)}
                 </text>
               ))}
               <text className="gx-tick" x={PAD.left + plotW / 2} y={PAD.top + plotH + 30} textAnchor="middle">
@@ -213,7 +213,7 @@ export function CurvePlot({
         {at !== null && read.length > 0 && (
           <div className="gx-curves-read" style={{ left: Math.min(width - 190, Math.max(0, x(at) + 10)) }}>
             <b>
-              {significant(at, 3)}
+              {readable(at, 3)}
               {across.unit}
             </b>
             {read.map(({ c, i }) => (

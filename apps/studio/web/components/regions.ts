@@ -1,7 +1,7 @@
 // The statistics of a region of a map: of its pixels with a value, their
 // number, sum, mean, median and scatter (the rms about the mean), and
 // their range; as text, for a chip or a tag beside the map.
-import { significant } from './format';
+import { readable } from './format';
 import type { Region } from './MapView';
 
 export interface RegionStats {
@@ -36,7 +36,7 @@ export function regionStats(values: ArrayLike<number>, nx: number, [x0, x1, y0, 
 // (of a region of so many pixels: how many have a value, if not all)
 export function statsText(stats: RegionStats | null, unit: string, pixels: number): string {
   if (stats === null) return 'no values';
-  const of = (value: number) => significant(value, 3);
+  const of = (value: number) => readable(value, 3);
   const some = stats.count < pixels ? ` (of ${stats.count} px with a value)` : '';
   return `mean ${of(stats.mean)} · median ${of(stats.median)} · σ ${of(stats.scatter)}${unit ? ` ${unit}` : ''}${some}`;
 }

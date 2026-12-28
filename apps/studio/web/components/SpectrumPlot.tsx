@@ -21,7 +21,7 @@
 import { useElementSize } from '@mantine/hooks';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Width } from './contour';
-import { channelCoordinate, significant, tickText, ticks } from './format';
+import { channelCoordinate, readable, tickText, ticks } from './format';
 import { PointMenu, type MenuEntry } from './ui/overlays';
 
 // The room under the plot, of the values of its axis and their unit (px)
@@ -214,7 +214,7 @@ export function SpectrumPlot({
         ))}
         {axisTicks.map((value) => (
           <text key={value} x={X(value)} y={plotHeight + 15} textAnchor={X(value) < 12 ? 'start' : X(value) > plotWidth - 12 ? 'end' : 'middle'}>
-            {significant(value, 6)}
+            {readable(value, 6)}
           </text>
         ))}
         <text x={plotWidth / 2} y={plotHeight + 30} textAnchor="middle">
@@ -245,7 +245,7 @@ export function SpectrumPlot({
           <Grip
             left={X(xs[channel])}
             height={plotHeight}
-            text={spectral ? `${significant(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
+            text={spectral ? `${readable(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
             onAt={(clientX) => {
               const now = channelAt(clientX);
               if (now !== channel) onScrub(now);

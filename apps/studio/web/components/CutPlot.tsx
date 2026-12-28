@@ -8,7 +8,7 @@
 // level (e.g. at half the peak of the cut through it: its FWHM). A vertical
 // cut runs up, as the rows of a map do.
 import type { Width } from './contour';
-import { significant } from './format';
+import { readable } from './format';
 
 // (the room left above the top of its range, a fraction of the plot, so
 // that a peak does not touch its edge)
@@ -67,11 +67,11 @@ export function CutPlot({
       {numbers.map((value) =>
         vertical ? (
           <text key={value} x={across(value)} y={h + 16} textAnchor="middle">
-            {significant(value, 3)}
+            {readable(value, 3)}
           </text>
         ) : (
           <text key={value} x={-6} y={h - across(value) + 4} textAnchor="end">
-            {significant(value, 3)}
+            {readable(value, 3)}
           </text>
         ),
       )}

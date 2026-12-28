@@ -22,7 +22,7 @@ import type { ArrayInfo } from '../api/client';
 import type { FrameArray } from '../api/frames';
 import { useChannel, useDatasetMoments, useMoments, useSpectrum, type DatasetOf, type ErrorKind, type MapSource, type Reading } from '../api/queries';
 import { beamAt } from './arrays';
-import { channelCoordinate, significant } from './format';
+import { channelCoordinate, readable, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { LinePick, lineShown } from './LinePick';
 import { MapField, MapPanel, PictureName, robustRange, SelectTools, useMapLook, type Colours } from './MapPanel';
@@ -225,13 +225,13 @@ export function CubeViewer({
   const spectralUnit = unitText(spectrum.data?.unit);
   const channelText = (c: number) => {
     const at = spectralOf(c);
-    return at === undefined ? String(c) : `${c}, ${significant(at, 4)} ${spectralUnit}`;
+    return at === undefined ? String(c) : `${c}, ${readable(at, 4)} ${spectralUnit}`;
   };
   const bandText = ([c0, c1]: [number, number]) => {
     const [a, b] = [spectralOf(c0), spectralOf(c1)];
     return a === undefined || b === undefined
       ? `channels ${c0}–${c1}`
-      : `${significant(Math.min(a, b), 4)}–${significant(Math.max(a, b), 4)} ${spectralUnit}`;
+      : `${readable(Math.min(a, b), 4)}–${readable(Math.max(a, b), 4)} ${spectralUnit}`;
   };
   // The range of the values of the spectrum shown (autoscale), as the fields
   // show it, and the one typed (null: not a range)
@@ -385,7 +385,7 @@ export function CubeViewer({
               </>
             ) : (
               <Stepper
-                text={spectralOf(channel) === undefined ? `Channel ${channel}` : `${significant(spectralOf(channel)!, 4)} ${spectralUnit}`}
+                text={spectralOf(channel) === undefined ? `Channel ${channel}` : `${readable(spectralOf(channel)!, 4)} ${spectralUnit}`}
                 before="The channel before (←)"
                 after="The next channel (→)"
                 onBefore={channel > firstShown ? () => step(-1) : undefined}

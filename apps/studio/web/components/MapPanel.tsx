@@ -21,7 +21,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ColourBar, type Scale } from './ColourBar';
 import { UNSTRETCHED, useStretches } from './colours';
-import { significant, ticks } from './format';
+import { readable, significant, ticks } from './format';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from './icons';
 import { MapView, rescale, useZoom, type KeptZoom, type Region } from './MapView';
 import { regionStats, statsText } from './regions';
@@ -196,7 +196,7 @@ export function MapPanel({
   const readValues = read ?? values;
   const hovered = (at: [number, number]) => {
     const value = readValues?.[at[1] * nx + at[0]];
-    return value === undefined || !Number.isFinite(value) ? 'no value' : `${significant(value, 4)}${unit ? ` ${unit}` : ''}`;
+    return value === undefined || !Number.isFinite(value) ? 'no value' : `${readable(value, 4)}${unit ? ` ${unit}` : ''}`;
   };
   return (
     <div className="map-panel" data-numbers={numbers || undefined} ref={square.stage}>
