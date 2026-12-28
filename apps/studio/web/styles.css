@@ -853,7 +853,7 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .map-choice .icon { width: 14px; height: 14px; color: var(--accent-text); }
 .map-choice-ramp { height: 12px; border-radius: 3px; border: 1px solid var(--line); }
 .dialog-form { display: grid; gap: 10px; }
-.dialog-form label { display: grid; gap: 5px; font: var(--text-label); color: var(--muted); }
+.dialog-form label { display: block; margin-bottom: 5px; font: var(--text-label); color: var(--muted); }
 .dialog-form input:not([type="checkbox"]) { border: 1px solid var(--line2); background: var(--field); border-radius: 7px; padding: 6px 8px; font: var(--text-data); }
 .mono { font-family: var(--mono); }
 .dialog-form p { margin: 0; }
