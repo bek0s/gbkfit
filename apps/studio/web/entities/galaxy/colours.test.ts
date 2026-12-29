@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { pieceColour } from '@/shared/ui/sheet/Piece';
+import { pieceColour } from '@/shared/design/palette';
 import { coloursOf, partsOf } from './colours';
 
 test('a part of the mass has the colour of the component it follows, or one of its own', () => {

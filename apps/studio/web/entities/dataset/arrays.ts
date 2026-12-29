@@ -1,7 +1,7 @@
 // The arrays of a file (e.g. the HDUs of a FITS file, see DataArray) as
 // GBKFIT reads them: without their axes of length 1, by name or by index
 import type { DataArray, FileAxis } from '@/shared/api/contract';
-import type { Beam } from '@/shared/map/SkyMarks';
+import type { Beam } from '@/shared/lib/sky';
 
 // The pixels of an array along x and y, and the channels of a cube, as GBKFIT
 // reads it: without its axes of length 1

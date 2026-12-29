@@ -92,6 +92,14 @@ export interface Theme {
 // The themes (the first the default)
 export const THEMES = palette.themes as Theme[];
 
+// The colours of the pieces of a model, in turn: the first colour of a theme is of the hue
+// of its accent, which marks what is chosen, free or to act on; it comes last, so that a
+// piece of that colour is rare
+const PIECE_COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
+
+// The colour of the piece at a place (a token)
+export const pieceColour = (i: number) => PIECE_COLOURS[i % PIECE_COLOURS.length];
+
 // The number of steps of the ramps of the maps
 export const STEPS = Object.keys(THEMES[0].dark).filter((name) => /^seq\d+$/.test(name)).length;
 

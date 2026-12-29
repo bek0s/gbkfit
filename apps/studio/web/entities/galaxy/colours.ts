@@ -1,7 +1,7 @@
 // The colours of the parts of a galaxy, wherever they are drawn: on its
 // screen, and the curves of a fit of it.
 import { asList, type Options } from '@/entities/library/schema';
-import { pieceColour } from '@/shared/ui/sheet/Piece';
+import { pieceColour } from '@/shared/design/palette';
 import { componentName, componentsOf } from './components';
 
 // A component of a galaxy, or a part of its mass: its name and its colour

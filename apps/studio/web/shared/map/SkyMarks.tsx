@@ -1,20 +1,9 @@
 // The marks of a picture of the sky, over any of them: its scale bar, its
 // compass and its beam.
 import { niceBelow, readable, significant } from '@/shared/lib/format';
-import { directionOf, lengthText, type SkyFrame } from '@/shared/lib/sky';
+import { directionOf, lengthText, type Beam, type SkyFrame } from '@/shared/lib/sky';
 import { sizeOf, useMapPixels } from './pixels';
 import styles from './SkyMarks.module.css';
-
-// The beam of the data, the PSF of a radio map
-export interface Beam {
-  // Its FWHM along its axes (arcsec), and the position angle of the major one
-  // (degrees, from north to east)
-  major: number;
-  minor: number;
-  angle: number;
-  // What it is called, if not a beam
-  name?: string;
-}
 
 // The sky that a map is of
 export interface Sky {

@@ -12,6 +12,17 @@ export interface SkyFrame {
   rota: number;
 }
 
+// The beam of the data, the PSF of a radio map
+export interface Beam {
+  // Its FWHM along its axes (arcsec), and the position angle of the major one
+  // (degrees, from north to east)
+  major: number;
+  minor: number;
+  angle: number;
+  // What it is called, if not a beam
+  name?: string;
+}
+
 // That of the pixels of an observation, as the server gives it (null: it has
 // none)
 export function skyFrameOf(sky: SkyPixels | null): SkyFrame | null {

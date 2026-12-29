@@ -10,14 +10,6 @@ import { SheetBlock, SheetHead } from './SheetBlock';
 import styles from './Piece.module.css';
 import { Note } from '../state/Note';
 
-// The colours of the pieces, in turn (tokens): the first colour of a
-// theme is of the hue of its accent, which marks what is chosen, free or
-// to act on; it comes last, so that a piece of that colour is rare
-const PIECE_COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
-
-// The colour of the piece at a place (a token)
-export const pieceColour = (i: number) => PIECE_COLOURS[i % PIECE_COLOURS.length];
-
 export const Pieces = ({ className, children }: { className?: string; children: ReactNode }) => (
   <div className={clsx(styles.pieces, className)}>{children}</div>
 );

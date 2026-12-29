@@ -5,7 +5,7 @@
 // foot of the page, beside the selection.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readable, significant } from '@/shared/lib/format';
-import { skyText, type SkyFrame } from '@/shared/lib/sky';
+import { skyText, type Beam, type SkyFrame } from '@/shared/lib/sky';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import { InPlace, useSelectionPlace } from '@/shared/ui/slots';
@@ -18,7 +18,7 @@ import { PixelNumbers } from './PixelNumbers';
 import { sizeOf, type Pixel, type Region } from './pixels';
 import { regionStats, statsText } from './regions';
 import type { Scale } from './scale';
-import { MapSky, type Beam } from './SkyMarks';
+import { MapSky } from './SkyMarks';
 import { useStretch } from './stretch';
 import type { MapLook } from './useMapLook';
 

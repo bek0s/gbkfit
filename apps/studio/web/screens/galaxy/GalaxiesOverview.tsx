@@ -32,8 +32,8 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
+import { pieceColour } from '@/shared/design/palette';
 import { unitText } from '@/shared/lib/units';
-import { pieceColour } from '@/shared/ui/sheet/Piece';
 import { NumberCell } from '@/shared/ui/table/Table';
 import { Faint } from '@/shared/ui/text/Faint';
 import { Cut } from '@/shared/ui/text/Cut';
