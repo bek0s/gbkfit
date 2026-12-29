@@ -15,6 +15,8 @@ export default defineConfig({
   build: {
     outDir: 'src/gbkfit_studio/page',
     emptyOutDir: true,
+    // (of the packages and the fonts that the page has in it)
+    license: { fileName: 'licenses.md' },
     rolldownOptions: {
       output: {
         // (what several screens use is one file, not one for each part)
