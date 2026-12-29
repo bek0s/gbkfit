@@ -1,15 +1,9 @@
 """
-The routes of what the library and the machine offer: the fitters, the
-devices, the schema, the types of components and the lines.
+The routes of what the library offers: the fitters, the schema, the
+types of components and the lines.
 """
 
 import pytest
-
-
-def test_the_devices_are_listed(client):
-    first = client.get('/api/v1/devices').json()[0]
-    assert first == dict(
-        driver=dict(type='host'), name='Processor', memory=None, free=None)
 
 
 def test_each_type_of_component_is_given_with_its_parts(client):

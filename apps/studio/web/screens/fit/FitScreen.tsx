@@ -27,17 +27,13 @@ import { freeValues } from '@/entities/fit/resultValues';
 import { observationType, useFitRun } from '@/entities/fit/run';
 import { useFitRuns, useSharedChanges, type RunEntry } from '@/entities/fit/runs';
 import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
+import { useDevices } from '@/entities/library/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { useMake } from '@/features/blocks/NewBlock';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFitterOptions } from '@/features/options/fitterOptions';
-import {
-  useDevices,
-  useSetupDescription,
-  useSetupObserved,
-  useSubmitJob,
-} from '@/shared/api/queries';
+import { useSetupDescription, useSetupObserved, useSubmitJob } from '@/shared/api/queries';
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';

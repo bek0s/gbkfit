@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gbkfit_server.api import create_app
-from gbkfit_server.describe.devices import devices
+from gbkfit_server.describe.devices import find_devices
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.rendering.cube import GalaxyCubeRequest
@@ -159,7 +159,7 @@ def test_a_client_renders_and_cancels(root, token):
 def card():
     """The configuration of the driver of a graphics card."""
     cards = [
-        device.driver for device in devices()
+        device.driver for device in find_devices()
         if device.driver['type'] == 'cuda']
     if not cards:
         pytest.skip("no CUDA GPU")

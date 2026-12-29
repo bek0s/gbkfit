@@ -459,7 +459,7 @@
     "/devices": {
       "get": {
         "summary": "Devices",
-        "description": "Return the devices of the machine that evaluate models: its\nprocessor, then its graphics cards that can be used, with their free\nmemory now.",
+        "description": "Return the devices of the machine that evaluate models: its\nprocessor, then the graphics cards that can be used.",
         "operationId": "devices",
         "responses": {
           "200": {
@@ -468,7 +468,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/DeviceInfo"
+                    "$ref": "#/components/schemas/Device"
                   },
                   "type": "array",
                   "title": "Response Devices"
@@ -5178,49 +5178,37 @@
         "title": "DatasetRequest",
         "description": "A dataset to check: the project of its piece, and its options (its\nfiles relative to the project)."
       },
-      "DeviceInfo": {
+      "Device": {
         "properties": {
-          "driver": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Driver"
-          },
           "name": {
             "type": "string",
             "title": "Name"
           },
+          "driver": {
+            "$ref": "#/components/schemas/Options",
+            "description": "The section 'driver' of a setup that runs on it."
+          },
           "memory": {
             "anyOf": [
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/Memory"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Memory"
-          },
-          "free": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Free"
+            "description": "null: it is the processor."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "driver",
           "name",
-          "memory",
-          "free"
+          "driver",
+          "memory"
         ],
-        "title": "DeviceInfo",
-        "description": "A device of the machine of the server that evaluates models: the\nconfiguration of its driver (the section 'driver' of a setup that\nruns on it), its name, and of a graphics card, its memory and how\nmuch of it is free (bytes; null if not known)."
+        "title": "Device",
+        "description": "A device of the machine of the server that evaluates models."
       },
       "DopplerConvention": {
         "type": "string",
@@ -7055,6 +7043,34 @@
         ],
         "title": "Medium",
         "description": "The media of the wavelengths of spectral axes."
+      },
+      "Memory": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free",
+            "description": "Now; null: not known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "free"
+        ],
+        "title": "Memory",
+        "description": "The memory of a graphics card (bytes)."
       },
       "MeritsInfo": {
         "properties": {

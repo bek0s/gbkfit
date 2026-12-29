@@ -28,7 +28,7 @@ import {
   type RunEntry,
 } from '@/entities/fit/runs';
 import { comparedRuns } from '@/entities/fit/shownRuns';
-import { useDefs, useLibrary } from '@/entities/library/queries';
+import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
@@ -48,7 +48,6 @@ import {
 import { fitterOptionsText } from '@/features/options/fitterOptions';
 import {
   useBlockPath,
-  useDevices,
   useFitterProblems,
   useEndPause,
   usePiece,

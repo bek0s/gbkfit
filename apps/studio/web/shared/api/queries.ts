@@ -760,16 +760,6 @@ export function useSubmitJob() {
   });
 }
 
-// The devices of the machine of the server that evaluate models (see the
-// server's /devices), asked again now and then for their free memory
-export function useDevices() {
-  return useQuery({
-    queryKey: ['devices'],
-    refetchInterval: 15_000,
-    queryFn: () => call('get', '/devices'),
-  });
-}
-
 // Keep the files of a preview of prep (see the server's JobRequest);
 // resolves to the job, of the files kept
 export function useKeepJob() {

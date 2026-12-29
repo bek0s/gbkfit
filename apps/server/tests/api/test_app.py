@@ -43,6 +43,12 @@ def test_the_server_says_which_it_is_and_which_folder_it_serves(
     assert again.identity(()).instance != said['instance']
 
 
+def test_the_devices_of_the_machine_are_listed(client):
+    first = client.get('/api/v1/devices').json()[0]
+    assert first == dict(
+        name='Processor', driver=dict(type='host'), memory=None)
+
+
 def test_the_contract_is_that_of_the_api():
     # Python -m gbkfit_server.api > openapi.json writes it
     assert json.loads(CONTRACT.read_text()) == openapi()

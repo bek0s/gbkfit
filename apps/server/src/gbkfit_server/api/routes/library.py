@@ -1,4 +1,4 @@
-"""The routes of what the library and the machine offer."""
+"""The routes of what the library offers."""
 
 import functools
 import hashlib
@@ -9,8 +9,6 @@ from fastapi import APIRouter, Header, Query, Response, status
 from gbkfit.grid import Medium
 from gbkfit_server.describe import catalogue
 from gbkfit_server.describe.catalogue import Library, LineRest
-from gbkfit_server.describe.devices import DeviceInfo
-from gbkfit_server.describe.devices import devices as list_devices
 
 
 __all__ = [
@@ -45,18 +43,6 @@ def _library_tag() -> str:
     """Return the ETag of the library: of what is answered of it."""
     answer = catalogue.library().model_dump_json()
     return f'"{hashlib.sha256(answer.encode()).hexdigest()}"'
-
-
-@router.get('/devices')
-def devices() -> list[DeviceInfo]:
-    """
-    Return the devices of the machine that evaluate models: its
-    processor, then its graphics cards that can be used, with their free
-    memory now.
-    """
-    return [
-        DeviceInfo.model_validate(device, from_attributes=True)
-        for device in list_devices()]
 
 
 @router.get('/lines')

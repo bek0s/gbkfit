@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { deviceName, deviceOf, memoryText, type Device } from './devices';
+import type { Device } from '@/shared/api/contract';
+import { deviceName, deviceOf, memoryText } from './devices';
 
-const processor: Device = { driver: { type: 'host' }, name: 'Processor', memory: null, free: null };
+const processor: Device = { driver: { type: 'host' }, name: 'Processor', memory: null };
 const card = (device: number, free: number | null): Device => ({
   driver: { type: 'cuda', device },
   name: 'NVIDIA RTX 2000 Ada Generation Laptop GPU',
-  memory: 8 * 2 ** 30,
-  free,
+  memory: { total: 8 * 2 ** 30, free },
 });
 
 describe('the devices of a machine', () => {

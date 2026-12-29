@@ -4,16 +4,10 @@
 // kept in the recipe, and new fits start with it. A recipe that names
 // several drivers (its section drivers) says itself which piece uses which.
 import type { Options } from '@/entities/fit/recipe';
-import {
-  deviceName,
-  deviceOf,
-  FIT_DRIVER,
-  isDriver,
-  memoryText,
-  type Device,
-} from '@/entities/library/devices';
+import { deviceName, deviceOf, FIT_DRIVER, isDriver, memoryText } from '@/entities/library/devices';
+import { useDevices } from '@/entities/library/queries';
+import type { Device } from '@/shared/api/contract';
 import { setPreference } from '@/shared/api/preferences';
-import { useDevices } from '@/shared/api/queries';
 import { Button } from '@/shared/ui/button/Button';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';

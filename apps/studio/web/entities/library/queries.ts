@@ -32,3 +32,13 @@ export function useLines(asked: LinesAsked | null = {}) {
     queryFn: asked === null ? skipToken : () => call('get', '/lines', { query: asked }),
   });
 }
+
+// The devices of the machine of the server that evaluate models, asked
+// again now and then for their free memory
+export function useDevices() {
+  return useQuery({
+    queryKey: ['devices'],
+    refetchInterval: 15_000,
+    queryFn: () => call('get', '/devices'),
+  });
+}

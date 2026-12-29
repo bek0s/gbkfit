@@ -4,13 +4,13 @@
 import { useCallback } from 'react';
 import { comparisonOf } from '@/entities/comparison/comparison';
 import { deviceOf, useLastFitDriver } from '@/entities/library/devices';
-import { useDefs } from '@/entities/library/queries';
+import { useDefs, useDevices } from '@/entities/library/queries';
 import { startOf, type Defs, type Options } from '@/entities/library/schema';
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
 import { go, leaveThen, openNew, usePlace } from '@/entities/project/place';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
-import { useCreateBlock, useDevices, useProject } from '@/shared/api/queries';
+import { useCreateBlock, useProject } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { createStore, useStore } from '@/shared/lib/store';
 import { Button } from '@/shared/ui/button/Button';

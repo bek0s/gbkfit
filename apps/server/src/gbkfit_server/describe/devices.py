@@ -1,61 +1,51 @@
 """
 The devices of this machine that evaluate models: its processor, and its
-graphics cards that the library can use (see devices), each with the
+graphics cards that the library can use, each with the
 driver of the library that uses it, for a fit to run on (the section
 'driver' of its recipe) and for the pictures of the pages.
 """
 
-import dataclasses
 import subprocess
 from collections.abc import Mapping
 from typing import Any
 
-from pydantic import BaseModel
-
 from gbkfit.config import missing_modules
 from gbkfit.driver import DriverCuda, DriverHost
+from gbkfit_server.model import Model, Options
 
 
 __all__ = [
     'Device',
-    'DeviceInfo',
-    'devices'
+    'Memory',
+    'find_devices'
 ]
 
 
-class DeviceInfo(BaseModel):
-    """
-    A device of the machine of the server that evaluates models: the
-    configuration of its driver (the section 'driver' of a setup that
-    runs on it), its name, and of a graphics card, its memory and how
-    much of it is free (bytes; null if not known).
-    """
-    driver: dict[str, Any]
-    name: str
-    memory: int | None
+class Memory(Model):
+    """The memory of a graphics card (bytes)."""
+    total: int
     free: int | None
+    """Now; null: not known."""
 
 
-@dataclasses.dataclass
-class Device:
-    """
-    A device: the configuration of its driver (e.g. {'type': 'cuda',
-    'device': 0}), its name, and of a graphics card, its memory and how
-    much of it is free (bytes; None if not known).
-    """
-    driver: dict[str, Any]
+class Device(Model):
+    """A device of the machine of the server that evaluates models."""
     name: str
-    memory: int | None = None
-    free: int | None = None
+    driver: Options
+    """The section 'driver' of a setup that runs on it."""
+    memory: Memory | None
+    """null: it is the processor."""
 
 
-def devices() -> list[Device]:
+def find_devices() -> tuple[Device, ...]:
     """
     Return the devices of this machine: its processor, then its graphics
     cards, as CUDA numbers them, if the library is built for them and
     CuPy is installed.
     """
-    return [Device(dict(type=DriverHost.type()), 'Processor'), *_cards()]
+    processor = Device(
+        name='Processor', driver=dict(type=DriverHost.type()), memory=None)
+    return processor, *_cards()
 
 
 def _cards() -> list[Device]:
@@ -77,9 +67,10 @@ def _cards() -> list[Device]:
     for number in range(count):
         about = runtime.getDeviceProperties(number)
         cards.append(Device(
-            dict(type=DriverCuda.type(), device=number),
-            about['name'].decode(), about['totalGlobalMem'],
-            free.get(_bus(about))))
+            name=about['name'].decode(),
+            driver=dict(type=DriverCuda.type(), device=number),
+            memory=Memory(
+                total=about['totalGlobalMem'], free=free.get(_bus(about)))))
     return cards
 
 

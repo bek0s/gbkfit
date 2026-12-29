@@ -4,11 +4,9 @@
 // device: 1}): their names, as the menus that choose one say them (of a
 // fit, see DeviceMenu; of the pictures of the Studio, see Settings), and
 // the one chosen last for a fit, which a new fit starts with.
+import type { Device } from '@/shared/api/contract';
 import { usePreference } from '@/shared/api/preferences';
-import type { useDevices } from '@/shared/api/queries';
 import { isObject, type Options } from './schema';
-
-export type Device = NonNullable<ReturnType<typeof useDevices>['data']>[number];
 
 // The driver of the last choice of a device for a fit (none yet: null)
 export const FIT_DRIVER = 'fit_driver';
@@ -42,8 +40,9 @@ export function deviceName(device: Device, devices: Device[]): string {
 
 // The memory of a graphics card, and how much of it is free (e.g.
 // '7.0 of 8.0 GB free'; none of the processor)
-export function memoryText({ memory, free }: Device): string | undefined {
+export function memoryText({ memory }: Device): string | undefined {
   const size = (bytes: number) => (bytes / 2 ** 30).toFixed(1);
   if (memory === null) return undefined;
-  return free === null ? `${size(memory)} GB` : `${size(free)} of ${size(memory)} GB free`;
+  const { total, free } = memory;
+  return free === null ? `${size(total)} GB` : `${size(free)} of ${size(total)} GB free`;
 }

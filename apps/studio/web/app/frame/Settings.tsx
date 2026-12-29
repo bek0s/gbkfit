@@ -19,9 +19,9 @@ import {
 } from '@mantine/core';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { deviceName, deviceOf, isDriver, memoryText } from '@/entities/library/devices';
+import { useDevices } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
 import { setPreference, usePreference, usePreferencesStatus } from '@/shared/api/preferences';
-import { useDevices } from '@/shared/api/queries';
 import { COLOUR_MAPS, gradientOf, setColourMap, stopsOf, useColourMap } from '@/shared/design/ramp';
 import { STEPS, THEMES, type Scheme } from '@/shared/design/palette';
 import { setTheme, useTheme } from '@/shared/design/theme';
