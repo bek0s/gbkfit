@@ -15,6 +15,7 @@ const project = (pieces: PieceSummary[]): Project => ({
   name: 'study',
   problem: null,
   revision: '',
+  data_revision: '',
   is_older: false,
   has_notes: false,
   pieces,

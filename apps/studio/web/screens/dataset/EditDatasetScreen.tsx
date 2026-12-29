@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { dataFilesChanged, useDeleteDataFile } from '@/entities/dataset/files';
+import { useDeleteDataFile } from '@/entities/dataset/files';
 import type { KindInfo } from '@/entities/dataset/kinds';
 import { draftOfDataset, savedAgain } from '@/entities/dataset/options';
 import { preparedFilesOf } from '@/entities/dataset/preparation';
@@ -46,7 +45,6 @@ export function EditDatasetScreen({
   const [draft, setDraft] = useState(editing.saved);
   const saving = useSaveBlock(project, { folder: 'datasets', name }, saved, true);
   const remove = useDeleteDataFile();
-  const client = useQueryClient();
   // Where it is to be saved, which is asked before its files are prepared
   const to = useRef<SharedAnswer>('all');
   const commit = useCommit(project, editor, {
@@ -62,7 +60,6 @@ export function EditDatasetScreen({
       );
       for (const file of record ? preparedFilesOf(record) : [])
         if (!read.includes(file)) await remove.mutateAsync(file).catch(() => undefined);
-      void dataFilesChanged(client);
       return true;
     },
     onSaved: (written, shown) => (isSame(written, shown) ? onDone() : setDraft(written)),

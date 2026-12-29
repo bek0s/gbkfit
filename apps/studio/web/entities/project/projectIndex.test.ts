@@ -15,6 +15,7 @@ const project: Project = {
   name: 'study',
   problem: null,
   revision: 'a',
+  data_revision: '',
   is_older: false,
   has_notes: false,
   pieces: [piece('galaxies', '10'), piece('galaxies', '9'), piece('params', '9')],

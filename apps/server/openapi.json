@@ -10021,6 +10021,11 @@
             "title": "Revision",
             "description": "It changes with any file of its pieces, its notes or its data."
           },
+          "data_revision": {
+            "type": "string",
+            "title": "Data Revision",
+            "description": "It changes with any file of its data."
+          },
           "is_older": {
             "type": "boolean",
             "title": "Is Older",
@@ -10059,6 +10064,7 @@
           "name",
           "problem",
           "revision",
+          "data_revision",
           "is_older",
           "has_notes",
           "pieces",

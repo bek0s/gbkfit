@@ -19,7 +19,7 @@ from .file_states import file_state
 from .folders import PIECE_FOLDERS
 from .piece_files import PieceRef, piece_file, piece_names
 from .projects import ProjectName, project_name
-from .revisions import NOTES, project_revision
+from .revisions import NOTES, data_revision, project_revision
 from .text_files import read_yaml_quietly
 from .workspace import Workspace
 
@@ -61,6 +61,8 @@ class Project(ProjectName):
     """The index of a project."""
     revision: str
     """It changes with any file of its pieces, its notes or its data."""
+    data_revision: str
+    """It changes with any file of its data."""
     is_older: bool
     """
     Whether it was made with an older GBKFIT: nothing is written in it
@@ -116,6 +118,7 @@ class Overviews:
         # Before its files, so that one that changes meanwhile is of
         # another revision
         revision = project_revision(target.path) or ''
+        of_data = data_revision(target.path)
         files = {
             gbkfit.project.PieceRef(folder, name):
                 _file_of(target, folder, name)
@@ -130,6 +133,7 @@ class Overviews:
             path=path,
             name=project_name(workspace, path),
             revision=revision,
+            data_revision=of_data,
             is_older=target.version() < FORMAT_VERSION,
             has_notes=os.path.isfile(os.path.join(target.path, NOTES)),
             pieces=tuple(

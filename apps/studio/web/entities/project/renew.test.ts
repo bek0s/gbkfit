@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { call } from '@/shared/api/client';
 import type { PieceSummary, Project } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
-import { projectQuery } from './renew';
+import { dataFilesKey, dataHeadersKey, projectQuery } from './renew';
 
 vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
 
@@ -15,16 +15,50 @@ const piece = (folder: PieceSummary['folder'], name: string, modified: string): 
   modified,
 });
 
-const project = (revision: string, pieces: PieceSummary[]): Project => ({
+const project = (revision: string, pieces: PieceSummary[], ofData = ''): Project => ({
   path: 'study',
   name: 'study',
   problem: null,
   revision,
+  data_revision: ofData,
   is_older: false,
   has_notes: false,
   pieces,
   links: [],
   pairs: [],
+});
+
+it('what is read of files of data is anew as they change, and stays as pieces do', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const indexes = [
+    project('1', [], 'a'),
+    project('2', [piece('lenses', 'sie', '2')], 'a'),
+    project('3', [], 'b'),
+  ];
+  vi.mocked(call).mockImplementation((() => Promise.resolve(indexes.shift())) as never);
+  const file = { kind: 'data-file', file: 'study/data/cube.fits' };
+  const thumbnail = draftQuery('/renders/dataset-thumbnail', {
+    project: 'study',
+    dataset: 'cube',
+    size: 64,
+  });
+  const ofModel = ['view-of', { kind: 'setup' }, 'its source', { view: 'planes' }];
+  const ofData = [
+    [...dataFilesKey, file.file, '{}'],
+    [...dataHeadersKey, file.file, 0],
+    ['view-of', file, null, { view: 'planes' }],
+  ];
+  for (const key of [...ofData, thumbnail.queryKey, ofModel]) client.setQueryData(key, {});
+  const areOld = () => ofData.map((key) => client.getQueryState(key)?.isInvalidated);
+
+  const read = () => client.fetchQuery({ ...projectQuery('study'), staleTime: 0 });
+  await read();
+  await read();
+  expect(areOld()).toEqual([false, false, false]);
+  await read();
+  expect(areOld()).toEqual([true, true, true]);
+  expect(client.getQueryData(thumbnail.queryKey)).toBeUndefined();
+  expect(client.getQueryState(ofModel)?.isInvalidated).toBe(false);
 });
 
 it('what is worked out of a draft is anew as a piece that it may name changes', async () => {

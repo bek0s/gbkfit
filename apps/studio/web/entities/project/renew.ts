@@ -2,7 +2,7 @@
 // it: the index of the project is read again, and what it says that changed
 // is asked for again. With the keys of the cache that this is about.
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
-import { renewEvaluations } from '@/entities/evaluation/queries';
+import { renewEvaluations, renewViewsOfData } from '@/entities/evaluation/queries';
 import { call } from '@/shared/api/client';
 import type {
   Piece,
@@ -23,6 +23,9 @@ export const projectKey = (project: string) => ['project', project];
 export const runsKey = (project: string) => ['runs', project] as const;
 export const notesKey = (project: string) => ['notes', project];
 export const checksKey = (project: string) => ['checks', project];
+// (of files of data, by their paths in the workspace)
+export const dataFilesKey = ['data-file'];
+export const dataHeadersKey = ['data-header'];
 const ofPieces = (project: string) => ['pieces', project];
 const ofPiece = (project: string) => ['piece', project];
 export const piecesKey = (project: string, folder: PieceFolder) => [...ofPieces(project), folder];
@@ -68,9 +71,19 @@ function renew(client: QueryClient, project: string, before: Project, now: Proje
     renewEvaluations(client, project, folder);
     renewDrafts(client, project, folder);
   }
+  if (before.data_revision !== now.data_revision) {
+    ask(dataFilesKey);
+    ask(dataHeadersKey);
+    renewViewsOfData(client);
+    renewEvaluations(client, project, DATA);
+    renewDrafts(client, project, DATA);
+  }
   // (the runs of a fit renamed are of its new name)
   if (gone.some(({ folder }) => folder === 'setups')) ask(runsKey(project));
 }
+
+// The folder of the files of data, which any draft can name
+const DATA = 'data';
 
 // The folders of the pieces that what the server works out of a draft reads (see
 // draftQuery), by its path, if it reads any: those that the draft names, itself by
@@ -105,14 +118,19 @@ const READ: Partial<Record<DraftPath, PieceFolder[]>> = {
   '/renders/dataset-thumbnail': ['datasets'],
 };
 
-// What the server worked out of the drafts of a project, anew, as a piece that it
-// reads changed. That on the screen is asked again, the other forgotten, so that none
-// shows the old values first
-function renewDrafts(client: QueryClient, project: string, folder: PieceFolder): void {
+// What the server worked out of the drafts of a project, anew, as a piece or a file of
+// data that it reads changed. That on the screen is asked again, the other forgotten,
+// so that none shows the old values first
+function renewDrafts(
+  client: QueryClient,
+  project: string,
+  folder: PieceFolder | typeof DATA,
+): void {
   const isOld = ({ queryKey }: { queryKey: readonly unknown[] }) => {
     if (!isOfDraft(queryKey)) return false;
     const [, path, body] = queryKey;
-    return body?.project === project && READ[path]?.includes(folder) === true;
+    if (body?.project !== project) return false;
+    return folder === DATA || READ[path]?.includes(folder) === true;
   };
   client.removeQueries({ predicate: isOld, type: 'inactive' });
   void client.invalidateQueries({ predicate: isOld });

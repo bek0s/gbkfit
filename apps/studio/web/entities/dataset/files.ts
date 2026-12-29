@@ -1,31 +1,20 @@
 // The files of data of the workspace: what the server says of them, and what
 // is done with those of a project.
-import {
-  queryOptions,
-  skipToken,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { queryOptions, skipToken, useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { dataFilesKey, dataHeadersKey } from '@/entities/project/renew';
 import { call, upload } from '@/shared/api/client';
 import type { DataFile, Reading } from '@/shared/api/contract';
-
-const foldersKey = ['folder'];
 
 // A folder of the workspace, asked for again each time it is opened (files come
 // to it from outside the page)
 export function useFolder(folder: string) {
   return useQuery({
-    queryKey: [...foldersKey, folder],
+    queryKey: ['folder', folder],
     staleTime: 0,
     queryFn: () => call('get', '/folders/{folder}', { path: { folder } }),
   });
 }
-
-const dataFilesKey = ['data-file'];
 
 // The reading of a file as its headers say
 const AS_IT_SAYS: Reading = { spectral: {} };
@@ -91,15 +80,11 @@ export function useDataFiles(
   };
 }
 
-// Files of data were written or are gone: they are described anew
-export const dataFilesChanged = (client: QueryClient): Promise<void> =>
-  client.invalidateQueries({ queryKey: dataFilesKey });
-
 // The header of an array (by its index) of a file, as it is there (null: none
 // is asked for)
 export function useDataHeader(file: string | null, array: number) {
   return useQuery({
-    queryKey: ['data-header', file, array],
+    queryKey: [...dataHeadersKey, file, array],
     queryFn:
       file === null
         ? skipToken
@@ -127,14 +112,9 @@ export function useCopyDataFile(project: string, onSent: (fraction: number) => v
 
 // Delete a file of a project (refused while the project names it)
 export function useDeleteDataFile() {
-  const client = useQueryClient();
   return useMutation({
     mutationFn: async (file: string) => {
       await call('delete', '/data-files/{file}', { path: { file } });
-    },
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: foldersKey });
-      void dataFilesChanged(client);
     },
   });
 }

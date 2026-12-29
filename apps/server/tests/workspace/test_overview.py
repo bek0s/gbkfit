@@ -74,3 +74,14 @@ def test_the_revision_of_a_project_changes_with_its_files(root):
     (study / 'data/.2.fits.tmp').write_text('')
     write_run(root, 'disk/1')
     assert overviews.read('study').revision in seen
+
+
+def test_the_revision_of_its_data_changes_with_them_alone(root):
+    study = pathlib.Path(root, 'study')
+    overviews = Overviews(Workspace(root))
+    before = overviews.read('study').data_revision
+    (study / 'psfs/beam.yaml').write_text('type: gauss')
+    assert overviews.read('study').data_revision == before
+    (study / 'data').mkdir(exist_ok=True)
+    (study / 'data/cube.fits').write_text('SIMPLE')
+    assert overviews.read('study').data_revision != before

@@ -6,9 +6,10 @@ what it read is still so.
 
 import contextlib
 import hashlib
+import itertools
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 import gbkfit.project
@@ -21,6 +22,7 @@ __all__ = [
     'ANY',
     'NOTES',
     'check_revision',
+    'data_revision',
     'project_revision',
     'revision_of'
 ]
@@ -28,6 +30,9 @@ __all__ = [
 
 # The file of the notes of a project
 NOTES = 'README.md'
+
+# The folder of its data
+_DATA = 'data'
 
 # What a change is based on that is for whatever is there now
 ANY = '*'
@@ -73,27 +78,36 @@ def project_revision(project: str) -> str | None:
     """
     if not os.path.isfile(os.path.join(project, gbkfit.project.MARKER)):
         return None
-    files = []
-    for file in _files(project):
+    return _files_revision(itertools.chain(
+        (os.path.join(project, name)
+         for name in (gbkfit.project.MARKER, NOTES)),
+        *(_files_in(project, folder) for folder in (*PIECE_FOLDERS, _DATA))))
+
+
+def data_revision(project: str) -> str:
+    """Return that of the data of a project alone (its folder)."""
+    return _files_revision(_files_in(project, _DATA))
+
+
+def _files_revision(files: Iterable[str]) -> str:
+    """Return the revision of files, those that are there."""
+    states = []
+    for file in files:
         with contextlib.suppress(FileNotFoundError):
             stat = os.stat(file)
-            files.append((file, stat.st_mtime_ns, stat.st_size))
-    return _digest(repr(sorted(files)))
+            states.append((file, stat.st_mtime_ns, stat.st_size))
+    return _digest(repr(sorted(states)))
 
 
-def _files(project: str) -> Iterator[str]:
+def _files_in(project: str, inside: str) -> Iterator[str]:
     """
-    Yield the files of a project that its revision is of, those that may
-    be there too; not the hidden ones (e.g. those being written).
+    Yield the files in a folder of a project, but the hidden ones (e.g.
+    those being written).
     """
-    yield os.path.join(project, gbkfit.project.MARKER)
-    yield os.path.join(project, NOTES)
-    for inside in (*PIECE_FOLDERS, 'data'):
-        for folder, folders, names in os.walk(os.path.join(project, inside)):
-            folders[:] = [name for name in folders if name[0] != '.']
-            yield from (
-                os.path.join(folder, name) for name in names
-                if name[0] != '.')
+    for folder, folders, names in os.walk(os.path.join(project, inside)):
+        folders[:] = [name for name in folders if name[0] != '.']
+        yield from (
+            os.path.join(folder, name) for name in names if name[0] != '.')
 
 
 def _digest(text: str) -> str:

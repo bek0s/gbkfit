@@ -173,9 +173,9 @@ export function useViews<Name extends ViewName>(
 }
 
 /**
- * A piece of a folder of a project has changed: the models that may name it are
- * evaluated anew. Those that no screen shows are forgotten, so that none shows
- * its old values first.
+ * A piece of a folder of a project has changed, or its files of data ('data'): the models
+ * that may name it are evaluated anew. Those that no screen shows are forgotten, so that
+ * none shows its old values first.
  */
 export function renewEvaluations(client: QueryClient, project: string, folder: string): void {
   const renewed = {
@@ -187,6 +187,14 @@ export function renewEvaluations(client: QueryClient, project: string, folder: s
   };
   client.removeQueries({ ...renewed, type: 'inactive' });
   void client.invalidateQueries(renewed);
+}
+
+/** Files of data have changed: the views of them are cut anew. */
+export function renewViewsOfData(client: QueryClient): void {
+  void client.invalidateQueries({
+    queryKey: ['view-of'],
+    predicate: ({ queryKey }) => (queryKey as unknown as ReturnType<typeof viewKey>)[2] === null,
+  });
 }
 
 /**
