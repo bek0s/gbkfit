@@ -1,0 +1,21 @@
+@layer parts {
+  /* The sign of its order is in the gap after it, so that no head moves as
+     the table is sorted */
+  .sort {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .sort:hover,
+  .sort[data-active] {
+    color: var(--fg);
+  }
+  .sign {
+    position: absolute;
+    left: calc(100% + 4px);
+  }
+}

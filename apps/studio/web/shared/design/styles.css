@@ -974,10 +974,6 @@
   color: var(--fg);
   box-shadow: inset 0 0 0 1px var(--line2);
 }
-.fit-none {
-  color: var(--muted);
-  font: var(--text-body);
-}
 .fit-runs-end {
   flex: none;
   margin-left: auto;
@@ -2438,7 +2434,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   flex-direction: column;
   background: var(--bg);
 }
-.home-fits > .ui-table-heading {
+.home-heading {
   padding: 14px var(--in) 0 46px;
 }
 .home-first {
@@ -4336,7 +4332,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 /* the fits of the project (see screens/fit/FitsOverview): of a run that
    runs, how far it is: a bar filled to its fraction (of a fitter of a
    fixed length), else a stripe that moves */
-.ov-row .run-state {
+.fits-latest > .run-state {
   min-width: 184px;
   gap: 6px;
   font: inherit;
@@ -4349,7 +4345,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .fits-latest + td {
   width: 1px;
 }
-.ov-table td.fits-latest {
+td.fits-latest {
   padding-right: 8px;
 }
 .fits-keys {
@@ -4436,110 +4432,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .ft-kinds tr[aria-current] td {
   background: var(--sel);
 }
-.ft-no {
-  color: var(--muted);
-}
 
-/* overviews: the screen of all the blocks of a section, a table of them.
-   As it scrolls, the heads of its columns stay at the top, the name of
-   each row at the left and what is done with it at the right: a line, or
-   a shade, says that there is more under them */
-.ov-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  margin: 0 var(--in);
-  padding-bottom: 24px;
-}
-.ov-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-variant-numeric: tabular-nums;
-}
-.ov-table th {
-  padding: 9px 20px 7px 0;
-  text-align: left;
-  white-space: nowrap;
-  font: var(--text-caption);
-  color: var(--muted);
-  border-bottom: 1px solid var(--line2);
-}
-.ov-table td {
-  height: 34px;
-  padding: 3px 20px 3px 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--fg);
-  font: var(--text-body);
-  white-space: nowrap;
-  vertical-align: middle;
-}
-.ov-table :is(th, td).ov-num {
-  text-align: right;
-}
-.ov-scroll th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bg);
-}
-.ov-scroll :is(th, td):first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--bg);
-}
-.ov-scroll :is(th, td):last-child {
-  position: sticky;
-  right: 0;
-  z-index: 1;
-  padding-right: 0;
-  background: var(--bg);
-}
-.ov-scroll th:is(:first-child, :last-child) {
-  z-index: 3;
-}
-.ov-scroll[data-before] :is(th, td):first-child {
-  box-shadow: inset -1px 0 0 var(--line2);
-}
-.ov-scroll[data-after] td:last-child::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 100%;
-  width: 32px;
-  background: linear-gradient(to right, transparent, var(--bg));
-  pointer-events: none;
-}
-.ov-row {
-  cursor: pointer;
-}
-.ov-row:is(:hover, :focus-visible) td {
-  background: var(--panel);
-}
-.ov-scroll[data-after] .ov-row:is(:hover, :focus-visible) td:last-child::before {
-  background: linear-gradient(to right, transparent, var(--panel));
-}
-/* (the ring of the focus, of its cells: those that stay in their place
-   cover that of the row) */
-.ov-row:focus-visible {
-  outline: none;
-}
-.ov-row:focus-visible td {
-  --ring: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
-  box-shadow: var(--ring);
-}
-.ov-row:focus-visible td:first-child {
-  box-shadow:
-    var(--ring),
-    inset 2px 0 0 var(--accent);
-}
-.ov-row:focus-visible td:last-child {
-  box-shadow:
-    var(--ring),
-    inset -2px 0 0 var(--accent);
-}
 .ui-cut {
   display: inline-block;
   overflow: hidden;
@@ -4719,155 +4612,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .file-unread {
   color: var(--err);
 }
-/* (the name of a row: a link, after its picture, before the sign of its
-   problems; as it is renamed, the field over it, in its place) */
-.ov-name-box {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.ov-name-place {
-  position: relative;
-  min-width: 0;
-}
-.ov-name-text {
-  text-decoration: underline;
-  text-decoration-color: var(--line2);
-  text-underline-offset: 4px;
-}
-.ov-row:hover .ov-name-text {
-  text-decoration-color: currentColor;
-}
-.ov-row[data-renaming] .ov-name-text {
-  visibility: hidden;
-}
-.ov-row[data-renaming] td {
-  background: var(--sel);
-}
-.ov-sign {
-  flex: none;
-  display: inline-flex;
-  --sign-size: 14px;
-}
-.ov-row .thumbnail {
-  border-radius: 3px;
-  background: var(--panel2);
-}
-.ov-faint {
-  color: var(--muted);
-}
-/* (the parts of a block, e.g. the components of a galaxy, each a dot of its colour and its kind) */
-.ov-parts {
-  display: inline-flex;
-  gap: 12px;
-}
-.ov-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.ov-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-/* (a link in a row to a block that others share: a chip, after what the
-   block is) */
-.ov-given {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.ov-shared {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px 0 4px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--sel);
-  color: var(--accent-text);
-  font: var(--text-data-small);
-  cursor: pointer;
-  --icon-size: 12px;
-}
-.ov-shared:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.ov-shared[data-missing] {
-  background: none;
-  color: var(--muted);
-  cursor: default;
-  text-decoration: none;
-}
-/* (what is done with a row, quiet until the row is pointed at) */
-.ov-acts {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  --button-size: 26px;
-  --button-color: var(--muted);
-  --button-off: 0.45;
-}
-.ov-row:is(:hover, :focus-visible) .ov-acts {
-  --button-color: var(--fg);
-}
-.name-input-row {
-  position: absolute;
-  left: -4px;
-  right: -4px;
-  top: -3px;
-  bottom: -3px;
-  min-width: 0;
-  padding: 0 3px;
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  background: var(--field);
-  color: var(--fg);
-  font: var(--text-data);
-}
-.name-input-row[data-error] {
-  border-color: var(--err);
-}
-.name-input-row:focus {
-  outline: none;
-}
-.ui-table-heading {
-  flex: none;
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-}
-.ui-table-heading h2 {
-  font: var(--text-heading);
-  color: var(--fg);
-}
-.ui-table-count {
-  color: var(--muted);
-  font: var(--text-body);
-}
-/* (the head of a column: the sign of its order in the gap after it, so
-   that no head moves as the table is sorted) */
-.ui-sort {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.ui-sort:hover,
-.ui-sort[data-active] {
-  color: var(--fg);
-}
-.ui-sort-sign {
-  position: absolute;
-  left: calc(100% + 4px);
-}
 
 .ds-name-field {
   min-width: 0;
@@ -4914,8 +4658,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
   place-items: center;
   flex: none;
   overflow: hidden;
-  border-radius: 5px;
-  background: var(--bg);
+  border-radius: var(--thumbnail-corner, 5px);
+  background: var(--thumbnail-ground, var(--bg));
 }
 .thumbnail canvas {
   image-rendering: pixelated;

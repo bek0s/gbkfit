@@ -1,0 +1,18 @@
+@layer screens {
+  /* The components of a galaxy, each a dot of its colour and its kind */
+  .parts {
+    display: inline-flex;
+    gap: 12px;
+  }
+  .part {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+}

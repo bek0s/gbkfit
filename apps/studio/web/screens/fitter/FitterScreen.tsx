@@ -38,6 +38,8 @@ import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { Table } from '@/shared/ui/table/Table';
+import { Faint } from '@/shared/ui/text/Faint';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
 
@@ -154,12 +156,12 @@ function FitterKinds({
   current: string | null;
   onChoose: (type: string) => void;
 }) {
-  const yes = (value: boolean) => (value ? 'yes' : <span className="ft-no">no</span>);
+  const yes = (value: boolean) => (value ? 'yes' : <Faint>no</Faint>);
   return (
     <Picture label="The fitters">
       <div className="ft-picture">
         <FigureTitle title="Choose a fitter" />
-        <table className="ov-table ft-kinds">
+        <Table className="ft-kinds">
           <thead>
             <tr>
               <th>Fitter</th>
@@ -197,12 +199,12 @@ function FitterKinds({
                   <td>{yes(kind.gives.includes('evidence'))}</td>
                   <td>{yes(kind.batches)}</td>
                   <td>{kind.properties ? kind.properties.join(', ') : 'those of its optimizer'}</td>
-                  <td>{needs.length ? needs.join(', ') : <span className="ft-no">–</span>}</td>
+                  <td>{needs.length ? needs.join(', ') : <Faint>–</Faint>}</td>
                 </tr>
               );
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
     </Picture>
   );

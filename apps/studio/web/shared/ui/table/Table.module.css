@@ -1,0 +1,86 @@
+@layer parts {
+  .table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .table th {
+    padding: 9px 20px 7px 0;
+    text-align: left;
+    white-space: nowrap;
+    font: var(--text-caption);
+    color: var(--muted);
+    border-bottom: 1px solid var(--line2);
+  }
+  .table td {
+    height: 34px;
+    padding: 3px 20px 3px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--fg);
+    font: var(--text-body);
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .table :is(th, td)[data-numeric] {
+    text-align: right;
+  }
+
+  .place {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    margin: 0 var(--in);
+    padding-bottom: 24px;
+  }
+  .place th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg);
+  }
+  .place :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--ground, var(--bg));
+  }
+  .place :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    padding-right: 0;
+    background: var(--ground, var(--bg));
+  }
+  .place th:is(:first-child, :last-child) {
+    z-index: 3;
+  }
+  .place[data-before] :is(th, td):first-child {
+    box-shadow: inset -1px 0 0 var(--line2);
+  }
+  .place[data-after] td:last-child::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 32px;
+    background: linear-gradient(to right, transparent, var(--ground, var(--bg)));
+    pointer-events: none;
+  }
+
+  .heading {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  .heading h2 {
+    font: var(--text-heading);
+    color: var(--fg);
+  }
+  .heading span {
+    color: var(--muted);
+    font: var(--text-body);
+  }
+}

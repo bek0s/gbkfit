@@ -1,0 +1,8 @@
+@layer screens {
+  /* What a part is, then the link to its block */
+  .part {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}

@@ -33,6 +33,7 @@ import { Failure } from '@/shared/ui/state/Note';
 import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 import { Named } from '@/shared/ui/text/Named';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
+import styles from './NameInput.module.css';
 
 // A block on its screen: whether it has edits, and what writes it as shown;
 // and the other entries of its menu there
@@ -237,7 +238,7 @@ export function NameInput(props: RenameProps) {
   const { error, inputProps } = useRenaming(props);
   return (
     <ProblemTip text={error} opened={error !== null}>
-      <input className="name-input-row" data-error={error !== null || undefined} {...inputProps} />
+      <input className={styles.input} data-error={error !== null || undefined} {...inputProps} />
     </ProblemTip>
   );
 }

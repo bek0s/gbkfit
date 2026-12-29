@@ -18,6 +18,7 @@ import { significant, when, whenBriefly } from '@/shared/lib/format';
 import { PlusIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
+import { Faint } from '@/shared/ui/text/Faint';
 import { CompareRunsMenu } from './CompareRunsMenu';
 
 // How many of the newest runs a window shows, by its width (px)
@@ -93,7 +94,7 @@ export function RunsBar({
         <PlusIcon />
         <b>New run</b>
       </button>
-      {runs.length === 0 && <span className="fit-none">No runs yet</span>}
+      {runs.length === 0 && <Faint>No runs yet</Faint>}
       {shown.map(ofKey).map((run) => (
         <button
           key={run.key}

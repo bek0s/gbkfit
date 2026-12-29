@@ -1,0 +1,35 @@
+@layer parts {
+  /* --ground: that of its cells, also of those that stay as it scrolls;
+     --act: the colour of what is done with it, quiet until it is pointed at */
+  .row {
+    --act: var(--muted);
+    cursor: pointer;
+  }
+  .row:is(:hover, :focus-visible) {
+    --act: var(--fg);
+    --ground: var(--panel);
+  }
+  .row td {
+    background: var(--ground, transparent);
+  }
+
+  /* The ring of the focus is that of its cells: those that stay in their
+     place cover that of the row, and it covers their line */
+  .row:focus-visible {
+    outline: none;
+  }
+  tr.row:focus-visible td {
+    --ring: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+    box-shadow: var(--ring);
+  }
+  tr.row:focus-visible td:first-child {
+    box-shadow:
+      var(--ring),
+      inset 2px 0 0 var(--accent);
+  }
+  tr.row:focus-visible td:last-child {
+    box-shadow:
+      var(--ring),
+      inset -2px 0 0 var(--accent);
+  }
+}

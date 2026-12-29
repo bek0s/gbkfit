@@ -23,6 +23,7 @@ import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
 import { Failure, Note } from '@/shared/ui/state/Note';
+import { Faint } from '@/shared/ui/text/Faint';
 import type { RunResult } from './RunSheet';
 
 // The scales of a component of the mass, and its name
@@ -272,7 +273,7 @@ function ValueRow({
                 <i style={{ left: place(value.value) }} />
               </span>
             ) : (
-              state === 'free' && <span className="fit-none">none</span>
+              state === 'free' && <Faint>none</Faint>
             )}
           </td>
         </>

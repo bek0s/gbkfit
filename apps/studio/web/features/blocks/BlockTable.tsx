@@ -23,18 +23,14 @@ import { useItemMenu } from '@/shared/ui/overlay/itemMenu';
 import { Empty } from '@/shared/ui/state/Empty';
 import { ProblemSign } from '@/shared/ui/state/ProblemSign';
 import { ProblemTip } from '@/shared/ui/state/ProblemTip';
-import {
-  rowKeys,
-  SortHead,
-  sortedKeys,
-  TablePlace,
-  useRowFocus,
-  type RowFocus,
-  type Sort,
-  type SortValue,
-} from '@/shared/ui/table/table';
+import { OpenRow, useRowFocus, type RowFocus } from '@/shared/ui/table/OpenRow';
+import { SortHead } from '@/shared/ui/table/SortHead';
+import { ScrolledTable } from '@/shared/ui/table/Table';
+import { sortedKeys, type Sort, type SortValue } from '@/shared/ui/table/sorting';
+import { Faint } from '@/shared/ui/text/Faint';
 import { Cut } from '@/shared/ui/text/truncate';
 import { NameInput, useBlockActions } from './BlockMenu';
+import styles from './BlockTable.module.css';
 
 // A column: the key of the value of a row that sorts by it, its title,
 // what it sorts by (e.g. 'the area of the beam'), whether its values are
@@ -84,33 +80,31 @@ export function BlockTable({
   const focusOf = useRowFocus(sorted);
   if (names.length === 0) return <Empty>{none}</Empty>;
   return (
-    <TablePlace>
-      <table className="ov-table">
-        <thead>
-          <tr>
-            {columns.map(({ key, title, by, numeric, downFirst }) => (
-              <SortHead
-                key={key}
-                column={key}
-                sort={sort}
-                onSort={setSort}
-                by={by}
-                downFirst={downFirst}
-                className={numeric ? 'ov-num' : undefined}
-              >
-                {title}
-              </SortHead>
-            ))}
-            <th aria-label="Actions" />
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((name) => (
-            <Fragment key={name}>{children({ name, focus: focusOf(name), onValues })}</Fragment>
+    <ScrolledTable>
+      <thead>
+        <tr>
+          {columns.map(({ key, title, by, numeric, downFirst }) => (
+            <SortHead
+              key={key}
+              column={key}
+              sort={sort}
+              onSort={setSort}
+              by={by}
+              downFirst={downFirst}
+              numeric={numeric}
+            >
+              {title}
+            </SortHead>
           ))}
-        </tbody>
-      </table>
-    </TablePlace>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((name) => (
+          <Fragment key={name}>{children({ name, focus: focusOf(name), onValues })}</Fragment>
+        ))}
+      </tbody>
+    </ScrolledTable>
   );
 }
 
@@ -184,22 +178,20 @@ export function BlockRow({
   });
   const worst =
     problems.find((problem) => problem.severity === 'error')?.severity ?? problems[0]?.severity;
-  const open = () => go({ kind: 'block', folder, name });
   return (
-    <tr
+    <OpenRow
       ref={rowRef}
-      className="ov-row"
+      focus={focus}
+      onOpen={block.renaming ? null : () => go({ kind: 'block', folder, name })}
+      className={styles.row}
       data-renaming={block.renaming || undefined}
-      onClick={block.renaming ? undefined : open}
-      {...focus}
-      {...rowKeys(open)}
       onContextMenu={onContextMenu}
     >
-      <td className="ov-name">
-        <span className="ov-name-box">
+      <td>
+        <span className={styles.name}>
           {picture}
-          <span className="ov-name-place">
-            <Cut max={NAME_CAP} title={name} className="ov-name-text" />
+          <span className={styles.place}>
+            <Cut max={NAME_CAP} title={name} className={styles.text} />
             {block.renaming && (
               <NameInput
                 project={project}
@@ -218,7 +210,7 @@ export function BlockRow({
                 )
                 .join('\n')}
             >
-              <span className="ov-sign">
+              <span className={styles.sign}>
                 <ProblemSign severity={worst} />
               </span>
             </ProblemTip>
@@ -228,28 +220,27 @@ export function BlockRow({
       {children}
       {/* (what is done here, and in its dialog, is not a click on the row) */}
       <td
-        className="ov-more"
         onClick={(event) => event.stopPropagation()}
         onContextMenu={(event) => event.stopPropagation()}
       >
-        <span className="ov-acts">
+        <span className={styles.acts}>
           {actions}
           {menu}
         </span>
         {block.dialog}
       </td>
-    </tr>
+    </OpenRow>
   );
 }
 
 // A value that a row has not: none, or not read yet
 export function NoValue({ reading = false }: { reading?: boolean }) {
-  return <span className="ov-faint">{reading ? '…' : '–'}</span>;
+  return <Faint>{reading ? '…' : '–'}</Faint>;
 }
 
 // When the file of a block last changed (ISO 8601; null: not known)
 export function TimeCell({ time }: { time: string | null }) {
-  return <td className="ov-time">{time === null ? <NoValue /> : when(time)}</td>;
+  return <td>{time === null ? <NoValue /> : when(time)}</td>;
 }
 
 // (what the column of the time sorts by)
@@ -272,7 +263,7 @@ export function BlockLink({
   const kind = inSentence(BLOCK_KINDS[folder].one);
   if (!exists) {
     return (
-      <span className="ov-shared" data-missing title={`The project has no ${kind} ${name}`}>
+      <span className={styles.link} data-missing title={`The project has no ${kind} ${name}`}>
         <LinkIcon />
         {name}
       </span>
@@ -283,7 +274,7 @@ export function BlockLink({
       type="button"
       // (not a stop of Tab: the row is)
       tabIndex={-1}
-      className="ov-shared"
+      className={styles.link}
       title={`Shared: open the ${kind} ${name}`}
       onClick={(event) => {
         event.stopPropagation();

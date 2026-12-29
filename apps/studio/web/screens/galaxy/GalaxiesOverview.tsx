@@ -37,7 +37,10 @@ import {
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { pieceColour } from '@/shared/ui/sheet/Piece';
+import { NumberCell } from '@/shared/ui/table/Table';
+import { Faint } from '@/shared/ui/text/Faint';
 import { Cut } from '@/shared/ui/text/truncate';
+import styles from './GalaxiesOverview.module.css';
 import { valueText } from './sheet/Numbers';
 
 const COLUMNS: Column[] = [
@@ -150,16 +153,15 @@ function GalaxyRow({
     <BlockRow project={project} folder="galaxies" name={name} focus={focus} problems={problems}>
       <td>
         {components.length > 0 ? (
-          <span className="ov-parts">
+          <span className={styles.parts}>
             {components.slice(0, PARTS_SHOWN).map((component, i) => (
-              <span key={i} className="ov-part" title={componentName(component, i)}>
-                <span className="ov-dot" style={{ background: `var(--${pieceColour(i)})` }} />
+              <span key={i} className={styles.part} title={componentName(component, i)}>
+                <span className={styles.dot} style={{ background: `var(--${pieceColour(i)})` }} />
                 {kinds[i]}
               </span>
             ))}
             {components.length > PARTS_SHOWN && (
-              <span
-                className="ov-faint"
+              <Faint
                 title={components
                   .slice(PARTS_SHOWN)
                   .map(
@@ -169,7 +171,7 @@ function GalaxyRow({
                   .join('\n')}
               >
                 +{components.length - PARTS_SHOWN}
-              </span>
+              </Faint>
             )}
           </span>
         ) : (
@@ -193,11 +195,11 @@ function GalaxyRow({
           none
         )}
       </td>
-      <td className="ov-num" title={options && !options.distance ? 'none: angles only' : undefined}>
+      <NumberCell title={options && !options.distance ? 'none: angles only' : undefined}>
         {distance?.text ?? (options?.distance ? later : none)}
-      </td>
-      <td className="ov-num">{redshift ?? none}</td>
-      <td className="ov-num">{params?.length ?? later}</td>
+      </NumberCell>
+      <NumberCell>{redshift ?? none}</NumberCell>
+      <NumberCell>{params?.length ?? later}</NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );

@@ -29,6 +29,7 @@ import {
   useSchema,
 } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
+import { NumberCell } from '@/shared/ui/table/Table';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Lens', by: 'name' },
@@ -103,9 +104,9 @@ function LensRow({
   return (
     <BlockRow project={project} folder="lenses" name={name} focus={focus} problems={problems}>
       <td title={pieces.map((p) => pieceName(p)).join('\n') || undefined}>{kindsText ?? none}</td>
-      <td className="ov-num">{redshift ?? none}</td>
-      <td className="ov-num">{source ?? none}</td>
-      <td className="ov-num">{params?.length ?? <NoValue reading={!description.isError} />}</td>
+      <NumberCell>{redshift ?? none}</NumberCell>
+      <NumberCell>{source ?? none}</NumberCell>
+      <NumberCell>{params?.length ?? <NoValue reading={!description.isError} />}</NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );

@@ -1,0 +1,70 @@
+@layer screens {
+  .row[data-renaming] {
+    --ground: var(--sel);
+  }
+
+  /* The name of a row: a link, after its picture, before the sign of its
+     problems. As it is renamed, the field is over it, in its place. */
+  .name {
+    --thumbnail-corner: 3px;
+    --thumbnail-ground: var(--panel2);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .place {
+    position: relative;
+    min-width: 0;
+  }
+  .text {
+    text-decoration: underline;
+    text-decoration-color: var(--line2);
+    text-underline-offset: 4px;
+  }
+  .row:hover .text {
+    text-decoration-color: currentColor;
+  }
+  .row[data-renaming] .text {
+    visibility: hidden;
+  }
+  .sign {
+    --sign-size: 14px;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .acts {
+    --button-size: 26px;
+    --button-color: var(--act);
+    --button-off: 0.45;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+
+  /* A link in a row to a block that others share: a chip */
+  .link {
+    --icon-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--sel);
+    color: var(--accent-text);
+    font: var(--text-data-small);
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .link[data-missing] {
+    background: none;
+    color: var(--muted);
+    cursor: default;
+    text-decoration: none;
+  }
+}

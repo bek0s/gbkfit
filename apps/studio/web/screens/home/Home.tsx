@@ -19,7 +19,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { Failure, Note } from '@/shared/ui/state/Note';
-import { TableHeading } from '@/shared/ui/table/table';
+import { TableHeading } from '@/shared/ui/table/Table';
 
 export function Home() {
   const project = useProjectPath();
@@ -40,7 +40,7 @@ export function Home() {
           <div className="home-fits">
             {fits.length > 0 ? (
               <>
-                <TableHeading title="Fits" count={fits.length} />
+                <TableHeading title="Fits" count={fits.length} className="home-heading" />
                 <FitTable project={project} fits={fits} />
               </>
             ) : (

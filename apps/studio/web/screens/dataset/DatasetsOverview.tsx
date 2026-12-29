@@ -36,6 +36,7 @@ import { useBlockPath, usePiece, usePreparation, useProject } from '@/shared/api
 import { significant } from '@/shared/lib/format';
 import { hasError } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
+import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/truncate';
 import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';
 
@@ -162,10 +163,10 @@ function DatasetRow({
         {kindTitle ?? none}
         {maps !== null && `, ${maps}`}
       </td>
-      <td className="ov-num">{array ? `${array.shape[0]} × ${array.shape[1]}` : none}</td>
-      <td className="ov-num">{array?.step ? pixelSizeText(array.step) : none}</td>
-      <td className="ov-num">{array && kind === 'cube' ? channels(array) : none}</td>
-      <td className="ov-num">{(array && beam(array)) ?? none}</td>
+      <NumberCell>{array ? `${array.shape[0]} × ${array.shape[1]}` : none}</NumberCell>
+      <NumberCell>{array?.step ? pixelSizeText(array.step) : none}</NumberCell>
+      <NumberCell>{array && kind === 'cube' ? channels(array) : none}</NumberCell>
+      <NumberCell>{(array && beam(array)) ?? none}</NumberCell>
       <td>
         {perMap ? (
           <span title={units.map(({ map, unit }) => `${map}: ${unit}`).join('\n')}>per map</span>

@@ -66,6 +66,7 @@ import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';
+import { NumberCell } from '@/shared/ui/table/Table';
 import { Cut } from '@/shared/ui/text/truncate';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
@@ -355,9 +356,9 @@ function FitRow({
           none
         )}
       </td>
-      <td className="ov-num">{entries.length}</td>
-      <td className="ov-num">{number('chi2', (v) => significant(v, 4))}</td>
-      <td className="ov-num">{number('bic', grouped)}</td>
+      <NumberCell>{entries.length}</NumberCell>
+      <NumberCell>{number('chi2', (v) => significant(v, 4))}</NumberCell>
+      <NumberCell>{number('bic', grouped)}</NumberCell>
       <td className="fits-latest">
         {latest && state && isRead ? (
           <span className="run-state">
@@ -541,7 +542,7 @@ function FitterRow({
       <td>{typeTitle ?? none}</td>
       <td>{kind ?? none}</td>
       <td>{given ? <Cut max={OPTIONS_CAP} title={given} /> : none}</td>
-      <td className="ov-num">{uses ?? none}</td>
+      <NumberCell>{uses ?? none}</NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );

@@ -42,8 +42,11 @@ import {
   useSchema,
 } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
+import { NumberCell } from '@/shared/ui/table/Table';
+import { Faint } from '@/shared/ui/text/Faint';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
+import styles from './ObservationsOverview.module.css';
 
 // The folders of the section, a tab each
 type Folder = 'observations' | 'psfs' | 'lsfs' | 'noise';
@@ -219,7 +222,7 @@ function ObservationRow({
   const problems = problemsOf({ ...described, data: described.data?.problems });
   // (a size that it has not: that of the data of a fit, or none)
   const unsized = (key: string) =>
-    described.data?.from_data.includes(key) ? <span className="ov-faint">{FROM_DATA}</span> : none;
+    described.data?.from_data.includes(key) ? <Faint>{FROM_DATA}</Faint> : none;
 
   // (what the row sorts by)
   const time = timeOf(modified);
@@ -240,8 +243,8 @@ function ObservationRow({
   return (
     <BlockRow project={project} folder="observations" name={name} focus={focus} problems={problems}>
       <td>{kindTitle ?? none}</td>
-      <td className="ov-num">{pixels?.join(' × ') ?? unsized('size')}</td>
-      <td className="ov-num">{channels ?? unsized('spectral')}</td>
+      <NumberCell>{pixels?.join(' × ') ?? unsized('size')}</NumberCell>
+      <NumberCell>{channels ?? unsized('spectral')}</NumberCell>
       <PartCell
         folder="psfs"
         value={instrument.psf}
@@ -285,7 +288,7 @@ function PartCell({
 }) {
   return (
     <td title={tip ?? undefined}>
-      <span className="ov-given">
+      <span className={styles.part}>
         {(typeof value !== 'string' || exists) && text}
         {typeof value === 'string' && <BlockLink folder={folder} name={value} exists={exists} />}
       </span>
@@ -347,9 +350,7 @@ function PartRow({
   return (
     <BlockRow project={project} folder={folder} name={name} focus={focus} problems={problems}>
       <td>{kindTitle ?? none}</td>
-      <td className="ov-num" title={size.error ?? undefined}>
-        {size.text ?? none}
-      </td>
+      <NumberCell title={size.error ?? undefined}>{size.text ?? none}</NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );

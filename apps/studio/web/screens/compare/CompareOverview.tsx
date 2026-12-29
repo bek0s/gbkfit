@@ -29,6 +29,7 @@ import {
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useBlockPath, useFittedRuns, usePiece, useProject } from '@/shared/api/queries';
 import { grouped } from '@/shared/lib/format';
+import { NumberCell } from '@/shared/ui/table/Table';
 import { Warned } from './Warned';
 
 const COLUMNS: Column[] = [
@@ -110,7 +111,7 @@ function ComparisonRow({
   return (
     <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>
       <td>{datasets || none}</td>
-      <td className="ov-num">{runs.length}</td>
+      <NumberCell>{runs.length}</NumberCell>
       <td>
         {best ? (
           <>
@@ -120,7 +121,7 @@ function ComparisonRow({
           none
         )}
       </td>
-      <td className="ov-num">{next === null ? none : `+${grouped(next)}`}</td>
+      <NumberCell>{next === null ? none : `+${grouped(next)}`}</NumberCell>
       <TimeCell time={modified} />
     </BlockRow>
   );

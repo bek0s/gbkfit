@@ -1,0 +1,5 @@
+@layer parts {
+  .faint {
+    color: var(--muted);
+  }
+}
