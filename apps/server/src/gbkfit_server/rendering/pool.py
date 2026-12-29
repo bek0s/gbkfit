@@ -305,8 +305,9 @@ class RenderPool:
                 self._forget(worker)
                 continue
             del self._free[worker]
-            self._do(self._works, self._work(
-                self._waiting.popleft(), worker))
+            render = self._waiting.popleft()
+            render.worker, render.stage = worker, 'starting'
+            self._do(self._works, self._work(render, worker))
             given = True
         room = len(self._workers) + len(self._starts) < self._size
         if (given or self._waiting) and not self._free and room \
@@ -330,8 +331,7 @@ class RenderPool:
         task.add_done_callback(end)
 
     async def _work(self, render: Render, worker: WorkerProcess) -> None:
-        """Do a render in a worker, which is free again after it."""
-        render.worker, render.stage = worker, 'starting'
+        """Do a render in its worker, which is free again after it."""
         try:
             result = await worker.ask(
                 (render.request, self._driver()),
