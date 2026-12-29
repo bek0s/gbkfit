@@ -10,10 +10,9 @@
 // or types in the box of another; Escape closes them, or leaves what is
 // being typed; / finds.
 import { useMemo, useState } from 'react';
-import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
-import type { MassScale } from '@/entities/galaxy/massScales';
-import { partsOfType, type ComponentTypes } from '@/entities/galaxy/parts';
-import { getAt, type Defs, type Options } from '@/entities/library/schema';
+import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { partsOfType } from '@/entities/galaxy/parts';
+import { getAt, type Options } from '@/entities/library/schema';
 import { settingOf, type Param } from '@/entities/parameter/params';
 import { MassScales } from '@/features/parameters/MassScales';
 import { Finder } from '@/features/parameters/Finder';
@@ -23,8 +22,8 @@ import { useRowList } from '@/shared/ui/hooks/useRowList';
 import { RowList, RowOfList } from '@/shared/ui/list/RowList';
 import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
 import { Note } from '@/shared/ui/state/Note';
-import type { GalaxyDraft } from '../useGalaxyDraft';
-import { ParamLine, type NumbersContext } from './Numbers';
+import { useGalaxySheet } from './context';
+import { ParamLine } from './ParamLine';
 import styles from './Params.module.css';
 
 type Filter = 'all' | 'changed' | 'tied' | 'ring';
@@ -43,16 +42,6 @@ interface Block {
   // (none: of no component)
   colour?: string;
   params: Param[];
-}
-
-interface ParamsProps {
-  draft: GalaxyDraft;
-  field: number;
-  // The scales of the components of its mass
-  masses: MassScale[];
-  colours: string[];
-  types: ComponentTypes | undefined;
-  defs: Defs | undefined;
 }
 
 // The block of a parameter: its component and the part of it (its frame,
@@ -84,12 +73,9 @@ function massOf({ owner: [section, index] }: Param, options: Options): string | 
   return section === 'mass' ? String(getAt(options, ['mass', index, 'name'])) : null;
 }
 
-export function Params({ draft, field, masses, colours, types, defs }: ParamsProps) {
-  const options = draft.value?.options ?? {};
-  const properties = useMemo(() => draft.value?.properties ?? {}, [draft.value]);
+export function Params() {
+  const { draft, options, params, properties, defs, types, colours, masses } = useGalaxySheet();
   const saved = draft.saved?.properties ?? {};
-  const params = draft.params;
-  const ctx: NumbersContext = { draft, options, params, field };
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [opened, setOpened] = useState<string | null>(null);
@@ -115,7 +101,7 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
   // (in the order of their first parameters, each with all of its own)
   const byKey = new Map<string, Block>();
   for (const p of shown) {
-    const of = blockOf(p, options, colours, titleOf);
+    const of = blockOf(p, options, colours.components, titleOf);
     const block = byKey.get(of.key);
     if (block) block.params.push(p);
     else byKey.set(of.key, { ...of, params: [p] });
@@ -171,16 +157,10 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
             </SheetHead>
             {block.params.map((p) => {
               const mass = massAfter(p, block.params);
-              const rings =
-                p.owner[0] === 'components' && typeof p.owner[1] === 'number'
-                  ? ringRadii(getAt(options, ['components', p.owner[1], 'rnodes']))
-                  : [];
               return (
                 <RowOfList key={p.name} name={p.name}>
                   <ParamLine
-                    ctx={ctx}
                     param={p}
-                    rings={rings.length ? rings : null}
                     open={opened === p.name}
                     onOpen={() => toggle(p.name)}
                     current={rows.current === p.name}

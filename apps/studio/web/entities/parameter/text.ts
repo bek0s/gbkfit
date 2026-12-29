@@ -1,7 +1,15 @@
 // The values of a parameter in a few characters.
+import type { Options } from '@/entities/library/schema';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import type { Param, Setting } from './params';
+import {
+  settingOf,
+  shortName,
+  tiedValues,
+  type Param,
+  type Properties,
+  type Setting,
+} from './params';
 
 // One value, or the first and the last of several, e.g. along the rings, or a
 // dash
@@ -23,4 +31,31 @@ export function settingText(setting: Setting): string {
 export function withUnit(text: string, param: Pick<Param, 'unit'>): string {
   const unit = unitText(param.unit);
   return `${text}${unit.length > 1 ? ' ' : ''}${unit}`;
+}
+
+// The piece that a parameter is of
+interface Piece {
+  options: Options;
+  params: Param[];
+  properties: Properties;
+}
+
+// A parameter and what it is set to, for a line that lists some
+export function paramText(param: Param, { options, params, properties }: Piece): string {
+  const setting = settingOf(properties, param);
+  const text = settingText(setting);
+  return `${shortName(param, options, params)} ${'values' in setting ? withUnit(text, param) : text}`;
+}
+
+// The value of a parameter with its unit, if it is known (null: e.g. of one that
+// follows an expression, which the fit works out)
+export function knownText(param: Param, { params, properties }: Piece): string | null {
+  const setting = settingOf(properties, param);
+  const values =
+    'values' in setting
+      ? setting.values
+      : setting.kind === 'tied'
+        ? tiedValues(setting.expression, properties, params)
+        : [];
+  return values.length > 0 ? withUnit(valuesText(values), param) : null;
 }

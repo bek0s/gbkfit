@@ -11,7 +11,6 @@ import { useMemo, useState } from 'react';
 import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
-import { useLibrary } from '@/entities/library/queries';
 import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/params';
 import { useProjectPath } from '@/entities/project/place';
@@ -22,14 +21,12 @@ import { RenderLabel, useGalaxyCurves, useGalaxyValuesCheck } from '@/shared/api
 import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
-import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
+import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
-import { Tabs } from '@/shared/ui/view/Tabs';
 import styles from './GalaxyScreen.module.css';
-import { Model } from './sheet/GalaxySheet';
-import { Params } from './sheet/Params';
+import { GalaxySheet } from './sheet/GalaxySheet';
 import { useGalaxyDraft } from './useGalaxyDraft';
 import { Views } from './views/Views';
 
@@ -64,13 +61,8 @@ function GalaxyPage({ name }: { name: string }) {
     null,
   );
   const [isolated, setIsolated] = useState<string | null>(null);
-  // (the tab of the sheet: the model, or the list of the parameters)
-  const [tab, setTab] = useRemembered<'model' | 'params'>('galaxy-sheet-tab', 'model');
-  const types = useLibrary().data?.component_types;
   const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);
   const components = componentsOf(options);
-  const parts = partsOf(options);
-  const colours = parts.components.map((part) => part.colour);
 
   // (the picture is all of the state the library described last, as it
   // settles: see the draft)
@@ -130,49 +122,17 @@ function GalaxyPage({ name }: { name: string }) {
         ) : (
           <SheetLayout
             sheet={
-              <Sheet
-                label="The galaxy"
-                head={
-                  <Tabs
-                    label="Its options"
-                    items={[
-                      { value: 'model', label: 'Model' },
-                      {
-                        value: 'params',
-                        label: 'Parameters',
-                        count: draft.isReading ? undefined : draft.params.length,
-                      },
-                    ]}
-                    value={tab}
-                    onChange={setTab}
-                  />
-                }
-              >
-                {tab === 'model' ? (
-                  <Model
-                    draft={draft}
-                    project={project}
-                    galaxy={name}
-                    field={field}
-                    masses={masses}
-                    colours={colours}
-                    massColours={parts.mass.map((part) => part.colour)}
-                    open={open}
-                    onOpen={(change) => setUnfolded((o) => change(o ?? names.slice(0, 1)))}
-                    isolated={isolated}
-                    onIsolate={setIsolated}
-                  />
-                ) : (
-                  <Params
-                    draft={draft}
-                    field={field}
-                    masses={masses}
-                    colours={colours}
-                    types={types}
-                    defs={draft.defs}
-                  />
-                )}
-              </Sheet>
+              <GalaxySheet
+                project={project}
+                name={name}
+                draft={draft}
+                field={field}
+                masses={masses}
+                open={open}
+                onOpen={(change) => setUnfolded((o) => change(o ?? names.slice(0, 1)))}
+                isolated={isolated}
+                onIsolate={setIsolated}
+              />
             }
             picture={
               <Views

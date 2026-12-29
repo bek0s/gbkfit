@@ -1,7 +1,7 @@
 // The options of a galaxy as plain data (as its block holds them): its
 // components, and their names, lines and rings (read and changed by paths;
 // see Path).
-import { asList, isObject, type Options } from '@/entities/library/schema';
+import { asList, getAt, isObject, type Options, type Path } from '@/entities/library/schema';
 
 // The components of a galaxy
 export function componentsOf(options: Options): Options[] {
@@ -73,6 +73,14 @@ export function ringRadii(value: unknown): number[] {
   }
   if (len >= 2) return Array.from({ length: len }, (_, i) => (i * max) / (len - 1));
   return [];
+}
+
+// The radii of the rings of the component that owns something, e.g. a parameter
+// with a value for each (null: it has no rings, or is of no component)
+export function ringsOf(options: Options, owner: Path): number[] | null {
+  if (owner[0] !== 'components' || typeof owner[1] !== 'number') return null;
+  const radii = ringRadii(getAt(options, ['components', owner[1], 'rnodes']));
+  return radii.length > 0 ? radii : null;
 }
 
 // A round step near a value (1, 2 or 5 times a power of 10)
