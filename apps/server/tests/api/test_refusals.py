@@ -69,8 +69,8 @@ def of_setup(project, name):
     yield 'get', f'/exports/{name}?project={project}', None
     yield 'get', f'/export-files/{name}?project={project}', None
     yield 'post', '/recipe-changes', dict(of=recipe, since=recipe)
-    yield 'post', '/renders/setup-curves', dict(project=project, name=name)
-    model = dict(kind='setup', project=project, name=name)
+    yield 'post', '/renders/setup-curves', dict(project=project, setup=name)
+    model = dict(kind='setup', project=project, setup=name)
     yield 'post', '/evaluations', dict(of=model)
     yield 'post', '/evaluations/fits', dict(of=model, item='brightness')
 

@@ -152,7 +152,7 @@ class Pictures:
 
     def evaluated(self, **setup):
         """The model of a setup of the project, at its starts."""
-        of = dict(kind='setup', project='study', name='tried', content=setup)
+        of = dict(kind='setup', project='study', setup='tried', content=setup)
         evaluation, _ = asyncio.run(self._evaluations.evaluation(
             EvaluationRequest(of=of), _stays))
         arrays, units, paths = {}, {}, {}

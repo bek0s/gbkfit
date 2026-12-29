@@ -32,7 +32,7 @@ export function ofDraft(
   const curves = of && (
     <DraftCurves
       look={look}
-      setup={{ project: of.project, name: of.name, content: of.content }}
+      setup={{ project: of.project, setup: of.setup, content: of.content }}
       galaxies={galaxies}
       name={name}
     />

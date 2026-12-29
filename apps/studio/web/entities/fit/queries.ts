@@ -20,6 +20,7 @@ export const useSetupCurves = (asked: SetupCurvesRequest | null) =>
 /** What is wrong with the fits of a project, or why each cannot be run. */
 export const SETUP_CHECKS: CheckedFolder<SetupCheck> = {
   folder: 'setups',
+  nameOf: ({ setup }) => setup,
   ask: (query, signal) => call('get', '/setup-checks', { query, signal }),
   onScreen: new Set(),
 };

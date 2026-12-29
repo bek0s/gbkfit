@@ -2562,7 +2562,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FitCurves"
+                  "$ref": "#/components/schemas/SetupCurves"
                 }
               }
             }
@@ -2616,7 +2616,7 @@
     "/runs": {
       "get": {
         "summary": "Get Runs",
-        "description": "Return the runs of the fits of a project, whoever started them. From\nthen on the events tell what changes of them.",
+        "description": "Return the runs of a project, whoever started them. From then on the\nevents tell what changes of them.",
         "operationId": "get_runs",
         "parameters": [
           {
@@ -2806,7 +2806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FitCurves"
+                  "$ref": "#/components/schemas/SetupCurves"
                 }
               }
             }
@@ -5072,56 +5072,6 @@
         "title": "FileEntry",
         "description": "A file in a folder."
       },
-      "FitCurves": {
-        "properties": {
-          "problems": {
-            "items": {
-              "$ref": "#/components/schemas/Problem"
-            },
-            "type": "array",
-            "title": "Problems"
-          },
-          "radii": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Radii",
-            "description": "arcsec"
-          },
-          "curves": {
-            "items": {
-              "$ref": "#/components/schemas/Curve"
-            },
-            "type": "array",
-            "title": "Curves"
-          },
-          "mass_scales": {
-            "items": {
-              "$ref": "#/components/schemas/MassScale"
-            },
-            "type": "array",
-            "title": "Mass Scales",
-            "description": "In the order of the components of the mass."
-          },
-          "nsamples": {
-            "type": "integer",
-            "title": "Nsamples",
-            "description": "The samples that the bands are of; 0: there are no bands."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "problems",
-          "radii",
-          "curves",
-          "mass_scales",
-          "nsamples"
-        ],
-        "title": "FitCurves",
-        "description": "The curves of a galaxy of a fit, with their bands."
-      },
       "FitError": {
         "properties": {
           "kind": {
@@ -5743,7 +5693,7 @@
               }
             ],
             "title": "Name",
-            "description": "That which the fit gives it, else that of its piece; null: neither."
+            "description": "That which the setup gives it, else that of its piece; null:\nneither."
           },
           "type": {
             "type": "string",
@@ -5757,7 +5707,7 @@
           "type"
         ],
         "title": "FittedObservation",
-        "description": "An observation of a fit."
+        "description": "An observation of a run."
       },
       "FitterFamily": {
         "type": "string",
@@ -10904,7 +10854,7 @@
           "runs"
         ],
         "title": "Runs",
-        "description": "The runs of the fits of a project, by setup and number."
+        "description": "The runs of a project, by setup and number."
       },
       "Sampling": {
         "properties": {
@@ -11064,9 +11014,9 @@
             "type": "array",
             "title": "Problems"
           },
-          "name": {
+          "setup": {
             "type": "string",
-            "title": "Name"
+            "title": "Setup"
           },
           "fit_problem": {
             "anyOf": [
@@ -11085,7 +11035,7 @@
         "type": "object",
         "required": [
           "problems",
-          "name",
+          "setup",
           "fit_problem"
         ],
         "title": "SetupCheck",
@@ -11116,16 +11066,66 @@
         "title": "SetupChecks",
         "description": "The setups of a project, checked."
       },
+      "SetupCurves": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "radii": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Radii",
+            "description": "arcsec"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/Curve"
+            },
+            "type": "array",
+            "title": "Curves"
+          },
+          "mass_scales": {
+            "items": {
+              "$ref": "#/components/schemas/MassScale"
+            },
+            "type": "array",
+            "title": "Mass Scales",
+            "description": "In the order of the components of the mass."
+          },
+          "nsamples": {
+            "type": "integer",
+            "title": "Nsamples",
+            "description": "The samples that the bands are of; 0: there are no bands."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "radii",
+          "curves",
+          "mass_scales",
+          "nsamples"
+        ],
+        "title": "SetupCurves",
+        "description": "The curves of a galaxy of a setup, at its starts, or at the best fit\nof a run, with their bands."
+      },
       "SetupCurvesRequest": {
         "properties": {
           "project": {
             "type": "string",
             "title": "Project"
           },
-          "name": {
+          "setup": {
             "type": "string",
-            "title": "Name",
-            "description": "Its place among the setups, whether it is saved or not."
+            "title": "Setup",
+            "description": "Its name, whether it is saved or not."
           },
           "content": {
             "anyOf": [
@@ -11149,7 +11149,7 @@
         "type": "object",
         "required": [
           "project",
-          "name"
+          "setup"
         ],
         "title": "SetupCurvesRequest",
         "description": "A setup, and which of its galaxies to draw the curves of."
@@ -11246,10 +11246,10 @@
             "type": "string",
             "title": "Project"
           },
-          "name": {
+          "setup": {
             "type": "string",
-            "title": "Name",
-            "description": "Its place among the setups, whether it is saved or not."
+            "title": "Setup",
+            "description": "Its name, whether it is saved or not."
           },
           "content": {
             "anyOf": [
@@ -11267,7 +11267,7 @@
         "type": "object",
         "required": [
           "project",
-          "name"
+          "setup"
         ],
         "title": "SetupDraft",
         "description": "A setup of a project."
@@ -11278,10 +11278,10 @@
             "type": "string",
             "title": "Project"
           },
-          "name": {
+          "setup": {
             "type": "string",
-            "title": "Name",
-            "description": "Its place among the setups, whether it is saved or not."
+            "title": "Setup",
+            "description": "Its name, whether it is saved or not."
           },
           "content": {
             "anyOf": [
@@ -11323,7 +11323,7 @@
         "type": "object",
         "required": [
           "project",
-          "name"
+          "setup"
         ],
         "title": "SetupModel",
         "description": "A setup through one of its observations, at the starts of its\nparameters."

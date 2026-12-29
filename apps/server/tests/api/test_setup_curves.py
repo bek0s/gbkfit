@@ -115,7 +115,7 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, monkeypatch):
             vpt_rt=0.1, dpt_a=10, distance=10, mass_dark_c=10,
             mass_dark_v=100, vpt_vt=dict(value=speed, min=50, max=400))
         return client.post('/api/v1/renders/setup-curves', json=dict(
-            project='study', name='new', galaxy=galaxy,
+            project='study', setup='new', galaxy=galaxy,
             content=dict(setup, params=dict(properties=properties))))
     slow, fast = (curves(speed) for speed in (100, 200))
     assert the('rotation', fast)['values'][-1] == pytest.approx(

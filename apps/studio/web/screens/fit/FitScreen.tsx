@@ -76,7 +76,9 @@ export function FitScreen({ name }: { name: string }) {
 
   // (described by the library as it settles)
   const settled = useSettled(draft.options, 300);
-  const description = useSetupDescription(settled ? { project, name, content: settled } : null);
+  const description = useSetupDescription(
+    settled ? { project, setup: name, content: settled } : null,
+  );
   // (of a recipe that the library cannot set up, as they were before)
   const parameters = description.data?.parameters;
   const isDescribed =
@@ -110,7 +112,7 @@ export function FitScreen({ name }: { name: string }) {
   const seen = observationShown(look, observed.length);
   const of: SetupModel | null =
     options !== undefined && params.length > 0
-      ? { kind: 'setup', project, name, content: options, observation: seen, part: null }
+      ? { kind: 'setup', project, setup: name, content: options, observation: seen, part: null }
       : null;
   const evaluated = useEvaluation(run === null && !isToSolve ? of : null);
   const { data: last, error, isStale } = useLastAnswer(evaluated);

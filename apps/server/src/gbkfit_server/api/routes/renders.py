@@ -20,11 +20,6 @@ from gbkfit_server.rendering.extra import (
     GalaxyExtraRequest,
     draw_extra,
 )
-from gbkfit_server.rendering.fit_curves import (
-    FitCurves,
-    SetupCurvesRequest,
-    draw_setup_curves,
-)
 from gbkfit_server.rendering.loaded_setup import setup_key
 from gbkfit_server.rendering.maps import (
     GalaxyMaps,
@@ -32,6 +27,11 @@ from gbkfit_server.rendering.maps import (
     draw_maps,
 )
 from gbkfit_server.rendering.request import RenderTask, galaxy_title
+from gbkfit_server.rendering.setup_curves import (
+    SetupCurves,
+    SetupCurvesRequest,
+    draw_setup_curves,
+)
 from gbkfit_server.rendering.volume import (
     GalaxyVolume,
     GalaxyVolumeRequest,
@@ -121,13 +121,13 @@ async def render_galaxy_extra(
 @router.post('/renders/setup-curves')
 async def render_setup_curves(
         server: ServerDep, body: SetupCurvesRequest, gone: GoneDep
-) -> FitCurves:
+) -> SetupCurves:
     """
     Draw the curves of a galaxy of a setup, as it is saved or as it is
     edited, at the starts of its parameters.
     """
-    title = f"the curves of {body.name}"
-    key = setup_key(body.project, body.name, body.content)
+    title = f"the curves of {body.setup}"
+    key = setup_key(body.project, body.setup, body.content)
     return await server.renders.render(
         RenderTask(title, draw_setup_curves, body, key), gone)
 

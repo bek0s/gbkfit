@@ -55,10 +55,11 @@ __all__ = [
 
 
 class FittedObservation(Model):
-    """An observation of a fit."""
+    """An observation of a run."""
     name: str | None
     """
-    That which the fit gives it, else that of its piece; null: neither.
+    That which the setup gives it, else that of its piece; null:
+    neither.
     """
     type: str
 

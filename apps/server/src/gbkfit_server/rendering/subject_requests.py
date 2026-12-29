@@ -56,16 +56,16 @@ class SubjectRequest:
                 seen = observation if isinstance(observation, str) \
                     else "an observation"
                 return f"{galaxy_title(title)} through {seen}"
-            case SetupModel(name=name):
-                return f"{name} at its start"
+            case SetupModel(setup=setup):
+                return f"{setup} at its start"
             case RunModel(run=run):
                 return f"{run.split('/runs/')[-1]} at its best fit"
 
     @property
     def model_key(self) -> str | None:
         match self.subject:
-            case SetupModel(project=project, name=name, content=content):
-                return setup_key(project, name, content)
+            case SetupModel(project=project, setup=setup, content=content):
+                return setup_key(project, setup, content)
             case RunModel(run=run):
                 return run_key(run)
             case GalaxyThrough():
@@ -100,7 +100,7 @@ class SubjectRequest:
                     context, through, subject))
             case SetupModel() as subject:
                 setup, params = load_setup(
-                    context, subject.project, subject.name, subject.content)
+                    context, subject.project, subject.setup, subject.content)
             case RunModel() as subject:
                 setup, params = load_run(context, subject.run)
         return self._last_of(setup, lambda: evaluate_setup(

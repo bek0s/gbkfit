@@ -43,7 +43,7 @@ it('what is worked out of a draft is anew as a piece that it may name changes', 
   const content = { instrument: { psf: 'beam' } };
   const observation = draftQuery('/descriptions/observation', { project: 'study', content });
   const elsewhere = draftQuery('/descriptions/observation', { project: 'other', content });
-  const setup = draftQuery('/descriptions/setup', { project: 'study', name: 'fit', content });
+  const setup = draftQuery('/descriptions/setup', { project: 'study', setup: 'fit', content });
   const galaxy = draftQuery('/descriptions/galaxy', { project: 'study', content });
   await client.fetchQuery(projectQuery('study'));
   await Promise.all([

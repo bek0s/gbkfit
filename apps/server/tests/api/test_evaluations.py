@@ -44,7 +44,7 @@ def through(observation, galaxy=RENDERED, **options):
 def setup_of(content, **options):
     """A setup of the project, of some content."""
     return dict(
-        kind='setup', project='study', name='disk',
+        kind='setup', project='study', setup='disk',
         content=content) | options
 
 
@@ -104,7 +104,7 @@ def test_what_cannot_be_evaluated_is_refused(client, disk):
     assert status(through('image', 'none')) == 404
     assert status(through('image', 'disk', project='none')) == 404
     assert status(setup_of(disk, observation=1)) == 422
-    assert status(setup_of(None, name='none')) == 404
+    assert status(setup_of(None, setup='none')) == 404
     assert status(dict(kind='run', run='study/runs/disk/1')) == 404
 
 
@@ -395,7 +395,7 @@ def test_a_setup_with_an_error_says_it_in_plain_words(client, disk):
     for path, body in (
             ('evaluations', dict(of=setup_of(disk))),
             ('renders/setup-curves', dict(
-                project='study', name='disk', content=disk))):
+                project='study', setup='disk', content=disk))):
         response = client.post(f'/api/v1/{path}', json=body)
         assert response.status_code == 422
         said.append(response.json()['detail'])

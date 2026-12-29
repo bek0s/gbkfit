@@ -20,7 +20,10 @@ it('the pieces of a project are checked a few at a time, each shown as it is', a
   ];
   const ask = () => Promise.resolve(answers.shift()!);
   const shown: string[] = [];
-  const query = checksQuery({ folder: 'setups', ask, onScreen: new Set() }, 'study');
+  const query = checksQuery(
+    { folder: 'setups', nameOf: ({ name }) => name, ask, onScreen: new Set() },
+    'study',
+  );
   const stop = new QueryObserver(client, query).subscribe(({ data }) => {
     const now = data?.map(({ name, found }) => `${name}: ${found}`).join();
     if (now !== undefined && now !== shown.at(-1)) shown.push(now);
@@ -40,6 +43,8 @@ it('those on the screen are asked for first, as they are when it is asked', asyn
     onScreen.add('b');
     return Promise.resolve({ checks: [], nleft: 2 - asked.length });
   };
-  await new QueryClient().fetchQuery(checksQuery({ folder: 'setups', ask, onScreen }, 'study'));
+  await new QueryClient().fetchQuery(
+    checksQuery({ folder: 'setups', nameOf: ({ name }) => name, ask, onScreen }, 'study'),
+  );
   expect(asked).toEqual([['c'], ['b']]);
 });

@@ -1,7 +1,7 @@
 """
-The curves of the galaxies of fits (see curves): of a setup at the
-starts of its parameters, and of a run at its best fit, with their bands
-of the samples of its parameters.
+The curves of the galaxies of setups (see curves): at the starts of
+their parameters, and at the best fit of a run, with their bands of the
+samples of its parameters.
 """
 
 import dataclasses
@@ -39,8 +39,8 @@ from .loaded_setup import (
 
 
 __all__ = [
-    'FitCurves',
     'RunCurvesRequest',
+    'SetupCurves',
     'SetupCurvesRequest',
     'draw_setup_curves'
 ]
@@ -56,8 +56,11 @@ _SAMPLES = ('bootstrap', 'posterior', 'laplace')
 _NMASS = 1000
 
 
-class FitCurves(GalaxyCurves):
-    """The curves of a galaxy of a fit, with their bands."""
+class SetupCurves(GalaxyCurves):
+    """
+    The curves of a galaxy of a setup, at its starts, or at the best fit
+    of a run, with their bands.
+    """
     nsamples: int
     """The samples that the bands are of; 0: there are no bands."""
 
@@ -93,7 +96,7 @@ class RunCurvesRequest:
     def model_key(self) -> str:
         return run_key(self.run)
 
-    def render(self, context: RenderContext) -> FitCurves:
+    def render(self, context: RenderContext) -> SetupCurves:
         """
         Draw the curves, with their bands and the errors of the scales
         of the mass, if the run has samples of its parameters.
@@ -115,10 +118,10 @@ class RunCurvesRequest:
 
 
 def draw_setup_curves(
-        context: RenderContext, asked: SetupCurvesRequest) -> FitCurves:
+        context: RenderContext, asked: SetupCurvesRequest) -> SetupCurves:
     """Draw the curves of a galaxy of a setup, at its starts."""
     loaded, params = load_setup(
-        context, asked.project, asked.name, asked.content)
+        context, asked.project, asked.setup, asked.content)
     with input_errors():
         fitted = _FittedGalaxy.of(loaded, params, asked.galaxy)
         context.tell('evaluating')
@@ -169,7 +172,7 @@ class _FittedGalaxy(NamedTuple):
             galaxy, loaded.group.mappings()[index], params.space,
             largest_radius(galaxy), galaxy.plan_functions())
 
-    def curves(self, samples: _Samples | None, count: int) -> FitCurves:
+    def curves(self, samples: _Samples | None, count: int) -> SetupCurves:
         """
         Draw its curves at the starts of the parameters, with their
         bands of at most a count of samples, and the scales of its mass,
@@ -180,7 +183,7 @@ class _FittedGalaxy(NamedTuple):
         bands, nsamples = ({}, 0) if samples is None \
             else self._bands(samples, count, drawn.values)
         scales = self._scales(start)
-        return FitCurves(
+        return SetupCurves(
             problems=drawn.problems, radii=tuple(drawn.radii.tolist()),
             curves=drawn.curves(bands),
             mass_scales=tuple(

@@ -23,7 +23,7 @@ __all__ = [
 
 class SetupCheck(Problems):
     """Whether a setup can be fitted, as it is saved."""
-    name: str
+    setup: str
     fit_problem: str | None
     """See SetupDescription."""
 
@@ -46,7 +46,7 @@ def check_setup(
         # Of two files
         problem = Problem(severity='error', path=(), message=message_of(e))
         return Found(
-            SetupCheck(name=name, problems=(problem,), fit_problem=None),
+            SetupCheck(setup=name, problems=(problem,), fit_problem=None),
             NO_FILES, is_of_these=False)
     description = gbkfit.setup.describe(file)
     problems = setup_problems(description)
@@ -61,7 +61,7 @@ def check_setup(
             for named in named_files(description.config, project.path)]
     return Found(
         SetupCheck(
-            name=name, problems=problems,
+            setup=name, problems=problems,
             fit_problem=description.fit_refusal()),
         FileStates.of(files, since),
         is_of_these=not any(

@@ -133,9 +133,9 @@ class Descriptions:
         """Describe a setup, saved or not."""
         project = self._workspace.open_project(draft.project)
         if draft.content is None:
-            return describe_setup(setup_file(project, draft.name))
+            return describe_setup(setup_file(project, draft.setup))
         with input_errors():
-            file = str(piece_file(project, 'setups', draft.name))
+            file = str(piece_file(project, 'setups', draft.setup))
         return describe_setup(file, draft.content)
 
     def dataset(self, draft: Draft) -> Problems:

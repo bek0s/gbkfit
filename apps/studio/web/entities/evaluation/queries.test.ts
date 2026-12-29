@@ -9,7 +9,7 @@ vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
 const setup = (size: number): Subject => ({
   kind: 'setup',
   project: 'study',
-  name: 'disk',
+  setup: 'disk',
   content: { size },
   observation: 0,
   part: null,

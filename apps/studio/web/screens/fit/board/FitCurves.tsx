@@ -6,7 +6,7 @@ import type { Options } from '@/entities/library/schema';
 import { useRunCurves } from '@/entities/run/queries';
 import { plotsOf, type CurvesOf } from '@/features/board/fitCurves';
 import { CurvesView } from '@/features/board/views/CurvesView';
-import type { AnyRun, FitCurves, SetupDraft } from '@/shared/api/contract';
+import type { AnyRun, SetupCurves, SetupDraft } from '@/shared/api/contract';
 import { useLastAnswer, type LastAnswer } from '@/shared/lib/useLast';
 import { Failure } from '@/shared/ui/state/Note';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
@@ -39,7 +39,7 @@ function Curves({
   galaxies,
   name,
   answer: { data: curves, error, isStale },
-}: CurvesProps & { answer: LastAnswer<FitCurves> }) {
+}: CurvesProps & { answer: LastAnswer<SetupCurves> }) {
   const choices = choicesOf(galaxies, useLibrary().data?.component_types);
   const label = (of: CurvesOf) => labelOf(of, galaxies);
   const chosen = choices.find(

@@ -17,6 +17,7 @@ import { draftQuery } from '@/shared/api/drafts';
 /** What the datasets of a project are, by the headers of their files. */
 export const DATASET_CHECKS: CheckedFolder<DatasetCheck> = {
   folder: 'datasets',
+  nameOf: ({ name }) => name,
   ask: (query, signal) => call('get', '/dataset-checks', { query, signal }),
   onScreen: new Set(),
 };

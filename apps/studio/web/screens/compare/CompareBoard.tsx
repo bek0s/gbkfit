@@ -11,7 +11,7 @@ import { Board, type OwnView } from '@/features/board/Board';
 import { changes, CurvesView, type CurvePlotted } from '@/features/board/views/CurvesView';
 import { kindOfType, type BoardModel } from '@/features/board/models';
 import { useBoardState } from '@/features/board/state';
-import type { FitCurves } from '@/shared/api/contract';
+import type { SetupCurves } from '@/shared/api/contract';
 import type { Curve } from '@/shared/plot/curves';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
 import {
@@ -179,7 +179,7 @@ function CompareCurves({ known, name }: { known: Known[]; name: string }) {
 // direction), in its colour, each named after the result, as files name it
 // (e.g. 'fit-run1 rotation_disk')
 function curvesOfResult(
-  { curves, radii }: FitCurves,
+  { curves, radii }: SetupCurves,
   family: string,
   result: CompareResult,
 ): Curve[] {

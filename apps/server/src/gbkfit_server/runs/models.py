@@ -127,7 +127,7 @@ type AnyRun = Annotated[
 
 
 class Runs(Model):
-    """The runs of the fits of a project, by setup and number."""
+    """The runs of a project, by setup and number."""
     order: int
     """They are as every event of up to this order told them."""
     runs: tuple[AnyRun, ...]

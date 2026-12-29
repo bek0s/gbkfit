@@ -7,7 +7,7 @@
 import { coloursOf, partsOf } from '@/entities/galaxy/colours';
 import { curvesOf, drawnAs, massCurves, motionsOf } from '@/entities/galaxy/curves';
 import type { Options } from '@/entities/library/schema';
-import type { FitCurves, Curve as RadialCurve } from '@/shared/api/contract';
+import type { SetupCurves, Curve as RadialCurve } from '@/shared/api/contract';
 import type { Curve } from '@/shared/plot/curves';
 import { changes, type CurvePlotted } from './views/CurvesView';
 
@@ -20,7 +20,7 @@ export interface CurvesOf {
 // The plots of a galaxy (its options), or of a component of it, but of the
 // curves that do not change with the radius
 export function plotsOf(
-  { curves }: FitCurves,
+  { curves }: SetupCurves,
   component: string | null,
   galaxy: Options,
 ): CurvePlotted[] {

@@ -42,7 +42,7 @@ class ObservationDraft(Draft):
 class SetupDraft(Model):
     """A setup of a project."""
     project: str
-    name: str
-    """Its place among the setups, whether it is saved or not."""
+    setup: str
+    """Its name, whether it is saved or not."""
     content: Options | None = None
     """null: as it is saved."""

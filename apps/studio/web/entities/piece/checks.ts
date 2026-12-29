@@ -5,9 +5,6 @@ import { queryOptions, useQuery, type QueryFunctionContext } from '@tanstack/rea
 import { useEffect } from 'react';
 import { checksKey } from '@/entities/project/renew';
 
-interface Check {
-  name: string;
-}
 interface Checks<C> {
   checks: C[];
   nleft: number;
@@ -18,8 +15,10 @@ type Ask<C> = (
 ) => Promise<Checks<C>>;
 
 /** The pieces of a folder that a list shows, and how the server is asked for their checks. */
-export interface CheckedFolder<C extends Check> {
+export interface CheckedFolder<C> {
   folder: string;
+  /** The name of the piece that a check is of. */
+  nameOf: (check: C) => string;
   ask: Ask<C>;
   /** The names of those on the screen. */
   onScreen: Set<string>;
@@ -27,8 +26,8 @@ export interface CheckedFolder<C extends Check> {
 
 const DRAWN_MS = 50;
 
-export const checksQuery = <C extends Check>(
-  { folder, ask, onScreen }: CheckedFolder<C>,
+export const checksQuery = <C>(
+  { folder, nameOf, ask, onScreen }: CheckedFolder<C>,
   project: string,
 ) =>
   queryOptions({
@@ -40,17 +39,17 @@ export const checksQuery = <C extends Check>(
         const { checks, nleft } = await ask({ project, first: [...onScreen] }, signal);
         if (nleft === 0) return checks;
         // Those left are as they were until they are checked
-        const names = new Set(checks.map(({ name }) => name));
+        const names = new Set(checks.map(nameOf));
         client.setQueryData<C[]>(queryKey, (before = []) => [
           ...checks,
-          ...before.filter(({ name }) => !names.has(name)),
+          ...before.filter((check) => !names.has(nameOf(check))),
         ]);
       }
     },
   });
 
 /** What was found of a piece, as it is saved (undefined: not known yet). */
-export function useCheck<C extends Check>(
+export function useCheck<C>(
   checked: CheckedFolder<C>,
   project: string,
   name: string,
@@ -64,6 +63,6 @@ export function useCheck<C extends Check>(
   }, [onScreen, name, isOnScreen]);
   return useQuery({
     ...checksQuery(checked, project),
-    select: (checks) => checks.find((check) => check.name === name),
+    select: (checks) => checks.find((check) => checked.nameOf(check) === name),
   }).data;
 }

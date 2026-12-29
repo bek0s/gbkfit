@@ -13,8 +13,8 @@ from gbkfit_server.api.contract import BINARY
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.arrays import encode_arrays
-from gbkfit_server.rendering.fit_curves import FitCurves, RunCurvesRequest
 from gbkfit_server.rendering.run_light import RunLightRequest
+from gbkfit_server.rendering.setup_curves import RunCurvesRequest, SetupCurves
 from gbkfit_server.runs.details import RunDetail
 from gbkfit_server.runs.exports import Export
 from gbkfit_server.runs.logs import Log
@@ -40,8 +40,8 @@ router = APIRouter()
 @router.get('/runs')
 async def get_runs(server: ServerDep, project: str) -> Runs:
     """
-    Return the runs of the fits of a project, whoever started them. From
-    then on the events tell what changes of them.
+    Return the runs of a project, whoever started them. From then on the
+    events tell what changes of them.
     """
     return await server.runs.of(project)
 
@@ -155,7 +155,7 @@ async def run_curves(
         server: ServerDep, run: str, gone: GoneDep,
         galaxy: Annotated[int, Query(ge=0)] = 0,
         samples: Annotated[int, Query(ge=1, le=1000)] = 100
-) -> FitCurves:
+) -> SetupCurves:
     """
     Return the curves of a galaxy of a run at its best fit, with their
     bands over no more than so many samples of its parameters, if it has
