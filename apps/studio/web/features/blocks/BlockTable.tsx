@@ -275,8 +275,6 @@ export function BlockLink({
   return (
     <button
       type="button"
-      // (not a stop of Tab: the row is)
-      tabIndex={-1}
       className={styles.link}
       title={`Shared: open the ${kind} ${name}`}
       onClick={(event) => {
