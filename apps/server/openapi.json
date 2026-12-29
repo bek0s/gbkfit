@@ -3807,6 +3807,80 @@
         "title": "Box",
         "description": "The pixels between two corners, both in it."
       },
+      "ChannelVelocities": {
+        "properties": {
+          "quantity": {
+            "$ref": "#/components/schemas/SpectralQuantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "convention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DopplerConvention"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: they are not velocities, or it is not known."
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Medium"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of wavelengths, and of the rest wavelength of velocities; null: of\nneither."
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestFrame"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the unit that people read it in; null: not known."
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quantity",
+          "unit",
+          "convention",
+          "medium",
+          "frame",
+          "rest",
+          "values"
+        ],
+        "title": "ChannelVelocities",
+        "description": "The velocity of every channel, and what they are."
+      },
       "Channels": {
         "properties": {
           "quantity": {
@@ -4991,7 +5065,7 @@
           "spectral_axis": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SpectralAxis"
+                "$ref": "#/components/schemas/ChannelVelocities"
               },
               {
                 "type": "null"

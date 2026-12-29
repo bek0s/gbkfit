@@ -506,6 +506,34 @@ def test_the_model_of_a_cube_is_given_as_fits_with_its_rotation(client):
         of=of, item='spectra', kind='data')).status_code == 422
 
 
+def test_the_velocities_of_an_evaluation_are_said_as_stated(client, root):
+    def axis(of):
+        return evaluated(client, of)[0]['spectral_axis']
+    # By the options of an observation, or by the header of its data
+    stated = axis(through(CUBE | dict(spectral=dict(
+        size=3, step=20, rval=500, rest='6562.8 Angstrom', medium='air',
+        frame='barycentric')), GAS))
+    assert stated == dict(
+        quantity='velocity', unit='km s-1', convention='optical',
+        medium='air', frame='barycentric',
+        rest=dict(value=pytest.approx(6562.8), unit='Angstrom'),
+        values=pytest.approx([480, 500, 520]))
+    write_cube(
+        root, 'hi.fits', np.ones((3, 10, 20)), CTYPE3='VRAD', CUNIT3='km/s',
+        CRVAL3=500, CRPIX3=2, CDELT3=20, RESTFRQ=1420.405752e6,
+        SPECSYS='LSRK')
+    assert axis(through(
+        dict(type='pixel_spectra'), GAS, dataset=dict(
+            type='pixel_spectra', data='data/hi.fits', error=1))) \
+        == stated | dict(
+            convention='radio', medium=None, frame='lsrk',
+            rest=dict(value=pytest.approx(1.420405752), unit='GHz'))
+    # What no one states is not known
+    unstated = axis(through(CUBE, GAS))
+    assert (unstated['convention'], unstated['frame'], unstated['rest']) \
+        == ('radio', None, None)
+
+
 @pytest.mark.parametrize('kind', ['model', 'mock'])
 def test_a_file_of_an_evaluation_has_its_unit_and_its_beam(client, kind):
     # Of an observation without data, whose options state them

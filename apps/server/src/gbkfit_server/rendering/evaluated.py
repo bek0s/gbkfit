@@ -20,16 +20,20 @@ from gbkfit.units import format_unit
 from gbkfit_server.model import Model, Point, Problem, Unit
 from gbkfit_server.scene.axes import (
     KMS,
+    ChannelVelocities,
     PSFWidth,
     SkyFrame,
-    SpectralAxis,
     velocity_axis,
 )
 from gbkfit_server.scene.lines import CubeLine
 from gbkfit_server.scene.placement import Placement
 from gbkfit_server.scene.responses import psf_width
 from gbkfit_server.scene.rotation import Rotation
-from gbkfit_server.scene.sampling import channel_velocities, field_of
+from gbkfit_server.scene.sampling import (
+    channel_velocities,
+    field_of,
+    spectral_coordinates,
+)
 from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cubes import ARRAY_KINDS, ArrayKind, Cube, Cubes
 from gbkfit_server.views.cut import CutViews
@@ -91,7 +95,7 @@ class EvaluationFacts(Model):
     """null: no pixels on the sky."""
     slit_positions: tuple[float, ...] | None
     """Along the slit, from its reference; arcsec, null: no slit."""
-    spectral_axis: SpectralAxis | None
+    spectral_axis: ChannelVelocities | None
     """null: no channels."""
     central_channel: int | None
     """Of the light of the data; null: they have no cube with light."""
@@ -232,7 +236,7 @@ def evaluated_through(
             for name, kinds in items.items()),
         sky=_sky_of(observation),
         slit_positions=_slit_positions_of(observation),
-        spectral_axis=_spectral_axis_of(observation),
+        spectral_axis=_velocities_of(observation),
         central_channel=None if cube is None else cube['data'].measures.get(
             'central_channel', lambda: _central_channel(
                 cube['data'].array,
@@ -263,7 +267,9 @@ def items_of(
     label : str, optional
         The label of the observation, if they have those of others too.
     """
-    axis = _spectral_axis_of(observation)
+    channels = _velocities_of(observation)
+    axis = None if channels is None \
+        else velocity_axis(np.array(channels.values))
     items: Items = {}
     for output in outputs.values():
         name = output.ids.get('item')
@@ -366,13 +372,16 @@ def _slit_positions_of(observation: Any) -> tuple[float, ...] | None:
     return tuple(observation.grid().spatial().centres(0).tolist())
 
 
-def _spectral_axis_of(observation: Any) -> SpectralAxis | None:
-    """Return the spectral axis of an observation, if it has one."""
+def _velocities_of(observation: Any) -> ChannelVelocities | None:
+    """Return the velocities of the channels of an observation."""
     if not isinstance(observation, ObservationSky):
         return None
     axis = observation.spectral()
     velocities = None if axis is None else channel_velocities(axis)
-    return None if velocities is None else velocity_axis(velocities)
+    if axis is None or velocities is None:
+        return None
+    return ChannelVelocities(
+        **dict(spectral_coordinates(axis)), values=tuple(velocities.tolist()))
 
 
 def _psf_of(observation: Any) -> PSFWidth | None:

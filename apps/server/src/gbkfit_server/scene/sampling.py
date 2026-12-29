@@ -17,7 +17,7 @@ from gbkfit.observation import (
 )
 from gbkfit_server.model import Model, Point
 
-from .axes import Channels, velocities_of
+from .axes import Channels, SpectralCoordinates, velocities_of
 
 
 __all__ = [
@@ -30,7 +30,8 @@ __all__ = [
     'field_of',
     'nregions_of',
     'region_map',
-    'sampling_of'
+    'sampling_of',
+    'spectral_coordinates'
 ]
 
 
@@ -133,12 +134,15 @@ def channels_of(observation: Any) -> Channels | None:
     velocities, step = channel_velocities(spectral), spectral.step()
     if velocities is None or step is None:
         return None
-    known = SpectralCoords(
-        spectral.rest(), spectral.medium(), spectral.convention(),
-        spectral.frame())
     return Channels(
-        **dict(velocities_of(known)), first=float(velocities[0]),
+        **dict(spectral_coordinates(spectral)), first=float(velocities[0]),
         last=float(velocities[-1]), width=step, nchannels=len(velocities))
+
+
+def spectral_coordinates(axis: SpectralAxis) -> SpectralCoordinates:
+    """Return what the velocities of a spectral axis are."""
+    return velocities_of(SpectralCoords(
+        axis.rest(), axis.medium(), axis.convention(), axis.frame()))
 
 
 def channel_velocities(axis: SpectralAxis) -> np.ndarray | None:

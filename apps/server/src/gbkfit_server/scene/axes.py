@@ -22,6 +22,7 @@ from gbkfit_server.model import Model, Point, Quantity
 __all__ = [
     'KMS',
     'Beam',
+    'ChannelVelocities',
     'Channels',
     'PSFWidth',
     'SkyFrame',
@@ -66,6 +67,11 @@ class Channels(SpectralCoordinates):
     width: float
     """Negative if the coordinates fall along the channels."""
     nchannels: int
+
+
+class ChannelVelocities(SpectralCoordinates):
+    """The velocity of every channel, and what they are."""
+    values: tuple[float, ...]
 
 
 class SpectralAxis(Model):
