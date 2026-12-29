@@ -175,6 +175,7 @@ def test_the_list_says_what_each_run_is(client, root):
         setup='disk', number=2,
         problem="it never started, or failed before it wrote anything")
     assert third['state'] == 'unreadable' and third['setup'] == 'thin/disk'
+    assert third['problem'].startswith('its gbkfit.json cannot be read: ')
     assert root not in third['problem']
 
 

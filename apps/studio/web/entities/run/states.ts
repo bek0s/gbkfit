@@ -46,7 +46,7 @@ const SIGNS: Record<AnyRun['state'], [word: string, sign: string, look: string]>
   paused: ['Paused', '❚❚', 'paused'],
   stopped: ['Stopped', '■', 'stopped'],
   failed: ['Failed', '✕', 'failed'],
-  unreadable: ['unknown', '·', 'unknown'],
+  unreadable: ['Unreadable', '✕', 'failed'],
 };
 
 export interface Signed {
@@ -54,13 +54,14 @@ export interface Signed {
   sign: string;
   /** How it looks: 'warned' of one that is done with something wrong. */
   state: string;
-  /** All that is wrong with it, in lines (null: nothing). */
+  /** Why it failed, or all that is wrong with it, in lines (null: nothing). */
   warning: string | null;
 }
 
 /** The state of a run, as a word and a sign (never colour alone). */
 export function signOf(run: AnyRun): Signed {
   const [word, sign, state] = SIGNS[run.state];
+  if ('problem' in run && run.problem !== null) return { word, sign, state, warning: run.problem };
   const warnings = run.state === 'complete' ? run.warnings : [];
   const warned = warnedText(warnings);
   return warned === null

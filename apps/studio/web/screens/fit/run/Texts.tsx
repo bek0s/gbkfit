@@ -30,8 +30,8 @@ export function RecipeText({ run }: { run: FitRun }) {
 export function LogText({ run }: { run: FitRun }) {
   const path = run.pathOf('log');
   const text = useFileText(path, run.isRunning ? 3000 : false, run.version);
-  // (why one failed, which its log can lack)
-  const failure = run.entry.state === 'failed' ? run.entry.problem : null;
+  // (why one failed, which its log can lack, or cannot be read)
+  const failure = 'problem' in run.entry ? run.entry.problem : null;
   return (
     <>
       {failure && <pre className="fit-text fit-failure">{failure}</pre>}

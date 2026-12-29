@@ -154,7 +154,7 @@ function detailOf(
 }
 
 // How the latest run of a fit went, in a word, and how it looks (of one
-// that waits, or cannot be read, nothing is said: the one before it is)
+// that waits nothing is said: the one before it is)
 const LATEST: Partial<Record<AnyRun['state'], [word: string, look: string]>> = {
   complete: ['done', 'complete'],
   paused: ['❚❚ paused', 'paused'],
@@ -163,6 +163,7 @@ const LATEST: Partial<Record<AnyRun['state'], [word: string, look: string]>> = {
   running: ['● running', 'running'],
   stopping: ['● running', 'running'],
   failed: ['✕ failed', 'failed'],
+  unreadable: ['✕ unreadable', 'failed'],
 };
 
 function detail(text: string | null, state?: string): ReactNode {

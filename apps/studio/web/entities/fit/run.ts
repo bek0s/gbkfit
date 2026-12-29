@@ -31,7 +31,8 @@ export interface FitRun {
   products: Product[];
   // The path of its product of a kind (null: none)
   pathOf: (kind: string) => string | null;
-  // Its result (null: none, or not read), and why it cannot be read
+  // Its result (null: none, or not read), and why it, or the whole run,
+  // cannot be read
   result: FitResult | null;
   failed: string | null;
   // Its recipe as it ran; and that which starts at its best fit: its path,
@@ -66,7 +67,12 @@ export function observationType(options: Options | null | undefined): string | n
 
 export function useFitRun(entry: AnyRun | null): FitRun | null {
   const run = entry?.run ?? null;
-  const manifest = useManifest(run).data;
+  const isUnreadable = entry?.state === 'unreadable';
+  const { data: manifest, isError } = useManifest(isUnreadable ? null : run);
+  // (why it has no files: they cannot be read, or it failed before it wrote
+  // any)
+  const lacking =
+    entry !== null && 'problem' in entry && (isUnreadable || isError) ? entry.problem : null;
   const products = manifest?.products ?? [];
   const pathOf = (kind: string) => {
     const product = products.find((p) => p.kind === kind);
@@ -98,12 +104,13 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
     isRunning,
     isReading:
       !isRunning &&
+      lacking === null &&
       (manifest === undefined || text.isLoading || (bestPath !== null && best === undefined)),
     version,
     products,
     pathOf,
     result,
-    failed: text.error?.message ?? null,
+    failed: lacking ?? text.error?.message ?? null,
     config: isObject(config) ? config : null,
     bestPath,
     best: isObject(best) ? best : null,

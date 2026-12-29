@@ -24,14 +24,7 @@ import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { useRunsOf, useStartRun, useStopRun } from '@/entities/run/queries';
-import {
-  hasConverged,
-  hasResult,
-  isGoing,
-  nameOf,
-  signOf,
-  type FittedRun,
-} from '@/entities/run/states';
+import { hasConverged, hasResult, nameOf, signOf, type FittedRun } from '@/entities/run/states';
 import {
   BlockLink,
   BlockRow,
@@ -167,7 +160,7 @@ function FitRow({
   ).map(({ run }) => run);
   const lowest = { chi2: lowestOf(compared, 'reduced_chi2'), bic: lowestOf(compared, 'bic') };
   const none = <NoValue reading={setup === undefined} />;
-  const changes = useChangeTexts(project, name, latest && !isGoing(latest) ? latest.run : null);
+  const changes = useChangeTexts(project, name, latest && 'updated' in latest ? latest.run : null);
   // (its runs share their data and their model)
   const shared = useSharedChanges(project, name, runs);
   const submit = useStartRun(project);
@@ -313,7 +306,7 @@ function FitRow({
       <td className="fits-latest">
         {latest ? (
           <span className="run-state">
-            <span className="fits-when">{created && when(created)}</span>
+            <span className="fits-when">{created ? when(created) : <NoValue />}</span>
             {'progress' in latest || latest.state === 'starting' ? (
               <Progress report={'progress' in latest ? latest.progress : null} />
             ) : (

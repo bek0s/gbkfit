@@ -38,6 +38,16 @@ describe('the state of a run', () => {
     expect(signOf(ended({ state: 'stopped' })).word).toBe('Stopped');
   });
 
+  it('of a run that failed, or cannot be read, says why', () => {
+    const problem = 'it never started';
+    const failed = { word: 'Failed', sign: '✕', state: 'failed', warning: problem };
+    expect(signOf(ended({ state: 'failed', problem }))).toEqual(failed);
+    expect(signOf({ ...place, state: 'unreadable', problem })).toEqual({
+      ...failed,
+      word: 'Unreadable',
+    });
+  });
+
   it('of a run that is done says the worst of its result, and how much more is wrong', () => {
     const warnings = [warning('not_minimum', 'it stopped before'), warning('limits', 'at b')];
     expect(signOf(ended({ warnings }))).toEqual({

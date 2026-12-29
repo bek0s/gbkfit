@@ -12,6 +12,7 @@ import os
 from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple
 
+import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.background import Repeated
@@ -537,8 +538,9 @@ def _read_run(
     try:
         files = read_files(project, path, known.files)
     except ValueError as e:
-        return _Read(
-            known.place, None, str(e.__cause__ or e), is_older, None, None)
+        why = str(e) if e.__cause__ is None \
+            else f"its {gbkfit.outputs.MANIFEST} cannot be read: {e.__cause__}"
+        return _Read(known.place, None, why, is_older, None, None)
     if files is None or files.state != 'running' \
             or files.progress_file is None:
         return _Read(known.place, files, None, is_older, None, None)
