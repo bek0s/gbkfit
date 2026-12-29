@@ -1,6 +1,6 @@
 import { useElementSize } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { LensView } from '@/shared/api/queries';
+import type { LensDrawing } from '@/entities/lens/queries';
 import { useRamp } from '@/shared/design/ramp';
 import { fmt, readable } from '@/shared/lib/format';
 import { paintRaster } from '@/shared/map/paint';
@@ -43,7 +43,7 @@ export function Plane({
   onDrag,
   children,
 }: {
-  view: LensView;
+  view: LensDrawing;
   // The half-width of its field, about the centre of the view
   half: number;
   // Where a position is on the ramp of the colours, from 0 to 1
@@ -125,7 +125,7 @@ export function Plane({
           </svg>
         </>
       )}
-      <ScaleBar length={barLength(view.half)} half={half} />
+      <ScaleBar length={barLength(view.half_width)} half={half} />
       <Compass />
       {pointer && (
         <InPlace name="readout">

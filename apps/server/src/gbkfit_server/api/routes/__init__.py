@@ -10,7 +10,6 @@ from fastapi import APIRouter
 from . import (
     data,
     descriptions,
-    drawings,
     evaluations,
     events,
     library,
@@ -31,5 +30,5 @@ __all__ = [
 router = APIRouter()
 for module in (
         server, library, projects, pieces, data, descriptions,
-        drawings, evaluations, renders, runs, preparations, events):
+        evaluations, renders, runs, preparations, events):
     router.include_router(module.router)

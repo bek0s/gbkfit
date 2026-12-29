@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { fieldsOf, lightOf, raysOf, type Source } from '@/entities/lens/deflection';
-import type { LensView } from '@/shared/api/queries';
+import type { LensDrawing } from '@/entities/lens/queries';
 import { readable } from '@/shared/lib/format';
 import { onScale } from '@/shared/map/scale';
 import { Curves } from './Curves';
@@ -23,7 +23,7 @@ export function ImagePlane({
   onPick,
   onHandle,
 }: {
-  view: LensView;
+  view: LensDrawing;
   source: Source;
   mode: Mode;
   hasCurves: boolean;
@@ -58,7 +58,7 @@ export function ImagePlane({
   return (
     <Plane
       view={view}
-      half={view.half}
+      half={view.half_width}
       map={map}
       diverging={diverging}
       read={read}
@@ -81,7 +81,12 @@ export function ImagePlane({
             </circle>
           ))}
           {handles && (
-            <HandleShapes handles={handles} half={view.half} place={place} onHandle={onHandle} />
+            <HandleShapes
+              handles={handles}
+              half={view.half_width}
+              place={place}
+              onHandle={onHandle}
+            />
           )}
         </>
       )}

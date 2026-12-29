@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { lightOf, type Source } from '@/entities/lens/deflection';
-import type { LensView } from '@/shared/api/queries';
+import type { LensDrawing } from '@/entities/lens/queries';
 import { snap } from '@/shared/lib/values';
 import { Curves } from './Curves';
 import { Knob } from './Knob';
@@ -15,12 +15,12 @@ export function SourcePlane({
   hasCurves,
   onSource,
 }: {
-  view: LensView;
+  view: LensDrawing;
   source: Source;
   hasCurves: boolean;
   onSource: (source: Source) => void;
 }) {
-  const half = view.half / 2;
+  const half = view.half_width / 2;
   const map = useCallback((x: number, y: number) => lightOf(source, x, y), [source]);
   const rounded = (value: number) => snap(value, [0, 2 * half]);
   return (

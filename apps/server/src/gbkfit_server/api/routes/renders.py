@@ -36,6 +36,7 @@ from gbkfit_server.views.instruments import (
     view_lsf,
     view_psf,
 )
+from gbkfit_server.views.lenses import LensRequest, LensView, view_lens
 from gbkfit_server.workspace.drafts import ObservationDraft
 
 
@@ -126,6 +127,17 @@ async def view_setup_curves(
     """
     curves = await server.renders.render(request, gone)
     return FitCurvesInfo.model_validate(curves, from_attributes=True)
+
+
+@router.post(
+    '/renders/lens', response_class=ArraysResponse,
+    responses=arrays_of(LensView))
+def render_lens(server: ServerDep, body: LensRequest) -> ArraysResponse:
+    """
+    Draw what a lens makes of a source behind it: its deflection over a
+    field, its critical curves and its caustics.
+    """
+    return ArraysResponse(encode_arrays(*view_lens(server.workspace, body)))
 
 
 @router.post(

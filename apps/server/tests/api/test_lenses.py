@@ -2,15 +2,16 @@
 
 import math
 
+import numpy as np
 import pytest
 
-from answers import described
+from answers import described, read_arrays, rendered
 
 
 # A lens of an SIE and a shear, its strengths quoted for a source at 1.5
 LENS = dict(name='lens', redshift=0.5, source_redshift=1.5, pieces=[
     dict(type='sie'), dict(type='shear')])
-LENS_PROPERTIES = dict(
+VALUES = dict(
     sie_theta_e=1.2, sie_q=1, sie_posa=0, sie_xpos=0, sie_ypos=0,
     shear_gamma=0, shear_posa=0)
 
@@ -42,21 +43,21 @@ def test_the_parameters_of_a_lens_are_described(client):
 def test_the_field_of_a_lens_is_fitted_to_it(client):
     # About the middle of the centres of its pieces, round; one of no
     # Einstein radius, of 4 arcsec; a field given is kept
-    def view(lens, properties, **field):
-        return client.post('/api/v1/views/lens', json=dict(
-            project='study', lens=lens, properties=properties, size=32,
-            **field)).json()
-    moved = view(LENS, LENS_PROPERTIES | dict(sie_xpos=3, sie_ypos=-1))
-    assert (moved['half'], moved['centre']) == (4, [3, -1])
-    wider = view(LENS, LENS_PROPERTIES | dict(sie_theta_e=5))
-    assert wider['half'] == 15
+    def view(lens, values, **field):
+        view, _ = read_arrays(rendered(
+            client, 'lens', lens, values=values, size=32, **field))
+        return view
+    moved = view(LENS, VALUES | dict(sie_xpos=3, sie_ypos=-1))
+    assert (moved['half_width'], moved['centre']) == (4, [3, -1])
+    wider = view(LENS, VALUES | dict(sie_theta_e=5))
+    assert wider['half_width'] == 15
     sheared = view(
         LENS | dict(pieces=[dict(type='shear')]),
         dict(shear_gamma=0.05, shear_posa=0))
-    assert (sheared['half'], sheared['centre']) == (2, [0, 0])
+    assert (sheared['half_width'], sheared['centre']) == (2, [0, 0])
     assert sheared['critical'] == []
-    given = view(LENS, LENS_PROPERTIES, half=1.5, centre=[0.5, 0])
-    assert (given['half'], given['centre']) == (1.5, [0.5, 0])
+    given = view(LENS, VALUES, half_width=1.5, centre=[0.5, 0])
+    assert (given['half_width'], given['centre']) == (1.5, [0.5, 0])
 
 
 def test_a_lens_is_drawn_without_its_hidden_pieces(client):
@@ -65,33 +66,31 @@ def test_a_lens_is_drawn_without_its_hidden_pieces(client):
     lens = LENS | dict(pieces=[
         dict(type='sie', source_redshift=3.0), dict(type='shear')])
 
-    def view(properties, hidden):
-        response = client.post('/api/v1/views/lens', json=dict(
-            project='study', lens=lens, properties=properties, size=32,
-            half=3, centre=[0, 0], hidden=hidden))
-        assert response.status_code == 200, response.text
-        return response.json()
-    sheared = LENS_PROPERTIES | dict(shear_gamma=0.1)
-    alone = view(LENS_PROPERTIES, [])
-    hidden = view(sheared, [1])
-    assert hidden['alpha_x'] == alone['alpha_x']
-    assert hidden['critical'] == alone['critical']
-    assert view(sheared, [])['alpha_x'] != alone['alpha_x']
+    def view(values, hidden):
+        view, deflection = read_arrays(rendered(
+            client, 'lens', lens, values=values, size=32, half_width=3,
+            centre=[0, 0], hidden=hidden))
+        return view['critical'], deflection['alpha_x']
+    sheared = VALUES | dict(shear_gamma=0.1)
+    alone, alone_x = view(VALUES, [])
+    hidden, hidden_x = view(sheared, [1])
+    assert hidden == alone
+    np.testing.assert_array_equal(hidden_x, alone_x)
+    assert np.any(view(sheared, [])[1] != alone_x)
 
 
 def test_a_lens_is_drawn_without_the_masses_of_galaxies(client):
     # Which their setups lay out: drawn as if they bent nothing, and
     # said to be left out
     def view(pieces):
-        response = client.post('/api/v1/views/lens', json=dict(
-            project='study', lens=LENS | dict(pieces=pieces),
-            properties=LENS_PROPERTIES, size=32, half=3, centre=[0, 0]))
-        assert response.status_code == 200, response.text
-        return response.json()
-    alone = view(LENS['pieces'])
-    with_mass = view([*LENS['pieces'], dict(type='mass', galaxy='ngc')])
-    assert with_mass['alpha_x'] == alone['alpha_x']
-    assert with_mass['left_out'] == ['mass']
+        return read_arrays(rendered(
+            client, 'lens', LENS | dict(pieces=pieces), values=VALUES,
+            size=32, half_width=3, centre=[0, 0]))
+    _, alone = view(LENS['pieces'])
+    header, with_mass = view([
+        *LENS['pieces'], dict(type='mass', galaxy='ngc')])
+    np.testing.assert_array_equal(with_mass['alpha_x'], alone['alpha_x'])
+    assert header['left_out'] == ['mass']
 
 
 def test_a_lens_is_drawn_for_one_source(client):
@@ -100,9 +99,8 @@ def test_a_lens_is_drawn_for_one_source(client):
     # source of the lens; of the first quoted piece, if the lens has
     # none
     def ring(lens):
-        view = client.post('/api/v1/views/lens', json=dict(
-            project='study', lens=lens, properties=LENS_PROPERTIES,
-            size=96)).json()
+        view, _ = read_arrays(rendered(
+            client, 'lens', lens, values=VALUES, size=96))
         curve = max(view['critical'], key=len)
         return sum(math.hypot(x, y) for x, y in curve) / len(curve)
     farther = LENS | dict(pieces=[
@@ -119,20 +117,22 @@ def test_a_lens_shows_its_critical_curves_and_caustics(client):
     # Einstein radius, whose caustic is a point at its centre; the field
     # of the view fitted to it: 2.5 Einstein radii, rounded up to
     # 8 arcsec across
-    view = client.post('/api/v1/views/lens', json=dict(
-        project='study', lens=LENS, properties=LENS_PROPERTIES,
-        size=96)).json()
-    assert view['half'] == 4
+    view, deflection = read_arrays(rendered(
+        client, 'lens', LENS, values=VALUES, size=96))
+    assert view['half_width'] == 4
     assert view['centre'] == [0, 0]
     assert view['source_redshift'] == 1.5
-    assert len(view['alpha_x']) == 96 * 96
+    assert deflection['alpha_y'].shape == (96, 96)
+    # At its top right, it points away from its centre: y is up
+    assert deflection['alpha_x'][-1, -1] > 0
+    assert deflection['alpha_y'][-1, -1] > 0
+    assert deflection['alpha_y'][0, -1] < 0
     ring = max(view['critical'], key=len)
     radii = [math.hypot(x, y) for x, y in ring]
     assert sum(radii) / len(radii) == pytest.approx(1.2, rel=0.02)
     caustic = view['caustics'][view['critical'].index(ring)]
     assert max(math.hypot(x, y) for x, y in caustic) < 0.05
     assert view['left_out'] == []
-    response = client.post('/api/v1/views/lens', json=dict(
-        project='study', lens=LENS, properties=dict(sie_theta_e=1),
-        size=32))
-    assert response.status_code in (400, 422)
+    response = rendered(
+        client, 'lens', LENS, values=dict(sie_theta_e=1), size=32)
+    assert response.status_code == 422

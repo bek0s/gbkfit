@@ -2191,6 +2191,45 @@
         }
       }
     },
+    "/renders/lens": {
+      "post": {
+        "summary": "Render Lens",
+        "description": "Draw what a lens makes of a source behind it: its deflection over a\nfield, its critical curves and its caustics.",
+        "operationId": "render_lens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LensRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/LensView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/renders/lsf": {
       "post": {
         "summary": "Render Lsf",
@@ -3017,45 +3056,6 @@
               "application/vnd.gbkfit.arrays": {
                 "schema": {
                   "$ref": "#/components/schemas/GalaxyVolumeInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/lens": {
-      "post": {
-        "summary": "View Lens",
-        "description": "Return what a lens makes of a source behind it: its deflection over\na field, its critical curves and its caustics.",
-        "operationId": "view_lens",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LensViewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LensViewInfo"
                 }
               }
             }
@@ -6553,25 +6553,96 @@
         "title": "LensParameter",
         "description": "A parameter of a lens; its owner is its piece."
       },
-      "LensViewInfo": {
+      "LensRequest": {
         "properties": {
-          "half": {
-            "type": "number",
-            "title": "Half"
+          "project": {
+            "type": "string",
+            "title": "Project"
           },
-          "centre": {
-            "prefixItems": [
+          "content": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters, by its names, as the parameters of a setup\ngive them.",
+            "default": {}
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 16.0,
+            "title": "Size",
+            "description": "The points across the field.",
+            "default": 96
+          },
+          "half_width": {
+            "anyOf": [
               {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0.0
               },
               {
-                "type": "number"
+                "type": "null"
               }
             ],
+            "title": "Half Width",
+            "description": "Half the width of the field, arcsec; null: fitted to the lens."
+          },
+          "centre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That of the field, arcsec; null: fitted to the lens."
+          },
+          "hidden": {
+            "items": {
+              "type": "integer"
+            },
             "type": "array",
-            "maxItems": 2,
-            "minItems": 2,
-            "title": "Centre"
+            "title": "Hidden",
+            "description": "The pieces that bend nothing in the view, by index.",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "LensRequest",
+        "description": "A lens to view."
+      },
+      "LensView": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "half_width": {
+            "type": "number",
+            "title": "Half Width",
+            "description": "arcsec"
+          },
+          "centre": {
+            "$ref": "#/components/schemas/Point",
+            "description": "arcsec"
           },
           "source_redshift": {
             "anyOf": [
@@ -6582,148 +6653,54 @@
                 "type": "null"
               }
             ],
-            "title": "Source Redshift"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "alpha_x": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Alpha X"
-          },
-          "alpha_y": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Alpha Y"
+            "title": "Source Redshift",
+            "description": "That of the source it is of: that of the lens, or else of its first\nquoted piece; null: a source at D_ls / D_s = 1."
           },
           "critical": {
             "items": {
               "items": {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
+                "$ref": "#/components/schemas/Point"
               },
               "type": "array"
             },
             "type": "array",
-            "title": "Critical"
+            "title": "Critical",
+            "description": "The lines of its critical curves, arcsec."
           },
           "caustics": {
             "items": {
               "items": {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
+                "$ref": "#/components/schemas/Point"
               },
               "type": "array"
             },
             "type": "array",
-            "title": "Caustics"
+            "title": "Caustics",
+            "description": "Those of its caustics and its cuts, arcsec."
           },
           "left_out": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Left Out"
+            "title": "Left Out",
+            "description": "The pieces that the view leaves out: the masses of galaxies, which\nthe setups of these lay out."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "half",
+          "dtype",
+          "arrays",
+          "half_width",
           "centre",
           "source_redshift",
-          "size",
-          "alpha_x",
-          "alpha_y",
           "critical",
           "caustics",
           "left_out"
         ],
-        "title": "LensViewInfo",
-        "description": "What a lens makes of a source behind it (see Lenses.view and\nLensView): the half-width and the centre of the field (arcsec), the\nredshift of the source it is of (None: at D_ls / D_s = 1), the\npoints across it, the deflection at each (arcsec, row-major, y up),\nthe critical curves and the caustics (lists of [x, y]), and the\npieces left out of it."
-      },
-      "LensViewRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "lens": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Lens"
-          },
-          "properties": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Properties"
-          },
-          "size": {
-            "type": "integer",
-            "maximum": 256.0,
-            "minimum": 16.0,
-            "title": "Size",
-            "default": 96
-          },
-          "half": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Half"
-          },
-          "centre": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Centre"
-          },
-          "hidden": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Hidden",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "lens",
-          "properties"
-        ],
-        "title": "LensViewRequest",
-        "description": "A lens to view (see Lenses.view): as LensRequest, with the\nproperties of its parameters (by the names of the lens), the number\nof points across the field, its half-width and its centre (x and y;\narcsec; by default, fitted to the lens), and the pieces hidden in it\n(by index)."
+        "title": "LensView",
+        "description": "What a lens makes of a source behind it: the arrays 'alpha_x' and\n'alpha_y', its deflection at the points of the field (arcsec;\nny, nx; y up)."
       },
       "Library": {
         "properties": {

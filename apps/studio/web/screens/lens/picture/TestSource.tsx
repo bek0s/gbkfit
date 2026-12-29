@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { magnificationOf, type Source } from '@/entities/lens/deflection';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
-import type { LensView } from '@/shared/api/queries';
+import type { LensDrawing } from '@/entities/lens/queries';
 import { readable } from '@/shared/lib/format';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Slider } from '@/shared/ui/field/Slider';
@@ -18,17 +18,17 @@ export function TestSource({
   source,
   onSource,
 }: {
-  view: LensView;
+  view: LensDrawing;
   source: Source;
   onSource: (source: Source) => void;
 }) {
   const magnification = useMemo(() => magnificationOf(view, source), [view, source]);
   const times = readable(magnification, 3);
   const edited = { source, onSource };
-  const largest = LARGEST * view.half;
+  const largest = LARGEST * view.half_width;
   const spanAbout = (centre: number): [number, number] => [
-    centre - view.half / 2,
-    centre + view.half / 2,
+    centre - view.half_width / 2,
+    centre + view.half_width / 2,
   ];
   return (
     <section className={styles.source} aria-label="The test source">

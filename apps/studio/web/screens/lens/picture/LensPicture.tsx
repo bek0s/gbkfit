@@ -5,7 +5,7 @@
 // which a drag moves, and the numbers of the source, which are not saved.
 import { useState, type ReactNode } from 'react';
 import type { Source } from '@/entities/lens/deflection';
-import type { LensView } from '@/shared/api/queries';
+import type { LensDrawing } from '@/entities/lens/queries';
 import { significant } from '@/shared/lib/format';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { KeyLine } from '@/shared/plot/PlotKey';
@@ -46,7 +46,7 @@ export function LensPicture({
   onHandle,
 }: {
   // What it draws; undefined: nothing yet
-  view: LensView | undefined;
+  view: LensDrawing | undefined;
   note: PictureNote | null;
   onZoom: (isWider: boolean) => void;
   // Fits the field to the lens again
@@ -76,7 +76,7 @@ export function LensPicture({
       <ToolBar
         end={
           <FieldTool
-            text={view ? `${significant(2 * view.half, 3)}″` : ''}
+            text={view ? `${significant(2 * view.half_width, 3)}″` : ''}
             whole="Fit the field to the lens"
             inNarrow="steps"
             onWider={view && (() => onZoom(true))}

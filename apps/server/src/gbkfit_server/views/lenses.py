@@ -3,13 +3,11 @@ What a lens makes of a source behind it, to look at it: its deflection
 over a field of its plane, its critical curves and its caustics.
 """
 
-import dataclasses
 import math
-from collections.abc import Callable, Collection, Mapping, Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import Field
 
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver import DriverHost
@@ -26,13 +24,16 @@ from gbkfit.lensing import (
 )
 from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit_server.errors import input_errors
+from gbkfit_server.model import Options, Point
+from gbkfit_server.processes.arrays import Arrays
+from gbkfit_server.workspace.drafts import Draft
 from gbkfit_server.workspace.workspace import Workspace
 
 
 __all__ = [
+    'LensRequest',
     'LensView',
-    'LensViewInfo',
-    'draw_lens'
+    'view_lens'
 ]
 
 
@@ -54,82 +55,70 @@ _RADII = np.geomspace(1e-3, 1e3, 241)
 _CENTRED = (LensSIE, LensEPL, LensNFW)
 
 
-class LensViewInfo(BaseModel):
+class LensRequest(Draft):
+    """A lens to view."""
+    values: Options = {}
     """
-    What a lens makes of a source behind it (see Lenses.view and
-    LensView): the half-width and the centre of the field (arcsec), the
-    redshift of the source it is of (None: at D_ls / D_s = 1), the
-    points across it, the deflection at each (arcsec, row-major, y up),
-    the critical curves and the caustics (lists of [x, y]), and the
-    pieces left out of it.
+    Those of its parameters, by its names, as the parameters of a setup
+    give them.
     """
-    half: float
-    centre: tuple[float, float]
+    size: int = Field(96, ge=16, le=256)
+    """The points across the field."""
+    half_width: float | None = Field(None, gt=0)
+    """Half the width of the field, arcsec; null: fitted to the lens."""
+    centre: Point | None = None
+    """That of the field, arcsec; null: fitted to the lens."""
+    hidden: tuple[int, ...] = ()
+    """The pieces that bend nothing in the view, by index."""
+
+
+class LensView(Arrays):
+    """
+    What a lens makes of a source behind it: the arrays 'alpha_x' and
+    'alpha_y', its deflection at the points of the field (arcsec;
+    ny, nx; y up).
+    """
+    half_width: float
+    """arcsec"""
+    centre: Point
+    """arcsec"""
     source_redshift: float | None
-    size: int
-    alpha_x: list[float]
-    alpha_y: list[float]
-    critical: list[list[list[float]]]
-    caustics: list[list[list[float]]]
-    left_out: list[str]
-
-
-@dataclasses.dataclass
-class LensView:
     """
-    What a lens makes of a source behind it, at the source_redshift of
-    the lens, or else of its first quoted piece (or at D_ls / D_s = 1
-    without quoted pieces; see _view_source): the field of the view
-    (half its width, arcsec) and the number of points across, the
-    deflection at each point of the plane (arcsec, row-major, y up), its
-    critical curves and its caustics (lists of points), and the pieces
-    left out (the masses of galaxies, which their setups lay out); the
-    field is of a half-width and about a centre (x and y, arcsec); the
-    redshift of the source the view is of (None: at D_ls / D_s = 1).
+    That of the source it is of: that of the lens, or else of its first
+    quoted piece; null: a source at D_ls / D_s = 1.
     """
-    half: float
-    centre: tuple[float, float]
-    source_redshift: float | None
-    size: int
-    alpha_x: list[float]
-    alpha_y: list[float]
-    critical: list[list[list[float]]]
-    caustics: list[list[list[float]]]
-    left_out: list[str]
+    critical: tuple[tuple[Point, ...], ...]
+    """The lines of its critical curves, arcsec."""
+    caustics: tuple[tuple[Point, ...], ...]
+    """Those of its caustics and its cuts, arcsec."""
+    left_out: tuple[str, ...]
+    """
+    The pieces that the view leaves out: the masses of galaxies, which
+    the setups of these lay out.
+    """
 
 
-def draw_lens(
-        workspace: Workspace,
-        project: str,
-        lens: Mapping[str, Any],
-        properties: Mapping[str, Any],
-        size: int,
-        half: float | None = None,
-        centre: tuple[float, float] | None = None,
-        hidden: Collection[int] = ()
-) -> LensView:
+def view_lens(
+        workspace: Workspace, request: LensRequest
+) -> tuple[LensView, dict[str, np.ndarray]]:
     """
-    Return what a lens of the options of a piece of a project makes
-    of a source behind it (see LensView), at the values of the
-    properties of its parameters (see ParamSpace), over a field of
-    the given half-width and centre (by default, fitted to the lens:
-    see _fitted_centre and _fitted_half), without the pieces hidden
-    (by index; the lens is still the whole of it: e.g. its
-    source_redshift and the source of the view are those of all its
-    pieces).
+    Return what a lens makes of a source behind it, and its deflection.
+    Without the pieces hidden, it is still the whole of it: e.g. the
+    source of the view is that of all its pieces.
 
     Raises
     ------
     NotFound
         If the project does not exist.
     Invalid
-        If the lens or the properties are invalid.
+        If the lens or its values are not valid.
     """
-    workspace.open_project(project)
+    workspace.open_project(request.project)
+    hidden = request.hidden
     with input_errors():
-        made = _made(lens)
+        made = Lens.load(dict(request.content))
         values = ParamSpace.from_properties(
-            made.pdescs(), dict(properties)).evaluate()
+            made.pdescs(), dict(request.values)).evaluate()
     values = {
         name: float(np.ravel(values[name])[0]) for name in made.pdescs()}
     # A piece hidden deflects nothing
@@ -160,12 +149,10 @@ def draw_lens(
             galaxies)
         return np.asarray(ax) / view, np.asarray(ay) / view
 
-    if centre is None:
-        centre = _fitted_centre(centres)
-    if half is None:
-        half = _fitted_half(centres, centre, deflection)
-    axis_x = np.linspace(centre[0] - half, centre[0] + half, size)
-    axis_y = np.linspace(centre[1] - half, centre[1] + half, size)
+    centre = request.centre or _fitted_centre(centres)
+    half = request.half_width or _fitted_half(centres, centre, deflection)
+    axis_x = np.linspace(centre[0] - half, centre[0] + half, request.size)
+    axis_y = np.linspace(centre[1] - half, centre[1] + half, request.size)
     x, y = np.meshgrid(axis_x, axis_y)
     # E.g. deflection maps that do not cover the field are a mistake
     with input_errors():
@@ -182,13 +169,14 @@ def draw_lens(
     curves = critical_curves(
         axis_x, axis_y, mapping, (x - ax, y - ay), centres)
     return LensView(
-        float(half), (float(centre[0]), float(centre[1])), source, size,
-        _rounded(ax), _rounded(ay),
-        [_points(*curve.T) for curve in curves.critical],
-        [_points(*curve.T)
-         for curve in (*curves.caustics, *curves.cuts)],
-        [piece.name() for piece in shown
-         if not isinstance(piece, Deflects)])
+        half_width=float(half), centre=(float(centre[0]), float(centre[1])),
+        source_redshift=source,
+        critical=tuple(map(_points, curves.critical)),
+        caustics=tuple(map(_points, (*curves.caustics, *curves.cuts))),
+        left_out=tuple(
+            piece.name() for piece in shown
+            if not isinstance(piece, Deflects))
+    ), dict(alpha_x=ax, alpha_y=ay)
 
 
 class _NoBending:
@@ -204,8 +192,8 @@ class _NoBending:
 
 
 def _fitted_centre(
-        centres: Sequence[tuple[float, float]]
-) -> tuple[float, float]:
+        centres: Sequence[Point]
+) -> Point:
     """
     Return the centre of the field a view of a lens is fitted to: the
     middle of the centres of its pieces (those placed by one), (0, 0) if
@@ -218,8 +206,8 @@ def _fitted_centre(
 
 
 def _fitted_half(
-        centres: Sequence[tuple[float, float]],
-        centre: tuple[float, float],
+        centres: Sequence[Point],
+        centre: Point,
         deflection: Callable[
             [np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
 ) -> float:
@@ -243,7 +231,7 @@ def _fitted_half(
 
 
 def _einstein_radius(
-        centre: tuple[float, float],
+        centre: Point,
         deflection: Callable[
             [np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
 ) -> tuple[float | None, float]:
@@ -291,21 +279,10 @@ def _round_field(field: float, up: bool) -> float:
     return max(r for r in rounds if r <= field * (1 + 1e-9))
 
 
-def _made(lens: Mapping[str, Any]) -> Lens:
-    """Return the lens of options."""
-    return Lens.load(dict(lens))
-
-
-def _points(x: np.ndarray, y: np.ndarray) -> list[list[float]]:
-    """Return points as pairs, rounded."""
-    return [
-        [round(float(a), 5), round(float(b), 5)]
-        for a, b in zip(x, y, strict=True)]
-
-
-def _rounded(values: np.ndarray) -> list[float]:
-    """Return the values of a map, row-major, rounded."""
-    return [round(float(v), 5) for v in values.ravel()]
+def _points(line: np.ndarray) -> tuple[Point, ...]:
+    """Return the points of a line, rounded."""
+    return tuple(
+        (round(x, 5), round(y, 5)) for x, y in line.tolist())
 
 
 def _view_source(lens: Lens) -> float | None:

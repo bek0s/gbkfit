@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { LensView } from '@/shared/api/queries';
 import { fieldsOf, magnificationOf, raysOf } from './deflection';
+import type { LensDrawing } from './queries';
 
 // A sheet of a convergence, which deflects a point by it times where the point is
-function sheet(kappa: number, size = 21): LensView {
+function sheet(kappa: number, size = 21): LensDrawing {
   const half = 2;
   const at = (k: number) => kappa * (-half + (2 * half * k) / (size - 1));
   const alpha = (of: (i: number, j: number) => number) =>
     Array.from({ length: size * size }, (_, k) => of(k % size, Math.floor(k / size)));
   return {
-    half,
+    half_width: half,
     centre: [0, 0],
     size,
     source_redshift: null,
-    alpha_x: alpha((i) => at(i)),
-    alpha_y: alpha((_, j) => at(j)),
+    alphaX: alpha((i) => at(i)),
+    alphaY: alpha((_, j) => at(j)),
     critical: [],
     caustics: [],
     left_out: [],

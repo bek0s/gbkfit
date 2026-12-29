@@ -1,7 +1,7 @@
 // What a lens does to the light of a source behind it, from its deflection on a grid
 // over a field, as the server gives it: each point of the image plane is shot back to the
 // source plane (beta = theta - alpha).
-import type { LensView } from '@/shared/api/queries';
+import type { LensDrawing } from './queries';
 
 // A round test source: its centre and its dispersion, arcsec
 export interface Source {
@@ -17,13 +17,13 @@ export const lightOf = (source: Source, x: number, y: number): number =>
   Math.exp(-((x - source.x) ** 2 + (y - source.y) ** 2) / (2 * source.size ** 2));
 
 // Where the light seen at a point of the image plane comes from, on the source plane
-export function raysOf(view: LensView): AtPoint<[x: number, y: number]> {
+export function raysOf(view: LensDrawing): AtPoint<[x: number, y: number]> {
   const at = gridOf(view);
   return (x, y) => {
     const place = at(x, y);
     return [
-      x - bilinear(view.alpha_x, view.size, place),
-      y - bilinear(view.alpha_y, view.size, place),
+      x - bilinear(view.alphaX, view.size, place),
+      y - bilinear(view.alphaY, view.size, place),
     ];
   };
 }
@@ -31,10 +31,10 @@ export function raysOf(view: LensView): AtPoint<[x: number, y: number]> {
 // The convergence of the lens at a point, half the divergence of its deflection, and its
 // magnification, one over the determinant of the Jacobian of the mapping, with its sign:
 // both by finite differences on the grid
-export function fieldsOf(view: LensView): { kappa: AtPoint<number>; mu: AtPoint<number> } {
-  const { size, half, alpha_x: ax, alpha_y: ay } = view;
+export function fieldsOf(view: LensDrawing): { kappa: AtPoint<number>; mu: AtPoint<number> } {
+  const { size, half_width: half, alphaX: ax, alphaY: ay } = view;
   const step = (2 * half) / (size - 1);
-  const slope = (values: number[], i: number, j: number, along: 'x' | 'y') => {
+  const slope = (values: ArrayLike<number>, i: number, j: number, along: 'x' | 'y') => {
     const [place, stride] = along === 'x' ? [i, 1] : [j, size];
     const [before, after] = [Math.max(0, place - 1), Math.min(size - 1, place + 1)];
     const at = (k: number) => values[j * size + i + (k - place) * stride];
@@ -62,8 +62,8 @@ const POINTS = [300, 900];
 
 // How many times the lens magnifies a source: the light of its images in the field over
 // its own, on points close enough for its size
-export function magnificationOf(view: LensView, source: Source): number {
-  const { half, centre } = view;
+export function magnificationOf(view: LensDrawing, source: Source): number {
+  const { half_width: half, centre } = view;
   const n = Math.min(POINTS[1], Math.max(POINTS[0], Math.ceil((6 * half) / source.size)));
   const step = (2 * half) / n;
   const [x0, y0] = [centre[0] - half + step / 2, centre[1] - half + step / 2];
@@ -75,7 +75,11 @@ export function magnificationOf(view: LensView, source: Source): number {
 }
 
 // The place of a point on the grid of a view, in its steps
-function gridOf({ half, centre: [cx, cy], size }: LensView): AtPoint<[x: number, y: number]> {
+function gridOf({
+  half_width: half,
+  centre: [cx, cy],
+  size,
+}: LensDrawing): AtPoint<[x: number, y: number]> {
   const perArcsec = (size - 1) / (2 * half);
   return (x, y) => [(x - cx + half) * perArcsec, (y - cy + half) * perArcsec];
 }

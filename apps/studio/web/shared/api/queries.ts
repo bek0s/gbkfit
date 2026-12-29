@@ -1,7 +1,7 @@
 // What the page reads from the server and changes on it, with the keys of
 // its cache (which the events of the server refresh, see
 // app/stream.ts).
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { call } from './client';
 import type { GalaxyRenderInfo } from './contract';
@@ -61,66 +61,6 @@ export function useSetupCurves(
       call('post', '/views/setup-curves', { signal, body: { path, setup: setup ?? {}, galaxy } }),
   });
 }
-
-// The field of a view of a lens: its half-width and its centre (x, y;
-// arcsec)
-export type LensFrame = { half: number; centre: [number, number] };
-
-// What a lens makes of a source behind it, at the properties of its
-// parameters, without its pieces hidden (by index): its deflection over a
-// field (null: one the server fits to the lens), its critical curves and
-// its caustics (see the server's LensViewInfo)
-export function useLensView(
-  project: string,
-  lens: Record<string, unknown> | undefined,
-  properties: Record<string, unknown>,
-  frame: LensFrame | null,
-  hidden: number[],
-  size = 96,
-) {
-  const client = useQueryClient();
-  const key = (of: LensFrame | null) =>
-    keys.view(
-      'lens',
-      project,
-      JSON.stringify(lens ?? null),
-      JSON.stringify(properties),
-      size,
-      JSON.stringify(of),
-      hidden.join(','),
-    );
-  // (no placeholder: the screen draws the last view while the next comes)
-  return useQuery({
-    queryKey: key(frame),
-    enabled: lens !== undefined,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const view = await call('post', '/views/lens', {
-        signal,
-        body: {
-          project,
-          lens: lens ?? {},
-          properties,
-          size,
-          half: frame?.half ?? null,
-          centre: frame?.centre ?? null,
-          hidden,
-        },
-      });
-      // (a view of a field fitted to the lens is also the view of that
-      // field, which is asked for next)
-      if (frame === null)
-        client.setQueryData(
-          key({ half: view.half, centre: [view.centre[0], view.centre[1]] }),
-          view,
-        );
-      return view;
-    },
-  });
-}
-
-// A view of a lens (see useLensView)
-export type LensView = NonNullable<ReturnType<typeof useLensView>['data']>;
 
 // A render of a galaxy of options of a block of a project at values of its
 // parameters (see the server's /views/galaxy): its maps by name (light,

@@ -25,7 +25,7 @@ import { LensPicture } from './picture/LensPicture';
 import { LensBlock } from './sheet/LensBlock';
 import { PiecesBlock } from './sheet/PiecesBlock';
 import { useLensDraft } from './useLensDraft';
-import { useLensDrawing } from './useLensDrawing';
+import { useLensPicture } from './useLensPicture';
 import { usePiecesView } from './usePiecesView';
 
 const NO_PROPERTIES: Options = {};
@@ -61,7 +61,7 @@ export function LensScreen({ name }: { name: string }) {
     [data, error],
   );
   const byPiece = useMemo(() => paramsByPiece(pieces, lastDescribed), [pieces, lastDescribed]);
-  const drawing = useLensDrawing({
+  const drawing = useLensPicture({
     project,
     pieces,
     described,

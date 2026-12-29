@@ -3,13 +3,23 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Source } from '@/entities/lens/deflection';
 import type { DescribedLens } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
+import { useLensDrawing, type LensDrawing } from '@/entities/lens/queries';
 import type { Options } from '@/entities/library/schema';
-import { useLensView, type LensFrame, type LensView } from '@/shared/api/queries';
+import type { Point } from '@/shared/api/contract';
 import { nextField } from '@/shared/lib/sky';
 import { useLast } from '@/shared/lib/useLast';
 import type { PictureNote } from './picture/LensPicture';
 
 const SETTLE_MS = 80;
+
+// The points across the field that the lens is worked out at
+const SIZE = 96;
+
+// The field of the picture: its half-width and its centre (x, y), arcsec
+interface Frame {
+  half: number;
+  centre: Point;
+}
 
 // How far the picture reaches until the field is fitted, arcsec
 const REACH = 3;
@@ -17,7 +27,7 @@ const REACH = 3;
 // What the picture of a lens draws: the lens without its hidden pieces, at the values of
 // its parameters, over a field that is fitted to it as the screen opens and then kept as
 // it is edited, until it is zoomed or fitted again
-export function useLensDrawing({
+export function useLensPicture({
   project,
   pieces,
   described,
@@ -36,7 +46,7 @@ export function useLensDrawing({
   hidden: Set<string>;
 }) {
   // null: until the server fits one
-  const [frame, setFrame] = useState<LensFrame | null>(null);
+  const [frame, setFrame] = useState<Frame | null>(null);
   const [source, setSource] = useState<Source>({ x: 0.1, y: 0.05, size: 0.1 });
 
   // Without a piece to show, the picture is of the source as it is, which needs no server
@@ -47,7 +57,7 @@ export function useLensDrawing({
     if (!described || isBare) return null;
     const { of, parameters } = described;
     return {
-      lens: of,
+      content: of,
       values: Object.fromEntries(
         parameters.map((param) => [
           param.name,
@@ -58,12 +68,13 @@ export function useLensDrawing({
     };
   }, [described, isBare, properties, hidden]);
   const [asked] = useDebouncedValue(shown, SETTLE_MS);
-  const { data, isError, error } = useLensView(
-    project,
-    asked?.lens,
-    asked?.values ?? {},
-    frame,
-    asked?.hidden ?? [],
+  const { data, isError, error } = useLensDrawing(
+    asked && {
+      project,
+      ...asked,
+      size: SIZE,
+      ...(frame && { half_width: frame.half, centre: frame.centre }),
+    },
   );
   // The last one stays while the next comes, and while the lens cannot be drawn
   const view = useLast(bare ?? (asked && !isError ? data : undefined));
@@ -72,9 +83,9 @@ export function useLensDrawing({
   const fitted = frame === null && data ? data : null;
   useEffect(() => {
     if (!fitted) return;
-    const { half } = fitted;
-    const [cx, cy] = fitted.centre;
-    setFrame({ half, centre: [cx, cy] });
+    const { half_width: half, centre } = fitted;
+    const [cx, cy] = centre;
+    setFrame({ half, centre });
     setSource((now) =>
       Math.abs(now.x - cx) < half / 2 && Math.abs(now.y - cy) < half / 2
         ? now
@@ -104,27 +115,24 @@ export function useLensDrawing({
       ? frame.half + Math.max(Math.abs(frame.centre[0]), Math.abs(frame.centre[1]))
       : REACH,
     zoom: (isWider: boolean) => {
-      const now = frame ?? view;
-      if (now)
-        setFrame({
-          half: nextField(2 * now.half, isWider) / 2,
-          centre: [now.centre[0], now.centre[1]],
-        });
+      if (!view) return;
+      const { half, centre } = frame ?? { half: view.half_width, centre: view.centre };
+      setFrame({ half: nextField(2 * half, isWider) / 2, centre });
     },
     fit: () => setFrame(null),
   };
 }
 
 // The view of no lens: the source as it is, by default over 4 arcsec about the origin
-function bareView(frame: LensFrame | null): LensView {
+function bareView(frame: Frame | null): LensDrawing {
   const { half, centre } = frame ?? { half: 2, centre: [0, 0] };
   return {
-    half,
+    half_width: half,
     centre,
     source_redshift: null,
     size: 2,
-    alpha_x: [0, 0, 0, 0],
-    alpha_y: [0, 0, 0, 0],
+    alphaX: [0, 0, 0, 0],
+    alphaY: [0, 0, 0, 0],
     critical: [],
     caustics: [],
     left_out: [],
