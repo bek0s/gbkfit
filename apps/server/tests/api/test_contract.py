@@ -1,0 +1,69 @@
+"""The contract of the API (openapi.json), which clients are made of."""
+
+import json
+import pathlib
+import typing
+
+from gbkfit_server.api import openapi
+from gbkfit_server.errors import ErrorType
+
+
+CONTRACT = pathlib.Path(__file__).parents[2] / 'openapi.json'
+
+
+def test_the_contract_is_that_of_the_api():
+    # Python -m gbkfit_server.api > openapi.json writes it
+    assert json.loads(CONTRACT.read_text()) == openapi()
+
+
+def test_an_operation_is_called_by_a_verb_and_is_of_a_subject():
+    operations = [
+        operation for path in openapi()['paths'].values()
+        for operation in path.values()]
+    names = [operation['operationId'] for operation in operations]
+    assert len(set(names)) == len(names)
+    assert {name.split('_')[0] for name in names} == {
+        'check', 'compare', 'create', 'cut', 'delete', 'describe',
+        'evaluate', 'export', 'follow', 'format', 'import', 'keep', 'list',
+        'migrate', 'read', 'rename', 'render', 'resume', 'start', 'stop',
+        'update', 'upload', 'write'}
+    assert all(len(operation['tags']) == 1 for operation in operations)
+
+
+def test_the_contract_says_what_each_body_is_as_openapi_does():
+    # In a schema: OpenAPI 3.1 has no other place for it
+    contract = openapi()
+    names = contract['components']['schemas']
+    assert 'ServerEvent' in names
+    for path, operations in contract['paths'].items():
+        for operation in operations.values():
+            for body in (operation.get('requestBody', {}),
+                         *operation['responses'].values()):
+                for content in body.get('content', {}).values():
+                    assert set(content) == {'schema'}, path
+                    assert content['schema'], path
+
+
+def test_what_is_sent_is_closed_and_an_answer_can_have_more():
+    schemas = openapi()['components']['schemas']
+
+    def is_closed(name):
+        return schemas[name].get('additionalProperties') is False
+    for name in ('StartRun', 'Reading', 'MomentsRequest', 'GalaxyAlone'):
+        assert is_closed(name), name
+    for name in ('Runs', 'ErrorInfo', 'Snapshot', 'Problem', 'Views'):
+        assert not is_closed(name), name
+
+
+def test_the_contract_says_how_the_token_is_given():
+    contract = openapi()
+    assert contract['security'] == [dict(header=[]), dict(query=[])]
+    schemes = contract['components']['securitySchemes']
+    assert schemes['header'] == dict(type='http', scheme='bearer')
+    assert schemes['query']['name'] == 'token'
+
+
+def test_the_contract_lists_the_types_of_errors():
+    text = openapi()['info']['description']
+    for type_ in typing.get_args(ErrorType.__value__):
+        assert f'| `{type_}` | ' in text

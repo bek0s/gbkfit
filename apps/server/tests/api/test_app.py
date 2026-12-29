@@ -1,6 +1,6 @@
 """
-The app of the API: its token, its contract, its pages, and what works
-in its event loop.
+The app of the API: its token, its pages, and what works in its event
+loop.
 """
 
 import asyncio
@@ -16,9 +16,6 @@ from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 
 from stand_ins import RendersHere
-
-
-CONTRACT = pathlib.Path(__file__).parents[2] / 'openapi.json'
 
 
 def test_the_api_needs_the_token(client, token):
@@ -50,45 +47,12 @@ def test_the_devices_of_the_machine_are_listed(client):
         name='Processor', driver=dict(type='host'), memory=None)
 
 
-def test_the_contract_is_that_of_the_api():
-    # Python -m gbkfit_server.api > openapi.json writes it
-    assert json.loads(CONTRACT.read_text()) == openapi()
-
-
-def test_an_operation_is_called_by_a_verb_and_is_of_a_subject():
-    operations = [
-        operation for path in openapi()['paths'].values()
-        for operation in path.values()]
-    names = [operation['operationId'] for operation in operations]
-    assert len(set(names)) == len(names)
-    assert {name.split('_')[0] for name in names} == {
-        'check', 'compare', 'create', 'cut', 'delete', 'describe',
-        'evaluate', 'export', 'follow', 'format', 'import', 'keep', 'list',
-        'migrate', 'read', 'rename', 'render', 'resume', 'start', 'stop',
-        'update', 'upload', 'write'}
-    assert all(len(operation['tags']) == 1 for operation in operations)
-
-
 def test_an_answer_without_content_is_of_no_type(client):
     for path in ('/pieces/setups/disk?project=study', '/projects/study'):
         answer = client.delete(
             f'/api/v1{path}', headers={'if-match': '*'})
         assert answer.status_code == 204, path
         assert 'content-type' not in answer.headers
-
-
-def test_the_contract_says_what_each_body_is_as_openapi_does():
-    # In a schema: OpenAPI 3.1 has no other place for it
-    contract = openapi()
-    names = contract['components']['schemas']
-    assert 'ServerEvent' in names
-    for path, operations in contract['paths'].items():
-        for operation in operations.values():
-            for body in (operation.get('requestBody', {}),
-                         *operation['responses'].values()):
-                for content in body.get('content', {}).values():
-                    assert set(content) == {'schema'}, path
-                    assert content['schema'], path
 
 
 def requests_of_projects():

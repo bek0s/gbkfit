@@ -25,6 +25,7 @@ from gbkfit_server.model import Model, OptionPath, Problem
 
 __all__ = [
     'ERRORS',
+    'ERROR_TYPES',
     'IF_MATCH',
     'PROBLEM_JSON',
     'ErrorInfo',
@@ -37,18 +38,38 @@ PROBLEM_JSON = 'application/problem+json'
 # The header that a change needs, where the framework says it is missing
 IF_MATCH = ('header', 'if-match')
 
-_STATUSES: dict[ErrorType, HTTPStatus] = {
-    'invalid': HTTPStatus.UNPROCESSABLE_ENTITY,
-    'unauthorized': HTTPStatus.UNAUTHORIZED,
-    'not-found': HTTPStatus.NOT_FOUND,
-    'exists': HTTPStatus.CONFLICT,
-    'in-use': HTTPStatus.CONFLICT,
-    'other-format': HTTPStatus.CONFLICT,
-    'changed': HTTPStatus.PRECONDITION_FAILED,
-    'revision-needed': HTTPStatus.PRECONDITION_REQUIRED,
-    'cancelled': HTTPStatus.CONFLICT,
-    'unavailable': HTTPStatus.SERVICE_UNAVAILABLE,
-    'failed': HTTPStatus.INTERNAL_SERVER_ERROR}
+# The status of each type of errors, and when it is answered
+ERROR_TYPES: dict[ErrorType, tuple[HTTPStatus, str]] = {
+    'invalid': (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        "It has a mistake, or what it is about is in no state for it."),
+    'unauthorized': (
+        HTTPStatus.UNAUTHORIZED, "It has no valid token."),
+    'not-found': (
+        HTTPStatus.NOT_FOUND, "What it is about is not there."),
+    'exists': (
+        HTTPStatus.CONFLICT, "The name that it gives is taken."),
+    'in-use': (
+        HTTPStatus.CONFLICT,
+        "What it is about waits or runs, or something names it."),
+    'other-format': (
+        HTTPStatus.CONFLICT,
+        "Its project is of an older GBKFIT, and is migrated first "
+        "(`POST /migrations`), or of a newer one."),
+    'changed': (
+        HTTPStatus.PRECONDITION_FAILED,
+        "What it changes is of another revision by now."),
+    'revision-needed': (
+        HTTPStatus.PRECONDITION_REQUIRED,
+        "It is a change, and does not say of which revision."),
+    'cancelled': (
+        HTTPStatus.CONFLICT, "It was stopped before it was done."),
+    'unavailable': (
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "The machine cannot do it now, e.g. its disk is full."),
+    'failed': (
+        HTTPStatus.INTERNAL_SERVER_ERROR,
+        "The server failed at it; its log says more.")}
 
 
 class ErrorInfo(Model):
@@ -169,4 +190,5 @@ def _info(
     """Return an error of a type, by default of the status of it."""
     return ErrorInfo(
         type=type_, title=type_.replace('-', ' ').capitalize(),
-        status=status or _STATUSES[type_], detail=detail, problems=problems)
+        status=status or ERROR_TYPES[type_][0], detail=detail,
+        problems=problems)

@@ -22,4 +22,6 @@ def arrays_of(
         header: type[Arrays | DoubleArrays]
 ) -> dict[int | str, dict[str, Any]]:
     """Return what a route declares of its answer: its header."""
-    return {200: dict(model=header)}
+    return {200: dict(
+        model=header,
+        description="The header, and then its arrays (see Arrays, above)")}

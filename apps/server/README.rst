@@ -60,7 +60,8 @@ A route
     In the module of its subject in ``api/routes``; the name of its
     function, a verb first, is that of its operation. What it takes and
     answers are shapes (see ``model.Model``) of the package that does the
-    work.
+    work. What holds for all routes is said once, in
+    ``api/introduction.py``.
 
 Then write the contract again (``python -m gbkfit_server.api >
 openapi.json``), and the types of the page (``npm run api``, see

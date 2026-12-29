@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "GBKFIT server",
-    "version": "1"
+    "version": "1",
+    "description": "What a folder of projects has, for its clients: the pieces of models,\nthe data, the setups and their runs, and pictures of all of them.\n\n## Token\n\nEvery request has the token of the server in its header:\n`Authorization: Bearer <token>`. What cannot send headers (a link, an\n`EventSource`) has it in its query: `?token=<token>`.\n\n## Names in paths\n\n- A name can have slashes: that of the galaxy `dwarfs/ddo154`, or of the\n  run `study/runs/thin/2`. Each is sent as it is or as `%2F`.\n- A workspace that is itself a project is the project `.`. It is sent as\n  `%2E`: clients drop a dot from a path.\n\n## Errors\n\nAn error is an `ErrorInfo` (`application/problem+json`, RFC 9457). Its\n`detail` is for people; programs tell errors by their `type`:\n\n| `type` | status | |\n|---|---|---|\n| `invalid` | 422 | It has a mistake, or what it is about is in no state for it. |\n| `unauthorized` | 401 | It has no valid token. |\n| `not-found` | 404 | What it is about is not there. |\n| `exists` | 409 | The name that it gives is taken. |\n| `in-use` | 409 | What it is about waits or runs, or something names it. |\n| `other-format` | 409 | Its project is of an older GBKFIT, and is migrated first (`POST /migrations`), or of a newer one. |\n| `changed` | 412 | What it changes is of another revision by now. |\n| `revision-needed` | 428 | It is a change, and does not say of which revision. |\n| `cancelled` | 409 | It was stopped before it was done. |\n| `unavailable` | 503 | The machine cannot do it now, e.g. its disk is full. |\n| `failed` | 500 | The server failed at it; its log says more. |\n\nWhat a request is about and is not there is `not-found`. What its\noptions name and is not there is `invalid`, with the path of the option\nin `problems`.\n\n## Revisions\n\n- A piece, the notes of a project and a project have a `revision`, which\n  their answers have as `ETag` too.\n- A change of a piece or of notes says which one it is of: `If-Match`,\n  with the revision, in quotes or not, or `*` for whatever is there.\n- It is `changed` if there is another by then: read it again, and make\n  the change of that.\n\n## Arrays\n\nAn answer of `application/vnd.gbkfit.arrays` has, in this order:\n\n1. 4 bytes: the length of the header (an unsigned integer,\n   little-endian);\n2. the header, as JSON: the shape that the operation names. Spaces fill\n   it, so that the values start at a multiple of 8 bytes;\n3. the values of its `arrays`, all of its `dtype`, in C order (the last\n   axis of `shape` varies first). Those of each start `offset` bytes\n   after the header.\n\n## What can change\n\n- There can be more in `v1`, at any time: operations, fields of answers,\n  types of events, and words where an answer has one of some (states,\n  kinds). A client passes over what it does not know.\n- What there is stays: names, types and meanings. A request that is\n  taken now is taken later.\n"
   },
   "paths": {
     "/data-files": {
@@ -805,7 +806,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2426,7 +2427,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2510,7 +2511,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2552,7 +2553,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2594,7 +2595,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2636,7 +2637,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2720,7 +2721,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -2762,7 +2763,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -3217,7 +3218,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -3587,7 +3588,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The header, and then its arrays (see Arrays, above)",
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
@@ -3691,7 +3692,6 @@
             "description": "Where its values start (bytes, from the end of the header)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -3741,7 +3741,6 @@
             "description": "degrees"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "bmaj",
@@ -3763,7 +3762,6 @@
             "title": "Nfailed"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "nsamples",
@@ -3879,7 +3877,6 @@
             "title": "Nchannels"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "quantity",
@@ -3916,7 +3913,6 @@
             "description": "The option of the heights of its traits; null: it has none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "option",
@@ -3978,7 +3974,6 @@
             "title": "Dispersion Directions"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "role",
@@ -4053,7 +4048,6 @@
             ]
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "family",
@@ -4250,7 +4244,6 @@
             "description": "The names of its images, of which a dataset takes one ('': without\na name); none of one image, or of a cube."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -4294,7 +4287,6 @@
             "description": "Whether its values count with a noise of 1 in its unit."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "item",
@@ -4330,7 +4322,6 @@
             "description": "null: it has no record of one that this GBKFIT reads."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "file",
@@ -4348,7 +4339,6 @@
             "description": "What names it: its path in the workspace."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "file"
@@ -4460,7 +4450,6 @@
             "description": "In the order of its options."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -4486,7 +4475,6 @@
             "description": "How many these are: they are checked as it is asked again."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "checks",
@@ -4530,7 +4518,6 @@
             "description": "Whether there is a record of how it was prepared."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "option",
@@ -4576,7 +4563,6 @@
             "description": "Why the data give no PSF; null: they do."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -4665,7 +4651,6 @@
             "description": "null: it is the processor."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -4817,7 +4802,6 @@
             "description": "Why it failed; null: it did not."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "run",
@@ -4870,7 +4854,6 @@
             "default": []
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -4938,7 +4921,6 @@
             "title": "Kinds"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -5113,7 +5095,6 @@
             "title": "Views"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "observation_type",
@@ -5182,7 +5163,6 @@
             "title": "Observations"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "reduced_chi2",
@@ -5209,7 +5189,6 @@
             "description": "null: its fitter gives none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "log_z",
@@ -5238,7 +5217,6 @@
             "description": "Those that it names, once each."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -5261,7 +5239,6 @@
             "description": "In bytes."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -5301,7 +5278,6 @@
             "description": "The number of its dimensions."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -5327,7 +5303,6 @@
             "description": "'': it does not say."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "ctype",
@@ -5358,7 +5333,6 @@
             "description": "Whether it is one of data that GBKFIT reads, by its name."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -5417,7 +5391,6 @@
             "description": "What it would be were every pixel independent and the errors of the\ndata right; null: about the same, or not known."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -5538,7 +5511,6 @@
             "description": "The free values at the best point; null: none yet."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stage",
@@ -5630,7 +5602,6 @@
             "description": "null: it has none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "values",
@@ -5740,7 +5711,6 @@
             "title": "Aicp"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "chi2",
@@ -5776,7 +5746,6 @@
             "title": "Elements"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -5829,7 +5798,6 @@
             "description": "null: it is in place, in the setup."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "observation",
@@ -5958,7 +5926,6 @@
             "description": "null: it is not free. Those of an offset are not of its value."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -5997,7 +5964,6 @@
             "title": "Type"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -6072,7 +6038,6 @@
             "description": "The properties of a free element that it reads (e.g. 'prior'); null:\nthose that the fitter it runs reads."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -6120,7 +6085,6 @@
             "title": "Files"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "path",
@@ -6143,7 +6107,6 @@
             "description": "In the workspace."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -6239,7 +6202,6 @@
             "description": "In the order of the components of the mass."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -6300,7 +6262,6 @@
             "description": "The components that its mass moves, by index; null: it was not made\nas a whole."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -6378,7 +6339,6 @@
             "description": "That of its maps, arcsec."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -6478,7 +6438,6 @@
             "$ref": "#/components/schemas/Unit"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "component",
@@ -6548,7 +6507,6 @@
             "description": "What else its evaluation gives (see `/renders/galaxy-extra`)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -6802,7 +6760,6 @@
             "description": "That of the plane of the galaxy along z, in voxels."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -6869,7 +6826,6 @@
             "description": "Each a line, without the spaces at its end; END too."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "cards"
@@ -6945,7 +6901,6 @@
             "description": "Why it cannot be measured (e.g. it needs the rest of a line)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -7049,7 +7004,6 @@
             "description": "Of the widths."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "values",
@@ -7078,7 +7032,6 @@
             "description": "In the order of the library; none, if it has an error."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -7160,7 +7113,6 @@
             "description": "Its name in its piece (e.g. theta_e of main_theta_e)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -7311,7 +7263,6 @@
             "description": "The pieces that the view leaves out: the masses of galaxies, which\nthe setups of these lay out."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -7360,7 +7311,6 @@
             "description": "By their family."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "version",
@@ -7398,7 +7348,6 @@
             "title": "Parts"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "unit",
@@ -7441,7 +7390,6 @@
             "title": "Max"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "min",
@@ -7488,7 +7436,6 @@
             "description": "From the rest asked for (km/s); null: none was."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -7513,7 +7460,6 @@
             "description": "Whether the target is not in the project (e.g. deleted)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "source",
@@ -7538,7 +7484,6 @@
             "description": "What to ask for the lines after (see `after`)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "lines",
@@ -7576,7 +7521,6 @@
             "description": "The process, and the place in the code; empty without a time."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "time",
@@ -7638,7 +7582,6 @@
             "description": "null: it is of no fit, or its fit gives it none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "component",
@@ -7679,7 +7622,6 @@
             "description": "Now; null: not known."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "total",
@@ -7700,7 +7642,6 @@
             "description": "The folder of a copy of it as it was, in the workspace."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
@@ -7741,7 +7682,6 @@
             "$ref": "#/components/schemas/Unit"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -7940,7 +7880,6 @@
             "description": "The first and the last."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "view",
@@ -8086,7 +8025,6 @@
             "title": "Revision"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "text",
@@ -8166,7 +8104,6 @@
             "description": "At the rest and on the channels of the observation; null: it has\nnone that can be read."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -8228,7 +8165,6 @@
             "description": "It counts no free parameter; null: no data."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "label",
@@ -8255,7 +8191,6 @@
             "title": "Value"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "value"
@@ -8300,7 +8235,6 @@
             "description": "Why its width cannot be measured."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -8397,7 +8331,6 @@
             "description": "As measured; null: a point."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -8435,7 +8368,6 @@
             "description": "Of the major axis, degrees; null: round."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "fwhm_major",
@@ -8459,7 +8391,6 @@
             "$ref": "#/components/schemas/Unit"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -8578,7 +8509,6 @@
             "title": "Diagrams"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "view",
@@ -8604,7 +8534,6 @@
             "title": "Dataset"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "setup",
@@ -8682,7 +8611,6 @@
             "description": "The option that makes it."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -8753,7 +8681,6 @@
             "description": "Without the dust that dims it; null: there is none, or the galaxy\ncannot be without it."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "galaxy",
@@ -8807,7 +8734,6 @@
             "description": "It changes with its content and its values."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "content",
@@ -8881,7 +8807,6 @@
             "description": "That of its pieces in the schema; null: they are of no one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -8926,7 +8851,6 @@
             "description": "Its path in the folder, without .yaml."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
@@ -8966,7 +8890,6 @@
             "$ref": "#/components/schemas/Time"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
@@ -8985,7 +8908,6 @@
             "title": "Text"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "text"
@@ -9112,7 +9034,6 @@
             "title": "Is In Channels"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "centre",
@@ -9184,7 +9105,6 @@
             "description": "The least and the greatest of the cube; null: it has no value."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -9273,7 +9193,6 @@
             "title": "Planes"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "view",
@@ -9326,7 +9245,6 @@
             "title": "Nsamples"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -9349,7 +9267,6 @@
             "description": "By their name (e.g. 'theme')."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "file",
@@ -9371,7 +9288,6 @@
             "description": "All of them, as they are now."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -9468,7 +9384,6 @@
             "description": "The last lines of what it wrote."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
@@ -9500,7 +9415,6 @@
             "$ref": "#/components/schemas/Preparation"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -9531,7 +9445,6 @@
             "$ref": "#/components/schemas/Time"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "task",
@@ -9627,7 +9540,6 @@
             "title": "Footprint"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "data",
@@ -9657,7 +9569,6 @@
             "title": "Message"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "severity",
@@ -9677,7 +9588,6 @@
             "title": "Problems"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems"
@@ -9772,7 +9682,6 @@
             "title": "Spectra"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "view",
@@ -9802,7 +9711,6 @@
             "$ref": "#/components/schemas/FitProgress"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -9838,7 +9746,6 @@
             "description": "The free values at the best point; null: none yet."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "points",
@@ -9939,7 +9846,6 @@
             "title": "Final"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stage",
@@ -10018,7 +9924,6 @@
             "title": "Pairs"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "path",
@@ -10082,7 +9987,6 @@
             "description": "The piece that was renamed there; null: none was."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -10119,7 +10023,6 @@
             "description": "Why it cannot be opened (e.g. a newer GBKFIT made it)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "path",
@@ -10156,7 +10059,6 @@
             "title": "Unit"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "value",
@@ -10263,7 +10165,6 @@
             "description": "null: absent."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "path",
@@ -10284,7 +10185,6 @@
             "title": "Changes"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "changes"
@@ -10355,7 +10255,6 @@
             "title": "Observations"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "galaxies",
@@ -10378,7 +10277,6 @@
             "title": "Problem"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "view",
@@ -10409,7 +10307,6 @@
             "title": "Nregions"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -10435,7 +10332,6 @@
             "description": "Its name before."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
@@ -10481,7 +10377,6 @@
             "description": "When it was asked for."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
@@ -10506,7 +10401,6 @@
             "$ref": "#/components/schemas/Render"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -10716,7 +10610,6 @@
             "description": "Whether its fit left it at its start, though others moved."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -10762,7 +10655,6 @@
             "description": "km/s, as the spectral axis of the observation measures them: the\nsystemic velocity and v(R) sin i, minus on the other side."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "positions",
@@ -10809,7 +10701,6 @@
             "$ref": "#/components/schemas/Run"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -10839,7 +10730,6 @@
             "title": "Order"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -10931,7 +10821,6 @@
             "description": "The last lines that one which failed wrote, as this server heard\nthem; null: none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "run",
@@ -11036,7 +10925,6 @@
             "title": "Npoints"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "reduced_chi2",
@@ -11113,7 +11001,6 @@
             "description": "Whether it could go on if it were stopped."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "run",
@@ -11144,7 +11031,6 @@
             "title": "Runs"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "order",
@@ -11198,7 +11084,6 @@
             "description": "The number of its regions."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "field",
@@ -11290,7 +11175,6 @@
             "description": "The names of the pages, each served at /<name>/."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -11328,7 +11212,6 @@
             "description": "See SetupDescription."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -11354,7 +11237,6 @@
             "description": "How many these are: they are checked as it is asked again."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "checks",
@@ -11401,7 +11283,6 @@
             "description": "The samples that the bands are of; 0: there are no bands."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -11523,7 +11404,6 @@
             "description": "Its priors on several parameters."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "problems",
@@ -11737,7 +11617,6 @@
             "description": "What the relative step of the finite differences of least squares is\na fraction of, of a free one; null: not one for all its elements."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -11818,7 +11697,6 @@
             "description": "The size of its pixels; arcsec."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "centre",
@@ -11848,7 +11726,6 @@
             "description": "The position angle of the +y axis; degrees."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "reference_pixel",
@@ -11880,7 +11757,6 @@
             "description": "The way that the positions along it increase; degrees."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "centre",
@@ -11936,7 +11812,6 @@
             "description": "null: their file cannot be read, and `/preferences` says why."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "type",
@@ -12084,7 +11959,6 @@
             "title": "Spectra"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "view",
@@ -12112,7 +11986,6 @@
             "title": "Values"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "quantity",
@@ -12176,7 +12049,6 @@
             "description": "In the unit that people read it in; null: not known."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "quantity",
@@ -12283,7 +12155,6 @@
             "$ref": "#/components/schemas/Series"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -12380,7 +12251,6 @@
             "description": "The height of its pixels over their width, on the sky."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -12455,7 +12325,6 @@
             "title": "Problems"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
@@ -12496,7 +12365,6 @@
             "description": "Why, e.g. that it never started."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "state",
@@ -12545,7 +12413,6 @@
             "title": "Max Exclusive"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "min",
@@ -12619,7 +12486,6 @@
             "title": "Views"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "dtype",
@@ -12689,7 +12555,6 @@
             "title": "State"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "run",
@@ -12735,7 +12600,6 @@
             "description": "What it is of (e.g. 'wavelength'); null: of channels."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "unit",
@@ -12761,7 +12625,6 @@
             "description": "Whether it is itself a project ('.'), its only one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
@@ -12771,11 +12634,30 @@
         "title": "WorkspaceFolder",
         "description": "The folder that the server serves."
       }
+    },
+    "securitySchemes": {
+      "header": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "query": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "token"
+      }
     }
   },
   "servers": [
     {
       "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "header": []
+    },
+    {
+      "query": []
     }
   ]
 }
