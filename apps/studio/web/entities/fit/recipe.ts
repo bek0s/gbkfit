@@ -19,6 +19,7 @@
 import { hashKey } from '@tanstack/react-query';
 import { isObject, type Options } from '@/entities/library/schema';
 import { keyName, withNames } from '@/entities/parameter/params';
+import { freeName } from '@/entities/project/names';
 import type { Place } from '@/shared/lib/problems';
 
 export type { Options };
@@ -230,6 +231,35 @@ export function layeredPieces(setup: Options): Set<string> {
       layers.includes(JSON.stringify(itemLayer(item))) ? [item.piece!] : [],
     ),
   );
+}
+
+// The names that the items of a setup have: the library wants another for each of its
+// galaxies, lenses and observations
+export function namesOfItems(setup: Options): string[] {
+  return (['galaxies', 'lenses', 'observations'] as const).flatMap((section) =>
+    itemsOf(setup, section).flatMap(({ name }) => name ?? []),
+  );
+}
+
+// The setup with a piece put in place as one more galaxy or lens, under a free name.
+// The only galaxy of a setup can be without one: as a second comes it is named too,
+// given the names of its parameters before.
+export function withItemPlaced(
+  setup: Options,
+  section: 'galaxies' | 'lenses',
+  piece: string,
+  parameters: string[],
+  valued: Set<string>,
+): Options {
+  const items = itemsOf(setup, section);
+  const add = (to: Options, name: string | null) =>
+    withItems(to, section, [...itemsOf(to, section), { name, piece, options: null }], valued);
+  if (section === 'galaxies' && items.length === 0) return add(setup, null);
+  if (section === 'lenses' || items.length > 1 || items[0].name !== null)
+    return add(setup, freeName(piece, namesOfItems(setup)));
+  const first = freeName(items[0].piece ?? 'galaxy', namesOfItems(setup));
+  const named = withItemName(setup, section, 0, first, parameters, valued);
+  return add(named, freeName(piece, namesOfItems(named)));
 }
 
 // The setup with an item of a section renamed (or named, from none), and

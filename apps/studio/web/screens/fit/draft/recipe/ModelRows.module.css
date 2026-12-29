@@ -1,0 +1,21 @@
+@layer screens {
+  .fixed {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .fixed [data-box]:disabled {
+    border-color: transparent;
+    background: none;
+    color: var(--fg);
+    opacity: 1;
+    cursor: default;
+  }
+  .fixed [data-box] {
+    padding-left: 0;
+  }
+  .fixed [data-box='choice'] > svg {
+    display: none;
+  }
+}

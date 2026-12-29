@@ -1,8 +1,3 @@
-// The bootstrap of a fit (its section bootstrap; see the library's
-// BootstrapOptions), off while there is none: whether its errors come from
-// refits of its model plus its residuals redrawn, and the options of those,
-// a row each. How the residuals are redrawn is a choice of
-// the library's schemes, or the library's own for each dataset (auto).
 import { withoutKey, type Options } from '@/entities/fit/recipe';
 import {
   isObject,
@@ -13,7 +8,6 @@ import {
   typesOf,
   type Defs,
 } from '@/entities/library/schema';
-import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { MemberOptions, OptionRow, OptionRows } from '@/features/options/OptionRow';
 import { ReadBox } from '@/shared/ui/field/Box';
@@ -22,25 +16,20 @@ import { Select } from '@/shared/ui/field/Select';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { useRecipe } from './context';
 
-export function BootstrapBlock({
-  setup,
-  draft,
-  blocks,
-  defs,
-}: {
-  setup: Options;
-  draft: EditedBlock;
-  blocks: Record<string, string[]>;
-  defs: Defs;
-}) {
+const ABOUT =
+  'Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)';
+
+// Whether the errors of a fit come from refits of its model plus its residuals redrawn,
+// and the options of those refits, a row each
+export function BootstrapBlock({ defs }: { defs: Defs }) {
+  const { setup, edit, blocks } = useRecipe();
   const own = isObject(setup.bootstrap) ? setup.bootstrap : null;
   const node = defs.BootstrapOptions;
   const { scheme, ...rest } = propertiesOf(node);
   const set = (next: Options | null) =>
-    draft.edit((s) => (next === null ? withoutKey(s, 'bootstrap') : { ...s, bootstrap: next }));
-  const about =
-    'Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)';
+    edit((now) => (next === null ? withoutKey(now, 'bootstrap') : { ...now, bootstrap: next }));
   return (
     <OptionsContext value={{ defs, blocks, emptyNumber: 'auto' }}>
       <SheetBlock>
@@ -49,11 +38,11 @@ export function BootstrapBlock({
             <Row
               heading
               label="Bootstrap"
-              about={about}
+              about={ABOUT}
               control={
                 <OnOff
                   label="Bootstrap"
-                  title={about}
+                  title={ABOUT}
                   on={own !== null}
                   onChange={(on) => set(on ? { nsamples: rest.nsamples.default } : null)}
                 />
@@ -61,7 +50,7 @@ export function BootstrapBlock({
             />
             {own && (
               <>
-                {/* (always written, so that the file says it) */}
+                {/* Always written, so that the file says it */}
                 <OptionRow
                   name="nsamples"
                   node={rest.nsamples}
@@ -93,9 +82,8 @@ export function BootstrapBlock({
   );
 }
 
-// How the residuals are redrawn: a scheme for all the datasets and its
-// options, or the library's own (auto); or schemes by observation, as the
-// file gives them
+// How the residuals are redrawn: by a scheme for all the datasets, with its options, or
+// by the library's own for each; or by schemes by observation, as the file gives them
 function SchemeRows({
   title,
   about,
@@ -107,7 +95,7 @@ function SchemeRows({
   value: unknown;
   onChange: (value: Options | undefined) => void;
 }) {
-  const ctx = useOptionsScope();
+  const { defs } = useOptionsScope();
   const path = ['bootstrap', 'scheme'];
   const own = isObject(value) && typeof value.type === 'string' ? value : null;
   return (
@@ -129,13 +117,11 @@ function SchemeRows({
                   description:
                     'In blocks of twice the PSF and the LSF for data on pixels; from their errors for the others',
                 },
-                ...typesOf(ctx.defs, 'bootstrap_scheme'),
+                ...typesOf(defs, 'bootstrap_scheme'),
               ]}
               onChange={(type) =>
                 onChange(
-                  type === null
-                    ? undefined
-                    : retyped(ctx.defs, 'bootstrap_scheme', own ?? {}, type),
+                  type === null ? undefined : retyped(defs, 'bootstrap_scheme', own ?? {}, type),
                 )
               }
             />

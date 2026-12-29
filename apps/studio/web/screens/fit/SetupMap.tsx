@@ -15,13 +15,13 @@ import {
   seenOf,
   type Options,
 } from '@/entities/fit/recipe';
+import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { isObject, titled, type Defs } from '@/entities/library/schema';
 import { go } from '@/entities/project/place';
 import { inSentence } from '@/shared/lib/format';
 import { Note } from '@/shared/ui/state/Note';
-import { useItemOptions } from './draft/RecipeTab';
 import styles from './SetupMap.module.css';
 
 // A line of the picture: from a piece to another (by the keys of their

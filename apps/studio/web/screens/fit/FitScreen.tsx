@@ -24,6 +24,7 @@ import {
 } from '@/entities/fit/recipe';
 import { useEvaluation } from '@/entities/evaluation/queries';
 import { useFitRun } from '@/entities/fit/run';
+import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { useSharedChanges } from '@/entities/fit/changedSince';
 import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
 import { useDevices } from '@/entities/library/queries';
@@ -46,7 +47,6 @@ import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { DraftSheet } from './draft/DraftSheet';
-import { useItemOptions } from './draft/RecipeTab';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { DeleteRunDialog } from './run/RunActions';
 import { RunsBar } from './run/RunsBar';

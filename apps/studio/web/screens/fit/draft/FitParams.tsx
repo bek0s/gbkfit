@@ -24,6 +24,7 @@ import {
   withOwnProperty,
   type Options,
 } from '@/entities/fit/recipe';
+import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { isObject, titled, type Defs, type Path } from '@/entities/library/schema';
 import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
 import { usePieces } from '@/entities/piece/queries';
@@ -39,7 +40,6 @@ import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
 import { FitRow, priorText, settingText } from './FitParamRow';
 import styles from './FitParams.module.css';
-import { useItemOptions } from './RecipeTab';
 
 // The reach of the sliders of the lengths and positions of a fit that have
 // no limits (arcsec): about the half-width of the field of an observation

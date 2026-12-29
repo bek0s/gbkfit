@@ -1,0 +1,10 @@
+@layer screens {
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    color: var(--fg2);
+    --icon-size: 18px;
+  }
+}

@@ -1,0 +1,21 @@
+@layer screens {
+  /* What some of its pieces have in common, over them */
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 48px;
+    padding: 10px var(--in) 0;
+  }
+  .head h2 {
+    font: var(--text-subtitle);
+  }
+  .changed {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--warn);
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+}

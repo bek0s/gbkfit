@@ -6,6 +6,7 @@ import {
   placesOf,
   withFitterOf,
   withItemName,
+  withItemPlaced,
   withItems,
   withMissingResidual,
   withObservation,
@@ -47,6 +48,21 @@ test('a fit without a likelihood of its own is given the residual of a missing v
   });
   const own = { observations: ['maps'], likelihoods: { type: 'gauss', missing_residual: 5 } };
   expect(withMissingResidual(own)).toEqual(own);
+});
+
+test('the only galaxy of a fit is named as a second comes, with its parameters', () => {
+  const one = withItemPlaced({}, 'galaxies', 'ngc', [], new Set());
+  expect(one.galaxies).toEqual(['ngc']);
+  const own = { ...one, params: ['ngc', { properties: { disk_incl: 30 } }] };
+  const two = withItemPlaced(own, 'galaxies', 'ngc', ['disk_incl'], new Set(['ngc']));
+  expect(itemsOf(two, 'galaxies').map(({ name }) => name)).toEqual(['ngc', 'ngc2']);
+  expect(two.params).toContainEqual({ properties: { ngc_disk_incl: 30 } });
+});
+
+test('a lens of a fit always has a name, that no other item has', () => {
+  const fit = { galaxies: [{ name: 'arc', use: 'ngc' }], observations: [] };
+  const placed = withItemPlaced(fit, 'lenses', 'arc', [], new Set());
+  expect(itemsOf(placed, 'lenses')).toEqual([{ name: 'arc2', piece: 'arc', options: null }]);
 });
 
 test('the properties of a fit are its own as they are, over those described', () => {
