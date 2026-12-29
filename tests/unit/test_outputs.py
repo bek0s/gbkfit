@@ -279,6 +279,33 @@ def test_a_product_of_ids_that_are_not_strings_is_not_written():
         assert not pathlib.Path('run/a.json').exists()
 
 
+def test_a_run_is_interrupted_from_another_process():
+    script = (
+        "import time; from gbkfit import outputs\n"
+        "with outputs.create('run', 'fit'):\n"
+        "    print(flush=True); time.sleep(60)")
+    with subprocess.Popen(
+            [sys.executable, '-c', script], stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL) as process:
+        process.stdout.readline()
+        outputs.open('run').interrupt()
+        process.wait(10)
+    run = outputs.open('run')
+    assert run.status == 'interrupted'
+    with pytest.raises(RuntimeError, match='run is not running$'):
+        run.interrupt()
+
+
+def test_a_run_of_another_machine_is_not_interrupted():
+    with outputs.create('run', 'fit'):
+        manifest = json.loads(
+            pathlib.Path('run', outputs.MANIFEST).read_text(encoding='utf-8'))
+        process = dict(machine='elsewhere', id=manifest['process']['id'])
+        for other in (process, None):
+            with pytest.raises(RuntimeError, match='on this machine'):
+                outputs.Run('run', manifest | dict(process=other)).interrupt()
+
+
 def test_a_run_stopped_by_its_control_is_interrupted():
     # It read 'failed'
     from gbkfit.control import Stopped

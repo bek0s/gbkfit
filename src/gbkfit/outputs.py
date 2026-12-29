@@ -20,6 +20,7 @@ import json
 import math
 import os
 import platform
+import signal
 import threading
 import typing
 from collections.abc import Callable, Iterable, Mapping
@@ -272,6 +273,32 @@ class Run:
                 _is_gone(self._process) or _age(self.updated) > _STALE):
             return 'interrupted'
         return self.status
+
+    def interrupt(self) -> None:
+        """
+        Interrupt it as Ctrl-C does, from any process of its machine
+        (e.g. a fit then ends with its best so far, see
+        gbkfit.tasks.fit). It is only asked to stop: its state says when
+        it has.
+
+        Raises
+        ------
+        RuntimeError
+            If it is not running, or its process is not one that this
+            one can interrupt (e.g. of another machine).
+        """
+        if self.state != 'running':
+            raise RuntimeError(f"run {self.path} is not running")
+        if not _is_here(self._process):
+            raise RuntimeError(
+                f"run {self.path} is not running on this machine")
+        try:
+            os.kill(self._process['id'], signal.SIGINT)
+        except ProcessLookupError:  # It has just ended
+            pass
+        except PermissionError as e:
+            raise RuntimeError(
+                f"run {self.path} is of another user") from e
 
     def products(
             self,
@@ -1032,6 +1059,17 @@ def _age(time: str) -> float:
     return (now - datetime.datetime.fromisoformat(time)).total_seconds()
 
 
+def _is_here(process: Mapping[str, Any] | None) -> bool:
+    """
+    Return whether the process that writes a run, as its manifest has it
+    (its machine and its id), is known to be of this machine, where it
+    can be sent signals (None, of an older manifest, is not known).
+    """
+    # On Windows, os.kill ends the process, whatever the signal
+    return (process is not None and os.name == 'posix'
+            and process['machine'] == platform.node())
+
+
 def _is_gone(process: Mapping[str, Any] | None) -> bool:
     """
     Return whether the process that writes a run, as its manifest has it
@@ -1039,9 +1077,7 @@ def _is_gone(process: Mapping[str, Any] | None) -> bool:
     machine, and is not there. None (of an older manifest), or one of
     another machine, is not known.
     """
-    # On Windows, os.kill cannot ask for a process without ending it
-    if (process is None or os.name != 'posix'
-            or process['machine'] != platform.node()):
+    if not _is_here(process):
         return False
     try:
         os.kill(process['id'], 0)
