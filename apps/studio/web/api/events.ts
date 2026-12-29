@@ -2,7 +2,7 @@
 // the page asks again, the reports of the progress of fits, and the
 // preferences of the user, as they changed (see api/preferences.ts).
 // Returns how the connection to them is (null: not known yet).
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { hashKey, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { Connection, EventMessage } from './events.worker';
 import { loadPreferences, preferencesChanged } from './preferences';
@@ -33,11 +33,7 @@ export function useServerEvents(): Connection | null {
         case 'job':
         case 'run':
           if (message.type === 'run') refreshEnded(client, JSON.parse(message.data) as { run: string; status: string | null });
-          void client.invalidateQueries({ queryKey: keys.jobs });
-          void client.invalidateQueries({ queryKey: keys.running });
-          void client.invalidateQueries({ queryKey: ['project'] });
-          void client.invalidateQueries({ queryKey: ['run'] });
-          void client.invalidateQueries({ queryKey: ['fitted'] });
+          for (const queryKey of [keys.jobs, keys.running, ['project'], ['run'], ['fitted']]) void askAgain(client, queryKey);
           break;
         // (a report of the progress of a fit, kept by its run)
         case 'progress': {
@@ -47,7 +43,7 @@ export function useServerEvents(): Connection | null {
         }
         // (a render that runs long starts, reaches a stage, or ends)
         case 'render':
-          void client.invalidateQueries({ queryKey: keys.renders });
+          void askAgain(client, keys.renders);
           break;
         case 'preferences':
           preferencesChanged((JSON.parse(message.data) as { values: Record<string, unknown> }).values);
@@ -58,6 +54,25 @@ export function useServerEvents(): Connection | null {
     return () => worker.port.close();
   }, [client]);
   return connection;
+}
+
+// What is asked again, by its key, and whether it changed meanwhile
+const asked = new Map<string, boolean>();
+
+// Ask again for what changed; if it is being asked, once more after its
+// answer: events can come faster than answers (e.g. of several short fits),
+// and one that threw away the answer awaited would leave the page as it was
+async function askAgain(client: QueryClient, queryKey: QueryKey): Promise<void> {
+  const key = hashKey(queryKey);
+  if (asked.has(key)) {
+    asked.set(key, true);
+    return;
+  }
+  do {
+    asked.set(key, false);
+    await client.invalidateQueries({ queryKey });
+  } while (asked.get(key));
+  asked.delete(key);
 }
 
 // Ask again for the files of a run that ended, and for what is made of
