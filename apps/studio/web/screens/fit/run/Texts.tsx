@@ -3,6 +3,7 @@
 import { logLines } from '@/entities/fit/log';
 import type { FitRun } from '@/entities/fit/run';
 import { useFileText } from '@/shared/api/queries';
+import { Failure, Note } from '@/shared/ui/state/Note';
 
 // (none: what shows without the file)
 function TextState({
@@ -14,8 +15,8 @@ function TextState({
   error: Error | null;
   none: string;
 }) {
-  if (error) return <p className="error">{error.message}</p>;
-  return <p className="note">{path === null ? none : 'Reading…'}</p>;
+  if (error) return <Failure>{error.message}</Failure>;
+  return <Note>{path === null ? none : 'Reading…'}</Note>;
 }
 
 export function RecipeText({ run }: { run: FitRun }) {

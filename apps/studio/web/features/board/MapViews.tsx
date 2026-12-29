@@ -12,6 +12,7 @@ import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { robustRange, type Colours } from '@/shared/map/range';
 import { Segments } from '@/shared/ui/field/Segments';
+import { Failure } from '@/shared/ui/state/Note';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import type { Room } from './layout';
 import {
@@ -290,7 +291,7 @@ export function MomentsView(props: ViewProps) {
       <BoardBody rolls caption={captionOf(models, props.several, false, false)}>
         {(room) =>
           failed ? (
-            <p className="error">{failed}</p>
+            <Failure>{failed}</Failure>
           ) : (
             kinds.map((kind, i) => (
               <MapBlock

@@ -12,7 +12,7 @@ import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { RedoIcon, UndoIcon } from '@/shared/ui/icons/icons';
 import { InPlace } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
-import { ProblemCounter } from '@/shared/ui/state/Problems';
+import { ProblemCounter } from '@/shared/ui/state/ProblemCounter';
 
 export function ScreenHead({
   title,

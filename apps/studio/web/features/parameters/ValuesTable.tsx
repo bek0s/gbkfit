@@ -4,7 +4,6 @@
 // it is in. A long one scrolls, and only the lines in sight are made.
 // Enter goes to the cell under one. A column of numbers can be pasted on a
 // cell, or on a box that sets a whole column (see PasteColumns).
-import { Tooltip } from '@mantine/core';
 import {
   useEffect,
   useState,
@@ -15,6 +14,7 @@ import {
 import { isColumn, PASTE_NOTE, pastedValues } from '@/entities/parameter/pasted';
 import { significant } from '@/shared/lib/format';
 import { useLast } from '@/shared/lib/useLast';
+import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 
 // The height of a line (px; see .vt in styles.css), the most lines in
 // sight, and those made beyond them, on each side
@@ -125,15 +125,8 @@ export function PasteColumns({
   // (as it fades out too)
   const said = useLast(problem ?? undefined);
   return (
-    <Tooltip
-      label={said}
-      opened={problem !== null}
-      multiline
-      maw={300}
-      position="top"
-      classNames={{ tooltip: 'problem-tip' }}
-    >
+    <ProblemTip text={said ?? null} opened={problem !== null} position="top">
       <div onPaste={paste}>{children}</div>
-    </Tooltip>
+    </ProblemTip>
   );
 }

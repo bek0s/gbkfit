@@ -8,6 +8,7 @@ import type { MenuEntry } from '../overlay/entries';
 import { Menu } from '../overlay/Menu';
 import { SheetBlock, SheetHead } from './SheetBlock';
 import styles from './Piece.module.css';
+import { Note } from '../state/Note';
 
 // The colours of the pieces, in turn (tokens): the first colour of a
 // theme is of the hue of its accent, which marks what is chosen, free or
@@ -215,6 +216,6 @@ export const PieceBlock = ({
     <SheetHead about={about} actions={add}>
       {title}
     </SheetHead>
-    {empty ? <p className="note">None</p> : <Pieces>{children}</Pieces>}
+    {empty ? <Note>None</Note> : <Pieces>{children}</Pieces>}
   </SheetBlock>
 );

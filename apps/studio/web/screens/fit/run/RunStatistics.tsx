@@ -17,6 +17,7 @@ import type { FitRun } from '@/entities/fit/run';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { useSchema, useSetupFluxes, type SetupObserved } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
+import { Failure, Note } from '@/shared/ui/state/Note';
 import { FluxTable } from './Light';
 
 export function RunStatistics({
@@ -166,11 +167,11 @@ function Light({
         Light{observations.length > 1 && <span> through {name}</span>}
       </h3>
       {fluxes.error ? (
-        <p className="error">{fluxes.error.message}</p>
+        <Failure>{fluxes.error.message}</Failure>
       ) : fluxes.data ? (
         <FluxTable fluxes={fluxes.data} />
       ) : (
-        <p className="note">Evaluating…</p>
+        <Note>Evaluating…</Note>
       )}
     </section>
   ));

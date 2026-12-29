@@ -1,0 +1,22 @@
+@layer parts {
+  .empty {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 10px;
+    padding: 24px;
+    color: var(--muted);
+    font: var(--text-body);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .empty > b {
+    font: var(--text-heading);
+    color: var(--fg);
+  }
+  .empty > p {
+    margin: 0;
+  }
+}

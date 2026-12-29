@@ -1,0 +1,45 @@
+@layer parts {
+  /* A rule at the side of a field in the colour of its worst problem, which
+     takes no room */
+  .field {
+    position: relative;
+  }
+  .field::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 3px;
+    bottom: 3px;
+    width: 2px;
+    border-radius: 1px;
+    background: transparent;
+  }
+  .field[data-severity='error']::before {
+    background: var(--err);
+  }
+  .field[data-severity='warning']::before {
+    background: var(--warn);
+  }
+  .field[data-shown] {
+    border-radius: 4px;
+  }
+  .field[data-shown][data-severity='error'] {
+    background: color-mix(in srgb, var(--err) 10%, transparent);
+  }
+  .field[data-shown][data-severity='warning'] {
+    background: color-mix(in srgb, var(--warn) 12%, transparent);
+  }
+
+  /* A field with an error does not say what unset means, e.g. 'none': unset
+     is the error, e.g. of an option needed. That is of its own row, not of
+     those of a group it holds. */
+  .field[data-severity='error'] > [data-part='row'] input::placeholder {
+    color: transparent;
+  }
+  .field[data-severity='error'] > [data-part='row'] [data-default] {
+    visibility: hidden;
+  }
+  .field [data-part='row'] [data-box][data-bad]::placeholder {
+    color: var(--err);
+  }
+}

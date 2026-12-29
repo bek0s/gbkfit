@@ -54,6 +54,8 @@ import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { BeforeError } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
@@ -313,13 +315,11 @@ export function Views(props: ViewsProps) {
   if (galaxy === undefined) {
     return (
       <Picture label="The views" className="gv">
-        <div className="gv-empty">
-          {why === 'waiting' ? (
-            <div className="gx-map-wait" />
-          ) : (
-            <p>{why === 'empty' ? 'No components yet' : 'The galaxy has an error'}</p>
-          )}
-        </div>
+        {why === 'waiting' ? (
+          <Waiting className="gv-waiting" />
+        ) : (
+          <Empty>{why === 'empty' ? 'No components yet' : 'The galaxy has an error'}</Empty>
+        )}
       </Picture>
     );
   }
@@ -686,7 +686,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
   // (a galaxy without components, of mass alone, emits no light: its
   // curves only)
   if (componentsOf(galaxy).length === 0 && kind.kind !== 'profiles' && kind.kind !== 'mass')
-    return <p className="gv-note">No components, no light</p>;
+    return <Empty>No components, no light</Empty>;
   switch (kind.kind) {
     case 'seen':
       return (
@@ -701,7 +701,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
         )
       );
     case 'map':
-      if (kind.orientation === 'edge-on' && data.flat) return <p className="gv-note">{FLAT}</p>;
+      if (kind.orientation === 'edge-on' && data.flat) return <Empty>{FLAT}</Empty>;
       return (
         <RenderMap
           project={data.project}
@@ -738,7 +738,7 @@ function ViewContent({ kind, data, galaxy }: { kind: ViewKind; data: ViewsData; 
           empty="No mass"
         />
       ) : (
-        <div className="gx-map-wait" />
+        <Waiting />
       );
     case 'slices':
       return <SlicesView data={data} galaxy={galaxy} />;
@@ -772,7 +772,7 @@ function PVView({
   const pv = usePV(cube.data?.path, 0, pa, null);
   const error = cube.error ?? pv.error;
   if (error) return <ViewError message={error.message} />;
-  if (!pv.data) return <div className="gx-map-wait" />;
+  if (!pv.data) return <Waiting />;
   const rotation = axis === 'major' ? cube.data?.rotation : null;
   const model = rotation
     ? rotation.positions.map((position, i) => ({ position, velocity: rotation.velocities[i] }))
@@ -839,7 +839,7 @@ function ExtraView({
     };
   }, [rendered.data]);
   if (rendered.error) return <ViewError message={rendered.error.message} />;
-  if (!shown) return <div className="gx-map-wait" />;
+  if (!shown) return <Waiting />;
   if (shown.kind === 'curve') {
     return (
       <CurvePlot

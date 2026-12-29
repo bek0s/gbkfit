@@ -49,7 +49,9 @@ import { FoldAll } from '@/shared/ui/sheet/FoldAll';
 import { Piece, PieceBody, pieceColour, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { bareView, LensPicture, type PictureNote, type Source } from './LensPicture';
 import { LightPath } from './LightPath';
 import { useLensDraft, type LensDraft } from './useLensDraft';
@@ -187,9 +189,9 @@ export function LensScreen({ name }: { name: string }) {
     <ProblemsProvider problems={shownProblems}>
       <section className="screen">
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
-        {draft.error && <p className="error screen-error">{draft.error.message}</p>}
+        {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
         {draft.error && !draft.isRead ? null : !draft.isRead || !options ? (
-          <p className="note screen-error">Reading the lens…</p>
+          <Note className="screen-error">Reading the lens…</Note>
         ) : (
           <SheetLayout
             sheet={
@@ -489,7 +491,7 @@ function PiecesBlock({
           Pieces
         </SheetHead>
       </ProblemField>
-      {pieces.length === 0 && <p className="sh-note">No pieces yet</p>}
+      {pieces.length === 0 && <Note small>No pieces yet</Note>}
       <Pieces>
         {pieces.map((piece, i) => {
           const name = names[i];
@@ -566,7 +568,7 @@ function PiecesBlock({
                     />
                   )}
                   {piece.type === 'mass' && (
-                    <p className="sh-note">Its parameters are those of its galaxy</p>
+                    <Note small>Its parameters are those of its galaxy</Note>
                   )}
                   {own.map((p) => (
                     <ParamRow

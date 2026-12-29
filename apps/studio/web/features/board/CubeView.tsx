@@ -12,6 +12,8 @@ import { unitText } from '@/shared/lib/units';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon } from '@/shared/ui/icons/icons';
+import { Failure } from '@/shared/ui/state/Note';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Stepper } from '@/shared/ui/view/ToolBar';
 import { OVER, spectrumHeight } from './layout';
@@ -268,7 +270,7 @@ function Spectrum({
       </FigureTitle>
       <div className="board-plot" style={{ height: height - OVER }}>
         {failed ? (
-          <p className="error">{failed}</p>
+          <Failure>{failed}</Failure>
         ) : isRead ? (
           <ProfilePlot
             x={velocities ?? Array.from({ length: first.model.shape[2] }, (_, i) => i)}
@@ -282,7 +284,7 @@ function Spectrum({
             label={`The spectrum of ${pixel ? 'the pixel' : ofGalaxy ? 'the galaxy' : 'the field'}`}
           />
         ) : (
-          <div className="gx-map-wait" />
+          <Waiting />
         )}
       </div>
       {hover !== null && isRead && (

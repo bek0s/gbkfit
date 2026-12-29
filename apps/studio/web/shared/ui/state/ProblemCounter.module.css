@@ -1,0 +1,60 @@
+@layer parts {
+  button.counter[data-kind='bare'] {
+    min-width: 84px;
+    gap: 9px;
+    padding: 0 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .counter span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 28px;
+  }
+  .counter span[data-severity='error'] {
+    color: var(--err);
+  }
+  .counter span[data-severity='warning'] {
+    color: var(--warn);
+  }
+  .counter span[data-none],
+  .counter span[data-none] svg {
+    color: var(--muted);
+  }
+
+  .list {
+    max-height: 60vh;
+    overflow: auto;
+    padding: 4px;
+  }
+  .list > p {
+    margin: 0;
+    padding: 6px 8px;
+    font: var(--text-body);
+  }
+  .problem {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    text-align: left;
+  }
+  .problem:hover:not(:disabled) {
+    background: var(--panel2);
+  }
+  .text {
+    font: var(--text-data-small);
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .place {
+    display: block;
+    font: var(--text-label);
+    color: var(--fg2);
+  }
+}

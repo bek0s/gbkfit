@@ -48,7 +48,7 @@ import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { PartPick, PartRows, type PartOf } from './Instrument';
 
 // ---------------------------------------------------------------------------

@@ -21,7 +21,9 @@ import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { NoiseExample } from './NoiseExample';
 
 export function NoiseScreen({ name }: { name: string }) {
@@ -51,9 +53,9 @@ export function NoiseScreen({ name }: { name: string }) {
     <ProblemsProvider problems={problems}>
       <section className="screen nz-screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <p className="error screen-error">{edited.error.message}</p>}
+        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
         {!options || !ctx ? (
-          <p className="note screen-error">Reading the noise model…</p>
+          <Note className="screen-error">Reading the noise model…</Note>
         ) : (
           <SheetLayout
             sheet={

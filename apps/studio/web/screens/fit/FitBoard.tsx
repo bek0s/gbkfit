@@ -29,7 +29,9 @@ import { readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
-import { useProblemList } from '@/shared/ui/state/Problems';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
+import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';
 import type { PictureText } from '@/shared/ui/view/ViewTabs';
 import { ProgressView } from './run/Live';
@@ -194,7 +196,7 @@ function ObservedBoard({
       lateness={shown && error ? error.message : undefined}
       empty={
         observed.error ? (
-          <p className="error">{observed.error.message}</p>
+          <Failure>{observed.error.message}</Failure>
         ) : observed.isFetching ? (
           'Evaluating the model…'
         ) : (
@@ -266,7 +268,7 @@ function Curves({
       name={[name, 'curves', ...(choices.length > 1 ? [label(chosen)] : [])].join('-')}
       empty={
         error ? (
-          <p className="error">{error.message}</p>
+          <Failure>{error.message}</Failure>
         ) : curves ? (
           'No curves along the radius'
         ) : (
@@ -364,7 +366,7 @@ export interface RunShown {
 function Unmade() {
   const error = useProblemList().find(({ problem }) => problem.severity === 'error');
   return error ? (
-    <p className="error">{[error.place, error.problem.message].filter(Boolean).join(': ')}</p>
+    <Failure>{[error.place, error.problem.message].filter(Boolean).join(': ')}</Failure>
   ) : (
     'No data or model yet'
   );
@@ -455,7 +457,7 @@ export function FitBoard({
                   content: isDone ? (
                     <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} />
                   ) : (
-                    <div className="board-empty">Reading the run…</div>
+                    <Empty>Reading the run…</Empty>
                   ),
                 },
                 ...(posterior
@@ -483,7 +485,7 @@ export function FitBoard({
       }
       empty={
         run.failed ? (
-          <p className="error">{run.failed}</p>
+          <Failure>{run.failed}</Failure>
         ) : run.isReading ? (
           'Reading the run…'
         ) : (

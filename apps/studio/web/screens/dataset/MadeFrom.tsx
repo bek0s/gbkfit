@@ -15,6 +15,7 @@ import { useDeleteData, useDescriptions } from '@/shared/api/queries';
 import { whenInFull } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
+import { Failure } from '@/shared/ui/state/Note';
 import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({
@@ -66,7 +67,7 @@ export function MadeFrom({
           Delete {one ? 'original' : 'originals'}…
         </Button>
       )}
-      {remove.error && <p className="error">{remove.error.message}</p>}
+      {remove.error && <Failure>{remove.error.message}</Failure>}
       {confirming && (
         <FormDialog
           title={one ? 'Delete original' : `Delete ${present.length} originals`}

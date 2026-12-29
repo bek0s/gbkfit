@@ -1,6 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { useRemembered } from '@/shared/lib/remember';
-import { useSeverityWithin } from '../state/Problems';
+import { useSeverityWithin } from '../state/ProblemsProvider';
 import { FoldScope } from './fold';
 import styles from './Section.module.css';
 

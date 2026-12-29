@@ -18,6 +18,7 @@ import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
 import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
+import { Failure, Note } from '@/shared/ui/state/Note';
 import { TableHeading } from '@/shared/ui/table/table';
 
 export function Home() {
@@ -98,7 +99,7 @@ function Recent() {
   return (
     <section className="home-part">
       <h2>Recent</h2>
-      {blocks.length === 0 && <p className="note">None</p>}
+      {blocks.length === 0 && <Note>None</Note>}
       {blocks.slice(0, RECENT).map(({ screen, at }) => (
         <div key={`${screen.folder}/${screen.name}`} className="ui-line" data-removable>
           <button type="button" onClick={() => go(screen)}>
@@ -145,7 +146,7 @@ function Notes({ project }: { project: string }) {
         aria-label="Notes"
         onChange={(event) => setText(event.target.value)}
       />
-      {save.error && <p className="error">{save.error.message}</p>}
+      {save.error && <Failure>{save.error.message}</Failure>}
       {changed && (
         <div className="home-notes-actions">
           <Button onClick={() => setText(null)}>Revert</Button>

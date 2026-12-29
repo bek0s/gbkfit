@@ -22,7 +22,7 @@ import { OnOff } from '@/shared/ui/field/OnOff';
 import { Select } from '@/shared/ui/field/Select';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 
 export function BootstrapBlock({
   project,

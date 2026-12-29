@@ -8,7 +8,7 @@ import { nameOf, useFitRuns, useResultGlances, type SharedChanges } from '@/enti
 import { useSetupStartChi2 } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
-import { useProblemList } from '@/shared/ui/state/Problems';
+import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
 import { DeviceMenu } from './DeviceMenu';
 
 // Whether a recipe can run, as the library and the machine say, and what

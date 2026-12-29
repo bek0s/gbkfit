@@ -7,7 +7,6 @@
 // too). The head of the screen of a block has its name, which a click
 // renames, and its menu, of an icon at the end of the actions of the
 // screen.
-import { Tooltip } from '@mantine/core';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
 import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
@@ -30,6 +29,8 @@ import { Dialog, FormDialog } from '@/shared/ui/overlay/Dialog';
 import { DialogList } from '@/shared/ui/overlay/DialogList';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Failure } from '@/shared/ui/state/Note';
+import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 import { Named } from '@/shared/ui/text/Named';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
 
@@ -95,7 +96,7 @@ export function useBlockActions(
     <ExportRecipeDialog path={path} onClose={() => setExporting(false)} />
   ) : copy.error ? (
     <Dialog title="Not duplicated" onClose={copy.reset}>
-      <p className="error">{copy.error.message}</p>
+      <Failure>{copy.error.message}</Failure>
     </Dialog>
   ) : null;
   return { path, entries, title, renaming, setRenaming, dialog };
@@ -220,7 +221,11 @@ function TitleInput(props: RenameProps) {
         <span className="block-title-text">{typed || ' '}</span>
         <input className="block-title-input" size={1} {...inputProps} />
       </span>
-      {error && <span className="block-title-error error">{error}</span>}
+      {error && (
+        <Failure inline className="block-title-error">
+          {error}
+        </Failure>
+      )}
     </h1>
   );
 }
@@ -231,16 +236,9 @@ function TitleInput(props: RenameProps) {
 export function NameInput(props: RenameProps) {
   const { error, inputProps } = useRenaming(props);
   return (
-    <Tooltip
-      label={error}
-      opened={error !== null}
-      position="top-start"
-      multiline
-      maw={360}
-      classNames={{ tooltip: 'problem-tip' }}
-    >
+    <ProblemTip text={error} opened={error !== null}>
       <input className="name-input-row" data-error={error !== null || undefined} {...inputProps} />
-    </Tooltip>
+    </ProblemTip>
   );
 }
 

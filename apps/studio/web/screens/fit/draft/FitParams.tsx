@@ -33,7 +33,8 @@ import { blockPath, usePieces, useProject } from '@/shared/api/queries';
 import { searchOf } from '@/shared/lib/search';
 import { Button } from '@/shared/ui/button/Button';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
 import { FitRow, priorText, settingText } from './FitParamRow';
 import { useItemOptions } from './RecipeTab';
@@ -183,13 +184,13 @@ export function FitParams({
             />
           )}
           {groups.length === 0 && (
-            <p className="note fit-nothing">
+            <Note className="fit-nothing">
               {params.length
                 ? 'None found'
                 : isReading
                   ? 'Reading the parameters…'
                   : 'No parameters yet'}
-            </p>
+            </Note>
           )}
           {groups.map((g) => (
             <section key={g.key} className="fit-params-group">

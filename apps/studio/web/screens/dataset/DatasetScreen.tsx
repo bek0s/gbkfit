@@ -69,7 +69,9 @@ import { Segments } from '@/shared/ui/field/Segments';
 import { Select } from '@/shared/ui/field/Select';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Picture } from '@/shared/ui/view/Picture';
 import { ToolText } from '@/shared/ui/view/ToolBar';
 import { useCopyConfig } from './copyConfig';
@@ -271,7 +273,7 @@ export function Dataset({ name }: { name: string }) {
           )}
         </ScreenHead>
         {copying.said}
-        {unread && <p className="error screen-error">{unread}</p>}
+        {unread && <Failure className="screen-error">{unread}</Failure>}
         {info && options && (
           <SheetLayout
             picture={
@@ -291,7 +293,7 @@ export function Dataset({ name }: { name: string }) {
               <Sheet label="The dataset">
                 <Section id="ds-made" title="Made from">
                   {preparation.isLoading ? (
-                    <p className="note">…</p>
+                    <Note>…</Note>
                   ) : (
                     <MadeFrom project={project} info={info} dataset={options} record={record} />
                   )}

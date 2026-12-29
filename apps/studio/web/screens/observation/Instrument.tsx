@@ -31,7 +31,8 @@ import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { Row } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 
 // A piece of options of an observation (a part of its instrument, its
 // noise): the family of its options in the schema (its key), its title,
@@ -301,7 +302,7 @@ function SharedRows({
   options: Options | null | undefined;
 }) {
   // (none if it cannot be read: its problem is at the part)
-  if (options === undefined) return <p className="sh-note">Reading {name}…</p>;
+  if (options === undefined) return <Note small>Reading {name}…</Note>;
   if (options === null) return null;
   const properties = propertiesOf(formsOf(defs, family, options).form ?? {});
   return (

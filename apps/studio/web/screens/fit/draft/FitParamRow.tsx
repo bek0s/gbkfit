@@ -59,7 +59,7 @@ import { ChoiceBox } from '@/shared/ui/field/Select';
 import { dragsAlong, Slider, trackPlace } from '@/shared/ui/field/Slider';
 import { isOwnClick } from '@/shared/ui/hooks/clicks';
 import { Chevron } from '@/shared/ui/icons/signs';
-import { useProblemsAt } from '@/shared/ui/state/Problems';
+import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 
 // The characters that the boxes of a row show, at most
 const CHARS = { value: 7, limit: 7, option: 8 };

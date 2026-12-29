@@ -14,6 +14,7 @@ import type { Scale } from '@/shared/map/scale';
 import { MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
 import { velocityRange } from '@/shared/map/range';
 import type { KeptZoom, Region } from '@/shared/map/useZoom';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
 import { ViewError } from './ViewError';
@@ -146,13 +147,7 @@ export function RenderMap({
         smooth
         label={`The ${quantity} of the galaxy`}
         kpcPerArcsec={kpcPerArcsec}
-        note={
-          render.error ? (
-            <ViewError message={render.error.message} />
-          ) : (
-            <div className="gx-map-wait" />
-          )
-        }
+        note={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
         over={(_, window) => (
           <>
             {arrows && shown && <Arrows render={shown} component={isolated} window={window} />}

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { curvesTable } from '@/entities/fit/resultTables';
 import { saveCsv } from '@/shared/lib/save';
 import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
+import { Empty } from '@/shared/ui/state/Empty';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { GAP, OVER } from './layout';
 import { Alerts, BoardBar, BoardBody } from './parts';
@@ -64,7 +65,7 @@ export function CurvesView({
       </BoardBar>
       <Alerts lines={alerts} />
       {shown.length === 0 ? (
-        <div className="board-empty">{empty}</div>
+        <Empty>{empty}</Empty>
       ) : (
         <BoardBody rolls>
           {(room) => {

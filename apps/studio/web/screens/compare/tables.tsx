@@ -26,6 +26,7 @@ import type { Cell } from '@/shared/lib/csv';
 import { duration, grouped, readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { unitText } from '@/shared/lib/units';
+import { Note } from '@/shared/ui/state/Note';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { useDifferences } from './recipes';
 import {
@@ -332,9 +333,7 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
           several={several}
         />
       ) : (
-        <p className="note">
-          {known.some((k) => !k.isRead) ? 'Reading the runs…' : 'No values yet'}
-        </p>
+        <Note>{known.some((k) => !k.isRead) ? 'Reading the runs…' : 'No values yet'}</Note>
       )}
     </Tables>
   );

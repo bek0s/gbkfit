@@ -64,7 +64,9 @@ import { Fact, Row, RowsCaption } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { InPlace } from '@/shared/ui/slots';
-import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { ToolBar, ToolMenu, ToolText } from '@/shared/ui/view/ToolBar';
@@ -271,7 +273,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
     <ProblemsProvider problems={problems}>
       <section className="screen response-screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <p className="error screen-error">{edited.error.message}</p>}
+        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
         {options !== undefined && shown !== undefined && (
           <SheetLayout
             picture={
@@ -313,7 +315,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
                       />
                     </ProblemField>
                   ) : (
-                    <p className="note">Reading the options of the library…</p>
+                    <Note>Reading the options of the library…</Note>
                   )}
                 </Section>
                 {family === 'psf' ? (
@@ -701,8 +703,10 @@ function FigureName({
 
 // In the place of a figure that is not drawn: why
 function Undrawn({ error, text }: { error: string | null; text?: string | null }) {
-  return (
-    <p className={error ? 'error rs-undrawn' : 'note rs-undrawn'}>{error ?? text ?? 'Drawing…'}</p>
+  return error ? (
+    <Failure className="rs-undrawn">{error}</Failure>
+  ) : (
+    <Note className="rs-undrawn">{text ?? 'Drawing…'}</Note>
   );
 }
 

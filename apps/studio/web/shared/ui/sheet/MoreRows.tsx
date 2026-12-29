@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Chevron } from '../icons/signs';
-import { useSeverityWithin } from '../state/Problems';
+import { useSeverityWithin } from '../state/ProblemsProvider';
 import { FoldScope } from './fold';
 import styles from './MoreRows.module.css';
 

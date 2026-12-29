@@ -1,18 +1,17 @@
-// The display of the problems of a screen (those the library finds in what
-// the user gave, and what the screen still needs). A screen puts them in a
-// ProblemsProvider; each field that can fix some registers its path
-// (useProblemHome), and each problem has one home: the deepest field whose
+// The problems of a screen: those the library finds in what the user gave,
+// and what the screen still needs. A screen puts them in a
+// ProblemsProvider; each field that can fix some registers its path (see
+// ProblemField), and each problem has one home: the deepest field whose
 // path starts its path, or that catches a prefix of it (e.g. the files of
 // a dataset catch an unreadable file). A home is marked by a rule at its
 // side in the colour of its worst problem, and says its problems in a
 // tooltip: fields keep their height, so nothing moves as problems come
-// and go. The counter in the head of the screen counts them
-// and lists them, each with the name of its field, and leading to it: the
-// field is shown (the tab and the folds around it opened, brought into
-// view, marked, its tooltip open, focused) until the next click or key. A
-// fold (see fold) can say the worst of
-// the problems inside it, e.g. on the head of a folded section.
-import { Tooltip } from '@mantine/core';
+// and go. The counter in the head of the screen (see ProblemCounter) lists
+// them, each with the name of its field, and leading to it: the field is
+// shown (the tab and the folds around it opened, brought into view,
+// marked, its tooltip open, focused) until the next click or key. A fold
+// (see fold) can say the worst of the problems inside it, e.g. on the head
+// of a folded section.
 import {
   createContext,
   useCallback,
@@ -34,9 +33,6 @@ import {
   type Problem,
   type Severity,
 } from '@/shared/lib/problems';
-import { Button } from '../button/Button';
-import { useRefused } from '../field/refused';
-import { DropPanel } from '../overlay/DropPanel';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
 
 // A field that fixes problems: its place, its element (to bring into view)
@@ -163,7 +159,7 @@ export function ProblemsProvider({
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-function useRegistry(): Registry {
+export function useRegistry(): Registry {
   const registry = useContext(Context);
   if (registry === null) throw new Error('problems are shown out of a ProblemsProvider');
   return registry;
@@ -191,7 +187,7 @@ function firstControl(element: HTMLElement): HTMLElement | null {
 // gives the ref of its element, its problems, worst first, the worst
 // severity of them (null: none), their messages, and whether it is shown
 // (see ProblemCounter)
-function useProblemHome(path: Path, label: string, catches?: Path) {
+export function useProblemHome(path: Path, label: string, catches?: Path) {
   const { problems, homes, register, shown } = useRegistry();
   const fold = useFold();
   const key = keyOf(path);
@@ -234,7 +230,7 @@ export function useSeverityWithin(foldId: string): Severity | null {
 // The problems of the field around (see ProblemField), for what it holds
 // to mark its parts (see useProblemsAt): e.g. those of a row, in the
 // lines of what it reads
-const FieldProblems = createContext<readonly Problem[]>([]);
+export const FieldProblems = createContext<readonly Problem[]>([]);
 
 // The problems of the field around at a path, worst first: those of the
 // path itself (exact), or of it and under it (none: no path)
@@ -253,71 +249,6 @@ function useFieldProblemsAt(path: Path | null, exact: boolean): Problem[] {
 // field shows
 export function useProblemsAt(path: Path | null, exact = false): Severity | null {
   return useFieldProblemsAt(path, exact)[0]?.severity ?? null;
-}
-
-// A field (or a group of them) that fixes the problems of a path: marked
-// by a rule at its side while it has any, which it says on hover, or
-// while it is shown; what it holds can mark the parts they are of (see
-// useProblemsAt)
-export function ProblemField({
-  path,
-  label,
-  catches,
-  className,
-  children,
-}: {
-  path: Path;
-  label: string;
-  catches?: Path;
-  className?: string;
-  children: ReactNode;
-}) {
-  const home = useProblemHome(path, label, catches);
-  return (
-    <Tooltip
-      label={home.messages.join('\n')}
-      disabled={home.messages.length === 0}
-      opened={home.shown || undefined}
-      multiline
-      maw={360}
-      position="top-start"
-      openDelay={120}
-      classNames={{ tooltip: 'problem-tip' }}
-      events={{ hover: true, focus: true, touch: true }}
-    >
-      <div
-        ref={home.ref}
-        className={['problem-field', className].filter(Boolean).join(' ')}
-        data-severity={home.severity ?? undefined}
-        data-shown={home.shown || undefined}
-      >
-        <FieldProblems.Provider value={home.problems}>{children}</FieldProblems.Provider>
-      </div>
-    </Tooltip>
-  );
-}
-
-export function ProblemSign({ severity }: { severity: Severity }) {
-  return (
-    <svg
-      className="problem-sign"
-      data-severity={severity}
-      viewBox="0 0 16 16"
-      aria-label={severity}
-    >
-      {severity === 'error' ? (
-        <>
-          <circle cx="8" cy="8" r="6.5" />
-          <path d="M8 4.6v4.2M8 11.1v.3" />
-        </>
-      ) : (
-        <>
-          <path d="M8 1.9 14.6 13.6H1.4Z" />
-          <path d="M8 6.2v3.6M8 11.6v.3" />
-        </>
-      )}
-    </svg>
-  );
 }
 
 // The problems, worst first, each with the label of its field (empty if
@@ -339,82 +270,4 @@ export function useProblemList(): {
       lead: () => lead(problem),
     };
   });
-}
-
-// The count of the errors (the numbers typed that no field can take among
-// them, see refused) and of the warnings, of a fixed width; a click lists
-// them all, each leading to its field; warnings: those of the screen that
-// are of no field (e.g. of its file)
-export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[] }) {
-  const { problems } = useRegistry();
-  const others = ofScreen.map((message) => ({
-    problem: { severity: 'warning' as const, message },
-    place: '',
-    lead: null,
-  }));
-  const refused = useRefused().map(({ label, message, element }) => ({
-    problem: { severity: 'error' as const, message },
-    place: label,
-    lead: () => {
-      element.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      element.current?.focus({ preventScroll: true });
-    },
-  }));
-  const list = [...refused, ...useProblemList(), ...others];
-  const errors = refused.length + problems.filter((problem) => problem.severity === 'error').length;
-  const warnings = list.length - errors;
-  return (
-    <DropPanel
-      label="Errors and warnings"
-      position="bottom-end"
-      width={420}
-      className="problem-list"
-      target={
-        <Button kind="bare" className="problem-counter" title="Errors and warnings">
-          <span
-            data-severity="error"
-            data-none={errors === 0 || undefined}
-            aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}`}
-          >
-            <ProblemSign severity="error" />
-            {errors}
-          </span>
-          <span
-            data-severity="warning"
-            data-none={warnings === 0 || undefined}
-            aria-label={`${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
-          >
-            <ProblemSign severity="warning" />
-            {warnings}
-          </span>
-        </Button>
-      }
-    >
-      {(close) =>
-        list.length === 0 ? (
-          <p>No errors, no warnings</p>
-        ) : (
-          list.map(({ problem, place, lead }, i) => (
-            <button
-              key={i}
-              type="button"
-              className="problem-list-item"
-              data-severity={problem.severity}
-              disabled={lead === null}
-              onClick={() => {
-                close();
-                lead?.();
-              }}
-            >
-              <ProblemSign severity={problem.severity} />
-              <span className="problem-list-text">
-                {place && <span className="problem-list-place">{place}</span>}
-                {problem.message}
-              </span>
-            </button>
-          ))
-        )
-      }
-    </DropPanel>
-  );
 }

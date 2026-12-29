@@ -74,7 +74,9 @@ import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Slider } from '@/shared/ui/field/Slider';
 import { Fact, Row } from '@/shared/ui/sheet/Row';
-import { useProblemList } from '@/shared/ui/state/Problems';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Note } from '@/shared/ui/state/Note';
+import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
 import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { PlotKey } from '@/shared/ui/view/PlotKey';
@@ -491,7 +493,7 @@ export function ObservationPicture({
             ))}
           </div>
         ) : (
-          unsampled && <p className="note">{unsampled}</p>
+          unsampled && <Note>{unsampled}</Note>
         )}
       </Nothing>
     );
@@ -717,10 +719,7 @@ export function ObservationPicture({
 function Nothing({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <Picture label="The galaxy as observed">
-      <div className="ob-empty">
-        <b>{title}</b>
-        {children}
-      </div>
+      <Empty title={title}>{children}</Empty>
     </Picture>
   );
 }

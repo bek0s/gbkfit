@@ -46,6 +46,7 @@ import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
+import { Failure, Note } from '@/shared/ui/state/Note';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { PictureBody } from '@/shared/ui/view/Picture';
 import { Stepper, ToolBar, ToolValue } from '@/shared/ui/view/ToolBar';
@@ -550,17 +551,17 @@ export function CubeViewer({
               }
               note={
                 error ? (
-                  <p className="error">{error.message}</p>
+                  <Failure>{error.message}</Failure>
                 ) : isEmpty ? (
-                  <p className="note">
+                  <Note>
                     {snr === 0 || isSignalAlone ? 'No signal' : `No signal above ${snr}σ`}
-                  </p>
+                  </Note>
                 ) : isMoment && moments.isPending ? (
-                  <p className="note">
+                  <Note>
                     {method === 'gauss_hermite'
                       ? 'Fitting a Gauss-Hermite series to each spectrum…'
                       : 'Measuring the moments of the cube…'}
-                  </p>
+                  </Note>
                 ) : null
               }
             />
@@ -633,7 +634,7 @@ export function CubeViewer({
                   </>
                 )}
               </FigureTitle>
-              {spectrum.error && <p className="error">{spectrum.error.message}</p>}
+              {spectrum.error && <Failure>{spectrum.error.message}</Failure>}
               {spectrum.data && (
                 <SpectrumPlot
                   values={spectrum.data.values}

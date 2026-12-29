@@ -9,6 +9,7 @@ import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog, DialogActions } from '@/shared/ui/overlay/Dialog';
+import { Note } from '@/shared/ui/state/Note';
 
 const WORKSPACE = '.';
 
@@ -59,8 +60,8 @@ export function FilePicker({
             onClick={() => onChoose(joinPath(folder, file.name))}
           />
         ))}
-        {listing.error && <p className="note">{listing.error.message}</p>}
-        {listing.data && files.length === 0 && <p className="note">No FITS files here</p>}
+        {listing.error && <Note>{listing.error.message}</Note>}
+        {listing.data && files.length === 0 && <Note>No FITS files here</Note>}
       </div>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>

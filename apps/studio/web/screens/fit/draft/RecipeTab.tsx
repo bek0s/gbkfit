@@ -85,7 +85,8 @@ import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Piece, PieceBlock, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
 import { Fact, Row } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { BootstrapBlock } from './Bootstrap';
 import { GalaxyPicture } from './pictures';
 
@@ -781,7 +782,7 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
           <Row
             heading
             label="Likelihood"
-            control={<span className="note">By observation, in the file</span>}
+            control={<Note inline>By observation, in the file</Note>}
           />
         ) : (
           <>

@@ -8,6 +8,7 @@ import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import { readable } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
+import { Note } from '@/shared/ui/state/Note';
 import { INSET } from './frame';
 import { bandPath, linePath } from './path';
 import { ticks, tickText } from './ticks';
@@ -139,7 +140,7 @@ export function CurvePlot({
     <div className="gx-plot">
       <div className="gx-plot-area" ref={ref}>
         {empty ? (
-          <p className="note gx-curves-empty">{emptyText}</p>
+          <Note className="gx-curves-empty">{emptyText}</Note>
         ) : (
           width > 0 &&
           height > 0 && (

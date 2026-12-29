@@ -15,6 +15,7 @@ import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPan
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
 import { Segments } from '@/shared/ui/field/Segments';
+import { Failure } from '@/shared/ui/state/Note';
 import { PictureBody } from '@/shared/ui/view/Picture';
 import { ToolBar } from '@/shared/ui/view/ToolBar';
 import { type PictureText, ViewTabs } from '@/shared/ui/view/ViewTabs';
@@ -152,7 +153,7 @@ export function MapsViewer({
               onOutline={onCrop}
               numbers={onCrop !== undefined}
               label={`The ${layer.title.toLowerCase()} of ${map.title}`}
-              note={plane.error ? <p className="error">{plane.error.message}</p> : null}
+              note={plane.error ? <Failure>{plane.error.message}</Failure> : null}
             />
           </PictureBody>
         </>

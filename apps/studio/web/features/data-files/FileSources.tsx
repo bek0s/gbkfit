@@ -7,6 +7,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { upload } from '@/shared/api/client';
 import { useImportData } from '@/shared/api/queries';
+import { Failure, Note } from '@/shared/ui/state/Note';
 import { FilePicker } from './FilePicker';
 
 export interface FileSource {
@@ -44,11 +45,11 @@ export function useFileSource(
   const error = failure ?? importing.error?.message;
   const status =
     sent !== null ? (
-      <span className="note">Uploading {Math.round(100 * sent)}%</span>
+      <Note inline>Uploading {Math.round(100 * sent)}%</Note>
     ) : importing.isPending ? (
-      <span className="note">Copying into the project…</span>
+      <Note inline>Copying into the project…</Note>
     ) : error ? (
-      <span className="error">{error}</span>
+      <Failure inline>{error}</Failure>
     ) : null;
   const hidden = (
     <>

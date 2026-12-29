@@ -18,6 +18,7 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Dialog } from '@/shared/ui/overlay/Dialog';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Failure } from '@/shared/ui/state/Note';
 import { BLOCK_ICONS } from './blockIcons';
 
 // The folders of the new blocks the menu makes: the data, how they are
@@ -141,7 +142,7 @@ export function NewBlockDialog({ project }: { project: string }) {
   if (older) return <UpdateDialog project={project} onClose={close} />;
   return (
     <Dialog title={`No new ${inSentence(BLOCK_KINDS[asked.folder].one)}`} onClose={close}>
-      <p className="error">{asked.failed}</p>
+      <Failure>{asked.failed}</Failure>
     </Dialog>
   );
 }

@@ -403,26 +403,6 @@
 .app-notices {
   grid-column: 1 / -1;
 }
-.app-notice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 18px;
-  border-bottom: 1px solid var(--line2);
-  background: color-mix(in srgb, var(--err-fill) 16%, var(--bg));
-  font: var(--text-body);
-}
-.app-notice[data-severity='warning'] {
-  background: color-mix(in srgb, var(--warn) 12%, var(--bg));
-}
-.app-notice .problem-sign {
-  width: 14px;
-  height: 14px;
-  color: var(--err);
-}
-.app-notice[data-severity='warning'] .problem-sign {
-  color: var(--warn);
-}
 
 /* a word on what a block of the menu of a section is: quiet, and coloured
    only by how a run went; whole (the name is cut, if need be) */
@@ -700,17 +680,6 @@
   overflow: auto;
   padding: 14px 18px 14px var(--pic);
 }
-.board-empty {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  place-content: center;
-  padding: 24px;
-  color: var(--muted);
-  font: var(--text-body);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
 .fit-progress {
   margin-left: 42px;
 }
@@ -881,7 +850,7 @@
   flex: 1;
   min-height: 0;
 }
-.board-plot > .gx-map-wait {
+.board-plot > [data-part='waiting'] {
   border-radius: 4px;
 }
 .board-plot > .board-profile {
@@ -2017,19 +1986,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   overflow: auto;
 }
 
-.note {
-  margin: 0;
-  color: var(--muted);
-  font: var(--text-label);
-}
-.error {
-  margin: 0;
-  padding: 4px 0;
-  color: var(--err);
-  white-space: pre-wrap;
-  font: var(--text-data);
-}
-
 /* adding data, and a dataset */
 /* (the files of the workspace: the list as tall whatever the folder has) */
 .picker-path {
@@ -2044,7 +2000,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   border-radius: 6px;
   overflow: auto;
 }
-.picker-list > .note {
+.picker-list > [data-part='note'] {
   padding: 6px 8px;
 }
 /* (the name of a new block, asked for in the bar) */
@@ -2063,13 +2019,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .name-input:focus {
   outline: none;
   border-color: var(--accent);
-}
-/* (the rule of its problem in a place of its own, clear of the path) */
-.bar-name .problem-field {
-  margin-left: 10px;
-}
-.bar-name .problem-field .name-input {
-  margin-left: 0;
 }
 /* (the name of a block, which a click renames: framed as it is hovered,
    an input laid over the name typed as it is renamed, out of the flow, so
@@ -2164,7 +2113,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   overflow: hidden;
   --icon-size: 15px;
 }
-.map-panel > :is(.error, .note) {
+.map-panel > [data-part='note'] {
   margin: auto;
 }
 .map-figure {
@@ -2940,24 +2889,12 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .gx-render .map-figure {
   margin: 0 auto;
 }
-.map-panel > .gx-map-wait {
+.map-panel > [data-part='waiting'] {
   width: min(100%, 480px);
   margin: 0 auto;
   height: auto;
   aspect-ratio: 1;
   border-radius: 4px;
-}
-.gx-map-wait {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(110deg, var(--panel2) 30%, var(--raise) 50%, var(--panel2) 70%) 0 0 /
-    300% 100%;
-  animation: gx-wait 1.4s linear infinite;
-}
-@keyframes gx-wait {
-  to {
-    background-position: -150% 0;
-  }
 }
 .gx-map-note {
   position: absolute;
@@ -3185,17 +3122,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   cursor: grab;
 }
 
-.gx-loading {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  padding: 14px;
-}
-.gx-loading .gx-map-wait {
-  flex: 1;
-  border-radius: 12px;
-}
-
 /* the views, in the picture: one row of tools over them, arranged freely
    (Dockview, in the colours of the Studio), each its head (what it shows,
    its pills, its tools) over its body */
@@ -3225,17 +3151,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font: var(--text-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.gv-empty {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  min-height: 0;
-  padding: 14px;
-  color: var(--muted);
-}
-.gv-empty > .gx-map-wait {
-  border-radius: 8px;
 }
 /* (the dock lays the views out in the size it is given, never larger; in a
    narrow picture, as tall as its views under one another need, scrolled) */
@@ -3407,13 +3322,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin-inline: -10px;
   padding-inline: 10px;
 }
-.gv-body > :is(.gv-note, .gx-error) {
+.gv-body > .gx-error {
   flex: none;
-}
-.gv-body > .gv-note {
-  margin: auto;
-  color: var(--muted);
-  text-align: center;
 }
 
 /* the model of a galaxy, in the blocks of its sheet (see .sh-*): the
@@ -3829,7 +3739,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   color: var(--fg);
   overflow-wrap: anywhere;
 }
-.ds-facts + .note {
+.ds-facts + [data-part='note'] {
   margin-top: 6px;
 }
 
@@ -3916,15 +3826,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .ds-original[data-gone] {
   color: var(--muted);
-}
-
-/* what a picture says while it has nothing to show */
-.ob-empty {
-  margin: auto;
-  padding: 20px;
-  color: var(--muted);
-  font: var(--text-body);
-  text-align: center;
 }
 
 /* the screen of an observation (see screens/observation): its sheet, in
@@ -4112,15 +4013,23 @@ tr[data-limit] .fit-line i:not([data-start]) {
   flex: 1;
   container: picture / size;
 }
+/* the whole of the screen, and of its views, before there is anything to
+   show in them */
+.gx-waiting,
+.gv-waiting {
+  flex: 1;
+  width: auto;
+  margin: 14px;
+  border-radius: 12px;
+}
+.gv-waiting {
+  border-radius: 8px;
+}
 .gx-seen > .obs-notes {
   flex: none;
   max-height: 58px;
   margin: 8px 10px 0;
   overflow: auto;
-}
-.gx-seen > .gv-note {
-  margin: auto;
-  color: var(--muted);
 }
 /* (a cube in a view too low for its map over its spectrum: side by side;
    too narrow for that too: its map as wide as the view, scrolled) */
@@ -4161,11 +4070,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   font: var(--text-body);
 }
 
-.sh-note {
-  margin: 0;
-  color: var(--muted);
-  font: var(--text-caption);
-}
 .mass-scales {
   margin: 2px 0 6px;
   color: var(--muted);
@@ -4173,10 +4077,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .mass-scales > span > span {
   white-space: nowrap;
-}
-/* (a value that is not one it can take, or with a problem) */
-.problem-field [data-part='row'] [data-box][data-bad]::placeholder {
-  color: var(--err);
 }
 
 /* the lens screen (see screens/lens): the path of the light, in its sheet
@@ -4235,10 +4135,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .ln-side > figure {
   width: max(150px, min(100%, 100cqh - 190px));
-}
-.ln-none {
-  margin: auto;
-  color: var(--muted);
 }
 /* (a plane, its positions hung left of it and under it) */
 .ln-plane {
@@ -4555,11 +4451,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin: 0 var(--in);
   padding-bottom: 24px;
 }
-.ov-empty {
-  margin: auto;
-  color: var(--muted);
-  font: var(--text-body);
-}
 .ov-table {
   width: 100%;
   border-collapse: separate;
@@ -4856,16 +4747,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .ov-sign {
   flex: none;
   display: inline-flex;
-}
-.ov-sign .problem-sign {
-  width: 14px;
-  height: 14px;
-}
-.ov-sign .problem-sign[data-severity='error'] {
-  color: var(--err);
-}
-.ov-sign .problem-sign[data-severity='warning'] {
-  color: var(--warn);
+  --sign-size: 14px;
 }
 .ov-row .thumbnail {
   border-radius: 3px;
@@ -4987,126 +4869,12 @@ tr[data-limit] .fit-line i:not([data-start]) {
   left: calc(100% + 4px);
 }
 
-/* the display of problems (see ui/state/Problems.tsx): a rule at the
-   side of a field in the colour of its worst problem, its problems in a
-   tooltip, and the counter in the head of a screen, which lists them all;
-   nothing takes room under a field */
-.problem-field {
-  position: relative;
-}
-.problem-field::before {
-  content: '';
-  position: absolute;
-  left: -8px;
-  top: 3px;
-  bottom: 3px;
-  width: 2px;
-  border-radius: 1px;
-  background: transparent;
-}
-.problem-field[data-severity='error']::before {
-  background: var(--err);
-}
-.problem-field[data-severity='warning']::before {
-  background: var(--warn);
-}
-.problem-field[data-shown] {
-  border-radius: 4px;
-}
-.problem-field[data-shown][data-severity='error'] {
-  background: color-mix(in srgb, var(--err) 10%, transparent);
-}
-.problem-field[data-shown][data-severity='warning'] {
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-}
-/* (a field the library errs on does not say what unset means, e.g. 'none':
-   unset is the error, e.g. of an option needed; its own row alone, not
-   those of a group it holds) */
-.problem-field[data-severity='error'] > [data-part='row'] input::placeholder {
-  color: transparent;
-}
-.problem-field[data-severity='error'] > [data-part='row'] [data-default] {
-  visibility: hidden;
-}
-.problem-tip {
-  font: var(--text-data-small);
-  white-space: pre-line;
-}
-.problem-sign {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.problem-counter {
-  min-width: 84px;
-  gap: 9px;
-  padding: 0 8px;
-  font-variant-numeric: tabular-nums;
-}
-.problem-counter span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 28px;
-}
-.problem-counter span[data-severity='error'] {
-  color: var(--err);
-}
-.problem-counter span[data-severity='warning'] {
-  color: var(--warn);
-}
-.problem-counter span[data-none],
-.problem-counter span[data-none] .problem-sign {
-  color: var(--muted);
-}
-.problem-list {
-  max-height: 60vh;
-  overflow: auto;
-  padding: 4px;
-}
-.problem-list-item {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
-  gap: 8px;
-  align-items: baseline;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  text-align: left;
-}
-.problem-list-item:hover:not(:disabled) {
-  background: var(--panel2);
-}
-.problem-list p {
-  margin: 0;
-  padding: 6px 8px;
-  font: var(--text-body);
-}
-.problem-list-item[data-severity='error'] .problem-sign {
-  color: var(--err);
-}
-.problem-list-item[data-severity='warning'] .problem-sign {
-  color: var(--warn);
-}
-.problem-list-text {
-  font: var(--text-data-small);
-  color: var(--fg);
-  overflow-wrap: anywhere;
-}
-.problem-list-place {
-  display: block;
-  font: var(--text-label);
-  color: var(--fg2);
-}
 .ds-name-field {
   min-width: 0;
+  margin-left: 10px;
+}
+.ds-name-field > .name-input {
+  margin-left: 0;
 }
 /* (what is done with a part shared by the project, under its options) */
 .ob-part-acts {
@@ -5116,17 +4884,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin: 4px 0 0 -8px;
 }
 /* (in place of a picture, while there is nothing to draw: what it needs) */
-.ob-empty {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
-  padding: 24px;
-}
-.ob-empty b {
-  font: var(--text-heading);
-  color: var(--fg);
-}
 .ob-needs {
   display: flex;
   flex-wrap: wrap;

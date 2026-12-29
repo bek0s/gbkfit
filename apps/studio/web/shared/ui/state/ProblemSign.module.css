@@ -1,0 +1,19 @@
+@layer parts {
+  /* --sign-size: its size, set by what holds it */
+  .sign {
+    width: var(--sign-size, 12px);
+    height: var(--sign-size, 12px);
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .sign[data-severity='error'] {
+    color: var(--err);
+  }
+  .sign[data-severity='warning'] {
+    color: var(--warn);
+  }
+}

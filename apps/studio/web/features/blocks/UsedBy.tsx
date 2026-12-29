@@ -7,13 +7,14 @@ import { openBlock } from '@/entities/project/place';
 import { useReferences } from '@/shared/api/queries';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Section } from '@/shared/ui/sheet/Section';
+import { Note } from '@/shared/ui/state/Note';
 
 export function UsedBy({ path }: { path: string }) {
   const references = useReferences(path).data;
   return (
     <Section id="used-by" title="Used by">
       {!references?.length ? (
-        <p className="note">{references ? 'Nothing yet' : 'Reading…'}</p>
+        <Note>{references ? 'Nothing yet' : 'Reading…'}</Note>
       ) : (
         references.map((r) => (
           <NavItem

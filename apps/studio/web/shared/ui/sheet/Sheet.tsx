@@ -4,6 +4,8 @@ import { PanelSign } from '../icons/signs';
 import { ErrorBoundary } from '../state/ErrorBoundary';
 import styles from './Sheet.module.css';
 import { useSheetSide } from './sheetSide';
+import { Empty } from '../state/Empty';
+import { Failure } from '../state/Note';
 import { Picture } from '../view/Picture';
 
 // The body of a screen that edits a block: its sheet, which holds its
@@ -49,9 +51,9 @@ export function SheetLayout({ sheet, picture }: { sheet: ReactNode; picture: Rea
 
 const FailedPicture = ({ message }: { message: string }) => (
   <Picture label="The picture">
-    <div className="board-empty">
-      <p className="error">The picture failed: {message}</p>
-    </div>
+    <Empty>
+      <Failure>The picture failed: {message}</Failure>
+    </Empty>
   </Picture>
 );
 

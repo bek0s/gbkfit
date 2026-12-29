@@ -27,7 +27,9 @@ import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Failure } from '@/shared/ui/state/Note';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { kpcPerArcsecOf, Model } from './sheet/GalaxySheet';
 import { Params } from './sheet/Params';
@@ -125,11 +127,9 @@ function GalaxyPage({ name }: { name: string }) {
     <ProblemsProvider problems={problems}>
       <section className="screen">
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
-        {draft.error && <p className="error screen-error">{draft.error.message}</p>}
+        {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
         {draft.error && !draft.isRead ? null : !draft.isRead ? (
-          <div className="gx-loading" aria-busy="true">
-            <div className="gx-map-wait" />
-          </div>
+          <Waiting className="gx-waiting" />
         ) : (
           <SheetLayout
             sheet={

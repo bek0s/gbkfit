@@ -12,6 +12,7 @@ import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
+import { Failure } from '@/shared/ui/state/Note';
 import { ToolGroup, ToolValue } from '@/shared/ui/view/ToolBar';
 import { BAR, GAP, OVER, type Room } from './layout';
 import { MapBlock, useArrays, useMomentKinds } from './MapViews';
@@ -211,7 +212,7 @@ export function PVView(props: ViewProps) {
               <LightMaps {...props} room={room} line={drawn} zoom={zoom} onLine={setDrawn} />
             )}
             {failed ? (
-              <p className="error">{failed}</p>
+              <Failure>{failed}</Failure>
             ) : (
               <CutBlocks
                 {...props}
@@ -245,7 +246,7 @@ function LightMaps({
   const { item, kinds, failed } = useMomentKinds(props.models, props.marks.line);
   const [hover, setHover] = useState<{ block: string; at: Pixel } | null>(null);
   const [nx, ny] = item.model.shape;
-  if (failed) return <p className="error">{failed}</p>;
+  if (failed) return <Failure>{failed}</Failure>;
   return (
     <MapBlock
       {...props}

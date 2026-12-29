@@ -31,6 +31,8 @@ import { handleProps } from '@/shared/ui/hooks/drag';
 import { useWindowKey } from '@/shared/ui/hooks/keys';
 import { Row } from '@/shared/ui/sheet/Row';
 import { InPlace } from '@/shared/ui/slots';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { FieldTool, ToolBar } from '@/shared/ui/view/ToolBar';
@@ -213,9 +215,7 @@ export function LensPicture({
           </div>
         </PictureBody>
       ) : (
-        <PictureBody>
-          {note ? <p className="ln-none">{note.text}</p> : <div className="gx-map-wait" />}
-        </PictureBody>
+        <PictureBody>{note ? <Empty>{note.text}</Empty> : <Waiting />}</PictureBody>
       )}
     </Picture>
   );

@@ -1,0 +1,6 @@
+@layer parts {
+  .tip {
+    font: var(--text-data-small);
+    white-space: pre-line;
+  }
+}

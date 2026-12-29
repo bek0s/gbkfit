@@ -22,6 +22,7 @@ import type { SetupObserved } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
+import { Failure, Note } from '@/shared/ui/state/Note';
 import type { RunResult } from './RunSheet';
 
 // The scales of a component of the mass, and its name
@@ -87,9 +88,9 @@ export function RunValues({
       : null;
   if (values.length === 0)
     return (
-      <p className="note fit-nothing">
+      <Note className="fit-nothing">
         {run.failed ? (
-          <span className="error">{run.failed}</span>
+          <Failure inline>{run.failed}</Failure>
         ) : run.isRunning ? (
           'No values yet'
         ) : run.isReading ? (
@@ -97,12 +98,12 @@ export function RunValues({
         ) : (
           'No result'
         )}
-      </p>
+      </Note>
     );
   return (
     <>
       <Finder query={query} onQuery={onQuery} />
-      {sections.length + scales.length === 0 && <p className="note fit-nothing">None matches</p>}
+      {sections.length + scales.length === 0 && <Note className="fit-nothing">None matches</Note>}
       <table className="fit-table fit-values">
         {sections.map(({ key, title, sub, rows }) => (
           <tbody key={key}>

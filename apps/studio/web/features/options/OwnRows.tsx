@@ -10,7 +10,7 @@ import {
 } from '@/entities/library/schema';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { OptionRow, type RowsContext } from './OptionRows';
 
 // The rows of a part of its own: the form of its type (if it has several,

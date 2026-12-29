@@ -14,6 +14,8 @@ import { useFileText } from '@/shared/api/queries';
 import { colourAt, cssColour, useRamp } from '@/shared/design/ramp';
 import { quantile } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 
 export function PosteriorView({ path, free }: { path: string; free: NamedValue[] }) {
@@ -39,9 +41,9 @@ export function PosteriorView({ path, free }: { path: string; free: NamedValue[]
           )}
         </BoardBody>
       ) : (
-        <div className="board-empty">
-          {text.error ? <p className="error">{text.error.message}</p> : 'Reading the samples…'}
-        </div>
+        <Empty>
+          {text.error ? <Failure>{text.error.message}</Failure> : 'Reading the samples…'}
+        </Empty>
       )}
     </>
   );

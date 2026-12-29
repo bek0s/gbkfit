@@ -56,7 +56,8 @@ import { UnitMenu } from '@/shared/ui/field/UnitMenu';
 import { useQuantity } from '@/shared/ui/field/useQuantity';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 
 // What the rows share: the definitions of the schema, the project (the
 // files are its own, relative to it), and the type a new member of a
@@ -137,7 +138,7 @@ export function SchemaForm({
   path?: Path;
 }) {
   const node = given ?? (def === undefined ? undefined : form.defs[def]);
-  if (node === undefined) return <p className="error">The schema has no {def}.</p>;
+  if (node === undefined) return <Failure>The schema has no {def}.</Failure>;
   return (
     <FormProvider {...form}>
       <Rows>
@@ -403,7 +404,7 @@ function ObjectRows({
           about="An option this type does not take: the configuration is invalid with it"
           control={
             <>
-              <span className="error">{JSON.stringify(value[key])}</span>
+              <Failure inline>{JSON.stringify(value[key])}</Failure>
               <RemoveButton label={`Remove ${key}`} onClick={() => set(key, undefined)} />
             </>
           }
@@ -1134,7 +1135,7 @@ export function FileBox({
 // A value the form cannot edit (e.g. a table along the spectral axis):
 // shown as it is, and kept; it can go
 function Kept({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
-  if (value === undefined) return <span className="note">Edit it in the file</span>;
+  if (value === undefined) return <Note inline>Edit it in the file</Note>;
   return (
     <>
       <code className="schema-kept" title={`Not edited here: ${JSON.stringify(value)}`}>

@@ -4,7 +4,6 @@
 // BlockRow); and the values each row reports, by column, that the table
 // sorts by (see useReportRow): a row reads its block itself, so the table
 // knows them only as each row tells it.
-import { Tooltip } from '@mantine/core';
 import {
   Fragment,
   useCallback,
@@ -21,7 +20,9 @@ import { placeText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { LinkIcon } from '@/shared/ui/icons/icons';
 import { useItemMenu } from '@/shared/ui/overlay/itemMenu';
-import { ProblemSign } from '@/shared/ui/state/Problems';
+import { Empty } from '@/shared/ui/state/Empty';
+import { ProblemSign } from '@/shared/ui/state/ProblemSign';
+import { ProblemTip } from '@/shared/ui/state/ProblemTip';
 import {
   rowKeys,
   SortHead,
@@ -81,7 +82,7 @@ export function BlockTable({
   const [values, onValues] = useRowValues();
   const sorted = sortedKeys(names, values, sort);
   const focusOf = useRowFocus(sorted);
-  if (names.length === 0) return <p className="ov-empty">{none}</p>;
+  if (names.length === 0) return <Empty>{none}</Empty>;
   return (
     <TablePlace>
       <table className="ov-table">
@@ -210,22 +211,17 @@ export function BlockRow({
             )}
           </span>
           {worst && (
-            <Tooltip
-              label={problems
+            <ProblemTip
+              text={problems
                 .map(({ path, message }) =>
                   [placeText(path, null), message].filter(Boolean).join(': '),
                 )
                 .join('\n')}
-              multiline
-              maw={360}
-              position="top-start"
-              openDelay={120}
-              classNames={{ tooltip: 'problem-tip' }}
             >
               <span className="ov-sign">
                 <ProblemSign severity={worst} />
               </span>
-            </Tooltip>
+            </ProblemTip>
           )}
         </span>
       </td>

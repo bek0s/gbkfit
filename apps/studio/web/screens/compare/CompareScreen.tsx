@@ -44,7 +44,10 @@ import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
 import { Piece, PieceBlock, PieceHead } from '@/shared/ui/sheet/Piece';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { CompareBoard } from './CompareBoard';
 import type { CompareResult } from './results';
 import { Warned } from './Warned';
@@ -111,9 +114,9 @@ export function CompareScreen({ name }: { name: string }) {
     <ProblemsProvider problems={problems}>
       <section className="screen">
         <ScreenHead title={head.title} saving={edited} menu={head.menu} />
-        {edited.error && <p className="error screen-error">{edited.error.message}</p>}
+        {edited.error && <Failure className="screen-error">{edited.error.message}</Failure>}
         {!edited.options || !fitted ? (
-          <p className="note screen-error">Reading the comparison…</p>
+          <Note className="screen-error">Reading the comparison…</Note>
         ) : (
           <SheetLayout
             sheet={
@@ -145,7 +148,7 @@ export function CompareScreen({ name }: { name: string }) {
               shown.length ? (
                 <CompareBoard name={name} datasets={datasets} results={shown} />
               ) : (
-                isRead && <p className="board-empty">No results yet</p>
+                isRead && <Empty>No results yet</Empty>
               )
             }
           />

@@ -41,7 +41,8 @@ import {
 import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
-import { ProblemsProvider } from '@/shared/ui/state/Problems';
+import { Failure, Note } from '@/shared/ui/state/Note';
+import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { DraftSheet } from './draft/DraftSheet';
 import { useItemOptions } from './draft/RecipeTab';
@@ -219,9 +220,9 @@ export function FitScreen({ name }: { name: string }) {
           error={submit.error?.message}
           menu={head.menu}
         />
-        {draft.error && <p className="error screen-error">{draft.error.message}</p>}
+        {draft.error && <Failure className="screen-error">{draft.error.message}</Failure>}
         {!setup ? (
-          !draft.error && <p className="note screen-error">Reading the fit…</p>
+          !draft.error && <Note className="screen-error">Reading the fit…</Note>
         ) : (
           <>
             <RunsBar project={project} entries={entries} current={current} onShow={show} />

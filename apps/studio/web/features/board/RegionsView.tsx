@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { unitText } from '@/shared/lib/units';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Stepper, ToolValue } from '@/shared/ui/view/ToolBar';
 import { useArrays } from './MapViews';
@@ -84,7 +85,7 @@ export function RegionsView({ models, several, marks, onMarks }: ViewProps) {
                       label={`The spectrum of region ${region + 1}`}
                     />
                   ) : (
-                    <div className="gx-map-wait" />
+                    <Waiting />
                   )}
                 </div>
               </figure>

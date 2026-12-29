@@ -20,6 +20,7 @@ import { piecesOf } from '@/entities/lens/pieces';
 import { isObject, titled, type Defs } from '@/entities/library/schema';
 import { go } from '@/entities/project/place';
 import { inSentence } from '@/shared/lib/format';
+import { Note } from '@/shared/ui/state/Note';
 import { useItemOptions } from './draft/RecipeTab';
 
 // A line of the picture: from a piece to another (by the keys of their
@@ -182,7 +183,7 @@ export function SetupMap({
       {columns.map((column) => (
         <div key={column.key} className="fit-map-column">
           <h2>{column.title}</h2>
-          {column.boxes.length ? column.boxes : <span className="note">None</span>}
+          {column.boxes.length ? column.boxes : <Note inline>None</Note>}
         </div>
       ))}
     </Lines>

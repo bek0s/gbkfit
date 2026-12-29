@@ -101,7 +101,8 @@ import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
 import { FoldAll } from '@/shared/ui/sheet/FoldAll';
 import { Piece, PieceBody, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { Chip } from '@/shared/ui/text/Chip';
 import { Tag } from '@/shared/ui/text/Tag';
 import type { DescribedGalaxy, GalaxyDraft } from '../useGalaxyDraft';
@@ -342,7 +343,7 @@ export function Model({
           <MovedByMass draft={draft} components={components} />
         )}
         {mass.length === 0 ? (
-          <p className="sh-note">No mass yet</p>
+          <Note small>No mass yet</Note>
         ) : (
           <Pieces>
             {mass.map((item, i) => (
@@ -382,7 +383,7 @@ export function Model({
           </SheetHead>
         </ProblemField>
         {components.length === 0 ? (
-          <p className="sh-note">No components yet</p>
+          <Note small>No components yet</Note>
         ) : (
           <Pieces>
             {components.map((component, i) => (

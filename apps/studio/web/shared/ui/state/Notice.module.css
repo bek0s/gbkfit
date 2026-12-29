@@ -1,0 +1,15 @@
+@layer parts {
+  .notice {
+    --sign-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--line2);
+    background: color-mix(in srgb, var(--err-fill) 16%, var(--bg));
+    font: var(--text-body);
+  }
+  .notice[data-severity='warning'] {
+    background: color-mix(in srgb, var(--warn) 12%, var(--bg));
+  }
+}

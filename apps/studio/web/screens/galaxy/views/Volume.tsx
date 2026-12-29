@@ -12,6 +12,7 @@ import type { Scale } from '@/shared/map/scale';
 import { MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
 import type { KeptZoom } from '@/shared/map/useZoom';
 import { lengthText } from '@/shared/map/SkyMarks';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
 import { ViewError } from './ViewError';
@@ -27,9 +28,9 @@ export function VolumeView({
   error: Error | null;
 }) {
   if (error) return <ViewError message={error.message} />;
-  if (!volume) return <div className="gx-map-wait" />;
+  if (!volume) return <Waiting />;
   return (
-    <Suspense fallback={<div className="gx-map-wait" />}>
+    <Suspense fallback={<Waiting />}>
       <Volume3D volume={volume} />
     </Suspense>
   );
@@ -52,7 +53,7 @@ export function Slices({
   ...rest
 }: SlicesProps & { volume: GalaxyVolume | undefined; error: Error | null }) {
   if (error) return <ViewError message={error.message} />;
-  if (!volume) return <div className="gx-map-wait" />;
+  if (!volume) return <Waiting />;
   return <SlicesOf volume={volume} {...rest} />;
 }
 

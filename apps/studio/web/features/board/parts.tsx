@@ -30,6 +30,7 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { InPlace } from '@/shared/ui/slots';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { arranged, GAP, sideOf, type Arrangement, type Cell, type Room, type Slot } from './layout';
@@ -606,7 +607,7 @@ export function BoardMap({
             label={label}
           />
         ) : (
-          <div className="gx-map-wait" />
+          <Waiting />
         )}
         <svg
           className="board-over"

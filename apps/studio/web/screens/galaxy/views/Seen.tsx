@@ -17,6 +17,9 @@ import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useBlockPath, useObserved, usePiece, type GalaxyRender } from '@/shared/api/queries';
 import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '@/shared/lib/sky';
 import type { Region } from '@/shared/map/useZoom';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
+import { Waiting } from '@/shared/ui/state/Waiting';
 import { Picture } from '@/shared/ui/view/Picture';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
@@ -79,10 +82,10 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
           <p>
             <b>{observation}</b> cannot see this galaxy
           </p>
-          <p className="error">{observed.error.message}</p>
+          <Failure>{observed.error.message}</Failure>
         </div>
       )}
-      {!observed.error && !observed.data && <div className="gx-map-wait" />}
+      {!observed.error && !observed.data && <Waiting />}
       {!observed.error && observed.data && (
         <Picture label={`The galaxy as ${observation} sees it`} className="gx-seen-picture">
           <Shown key={observation} observed={observed.data} shift={shift} />
@@ -115,7 +118,7 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
   const [band, setBand] = useState<[number, number] | null>(null);
   const models = observed.arrays.filter((array) => array.kind === 'model');
   if (!SHOWN.includes(observed.type) || models.length === 0) {
-    return <p className="gv-note">Not drawn yet: {observed.type.replaceAll('_', ' ')}</p>;
+    return <Empty>Not drawn yet: {observed.type.replaceAll('_', ' ')}</Empty>;
   }
   const [model] = models;
   const kept = frameOf(model.step, model.rpix, observed.rota);

@@ -2,6 +2,7 @@ import { Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from '../button/Button';
 import styles from './Dialog.module.css';
+import { Failure } from '../state/Note';
 
 // A dialog over the page, shown while it is mounted. Escape, or a click
 // beside it, closes it; it keeps the focus while it is open, and gives it
@@ -69,7 +70,7 @@ export function FormDialog({
         }}
       >
         {children}
-        {error && <p className="error">{error.message}</p>}
+        {error && <Failure>{error.message}</Failure>}
         <DialogActions>
           <Button onClick={onClose}>{leave}</Button>
           {others}

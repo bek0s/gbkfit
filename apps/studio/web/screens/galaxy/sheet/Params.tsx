@@ -21,6 +21,7 @@ import { searchOf } from '@/shared/lib/search';
 import { Segments } from '@/shared/ui/field/Segments';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
 import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
+import { Note } from '@/shared/ui/state/Note';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { ParamLine, type NumbersContext } from './Numbers';
 
@@ -157,13 +158,13 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
         aria-activedescendant={rows.current ? `gp-${rows.current}` : undefined}
       >
         {blocks.length === 0 && (
-          <p className="sh-note gp-none">
+          <Note small className="gp-none">
             {params.length
               ? 'None found'
               : draft.isReading
                 ? 'Reading the parameters…'
                 : 'No parameters yet'}
-          </p>
+          </Note>
         )}
         {blocks.map((block) => (
           <SheetBlock key={block.key}>

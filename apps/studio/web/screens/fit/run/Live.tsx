@@ -5,6 +5,7 @@ import { meritOf, type Report } from '@/entities/fit/progress';
 import { ProfilePlot } from '@/features/board/ProfilePlot';
 import { duration, grouped } from '@/shared/lib/format';
 import { InPlace } from '@/shared/ui/slots';
+import { Empty } from '@/shared/ui/state/Empty';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 
 // The best chi-square so far against the models evaluated
@@ -15,9 +16,9 @@ export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueue
   const merit = meritOf(reports);
   if (points.length < 2)
     return (
-      <div className="board-empty">
+      <Empty>
         {isQueued ? 'Waiting for a free place on the server' : 'Evaluating its first models…'}
-      </div>
+      </Empty>
     );
   const at = hover === null ? undefined : points[hover];
   return (

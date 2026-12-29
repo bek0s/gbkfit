@@ -47,7 +47,7 @@ import { useQuantity } from '@/shared/ui/field/useQuantity';
 import { Caret, RemoveSign } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { Row, RowLabel } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { FileBox, SchemaOption } from './SchemaForm';
 
 // What the rows of options share: the schema, the project (the files of a

@@ -20,6 +20,7 @@ import { fileNameOf, save } from '@/shared/lib/save';
 import { pixelRatio } from '@/shared/lib/sky';
 import { useZoom } from '@/shared/map/useZoom';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Empty } from '@/shared/ui/state/Empty';
 import { BeforeError } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
 import { type PictureText, type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
@@ -198,7 +199,7 @@ export function Board({
                 onMarks={onMarks}
               />
             ) : (
-              <div className="board-empty">{empty}</div>
+              <Empty>{empty}</Empty>
             )}
           </BoardTools.Provider>
         </>

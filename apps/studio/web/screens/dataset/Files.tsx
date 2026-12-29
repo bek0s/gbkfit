@@ -59,7 +59,8 @@ import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Piece, PieceBody, pieceColour, PieceHead, Pieces } from '@/shared/ui/sheet/Piece';
 import { Section } from '@/shared/ui/sheet/Section';
 import { FoldScope } from '@/shared/ui/sheet/fold';
-import { ProblemField, useProblemsAt, useSeverityWithin } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { useProblemsAt, useSeverityWithin } from '@/shared/ui/state/ProblemsProvider';
 
 type Path = (string | number)[];
 

@@ -26,7 +26,7 @@ import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { NumberField } from '@/shared/ui/field/NumberInput';
 import { Select } from '@/shared/ui/field/Select';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
 function problemAt(problems: ArrayProblem[], option: string): ArrayProblem | null {

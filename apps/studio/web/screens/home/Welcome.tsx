@@ -12,6 +12,7 @@ import { useProjects } from '@/shared/api/queries';
 import { when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
+import { Failure } from '@/shared/ui/state/Note';
 import { Named } from '@/shared/ui/text/Named';
 
 export function Welcome() {
@@ -27,9 +28,9 @@ export function Welcome() {
       <div className="welcome">
         <h1>GBKFIT Studio</h1>
         {missing !== null && (
-          <p className="error">
+          <Failure>
             No project <Named>{projectName(missing)}</Named> in this workspace
-          </p>
+          </Failure>
         )}
         <Button kind="primary" onClick={() => setMaking(true)}>
           New project…

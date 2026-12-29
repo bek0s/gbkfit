@@ -6,7 +6,7 @@ import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library
 import { blockPath, usePieces, useProject } from '@/shared/api/queries';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
-import { ProblemField } from '@/shared/ui/state/Problems';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { OptionRow, type RowsContext } from './OptionRows';
 
 interface Band {

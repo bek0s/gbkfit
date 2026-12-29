@@ -16,6 +16,7 @@ import {
 import type { ArrayInfo } from '@/shared/api/contract';
 import { grouped, readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import { Note } from '@/shared/ui/state/Note';
 import { restText, useAxisChoices } from './Spectral';
 
 // Of a dataset as it is given (see Resolved), after the title of its kind,
@@ -39,7 +40,7 @@ export function DataProperties({
   );
   const conventions = useAxisChoices('convention');
   const array = items[0]?.array;
-  if (array === undefined) return <p className="note">{isReading(resolved) ? 'Reading…' : '–'}</p>;
+  if (array === undefined) return <Note>{isReading(resolved) ? 'Reading…' : '–'}</Note>;
   const leftOut = array.axes.filter((_, i) => array.shape[i] === 1);
   const [nx, ny, nz] = kept(array);
   const rest = kind === 'cube' && spectrumOf(array) ? restOf(draft.spectral) : null;
@@ -99,9 +100,7 @@ export function DataProperties({
         ))}
       </dl>
       {leftOut.length > 0 && (
-        <p className="note">
-          Left out: {leftOut.map((name) => name || 'no type').join(', ')} (length 1)
-        </p>
+        <Note>Left out: {leftOut.map((name) => name || 'no type').join(', ')} (length 1)</Note>
       )}
     </>
   );
