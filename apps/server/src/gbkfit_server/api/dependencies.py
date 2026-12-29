@@ -1,10 +1,11 @@
 """
 What the routes share: the server and the names of the pages served with
 it, the end of the client of a request, the reading of a cube of a
-query, and the check that nothing works in a folder.
+query, and the block in which nothing works in a folder.
 """
 
-from collections.abc import Awaitable, Callable
+import contextlib
+from collections.abc import Awaitable, Callable, Generator
 from typing import Annotated
 
 from fastapi import Depends, Query, Request
@@ -22,7 +23,7 @@ __all__ = [
     'ReadingDep',
     'ServerDep',
     'busy_in',
-    'check_idle'
+    'idle'
 ]
 
 
@@ -93,9 +94,21 @@ def busy_in(server: Server, path: str) -> int:
             + server.preparations.busy(path))
 
 
-def check_idle(server: Server, path: str) -> None:
-    """Raise InUse if any is (see busy_in)."""
-    if busy := busy_in(server, path):
-        raise InUse(
-            f"'{path}' has {busy} job(s) queued or running; stop them "
-            f"first")
+@contextlib.contextmanager
+def idle(server: Server, path: str) -> Generator[None]:
+    """
+    In the block, change a project, or a setup and its runs, by its path
+    in the workspace, of which nothing is queued or running, nor starts
+    meanwhile.
+
+    Raises
+    ------
+    InUse
+        If something is (see busy_in).
+    """
+    with server.workspace.locked(server.workspace.path(path)):
+        if busy := busy_in(server, path):
+            raise InUse(
+                f"'{path}' has {busy} job(s) queued or running; stop them "
+                f"first")
+        yield

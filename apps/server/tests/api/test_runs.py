@@ -3,12 +3,16 @@
 import json
 import pathlib
 import time
+from concurrent import futures
 
 import ruamel.yaml
 
 import gbkfit.outputs
+from gbkfit_server.api.dependencies import idle
+from gbkfit_server.workspace.pieces import rename_piece
 
 from builders import write_data, write_run
+from stand_ins import write_fit
 
 
 yaml = ruamel.yaml.YAML(typ='safe')
@@ -270,6 +274,24 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
     # As it was
     info = client.get('/api/v1/projects/study').json()
     assert info['pieces']['setups'] == ['disk'] and len(info['runs']) == 3
+
+
+def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
+    with futures.ThreadPoolExecutor() as threads:
+        with idle(server, setup):
+            asked = threads.submit(start, client)
+            time.sleep(0.3)
+            assert not asked.done()
+            rename_piece(server.workspace, setup, 'new')
+        assert asked.result().json()['detail'] == "no setup 'disk'"
+    assert not pathlib.Path(root, 'study/runs/disk').exists()
+    # Nor is what has one that waits or starts renamed
+    write_fit(pathlib.Path(root, 'study/runs/new/1')).close('interrupted')
+    assert client.post(
+        '/api/v1/runs/study/runs/new/1/resume').status_code == 200
+    refused = client.patch(
+        '/api/v1/pieces/study/setups/new.yaml', json=dict(name='other'))
+    assert refused.json()['type'] == 'in-use'
 
 
 def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root, setup):

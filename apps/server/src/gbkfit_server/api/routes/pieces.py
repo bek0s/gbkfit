@@ -7,7 +7,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 import gbkfit.config
-from gbkfit_server.api.dependencies import ServerDep, check_idle
+from gbkfit_server.api.dependencies import ServerDep, idle
 from gbkfit_server.workspace import pieces
 from gbkfit_server.workspace.piece_files import PieceReference
 
@@ -72,8 +72,8 @@ def rename_piece(server: ServerDep, path: str, request: PieceRename) -> str:
     that name it with it, and a setup with its runs; return its new
     path. Not while jobs of a setup are queued or running.
     """
-    check_idle(server, path)
-    return pieces.rename_piece(server.workspace, path, request.name)
+    with idle(server, path):
+        return pieces.rename_piece(server.workspace, path, request.name)
 
 
 @router.post('/copies', status_code=status.HTTP_201_CREATED)
@@ -108,8 +108,8 @@ def delete_piece(server: ServerDep, path: str, runs: bool = False) -> None:
     the runs of a setup, unless they are to go with it (runs). Not while
     jobs of a setup are queued or running.
     """
-    check_idle(server, path)
-    pieces.delete_piece(server.workspace, path, runs)
+    with idle(server, path):
+        pieces.delete_piece(server.workspace, path, runs)
 
 
 @router.get('/references/{path:path}')

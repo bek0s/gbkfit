@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from gbkfit_server.api.dependencies import ServerDep, check_idle
+from gbkfit_server.api.dependencies import ServerDep, idle
 from gbkfit_server.workspace import projects as project_folders
 from gbkfit_server.workspace.overview import ProjectInfo, project_overview
 from gbkfit_server.workspace.workspace import FolderInfo
@@ -65,11 +65,10 @@ def rename_project(
     Move a project to another folder of the workspace; not while jobs of
     it are queued, or a run of it is running.
     """
-    check_idle(server, path)
-    return ProjectInfo.model_validate(
-        project_folders.rename_project(
-            server.workspace, path, request.path),
-        from_attributes=True)
+    with idle(server, path):
+        renamed = project_folders.rename_project(
+            server.workspace, path, request.path)
+    return ProjectInfo.model_validate(renamed, from_attributes=True)
 
 
 @router.delete('/projects/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
@@ -78,8 +77,8 @@ def delete_project(server: ServerDep, path: str) -> None:
     Delete a project and all its files (its data and runs too); not
     while jobs of it are queued, or a run of it is running.
     """
-    check_idle(server, path)
-    project_folders.delete_project(server.workspace, path)
+    with idle(server, path):
+        project_folders.delete_project(server.workspace, path)
 
 
 @router.post('/migrations', status_code=status.HTTP_201_CREATED)
@@ -89,8 +88,9 @@ def migrate_project(server: ServerDep, request: ProjectRequest) -> str:
     place; return the path of a copy of it as it was, made beside it.
     Not while jobs of it are queued, or a run of it is running.
     """
-    check_idle(server, request.path)
-    return project_folders.migrate_project(server.workspace, request.path)
+    with idle(server, request.path):
+        return project_folders.migrate_project(
+            server.workspace, request.path)
 
 
 @router.get('/folders/{path:path}')
