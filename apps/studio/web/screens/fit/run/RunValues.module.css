@@ -1,0 +1,127 @@
+@layer screens {
+  .nothing {
+    padding: 14px var(--in);
+    overflow-wrap: anywhere;
+  }
+  /* A list of rows under the head of what makes them, which stays in sight;
+     the columns after the names are by the width of the sheet */
+  .values {
+    --run-columns: 74px 74px 110px;
+    display: grid;
+    width: 100%;
+    font: var(--text-body);
+  }
+  @media (max-width: 1499px) {
+    .values {
+      --run-columns: 70px 68px 92px;
+    }
+  }
+  @media (max-width: 1179px) {
+    .values {
+      --run-columns: 66px 60px 76px;
+    }
+  }
+  @media (max-width: 1039px) {
+    .values {
+      --run-columns: 64px 60px 62px;
+    }
+  }
+  .values tbody {
+    display: grid;
+  }
+  .values tr {
+    display: grid;
+    align-items: center;
+    padding: 0 var(--in);
+    grid-template-columns: minmax(0, 1fr) var(--run-columns);
+    min-height: 32px;
+  }
+  .values th {
+    padding: 0;
+    font: var(--text-label);
+    color: var(--muted);
+    text-align: left;
+  }
+  .values td {
+    min-width: 0;
+    padding: 0;
+  }
+  .values .group {
+    position: sticky;
+    top: 46px;
+    z-index: 2;
+    min-height: 30px;
+    margin: 0;
+    background: var(--panel);
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .values tbody:not(:first-child) > .group {
+    margin-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+  .values th:first-child {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font: var(--text-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .values th b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .values :is(th, td):nth-child(2) {
+    padding-right: 9px;
+    text-align: right;
+  }
+  .values td:first-child {
+    padding-right: 8px;
+    overflow-wrap: anywhere;
+  }
+  .values td i:not([style]) {
+    margin-left: 5px;
+    font: var(--text-data-small);
+    font-style: normal;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .values td:first-child small {
+    display: block;
+    font: var(--text-caption);
+    color: var(--warn);
+  }
+  .values td:first-child .shifted {
+    color: var(--muted);
+  }
+  .values td:nth-child(2) {
+    font: var(--text-data);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .values td:nth-child(3) {
+    font: var(--text-data);
+    color: var(--fg2);
+    font-variant-numeric: tabular-nums;
+  }
+  .values td:nth-child(3) span {
+    display: block;
+    white-space: nowrap;
+  }
+  .values td[colspan] {
+    grid-column: 3 / -1;
+    overflow: hidden;
+    color: var(--muted);
+    font: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .values tr:not(.group):hover {
+    background: var(--panel2);
+  }
+
+  .values tr[data-limit] {
+    --mark: var(--warn);
+  }
+}

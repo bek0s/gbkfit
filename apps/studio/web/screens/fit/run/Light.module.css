@@ -1,0 +1,31 @@
+@layer screens {
+  .light {
+    width: 100%;
+    border-collapse: collapse;
+    font: var(--text-body);
+  }
+  .light :is(th, td) {
+    height: 28px;
+    padding: 0 0 0 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .light :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .light th {
+    color: var(--muted);
+    font: var(--text-label);
+  }
+  .light i {
+    margin-left: 4px;
+    font-style: normal;
+    color: var(--muted);
+  }
+  .light tr[data-whole] td {
+    border-top: 1px solid var(--line);
+  }
+}

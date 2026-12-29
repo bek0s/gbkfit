@@ -3,7 +3,7 @@
 // where it ended between its limits, beside its start; what is fixed, tied
 // or solved says so. Under them, what is derived of them: by the recipe,
 // and of the mass of the galaxies. A search finds them by title or name.
-import { limitPlace, UNMOVED_NOTE } from '@/entities/fit/limits';
+import { UNMOVED_NOTE } from '@/entities/fit/limits';
 import type { FitRun } from '@/entities/fit/run';
 import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
 import { errorsOf, errorsText, valueText } from '@/entities/run/result';
@@ -16,7 +16,9 @@ import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { Faint } from '@/shared/ui/text/Faint';
+import { LimitLine } from '../LimitLine';
 import type { RunResult } from './RunSheet';
+import styles from './RunValues.module.css';
 
 // The scales of a component of the mass, and its name
 export interface MassValues {
@@ -74,7 +76,7 @@ export function RunValues({
   };
   if (values.length === 0)
     return (
-      <Note className="fit-nothing">
+      <Note className={styles.nothing}>
         {run.failed ? (
           <Failure inline>{run.failed}</Failure>
         ) : run.isRunning ? (
@@ -89,11 +91,13 @@ export function RunValues({
   return (
     <>
       <Finder query={query} onQuery={onQuery} />
-      {sections.length + scales.length === 0 && <Note className="fit-nothing">None matches</Note>}
-      <table className="fit-table fit-values">
+      {sections.length + scales.length === 0 && (
+        <Note className={styles.nothing}>None matches</Note>
+      )}
+      <table className={styles.values}>
         {sections.map(({ key, title, sub, rows }) => (
           <tbody key={key}>
-            <tr className="fit-group">
+            <tr className={styles.group}>
               <th scope="rowgroup">
                 <b>{title}</b> {sub}
               </th>
@@ -117,7 +121,7 @@ export function RunValues({
         ))}
         {scales.map(({ label, scales: each }) => (
           <tbody key={label}>
-            <tr className="fit-group">
+            <tr className={styles.group}>
               <th scope="rowgroup" colSpan={4}>
                 <b>{label}</b> mass
               </th>
@@ -178,7 +182,7 @@ function ValueRow({ value: row, shift }: { value: ResultValue; shift: number | n
         ))}
         {shift !== null && value !== null && (
           <small
-            className="fit-shifted"
+            className={styles.shifted}
             title="The velocity of the model is relativistic; the data count theirs as radio or optical velocities, or from another rest"
           >
             {valueText({ value: value + shift, error })} on the data's axis
@@ -216,20 +220,17 @@ function ValueRow({ value: row, shift }: { value: ResultValue; shift: number | n
           </td>
           <td>
             {value !== null && min !== null && max !== null && max > min ? (
-              <span
-                className="fit-line"
+              <LimitLine
+                limits={[min, max]}
+                values={[value]}
+                start={start}
                 title={[
                   start !== null && `started at ${readable(start, 4)}`,
                   `between ${readable(min, 4)} and ${readable(max, 4)}`,
                 ]
                   .filter(Boolean)
                   .join(', ')}
-              >
-                {start !== null && (
-                  <i data-start style={{ left: `${limitPlace([min, max], start)}%` }} />
-                )}
-                <i style={{ left: `${limitPlace([min, max], value)}%` }} />
-              </span>
+              />
             ) : (
               state === 'free' && <Faint>none</Faint>
             )}

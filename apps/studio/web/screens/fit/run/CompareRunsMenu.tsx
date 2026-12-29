@@ -18,6 +18,7 @@ import type { AnyRun } from '@/shared/api/contract';
 import { CompareIcon } from '@/shared/ui/icons/icons';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import styles from './RunsBar.module.css';
 
 export function CompareRunsMenu({
   project,
@@ -89,7 +90,7 @@ export function CompareRunsMenu({
       target={
         <button
           type="button"
-          className="fit-run"
+          className={styles.run}
           title={add.error ? `Not added: ${add.error.message}` : 'Compare runs'}
           data-bad={add.error !== null || undefined}
         >

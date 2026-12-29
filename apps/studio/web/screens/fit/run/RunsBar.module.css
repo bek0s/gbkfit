@@ -1,0 +1,79 @@
+@layer screens {
+  .run[data-bad] {
+    color: var(--err);
+  }
+  .bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 46px;
+    padding: 0 10px 0 var(--in);
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .run {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--fg2);
+    font: var(--text-body);
+    white-space: nowrap;
+    --icon-size: 16px;
+  }
+  .run:hover,
+  .run[aria-expanded='true'] {
+    background: var(--panel2);
+    color: var(--fg);
+  }
+  .run[aria-pressed='true'] {
+    background: var(--sel);
+    color: var(--fg);
+  }
+  .run:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .run b {
+    font-weight: 600;
+  }
+  .run small {
+    font: var(--text-label);
+    color: var(--fg2);
+  }
+  .run i {
+    font-style: normal;
+    font-size: 10px;
+  }
+  .run i[data-state='running'] {
+    color: var(--accent);
+  }
+  .run i[data-state='warned'] {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .run i:is([data-state='warned'], [data-state='stopped']) {
+    color: var(--warn);
+  }
+  .run i[data-state='failed'] {
+    color: var(--err);
+  }
+  .new {
+    gap: 6px;
+    margin-right: 12px;
+    padding: 0 13px 0 9px;
+    background: var(--field);
+    color: var(--fg);
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+  .end {
+    flex: none;
+    margin-left: auto;
+  }
+}

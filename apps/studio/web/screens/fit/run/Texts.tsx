@@ -1,13 +1,15 @@
 // The texts of a run of a fit, each a tab beside its pictures (see
 // FitBoard): its recipe as it ran, and its log, read again while it runs.
+import clsx from 'clsx';
 import type { FitRun } from '@/entities/fit/run';
 import { timesOf } from '@/entities/run/log';
 import { useRunLog, useRunRecipe } from '@/entities/run/queries';
 import { Failure, Note } from '@/shared/ui/state/Note';
+import styles from './Texts.module.css';
 
 export function RecipeText({ run }: { run: FitRun }) {
   const { data, error } = useRunRecipe(run.recipe && run.entry);
-  if (data) return <pre className="fit-text">{data.text}</pre>;
+  if (data) return <pre className={styles.text}>{data.text}</pre>;
   if (error) return <Failure>{error.message}</Failure>;
   return <Note>{run.recipe || run.isReading ? 'Reading…' : 'No recipe yet'}</Note>;
 }
@@ -22,9 +24,9 @@ export function LogText({ run }: { run: FitRun }) {
     problem === null || lines.includes(problem) ? lines : `${problem}\n\n${lines}`.trim();
   return (
     <>
-      {failure && <pre className="fit-text fit-failure">{failure}</pre>}
+      {failure && <pre className={clsx(styles.text, styles.failure)}>{failure}</pre>}
       {log?.lines.length ? (
-        <ol className="fit-log">
+        <ol className={styles.log}>
           {log.lines.map((line, i) => {
             const { full, hour } = timesOf(line);
             return (

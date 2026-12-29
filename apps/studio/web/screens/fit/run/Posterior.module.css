@@ -1,0 +1,31 @@
+@layer screens {
+  .board {
+    padding: 4px 0 12px;
+    overflow-x: auto;
+  }
+  .corner {
+    font: var(--text-data-small);
+    color: var(--fg2);
+  }
+  .corner text {
+    fill: currentColor;
+  }
+  .columns {
+    display: grid;
+    margin-top: 6px;
+    text-align: center;
+  }
+  .columns b {
+    display: block;
+    font-weight: 400;
+    color: var(--fg);
+  }
+  .cell {
+    fill: none;
+    stroke: var(--line);
+  }
+  .bar {
+    fill: var(--accent);
+    opacity: 0.85;
+  }
+}

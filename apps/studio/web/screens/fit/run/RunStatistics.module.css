@@ -1,0 +1,43 @@
+@layer screens {
+  .statistics {
+    padding: 9px var(--in) 16px;
+  }
+  .statistics dl {
+    margin: 0;
+  }
+  .statistics dl > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 16px;
+    min-height: 28px;
+    font: var(--text-body);
+  }
+  .statistics dt {
+    color: var(--fg2);
+  }
+  .statistics dd {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .statistics h3 {
+    margin: 16px 0 4px;
+    font: var(--text-heading);
+    color: var(--fg);
+  }
+  .statistics h3 span {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .wrong {
+    margin: 4px 0 8px;
+    color: var(--warn);
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+}

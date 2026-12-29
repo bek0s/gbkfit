@@ -16,6 +16,7 @@ import type { SetupObserved } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { LightTable } from './Light';
+import styles from './RunStatistics.module.css';
 
 export function RunStatistics({
   run,
@@ -81,9 +82,9 @@ export function RunStatistics({
   ];
   const note = result && errorsNote(result, isStopped);
   return (
-    <div className="fit-statistics">
+    <div className={styles.statistics}>
       {wrong.map((line) => (
-        <p key={line} className="fit-wrong" role="note">
+        <p key={line} className={styles.wrong} role="note">
           {upperFirst(line)}
         </p>
       ))}
@@ -98,7 +99,7 @@ export function RunStatistics({
           ))}
       </dl>
       {note && (
-        <p className="fit-wrong" role="note">
+        <p className={styles.wrong} role="note">
           {note}
         </p>
       )}

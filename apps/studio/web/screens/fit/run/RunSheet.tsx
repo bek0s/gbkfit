@@ -18,6 +18,7 @@ import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { Tabs } from '@/shared/ui/view/Tabs';
+import { FitFoot } from '../FitFoot';
 import { useResume, useStop } from './RunActions';
 import { RunStatistics } from './RunStatistics';
 import { RunValues, type MassValues } from './RunValues';
@@ -124,38 +125,39 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
       ? `${grouped(result.nevals)} evaluations, ${duration(result.elapsed)}`
       : null;
   return (
-    <>
-      <div className="fit-state">
-        <span data-state={state.state} title={state.warning ?? run.stopped ?? undefined}>
-          {first}
-        </span>
-        {failed ? (
-          <span data-state="failed" title={failed}>
-            {failed}
+    <FitFoot
+      lines={
+        <>
+          <span data-state={state.state} title={state.warning ?? run.stopped ?? undefined}>
+            {first}
           </span>
-        ) : (
-          second && <span title={second}>{second}</span>
-        )}
-      </div>
-      <span className="fit-foot-end">
-        {stop && (
-          <Button
-            disabled={stop.isAsked}
-            title="A fit keeps its best values so far"
-            onClick={() => stop.onStop()}
-          >
-            Stop
-          </Button>
-        )}
-        {resume && (
-          <Button title="From where it stopped" onClick={resume.onResume}>
-            Resume
-          </Button>
-        )}
-        {!run.isRunning && recipe && (
-          <Button onClick={() => onUse(bestFit ?? recipe)}>New run from this</Button>
-        )}
-      </span>
-    </>
+          {failed ? (
+            <span data-state="failed" title={failed}>
+              {failed}
+            </span>
+          ) : (
+            second && <span title={second}>{second}</span>
+          )}
+        </>
+      }
+    >
+      {stop && (
+        <Button
+          disabled={stop.isAsked}
+          title="A fit keeps its best values so far"
+          onClick={() => stop.onStop()}
+        >
+          Stop
+        </Button>
+      )}
+      {resume && (
+        <Button title="From where it stopped" onClick={resume.onResume}>
+          Resume
+        </Button>
+      )}
+      {!run.isRunning && recipe && (
+        <Button onClick={() => onUse(bestFit ?? recipe)}>New run from this</Button>
+      )}
+    </FitFoot>
   );
 }

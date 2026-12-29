@@ -7,13 +7,14 @@ import { NamedList } from '@/features/blocks/BlockMenu';
 import type { AnyRun } from '@/shared/api/contract';
 import { FormDialog } from '@/shared/ui/overlay/Dialog';
 import { Named } from '@/shared/ui/text/Named';
+import styles from './RunActions.module.css';
 
 // The sign of the state of a run, in its colour, with what it says on
 // hover: its word (or what is wrong with it) and what is said of it
 export function RunSign({ word, sign, state, warning, note }: Signed & { note?: string | null }) {
   return (
     <span
-      className="run-state-sign"
+      className={styles.sign}
       role="img"
       data-state={state}
       aria-label={word}

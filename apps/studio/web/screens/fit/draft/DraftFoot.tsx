@@ -11,6 +11,7 @@ import { useSetupStartChi2 } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
+import { FitFoot } from '../FitFoot';
 import { DeviceMenu } from './DeviceMenu';
 
 // Whether a recipe can run, as the library and the machine say, and what
@@ -61,41 +62,42 @@ export function DraftFoot({
       ? ''
       : `Starts at χ²ᵣ ${significant(chi2, 4)}${last ? `, ${last.name}: ${significant(last.chi2, 4)}` : ''}`;
   return (
-    <>
-      <div className="fit-state">
-        {params.length > 0 && <span>{countsText(params)}</span>}
-        {errors.length > 0 ? (
-          <button
-            type="button"
-            data-state="failed"
-            title={reason ?? undefined}
-            onClick={errors[0].lead}
-          >
-            {errors.length} {errors.length === 1 ? 'error' : 'errors'}
-          </button>
-        ) : reason !== null ? (
-          <span
-            data-state={failed !== null ? 'failed' : 'warned'}
-            title={reason === change ? `${reason}: ${shared!.changed.join(', ')}` : reason}
-          >
-            {reason}
-          </span>
-        ) : (
-          <span title={starts || undefined}>{isPending ? 'Checking…' : starts}</span>
-        )}
-      </div>
-      <span className="fit-foot-end">
-        <DeviceMenu setup={setup} onChange={onDriver} />
-        <Button
-          kind="primary"
-          disabled={reason !== null || isPending || isStarting}
-          title={reason ?? undefined}
-          onClick={onRun}
-        >
-          Run
-        </Button>
-      </span>
-    </>
+    <FitFoot
+      lines={
+        <>
+          {params.length > 0 && <span>{countsText(params)}</span>}
+          {errors.length > 0 ? (
+            <button
+              type="button"
+              data-state="failed"
+              title={reason ?? undefined}
+              onClick={errors[0].lead}
+            >
+              {errors.length} {errors.length === 1 ? 'error' : 'errors'}
+            </button>
+          ) : reason !== null ? (
+            <span
+              data-state={failed !== null ? 'failed' : 'warned'}
+              title={reason === change ? `${reason}: ${shared!.changed.join(', ')}` : reason}
+            >
+              {reason}
+            </span>
+          ) : (
+            <span title={starts || undefined}>{isPending ? 'Checking…' : starts}</span>
+          )}
+        </>
+      }
+    >
+      <DeviceMenu setup={setup} onChange={onDriver} />
+      <Button
+        kind="primary"
+        disabled={reason !== null || isPending || isStarting}
+        title={reason ?? undefined}
+        onClick={onRun}
+      >
+        Run
+      </Button>
+    </FitFoot>
   );
 }
 

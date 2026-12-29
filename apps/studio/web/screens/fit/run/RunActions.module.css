@@ -1,0 +1,34 @@
+@layer screens {
+  .sign {
+    display: inline-grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    font-size: 11px;
+    line-height: 1;
+  }
+  .sign[data-state='running'] {
+    color: var(--accent);
+  }
+  /* That a run ended says nothing of how good it is: not in green */
+  .sign[data-state='complete'] {
+    color: var(--muted);
+  }
+  .sign[data-state='paused'] {
+    font-size: 8px;
+  }
+  .sign[data-state='warned'] {
+    color: var(--warn);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .sign[data-state='stopped'] {
+    color: var(--warn);
+  }
+  .sign[data-state='failed'] {
+    color: var(--err);
+  }
+  .sign[data-state='queued'] {
+    color: var(--muted);
+  }
+}

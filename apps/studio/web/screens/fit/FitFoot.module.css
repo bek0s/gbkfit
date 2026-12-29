@@ -1,0 +1,36 @@
+@layer screens {
+  .state {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    justify-items: start;
+    color: var(--fg2);
+    font: var(--text-body);
+    line-height: 18px;
+  }
+  .state > * {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .state button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .state [data-state='failed'] {
+    color: var(--err);
+  }
+  .state :is([data-state='warned'], [data-state='stopped']) {
+    color: var(--warn);
+  }
+  .end {
+    flex: none;
+    display: flex;
+    gap: 8px;
+  }
+}

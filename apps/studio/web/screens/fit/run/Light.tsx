@@ -5,6 +5,7 @@
 import type { Light, PartLight } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import styles from './Light.module.css';
 
 // A row of the table of an observation: a galaxy, a component of it, a
 // line of that, or the whole, how deep it is (within a row above it), its
@@ -71,7 +72,7 @@ export function LightTable({ light: { unit, total, parts } }: { light: Light }) 
   const dusty = rows.some((row) => row.unattenuated !== null);
   const percent = (fraction: number) => `${significant(100 * fraction, 2)}%`;
   return (
-    <table className="fit-light">
+    <table className={styles.light}>
       <thead>
         <tr>
           <th>Part</th>

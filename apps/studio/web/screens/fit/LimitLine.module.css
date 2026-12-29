@@ -1,5 +1,6 @@
 @layer screens {
-  /* A mark is as tall as the room of the line but its edges, --line-height */
+  /* A mark is as tall as the room of the line but its edges, --line-height;
+     its colour, --mark */
   .line {
     --height: var(--line-height, 14px);
     position: relative;
@@ -21,6 +22,9 @@
     width: 2px;
     height: min(var(--height), 10px);
     margin-left: -1px;
-    background: var(--fg);
+    background: var(--mark, var(--fg));
+  }
+  .line i[data-start] {
+    background: var(--muted);
   }
 }

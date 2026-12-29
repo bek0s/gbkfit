@@ -16,6 +16,7 @@ import { unitText } from '@/shared/lib/units';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Figure } from '@/shared/ui/view/Figure';
+import styles from './Posterior.module.css';
 
 export function PosteriorView({ run, free }: { run: AnyRun; free: NamedValue[] }) {
   const { data: samples, error } = useRunPosterior(run);
@@ -90,7 +91,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
         const most = Math.max(...counts, 1);
         cells.push(
           <g key={`${row}-${col}`}>
-            <rect x={x} y={y} width={cell} height={cell} className="posterior-cell" />
+            <rect x={x} y={y} width={cell} height={cell} className={styles.cell} />
             {counts.map((c, b) => (
               <rect
                 key={b}
@@ -98,7 +99,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
                 y={y + cell - (c / most) * (cell - 6)}
                 width={Math.max(0, cell / BINS - 1)}
                 height={(c / most) * (cell - 6)}
-                className="posterior-bar"
+                className={styles.bar}
               />
             ))}
           </g>,
@@ -112,7 +113,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
         const most = Math.max(...counts, 1);
         cells.push(
           <g key={`${row}-${col}`}>
-            <rect x={x} y={y} width={cell} height={cell} className="posterior-cell" />
+            <rect x={x} y={y} width={cell} height={cell} className={styles.cell} />
             {counts.map((c, k) =>
               c === 0 ? null : (
                 <rect
@@ -131,9 +132,9 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
     }
   }
   return (
-    <div className="posterior" ref={ref}>
+    <div className={styles.board} ref={ref}>
       {width > 0 && (
-        <div className="posterior-corner">
+        <div className={styles.corner}>
           <svg
             width={left(n) - GAP}
             height={top(n) - GAP}
@@ -165,7 +166,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
             })}
           </svg>
           <div
-            className="posterior-columns"
+            className={styles.columns}
             style={{
               marginLeft: LEFT,
               gridTemplateColumns: `repeat(${n}, ${cell}px)`,

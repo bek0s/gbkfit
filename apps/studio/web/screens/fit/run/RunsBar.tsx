@@ -4,6 +4,7 @@
 // others stays beside them until another is. A menu has them all. At its
 // end, what compares them.
 import { useViewportSize } from '@mantine/hooks';
+import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import { shownRuns } from '@/entities/fit/shownRuns';
 import { hasConverged, hasResult, isGoing, nameOf, signOf } from '@/entities/run/states';
@@ -14,6 +15,7 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { Faint } from '@/shared/ui/text/Faint';
 import { CompareRunsMenu } from './CompareRunsMenu';
+import styles from './RunsBar.module.css';
 
 // How many of the newest runs a window shows, by its width (px)
 function roomOf(width: number): number {
@@ -66,10 +68,10 @@ export function RunsBar({
   const ofKey = (key: string) => runs.find((run) => run.key === key)!;
   const fitted = runs.filter((run) => run.value !== null).map((run) => run.entry);
   return (
-    <nav className="fit-runs" aria-label="The runs of the fit">
+    <nav className={styles.bar} aria-label="The runs of the fit">
       <button
         type="button"
-        className="fit-run fit-new"
+        className={clsx(styles.run, styles.new)}
         aria-pressed={current === null}
         onClick={() => onShow(null)}
       >
@@ -81,7 +83,7 @@ export function RunsBar({
         <button
           key={run.key}
           type="button"
-          className="fit-run"
+          className={styles.run}
           aria-pressed={run.key === current?.run}
           title={[run.state.word, run.created && when(run.created)].filter(Boolean).join(', ')}
           onClick={() => onShow(run.entry)}
@@ -118,7 +120,7 @@ export function RunsBar({
             onClick: () => onShow(run.entry),
           }))}
           target={
-            <button type="button" className="fit-run">
+            <button type="button" className={styles.run}>
               <b>All {runs.length} runs</b>
               <Caret />
             </button>
@@ -126,7 +128,7 @@ export function RunsBar({
         />
       )}
       {fitted.length > 0 && (
-        <span className="fit-runs-end">
+        <span className={styles.end}>
           <CompareRunsMenu
             project={project}
             run={current && fitted.includes(current) ? current : null}

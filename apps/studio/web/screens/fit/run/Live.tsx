@@ -9,6 +9,7 @@ import { duration, grouped } from '@/shared/lib/format';
 import { InPlace } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
+import styles from './Live.module.css';
 
 // The best chi-square so far against the models evaluated
 export function ProgressView({
@@ -33,7 +34,7 @@ export function ProgressView({
     <>
       <BoardBody>
         {({ height }) => (
-          <div className="fit-progress">
+          <div className={styles.progress}>
             <Figure
               title={`Lowest ${merit} so far`}
               about="against the evaluations"

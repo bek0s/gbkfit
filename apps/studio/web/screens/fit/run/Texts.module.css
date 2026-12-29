@@ -1,0 +1,37 @@
+@layer screens {
+  .text {
+    margin: 0;
+    color: var(--fg);
+    font: var(--text-code);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .failure {
+    margin-bottom: 14px;
+    color: var(--err);
+  }
+  .log {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--text-code);
+    white-space: pre-wrap;
+  }
+  .log li {
+    display: grid;
+    grid-template-columns: 70px 76px minmax(0, 1fr);
+    gap: 12px;
+    padding: 2px 0;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .log li > :not(:last-child) {
+    color: var(--muted);
+  }
+  .log li[data-level='warning'] > :not(:first-child) {
+    color: var(--warn);
+  }
+  .log li:is([data-level='error'], [data-level='critical']) > :not(:first-child) {
+    color: var(--err);
+  }
+}
