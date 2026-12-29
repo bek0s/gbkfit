@@ -1,0 +1,35 @@
+@layer screens {
+  /* The fitters of the library side by side, the one chosen marked: a click on
+     the name of another chooses it */
+  .picture {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 18px 24px var(--pic);
+  }
+  .kinds :is(th, td):first-child {
+    padding-left: 0;
+  }
+  .name {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: var(--text-heading);
+    text-decoration: underline;
+    text-decoration-color: var(--line2);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .name:hover {
+    text-decoration-color: currentColor;
+  }
+  .name:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  .kinds tr[aria-current] td {
+    background: var(--sel);
+  }
+}

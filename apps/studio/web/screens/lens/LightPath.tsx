@@ -3,6 +3,7 @@
 // are (comoving, of a flat LCDM of matter density 0.3: a sketch, not the
 // cosmology of a setup), with the rays bent at the lens.
 import { significant } from '@/shared/lib/format';
+import styles from './LightPath.module.css';
 
 const MATTER = 0.3;
 
@@ -38,25 +39,25 @@ export function LightPath({
   const name = Math.max(x0 + 34, Math.min(xs - 48, xl));
   return (
     <svg
-      className="lp-path"
+      className={styles.path}
       viewBox={`0 0 ${width} 50`}
       role="img"
       aria-label={`The path of the light: you, the lens at z ${zOf(lens)}, the source at z ${zOf(source)}`}
     >
       <title>{`The lens at z ${zOf(lens)}, the source at z ${zOf(source)}`}</title>
-      <line className="lp-path-axis" x1={x0} y1={18} x2={xs} y2={18} />
-      <path className="lp-path-ray" d={`M${x0} 18 Q ${xl} -4 ${xs} 18`} />
-      <path className="lp-path-ray" d={`M${x0} 18 Q ${xl} 40 ${xs} 18`} />
-      <circle cx={x0} cy={18} r={4} className="lp-path-you" />
-      <ellipse cx={xl} cy={18} rx={4} ry={10} className="lp-path-lens" />
-      <circle cx={xs} cy={18} r={5} className="lp-path-source" />
-      <text className="lp-path-label" x={x0 - 8} y={48} textAnchor="start">
+      <line className={styles.axis} x1={x0} y1={18} x2={xs} y2={18} />
+      <path className={styles.ray} d={`M${x0} 18 Q ${xl} -4 ${xs} 18`} />
+      <path className={styles.ray} d={`M${x0} 18 Q ${xl} 40 ${xs} 18`} />
+      <circle cx={x0} cy={18} r={4} className={styles.you} />
+      <ellipse cx={xl} cy={18} rx={4} ry={10} className={styles.lens} />
+      <circle cx={xs} cy={18} r={5} className={styles.source} />
+      <text className={styles.label} x={x0 - 8} y={48} textAnchor="start">
         you
       </text>
-      <text className="lp-path-label" x={name} y={48} textAnchor="middle">
+      <text className={styles.label} x={name} y={48} textAnchor="middle">
         lens
       </text>
-      <text className="lp-path-label" x={xs + 8} y={48} textAnchor="end">
+      <text className={styles.label} x={xs + 8} y={48} textAnchor="end">
         source
       </text>
     </svg>

@@ -1,0 +1,157 @@
+/* The image plane, as large a square as fits beside the source plane, which is
+   over the numbers of the test source; in a narrow picture, one under the other */
+@layer screens {
+  .planes {
+    flex-direction: row;
+    gap: calc(var(--pic) + 20px);
+    overflow: auto;
+    container: planes / size;
+  }
+  .planes figure {
+    margin: 0;
+  }
+  .image {
+    flex: none;
+    width: max(200px, min(100cqh - 76px, 100cqw - var(--pic) - 260px));
+  }
+  .side {
+    flex: 1 0 240px;
+    min-width: 0;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .side > figure {
+    width: max(150px, min(100%, 100cqh - 190px));
+  }
+
+  /* A plane, its positions hung left of it and under it */
+  .plane {
+    position: relative;
+    aspect-ratio: 1;
+    margin-bottom: 22px;
+  }
+  .plane[data-drags] {
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .plane canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .over {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .number {
+    position: absolute;
+    color: var(--fg2);
+    font: var(--text-tick);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .number[data-axis='x'] {
+    top: calc(100% + 5px);
+    transform: translateX(-50%);
+  }
+  .number[data-axis='y'] {
+    right: calc(100% + 6px);
+    transform: translateY(-50%);
+  }
+  .number::before {
+    content: '';
+    position: absolute;
+    background: var(--fg2);
+  }
+  .number[data-axis='x']::before {
+    left: 50%;
+    bottom: calc(100% + 1px);
+    width: 1px;
+    height: 4px;
+  }
+  .number[data-axis='y']::before {
+    left: calc(100% + 2px);
+    top: 50%;
+    width: 4px;
+    height: 1px;
+  }
+  .curve {
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+  }
+  .line {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.3;
+  }
+  .knob {
+    fill: var(--bg);
+    stroke: var(--fg);
+    stroke-width: 2;
+    cursor: grab;
+    touch-action: none;
+  }
+  .dot {
+    stroke: var(--bg);
+    stroke-width: 1.5;
+    cursor: pointer;
+  }
+  .words {
+    fill: var(--fg);
+    stroke: var(--bg);
+    stroke-width: 3;
+    paint-order: stroke;
+    font: var(--text-label);
+    pointer-events: none;
+  }
+
+  /* At the end of the line of the name of a plane: its curves, or what is said
+     of it */
+  .key {
+    margin-left: auto;
+    min-width: 0;
+    display: inline-flex;
+    gap: 14px;
+    overflow: hidden;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+  .key > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .key svg {
+    width: 22px;
+    height: 8px;
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+  .source {
+    --control: calc(100% - 100px);
+  }
+  @container picture (max-width: 640px) {
+    .planes {
+      container-type: normal;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .image,
+    .side {
+      flex: none;
+      width: 100%;
+      max-width: none;
+    }
+    .side > figure {
+      width: 62%;
+    }
+    .keyOf {
+      display: none;
+    }
+  }
+}

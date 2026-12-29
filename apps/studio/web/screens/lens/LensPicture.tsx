@@ -37,6 +37,7 @@ import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { FieldTool, ToolBar } from '@/shared/ui/view/ToolBar';
 import { type ViewItem, ViewTabs } from '@/shared/ui/view/ViewTabs';
+import styles from './LensPicture.module.css';
 import type { Dots, Handles } from './LensScreen';
 
 // A round test source: its centre and its dispersion (arcsec)
@@ -163,11 +164,11 @@ export function LensPicture({
         />
       </ToolBar>
       {view ? (
-        <PictureBody className="ln-planes">
-          <figure className="ln-image">
+        <PictureBody className={styles.planes}>
+          <figure className={styles.image}>
             <FigureTitle title="Image plane">
               {note ? (
-                <span className="ln-key">
+                <span className={styles.key}>
                   {note.bad ? (
                     <BeforeError why={note.text} />
                   ) : (
@@ -175,14 +176,14 @@ export function LensPicture({
                   )}
                 </span>
               ) : (
-                <span className="ln-key">
+                <span className={styles.key}>
                   {curves && view.critical.length > 0 && (
                     <CurveKey colour={CRITICAL}>critical curves</CurveKey>
                   )}
                   {shown?.kind === 'shape' && shown.keys.posa && (
                     <CurveKey colour="fg" dash="4 3">
                       {shown.keys.theta_e ? 'mass contour' : 'shape'}{' '}
-                      <span className="ln-key-of">of {selected}</span>
+                      <span className={styles.keyOf}>of {selected}</span>
                     </CurveKey>
                   )}
                 </span>
@@ -200,10 +201,10 @@ export function LensPicture({
             />
             <ColourBar {...COLOURS[mode]} unit="" />
           </figure>
-          <div className="ln-side">
+          <div className={styles.side}>
             <figure>
               <FigureTitle title="Source plane">
-                <span className="ln-key">
+                <span className={styles.key}>
                   {curves && view.caustics.length > 0 && (
                     <CurveKey colour={CAUSTIC}>caustics</CurveKey>
                   )}
@@ -404,7 +405,7 @@ function Plane({
     );
   return (
     <div
-      className="ln-plane"
+      className={styles.plane}
       ref={ref}
       title={title}
       data-drags={onDrag !== undefined || undefined}
@@ -426,16 +427,16 @@ function Plane({
       {width > 0 && (
         <>
           {numbers(cx, place.x).map((x) => (
-            <span key={x} className="ln-number" data-axis="x" style={{ left: place.x(x) }}>
+            <span key={x} className={styles.number} data-axis="x" style={{ left: place.x(x) }}>
               {readable(x, 3)}″
             </span>
           ))}
           {numbers(cy, place.y).map((y) => (
-            <span key={y} className="ln-number" data-axis="y" style={{ top: place.y(y) }}>
+            <span key={y} className={styles.number} data-axis="y" style={{ top: place.y(y) }}>
               {readable(y, 3)}″
             </span>
           ))}
-          <svg className="ln-over" width={width} height={width}>
+          <svg className={styles.over} width={width} height={width}>
             {children(place)}
           </svg>
         </>
@@ -514,7 +515,7 @@ function ImagePlane({
         <>
           {curves && (
             <path
-              className="ln-curve"
+              className={styles.curve}
               data-drawing
               d={curvePath(view.critical, place)}
               style={{ stroke: `var(--${CRITICAL})` }}
@@ -523,7 +524,7 @@ function ImagePlane({
           {dots.map((dot) => (
             <circle
               key={dot.piece}
-              className="ln-dot"
+              className={styles.dot}
               cx={place.x(dot.x)}
               cy={place.y(dot.y)}
               r={6}
@@ -569,13 +570,13 @@ function SourcePlane({
         <>
           {curves && (
             <path
-              className="ln-curve"
+              className={styles.curve}
               data-drawing
               d={curvePath(view.caustics, place)}
               style={{ stroke: `var(--${CAUSTIC})` }}
             />
           )}
-          <circle className="ln-knob" cx={place.x(source.x)} cy={place.y(source.y)} r={6} />
+          <circle className={styles.knob} cx={place.x(source.x)} cy={place.y(source.y)} r={6} />
         </>
       )}
     </Plane>
@@ -615,7 +616,7 @@ function TestSource({
     { key: 'y', title: 'Position (y)', span: [cy - view.half / 2, cy + view.half / 2] },
   ];
   return (
-    <section className="ln-source" aria-label="The test source">
+    <section className={styles.source} aria-label="The test source">
       <FigureTitle
         title="Test source"
         about={<span title="The light of its images in the field over its own">{magnified}</span>}
@@ -672,7 +673,7 @@ function HandleShapes({
     ((((Math.atan2(-dx, dy) * 180) / Math.PI) % 180) + 180) % 180;
   const knob = (x: number, y: number, onMove: (x: number, y: number) => void, r = 7) => (
     <circle
-      className="ln-knob"
+      className={styles.knob}
       cx={place.x(x)}
       cy={place.y(y)}
       r={r}
@@ -680,12 +681,18 @@ function HandleShapes({
     />
   );
   const line = (x1: number, y1: number, x2: number, y2: number) => (
-    <line className="ln-line" x1={place.x(x1)} y1={place.y(y1)} x2={place.x(x2)} y2={place.y(y2)} />
+    <line
+      className={styles.line}
+      x1={place.x(x1)}
+      y1={place.y(y1)}
+      x2={place.x(x2)}
+      y2={place.y(y2)}
+    />
   );
   // (inside the plane, wherever its handle is)
   const words = (x: number, y: number, below: number, text: ReactNode) => (
     <text
-      className="ln-words"
+      className={styles.words}
       x={Math.max(WORDS, Math.min(place.width - WORDS, place.x(x)))}
       y={Math.max(16, Math.min(place.width - 8, place.y(y) + below))}
       textAnchor="middle"
@@ -720,7 +727,7 @@ function HandleShapes({
       {keys.posa && (
         <>
           <ellipse
-            className="ln-line"
+            className={styles.line}
             strokeDasharray="5 4"
             cx={place.x(cx)}
             cy={place.y(cy)}

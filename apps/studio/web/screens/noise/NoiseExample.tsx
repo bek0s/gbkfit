@@ -18,6 +18,7 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { BeforeError, FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
+import styles from './NoiseExample.module.css';
 
 // The pixels of the example along each side, the light in each (in the
 // unit of the data), and the FWHM of the PSF of its instrument, in pixels
@@ -92,7 +93,7 @@ export function NoiseExample({
   const isStale = !couldDraw || error !== null;
   return (
     <Picture label="An example of the noise" stale={isStale}>
-      <PictureBody className="nz-body">
+      <PictureBody className={styles.body}>
         <MapPanel
           look={look}
           title="An example"
@@ -154,7 +155,7 @@ function Distribution({
     return [value, gaussian(value)];
   });
   return (
-    <figure className="nz-values">
+    <figure className={styles.values}>
       <FigureTitle title="Its values" about="number of pixels" />
       <SpectrumPlot
         values={counts}

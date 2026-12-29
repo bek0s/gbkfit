@@ -40,6 +40,7 @@ import { Faint } from '@/shared/ui/text/Faint';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Picture } from '@/shared/ui/view/Picture';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
+import styles from './FitterKinds.module.css';
 
 export function FitterScreen({ name }: { name: string }) {
   const project = useProjectPath();
@@ -149,9 +150,9 @@ function FitterKinds({
   const yes = (value: boolean) => (value ? 'yes' : <Faint>no</Faint>);
   return (
     <Picture label="The fitters">
-      <div className="ft-picture">
+      <div className={styles.picture}>
         <FigureTitle title="Choose a fitter" />
-        <Table className="ft-kinds">
+        <Table className={styles.kinds}>
           <thead>
             <tr>
               <th>Fitter</th>
@@ -177,7 +178,7 @@ function FitterKinds({
                   <td>
                     <button
                       type="button"
-                      className="ft-name"
+                      className={styles.name}
                       title={[kind.type, choice?.description].filter(Boolean).join('\n')}
                       onClick={() => onChoose(kind.type)}
                     >

@@ -1,0 +1,33 @@
+@layer screens {
+  /* An example of a noise, and the distribution of its values, as tall, beside
+     it, or under it in a narrow window */
+  .body {
+    --side: min(55cqw, 100cqh - 82px);
+    flex-direction: row;
+    gap: 66px;
+    container-type: size;
+  }
+  .body > [data-part='map-panel'] {
+    flex: none;
+    width: var(--side);
+    height: calc(var(--side) + 60px);
+  }
+  .values {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    --plot-height: calc(var(--side) + 12px);
+  }
+  @container picture (max-width: 620px) {
+    .body {
+      --side: min(100cqw, 60cqh);
+      flex-direction: column;
+      gap: 14px;
+      overflow: auto;
+    }
+    .values {
+      flex: none;
+      --plot-height: 230px;
+    }
+  }
+}

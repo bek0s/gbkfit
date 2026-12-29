@@ -1,0 +1,31 @@
+@layer screens {
+  .path {
+    width: 100%;
+    height: 58px;
+    margin-bottom: 4px;
+    overflow: visible;
+  }
+  .axis {
+    stroke: var(--line2);
+    stroke-width: 1.2;
+  }
+  .ray {
+    fill: none;
+    stroke: var(--fg2);
+    stroke-width: 1.1;
+    stroke-dasharray: 3 2;
+  }
+  .you {
+    fill: var(--fg);
+  }
+  .lens {
+    fill: var(--cat1);
+  }
+  .source {
+    fill: var(--accent-fill);
+  }
+  .label {
+    font: var(--text-caption);
+    fill: var(--fg2);
+  }
+}
