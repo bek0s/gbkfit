@@ -7,7 +7,7 @@ import {
   MOMENTS_SNR,
   unitOfMoment,
 } from '@/entities/dataset/moments';
-import { isCube } from '@/entities/evaluation/items';
+import { isPlane } from '@/entities/evaluation/items';
 import { useViews, type Evaluated } from '@/entities/evaluation/queries';
 import type { PVDiagram, Seen, View, ViewName } from '@/entities/evaluation/views';
 import type { ArrayKind, EvaluatedItem } from '@/shared/api/contract';
@@ -263,7 +263,7 @@ const MAPS: ArrayKind[] = ['data', 'error', 'model', 'residual', 'wresidual'];
 // The maps of an observation of maps. Their residuals are read both ways, so
 // that going from one to the other waits for nothing.
 export function useItemMaps(models: BoardModel[], mode: ResidualMode): MapKind[] {
-  const items = models[0].evaluated.items.filter((item) => !isCube(item));
+  const items = models[0].evaluated.items.filter(isPlane);
   const asked = items.flatMap((item) =>
     models
       .filter(({ evaluated }) => evaluated.items.some(({ name }) => name === item.name))

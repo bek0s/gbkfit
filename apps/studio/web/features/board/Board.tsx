@@ -107,6 +107,7 @@ export function Board({
     onState((s) => ({ ...s, marks: { ...s.marks, [of]: { ...marksOf(s, of), ...next } } }));
   const pictures = useRef<HTMLDivElement>(null);
   const { entries, failed } = useExports({ name, view: view?.value, pictures, models });
+  const undrawn = models.length > 0 && shownKind === null && models[0].evaluated.observation_type;
   return (
     <Picture
       label={label}
@@ -136,7 +137,13 @@ export function Board({
         <div className={styles.text}>{text.content}</div>
       ) : (
         <>
-          <Alerts lines={[...alerts, ...(failed ? [`Not saved: ${failed}`] : [])]} />
+          <Alerts
+            lines={[
+              ...(undrawn ? [`Not drawn yet: ${undrawn.replaceAll('_', ' ')}`] : []),
+              ...alerts,
+              ...(failed ? [`Not saved: ${failed}`] : []),
+            ]}
+          />
           <BoardTools.Provider value={{ first, pictures, exports: [...entries, ...exports] }}>
             {view && 'content' in view ? (
               view.content

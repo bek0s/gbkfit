@@ -1,6 +1,6 @@
 // What a board compares: the models of an observation with its data, as a
 // fit evaluates them (see the server's Evaluation).
-import { isCube } from '@/entities/evaluation/items';
+import { isCube, isPlane } from '@/entities/evaluation/items';
 import type { Evaluated } from '@/entities/evaluation/queries';
 import type { EvaluatedItem } from '@/shared/api/contract';
 import { short } from '@/shared/lib/format';
@@ -40,10 +40,12 @@ export function kindOfType(type: string | null | undefined): Kind | null {
   return KINDS[type ?? ''] ?? null;
 }
 
-export function kindOf({ evaluated }: BoardModel): Kind {
+// Null: one that no view draws, e.g. of a moment of each aperture
+export function kindOf({ evaluated }: BoardModel): Kind | null {
   const kind = kindOfType(evaluated.observation_type);
   if (kind === 'regions' || kind === 'slit') return kind;
-  return evaluated.items.some(isCube) ? 'cube' : 'maps';
+  if (evaluated.items.some(isCube)) return 'cube';
+  return evaluated.items.some(isPlane) ? 'maps' : null;
 }
 
 // The cube of an observation: its item with channels
@@ -54,9 +56,7 @@ export function cubeOf({ evaluated: { items } }: BoardModel): EvaluatedItem {
 // The item that the maps of an observation are of the size of
 export function mapOf(model: BoardModel): EvaluatedItem {
   const { items } = model.evaluated;
-  return kindOf(model) === 'cube'
-    ? cubeOf(model)
-    : (items.find((item) => !isCube(item)) ?? items[0]);
+  return kindOf(model) === 'cube' ? cubeOf(model) : (items.find(isPlane) ?? items[0]);
 }
 
 // The model that a view is about (its axes, its systemic velocity): the
