@@ -521,10 +521,12 @@ function errorsText(errors: NonNullable<DataErrors>): string {
   return errors.length === 1 ? text(errors[0]) : errors.map((item) => `${item.item}: ${inSentence(text(item))}`).join(', ');
 }
 
-// The pixels of a grid and their size, and its channels, in a few words
-// (e.g. "44 × 44 px of 8″, 40 × 12 km/s")
-function gridText({ field, channels }: Sampling): string {
-  return [field && `${field.pixels[0]} × ${field.pixels[1]} px of ${significant(field.step[0], 3)}″`, channels && `${channels.size} × ${significant(Math.abs(channels.step), 3)} km/s`].filter(Boolean).join(', ');
+// The pixels of a grid and their size, or the number of the regions of
+// data in regions, and its channels, in a few words (e.g. "44 × 44 px of
+// 8″, 40 × 12 km/s")
+function gridText({ field, channels, nregions }: Sampling): string {
+  const regions = nregions !== null && `${nregions} region${nregions === 1 ? '' : 's'}`;
+  return [regions || (field && `${field.pixels[0]} × ${field.pixels[1]} px of ${significant(field.step[0], 3)}″`), channels && `${channels.size} × ${significant(Math.abs(channels.step), 3)} km/s`].filter(Boolean).join(', ');
 }
 
 // What the observations of a fit can see, by name: of one galaxy, its

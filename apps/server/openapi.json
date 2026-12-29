@@ -8458,6 +8458,17 @@
                 "type": "null"
               }
             ]
+          },
+          "nregions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nregions"
           }
         },
         "type": "object",
@@ -8465,10 +8476,11 @@
           "field",
           "channels",
           "slit",
-          "regions"
+          "regions",
+          "nregions"
         ],
         "title": "SamplingInfo",
-        "description": "The sampling of an observation alone, as far as the library can make\nit (null for what it has not, or cannot be made): its field on the\nsky, its channels, its slit and its regions."
+        "description": "The sampling of an observation alone, as far as the library can make\nit (null for what it has not, or cannot be made): its field on the\nsky, its channels, its slit, and its regions and their number (of\nthose of a setup, no slit and no map of the regions)."
       },
       "ServerInfo": {
         "properties": {

@@ -111,12 +111,13 @@ class Sampling:
     The sampling of an observation, as far as it is known (None for what
     it has not, or what cannot be known, e.g. of an observation with a
     problem): its field on the sky (of a grid of pixels on the sky), its
-    channels, its slit and its regions.
+    channels, its slit, and its regions and their number.
     """
     field: Field | None = None
     channels: Channels | None = None
     slit: Slit | None = None
     regions: RegionMap | None = None
+    nregions: int | None = None
 
 
 @dataclasses.dataclass
@@ -167,6 +168,9 @@ class PartDescription:
 # The pixels across a map of apertures, about: fine enough for the shape
 # of a fibre of a few pixels of the observation (see RegionMap)
 _MAP_PIXELS = 256
+
+# The observations of data in regions
+_IN_REGIONS = (ObservationRegionMoments, ObservationRegionSpectra)
 
 # The parsers of the parts that observations share, by family
 _PARTS = dict(psf=psf_parser, lsf=lsf_parser, noise=noise_parser)
@@ -223,7 +227,7 @@ class Observations:
             return Sampling()
         return Sampling(
             field_of(made), channels_of(made), _slit_of(made),
-            _regions_of(made))
+            _regions_of(made), nregions_of(made))
 
     def of_dataset(
             self,
@@ -335,6 +339,15 @@ def channels_of(observation: Any) -> Channels | None:
         int(spectral.size()))
 
 
+def nregions_of(observation: Any) -> int | None:
+    """
+    Return the number of the regions of an observation of data in
+    regions; None of the others.
+    """
+    return observation.regions().nregions() \
+        if isinstance(observation, _IN_REGIONS) else None
+
+
 def _slit_of(observation: Any) -> Slit | None:
     """Return the slit of an observation (see Slit), if it has one."""
     if not isinstance(observation, ObservationSlitSpectra):
@@ -358,8 +371,7 @@ def _regions_of(observation: Any) -> RegionMap | None:
     least half of it, the smallest of those that overlap; a region too
     small for that has the pixel that it covers the most.
     """
-    if not isinstance(
-            observation, (ObservationRegionMoments, ObservationRegionSpectra)):
+    if not isinstance(observation, _IN_REGIONS):
         return None
     regions, grid = observation.regions(), observation.grid().spatial()
     if regions.grid() is None:

@@ -27,7 +27,7 @@ from gbkfit.params import (
 
 from .changes import Change, recipe_changes
 from .galaxies import param_info
-from .observations import Sampling, channels_of, field_of
+from .observations import Sampling, channels_of, field_of, nregions_of
 from .placement import off_observations
 from .workspace import Workspace
 
@@ -160,7 +160,7 @@ class Setups:
                 if name in solvable else None,
                 step_scale=scales.get(name)))
         observations = [] if group is None else [
-            Sampling(field_of(o), channels_of(o))
+            Sampling(field_of(o), channels_of(o), nregions=nregions_of(o))
             for o in group.observations()]
         likelihoods = description.likelihoods
         errors = [] if likelihoods is None else _errors(likelihoods)

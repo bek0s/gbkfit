@@ -7,17 +7,18 @@ import type { ObservationSampling } from '../../api/queries';
 import type { SkyFrame } from '../../components/sky';
 
 // The region of each pixel of a map of the field of an observation, the
-// pixels of this map, and how many times finer they are than those of the
-// observation
+// pixels of this map, how many times finer they are than those of the
+// observation, and how many regions it has
 export interface InRegions {
   region: number[];
   pixels: number[];
   finer: number;
+  count: number;
 }
 
 export function inRegionsOf(sampling: ObservationSampling | undefined): InRegions | undefined {
-  const { regions, field } = sampling ?? {};
-  return regions && field ? { ...regions, finer: regions.pixels[0] / field.pixels[0] } : undefined;
+  const { regions, field, nregions } = sampling ?? {};
+  return regions && field && nregions ? { ...regions, finer: regions.pixels[0] / field.pixels[0], count: nregions } : undefined;
 }
 
 // The region of the pixel picked, or by default that in the middle of the

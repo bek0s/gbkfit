@@ -546,12 +546,14 @@ class SamplingInfo(BaseModel):
     """
     The sampling of an observation alone, as far as the library can make
     it (null for what it has not, or cannot be made): its field on the
-    sky, its channels, its slit and its regions.
+    sky, its channels, its slit, and its regions and their number (of
+    those of a setup, no slit and no map of the regions).
     """
     field: FieldInfo | None
     channels: ChannelsInfo | None
     slit: SlitInfo | None
     regions: RegionMapInfo | None
+    nregions: int | None
 
 
 class DataErrorsInfo(BaseModel):

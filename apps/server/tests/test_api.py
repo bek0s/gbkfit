@@ -3207,7 +3207,7 @@ def test_a_slit_and_regions_are_placed_on_the_sky(client):
             type='apertures', apertures=[
                 dict(type='field'),
                 dict(type='circle', x=-1, y=0, radius=1.2)]))
-    assert regions['slit'] is None
+    assert regions['slit'] is None and regions['nregions'] == 2
     assert regions['field']['pixels'] == [5, 3]
     assert regions['regions']['pixels'] == [255, 153]
     region = np.reshape(regions['regions']['region'], (153, 255))
@@ -3223,7 +3223,8 @@ def test_the_sampling_of_an_observation_that_cannot_be_made(client):
     # None known: no size, which an image without data needs
     assert client.post('/api/v1/observations/sampling', json=dict(
         project='study', observation=dict(type='pixel_brightness'))
-    ).json() == dict(field=None, channels=None, slit=None, regions=None)
+    ).json() == dict(
+        field=None, channels=None, slit=None, regions=None, nregions=None)
     # An image has no channels
     sampling = client.post('/api/v1/observations/sampling', json=dict(
         project='study', observation=dict(

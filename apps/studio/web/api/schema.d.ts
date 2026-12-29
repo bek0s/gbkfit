@@ -3670,13 +3670,16 @@ export interface components {
          * SamplingInfo
          * @description The sampling of an observation alone, as far as the library can make
          *     it (null for what it has not, or cannot be made): its field on the
-         *     sky, its channels, its slit and its regions.
+         *     sky, its channels, its slit, and its regions and their number (of
+         *     those of a setup, no slit and no map of the regions).
          */
         SamplingInfo: {
             field: components["schemas"]["FieldInfo"] | null;
             channels: components["schemas"]["ChannelsInfo"] | null;
             slit: components["schemas"]["SlitInfo"] | null;
             regions: components["schemas"]["RegionMapInfo"] | null;
+            /** Nregions */
+            nregions: number | null;
         };
         /**
          * ServerInfo

@@ -314,7 +314,7 @@ export function ObservationPicture({
   const spectral = SPECTRA.includes(type);
   const mainRange = sharedRange ?? mapRange(mainMap);
   const galaxyRange = sharedRange ?? mapRange(galaxyMap);
-  const sizeText = isSlit ? `${alongSlit?.positions.length ?? 0} positions` : inRegions ? `${inRegions.region.reduce((most, one) => Math.max(most, one), -1) + 1} regions` : field?.pixels ? `${field.pixels[0]} × ${field.pixels[1]} pixels` : '';
+  const sizeText = isSlit ? `${alongSlit?.positions.length ?? 0} positions` : inRegions ? `${inRegions.count} region${inRegions.count === 1 ? '' : 's'}` : field?.pixels ? `${field.pixels[0]} × ${field.pixels[1]} pixels` : '';
   const seenText = sizeText && pair ? `${sizeText} of ${pair.dataset}` : sizeText;
   const mainAbout = note?.bad && main ? (
     <BeforeError why={note.text} />
