@@ -3,7 +3,9 @@ The routes of what the library says of the pieces and the setups of
 projects, saved or as they are edited.
 """
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.describe.dataset_sampling import (
@@ -31,6 +33,10 @@ __all__ = [
 
 
 router = APIRouter()
+
+type First = Annotated[
+    tuple[str, ...],
+    Query(description="Those to check first, in this order.")]
 
 
 @router.post('/descriptions/galaxy')
@@ -138,11 +144,13 @@ def describe_dataset_sampling(
 
 
 @router.get('/setup-checks')
-def setup_checks(server: ServerDep, project: str) -> SetupChecks:
+def setup_checks(
+        server: ServerDep, project: str, first: First = ()) -> SetupChecks:
     """
     Return what is wrong with each setup of a project, as it is saved,
     or why it cannot be fitted. Those of many setups take a while to
     check: it answers soon with those that are, and is to be asked again
     while some are left.
     """
-    return server.setup_checks.of(project)
+    checks, nleft = server.setup_checks.of(project, first)
+    return SetupChecks(checks=checks, nleft=nleft)

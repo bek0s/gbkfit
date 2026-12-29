@@ -3134,6 +3134,21 @@
               "type": "string",
               "title": "Project"
             }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Those to check first, in this order.",
+              "default": [],
+              "title": "First"
+            },
+            "description": "Those to check first, in this order."
           }
         ],
         "responses": {

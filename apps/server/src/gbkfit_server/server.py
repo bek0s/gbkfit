@@ -14,8 +14,9 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from gbkfit_server.background import Repeated
+from gbkfit_server.describe.checks import Checker
 from gbkfit_server.describe.descriptions import Descriptions
-from gbkfit_server.describe.setup_checks import SetupChecker
+from gbkfit_server.describe.setup_checks import SetupCheck, check_setup
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model
@@ -137,7 +138,7 @@ class Server:
     control : RunControl
     details : Details
     descriptions : Descriptions
-    setup_checks : SetupChecker
+    setup_checks : Checker
     thumbnails : Thumbnails
     recipes : Recipes
     exports : Exports
@@ -172,7 +173,8 @@ class Server:
             self.workspace, executor, self.runs, self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
-        self.setup_checks = SetupChecker(self.workspace)
+        self.setup_checks = Checker[SetupCheck](
+            self.workspace, 'setups', check_setup)
         self.thumbnails = Thumbnails(self.workspace)
         self.recipes = Recipes(self.workspace, self.runs)
         self.exports = Exports(self.workspace)

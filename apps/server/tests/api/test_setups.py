@@ -221,7 +221,7 @@ def test_the_setups_of_a_project_are_checked(client, root, setup):
 
 def test_the_setups_that_take_long_are_checked_as_it_is_asked_again(
         client, setup, monkeypatch):
-    monkeypatch.setattr('gbkfit_server.describe.setup_checks._SOON', 0)
+    monkeypatch.setattr('gbkfit_server.describe.checks._SOON', 0)
     content = pieces.read(client, 'setups', 'disk').json()['content']
     for name in 'ab':
         pieces.create(client, 'setups', name, content)
@@ -231,3 +231,17 @@ def test_the_setups_that_take_long_are_checked_as_it_is_asked_again(
             '/api/v1/setup-checks', params=dict(project='study')).json()
         seen.append((len(answer['checks']), answer['nleft']))
     assert seen == [(1, 2), (2, 1), (3, 0), (3, 0)]
+
+
+def test_the_setups_asked_for_first_are_checked_first(
+        client, setup, monkeypatch):
+    monkeypatch.setattr('gbkfit_server.describe.checks._SOON', 0)
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    for name in 'abc':
+        pieces.create(client, 'setups', name, content)
+    seen = []
+    for first in (['c', 'gone'], ['disk', 'c', 'b'], []):
+        answer = client.get('/api/v1/setup-checks', params=dict(
+            project='study', first=first)).json()
+        seen.append([check['name'] for check in answer['checks']])
+    assert seen == [['c'], ['c', 'disk'], ['a', 'c', 'disk']]
