@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { withItemName, withItemPlaced, withItems, withObservation, withoutItem } from './itemEdits';
+import {
+  withItemName,
+  withItemPlaced,
+  withItems,
+  withObservation,
+  withObservationPiece,
+  withoutItem,
+} from './itemEdits';
 import { itemsOf } from './items';
 
 const galaxy = (piece: string, name: string | null = null) => ({ name, piece, options: null });
@@ -14,6 +21,18 @@ test('a galaxy added has the layer of its values, saved or not', () => {
   ]);
   expect(withItems(fit, 'galaxies', [galaxy('ugc')], none).params).toEqual(['ugc']);
   expect(withoutItem(fit, 'galaxies', 0, [], none).params).toEqual([]);
+});
+
+test('another piece for an observation leaves its name, its data and the others', () => {
+  const fit = {
+    galaxies: ['ngc'],
+    observations: ['co', { name: 'deep', use: 'hi' }, 'halpha'],
+    datasets: [null, 'cube', null],
+  };
+  expect(withObservationPiece(fit, 1, 'wide', new Set())).toMatchObject({
+    ...fit,
+    observations: ['co', { name: 'deep', use: 'wide' }, 'halpha'],
+  });
 });
 
 test('a fit that gives the values of a galaxy itself stays so until they are saved', () => {

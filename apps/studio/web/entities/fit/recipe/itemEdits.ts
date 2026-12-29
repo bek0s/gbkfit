@@ -95,6 +95,18 @@ export function withObservation(setup: Options, piece: string, valued: Set<strin
   return withSeen(withDataset(next, items.length, null), items.length, null);
 }
 
+// The setup with another piece for the observation at an index, which keeps its name, its data
+// and what it sees
+export function withObservationPiece(
+  setup: Options,
+  index: number,
+  piece: string,
+  valued: Set<string>,
+): Options {
+  const items = itemsOf(setup, 'observations');
+  return withItems(setup, 'observations', items.with(index, { ...items[index], piece }), valued);
+}
+
 // The setup without the observation at an index, nor its data and what it sees
 export function withoutObservation(setup: Options, index: number, valued: Set<string>): Options {
   const items = itemsOf(setup, 'observations').toSpliced(index, 1);

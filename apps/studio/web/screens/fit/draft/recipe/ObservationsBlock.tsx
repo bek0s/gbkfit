@@ -1,4 +1,8 @@
-import { withItems, withObservation, withoutObservation } from '@/entities/fit/recipe/itemEdits';
+import {
+  withObservation,
+  withObservationPiece,
+  withoutObservation,
+} from '@/entities/fit/recipe/itemEdits';
 import { isRenamed, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { seenOf, withSeen } from '@/entities/fit/recipe/seen';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
@@ -68,15 +72,12 @@ function ObservationPiece({
 }) {
   const { setup, edit, defs, blocks, valued, galaxies, description } = useRecipe();
   const coming = useComing();
-  const items = itemsOf(setup, 'observations');
-  const item = items[index];
+  const item = itemsOf(setup, 'observations')[index];
   const { type, noise } = options ?? {};
   const errors = description?.errors[index];
   const sampling = description?.observations[index];
   const put = (piece: string) =>
-    void coming(piece, (now) =>
-      withItems(now, 'observations', items.with(index, { ...item, piece }), valued),
-    );
+    void coming(piece, (now) => withObservationPiece(now, index, piece, valued));
   return (
     <RecipePiece
       folder="observations"

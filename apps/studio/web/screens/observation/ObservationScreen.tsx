@@ -110,8 +110,8 @@ export function ObservationScreen({ name }: { name: string }) {
   );
 
   // (a dataset copied: all that it gives, or the beam of its data as the
-  // PSF; what went wrong, at the row of what was copied, until the next
-  // edit)
+  // PSF, into the options as they are once it is read; what went wrong, at
+  // the row of what was copied, until the next edit)
   const client = useQueryClient();
   const givenBy = (dataset: string, type?: string) =>
     client.fetchQuery(datasetSamplingQuery({ project, dataset, type }));
@@ -123,9 +123,9 @@ export function ObservationScreen({ name }: { name: string }) {
   useEffect(() => setCopyProblem(null), [options]);
   const set = edited.set;
   const copyDataset = async (dataset: string) => {
-    if (!options) return;
     try {
-      set(likeDataset(options, await givenBy(dataset), defs));
+      const given = await givenBy(dataset);
+      edited.edit((now) => likeDataset(now, given, defs));
     } catch (e) {
       setCopyProblem({
         severity: 'error',
@@ -139,7 +139,9 @@ export function ObservationScreen({ name }: { name: string }) {
     try {
       const given = await givenBy(dataset, String(options.type));
       if (!given.psf) throw new Error(given.psf_problem ?? 'the data have no beam');
-      set(withKey(options, 'instrument', { ...instrument, psf: given.psf }));
+      edited.edit((now) =>
+        withKey(now, 'instrument', { ...objectAt(now, 'instrument'), psf: given.psf }),
+      );
     } catch (e) {
       setCopyProblem({
         severity: 'error',
