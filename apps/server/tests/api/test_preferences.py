@@ -18,8 +18,8 @@ def test_the_clients_are_told_of_preferences_set(
         server, client, monkeypatch):
     told = []
     monkeypatch.setattr(
-        server.events, 'publish', lambda *event: told.append(event))
+        server.events, 'publish',
+        lambda event: told.append(event.model_dump()))
     preferences = client.patch(
         '/api/v1/preferences', json=dict(theme='clay')).json()
-    assert told == [(
-        'preferences', dict(type='preferences', preferences=preferences))]
+    assert told == [dict(type='preferences', preferences=preferences)]

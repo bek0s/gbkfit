@@ -23,9 +23,10 @@ def test_a_job_runs_a_setup_into_its_runs(root, setup):
         states = []
 
         async def follow():
-            async for event in server.events.subscribe():
-                if event.kind == 'job':
-                    states.append(event.data['state'])
+            with server.events.subscribed() as events:
+                async for event in events:
+                    if event.type == 'job':
+                        states.append(event.job.state)
         following = asyncio.create_task(follow())
         await asyncio.sleep(0)  # It subscribes
         options = dict(mode='model', config=setup, profile_iters=0)

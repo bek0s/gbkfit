@@ -6,7 +6,7 @@ ideal cube of channels that hold their light (see GalaxyCube).
 import dataclasses
 import math
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any
 
 import astropy.units
 import numpy as np
@@ -90,8 +90,6 @@ class GalaxyCubeRequest:
     field about it, as wide as it.
     """
     galaxy: GalaxyRenderRequest
-
-    kind: ClassVar[str] = 'cube'
 
     @property
     def title(self) -> str:

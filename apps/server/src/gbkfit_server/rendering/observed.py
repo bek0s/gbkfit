@@ -7,7 +7,7 @@ data it is paired with, if any.
 import dataclasses
 import os
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 from pydantic import BaseModel
@@ -235,8 +235,6 @@ class ObservedRequest(BaseModel):
     shift: tuple[float, float] | None = None
     noise: bool = False
     label: str | None = None
-
-    kind: ClassVar[str] = 'observed'
 
     @property
     def title(self) -> str:

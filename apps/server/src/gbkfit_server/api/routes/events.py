@@ -3,9 +3,10 @@
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter
-from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.sse import EventSourceResponse
 
-from gbkfit_server.api.dependencies import ServerDep
+from gbkfit_server.api.dependencies import PagesDep, ServerDep
+from gbkfit_server.server import ServerEvent
 
 
 __all__ = [
@@ -17,17 +18,16 @@ router = APIRouter()
 
 
 @router.get('/events', response_class=EventSourceResponse)
-async def events(server: ServerDep) -> AsyncIterator[ServerSentEvent]:
+async def follow_events(
+        server: ServerDep, pages: PagesDep) -> AsyncIterator[ServerEvent]:
     """
-    Follow the events of the server: 'job' (a job whose state changed),
-    'run' (a run whose manifest changed, of a job or of a project asked
-    for: its folder and its status, null of one deleted as it ran),
-    'progress' (the last report of the progress of a fit that is
-    running, and its folder) and 'preferences' (the preferences of the
-    user changed; see PreferencesChanged).
+    Follow the events of the server: a snapshot of all that they change
+    first, then each change. Those of the runs are of the jobs, and of
+    the projects asked for since the server started.
     """
-    # A comment first, which clients pass over: the response starts
-    # with it, so that they know they are connected before any event
-    yield ServerSentEvent(comment='connected')
-    async for event in server.events.subscribe():
-        yield ServerSentEvent(event=event.kind, data=event.data)
+    with server.events.subscribed() as events:
+        # Nothing is awaited before the snapshot: it misses no event,
+        # and has none twice
+        yield server.snapshot(pages)
+        async for event in events:
+            yield event

@@ -1,5 +1,5 @@
 // Lines under the bar: what concerns every screen, that the server is
-// gone (see liveEvents.ts), and that the project was made with an older
+// gone (see stream.ts), and that the project was made with an older
 // GBKFIT (see OlderProject); and what a screen says there (see
 // ScreenHead).
 import { useMemo, useState } from 'react';
@@ -9,7 +9,7 @@ import { whenBriefly } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { Place } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
-import type { Connection } from '../eventMessages';
+import type { Connection } from '../snapshot';
 
 export function Notices({ connection }: { connection: Connection | null }) {
   const { project } = usePlace();

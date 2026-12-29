@@ -7,7 +7,7 @@ import contextlib
 import dataclasses
 import os
 from collections.abc import Generator, Mapping
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 import ruamel.yaml
@@ -108,8 +108,6 @@ class SetupFluxesRequest(_SetupAsked):
     fit/restart.yaml), with the index of its observation that sees it.
     """
 
-    kind: ClassVar[str] = 'setup_fluxes'
-
     @property
     def title(self) -> str:
         return f"the fluxes of {file_title(self.path)}"
@@ -132,8 +130,6 @@ class SetupObservedRequest(_SetupAsked):
     it).
     """
     part: str | None = None
-
-    kind: ClassVar[str] = 'setup_observed'
 
     @property
     def title(self) -> str:

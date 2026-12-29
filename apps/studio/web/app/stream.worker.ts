@@ -2,8 +2,10 @@
 // /events), which all its tabs of Studio share: a browser keeps six
 // connections to a server at most, and with one for each tab a seventh
 // would never load. The name of the worker is the address of the events,
-// with their token. It posts to each tab EventMessages.
-import { EVENTS, type Connection, type EventMessage } from './eventMessages';
+// with their token. A tab that joins hears first how the connection is, and
+// all that the events told so far.
+import type { ServerEvent, Snapshot } from '@/shared/api/contract';
+import { after, type Connection, type StreamMessage } from './snapshot';
 
 declare const self: SharedWorkerGlobalScope;
 
@@ -13,19 +15,25 @@ const RETRY = 3000;
 const tabs: MessagePort[] = [];
 // (null: not known yet)
 let connection: Connection | null = null;
+let snapshot: Snapshot | null = null;
 
-function tell(message: EventMessage): void {
+function tell(message: StreamMessage): void {
   for (const tab of tabs) tab.postMessage(message);
 }
 
 function become(now: Connection): void {
   connection = now;
-  tell({ type: now });
+  tell({ connection });
 }
 
 function connect(): void {
   const source = new EventSource(self.name);
   source.onopen = () => become('connected');
+  source.onmessage = ({ data }: MessageEvent<string>) => {
+    const event = JSON.parse(data) as ServerEvent;
+    snapshot = after(snapshot, event);
+    tell({ event });
+  };
   source.onerror = async () => {
     const closed = source.readyState === EventSource.CLOSED;
     if (connection !== 'refused') become('disconnected');
@@ -33,8 +41,6 @@ function connect(): void {
     become((await isRefused()) ? 'refused' : 'disconnected');
     setTimeout(connect, RETRY);
   };
-  for (const type of EVENTS)
-    source.addEventListener(type, (event) => tell({ type, data: event.data }));
 }
 
 // Whether the server answers, but not to the token (an EventSource does
@@ -51,6 +57,7 @@ async function isRefused(): Promise<boolean> {
 self.onconnect = (event) => {
   const tab = event.ports[0];
   tabs.push(tab);
-  if (connection !== null) tab.postMessage({ type: connection } satisfies EventMessage);
+  if (connection !== null) tab.postMessage({ connection } satisfies StreamMessage);
+  if (snapshot !== null) tab.postMessage({ event: snapshot } satisfies StreamMessage);
 };
 connect();

@@ -10,7 +10,7 @@ import dataclasses
 import math
 import os
 import time
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -18,7 +18,8 @@ import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.background import Repeated
 from gbkfit_server.errors import Invalid
-from gbkfit_server.events import Event, Events
+from gbkfit_server.events import Events
+from gbkfit_server.model import Model, Options
 from gbkfit_server.workspace.project_runs import describe_run
 from gbkfit_server.workspace.run_folders import run_status, set_paused
 from gbkfit_server.workspace.workspace import Workspace
@@ -28,6 +29,8 @@ from .reports import ReportFile
 
 
 __all__ = [
+    'RunReported',
+    'RunStatusChanged',
     'RunWatch',
     'RunningInfo',
     'RunningRun'
@@ -48,6 +51,21 @@ class RunningInfo(BaseModel):
     run: str
     created: str
     report: dict[str, Any] | None
+
+
+class RunStatusChanged(Model):
+    """The manifest of a run changed."""
+    type: Literal['run-status'] = 'run-status'
+    run: str
+    status: str | None
+    """null: it was deleted as it ran."""
+
+
+class RunReported(Model):
+    """A fit that is running reported its progress."""
+    type: Literal['report'] = 'report'
+    run: str
+    report: Options
 
 
 @dataclasses.dataclass
@@ -86,9 +104,8 @@ class RunWatch:
     jobs : Jobs
         The jobs of the server.
     events : Events
-        Where the events of the runs go: 'run' (its folder and its
-        status, as its manifest changes) and 'progress' (its folder, and
-        the last report of the progress of a fit that is running).
+        Where the events of the runs go (see RunStatusChanged and
+        RunReported).
     """
 
     def __init__(self, workspace: Workspace, jobs: Jobs, events: Events):
@@ -165,7 +182,7 @@ class RunWatch:
         """
         run = describe_run(self._workspace, run)['path']
         set_paused(self._workspace.path(run), False)
-        self._events.publish('run', dict(
+        self._events.publish(RunStatusChanged(
             run=run, status=describe_run(self._workspace, run)['status']))
 
     async def _follow(self) -> None:
@@ -179,7 +196,7 @@ class RunWatch:
             runs |= await asyncio.to_thread(self._changed)
         for run in runs:
             for event in await asyncio.to_thread(self._read, run):
-                self._events.publish(*event)
+                self._events.publish(event)
 
     def _changed(self) -> set[str]:
         """
@@ -208,7 +225,7 @@ class RunWatch:
             self._projects[project] = True
         return changed
 
-    def _read(self, path: str) -> list[Event]:
+    def _read(self, path: str) -> list[Model]:
         """
         Read the run in a folder, and return the events of what changed.
         """
@@ -220,7 +237,7 @@ class RunWatch:
             # Of a job that has not written it yet, or deleted
             if self._running.pop(name, None) is None:
                 return []
-            return [Event('run', dict(run=name, status=None))]
+            return [RunStatusChanged(run=name, status=None)]
         seen = self._seen.get(path)
         now = _Seen(
             written, run.state == 'running',
@@ -233,17 +250,16 @@ class RunWatch:
                 now.reports.latest()
             set_paused(path, False)
         self._seen[path] = now
-        events = []
+        events: list[Model] = []
         if seen is None or (now.written, now.running) \
                 != (seen.written, seen.running):
-            events.append(Event(
-                'run', dict(run=name, status=run_status(run))))
+            events.append(RunStatusChanged(run=name, status=run_status(run)))
         if not now.running:
             self._running.pop(name, None)
             return events
         report = None if now.reports is None else now.reports.latest()
         if report is not None:
-            events.append(Event('progress', dict(run=name, report=report)))
+            events.append(RunReported(run=name, report=report))
         elif name in self._running:
             report = self._running[name].report
         self._running[name] = RunningRun(name, run.created, report)

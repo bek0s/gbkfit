@@ -5,23 +5,18 @@
 // last; at its right the selection of a map and what is under the pointer
 // (put there by the picture they are on, see InPlace). Previews of
 // preparations that were not kept are left out.
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { go, usePlace } from '@/entities/project/place';
+import { call } from '@/shared/api/client';
 import type { JobInfo } from '@/shared/api/contract';
-import {
-  useCancelRender,
-  useJobs,
-  useProject,
-  useRenders,
-  useRunning,
-  useStopJob,
-  useStopRun,
-} from '@/shared/api/queries';
+import { useJobs, useProject, useRunning, useStopJob, useStopRun } from '@/shared/api/queries';
+import { rendersQuery } from '@/shared/api/streamed';
 import { duration, when } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { DropPanel } from '@/shared/ui/overlay/DropPanel';
 import { Place } from '@/shared/ui/slots';
-import type { Connection } from '../eventMessages';
+import type { Connection } from '../snapshot';
 
 type Job = JobInfo;
 
@@ -29,10 +24,12 @@ type Job = JobInfo;
 const ENDED = 8;
 
 export function StatusBar({ connection }: { connection: Connection | null }) {
-  const renders = useRenders().data ?? [];
+  const renders = useQuery(rendersQuery).data ?? [];
   const jobs = (useJobs().data ?? []).filter((job) => !job.preview);
   const runs = useRunning();
-  const cancel = useCancelRender();
+  const stopRender = useMutation({
+    mutationFn: (id: string) => call('post', '/renders/{id}/stop', { path: { id } }),
+  });
   const stop = useStopJob();
   const stopRun = useStopRun();
   const { nameOf, runName, openerOf } = useJobTexts();
@@ -89,10 +86,10 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                 {renders.map((render) => (
                   <ActivityLine
                     key={render.id}
-                    name={`Render of ${render.what}`}
-                    when={`${render.stage}, ${duration(render.elapsed)}`}
+                    name={`Render of ${render.title}`}
+                    when={`${render.stage}, ${duration((Date.now() - Date.parse(render.started)) / 1000)}`}
                     act="Cancel"
-                    onAct={() => cancel.mutate(render.id)}
+                    onAct={() => stopRender.mutate(render.id)}
                   />
                 ))}
                 {runs.map(({ run, created }) => (

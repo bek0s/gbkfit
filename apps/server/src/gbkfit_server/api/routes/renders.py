@@ -1,7 +1,9 @@
 """The routes of the renders, each in a worker (see RenderPool)."""
 
+from typing import Annotated
+
 import numpy as np
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Path, Response, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
@@ -22,7 +24,6 @@ from gbkfit_server.rendering.observed import (
     ObservedInfo,
     ObservedRequest,
 )
-from gbkfit_server.rendering.pool import RenderInfo
 from gbkfit_server.rendering.setup import (
     SetupFluxesRequest,
     SetupObservedRequest,
@@ -242,16 +243,11 @@ def _finite(value: float) -> float | None:
     return float(value) if np.isfinite(value) else None
 
 
-@router.get('/renders')
-async def renders(server: ServerDep) -> list[RenderInfo]:
+@router.post('/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)
+async def stop_render(
+        server: ServerDep, id_: Annotated[str, Path(alias='id')]) -> None:
     """
-    Return the renders that run long (see RenderPool), in the order they
-    started; the events 'render' tell their changes.
+    Stop a render that runs long, whoever asked for it: its request is
+    answered with 'cancelled'.
     """
-    return [RenderInfo.model_validate(r) for r in server.renders.running()]
-
-
-@router.post('/renders/{id_}/cancel', status_code=status.HTTP_204_NO_CONTENT)
-async def cancel_render(server: ServerDep, id_: str) -> None:
-    """Cancel a render: drop it if it waits, and stop it if it runs."""
-    server.renders.cancel(id_)
+    server.renders.stop(id_)

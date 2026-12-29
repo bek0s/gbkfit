@@ -14,6 +14,7 @@ import pytest
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.errors import InUse, Invalid
+from gbkfit_server.runs.watch import RunReported, RunStatusChanged
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.project_runs import describe_run
 from gbkfit_server.workspace.projects import delete_project, rename_project
@@ -88,11 +89,11 @@ def test_a_run_that_is_not_of_a_job_is_followed(root):
     running, events = asyncio.run(run())
     name = 'study/runs/disk/1'
     assert (running.run, running.report) == (name, dict(done=1))
-    assert [event.data for event in events if event.kind == 'progress'] == [
-        dict(run=name, report=dict(done=1))]
-    statuses = [event.data for event in events if event.kind == 'run']
-    assert statuses[0] == dict(run=name, status='running')
-    assert statuses[-1] == dict(run=name, status='complete')
+    assert [event for event in events if event.type == 'report'] == [
+        RunReported(run=name, report=dict(done=1))]
+    statuses = [event for event in events if event.type == 'run-status']
+    assert statuses[0] == RunStatusChanged(run=name, status='running')
+    assert statuses[-1] == RunStatusChanged(run=name, status='complete')
 
 
 def test_a_run_that_is_not_of_a_job_is_paused(root):
@@ -135,7 +136,7 @@ def test_runs_that_ended_before_are_not_events(root):
             await until(lambda: not server.runs.running())
             await asyncio.sleep(0)
             listening.cancel()
-        return {event.data['run'] for event in events}
+        return {event.run for event in events}
 
     assert asyncio.run(run()) == {'study/runs/disk/2'}
 

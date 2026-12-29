@@ -5,7 +5,7 @@ dispersion, of each component and of all, through an ideal observation
 """
 
 import dataclasses
-from typing import Any, ClassVar, Literal
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel
@@ -129,8 +129,6 @@ class GalaxyRenderRequest(BaseModel):
     field: float | None = None
     centre: tuple[float, float] | None = None
     label: str | None = None
-
-    kind: ClassVar[str] = 'galaxy'
 
     @property
     def title(self) -> str:

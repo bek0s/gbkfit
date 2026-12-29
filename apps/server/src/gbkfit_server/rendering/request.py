@@ -1,6 +1,6 @@
 """What can be asked of the workers of the renders."""
 
-from typing import ClassVar, Protocol
+from typing import Protocol
 
 from .context import RenderContext
 
@@ -17,8 +17,6 @@ class RenderRequest[Result](Protocol):
     Something to render: the body of its route, and what a worker does
     (see render).
     """
-    # A word for it, for the pages
-    kind: ClassVar[str]
 
     @property
     def title(self) -> str:

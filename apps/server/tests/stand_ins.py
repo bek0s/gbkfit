@@ -45,10 +45,10 @@ class RendersHere:
 
     def running(self):
         """No render is announced."""
-        return []
+        return ()
 
-    def cancel(self, id_):
-        """No render can be cancelled."""
+    def stop(self, id_):
+        """No render can be stopped."""
         raise NotFound(f"no render '{id_}'")
 
     async def release(self, unused):

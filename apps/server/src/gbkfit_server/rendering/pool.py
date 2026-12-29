@@ -3,9 +3,9 @@ The renders of the server (see RenderRequest), each in a worker of a
 pool (see worker): the server stays free while they work, and a render
 can be stopped, its worker ended and another started in its place
 (native code cannot be interrupted in a thread). A render that runs
-longer than a moment is announced to the pages (events 'render'), with
-the stage it reaches, so that they can show it and cancel it; a quick
-one is not, so that quick renders in a row do not crowd the pages.
+longer than a moment is announced to the clients (see RenderChanged),
+with the stage it reaches, so that they can show it and stop it; a quick
+one is not, so that quick renders in a row do not crowd them.
 
 A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped once
@@ -18,16 +18,16 @@ holds memory, also of the GPU, as long as it lives.
 import asyncio
 import collections
 import dataclasses
+import datetime
 import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any, Protocol, Self
-
-from pydantic import BaseModel
+from typing import Any, Literal, Protocol, Self
 
 from gbkfit_server.errors import Cancelled, Failed, NotFound, ServiceError
 from gbkfit_server.events import Events
+from gbkfit_server.model import Model, Time
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -36,7 +36,7 @@ from .request import RenderRequest
 
 __all__ = [
     'Render',
-    'RenderInfo',
+    'RenderChanged',
     'RenderPool',
     'Renderer'
 ]
@@ -45,18 +45,24 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 
-class RenderInfo(BaseModel):
-    """
-    A render that runs long (see RenderPool): its id, what it renders
-    (e.g. "galaxy ngc2403"), its kind ('galaxy', 'cube' or 'observed'),
-    the stage it has reached (e.g. 'evaluating') and the seconds since
-    it started.
-    """
+class Render(Model):
+    """A computation that runs longer than a moment."""
     id: str
-    what: str
-    kind: str
+    order: int
+    """Raised as it changes."""
+    title: str
+    """What it renders, e.g. 'galaxy ngc2403'."""
     stage: str
-    elapsed: float
+    """'waiting' for a worker, then those of the render."""
+    state: Literal['running', 'complete', 'cancelled', 'failed']
+    started: Time
+    """When it was asked for."""
+
+
+class RenderChanged(Model):
+    """A render began to run long, reached a stage, or ended."""
+    type: Literal['render'] = 'render'
+    render: Render
 
 
 class Renderer(Protocol):
@@ -77,64 +83,48 @@ class Renderer(Protocol):
         """Render, and return the result."""
         ...
 
-    def running(self) -> list[dict[str, Any]]:
+    def running(self) -> tuple[Render, ...]:
         """Return the renders that run long."""
         ...
 
-    def cancel(self, id_: str) -> None:
-        """Cancel a render."""
+    def stop(self, id_: str) -> None:
+        """Stop a render."""
 
     async def release(self, unused: float) -> None:
         """Release what was not used for a time (s)."""
 
 
 @dataclasses.dataclass(eq=False)
-class Render:
+class _Asked:
     """
-    A render: its id, what was asked, its result to come, the stage it
-    has reached ('waiting' for a worker, then those of the render), when
-    it started (time.monotonic), whether it has been announced (see the
-    module), and the worker that does it.
+    A render that was asked for: its result to come, and as the clients
+    know it once it has run longer than the moment (None: they do not;
+    see the module), with the worker that does it.
     """
     id: str
     request: RenderRequest[Any]
     result: asyncio.Future[Any]
     stage: str = 'waiting'
-    started: float = dataclasses.field(default_factory=time.monotonic)
-    announced: bool = False
+    started: Time = dataclasses.field(
+        default_factory=lambda: datetime.datetime.now(datetime.UTC))
+    known: Render | None = None
     worker: WorkerProcess | None = None
-
-    def elapsed(self) -> float:
-        """Return the seconds since it started."""
-        return time.monotonic() - self.started
 
     def fail(self, error: ServiceError) -> None:
         """End it with an error, unless it has ended."""
         if not self.result.done():
             self.result.set_exception(error)
 
-    def state(self) -> str:
-        """
-        Return its state: 'running', or once it has ended, 'done',
-        'cancelled' or 'failed'.
-        """
+    def state(self) -> Literal['running', 'complete', 'cancelled', 'failed']:
+        """Return its state (see Render)."""
         if not self.result.done():
             return 'running'
         if self.result.cancelled():
             return 'cancelled'
         error = self.result.exception()
         if error is None:
-            return 'done'
+            return 'complete'
         return 'cancelled' if isinstance(error, Cancelled) else 'failed'
-
-    def info(self) -> dict[str, Any]:
-        """
-        Return it for the pages: its id, what it renders, its kind, its
-        stage and the seconds since it started.
-        """
-        return dict(
-            id=self.id, what=self.request.title, kind=self.request.kind,
-            stage=self.stage, elapsed=round(self.elapsed(), 1))
 
 
 class RenderPool:
@@ -175,8 +165,8 @@ class RenderPool:
         self._moment = moment
         # The renders asked for, and those of them that wait for a
         # worker, in the order they came
-        self._renders: dict[str, Render] = {}
-        self._waiting: collections.deque[Render] = collections.deque()
+        self._renders: dict[str, _Asked] = {}
+        self._waiting: collections.deque[_Asked] = collections.deque()
         # The workers, and the free ones of them, each since when, the
         # one used longest ago first
         self._workers: set[WorkerProcess] = set()
@@ -202,9 +192,9 @@ class RenderPool:
             The error of the render (e.g. Invalid, of its galaxy), or
             Failed if its worker ended.
         Cancelled
-            If the render was cancelled (see cancel).
+            If the render was cancelled (see stop).
         """
-        render = Render(
+        render = _Asked(
             uuid.uuid4().hex[:12], request,
             asyncio.get_running_loop().create_future())
         self._renders[render.id] = render
@@ -222,19 +212,22 @@ class RenderPool:
                 # What asked for it was, e.g. as the server stops
                 self._cancel(render, stop=False)
             del self._renders[render.id]
-            if render.announced:
-                self._publish(render)
+            if render.known is not None:
+                self._announce(render)
 
-    def running(self) -> list[dict[str, Any]]:
+    def running(self) -> tuple[Render, ...]:
         """
-        Return the renders that have been announced (see Render.info),
-        in the order they started.
+        Return the renders that have been announced, in the order they
+        started.
         """
-        return [r.info() for r in self._renders.values() if r.announced]
+        return tuple(
+            render.known for render in self._renders.values()
+            if render.known is not None)
 
-    def cancel(self, id_: str) -> None:
+    def stop(self, id_: str) -> None:
         """
-        Cancel a render: drop it if it waits, and stop it if it runs.
+        Stop a render, which is then cancelled: one that waits is
+        dropped.
 
         Raises
         ------
@@ -271,7 +264,7 @@ class RenderPool:
         await asyncio.gather(*(worker.end() for worker in self._workers))
         await asyncio.gather(*self._works)
 
-    def _cancel(self, render: Render, stop: bool) -> None:
+    def _cancel(self, render: _Asked, stop: bool) -> None:
         """
         Cancel a render (see the module): drop it if it waits; if it
         runs, drop its result, and stop it if stop, or if it has run
@@ -282,11 +275,11 @@ class RenderPool:
         if render in self._waiting:
             self._waiting.remove(render)
         elif render.worker is not None \
-                and (stop or render.elapsed() > self._moment):
+                and (stop or render.known is not None):
             render.worker.kill()
 
     async def _leave(
-            self, render: Render, gone: Callable[[], Awaitable[None]]
+            self, render: _Asked, gone: Callable[[], Awaitable[None]]
     ) -> None:
         """Cancel a render once its client goes away."""
         await gone()
@@ -330,7 +323,7 @@ class RenderPool:
         tasks.add(task)
         task.add_done_callback(end)
 
-    async def _work(self, render: Render, worker: WorkerProcess) -> None:
+    async def _work(self, render: _Asked, worker: WorkerProcess) -> None:
         """Do a render in its worker, which is free again after it."""
         try:
             result = await worker.ask(
@@ -350,11 +343,11 @@ class RenderPool:
         if worker in self._workers:
             self._free[worker] = time.monotonic()
 
-    def _reach(self, render: Render, stage: str) -> None:
+    def _reach(self, render: _Asked, stage: str) -> None:
         """Note the stage that a render reaches, and announce it."""
         render.stage = stage
-        if render.announced:
-            self._publish(render)
+        if render.known is not None:
+            self._announce(render)
 
     async def _start(self) -> None:
         """
@@ -380,14 +373,16 @@ class RenderPool:
         self._workers.discard(worker)
         self._free.pop(worker, None)
 
-    async def _announce_later(self, render: Render) -> None:
+    async def _announce_later(self, render: _Asked) -> None:
         """Announce a render once it has run longer than the moment."""
         await asyncio.sleep(self._moment)
         if not render.result.done():
-            render.announced = True
-            self._publish(render)
+            self._announce(render)
 
-    def _publish(self, render: Render) -> None:
-        """Tell the pages of a render, as it is now."""
-        self._events.publish(
-            'render', render.info() | dict(state=render.state()))
+    def _announce(self, render: _Asked) -> None:
+        """Tell the clients of a render, as it is now."""
+        render.known = Render(
+            id=render.id, order=self._events.count(),
+            title=render.request.title, stage=render.stage,
+            state=render.state(), started=render.started)
+        self._events.publish(RenderChanged(render=render.known))

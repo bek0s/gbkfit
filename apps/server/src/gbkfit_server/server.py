@@ -8,7 +8,9 @@ import os
 import uuid
 from collections.abc import AsyncGenerator, Iterable
 from importlib.metadata import version
-from typing import Any
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
 
 from gbkfit_server.background import Repeated
 from gbkfit_server.describe.fitters import Fitters
@@ -19,13 +21,26 @@ from gbkfit_server.describe.setups import Setups
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
 from gbkfit_server.model import Model
-from gbkfit_server.preferences import PreferencesFile
+from gbkfit_server.preferences import (
+    Preferences,
+    PreferencesChanged,
+    PreferencesFile,
+)
 from gbkfit_server.processes.memory import return_memory
-from gbkfit_server.rendering.pool import Renderer, RenderPool
+from gbkfit_server.rendering.pool import (
+    Render,
+    RenderChanged,
+    Renderer,
+    RenderPool,
+)
 from gbkfit_server.runs.executor import Executor
-from gbkfit_server.runs.jobs import Jobs
+from gbkfit_server.runs.jobs import JobChanged, Jobs
 from gbkfit_server.runs.recipes import Recipes
-from gbkfit_server.runs.watch import RunWatch
+from gbkfit_server.runs.watch import (
+    RunReported,
+    RunStatusChanged,
+    RunWatch,
+)
 from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
@@ -36,7 +51,9 @@ from gbkfit_server.workspace.workspace import Workspace
 
 __all__ = [
     'Server',
+    'ServerEvent',
     'ServerIdentity',
+    'Snapshot',
     'WorkspaceFolder'
 ]
 
@@ -59,6 +76,21 @@ class ServerIdentity(Model):
     workspace: WorkspaceFolder
     pages: tuple[str, ...]
     """The names of the pages, each served at /<name>/."""
+
+
+class Snapshot(Model):
+    """The first event of a connection: all that the others change."""
+    type: Literal['snapshot'] = 'snapshot'
+    server: ServerIdentity
+    renders: tuple[Render, ...]
+    preferences: Preferences | None
+    """null: their file cannot be read, and `/preferences` says why."""
+
+
+type ServerEvent = Annotated[
+    Snapshot | RenderChanged | JobChanged | RunStatusChanged | RunReported
+    | PreferencesChanged,
+    Field(discriminator='type')]
 
 
 class Server:
@@ -143,6 +175,19 @@ class Server:
                 folder=folder, name=os.path.basename(folder) or folder,
                 is_project=self.workspace.is_project),
             pages=tuple(pages))
+
+    def snapshot(self, pages: Iterable[str]) -> Snapshot:
+        """
+        Return all that the events change, as it is now (pages: see
+        identity).
+        """
+        try:
+            preferences = self.preferences.read()
+        except Invalid:
+            preferences = None
+        return Snapshot(
+            server=self.identity(pages), renders=self.renders.running(),
+            preferences=preferences)
 
     def _pictures_driver(self) -> dict[str, Any] | None:
         """

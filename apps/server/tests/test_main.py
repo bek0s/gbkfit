@@ -32,7 +32,8 @@ def test_it_serves_at_the_link_it_prints_until_stopped(root):
             with urllib.request.urlopen(
                     f'{link[1]}/api/v1/events{link[2]}', timeout=60) \
                     as events:
-                assert events.readline() == b': connected\n'
+                assert events.readline().startswith(
+                    b'data: {"type":"snapshot"')
                 server.send_signal(signal.SIGINT)
                 assert server.wait(timeout=20) == 0
         finally:

@@ -64,8 +64,9 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
         seen = []
 
         async def listen():
-            async for event in events.subscribe():
-                seen.append(event)
+            with events.subscribed() as published:
+                async for event in published:
+                    seen.append(event.render)
         listener = asyncio.create_task(listen())
         async with RenderPool(
                 Workspace(root), events, size=1, moment=0.2) as pool:
@@ -74,22 +75,22 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
             # Announced, and running: not waiting for its worker to
             # start
             await until(lambda: any(
-                r['stage'] == 'evaluating' for r in pool.running()))
-            info, = pool.running()
-            assert (info['what'], info['kind']) == (
-                'galaxy slow, sky', 'galaxy')
-            pool.cancel(info['id'])
+                render.stage == 'evaluating' for render in pool.running()))
+            render, = pool.running()
+            assert render.title == 'galaxy slow, sky'
+            pool.stop(render.id)
             with pytest.raises(Cancelled):
                 await slow
-            assert pool.running() == []
+            assert pool.running() == ()
             # Its worker was stopped: another renders the next
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'light' in result.maps
         listener.cancel()
-        states = [event.data['state'] for event in seen
-                  if event.kind == 'render' and event.data['id'] == info['id']]
-        assert states[0] == 'running' and states[-1] == 'cancelled'
+        seen = [told for told in seen if told.id == render.id]
+        assert (seen[0].state, seen[-1].state) == ('running', 'cancelled')
+        orders = [told.order for told in seen]
+        assert orders == sorted(set(orders))
     asyncio.run(main())
 
 
@@ -134,22 +135,23 @@ def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
     assert 'Traceback' in caplog.text and 'NoneType' in caplog.text
 
 
-def test_a_client_renders_and_cancels(root, token):
+def test_a_client_renders_and_stops_it(root, token):
     # Over HTTP, in the workers of a server as it is started
     def view(galaxy, values):
         return client.post('/api/v1/views/galaxy', json=dict(
             project='study', galaxy=galaxy, properties=values))
 
-    app = create_app(Server(root, LocalExecutor()), token, {})
+    server = Server(root, LocalExecutor())
+    app = create_app(server, token, {})
     with TestClient(app, headers=dict(authorization=f'Bearer {token}')) \
             as client, concurrent.futures.ThreadPoolExecutor() as threads:
         slow = threads.submit(view, SLOW, SLOW_VALUES)
-        while not (running := client.get('/api/v1/renders').json()):
+        while not (running := server.renders.running()):
             assert not slow.done()
             time.sleep(0.05)
         [render] = running
         assert client.post(
-            f"/api/v1/renders/{render['id']}/cancel").status_code == 204
+            f'/api/v1/renders/{render.id}/stop').status_code == 204
         assert slow.result().status_code == 409
         response = view(DISK, DISK_VALUES)
         assert 'light' in read_arrays(response)[1]

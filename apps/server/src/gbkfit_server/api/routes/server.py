@@ -54,6 +54,5 @@ async def update_preferences(
     # In the event loop, so that the changes and their events are in
     # the order they came; the file is small
     preferences = server.preferences.update(changes)
-    event = PreferencesChanged(preferences=preferences)
-    server.events.publish(event.type, event.model_dump(mode='json'))
+    server.events.publish(PreferencesChanged(preferences=preferences))
     return preferences

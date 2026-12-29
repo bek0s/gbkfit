@@ -1,7 +1,7 @@
 // The page of the Studio: its look (the components of Mantine in the
 // theme chosen, its fonts and colours, see theme.ts, in the scheme of the
 // system unless another is chosen), the cache of the answers of the server
-// (refreshed by its events, see app/liveEvents.ts), and the Studio;
+// (refreshed by its events, see app/stream.ts), and the Studio;
 // started once the preferences of the user (see api/preferences.ts) and
 // the folder that the server serves (see api/workspace.ts) are read, so
 // that it starts in them.

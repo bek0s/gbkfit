@@ -6,7 +6,7 @@ of the samples of its parameters.
 
 import dataclasses
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 from pydantic import BaseModel, Field
@@ -95,8 +95,6 @@ class RunCurvesRequest(BaseModel):
     galaxy: int = Field(0, ge=0)
     samples: int = Field(100, ge=1, le=1000)
 
-    kind: ClassVar[str] = 'run_curves'
-
     @property
     def title(self) -> str:
         return f"the curves of {self.run.split('/runs/')[-1]}"
@@ -129,8 +127,6 @@ class SetupCurvesRequest(BaseModel):
     path: str
     setup: dict[str, Any]
     galaxy: int = Field(0, ge=0)
-
-    kind: ClassVar[str] = 'setup_curves'
 
     @property
     def title(self) -> str:

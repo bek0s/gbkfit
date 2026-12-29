@@ -16,15 +16,6 @@ export async function loadWorkspace(): Promise<void> {
 
 export const workspace = (): WorkspaceFolder => served;
 
-// Whether the server serves another folder than as the page started (it
-// was started again)
-export async function servesAnother(): Promise<boolean> {
-  return read().then(
-    ({ folder }) => folder !== served.folder,
-    () => false,
-  );
-}
-
 // The key of what the page remembers of the projects of the folder (see
 // lib/remember.ts)
 export const ofWorkspace = (key: string): string => `${served.folder}:${key}`;

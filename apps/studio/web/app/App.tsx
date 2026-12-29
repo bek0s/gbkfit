@@ -24,13 +24,13 @@ import { Notices } from './frame/Notices';
 import { Rail } from './frame/Rail';
 import { SettingsDialog, useTabMark } from './frame/Settings';
 import { StatusBar } from './frame/StatusBar';
-import { useServerEvents } from './liveEvents';
 import { BLOCK_SCREENS, NewDatasetScreen, SECTION_SCREENS } from './screens';
+import { useStream } from './stream';
 
 export function App() {
   const { project, screen, visit } = usePlace();
   const projects = useProjects().data;
-  const connection = useServerEvents();
+  const connection = useStream();
   const [settings, setSettings] = useState(false);
   const openSettings = useCallback(() => setSettings(true), []);
   useTabMark();

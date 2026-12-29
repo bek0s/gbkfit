@@ -41,6 +41,7 @@ from gbkfit_server.errors import (
     refusal,
 )
 from gbkfit_server.events import Events
+from gbkfit_server.model import Model
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -50,6 +51,7 @@ from .executor import Executor, Process
 __all__ = [
     'TASKS',
     'Job',
+    'JobChanged',
     'JobInfo',
     'Jobs',
     'State',
@@ -103,6 +105,12 @@ class JobInfo(BaseModel):
     ended: str | None
     status: int | None
     output: str
+
+
+class JobChanged(Model):
+    """The state of a job changed, or its files."""
+    type: Literal['job'] = 'job'
+    job: JobInfo
 
 
 @dataclasses.dataclass
@@ -171,8 +179,8 @@ class Jobs:
     executor : Executor
         What runs the tasks.
     events : Events
-        Where the events of the jobs go: 'job' (the job, when its state
-        changes). Those of their runs are of the RunWatch.
+        Where the events of the jobs go (see JobChanged). Those of their
+        runs are of the RunWatch.
     """
 
     def __init__(
@@ -568,7 +576,8 @@ class Jobs:
 
     def _publish(self, job: Job) -> None:
         """Publish the state of a job."""
-        self._events.publish('job', job.info())
+        self._events.publish(
+            JobChanged(job=JobInfo.model_validate(job.info())))
 
 
 def _setup_runs(config: str) -> str:

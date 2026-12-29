@@ -2,7 +2,7 @@
 
 import dataclasses
 import functools
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 from pydantic import BaseModel
@@ -61,8 +61,6 @@ class GalaxyVolumeRequest(BaseModel):
     properties: dict[str, Any] = {}
     size: int = 96
     label: str | None = None
-
-    kind: ClassVar[str] = 'volume'
 
     @property
     def title(self) -> str:

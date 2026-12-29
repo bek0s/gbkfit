@@ -1,6 +1,6 @@
 // What the page reads from the server and changes on it, with the keys of
 // its cache (which the events of the server refresh, see
-// app/liveEvents.ts).
+// app/stream.ts).
 import {
   keepPreviousData,
   useMutation,
@@ -32,7 +32,6 @@ export const keys = {
   preparation: (path: string) => ['preparation', path],
   view: (...parts: (string | number)[]) => ['view', ...parts],
   jobs: ['jobs'],
-  renders: ['renders'],
   running: ['running'] as const,
 };
 
@@ -725,20 +724,6 @@ export function useEndPause() {
       await call('delete', '/pauses/{path}', { path: { path: run } });
     },
     onSuccess: (_, run) => client.invalidateQueries({ queryKey: ['run', run] }),
-  });
-}
-
-// The renders that run long (refreshed by the events of the server)
-export function useRenders() {
-  return useQuery({ queryKey: keys.renders, queryFn: () => call('get', '/renders') });
-}
-
-// Cancel a render: dropped if it waits, stopped if it runs
-export function useCancelRender() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => call('post', '/renders/{id_}/cancel', { path: { id_: id } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.renders }),
   });
 }
 

@@ -1,7 +1,7 @@
 """The extra outputs of the evaluation of a galaxy (see GalaxyExtra)."""
 
 import dataclasses
-from typing import Any, ClassVar, Literal
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel
@@ -79,8 +79,6 @@ class GalaxyExtraRequest(BaseModel):
     view: Literal['sky', 'face-on', 'edge-on'] = 'sky'
     size: int = 160
     label: str | None = None
-
-    kind: ClassVar[str] = 'extra'
 
     @property
     def title(self) -> str:

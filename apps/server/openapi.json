@@ -491,9 +491,9 @@
     },
     "/events": {
       "get": {
-        "summary": "Events",
-        "description": "Follow the events of the server: 'job' (a job whose state changed),\n'run' (a run whose manifest changed, of a job or of a project asked\nfor: its folder and its status, null of one deleted as it ran),\n'progress' (the last report of the progress of a fit that is\nrunning, and its folder) and 'preferences' (the preferences of the\nuser changed; see PreferencesChanged).",
-        "operationId": "events",
+        "summary": "Follow Events",
+        "description": "Follow the events of the server: a snapshot of all that they change\nfirst, then each change. Those of the runs are of the jobs, and of\nthe projects asked for since the server started.",
+        "operationId": "follow_events",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -503,7 +503,11 @@
                   "type": "object",
                   "properties": {
                     "data": {
-                      "type": "string"
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/ServerEvent"
+                      }
                     },
                     "event": {
                       "type": "string"
@@ -515,7 +519,10 @@
                       "type": "integer",
                       "minimum": 0
                     }
-                  }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -2192,52 +2199,19 @@
         }
       }
     },
-    "/renders": {
-      "get": {
-        "summary": "Renders",
-        "description": "Return the renders that run long (see RenderPool), in the order they\nstarted; the events 'render' tell their changes.",
-        "operationId": "renders",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RenderInfo"
-                  },
-                  "type": "array",
-                  "title": "Response Renders"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/renders/{id_}/cancel": {
+    "/renders/{id}/stop": {
       "post": {
-        "summary": "Cancel Render",
-        "description": "Cancel a render: drop it if it waits, and stop it if it runs.",
-        "operationId": "cancel_render",
+        "summary": "Stop Render",
+        "description": "Stop a render that runs long, whoever asked for it: its request is\nanswered with 'cancelled'.",
+        "operationId": "stop_render",
         "parameters": [
           {
-            "name": "id_",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Id "
+              "title": "Id"
             }
           }
         ],
@@ -6277,6 +6251,27 @@
         "title": "ImportRequest",
         "description": "A file of data of the workspace to copy into a project: the project,\nand the path of the file."
       },
+      "JobChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "job",
+            "title": "Type",
+            "default": "job"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobInfo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "job"
+        ],
+        "title": "JobChanged",
+        "description": "The state of a job changed, or its files."
+      },
       "JobInfo": {
         "properties": {
           "id": {
@@ -8237,6 +8232,28 @@
         "title": "Preferences",
         "description": "The preferences of the user of the pages."
       },
+      "PreferencesChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "preferences",
+            "title": "Type",
+            "default": "preferences"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences",
+            "description": "All of them, as they are now."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "preferences"
+        ],
+        "title": "PreferencesChanged",
+        "description": "The event of preferences set, by any client."
+      },
       "PreparationInfo": {
         "properties": {
           "task": {
@@ -8702,39 +8719,75 @@
         "title": "RegionMapInfo",
         "description": "The regions of an observation of data in regions over its field: a\nmap of it (its pixels across and up), and the region of each pixel\n(x fastest; 0-based, -1: in none; the smallest of those that\noverlap)."
       },
-      "RenderInfo": {
+      "Render": {
         "properties": {
           "id": {
             "type": "string",
             "title": "Id"
           },
-          "what": {
-            "type": "string",
-            "title": "What"
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Raised as it changes."
           },
-          "kind": {
+          "title": {
             "type": "string",
-            "title": "Kind"
+            "title": "Title",
+            "description": "What it renders, e.g. 'galaxy ngc2403'."
           },
           "stage": {
             "type": "string",
-            "title": "Stage"
+            "title": "Stage",
+            "description": "'waiting' for a worker, then those of the render."
           },
-          "elapsed": {
-            "type": "number",
-            "title": "Elapsed"
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "complete",
+              "cancelled",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "started": {
+            "$ref": "#/components/schemas/Time",
+            "description": "When it was asked for."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
-          "what",
-          "kind",
+          "order",
+          "title",
           "stage",
-          "elapsed"
+          "state",
+          "started"
         ],
-        "title": "RenderInfo",
-        "description": "A render that runs long (see RenderPool): its id, what it renders\n(e.g. \"galaxy ngc2403\"), its kind ('galaxy', 'cube' or 'observed'),\nthe stage it has reached (e.g. 'evaluating') and the seconds since\nit started."
+        "title": "Render",
+        "description": "A computation that runs longer than a moment."
+      },
+      "RenderChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "render",
+            "title": "Type",
+            "default": "render"
+          },
+          "render": {
+            "$ref": "#/components/schemas/Render"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "render"
+        ],
+        "title": "RenderChanged",
+        "description": "A render began to run long, reached a stage, or ended."
       },
       "RotationInfo": {
         "properties": {
@@ -8857,6 +8910,67 @@
         "title": "RunInfo",
         "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place). The\nstatus of an interrupted run that was paused, which is to go on, is\n'paused'."
       },
+      "RunReported": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "report",
+            "title": "Type",
+            "default": "report"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "run",
+          "report"
+        ],
+        "title": "RunReported",
+        "description": "A fit that is running reported its progress."
+      },
+      "RunStatusChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "run-status",
+            "title": "Type",
+            "default": "run-status"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "null: it was deleted as it ran."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "run",
+          "status"
+        ],
+        "title": "RunStatusChanged",
+        "description": "The manifest of a run changed."
+      },
       "RunningInfo": {
         "properties": {
           "run": {
@@ -8966,6 +9080,39 @@
           ]
         },
         "type": "array"
+      },
+      "ServerEvent": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          {
+            "$ref": "#/components/schemas/RenderChanged"
+          },
+          {
+            "$ref": "#/components/schemas/JobChanged"
+          },
+          {
+            "$ref": "#/components/schemas/RunStatusChanged"
+          },
+          {
+            "$ref": "#/components/schemas/RunReported"
+          },
+          {
+            "$ref": "#/components/schemas/PreferencesChanged"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "job": "#/components/schemas/JobChanged",
+            "preferences": "#/components/schemas/PreferencesChanged",
+            "render": "#/components/schemas/RenderChanged",
+            "report": "#/components/schemas/RunReported",
+            "run-status": "#/components/schemas/RunStatusChanged",
+            "snapshot": "#/components/schemas/Snapshot"
+          }
+        }
       },
       "ServerIdentity": {
         "properties": {
@@ -9413,6 +9560,47 @@
         "title": "SlitInfo",
         "description": "The slit of an observation on the sky (see Slit): its centre (x, y;\narcsec), its length and width (arcsec), and its position angle, the\nway the positions along it increase (degrees)."
       },
+      "Snapshot": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "snapshot",
+            "title": "Type",
+            "default": "snapshot"
+          },
+          "server": {
+            "$ref": "#/components/schemas/ServerIdentity"
+          },
+          "renders": {
+            "items": {
+              "$ref": "#/components/schemas/Render"
+            },
+            "type": "array",
+            "title": "Renders"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preferences"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: their file cannot be read, and `/preferences` says why."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "server",
+          "renders",
+          "preferences"
+        ],
+        "title": "Snapshot",
+        "description": "The first event of a connection: all that the others change."
+      },
       "SpectralKind": {
         "type": "string",
         "enum": [
@@ -9477,6 +9665,10 @@
         ],
         "title": "SpectrumView",
         "description": "The spectrum of a pixel of a cube: its values (none where it has\nnone), and the coordinates of its channels along its spectral axis\nand their unit (km/s for velocities, GHz for frequencies, micron for\nwavelengths; none if its header does not give them)."
+      },
+      "Time": {
+        "type": "string",
+        "format": "date-time"
       },
       "Unit": {
         "anyOf": [

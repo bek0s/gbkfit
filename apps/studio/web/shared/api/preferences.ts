@@ -5,7 +5,7 @@
 // is that of an address. The page reads them before it starts (see
 // main.tsx), so that it starts in them. One set is sent to the server,
 // which tells every page open (its event 'preferences', see
-// app/liveEvents.ts), so that they all follow it. Each is checked as it is
+// app/stream.ts), so that they all follow it. Each is checked as it is
 // read (e.g. a theme no longer known, or a file edited by hand): one not
 // valid is taken as not set.
 import { useSyncExternalStore } from 'react';
@@ -46,7 +46,7 @@ export async function loadPreferences(): Promise<void> {
   }
 }
 
-// The preferences as the server says them (see app/liveEvents.ts)
+// The preferences as the server tells they changed (see app/stream.ts)
 export function preferencesChanged(next: Preferences): void {
   if (sending === 0) take(next.values, next.file);
 }

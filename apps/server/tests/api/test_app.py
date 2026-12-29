@@ -96,18 +96,14 @@ def test_what_a_project_that_is_gone_had_is_not_found(client):
     assert 'is not a run' in response.json()['detail']
 
 
-def test_the_renders_are_told_and_cancelled_in_the_loop(
-        server, client, monkeypatch):
+def test_the_renders_are_stopped_in_the_loop(server, client, monkeypatch):
     # That of the server, in which they render: what they keep is not
     # for other threads
     loops = []
-    monkeypatch.setattr(server.renders, 'running', lambda: loops.append(
-        asyncio.get_running_loop()) or [])
-    monkeypatch.setattr(server.renders, 'cancel', lambda id_: loops.append(
+    monkeypatch.setattr(server.renders, 'stop', lambda id_: loops.append(
         asyncio.get_running_loop()))
-    assert client.get('/api/v1/renders').json() == []
-    assert client.post('/api/v1/renders/one/cancel').status_code == 204
-    assert len(loops) == 2
+    assert client.post('/api/v1/renders/one/stop').status_code == 204
+    assert len(loops) == 1
 
 
 def test_a_render_hears_that_its_client_goes_away(server, token, monkeypatch):

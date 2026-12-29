@@ -30,8 +30,9 @@ def follow(server):
     events = []
 
     async def listen():
-        async for event in server.events.subscribe():
-            events.append(event)
+        with server.events.subscribed() as published:
+            async for event in published:
+                events.append(event)
 
     return events, asyncio.create_task(listen())
 
