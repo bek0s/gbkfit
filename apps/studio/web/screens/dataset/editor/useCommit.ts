@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { dataKey } from '@/entities/dataset/draft';
+import type { Draft } from '@/entities/dataset/draft';
 import { datasetOptions } from '@/entities/dataset/options';
 import { preparedOptions } from '@/entities/dataset/preparation';
+import type { Resolved } from '@/entities/dataset/resolved';
 import type { Options } from '@/entities/library/schema';
 import { call } from '@/shared/api/client';
 import type { PreparedFiles } from '@/shared/api/contract';
@@ -10,28 +11,46 @@ import type { Problem } from '@/shared/lib/problems';
 import type { Editor } from './useEditor';
 import { usePreparing } from './usePreparing';
 
-// Writes the dataset of an editor: of its files as they are, of the copies of its preview,
+interface Actions {
+  // Writes the dataset; whether the project has it now under the name of the editor
+  write: (content: Options, isPrepared: boolean) => Promise<boolean>;
+  // Once it does: what was saved, and what the editor shows by then, which is another if it was
+  // edited meanwhile
+  onSaved: (saved: Draft, shown: Draft) => void;
+}
+
+// A save, all of it as it is when Save is pressed: its files can take a while to be made
+interface Pressed extends Actions {
+  resolved: Resolved;
+}
+
+// Saves the dataset of an editor: of its files as they are, of the copies of its preview,
 // which are then kept, if that is of the edits as they are, or else of copies that prep
 // makes now
 export function useCommit(
   project: string,
   { state, resolved, request, preview }: Editor,
-  write: (content: Options, isPrepared: boolean) => Promise<void>,
+  actions: Actions,
 ) {
   const keep = useMutation({
     mutationFn: (id: string) => call('post', '/preparations/{id}/keep', { path: { id } }),
   });
-  const preparing = usePreparing(project, dataKey(state.draft));
+  // Of the data of the save, whatever they are now
+  const preparing = usePreparing(project, null);
   const [isWriting, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const finish = async (prepared: readonly PreparedFiles[] | null) => {
+  const shown = useRef(state.draft);
+  shown.current = state.draft;
+  const finish = async (
+    { resolved, write, onSaved }: Pressed,
+    prepared: readonly PreparedFiles[] | null,
+  ) => {
     setWriting(true);
-    setError(null);
     try {
-      await write(
-        prepared ? preparedOptions(resolved, prepared, project) : datasetOptions(resolved, project),
-        prepared !== null,
-      );
+      const content = prepared
+        ? preparedOptions(resolved, prepared, project)
+        : datasetOptions(resolved, project);
+      if (await write(content, prepared !== null)) onSaved(resolved.draft, shown.current);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -39,21 +58,27 @@ export function useCommit(
     }
   };
 
-  // Once for each preparation, as its files are made
+  // The save that waits for its files (null: none does)
+  const waiting = useRef<Pressed | null>(null);
   const { preparation } = preparing;
-  const finished = useRef<string | null>(null);
   useEffect(() => {
-    if (preparation?.state === 'complete' && finished.current !== preparation.id) {
-      finished.current = preparation.id;
-      void finish(preparation.files);
-    }
+    if (waiting.current === null || preparation?.state !== 'complete') return;
+    const pressed = waiting.current;
+    waiting.current = null;
+    void finish(pressed, preparation.files);
   });
   const commit = () => {
+    const pressed = { ...actions, resolved };
     setError(null);
-    if (request === null) void finish(null);
+    keep.reset();
+    preparing.forget();
+    if (request === null) void finish(pressed, null);
     else if (preview.status === 'ready' && preview.preparation)
-      keep.mutate(preview.preparation.id, { onSuccess: ({ files }) => finish(files) });
-    else preparing.prepare(request, false);
+      keep.mutate(preview.preparation.id, { onSuccess: ({ files }) => finish(pressed, files) });
+    else {
+      waiting.current = pressed;
+      preparing.prepare(request, false);
+    }
   };
 
   const isPreparing = preparing.running || keep.isPending;
@@ -63,7 +88,7 @@ export function useCommit(
     isBusy: isPreparing || isWriting,
     // What it does now, in words
     phase: isPreparing ? 'Preparing the files…' : isWriting ? 'Saving…' : null,
-    // Why it failed, which no field can fix
+    // Why the last save failed, which no field can fix, but another try can
     problems:
       failed === null ? [] : [{ severity: 'error', path: [], message: failed } satisfies Problem],
   };

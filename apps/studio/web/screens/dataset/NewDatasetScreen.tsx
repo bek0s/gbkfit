@@ -8,12 +8,14 @@ import { HeadMenu } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { hasError, type Problem } from '@/shared/lib/problems';
+import { isSame } from '@/shared/lib/same';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useCopyConfig } from './copyConfig';
 import { DatasetFrame } from './DatasetFrame';
 import { DatasetEditor } from './editor/DatasetEditor';
+import { handOver } from './editor/editing';
 import { useCommit } from './editor/useCommit';
 import { useEditor } from './editor/useEditor';
 import styles from './NewDatasetScreen.module.css';
@@ -40,17 +42,23 @@ export function NewDatasetScreen() {
   }, [firstFile, isNamed]);
   const name = typed.trim();
 
-  const commit = useCommit(project, editor, async (content) => {
-    await create.mutateAsync({ folder: 'datasets', name, content });
-    forgetUnsaved();
-    go({ kind: 'block', folder: 'datasets', name });
+  const commit = useCommit(project, editor, {
+    write: async (content) => {
+      await create.mutateAsync({ folder: 'datasets', name, content });
+      return true;
+    },
+    onSaved: (saved, shown) => {
+      if (!isSame(saved, shown)) handOver({ project, name, editing: { saved, shown } });
+      forgetUnsaved();
+      go({ kind: 'block', folder: 'datasets', name });
+    },
   });
-  const problems = [...editor.problems, ...nameProblems(name, taken), ...commit.problems];
+  const own = [...editor.problems, ...nameProblems(name, taken)];
   useUnsaved(firstFile !== undefined || isNamed);
   const leave = () => go({ kind: 'section', key: 'data' });
   if (isOlder) return <UpdateDialog project={project} onClose={leave} />;
   return (
-    <DatasetFrame problems={problems}>
+    <DatasetFrame problems={[...own, ...commit.problems]}>
       <ScreenHead
         menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
         title={
@@ -73,7 +81,7 @@ export function NewDatasetScreen() {
           Discard
         </Button>
         <SaveButton
-          disabled={hasError(problems) || editor.isReading}
+          disabled={hasError(own) || editor.isReading}
           saving={commit.isBusy}
           title={commit.phase ?? undefined}
           onClick={commit.commit}

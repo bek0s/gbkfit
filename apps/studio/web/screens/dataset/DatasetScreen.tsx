@@ -4,8 +4,8 @@
 //
 // Without edits of the data, a dataset reads its files as they are; with edits, copies
 // that prep writes into the project, of the originals, which stay.
-import { useMemo, useState } from 'react';
-import { NO_DRAFT, type Draft } from '@/entities/dataset/draft';
+import { useEffect, useMemo, useState } from 'react';
+import { NO_DRAFT } from '@/entities/dataset/draft';
 import { useDataFiles } from '@/entities/dataset/files';
 import { kindOfType } from '@/entities/dataset/kinds';
 import { draftOfDataset } from '@/entities/dataset/options';
@@ -31,6 +31,7 @@ import { ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { useCopyConfig } from './copyConfig';
 import { DatasetFrame } from './DatasetFrame';
 import { EditDatasetScreen } from './EditDatasetScreen';
+import { forgetHandedOver, handedOver, type Editing } from './editor/editing';
 import { Files } from './files/Files';
 import { MadeFrom } from './MadeFrom';
 import { DataProperties } from './Properties';
@@ -61,7 +62,8 @@ export function DatasetScreen({ name }: { name: string }) {
   const originals = record ? originalsOf(record) : [];
   const known = useDataFiles(originals.map((file) => ({ file })));
 
-  const [editing, setEditing] = useState<Draft | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(() => handedOver(project, name));
+  useEffect(forgetHandedOver, []);
   if (editing && info && piece.data)
     return (
       <EditDatasetScreen
@@ -70,7 +72,7 @@ export function DatasetScreen({ name }: { name: string }) {
         info={info}
         saved={piece.data}
         record={record ?? null}
-        initial={editing}
+        editing={editing}
         onDone={() => setEditing(null)}
       />
     );
@@ -79,7 +81,8 @@ export function DatasetScreen({ name }: { name: string }) {
   const edit = () => {
     if (!info || !options) return;
     const canRedo = record && originals.every((original) => !known(original).error);
-    setEditing(canRedo ? draftOfPreparation(info, options, record, project) : draft);
+    const saved = canRedo ? draftOfPreparation(info, options, record, project) : draft;
+    setEditing({ saved, shown: saved });
   };
   const isUnknown = options !== undefined && kind === undefined;
   return (

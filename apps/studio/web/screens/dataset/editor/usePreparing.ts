@@ -7,15 +7,16 @@ import { preparationsQuery } from '@/shared/api/streamed';
 import { newId } from '@/shared/lib/ids';
 
 // The last preparation of files that a screen started, and how it goes, as the events of the
-// server tell. It is of the data it was started for (see dataKey): of others there is none.
-export function usePreparing(project: string, data: string) {
+// server tell. It is of the data it was started for (see dataKey): of others there is none;
+// null: it is one whatever the data are by then.
+export function usePreparing(project: string, data: string | null) {
   const start = useMutation({
     mutationFn: (body: PreparationRequest) => call('post', '/preparations', { body }),
   });
   const [begun, setBegun] = useState<{
     first: Preparation;
     request: string;
-    data: string;
+    data: string | null;
   } | null>(null);
   const started = begun?.data === data ? begun : null;
   const told = useQuery(preparationsQuery).data?.find(({ id }) => id === started?.first.id);
@@ -26,8 +27,13 @@ export function usePreparing(project: string, data: string) {
       { ...request, request_id: newId(), project, is_preview: isPreview },
       { onSuccess: (first) => setBegun({ first, request: JSON.stringify(request), data }) },
     );
+  const forget = () => {
+    start.reset();
+    setBegun(null);
+  };
   return {
     prepare,
+    forget,
     preparation,
     // Whether it is what a request asks for
     isOf: (request: PrepRequest) => started?.request === JSON.stringify(request),
