@@ -24,9 +24,6 @@ import { countsText, kindOf } from './sections';
 // A block on its screen: whether it has edits, and what writes it as shown
 type Draft = Pick<Saving, 'dirty' | 'save'>;
 
-// The folders of the blocks that are duplicated
-const DUPLICATED = ['galaxies', 'lenses', 'observations', 'datasets', 'setups'];
-
 // The actions on a block: the entries of its menu, and what they do as the
 // title of its button, whether it is being renamed (its place then shows a
 // NameInput, or the title of BlockTitle), and the dialog that exports or
@@ -42,18 +39,17 @@ export function useBlockActions(project: string, folder: string, name: string, d
   const path = useBlockPath(project, folder, name);
   const copy = useCopyBlock(project);
   const older = useOlder();
-  const duplicated = DUPLICATED.includes(folder);
   const exported = folder === 'setups';
   // (the copy opens)
   const duplicate = () => copy.mutate(path, { onSuccess: (made) => go({ kind: 'block', ...made }) });
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
-    ...(duplicated ? [{ label: 'Duplicate', onClick: duplicate }] : []),
+    { label: 'Duplicate', onClick: duplicate },
     ...(exported ? [{ label: 'Export recipe…', onClick: () => void (draft?.save() ?? Promise.resolve()).then(() => setExporting(true), () => undefined), ...(draft?.dirty ? { disabled: true, description: 'Save it first' } : {}) }] : []),
     ...more,
     { label: 'Delete…', onClick: () => setDeleting(true) },
   ].map((entry) => (older ? { ...entry, disabled: true, description: UPDATE_FIRST } : entry));
-  const title = exported ? 'Rename, duplicate, export, delete' : duplicated ? 'Rename, duplicate, delete' : 'Rename, delete';
+  const title = exported ? 'Rename, duplicate, export, delete' : 'Rename, duplicate, delete';
   const dialog = deleting ? (
     <DeleteDialog project={project} folder={folder} name={name} path={path} onClose={() => setDeleting(false)} />
   ) : exporting ? (
