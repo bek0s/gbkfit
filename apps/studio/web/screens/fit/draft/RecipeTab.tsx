@@ -77,7 +77,7 @@ import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
 import { Piece, PieceBlock, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
-import { Fact, Row } from '@/shared/ui/sheet/Row';
+import { Fact, Row, RowActions } from '@/shared/ui/sheet/Row';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { BootstrapBlock } from './Bootstrap';
@@ -931,7 +931,7 @@ function FitterBlock({
           <Fact label="Of the project">
             {shown ? textOf(shown) : shown === undefined ? 'Reading…' : `No fitter ${named}`}
           </Fact>
-          <div className="recipe-acts">
+          <RowActions>
             {shared.includes(named) && (
               <Button
                 kind="small"
@@ -949,7 +949,7 @@ function FitterBlock({
                 Make it this fit's own
               </Button>
             )}
-          </div>
+          </RowActions>
         </>
       )}
     </SheetBlock>

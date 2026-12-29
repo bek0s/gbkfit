@@ -1294,12 +1294,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   opacity: 0.85;
 }
 
-.recipe-acts {
-  display: flex;
-  gap: 6px;
-  margin: 4px 0 0 -8px;
-}
-
 /* the texts of a fit, in the place of its pictures: its recipe, its log,
    and what it puts together */
 .fit-text {
