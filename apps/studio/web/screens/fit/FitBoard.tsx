@@ -443,7 +443,10 @@ export function FitBoard({
                 value: 'progress',
                 label: 'Progress',
                 content: (
-                  <ProgressView reports={run.reports} isQueued={run.entry.state === 'queued'} />
+                  <ProgressView
+                    reports={run.progress.points}
+                    isQueued={run.entry.state === 'queued'}
+                  />
                 ),
               },
             ]

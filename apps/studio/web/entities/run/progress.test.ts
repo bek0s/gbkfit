@@ -1,11 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { stoppedText, timeLeft } from './time';
+import type { FitProgress } from '@/shared/api/contract';
+import { grown, stoppedText, timeLeft } from './progress';
 
 const report = (stage: string, elapsed: number, done: number | null, total: number | null) => ({
   stage,
   elapsed,
   done,
   total,
+});
+
+describe('the reports of a run', () => {
+  it('grow by what the events tell, which can be told already', () => {
+    const told: FitProgress = {
+      stage: 'fit',
+      nevals: 5,
+      elapsed: 2,
+      merit: 'chi2',
+      chi2: 4,
+      best_chi2: 3,
+      done: null,
+      total: null,
+      unit: null,
+      step_models: null,
+      final: false,
+      best: { incl: 40 },
+    };
+    const { best, ...point } = told;
+    const history = grown({ points: [], best: null }, told);
+    expect(history).toEqual({ points: [point], best });
+    expect(grown(history, { ...told, best: { incl: 41 } })).toBe(history);
+    expect(grown(history, { ...told, nevals: 6 }).points).toHaveLength(2);
+  });
 });
 
 describe('the time left of a fit', () => {

@@ -140,6 +140,22 @@ describe('the list of the runs of a project', () => {
     expect(shown()?.runs[0]).toEqual({ ...running(project, 1, 1), progress: progress(4) });
   });
 
+  it('gives its reports to those read before, but the first of a run that goes on', () => {
+    const run = `${project}/runs/disk/1`;
+    const key = ['run', run, 'progress', 1];
+    const told = (done: number) =>
+      runProgressed(client, { type: 'progress', project, run, progress: progress(done) });
+    client.setQueryData(runsQuery(project).queryKey, { order: 1, runs: [running(project, 1, 1)] });
+    client.setQueryData(key, { points: [], best: null });
+    told(1);
+    expect(client.getQueryState(key)).toMatchObject({
+      data: { points: [] },
+      isInvalidated: true,
+    });
+    told(2);
+    expect(client.getQueryData(key)).toMatchObject({ points: [{ nevals: 2 }] });
+  });
+
   it('is not of a project that nobody asked for', () => {
     runChanged(client, running(project, 1, 1));
     expect(shown()).toBeUndefined();

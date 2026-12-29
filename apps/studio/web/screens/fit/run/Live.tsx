@@ -1,19 +1,26 @@
 // A run of a fit as it runs, as a view of its board: the best chi-square
-// (or cost) so far against the models evaluated (see fit/progress).
+// (or cost) so far against the models evaluated.
 import { useState } from 'react';
-import { meritOf, type Report } from '@/entities/fit/progress';
+import { meritOf } from '@/entities/run/progress';
 import { BoardBody } from '@/features/board/BoardBody';
 import { ProfilePlot } from '@/shared/plot/ProfilePlot';
+import type { ProgressPoint } from '@/shared/api/contract';
 import { duration, grouped } from '@/shared/lib/format';
 import { InPlace } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Figure, FigureBody } from '@/shared/ui/view/Figure';
 
 // The best chi-square so far against the models evaluated
-export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueued: boolean }) {
+export function ProgressView({
+  reports,
+  isQueued,
+}: {
+  reports: ProgressPoint[];
+  isQueued: boolean;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   // (its models: those of the refits of a bootstrap are of other data)
-  const points = reports.filter((r) => r.stage !== 'bootstrap' && Number.isFinite(r.best_chi2));
+  const points = reports.filter((r) => r.stage !== 'bootstrap' && r.best_chi2 !== null);
   const merit = meritOf(reports);
   if (points.length < 2)
     return (
@@ -55,7 +62,7 @@ export function ProgressView({ reports, isQueued }: { reports: Report[]; isQueue
         )}
       </BoardBody>
       {at && (
-        <InPlace name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2.toPrecision(7)}`}</InPlace>
+        <InPlace name="readout">{`${grouped(at.nevals)} evaluations · ${duration(at.elapsed)} · lowest ${merit} ${at.best_chi2!.toPrecision(7)}`}</InPlace>
       )}
     </>
   );

@@ -1047,25 +1047,6 @@ export function useGalaxyCurves(
   return useGalaxyRender(project, galaxy, properties, 'sky', 64);
 }
 
-// The progress of a fit, as its run reports it (see the library's
-// FitProgress): how far the fitter is (done of total, in its unit, of a
-// fitter of a fixed length; else null), what it is doing, the evaluations
-// and the time so far
-export interface FitReport {
-  stage: string;
-  nevals: number;
-  elapsed: number;
-  merit: string;
-  best_chi2: number | null;
-  final: boolean;
-  done: number | null;
-  total: number | null;
-  unit: string | null;
-  // (the models of each of its steps, if they are known; none of a run of
-  // an older version)
-  step_models?: number | null;
-}
-
 // A setup of a project of the given options (e.g. as it is edited), as
 // the library describes it (see the server's /setups/describe): its
 // parameters, each with the properties its layers give it and the file of

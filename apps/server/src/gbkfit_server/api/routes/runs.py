@@ -17,6 +17,7 @@ from gbkfit_server.runs.exports import Export
 from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.posteriors import Posterior
+from gbkfit_server.runs.progress import ProgressHistory
 from gbkfit_server.workspace import project_runs
 from gbkfit_server.workspace.project_runs import RunInfo
 
@@ -80,6 +81,15 @@ async def resume_run(server: ServerDep, run: str) -> Run:
     room. It can be sent twice.
     """
     return await server.control.resume(run)
+
+
+@router.get(f'/runs/{RUN}/progress')
+def run_progress(server: ServerDep, run: str) -> ProgressHistory:
+    """
+    Return the reports of a fit since it started; the events tell those
+    that come after.
+    """
+    return server.details.progress(run)
 
 
 @router.get(f'/runs/{RUN}/log')

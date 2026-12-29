@@ -15,8 +15,10 @@ from gbkfit_server.model import Model
 
 __all__ = [
     'FitProgress',
+    'ProgressHistory',
     'ProgressPoint',
-    'ReportFile'
+    'ReportFile',
+    'read_history'
 ]
 
 
@@ -37,12 +39,6 @@ class ProgressPoint(Model):
     step_models: int | None
     final: bool
 
-
-class FitProgress(ProgressPoint):
-    """The last report of a fit."""
-    best: dict[str, float] | None
-    """The free values at the best point; null: none yet."""
-
     @classmethod
     def of(cls, report: Mapping[str, Any] | None) -> Self | None:
         """
@@ -56,6 +52,35 @@ class FitProgress(ProgressPoint):
                 {name: report.get(name) for name in cls.model_fields})
         except ValidationError:
             return None
+
+
+class FitProgress(ProgressPoint):
+    """The last report of a fit."""
+    best: dict[str, float] | None
+    """The free values at the best point; null: none yet."""
+
+
+class ProgressHistory(Model):
+    """The reports of a fit, since it started."""
+    points: tuple[ProgressPoint, ...]
+    best: dict[str, float] | None
+    """The free values at the best point; null: none yet."""
+
+
+def read_history(filename: str) -> ProgressHistory:
+    """Read the reports of a run, of their file."""
+    reports = []
+    with open(filename, encoding='utf-8') as file:
+        for line in file:
+            # The last can be half written, or cut short
+            with contextlib.suppress(ValueError):
+                reports.append(json.loads(line))
+    last = FitProgress.of(reports[-1]) if reports else None
+    return ProgressHistory(
+        points=tuple(
+            point for report in reports
+            if (point := ProgressPoint.of(report)) is not None),
+        best=None if last is None else last.best)
 
 
 class ReportFile:

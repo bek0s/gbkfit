@@ -6,7 +6,6 @@
 import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
 import { groupsOf, type Group, type SetupParam } from '@/entities/fit/groups';
-import { progressText } from '@/entities/fit/progress';
 import { itemsOf, type Options } from '@/entities/fit/recipe';
 import {
   massValuesOf,
@@ -17,6 +16,7 @@ import {
 } from '@/entities/fit/resultValues';
 import type { FitRun } from '@/entities/fit/run';
 import { useDefs } from '@/entities/library/queries';
+import { progressText } from '@/entities/run/progress';
 import { useCurvesOfGalaxies, useSetupDescriptions, useSetupObserved } from '@/shared/api/queries';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
@@ -56,7 +56,7 @@ export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult
       scales: scales.filter((scale) => scale.component === component),
     }));
   });
-  const so = run?.reports.at(-1)?.best;
+  const so = run?.progress.best;
   return {
     groups: recipe
       ? groupsOf(
@@ -130,7 +130,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
   const stop = useStop(run.entry);
   const resume = useResume(run.entry);
   const { state } = run;
-  const progress = run.isRunning ? progressText(run.reports) : null;
+  const progress = run.isRunning ? progressText(run.progress.points) : null;
   const { config, best, result } = run;
   const first =
     run.entry.state === 'queued'

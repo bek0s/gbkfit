@@ -11,9 +11,18 @@ import {
 } from '@tanstack/react-query';
 import { runsKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
-import type { AnyRun, Log, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
+import type {
+  AnyRun,
+  Log,
+  ProgressChanged,
+  ProgressHistory,
+  Run,
+  RunDeleted,
+  Runs,
+} from '@/shared/api/contract';
 import { newId } from '@/shared/lib/ids';
 import { joined } from './log';
+import { grown } from './progress';
 import { isGoing, withProgress } from './states';
 
 /** The highest order that an event has told, by project. */
@@ -98,10 +107,23 @@ export function fitMoved(
   void client.invalidateQueries({ queryKey });
 }
 
-/** A report of a run that runs: it is no change of the list. */
+/**
+ * A report of a run that runs: it is no change of the list, and goes to those
+ * before it; the first of one that goes on makes them old.
+ */
 export function runProgressed(client: QueryClient, event: ProgressChanged): void {
+  const { queryKey } = runsQuery(event.project);
+  const known = client.getQueryData(queryKey)?.runs.find(({ run }) => run === event.run);
+  const history = { queryKey: ['run', event.run, 'progress'] };
+  if (known !== undefined && 'progress' in known && known.progress === null)
+    void client.invalidateQueries(history);
+  else
+    client.setQueriesData<ProgressHistory>(
+      history,
+      (before) => before && grown(before, event.progress),
+    );
   client.setQueryData(
-    runsQuery(event.project).queryKey,
+    queryKey,
     (list) => list && { ...list, runs: withProgress(list.runs, event) },
   );
 }
@@ -116,6 +138,18 @@ function change(
   client.setQueryData(runsQuery(project).queryKey, (list) =>
     list && order > list.order ? { order, runs: changed(list.runs) } : list,
   );
+}
+
+/** The reports of a run since it started, which the events add to. */
+export function useRunProgress(run: AnyRun | null) {
+  return useQuery({
+    queryKey: ['run', run?.run ?? '', 'progress', run && orderOf(run)] as const,
+    enabled: run !== null && orderOf(run) !== null,
+    placeholderData: (previous: ProgressHistory | undefined, query) =>
+      query?.queryKey[1] === run?.run ? previous : undefined,
+    queryFn: ({ signal }) =>
+      call('get', '/runs/{run}/progress', { path: { run: run!.run }, signal }),
+  });
 }
 
 /** How often the log of a run that goes is read (ms). */

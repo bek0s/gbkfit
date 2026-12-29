@@ -12,6 +12,7 @@ from gbkfit_server.workspace.workspace import Workspace
 from .known import KnownRuns
 from .logs import Log, read_log
 from .posteriors import Posterior, read_posterior
+from .progress import ProgressHistory, read_history
 from .results import read_result
 
 
@@ -36,6 +37,14 @@ class Details:
     def __init__(self, workspace: Workspace, runs: KnownRuns):
         self._workspace = workspace
         self._runs = runs
+
+    def progress(self, run: str) -> ProgressHistory:
+        """Return the reports of a run, since it started."""
+        files = self._open(run)
+        if files is None or not files.products('progress'):
+            return ProgressHistory(points=(), best=None)
+        with self._reading():
+            return read_history(files.filename(files.product('progress')))
 
     def log(self, run: str, after: int) -> Log:
         """Return the log of a run (see read_log)."""

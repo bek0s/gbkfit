@@ -5,7 +5,6 @@
 // its model.
 import { upperFirst } from '@mantine/hooks';
 import type { ReactNode } from 'react';
-import { meritOf, progressText } from '@/entities/fit/progress';
 import {
   beamPixelsOf,
   EVIDENCE_NOTE,
@@ -16,6 +15,7 @@ import {
 import type { FitRun } from '@/entities/fit/run';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf } from '@/entities/library/schema';
+import { meritOf, progressText } from '@/entities/run/progress';
 import { useSetupFluxes, type SetupObserved } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
@@ -31,8 +31,9 @@ export function RunStatistics({
   const defs = useDefs();
   const result = run.isRunning ? null : run.result;
   const best = result?.solutions[0];
-  const progress = progressText(run.reports);
-  const last = run.reports.at(-1);
+  const { points } = run.progress;
+  const progress = progressText(points);
+  const last = points.at(-1);
   const fitter =
     isObject(run.config?.fitter) && typeof run.config.fitter.type === 'string'
       ? titleOf(defs, 'fitter', run.config.fitter.type)
@@ -64,10 +65,7 @@ export function RunStatistics({
     ...(run.isRunning && last && progress
       ? ([
           ['Doing', upperFirst(progress.doing)],
-          [
-            `Lowest ${meritOf(run.reports)}`,
-            Number.isFinite(last.best_chi2) ? last.best_chi2.toPrecision(7) : null,
-          ],
+          [`Lowest ${meritOf(points)}`, last.best_chi2?.toPrecision(7)],
           ['Evaluations', grouped(last.nevals)],
           [
             'Models a step',

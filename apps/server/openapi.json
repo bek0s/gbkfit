@@ -2561,6 +2561,46 @@
         }
       }
     },
+    "/runs/{run}/progress": {
+      "get": {
+        "summary": "Run Progress",
+        "description": "Return the reports of a fit since it started; the events tell those\nthat come after.",
+        "operationId": "run_progress",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressHistory"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{run}/resume": {
       "post": {
         "summary": "Resume Run",
@@ -10657,6 +10697,150 @@
         ],
         "title": "ProgressChanged",
         "description": "A report of a fit; it raises no order."
+      },
+      "ProgressHistory": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProgressPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best",
+            "description": "The free values at the best point; null: none yet."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "points",
+          "best"
+        ],
+        "title": "ProgressHistory",
+        "description": "The reports of a fit, since it started."
+      },
+      "ProgressPoint": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "description": "What it does, e.g. 'fit', 'uncertainty' or 'bootstrap'."
+          },
+          "nevals": {
+            "type": "integer",
+            "title": "Nevals"
+          },
+          "elapsed": {
+            "type": "number",
+            "title": "Elapsed"
+          },
+          "merit": {
+            "type": "string",
+            "title": "Merit",
+            "description": "What chi2 and best_chi2 are: 'chi2', or 'cost'."
+          },
+          "chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chi2"
+          },
+          "best_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Chi2"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "What done and total count."
+          },
+          "step_models": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Models"
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage",
+          "nevals",
+          "elapsed",
+          "merit",
+          "chi2",
+          "best_chi2",
+          "done",
+          "total",
+          "unit",
+          "step_models",
+          "final"
+        ],
+        "title": "ProgressPoint",
+        "description": "A report of a fit; null: not finite, or of no fixed length."
       },
       "Project": {
         "properties": {

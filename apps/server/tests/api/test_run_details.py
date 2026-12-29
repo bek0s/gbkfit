@@ -1,5 +1,6 @@
 """What the routes say of a run: its result, its log, its samples."""
 
+import json
 import pathlib
 
 import numpy as np
@@ -25,7 +26,7 @@ def get(client, run=RUN, what='', **query):
     return client.get(f'/api/v1/runs/{run}{what}', params=query)
 
 
-def test_a_run_that_waits_has_an_empty_log(root, token):
+def test_a_run_that_waits_has_told_nothing(root, token):
     # It has written nothing yet; nor has the one that starts before it
     with TestClient(
             create_app(Server(
@@ -36,6 +37,8 @@ def test_a_run_that_waits_has_an_empty_log(root, token):
                 request_id=str(number), project='study', setup='disk'))
             run = f'study/runs/disk/{number}'
             assert get(client, run, '/log').json() == dict(lines=[], end=0)
+            assert get(client, run, '/progress').json() == dict(
+                points=[], best=None)
     assert get(client, 'study/runs/disk/3', '/log').status_code == 404
 
 
@@ -71,6 +74,24 @@ def test_a_log_is_read_as_it_grows(client, root):
         log.write('Killed')
     assert get(client, what='/log').json()['lines'][-1]['message'] \
         == 'slow\n\nKilled'
+
+
+def test_the_progress_of_a_fit_is_told_since_it_started(client, root):
+    first, last = (dict(
+        stage='fit', nevals=nevals, elapsed=0.5, merit='chi2', chi2=None,
+        best_chi2=9.0, done=None, total=None, unit=None, step_models=None,
+        final=False) for nevals in (1, 2))
+    lines = [
+        json.dumps(first | dict(best=dict(incl=3.0))),
+        '{"stage": "of another version"}',
+        json.dumps(last | dict(best=dict(incl=4.0))),
+        '{"stage": "f']
+    with gbkfit.outputs.create(str(pathlib.Path(root, RUN)), 'fit') as writer:
+        pathlib.Path(writer.filename('logs/progress.jsonl')).write_text(
+            '\n'.join(lines), encoding='utf-8')
+        writer.record('logs/progress.jsonl', 'progress', 'jsonl')
+        assert get(client, what='/progress').json() == dict(
+            points=[first, last], best=dict(incl=4.0))
 
 
 @pytest.fixture

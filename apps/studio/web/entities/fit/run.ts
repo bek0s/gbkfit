@@ -3,13 +3,13 @@
 // data.
 import { useMemo } from 'react';
 import { isObject } from '@/entities/library/schema';
+import { stoppedText } from '@/entities/run/progress';
+import { useRunProgress } from '@/entities/run/queries';
 import { isGoing, signOf, type Signed } from '@/entities/run/states';
-import type { AnyRun } from '@/shared/api/contract';
+import type { AnyRun, ProgressHistory } from '@/shared/api/contract';
 import { useFileOptions, useFileText, useManifest } from '@/shared/api/queries';
-import { useReports, type Report } from './progress';
 import { itemsOf, type Options } from './recipe';
 import type { FitResult } from './result';
-import { stoppedText } from './time';
 
 // An observation of a fit: its name (that in the fit, else that of its
 // piece; null: neither, as the library labels it), and its type (null: not known yet)
@@ -41,11 +41,12 @@ export interface FitRun {
   bestPath: string | null;
   best: Options | null;
   observations: FitObservation[];
-  // The reports of its progress, of one that runs or stopped, and where it
-  // stopped
-  reports: Report[];
+  // Its progress, of one that runs or stopped, and where it stopped
+  progress: ProgressHistory;
   stopped: string | null;
 }
+
+const NO_PROGRESS: ProgressHistory = { points: [], best: null };
 
 type Product = NonNullable<ReturnType<typeof useManifest>['data']>['products'][number];
 
@@ -90,11 +91,7 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
   const bestPath = fitted ? `${run}/${String(fitted.path)}` : null;
   const best = useFileOptions(bestPath).data;
   const config = useFileOptions(pathOf('config')).data;
-  const reports = useReports(
-    isRunning || isStopped ? pathOf('progress') : null,
-    isRunning ? 2000 : false,
-    version,
-  );
+  const { data: progress = NO_PROGRESS } = useRunProgress(isRunning || isStopped ? entry : null);
   const observations = useObservations(run, pathOf('setup'), best);
   if (entry === null || run === null) return null;
   return {
@@ -115,8 +112,8 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
     bestPath,
     best: isObject(best) ? best : null,
     observations,
-    reports,
-    stopped: isStopped ? stoppedText(reports) : null,
+    progress,
+    stopped: isStopped ? stoppedText(progress.points) : null,
   };
 }
 
