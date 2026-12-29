@@ -76,7 +76,9 @@ lines-after-imports = 2
 [tool.ruff.lint.flake8-bugbear]
 # Values that never change, which can be defaults
 extend-immutable-calls = [
-    'gbkfit.io.SpectralReading', 'gbkfit_server.views.cube.Reading']
+    'gbkfit.io.SpectralReading',
+    'gbkfit_server.settings.Limits',
+    'gbkfit_server.views.cube.Reading']
 
 [tool.ruff.lint.extend-per-file-ignores]
 # Fixtures and stand-ins take what they do not use; tests may block
@@ -113,7 +115,7 @@ layers = [
     'scene | preferences',
     'workspace',
     'processes',
-    'errors | events | background']
+    'errors | events | background | settings']
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -136,6 +138,7 @@ source_modules = [
     'gbkfit_server.errors',
     'gbkfit_server.events',
     'gbkfit_server.background',
+    'gbkfit_server.settings',
     'gbkfit_server.processes']
 forbidden_modules = ['fastapi', 'starlette', 'uvicorn']
 

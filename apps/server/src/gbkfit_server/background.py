@@ -9,19 +9,17 @@ from collections.abc import Awaitable, Callable
 
 
 __all__ = [
-    'repeat'
+    'Repeated'
 ]
 
 
 _log = logging.getLogger(__name__)
 
 
-async def repeat(
-        action: Callable[[], Awaitable[None]], every: float, what: str
-) -> None:
+class Repeated:
     """
-    Do something again and again, until cancelled. An error of it is
-    logged, once while it fails, and it is tried again.
+    Something done again and again, in the block of this. An error of it
+    is logged, once while it fails, and it is tried again.
 
     Parameters
     ----------
@@ -32,14 +30,34 @@ async def repeat(
     what : str
         What it does, for the log (e.g. "following the runs").
     """
-    fails = False
-    while True:
-        try:
-            await action()
-        except Exception:  # noqa: BLE001
-            if not fails:
-                _log.exception("%s failed; it is tried again", what)
-            fails = True
-        else:
-            fails = False
-        await asyncio.sleep(every)
+
+    def __init__(
+            self, action: Callable[[], Awaitable[None]], every: float,
+            what: str):
+        self._action = action
+        self._every = every
+        self._what = what
+        self._task: asyncio.Task[None] | None = None
+
+    async def __aenter__(self) -> None:
+        self._task = asyncio.create_task(self._repeat())
+
+    async def __aexit__(self, *_: object) -> None:
+        if self._task is not None:
+            self._task.cancel()
+            await asyncio.wait({self._task})
+
+    async def _repeat(self) -> None:
+        """Do it again and again, until cancelled."""
+        fails = False
+        while True:
+            try:
+                await self._action()
+            except Exception:  # noqa: BLE001
+                if not fails:
+                    _log.exception(
+                        "%s failed; it is tried again", self._what)
+                fails = True
+            else:
+                fails = False
+            await asyncio.sleep(self._every)

@@ -54,9 +54,7 @@ def test_a_job_whose_process_is_killed_says_so(root, setup):
 
     async def run():
         server = Server(root, Executor())
-        job = await ended(server.jobs.submit('fit', dict(config=setup)))
-        await server.close()
-        return job
+        return await ended(server.jobs.submit('fit', dict(config=setup)))
 
     job = asyncio.run(run())
     assert job.state == 'failed'
@@ -69,17 +67,18 @@ def test_data_are_prepared_beside_a_running_fit(root, setup):
         server = Server(root, HeldExecutor())
         fit = dict(config=setup)
         prep = dict(output_dir='study/data')
-        jobs = [
-            server.jobs.submit(task, options) for task, options in [
-                ('fit', fit), ('fit', fit), ('prep_pixel_brightness', prep),
-                ('prep_pixel_brightness', prep)]]
-        await asyncio.sleep(0.1)
-        before = [job.state for job in jobs]
-        # The next fit starts as the first ends, not as prep does
-        server.jobs.stop(jobs[2].id)
-        await asyncio.sleep(0.1)
-        after = [job.state for job in jobs]
-        await server.close()
+        async with server.running():
+            jobs = [
+                server.jobs.submit(task, options) for task, options in [
+                    ('fit', fit), ('fit', fit),
+                    ('prep_pixel_brightness', prep),
+                    ('prep_pixel_brightness', prep)]]
+            await asyncio.sleep(0.1)
+            before = [job.state for job in jobs]
+            # The next fit starts as the first ends, not as prep does
+            server.jobs.stop(jobs[2].id)
+            await asyncio.sleep(0.1)
+            after = [job.state for job in jobs]
         return before, after
 
     before, after = asyncio.run(run())
@@ -92,15 +91,12 @@ def test_a_job_that_starts_is_stopped(root, setup, closes):
     # By the user, or as the server closes, before it has a process
     async def run():
         server = Server(root, StartingExecutor())
-        job = server.jobs.submit('fit', dict(config=setup))
-        await asyncio.sleep(0.01)
-        async with asyncio.timeout(5):
-            if closes:
-                await server.close()
-            else:
+        async with asyncio.timeout(5), server.running():
+            job = server.jobs.submit('fit', dict(config=setup))
+            await asyncio.sleep(0.01)
+            if not closes:
                 server.jobs.stop(job.id)
                 await ended(job)
-                await server.close()
         return job
 
     assert asyncio.run(run()).state == 'stopped'

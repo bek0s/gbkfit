@@ -54,7 +54,10 @@ class RendersHere:
     async def release(self, unused):
         """Nothing is kept."""
 
-    async def close(self):
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *error):
         """Nothing has to end."""
 
 

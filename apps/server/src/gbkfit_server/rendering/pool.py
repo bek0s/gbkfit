@@ -22,7 +22,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any, Protocol
+from typing import Any, Protocol, Self
 
 from pydantic import BaseModel
 
@@ -61,9 +61,13 @@ class RenderInfo(BaseModel):
 
 class Renderer(Protocol):
     """
-    What renders for the server: the workers of a pool (see RenderPool),
-    which says what its methods do.
+    What renders for the server, in its block: the workers of a pool
+    (see RenderPool), which says what its methods do.
     """
+
+    async def __aenter__(self) -> Self: ...
+
+    async def __aexit__(self, *error: object) -> None: ...
 
     async def render[Result](
             self,
@@ -82,9 +86,6 @@ class Renderer(Protocol):
 
     async def release(self, unused: float) -> None:
         """Release what was not used for a time (s)."""
-
-    async def close(self) -> None:
-        """End what renders."""
 
 
 @dataclasses.dataclass(eq=False)
@@ -138,7 +139,8 @@ class Render:
 
 class RenderPool:
     """
-    The pool of the workers of the renders of a workspace.
+    The pool of the workers of the renders of a workspace. As its block
+    ends, every render is cancelled, and the workers end.
 
     Parameters
     ----------
@@ -151,10 +153,11 @@ class RenderPool:
         renders, asked at each render (e.g. a preference of the user);
         None for the default (see RenderContext).
     size : int, optional
-        The most workers at once (renders at once).
+        The most workers at once (see Limits.renders).
     moment : float, optional
         The seconds after which a render is announced, and after which
-        it is stopped when its client goes away (see the module).
+        it is stopped when its client goes away (see the module, and
+        Limits.quick).
     """
 
     def __init__(
@@ -181,7 +184,8 @@ class RenderPool:
         # The workers being started, and the renders being done
         self._starts: set[asyncio.Task[None]] = set()
         self._works: set[asyncio.Task[None]] = set()
-        self._closed = False
+        # Until its block begins, and once it ends
+        self._closed = True
 
     async def render[Result](
             self,
@@ -253,8 +257,11 @@ class RenderPool:
             self._forget(worker)
         await asyncio.gather(*(worker.end() for worker in old))
 
-    async def close(self) -> None:
-        """Cancel every render, and end the workers."""
+    async def __aenter__(self) -> RenderPool:
+        self._closed = False
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
         self._closed = True
         for render in list(self._renders.values()):
             self._cancel(render, stop=True)

@@ -155,7 +155,9 @@ class _Execution:
 
 class Jobs:
     """
-    The jobs of the server.
+    The jobs of the server. As its block ends, the queued ones are
+    cancelled, the running ones stopped, and the previews not kept
+    removed.
 
     Parameters
     ----------
@@ -318,7 +320,7 @@ class Jobs:
         self._publish(job)
         return job
 
-    def clear_previews(self) -> None:
+    def _clear_previews(self) -> None:
         """
         Remove the folders of previews of prep left in the folders of
         data of the projects (e.g. by a server that did not close).
@@ -328,11 +330,12 @@ class Jobs:
             for folder in data.glob('.prep-*'):
                 shutil.rmtree(folder, ignore_errors=True)
 
-    async def close(self) -> None:
-        """
-        Cancel the queued jobs, stop the running ones, and remove the
-        previews not kept.
-        """
+    async def __aenter__(self) -> Jobs:
+        # In the event loop: nobody is served yet
+        self._clear_previews()
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
         for job in list(self._queue):
             self.stop(job.id)
         for execution in self._executions.values():

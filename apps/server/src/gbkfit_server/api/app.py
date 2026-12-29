@@ -87,16 +87,14 @@ def create_app(
     Returns
     -------
     FastAPI
-        The app; it starts the server (see Server.start) as it starts,
-        and closes it as it shuts down.
+        The app, which runs the server (see Server.running) as long as
+        it is served.
     """
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        if server is not None:
-            server.start()
-        yield
-        if server is not None:
-            await server.close()
+        async with contextlib.nullcontext() if server is None \
+                else server.running():
+            yield
 
     app = FastAPI(title="GBKFIT server", version='1', lifespan=lifespan)
     app.state.server = server

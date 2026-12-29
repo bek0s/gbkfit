@@ -6,7 +6,6 @@ followed.
 """
 
 import asyncio
-import contextlib
 import dataclasses
 import math
 import os
@@ -17,7 +16,7 @@ from pydantic import BaseModel
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.background import repeat
+from gbkfit_server.background import Repeated
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Event, Events
 from gbkfit_server.workspace.project_runs import describe_run
@@ -77,8 +76,8 @@ class _Seen:
 
 class RunWatch:
     """
-    Follow the runs of the projects that are watched (see watch), and
-    those of the jobs of the server.
+    What follows, in its block, the runs of the projects that are
+    watched (see watch), and those of the jobs of the server.
 
     Parameters
     ----------
@@ -103,19 +102,16 @@ class RunWatch:
         self._looked = -math.inf
         self._seen: dict[str, _Seen] = {}
         self._running: dict[str, RunningRun] = {}
-        self._watching: asyncio.Task[None] | None = None
+        self._following = Repeated(
+            self._follow, _READ, "following the runs")
 
-    def start(self) -> None:
-        """Start to follow the runs."""
-        self._watching = asyncio.create_task(
-            repeat(self._follow, _READ, "following the runs"))
+    async def __aenter__(self) -> RunWatch:
+        await self._following.__aenter__()
+        return self
 
-    async def close(self) -> None:
-        """Stop following them; they go on."""
-        if self._watching is not None:
-            self._watching.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._watching
+    async def __aexit__(self, *error: object) -> None:
+        # The runs go on
+        await self._following.__aexit__(*error)
 
     def watch(self, project: str) -> None:
         """Follow the runs of a project too, from now on."""

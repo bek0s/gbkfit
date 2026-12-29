@@ -67,8 +67,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
             async for event in events.subscribe():
                 seen.append(event)
         listener = asyncio.create_task(listen())
-        pool = RenderPool(Workspace(root), events, size=1, moment=0.2)
-        try:
+        async with RenderPool(
+                Workspace(root), events, size=1, moment=0.2) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
             # Announced, and running: not waiting for its worker to
@@ -86,9 +86,7 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'light' in result.maps
-        finally:
-            await pool.close()
-            listener.cancel()
+        listener.cancel()
         states = [event.data['state'] for event in seen
                   if event.kind == 'render' and event.data['id'] == info['id']]
         assert states[0] == 'running' and states[-1] == 'cancelled'
@@ -97,8 +95,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
 
 def test_a_waiting_render_is_dropped_when_its_client_goes(root):
     async def main():
-        pool = RenderPool(Workspace(root), Events(), size=1, moment=60)
-        try:
+        async with RenderPool(
+                Workspace(root), Events(), size=1, moment=60) as pool:
             slow = asyncio.create_task(pool.render(
                 maps_of(SLOW, SLOW_VALUES, 'slow')))
             await asyncio.sleep(0.5)
@@ -111,35 +109,27 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
                 await pool.render(maps_of(DISK, DISK_VALUES, 'disk'), gone)
             assert not slow.done()
             slow.cancel()
-        finally:
-            await pool.close()
     asyncio.run(main())
 
 
 def test_the_errors_of_a_render_are_its_own(root):
     async def main():
-        pool = RenderPool(Workspace(root), Events())
-        try:
+        async with RenderPool(Workspace(root), Events()) as pool:
             with pytest.raises(Invalid, match="component"):
                 await pool.render(maps_of(dict(components=[]), {}))
             # The worker goes on
             result = await pool.render(
                 maps_of(DISK, DISK_VALUES, 'disk'))
             assert 'light' in result.maps
-        finally:
-            await pool.close()
     asyncio.run(main())
 
 
 def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
     async def main():
-        pool = RenderPool(Workspace(root), Events())
-        try:
+        async with RenderPool(Workspace(root), Events()) as pool:
             with pytest.raises(Failed, match='NoneType'):
                 await pool.render(GalaxyRenderRequest.model_construct(
                     project=None, galaxy=DISK))
-        finally:
-            await pool.close()
     asyncio.run(main())
     assert 'Traceback' in caplog.text and 'NoneType' in caplog.text
 
@@ -200,11 +190,9 @@ def test_the_maps_of_a_card_are_those_of_the_processor(
 @pytest.mark.cuda
 def test_a_worker_renders_a_cube_on_a_card(root, card, on_processor):
     async def main():
-        pool = RenderPool(Workspace(root), Events(), lambda: card)
-        try:
-            return await pool.render(GalaxyCubeRequest(maps_of(DISK, DISK_VALUES)))
-        finally:
-            await pool.close()
+        async with RenderPool(Workspace(root), Events(), lambda: card) as pool:
+            return await pool.render(
+                GalaxyCubeRequest(maps_of(DISK, DISK_VALUES)))
     cube = asyncio.run(main()).cube
     expected = GalaxyCubeRequest(
         maps_of(DISK, DISK_VALUES)).render(on_processor).cube
@@ -214,14 +202,12 @@ def test_a_worker_renders_a_cube_on_a_card(root, card, on_processor):
 
 def test_a_worker_that_renders_nothing_is_ended(root):
     async def main():
-        pool = RenderPool(Workspace(root), Events(), size=1)
-
-        async def render():
-            disk = await pool.render(
-                maps_of(DISK, DISK_VALUES, 'disk'))
-            worker, = pool._workers
-            return worker, disk.maps['light']
-        try:
+        async with RenderPool(Workspace(root), Events(), size=1) as pool:
+            async def render():
+                disk = await pool.render(
+                    maps_of(DISK, DISK_VALUES, 'disk'))
+                worker, = pool._workers
+                return worker, disk.maps['light']
             first, light = await render()
             await pool.release(60)
             assert not first.has_ended
@@ -236,6 +222,4 @@ def test_a_worker_that_renders_nothing_is_ended(root):
             second, again = await rendering
             assert second.pid != first.pid
             assert again.shape == light.shape
-        finally:
-            await pool.close()
     asyncio.run(main())

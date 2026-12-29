@@ -3,11 +3,11 @@ The server: what works for its clients as long as it runs, which the API
 serves (see api).
 """
 
-import asyncio
 import contextlib
+from collections.abc import AsyncGenerator
 from typing import Any
 
-from gbkfit_server.background import repeat
+from gbkfit_server.background import Repeated
 from gbkfit_server.describe.fitters import Fitters
 from gbkfit_server.describe.galaxies import Galaxies
 from gbkfit_server.describe.lenses import Lenses
@@ -22,6 +22,7 @@ from gbkfit_server.runs.executor import Executor
 from gbkfit_server.runs.jobs import Jobs
 from gbkfit_server.runs.recipes import Recipes
 from gbkfit_server.runs.watch import RunWatch
+from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
 from gbkfit_server.views.store import Views
@@ -32,13 +33,6 @@ from gbkfit_server.workspace.workspace import Workspace
 __all__ = [
     'Server'
 ]
-
-
-# How long what nothing uses is kept (the cubes in memory, and the
-# processes of the renders, with what they hold of the GPU), and how
-# often it is looked for (s)
-_UNUSED = 600
-_LOOK = 60
 
 
 class Server:
@@ -58,6 +52,8 @@ class Server:
     renders : Renderer, optional
         What renders; by default a pool of workers (see RenderPool), on
         the device that the user prefers.
+    limits : Limits, optional
+        How much it uses.
 
     Attributes
     ----------
@@ -82,8 +78,10 @@ class Server:
     def __init__(
             self, root: str, executor: Executor,
             preferences: Preferences | None = None,
-            renders: Renderer | None = None
+            renders: Renderer | None = None,
+            limits: Limits = Limits()
     ):
+        self._limits = limits
         self.workspace = Workspace(root)
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
@@ -102,8 +100,8 @@ class Server:
             else Preferences()
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
-                self.workspace, self.events, self._pictures_driver)
-        self._releasing: asyncio.Task[None] | None = None
+                self.workspace, self.events, self._pictures_driver,
+                limits.renders, limits.quick)
 
     def _pictures_driver(self) -> dict[str, Any] | None:
         """
@@ -119,29 +117,23 @@ class Server:
             'host', 'cuda')
         return driver if known else None
 
-    def start(self) -> None:
+    @contextlib.asynccontextmanager
+    async def running(self) -> AsyncGenerator[None]:
         """
-        Remove what a server that did not close left (see
-        Jobs.clear_previews), and start to follow the runs, and to
-        release what nothing uses.
+        In the block, run what works beside the requests: what renders,
+        the jobs, what follows the runs, and what releases what nothing
+        uses. Each ends with the block, the last first, even if another
+        fails to.
         """
-        self.jobs.clear_previews()
-        self.runs.start()
-        self._releasing = asyncio.create_task(
-            repeat(self._release, _LOOK, "releasing what nothing uses"))
-
-    async def close(self) -> None:
-        """Stop the jobs, and end the renders."""
-        if self._releasing is not None:
-            self._releasing.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._releasing
-        await self.jobs.close()
-        await self.runs.close()
-        await self.renders.close()
+        async with contextlib.AsyncExitStack() as stack:
+            for part in (self.renders, self.runs, self.jobs, Repeated(
+                    self._release, self._limits.look,
+                    "releasing what nothing uses")):
+                await stack.enter_async_context(part)
+            yield
 
     async def _release(self) -> None:
         """Release what nothing uses."""
-        self.views.release(_UNUSED)
-        await self.renders.release(_UNUSED)
+        self.views.release(self._limits.unused)
+        await self.renders.release(self._limits.unused)
         return_memory()
