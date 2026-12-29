@@ -1,0 +1,10 @@
+@layer screens {
+  .view {
+    display: flex;
+    flex-direction: column;
+  }
+  .view > :first-child {
+    flex: 1;
+    min-height: 0;
+  }
+}

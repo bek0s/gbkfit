@@ -33,7 +33,7 @@ export function Profiles({
   massColours,
   rings,
 }: {
-  drawn: GalaxyCurves | undefined;
+  drawn: GalaxyCurves;
   quantity: ProfileQuantity;
   options: Options;
   // The colour of each component and of each part of the mass, by name,
@@ -48,7 +48,7 @@ export function Profiles({
     component ?? (components.length ? componentName(components[0], 0) : 'component');
   const colourOf = (curve: RadialCurve) => colours.get(nameOf(curve)) ?? 'fg2';
   const curves: Curve[] = [];
-  const all = drawn?.curves ?? [];
+  const all = drawn.curves;
   let unit = 'km/s';
   if (quantity === 'speed' || quantity === 'dispersion') {
     // (the circular speeds under the others: a component that the mass
@@ -122,10 +122,10 @@ export function Profiles({
   return (
     <CurvePlot
       curves={curves}
-      radius={drawn?.radii ?? []}
+      radius={drawn.radii}
       rings={rings}
       unit={unit}
-      empty={drawn ? empty[quantity] : 'Rendering…'}
+      empty={empty[quantity]}
       isLog={quantity === 'density'}
     />
   );

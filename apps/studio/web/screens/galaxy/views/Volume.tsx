@@ -16,29 +16,28 @@ import { useMapLook } from '@/shared/map/useMapLook';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { lightOn } from './light';
 import { PaneTools } from './paneTools';
-import { ViewError } from './ViewError';
 import styles from './Volume.module.css';
 
 const Volume3D = lazy(() => import('./Volume3D'));
 
 // The volume in 3d, to turn, as it loads
-export function VolumeView({
-  volume,
-  error,
-}: {
-  volume: GalaxyVolume | undefined;
-  error: Error | null;
-}) {
-  if (error) return <ViewError message={error.message} />;
-  if (!volume) return <Waiting />;
-  return (
-    <Suspense fallback={<Waiting />}>
-      <Volume3D volume={volume} />
-    </Suspense>
-  );
-}
+export const VolumeView = ({ volume }: { volume: GalaxyVolume }) => (
+  <Suspense fallback={<Waiting />}>
+    <Volume3D volume={volume} />
+  </Suspense>
+);
 
-interface SlicesProps {
+// Slices of the volume along z: at its plane, and at the two heights above
+// it where the light of a plane falls to a half and to a tenth of that of
+// its plane, side by side; what is zoomed or selected on one is on all
+export function Slices({
+  volume,
+  scale,
+  zoom,
+  centre,
+  kpcPerArcsec,
+}: {
+  volume: GalaxyVolume;
   // The scale of the light, and the part of the slices shown, which the
   // views share
   scale: Scale;
@@ -47,28 +46,7 @@ interface SlicesProps {
   centre: [number, number];
   // The length of an arcsec at the galaxy (kpc), if known
   kpcPerArcsec: number | null;
-}
-
-export function Slices({
-  volume,
-  error,
-  ...rest
-}: SlicesProps & { volume: GalaxyVolume | undefined; error: Error | null }) {
-  if (error) return <ViewError message={error.message} />;
-  if (!volume) return <Waiting />;
-  return <SlicesOf volume={volume} {...rest} />;
-}
-
-// Slices of the volume along z: at its plane, and at the two heights above
-// it where the light of a plane falls to a half and to a tenth of that of
-// its plane, side by side; what is zoomed or selected on one is on all
-function SlicesOf({
-  volume,
-  scale,
-  zoom,
-  centre,
-  kpcPerArcsec,
-}: SlicesProps & { volume: GalaxyVolume }) {
+}) {
   const [nz, ny, nx] = volume.shape;
   const zero = Math.round(Math.min(Math.max(volume.plane, 0), nz - 1));
   const { slices, light } = useMemo(() => {

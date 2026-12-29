@@ -70,7 +70,7 @@ const volumeOf = (drawn: Frame<SentVolume>): GalaxyVolume => ({
 });
 
 /** An extra output of the library, with its values. */
-interface GalaxyExtra extends SentExtra {
+export interface GalaxyExtra extends SentExtra {
   values: Float32Array;
   shape: number[];
 }
