@@ -10,6 +10,7 @@ import {
   memberOf,
   propertiesOf,
   requiredOf,
+  startOfMember,
   type Defs,
   type Options,
   type Schema,
@@ -117,6 +118,30 @@ export function partsOfType(
   return kind.parts
     .map((p) => partOf(defs, member, p.option, kind, p.heights))
     .filter((p): p is PartInfo => p !== null);
+}
+
+// The parts of a type of a part of the mass, e.g. the profile of a halo: its
+// options that are members of families
+export function partsOfMass(defs: Defs | undefined, type: unknown): PartInfo[] {
+  const member = memberOf(defs, 'mass_component', type);
+  if (!defs || !member) return [];
+  return Object.keys(propertiesOf(member))
+    .map((option) => partOf(defs, member, option, undefined, null))
+    .filter((part): part is PartInfo => part !== null && part.family !== null);
+}
+
+// What a part of options of its own, e.g. the clouds of a disk, starts with: the
+// example of the library
+export function startOfPart(defs: Defs | undefined, { def }: PartInfo): Options {
+  return def === null ? {} : startOfMember(defs?.[def]);
+}
+
+// A trait along a direction that its part takes: its own, else the first
+export function withDirection(trait: Options, { directions }: PartInfo): Options {
+  const isTaken = typeof trait.direction !== 'string' || !directions?.length;
+  return isTaken || directions.includes(trait.direction as string)
+    ? trait
+    : { ...trait, direction: directions[0] };
 }
 
 // The settings of a type of component: its options that are not its

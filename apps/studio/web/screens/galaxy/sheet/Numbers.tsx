@@ -14,10 +14,9 @@ import {
   tiedValues,
   withValues,
   type Param,
-  type Setting,
 } from '@/entities/parameter/params';
+import { settingText, valuesText, withUnit } from '@/entities/parameter/text';
 import { ExpressionBox, ParamRow } from '@/features/parameters/ParamRow';
-import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { settled } from '@/shared/lib/values';
 import { Row } from '@/shared/ui/sheet/Row';
@@ -33,29 +32,6 @@ export interface NumbersContext {
   // The half-width of the field of the view (arcsec), for the reach of the
   // sliders of lengths and positions
   field: number;
-}
-
-// Values in a few characters: one, or the first and the last of several
-// (e.g. along the rings), or a dash
-function valuesText(values: number[]): string {
-  if (values.length === 0) return '—';
-  const [first, last] = [values[0], values[values.length - 1]];
-  return values.every((v) => v === first)
-    ? readable(first, 4)
-    : `${readable(first, 3)} … ${readable(last, 3)}`;
-}
-
-// The text of the value of a setting: its values, a tie, or what the
-// screen does not edit
-export function valueText(setting: Setting): string {
-  if (setting.kind === 'tied') return `= ${setting.expression}`;
-  return 'values' in setting ? valuesText(setting.values) : 'set in its params';
-}
-
-// A text of values with their unit (one of a sign, e.g. °, right after)
-function withUnit(text: string, param: Param): string {
-  const unit = unitText(param.unit);
-  return `${text}${unit.length > 1 ? ' ' : ''}${unit}`;
 }
 
 // What sets the property of a parameter (undefined: none, its default)
@@ -167,10 +143,10 @@ export function ParamLine({
   );
 }
 
-// The text of a parameter's value (see valueText), for lines that list them
+// The text of a parameter's value (see settingText), for lines that list them
 export function paramText(ctx: NumbersContext, param: Param): string {
   const setting = settingOf(ctx.draft.value?.properties ?? {}, param);
-  const text = valueText(setting);
+  const text = settingText(setting);
   return `${shortName(param, ctx.options, ctx.params)} ${'values' in setting ? withUnit(text, param) : text}`;
 }
 

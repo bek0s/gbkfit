@@ -13,7 +13,7 @@
 // column for the whole sheet), its slider. A problem marks where it is,
 // the piece, item or row of its option (see Problems), and the counter
 // in the head of the screen lists them.
-import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import {
   componentName,
   componentsOf,
@@ -22,20 +22,25 @@ import {
   ringRadii,
   roundStep,
 } from '@/entities/galaxy/components';
+import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
 import type { MassScale } from '@/entities/galaxy/massScales';
 import { inPlace } from '@/entities/galaxy/moves';
 import {
   familyOfOption,
   HEAD_OPTIONS,
+  partsOfMass,
   partsOfType,
   referencesOf,
   ringUnit,
   settingsOfType,
+  startOfPart,
+  withDirection,
   type ComponentTypes,
   type PartInfo,
 } from '@/entities/galaxy/parts';
 import {
   followable,
+  namesOfPieces,
   withComponent,
   withComponentCopied,
   withMass,
@@ -76,7 +81,7 @@ import {
   type Schema,
   type TypeChoice,
 } from '@/entities/library/schema';
-import { ownedBy, settingOf, type OwnerMap, type Param } from '@/entities/parameter/params';
+import { ownedBy, type OwnerMap, type Param } from '@/entities/parameter/params';
 import { useProjectBands } from '@/features/options/Bands';
 import { OptionsContext } from '@/features/options/context';
 import { OptionRow, OptionRows } from '@/features/options/OptionRow';
@@ -94,6 +99,7 @@ import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { OnOff } from '@/shared/ui/field/OnOff';
 import { ChoiceBox, Select } from '@/shared/ui/field/Select';
 import { TextInput } from '@/shared/ui/field/TextInput';
+import { useKeptInPlace } from '@/shared/ui/hooks/useKeptInPlace';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
@@ -106,7 +112,7 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { Chip } from '@/shared/ui/text/Chip';
 import { Tag } from '@/shared/ui/text/Tag';
-import type { DescribedGalaxy, GalaxyDraft } from '../useGalaxyDraft';
+import type { GalaxyDraft } from '../useGalaxyDraft';
 import styles from './GalaxySheet.module.css';
 import { DirectionMark } from './Marks';
 import { knownText, ParamLine, paramText, type NumbersContext } from './Numbers';
@@ -253,7 +259,7 @@ export function Model({
   };
   // The options of a galaxy name its own parts, and no blocks of the project
   const scope = draft.defs
-    ? { defs: draft.defs, blocks: {}, parts: namesOf(options), emptyNumber: 'auto' }
+    ? { defs: draft.defs, blocks: {}, parts: namesOfPieces(options), emptyNumber: 'auto' }
     : null;
   // (a piece folded or unfolded, kept where it is)
   const fold = (key: string, line: HTMLElement) => {
@@ -408,77 +414,6 @@ export function Model({
       </div>
     </OptionsContext>
   );
-}
-
-// The line of a piece or an item that folds or unfolds kept where it is in
-// its pane, under the pointer (else a piece above it that folds moves it
-// up, and a pane that gets shorter scrolls back): for a moment, the pane
-// follows the line, with room under the pieces if it needs it, which goes
-// as the pane is scrolled back up
-function useKeptInPlace() {
-  const room = useRef<HTMLDivElement>(null);
-  const shrinking = useRef<(() => void) | null>(null);
-  const keep = useCallback((line: HTMLElement) => {
-    const pane = scrollParent(line);
-    const spacer = room.current;
-    if (!pane || !spacer) return;
-    const top = line.getBoundingClientRect().top;
-    // (longer than what folds takes to be laid out again)
-    const end = performance.now() + 400;
-    // (the room the pane needs under the pieces to be scrolled so far: what
-    // they lack of it; none at its top)
-    const roomFor = (scroll: number) =>
-      scroll > 0
-        ? Math.max(0, scroll + pane.clientHeight - (pane.scrollHeight - spacer.offsetHeight))
-        : 0;
-    const follow = () => {
-      const scroll = pane.scrollTop + line.getBoundingClientRect().top - top;
-      spacer.style.height = `${roomFor(scroll)}px`;
-      pane.scrollTop = scroll;
-      if (performance.now() < end) requestAnimationFrame(follow);
-      else pane.style.overflowAnchor = '';
-    };
-    // (the browser's own anchoring of the scroll would fight it)
-    pane.style.overflowAnchor = 'none';
-    // (room at once, before what folds is laid out again, as much as all
-    // that could fold: else the pane, shorter than its scroll, is scrolled
-    // back for a frame, and what is under the pointer flashes; the first
-    // follow, before the frame is painted, leaves only the room needed)
-    spacer.style.height = `${spacer.offsetHeight + pane.scrollHeight}px`;
-    requestAnimationFrame(follow);
-    if (shrinking.current) pane.removeEventListener('scroll', shrinking.current);
-    const shrink = () => {
-      if (performance.now() < end) return;
-      const next = Math.min(spacer.offsetHeight, roomFor(pane.scrollTop));
-      spacer.style.height = `${next}px`;
-      if (next === 0) pane.removeEventListener('scroll', shrink);
-    };
-    shrinking.current = shrink;
-    pane.addEventListener('scroll', shrink);
-  }, []);
-  return { room, keep };
-}
-
-// The nearest ancestor of an element that scrolls
-function scrollParent(element: HTMLElement): HTMLElement | null {
-  for (let at = element.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at);
-    if (overflowY === 'auto' || overflowY === 'scroll') return at;
-  }
-  return null;
-}
-
-// The length of an arcsec at the distance of a galaxy (kpc): of its
-// parameter of distance in Mpc (D times pi / 648000 Mpc, in kpc), if it has
-// one with a value, else as the library gives it (e.g. of a distance from
-// the redshift)
-export function kpcPerArcsecOf(galaxy: Omit<DescribedGalaxy, 'options'>): number | null {
-  const param = galaxy.params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
-  if (!param) return galaxy.kpcPerArcsec;
-  if (param.unit !== 'Mpc') return null;
-  const setting = settingOf(galaxy.properties, param);
-  const mpc = setting.kind === 'fixed' || setting.kind === 'free' ? setting.values[0] : undefined;
-  return typeof mpc === 'number' && mpc > 0 ? (mpc * 1000 * Math.PI) / 648000 : null;
 }
 
 // ---------------------------------------------------------------------
@@ -1405,25 +1340,6 @@ function itemWord(part: PartInfo): string {
   return inSentence(part.many ? singularOf(part.title) : part.title);
 }
 
-// The start of a part of options of its own (e.g. the clouds of a disk): its
-// example (see the library's start_config)
-function startOfPart(defs: Defs | undefined, part: PartInfo): Options {
-  const example = part.def ? (defs?.[part.def]?.examples as unknown[] | undefined)?.[0] : undefined;
-  return isObject(example) ? example : {};
-}
-
-// A new trait along a direction the component takes (its start's, if it
-// takes it; else the first)
-function withDirection(item: Options, part: PartInfo): Options {
-  if (
-    !part.directions ||
-    typeof item.direction !== 'string' ||
-    part.directions.includes(item.direction)
-  )
-    return item;
-  return { ...item, direction: part.directions[0] };
-}
-
 // The options of a type of a family (by default, of components), by key
 function propertiesOfType(
   defs: Defs | undefined,
@@ -1593,19 +1509,6 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
       onChange={(next) => ctx.set(path, next, inPlace)}
     />
   );
-}
-
-// The names of a galaxy that its options can give, by what they name (see
-// referencesOf): of its components (those named), and of the parts of its
-// mass
-type Names = Record<string, string[]>;
-
-function namesOf(options: Options): Names {
-  const named = (items: unknown) =>
-    asList(items)
-      .map((item) => item.name)
-      .filter((name): name is string => typeof name === 'string' && name !== '');
-  return { components: named(options.components), mass: named(options.mass) };
 }
 
 // A list of traits (e.g. the velocity of a disk), an item: the rows of
@@ -1947,37 +1850,25 @@ function MassPiece({
   const keys = Object.keys(properties).filter(
     (key) => !HEAD_OPTIONS.has(key) && !follows.includes(key),
   );
-  const familyOf = (key: string) => familyOfOption(defs, 'mass_component', item.type, key);
-  const typed = keys.filter((key) => {
-    const family = familyOf(key);
-    return family !== null && typesOf(defs, family).length > 0;
-  });
-  const others = keys.filter((key) => !typed.includes(key));
+  const parts = partsOfMass(defs, item.type);
+  const others = keys.filter((key) => !parts.some(({ option }) => option === key));
   // (its own parameters: not those of its parts of a type, under them)
   const owned = ownedBy(params, path).filter(
-    (p) => !typed.some((key) => startsWith(p.owner, [...path, key])),
+    (p) => !parts.some(({ option }) => startsWith(p.owner, [...path, option])),
   );
-  const partOf = (key: string): PartInfo => ({
-    option: key,
-    title: typeof properties[key].title === 'string' ? properties[key].title : key,
-    description:
-      typeof properties[key].description === 'string' ? properties[key].description : undefined,
-    family: familyOf(key),
-    def: null,
-    many: false,
-    optional: !requiredOf(member).includes(key),
-    nullable: false,
-    types: null,
-    directions: null,
-    heights: null,
-  });
   const name = String(item.name ?? '');
   const key = massKey(name);
   // (in a few words: its type, those of what it is made of, e.g. the
   // profile of a halo, and what it follows)
   const inner = Object.entries(item).flatMap(([option, value]) =>
     option !== 'type' && isObject(value) && typeof value.type === 'string'
-      ? [typeWords(defs, familyOf(option) ?? '', value.type)]
+      ? [
+          typeWords(
+            defs,
+            familyOfOption(defs, 'mass_component', item.type, option) ?? '',
+            value.type,
+          ),
+        ]
       : [],
   );
   const words = [
@@ -2045,12 +1936,12 @@ function MassPiece({
               }
             />
           ))}
-          {typed.map((option) => (
+          {parts.map((part) => (
             <SingleLine
-              key={option}
+              key={part.option}
               ctx={ctx}
-              part={partOf(option)}
-              path={[...path, option]}
+              part={part}
+              path={[...path, part.option]}
               rings={null}
             />
           ))}

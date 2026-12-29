@@ -19,6 +19,13 @@ type PieceList = 'components' | 'mass';
 const nameOf = ({ name }: Options): string | null =>
   typeof name === 'string' && name !== '' ? name : null;
 
+// The names of the pieces of a galaxy that have one, by what refers to them (see
+// referencesOf)
+export function namesOfPieces(options: Options): Record<PieceList, string[]> {
+  const names = (list: PieceList) => asList(options[list]).flatMap((piece) => nameOf(piece) ?? []);
+  return { components: names('components'), mass: names('mass') };
+}
+
 // The name that a component without one is given as another joins it, after
 // its type: a galaxy of several has them all named, and their parameters
 // with them

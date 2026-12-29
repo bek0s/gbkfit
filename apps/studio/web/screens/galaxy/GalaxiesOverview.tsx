@@ -10,10 +10,12 @@
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { distanceOf } from '@/entities/galaxy/distance';
 import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
-import { settingOf, type Param, type Properties } from '@/entities/parameter/params';
+import type { Param, Properties } from '@/entities/parameter/params';
+import { settingText } from '@/entities/parameter/text';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
@@ -37,7 +39,6 @@ import { Faint } from '@/shared/ui/text/Faint';
 import { Cut } from '@/shared/ui/text/Cut';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import styles from './GalaxiesOverview.module.css';
-import { valueText } from './sheet/Numbers';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Galaxy', by: 'name' },
@@ -117,7 +118,7 @@ function GalaxyRow({
     'gravity',
     String((isObject(options?.gravity) && options.gravity.type) || 'newton'),
   ).label;
-  const distance = options && params ? distanceOf(options, params, properties, defs) : null;
+  const distance = options && params ? distanceText(options, params, properties, defs) : null;
   const redshift = options ? (typeof options.redshift === 'number' ? options.redshift : 0) : null;
   // (what the row sorts by)
   const time = timeOf(modified);
@@ -204,24 +205,20 @@ function lightOf(types: ComponentTypes | undefined, components: Options[]): stri
 // of its parameter of distance (and it in Mpc, what the column sorts by),
 // or the kind of its distance, if it has no such parameter (none: it has
 // no distance, its lengths are angles)
-function distanceOf(
+function distanceText(
   options: Options,
   params: Param[],
   properties: Properties,
   defs: Defs | undefined,
 ): { text: string; mpc: number | null } | null {
   if (!isObject(options.distance)) return null;
-  const param = params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
-  if (!param)
+  const distance = distanceOf(params, properties);
+  if (distance === null)
     return {
       text: titled(defs, 'distance', String(options.distance.type)).label.toLowerCase(),
       mpc: null,
     };
-  const setting = settingOf(properties, param);
-  const value = setting.kind === 'fixed' || setting.kind === 'free' ? setting.values[0] : undefined;
+  const { param, setting, mpc } = distance;
   const unit = unitText(param.unit);
-  return {
-    text: unit ? `${valueText(setting)} ${unit}` : valueText(setting),
-    mpc: param.unit === 'Mpc' && typeof value === 'number' ? value : null,
-  };
+  return { text: unit ? `${settingText(setting)} ${unit}` : settingText(setting), mpc };
 }
