@@ -18,6 +18,16 @@ export function Picture({ label, className, children }: { label: string; classNa
   );
 }
 
+// The mark of a picture that stays as it was before an error (why: the
+// error, on hover)
+export function BeforeError({ why }: { why: string }) {
+  return (
+    <span className="before-error" title={why}>
+      before the error
+    </span>
+  );
+}
+
 export function ViewBar({ children }: { children: ReactNode }) {
   return <div className="view-bar">{children}</div>;
 }

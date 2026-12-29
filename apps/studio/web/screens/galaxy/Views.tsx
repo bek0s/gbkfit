@@ -31,7 +31,7 @@ import { Caret } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { ChoiceBox } from '../../components/ui/rows';
-import { Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
+import { BeforeError, Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { coloursOf, type Part } from './colours';
 import { LIGHT_SCALES } from './light';
@@ -275,9 +275,7 @@ export function Views(props: ViewsProps) {
               <ClearIcon />
             </button>
           )}
-          <span className="gv-status" data-bad={why === 'problems' || undefined}>
-            {why === 'problems' ? 'The galaxy has an error: its last picture' : isRendering && 'Rendering…'}
-          </span>
+          <span className="gv-status">{why === 'problems' ? <BeforeError why="The galaxy has an error" /> : isRendering && 'Rendering…'}</span>
         </ToolBar>
         {/* (the dock takes the size of its own element, the margin around it
             is its frame's, which scrolls a narrow one) */}

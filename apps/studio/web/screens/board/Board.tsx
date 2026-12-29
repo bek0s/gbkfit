@@ -19,7 +19,7 @@ import { api, data } from '../../api/client';
 import { useZoom } from '../../components/MapView';
 import { pixelRatio } from '../../components/sky';
 import type { MenuEntry } from '../../components/ui/overlays';
-import { Picture, ViewTabs, type PictureText, type ViewItem } from '../../components/ui/views';
+import { BeforeError, Picture, type PictureText, type ViewItem, ViewTabs } from '../../components/ui/views';
 import { CubeView } from './CubeView';
 import { PVView, SlitView } from './CutViews';
 import { MapsView, MomentsView } from './MapViews';
@@ -142,8 +142,8 @@ export function Board({
       {isBusy
         ? models.length > 0 && <span className="board-busy">evaluating…</span>
         : lateness && (
-            <span className="board-busy" data-late title={lateness}>
-              before the error
+            <span className="board-busy">
+              <BeforeError why={lateness} />
             </span>
           )}
       {text ? (

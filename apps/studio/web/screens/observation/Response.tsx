@@ -32,7 +32,7 @@ import { InPlace } from '../../components/ui/places';
 import { ChoiceBox, Fact, NumberInput, Row } from '../../components/ui/rows';
 import { Section } from '../../components/ui/section';
 import { Sheet, SheetLayout } from '../../components/ui/sheet';
-import { Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
+import { BeforeError, Picture, ToolBar, ToolButton, ToolMenu } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { UsedBy } from '../../shell/UsedBy';
@@ -508,17 +508,18 @@ function Preview({
 // The name of a figure, and what its values are, or else what is wrong with
 // what it is drawn on (problem), or why it is of the last drawing (error)
 function FigureName({ title, scale, problem, error }: { title: string; scale: Scale; problem: string | null; error: string | null }) {
-  const wrong = problem ?? error;
   return (
     <PictureName
       title={title}
       about={
-        wrong === null ? (
-          VALUES[scale]
-        ) : (
-          <span className="picture-about" data-warn={problem !== null || undefined} data-bad={problem === null || undefined} title={wrong}>
-            {wrong}
+        problem !== null ? (
+          <span className="picture-about" data-warn title={problem}>
+            {problem}
           </span>
+        ) : error !== null ? (
+          <BeforeError why={error} />
+        ) : (
+          VALUES[scale]
         )
       }
     />

@@ -261,7 +261,7 @@ h2 { margin: 0; font: var(--text-heading); }
 .picture-name { flex: none; display: flex; align-items: center; gap: 8px; height: 24px; min-width: 0; padding-bottom: 4px; font: var(--text-body); color: var(--muted); white-space: nowrap; }
 .picture-name b { font: var(--text-heading); color: var(--fg); }
 .picture-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.picture-about[data-bad] { color: var(--err); }
+.picture-about[data-bad], .before-error { color: var(--err); }
 .picture-about[data-warn] { color: var(--warn); }
 .picture-name-end { margin-left: auto; display: inline-flex; gap: 2px; }
 /* (what the lines of a plot are, under it) */
@@ -281,7 +281,6 @@ h2 { margin: 0; font: var(--text-heading); }
    layout.ts) */
 .board { position: relative; }
 .board-busy { position: absolute; top: 0; right: 18px; height: 39px; display: flex; align-items: center; padding-left: 8px; background: var(--bg); color: var(--muted); font: var(--text-caption); }
-.board-busy[data-late] { color: var(--warn); }
 .board-alert { flex: none; margin: 0; padding: 8px 18px 8px var(--pic); border-bottom: 1px solid var(--line); color: var(--warn); font: var(--text-body); overflow-wrap: anywhere; }
 .board-text { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 14px var(--pic); }
 .board-empty { flex: 1; min-height: 0; display: grid; place-content: center; padding: 24px; color: var(--muted); font: var(--text-body); text-align: center; overflow-wrap: anywhere; }
@@ -962,8 +961,8 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .gv-seen { display: inline-flex; align-items: center; gap: 8px; }
 .gv-seen .sh-choice { width: 160px; }
 .gv-alone .icon { width: 12px; height: 12px; color: var(--muted); }
-.gv-status { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.gv-status[data-bad] { color: var(--err); }
+/* (in the room left: it moves nothing as it comes) */
+.gv-status { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--muted); font: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
 .gv-empty { flex: 1; display: grid; place-items: center; min-height: 0; padding: 14px; color: var(--muted); }
 .gv-empty > .gx-map-wait { border-radius: 8px; }
 /* (the dock lays the views out in the size it is given, never larger; in a
@@ -1469,7 +1468,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 /* (the curves of a plane, or what is said of it, at the end of the line of
    its name) */
 .ln-key { margin-left: auto; min-width: 0; display: inline-flex; gap: 14px; overflow: hidden; font: var(--text-label); color: var(--muted); }
-.ln-key[data-bad] { color: var(--err); }
 .ln-key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ln-key svg { width: 22px; height: 8px; margin-right: 6px; vertical-align: 1px; }
 .ln-source { --control: calc(100% - 100px); }

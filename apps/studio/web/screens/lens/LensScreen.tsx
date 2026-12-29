@@ -103,7 +103,7 @@ export function LensScreen({ name }: { name: string }) {
   // note of why, if it is not the lens as it is)
   const bareShown = useMemo(() => (bare ? bareView(frame) : undefined), [bare, frame]);
   const drawn = useLast(bareShown ?? (asked && !view.isError ? view.data : undefined));
-  const reason: PictureNote | null =
+  const note: PictureNote | null =
     pieces.length === 0
       ? { text: 'No pieces: the source as it is', bad: false }
       : failing
@@ -115,7 +115,6 @@ export function LensScreen({ name }: { name: string }) {
             : drawn && drawn.left_out.length > 0
               ? { text: `Not drawn: ${drawn.left_out.join(', ')}, the mass of a galaxy`, bad: false }
               : null;
-  const note = reason?.bad && drawn ? { ...reason, text: `The last picture: ${reason.text.charAt(0).toLowerCase()}${reason.text.slice(1)}` } : reason;
   // (the field fitted, kept; the test source brought into its source
   // plane, if it is out of it)
   const fitted = frame === null && view.data ? view.data : null;

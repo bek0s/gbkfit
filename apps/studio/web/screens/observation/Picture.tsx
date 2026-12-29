@@ -36,7 +36,7 @@ import { SpectrumPlot } from '../../components/SpectrumPlot';
 import { Button } from '../../components/ui/basics';
 import { Check } from '../../components/ui/inputs';
 import { Fact, NumberInput, Row, Track } from '../../components/ui/rows';
-import { FieldTool, Picture, PlotKey, ToolBar, ToolMenu, ViewTabs } from '../../components/ui/views';
+import { BeforeError, FieldTool, Picture, PlotKey, ToolBar, ToolMenu, ViewTabs } from '../../components/ui/views';
 import { unitText } from '../../components/units';
 import { useLast } from '../../components/useLast';
 import { Bar as SlitBar, useBoardColours } from '../board/parts';
@@ -264,7 +264,7 @@ export function ObservationPicture({
   const failed = observed.isError ? `${of}: ${problemText(observed.error.message)}` : null;
   const stale = !couldDraw || failed !== null;
   const note: { text: string; bad: boolean } | null = !couldDraw
-    ? { text: unsampled ?? 'the last picture', bad: unsampled === null }
+    ? { text: unsampled ?? 'The observation has an error', bad: unsampled === null }
     : failed
       ? { text: failed, bad: true }
       : slow
@@ -316,7 +316,9 @@ export function ObservationPicture({
   const galaxyRange = sharedRange ?? mapRange(galaxyMap);
   const sizeText = isSlit ? `${alongSlit?.positions.length ?? 0} positions` : inRegions ? `${inRegions.region.reduce((most, one) => Math.max(most, one), -1) + 1} regions` : field?.pixels ? `${field.pixels[0]} × ${field.pixels[1]} pixels` : '';
   const seenText = sizeText && pair ? `${sizeText} of ${pair.dataset}` : sizeText;
-  const mainAbout = note ? (
+  const mainAbout = note?.bad && main ? (
+    <BeforeError why={note.text} />
+  ) : note ? (
     <span className="picture-about" data-bad={note.bad || undefined} title={note.text}>
       {note.text}
     </span>

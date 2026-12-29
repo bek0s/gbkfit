@@ -23,7 +23,7 @@ import { barLength, Compass, ScaleBar } from '../../components/SkyMarks';
 import { Check } from '../../components/ui/inputs';
 import { InPlace } from '../../components/ui/places';
 import { NumberInput, Row, Track } from '../../components/ui/rows';
-import { FieldTool, Picture, ToolBar, ViewTabs, type ViewItem } from '../../components/ui/views';
+import { BeforeError, FieldTool, Picture, ToolBar, type ViewItem, ViewTabs } from '../../components/ui/views';
 import { snap } from '../../components/values';
 import type { Dots, Handles } from './LensScreen';
 
@@ -125,9 +125,7 @@ export function LensPicture({
           <figure className="ln-image">
             <PictureName title="Image plane">
               {note ? (
-                <span className="ln-key" data-bad={note.bad || undefined} title={note.text}>
-                  <span>{note.text}</span>
-                </span>
+                <span className="ln-key">{note.bad ? <BeforeError why={note.text} /> : <span title={note.text}>{note.text}</span>}</span>
               ) : (
                 <span className="ln-key">
                   {curves && view.critical.length > 0 && <CurveKey colour={CRITICAL}>critical curves</CurveKey>}

@@ -11,7 +11,7 @@ import { MapPanel, PictureName, useMapLook } from '../../components/MapPanel';
 import { problemText } from '../../components/Problems';
 import { withKey, type Options } from '../../components/schema';
 import { SpectrumPlot } from '../../components/SpectrumPlot';
-import { Picture, PlotKey } from '../../components/ui/views';
+import { BeforeError, Picture, PlotKey } from '../../components/ui/views';
 import { useLast } from '../../components/useLast';
 import { testGalaxy } from './testGalaxy';
 
@@ -58,9 +58,7 @@ export function NoiseExample({ project, options, canDraw }: { project: string; o
           title="An example"
           about={
             isStale ? (
-              <span className="picture-about" data-bad title={error ?? undefined}>
-                {error ?? 'the last picture'}
-              </span>
+              <BeforeError why={error ?? 'The noise has an error'} />
             ) : (
               `${SIZE} × ${SIZE} pixels${options.type === 'poisson' ? ` of a light of ${LIGHT}` : ''}`
             )
