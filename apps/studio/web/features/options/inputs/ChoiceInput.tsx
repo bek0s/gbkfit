@@ -1,7 +1,8 @@
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import type { InputProps } from '../option';
 
-// One of a few values: a menu, in which its default says that it is one
+// One of a few values: a menu, in which its default says that it is one. Another value
+// shows as it is saved, marked.
 export function ChoiceInput({
   option: { title, about, fallback, isRequired, source },
   reading: { choices },
@@ -20,7 +21,8 @@ export function ChoiceInput({
   return (
     <ChoiceBox
       label={title}
-      text={<span data-default={current ? undefined : true}>{text}</span>}
+      text={<span data-default={!(current || isGiven) || undefined}>{text}</span>}
+      invalid={isGiven && !current}
       title={about}
       entries={[
         ...(offersNone

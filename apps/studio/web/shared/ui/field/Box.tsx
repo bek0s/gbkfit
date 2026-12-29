@@ -21,8 +21,16 @@ export function InputBox({
 }
 
 // A box of a text of several lines, which can be made taller
-export const TextLines = (props: Omit<ComponentPropsWithRef<'textarea'>, 'className'>) => (
-  <textarea {...props} className={clsx(styles.box, styles.lines)} data-box="text" />
+export const TextLines = ({
+  invalid,
+  ...rest
+}: { invalid?: boolean } & Omit<ComponentPropsWithRef<'textarea'>, 'className'>) => (
+  <textarea
+    {...rest}
+    className={clsx(styles.box, styles.lines)}
+    data-box="text"
+    data-bad={invalid || undefined}
+  />
 );
 
 // The box of a choice: what is chosen, faint if that is none, and what opens

@@ -1,13 +1,15 @@
 // A parameter of a galaxy or a lens as a row of its sheet (see
 // Row): its title and unit (its name in its tooltip), a
-// note under them, its value in its box, and a slider over its span
-// (see naturalSpan). A value is settled as it is set (see settled); one
-// that it cannot take stays as typed, marked. How a fit takes it (free
-// or fixed, its limits) is set in the fit, not here.
+// note under them, its value in its box, or its default, faint, while it
+// has none, and a slider over its span (see naturalSpan). A value is
+// settled as it is set (see settled); one that it cannot take stays as
+// typed, marked. How a fit takes it (free or fixed, its limits) is set in
+// the fit, not here.
 import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Param } from '@/entities/parameter/param';
 import { naturalSpan } from '@/entities/parameter/ranges';
+import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
 import { InputBox } from '@/shared/ui/field/Box';
@@ -52,6 +54,10 @@ export function valueIn(span: [number, number], at: number): number {
   return snap(span[0] + at * (span[1] - span[0]), span);
 }
 
+// What the box of a parameter without a value says: its default, or that it needs one
+export const defaultText = ({ default: byDefault }: Param): string =>
+  byDefault === null ? 'needed' : significant(byDefault, 6);
+
 export function ParamRow({
   param,
   value,
@@ -63,7 +69,8 @@ export function ParamRow({
   onText,
 }: {
   param: Param;
-  value: number;
+  // Undefined: none, e.g. of a free one that is given its limits alone
+  value: number | undefined;
   // The half-width of the field of the view (arcsec), for the reach of the
   // sliders of lengths and positions
   field: number;
@@ -75,7 +82,8 @@ export function ParamRow({
   // (an expression typed in its box, which it then follows)
   onText?: (expression: string) => void;
 }) {
-  const { span, again } = useSpan(value, () => naturalSpan(param, value, field), String(field));
+  const shown = value ?? param.default ?? 0;
+  const { span, again } = useSpan(shown, () => naturalSpan(param, shown, field), String(field));
   const set = (v: number) => {
     const s = settled(v, param);
     if (s !== null) onValue(s);
@@ -92,6 +100,7 @@ export function ParamRow({
         <>
           <NumberInput
             value={value}
+            placeholder={value === undefined ? defaultText(param) : undefined}
             label={name}
             valid={(v) => isValid(v, param)}
             allowed={rangeText(param.valid_range)}
@@ -99,7 +108,7 @@ export function ParamRow({
             onText={onText}
             onDone={again}
           />
-          <Slider at={placeIn(span, value)} label={name} onAt={(at) => set(valueIn(span, at))} />
+          <Slider at={placeIn(span, shown)} label={name} onAt={(at) => set(valueIn(span, at))} />
         </>
       }
     />

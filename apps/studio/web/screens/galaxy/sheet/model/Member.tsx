@@ -55,7 +55,7 @@ export function TypeRow({
         <>
           <Select
             label={label}
-            value={isObject(value) && typeof value.type === 'string' ? value.type : null}
+            value={isObject(value) && 'type' in value ? value.type : value}
             options={[
               ...(none === undefined ? [] : [{ value: null, label: none }]),
               ...typesOf(defs, family, types),

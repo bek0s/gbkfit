@@ -45,7 +45,7 @@ export function valueOf(
   properties: Options,
 ): number | undefined {
   const setting = settingOf(properties, param);
-  if ('values' in setting) return setting.values[0] ?? param.default ?? 0;
+  if ('values' in setting) return setting.values[0] ?? param.default ?? undefined;
   return setting.kind === 'tied'
     ? tiedValues(setting.expression, properties, params)[0]
     : undefined;

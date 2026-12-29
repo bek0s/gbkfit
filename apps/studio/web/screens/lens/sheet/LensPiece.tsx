@@ -121,7 +121,7 @@ export function LensPiece({
           ))}
           {canBeQuoted(defs, String(piece.type)) && (
             <SourceRow
-              own={source}
+              own={piece.source_redshift ?? undefined}
               lens={typeof lensSource === 'number' ? lensSource : null}
               onChange={(next) => onChange(withKey(piece, 'source_redshift', next))}
             />
@@ -169,7 +169,8 @@ const SourceRow = ({
   lens,
   onChange,
 }: {
-  own: number | null;
+  // Undefined: none of its own
+  own: unknown;
   lens: number | null;
   // undefined: that of the lens again
   onChange: (value: number | undefined) => void;
@@ -180,14 +181,14 @@ const SourceRow = ({
     control={
       <>
         <NumberInput
-          value={own ?? undefined}
+          value={own}
           label="The source redshift of the piece"
           placeholder={lens === null ? 'needed' : redshiftText(lens)}
           valid={(value) => Number.isFinite(value) && value > 0}
           onChange={onChange}
           onClear={() => onChange(undefined)}
         />
-        {own !== null && (
+        {own !== undefined && (
           <IconButton
             size="row"
             title={`Back to that of the lens${lens === null ? '' : `, ${redshiftText(lens)}`}`}

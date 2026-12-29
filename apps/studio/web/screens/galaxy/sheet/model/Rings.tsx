@@ -7,6 +7,7 @@ import { isObject, memberOf, requiredOf, type Options, type Path } from '@/entit
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { TextLines } from '@/shared/ui/field/Box';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { savedText } from '@/shared/ui/field/saved';
 import { Select } from '@/shared/ui/field/Select';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { Row } from '@/shared/ui/sheet/Row';
@@ -76,9 +77,11 @@ const FORMS: { value: Form; label: string }[] = [
   { value: 'list', label: 'At the radii given' },
 ];
 
-const formOf = (value: unknown): Form => {
+// Undefined: none of them
+const formOf = (value: unknown): Form | undefined => {
   if (Array.isArray(value)) return 'list';
-  return isObject(value) && 'len' in value ? 'len' : 'sep';
+  if (!isObject(value)) return undefined;
+  return 'len' in value ? 'len' : 'sep';
 };
 
 const isPositive = (value: number) => Number.isFinite(value) && value > 0;
@@ -109,7 +112,7 @@ function Radii({
   };
   const number = (key: string, label: string, valid: (value: number) => boolean) => (
     <NumberInput
-      value={typeof options[key] === 'number' ? options[key] : undefined}
+      value={options[key]}
       label={label}
       valid={valid}
       settled
@@ -124,7 +127,7 @@ function Radii({
           <>
             <Select
               label={`How the ${unit} are given`}
-              value={form}
+              value={form ?? value}
               options={FORMS}
               onChange={toForm}
             />
@@ -132,9 +135,10 @@ function Radii({
           </>
         }
       />
-      {form === 'list' ? (
-        <Row label="List" unit="″" control={<RadiiText radii={radii} onCommit={onChange} />} />
-      ) : (
+      {Array.isArray(value) && (
+        <Row label="List" unit="″" control={<RadiiText radii={value} onCommit={onChange} />} />
+      )}
+      {isObject(value) && (
         <>
           <Row
             label="Largest radius"
@@ -165,8 +169,9 @@ function Radii({
 
 // Radii as typed, by commas or spaces: set as the box is left, if each reads as a
 // number, and not as they are typed, as a list on the way to another, e.g. a
-// shorter one, would resample the values of each ring
-function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: number[]) => void }) {
+// shorter one, would resample the values of each ring. One that is saved and is no
+// number shows as it is, the box marked.
+function RadiiText({ radii, onCommit }: { radii: unknown[]; onCommit: (radii: number[]) => void }) {
   const [text, setText] = useState<string | null>(null);
   const commit = () => {
     const numbers = (text ?? '')
@@ -184,7 +189,8 @@ function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: num
   };
   return (
     <TextLines
-      value={text ?? radii.join(', ')}
+      value={text ?? radii.map(savedText).join(', ')}
+      invalid={text === null && !radii.every((radius) => typeof radius === 'number')}
       rows={2}
       onChange={(event) => setText(event.currentTarget.value)}
       onBlur={commit}

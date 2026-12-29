@@ -41,7 +41,7 @@ export function SettingRow({
       <ParamRow
         param={param}
         title={title}
-        value={setting.values[0] ?? param.default ?? 0}
+        value={setting.values[0]}
         field={field}
         current={current}
         onValue={(value) => onSet(withValues(properties[param.name], param, [value]))}

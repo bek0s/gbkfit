@@ -3,6 +3,7 @@ import { Caret } from '../icons/signs';
 import type { MenuEntry } from '../overlay/entries';
 import { Menu } from '../overlay/Menu';
 import { ChoiceButton } from './Box';
+import { savedText } from './saved';
 
 // The width of a menu that says what its choices are (px)
 const DESCRIBED = 300;
@@ -18,7 +19,8 @@ export interface Option<T> {
 // One of a few choices, in the box of a row: what is chosen, faint if that
 // is none (null, which can be a choice too) or if it is so by default, and a
 // menu of the choices, under headings if some are among them. The menu is as
-// wide as they are, or as the box, or wider if it says what they are.
+// wide as they are, or as the box, or wider if it says what they are. A value that is none
+// of the choices shows as it is saved, marked.
 export function Select<T extends string | number | boolean | null>({
   value,
   options,
@@ -26,10 +28,12 @@ export function Select<T extends string | number | boolean | null>({
   placeholder = 'Choose',
   byDefault,
   title,
+  invalid,
   ...rest
 }: {
   label: string;
-  value: T | null;
+  // None given: undefined or null
+  value: unknown;
   options: readonly (Option<T> | { section: string })[];
   onChange: (value: T) => void;
   // What it says while none is chosen, unless none is a choice
@@ -43,14 +47,16 @@ export function Select<T extends string | number | boolean | null>({
   disabled?: boolean;
 }) {
   const chosen = options.find(
-    (option): option is Option<T> => 'value' in option && option.value === value,
+    (option): option is Option<T> => 'value' in option && option.value === (value ?? null),
   );
+  const isNone = value === undefined || value === null;
   return (
     <ChoiceBox
       {...rest}
-      text={chosen?.label ?? (value === null ? placeholder : String(value))}
+      text={chosen?.label ?? (isNone ? placeholder : savedText(value))}
       title={title}
-      faint={value === null || byDefault}
+      faint={isNone || byDefault}
+      invalid={invalid || (!isNone && !chosen)}
       entries={options.map((option) =>
         'section' in option
           ? option

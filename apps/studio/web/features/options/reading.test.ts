@@ -89,8 +89,12 @@ describe('an option is read', () => {
     expect(kindOf(node, { values: [] })).toBe('kept');
   });
 
+  it('as a number, if a text is in the place of one', () => {
+    expect(kindOf(NUMBER, 'many')).toBe('number');
+  });
+
   it('as a value kept, if none of its forms has it', () => {
-    expect(kindOf(NUMBER, 'many')).toBe('kept');
+    expect(kindOf(NUMBER, { a: 1 })).toBe('kept');
     expect(kindOf({ type: 'string' }, 3)).toBe('kept');
     expect(kindOf({ type: 'object' })).toBe('kept');
   });

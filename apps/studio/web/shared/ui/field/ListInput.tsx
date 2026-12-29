@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { significant } from '@/shared/lib/format';
 import { InputBox } from './Box';
+import { savedText } from './saved';
 
 // A list of numbers as typed, e.g. '2 × 2 × 1': a click selects it, to type
 // another over it. It is set as it is typed, once each of its numbers is
-// valid. `none` is what no numbers read as.
+// valid. `none` is what no numbers read as. What of it is no number shows as it is saved,
+// marked.
 export function ListInput({
   value,
   label,
@@ -19,10 +21,13 @@ export function ListInput({
   onChange: (value: unknown) => void;
 }) {
   const [typing, setTyping] = useState<string | null>(null);
+  // One alone, or several; none given, none
+  const items: unknown[] = [value ?? []].flat();
   return (
     <InputBox
       aria-label={label}
-      value={typing ?? listText(value)}
+      value={typing ?? items.map(itemText).join(', ')}
+      invalid={typing === null && items.some((item) => typeof item !== 'number')}
       placeholder={none}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => {
@@ -42,9 +47,5 @@ export function ListInput({
   );
 }
 
-// A list of numbers as written, apart by commas (one: the number)
-function listText(value: unknown): string {
-  const show = (v: unknown) => (typeof v === 'number' ? significant(v, 6) : '?');
-  if (Array.isArray(value)) return value.map(show).join(', ');
-  return value === undefined || value === null ? '' : show(value);
-}
+const itemText = (item: unknown) =>
+  typeof item === 'number' ? significant(item, 6) : savedText(item);

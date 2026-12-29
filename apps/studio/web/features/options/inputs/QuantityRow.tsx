@@ -41,7 +41,12 @@ export function QuantityRow({
             onClear={() => setNumber(undefined)}
           />
           {hasSliders && unit === SPEED && (
-            <NumberSlider span={SPEEDS} label={title} value={number} onChange={setNumber} />
+            <NumberSlider
+              span={SPEEDS}
+              label={title}
+              value={typeof number === 'number' ? number : undefined}
+              onChange={setNumber}
+            />
           )}
         </>
       }

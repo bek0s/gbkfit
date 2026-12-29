@@ -50,7 +50,6 @@ function Distance() {
 function Redshift() {
   const { defs, options, set } = useGalaxySheet();
   const path = ['redshift'];
-  const { redshift } = options;
   // Blueshifts too, above -1
   const node = propertiesOf(defs.Galaxy).redshift;
   const numbers = ((node?.anyOf ?? [node]) as Schema[]).filter(({ type }) => type === 'number');
@@ -61,7 +60,7 @@ function Redshift() {
         about="The redshift of the galaxy: of its lines, and the dimming of its light"
         control={
           <NumberInput
-            value={typeof redshift === 'number' ? redshift : undefined}
+            value={options.redshift}
             label="The redshift of the galaxy"
             placeholder="0"
             valid={(value) => withinBounds(value, numbers)}

@@ -23,7 +23,7 @@ export function NumberOption({
   return (
     <>
       <NumberInput
-        value={number}
+        value={given}
         label={title}
         placeholder={
           source ??

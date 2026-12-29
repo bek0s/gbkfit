@@ -8,7 +8,7 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Param } from '@/entities/parameter/param';
 import { naturalSpan, sliderReach } from '@/entities/parameter/ranges';
 import { elementValues } from '@/entities/parameter/setting';
-import { placeIn, useSpan, valueIn } from '@/features/parameters/ParamRow';
+import { placeIn, defaultText, useSpan, valueIn } from '@/features/parameters/ParamRow';
 import { PasteColumns, ValuesTable } from '@/features/parameters/ValuesTable';
 import { readable, significant } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
@@ -80,8 +80,8 @@ export function ValuesRow({
   const boxOfAll = (
     <NumberInput
       {...box}
-      value={uniform ? values[0] : undefined}
-      placeholder="mixed"
+      value={uniform && given.length > 0 ? values[0] : undefined}
+      placeholder={given.length > 0 ? 'mixed' : defaultText(param)}
       label={`${param.title ?? param.name}: ${all.toLowerCase()}`}
       onChange={setAll}
       onText={onText}

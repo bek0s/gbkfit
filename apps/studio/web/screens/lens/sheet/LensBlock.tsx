@@ -44,7 +44,7 @@ export function LensBlock({
             labelProps={scrubRedshift}
             control={
               <NumberInput
-                value={redshift}
+                value={options.redshift}
                 label="The redshift of the lens"
                 placeholder="needed"
                 onChange={(value) => set('redshift', value)}
@@ -59,7 +59,7 @@ export function LensBlock({
             labelProps={{ ...scrubSource, title: SOURCE_NOTE }}
             control={
               <NumberInput
-                value={source}
+                value={options.source_redshift}
                 label="The source redshift of the lens"
                 placeholder="none"
                 onChange={(value) => set('source_redshift', value)}

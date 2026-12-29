@@ -2,7 +2,8 @@
 // node and of the value it has. An option can take values of several forms,
 // e.g. a number or a table; its row is of the form that its value has, or,
 // while it has none, of the simplest one. A value of no form that a row can
-// edit is kept as it is.
+// edit is kept as it is, but a text where a number goes is shown in the box of
+// the number, marked.
 import {
   choicesOf,
   isObject,
@@ -74,11 +75,13 @@ export function readingOf(node: Schema, value: unknown, defs: Defs): Reading {
     ...simplestFirst(forms).flatMap((form) => readAs([form], defs) ?? []),
   ];
   const isNone = value === undefined || value === null;
-  return (
-    candidates.find((reading) => (isNone ? reading.kind !== 'block' : holds(reading, value))) ?? {
-      kind: 'kept',
-    }
+  const read = candidates.find((reading) =>
+    isNone ? reading.kind !== 'block' : holds(reading, value),
   );
+  // A text where a number goes, e.g. 'abc', is wrong: the box of the number says so
+  const isPlain = !isObject(value) && !Array.isArray(value);
+  const number = isPlain ? candidates.find(({ kind }) => kind === 'number') : undefined;
+  return read ?? number ?? { kind: 'kept' };
 }
 
 // Whether an option must be given
