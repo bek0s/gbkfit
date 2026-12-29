@@ -41,7 +41,7 @@ export function useLensPicture({
   isFailing: boolean;
   properties: Options;
   // The names of its pieces that are hidden
-  hidden: Set<string>;
+  hidden: ReadonlySet<string>;
 }) {
   // null: until the server fits one
   const [frame, setFrame] = useState<Frame | null>(null);

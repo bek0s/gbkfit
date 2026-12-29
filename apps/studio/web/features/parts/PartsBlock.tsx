@@ -5,15 +5,16 @@ import { Pieces } from '@/shared/ui/sheet/Piece';
 import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
-import { useFolds } from './folds';
+import type { OpenParts } from './useOpenParts';
 
-// The components of a galaxy, or the parts of its mass, under a head with their
-// number, what folds or unfolds them all, and what adds one
-export function PiecesBlock({
+// The parts of a model of one kind, e.g. the components of a galaxy or the pieces of a
+// lens, under a head with their number, what folds or unfolds them all, and what adds one
+export function PartsBlock({
   title,
   path,
   what,
   keys,
+  open,
   add,
   none,
   over,
@@ -23,8 +24,9 @@ export function PiecesBlock({
   path: Path;
   // What each is, e.g. 'component'
   what: string;
-  // Of their folds (see folds.ts)
+  // Theirs in what is unfolded
   keys: string[];
+  open: Pick<OpenParts, 'isOpen' | 'setAll'>;
   add: ReactNode;
   // What it says while it has none
   none: string;
@@ -32,7 +34,6 @@ export function PiecesBlock({
   over?: ReactNode;
   children: ReactNode;
 }) {
-  const folds = useFolds();
   return (
     <SheetBlock>
       <ProblemField path={path} label={title}>
@@ -42,10 +43,10 @@ export function PiecesBlock({
             <>
               <FoldAll
                 what={what}
-                canUnfold={!keys.every(folds.isOpen)}
-                canFold={keys.some(folds.isOpen)}
-                onUnfold={() => folds.setAll(keys, true)}
-                onFold={() => folds.setAll(keys, false)}
+                canUnfold={!keys.every(open.isOpen)}
+                canFold={keys.some(open.isOpen)}
+                onUnfold={() => open.setAll(keys, true)}
+                onFold={() => open.setAll(keys, false)}
               />
               {add}
             </>

@@ -37,7 +37,7 @@ export function LensScreen({ name }: { name: string }) {
   const options = draft.value?.options;
   const properties = draft.value?.properties ?? NO_PROPERTIES;
   const pieces = useMemo(() => piecesOf(options ?? {}), [options]);
-  const piecesView = usePiecesView(pieces.map(pieceName));
+  const piecesView = usePiecesView(name, pieces.map(pieceName));
 
   // While the description of the options as they are comes, the problems are those of the
   // options before; and while they have an error, the parameters are the last known

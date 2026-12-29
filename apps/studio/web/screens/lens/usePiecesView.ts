@@ -1,71 +1,55 @@
 import { useState } from 'react';
+import { useOpenParts } from '@/features/parts/useOpenParts';
 
-interface State {
-  // Those unfolded; null: the first, as the screen opens
-  open: Set<string> | null;
-  hidden: Set<string>;
-  selected: string | null;
-}
-
-const added = (names: Set<string>, name: string) => new Set([...names, name]);
-const without = (names: Set<string>, name: string) =>
+const without = (names: ReadonlySet<string>, name: string) =>
   new Set([...names].filter((each) => each !== name));
-const toggled = (names: Set<string>, name: string) =>
-  names.has(name) ? without(names, name) : added(names, name);
 
 export type PiecesView = ReturnType<typeof usePiecesView>;
 
-// What the screen shows of the pieces of a lens, by their names: those unfolded, those
-// hidden in the picture, and the one selected, whose handles are in the picture. It is not
-// saved; it is kept as pieces are added, removed or renamed, and through an undo.
-export function usePiecesView(names: string[]) {
-  const [{ open, hidden, selected }, setState] = useState<State>({
-    open: null,
-    hidden: new Set(),
-    selected: null,
-  });
-  const change = (to: (state: State & { open: Set<string> }) => Partial<State>) =>
-    setState((state) => {
-      const known = { ...state, open: state.open ?? new Set(names.slice(0, 1)) };
-      return { ...known, ...to(known) };
-    });
+// What the screen shows of the pieces of a lens, by their names: those unfolded in its
+// sheet, those hidden in the picture, and the one selected, whose handles are in the
+// picture. It is kept as pieces are added, removed or renamed, and through an undo; what
+// is hidden and selected, until the screen is left.
+export function usePiecesView(lens: string, names: string[]) {
+  const open = useOpenParts('lens', lens, names[0]);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<string | null>(null);
   const isAlone = (name: string) =>
     names.length > 1 &&
     !hidden.has(name) &&
     names.every((each) => each === name || hidden.has(each));
+  // Selects a piece and unfolds it, e.g. as it is added
+  const show = (name: string) => {
+    setSelected(name);
+    open.show(name);
+  };
   return {
-    open: open ?? new Set(names.slice(0, 1)),
+    open,
     hidden,
     selected,
     isAlone,
-    fold: (name: string) => change((now) => ({ open: toggled(now.open, name) })),
-    foldAll: (isOpen: boolean) => change(() => ({ open: new Set(isOpen ? names : []) })),
-    // Selects a piece and unfolds it, e.g. as it is added
-    show: (name: string) => change((now) => ({ selected: name, open: added(now.open, name) })),
+    show,
     // The same, or, if it was selected, folds it and selects it no longer
-    select: (name: string) =>
-      change((now) =>
-        now.selected === name
-          ? { selected: null, open: without(now.open, name) }
-          : { selected: name, open: added(now.open, name) },
-      ),
-    selectNone: () => change(() => ({ selected: null })),
-    hide: (name: string) => change((now) => ({ hidden: toggled(now.hidden, name) })),
+    select: (name: string) => {
+      if (name !== selected) return show(name);
+      setSelected(null);
+      if (open.isOpen(name)) open.toggle(name);
+    },
+    selectNone: () => setSelected(null),
+    hide: (name: string) =>
+      setHidden((now) => (now.has(name) ? without(now, name) : new Set([...now, name]))),
     // Hides every other piece, or none if they are
     showAlone: (name: string) =>
-      change(() => ({
-        hidden: new Set(isAlone(name) ? [] : names.filter((each) => each !== name)),
-      })),
-    // Follows a piece renamed, or removed (null)
-    rename: (from: string, to: string | null) =>
-      change((now) => {
-        const swap = (set: Set<string>) =>
-          new Set([...set].flatMap((name) => (name === from ? (to ?? []) : name)));
-        return {
-          open: swap(now.open),
-          hidden: swap(now.hidden),
-          selected: now.selected === from ? to : now.selected,
-        };
-      }),
+      setHidden(new Set(isAlone(name) ? [] : names.filter((each) => each !== name))),
+    rename: (from: string, to: string) => {
+      open.rename(from, to);
+      setHidden((now) => new Set([...now].map((name) => (name === from ? to : name))));
+      if (selected === from) setSelected(to);
+    },
+    forget: (name: string) => {
+      open.forget(name);
+      setHidden((now) => without(now, name));
+      if (selected === name) setSelected(null);
+    },
   };
 }

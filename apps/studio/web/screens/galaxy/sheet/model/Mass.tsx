@@ -2,6 +2,7 @@ import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { withMass } from '@/entities/galaxy/pieces';
 import { asList, titled, typesOf } from '@/entities/library/schema';
 import { ownedBy } from '@/entities/parameter/owners';
+import { PartsBlock } from '@/features/parts/PartsBlock';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { Note } from '@/shared/ui/state/Note';
@@ -11,18 +12,18 @@ import { massKey, useFolds } from './folds';
 import { MassPiece } from './MassPiece';
 import { PieceOptions, TypeRow } from './Member';
 import { ParamRows } from './ParamRows';
-import { PiecesBlock } from './PiecesBlock';
 
 // The mass of a galaxy: its gravity, what it moves, and its parts
 export function Mass() {
   const { options } = useGalaxySheet();
   const mass = asList(options.mass);
   return (
-    <PiecesBlock
+    <PartsBlock
       title="Mass"
       path={['mass']}
       what="part of the mass"
       keys={mass.map(({ name }) => massKey(String(name ?? '')))}
+      open={useFolds()}
       add={<AddMass />}
       none="No mass yet"
       over={
@@ -35,7 +36,7 @@ export function Mass() {
       {mass.map((item, i) => (
         <MassPiece key={i} index={i} item={item} />
       ))}
-    </PiecesBlock>
+    </PartsBlock>
   );
 }
 

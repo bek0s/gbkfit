@@ -21,6 +21,7 @@ import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
+import { useOpenParts } from '@/features/parts/useOpenParts';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { useRemembered } from '@/shared/lib/remember';
 import { useLastAnswer } from '@/shared/lib/useLast';
@@ -48,13 +49,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   const observations = useProject(project).data?.names.observations ?? [];
   const draft = useGalaxyDraft(project, name);
   const head = useBlockHead(project, 'galaxies', name);
-  // (the pieces of the sheet unfolded, by their keys (see Model), in the
-  // order they were, remembered for the galaxy (none yet: its first
-  // component); the component shown alone in the views)
-  const [unfolded, setUnfolded] = useRemembered<string[] | null>(
-    ofWorkspace(`galaxy-pieces:${project}/${name}`),
-    null,
-  );
+  // The component shown alone in the views
   const [isolated, setIsolated] = useState<string | null>(null);
   const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);
   const components = componentsOf(options);
@@ -82,7 +77,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   const curves = useLastAnswer(useGalaxyCurves(pictured ?? null));
   const masses = (curves.error ? undefined : curves.data?.mass_scales) ?? [];
   const names = components.map((c, i) => componentName(c, i));
-  const open = unfolded ?? names.slice(0, 1);
+  const open = useOpenParts('galaxy', name, names[0]);
 
   // (the problems the library finds, of the options and of them at the
   // values of the parameters, as people read them)
@@ -100,7 +95,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   const field = Math.max(...radii, 0) * MARGIN || 20;
 
   // (the rings of the component unfolded last, marked on the profiles)
-  const last = open.filter((key) => names.includes(key)).at(-1);
+  const last = open.keys.filter((key) => names.includes(key)).at(-1);
   const ringed = drawnComponents.find((c, i) => componentName(c, i) === last);
   const rings = ringed ? ringRadii(ringed.rnodes) : null;
 
@@ -121,7 +116,6 @@ export function GalaxyScreen({ name }: { name: string }) {
                 field={field}
                 masses={masses}
                 open={open}
-                onOpen={(change) => setUnfolded((o) => change(o ?? names.slice(0, 1)))}
                 isolated={isolated}
                 onIsolate={setIsolated}
               />

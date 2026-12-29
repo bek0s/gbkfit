@@ -1,17 +1,12 @@
 // What of the model of a galaxy is unfolded: its pieces, and the items of each.
 import { createContext, useContext, useState } from 'react';
+import type { OpenParts } from '@/features/parts/useOpenParts';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { useRemembered } from '@/shared/lib/remember';
 
-export interface Folds {
-  isOpen: (piece: string) => boolean;
+export interface Folds extends Omit<OpenParts, 'toggle'> {
   // Folds or unfolds a piece by its line, which stays where it is
   toggle: (piece: string, line: HTMLElement) => void;
-  setAll: (pieces: string[], isOpen: boolean) => void;
-  show: (piece: string) => void;
-  // Of a piece that has another key, or is gone
-  rename: (from: string, to: string) => void;
-  forget: (piece: string) => void;
   // The items of a piece, by their keys, e.g. 'vptraits'
   isItemOpen: (piece: string, item: string) => boolean;
   setItems: (piece: string, items: string[], isOpen: boolean) => void;
@@ -34,20 +29,17 @@ export function useFolds(): Folds {
 // which is its name
 export const massKey = (name: string) => `mass:${name}`;
 
-// The folds of the model of a galaxy. The pieces unfolded are the screen's, in the
-// order they were; the items are all folded at first, and are kept as their pieces
-// fold and unfold, and in this browser, for the galaxy.
+// The folds of the model of a galaxy. The items are all folded at first, and are kept as
+// their pieces fold and unfold, and in this browser, for the galaxy.
 export function useModelFolds({
   project,
   name,
   open,
-  onOpen,
   keep,
 }: {
   project: string;
   name: string;
-  open: string[];
-  onOpen: (change: (open: string[]) => string[]) => void;
+  open: OpenParts;
   keep: (line: HTMLElement) => void;
 }): Folds {
   const [items, setItems] = useRemembered<Record<string, string[]>>(
@@ -56,24 +48,15 @@ export function useModelFolds({
   );
   const [values, setValues] = useState<string | null>(null);
   return {
-    isOpen: (piece) => open.includes(piece),
+    ...open,
     toggle: (piece, line) => {
       keep(line);
-      onOpen((all) =>
-        all.includes(piece) ? all.filter((other) => other !== piece) : [...all, piece],
-      );
+      open.toggle(piece);
     },
-    setAll: (pieces, isOpen) =>
-      onOpen((all) => [
-        ...all.filter((piece) => !pieces.includes(piece)),
-        ...(isOpen ? pieces : []),
-      ]),
-    show: (piece) => onOpen((all) => [...all.filter((other) => other !== piece), piece]),
     rename: (from, to) => {
       setItems(({ [from]: moved, ...rest }) => (moved ? { ...rest, [to]: moved } : rest));
-      onOpen((all) => all.map((piece) => (piece === from ? to : piece)));
+      open.rename(from, to);
     },
-    forget: (piece) => onOpen((all) => all.filter((other) => other !== piece)),
     isItemOpen: (piece, item) => items[piece]?.includes(item) ?? false,
     setItems: (piece, changed, isOpen) =>
       setItems((all) => {

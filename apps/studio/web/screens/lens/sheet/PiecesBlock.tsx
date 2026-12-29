@@ -9,13 +9,10 @@ import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { freshName, typesOf, withKey, type Options } from '@/entities/library/schema';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
+import { PartsBlock } from '@/features/parts/PartsBlock';
 import type { LensParameter } from '@/shared/api/contract';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
-import { FoldAll } from '@/shared/ui/sheet/FoldAll';
-import { pieceColour, Pieces } from '@/shared/ui/sheet/Piece';
-import { SheetBlock, SheetHead } from '@/shared/ui/sheet/SheetBlock';
-import { Note } from '@/shared/ui/state/Note';
-import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { pieceColour } from '@/shared/ui/sheet/Piece';
 import type { LensDraft } from '../useLensDraft';
 import type { PiecesView } from '../usePiecesView';
 import { LensPiece } from './LensPiece';
@@ -63,72 +60,60 @@ export function PiecesBlock({
   };
   const remove = (name: string) => {
     edit((now) => withoutPiece(now, name, paramsOf(name)));
-    view.rename(name, null);
+    view.forget(name);
   };
   return (
     <OptionsContext value={defs && blocks ? { defs, blocks } : null}>
-      <SheetBlock>
-        <ProblemField path={['pieces']} label="Pieces">
-          <SheetHead
-            note={pieces.length}
-            actions={
-              <>
-                <FoldAll
-                  what="piece"
-                  canUnfold={!names.every((name) => view.open.has(name))}
-                  canFold={names.some((name) => view.open.has(name))}
-                  onUnfold={() => view.foldAll(true)}
-                  onFold={() => view.foldAll(false)}
-                />
-                <AddMenu
-                  label="Add a piece"
-                  entries={typesOf(defs, 'lens_piece').map(({ value, label, description }) => ({
-                    label,
-                    description,
-                    onClick: () => add(value),
-                  }))}
-                />
-              </>
-            }
-          >
-            Pieces
-          </SheetHead>
-        </ProblemField>
-        {pieces.length === 0 && <Note small>No pieces yet</Note>}
-        <Pieces>
-          {pieces.map((piece, i) => {
-            const name = names[i];
-            return (
-              <LensPiece
-                key={i}
-                piece={piece}
-                taken={names.filter((other) => other !== name)}
-                path={['pieces', i]}
-                colour={pieceColour(i)}
-                defs={defs}
-                own={paramsOf(name)}
-                params={params}
-                properties={properties}
-                field={field}
-                lensSource={options.source_redshift}
-                view={view}
-                onChange={(next) =>
-                  edit((now) => ({ ...now, options: withPiece(now.options, name, next) }))
-                }
-                onSet={(param, property) =>
-                  edit((now) => ({
-                    ...now,
-                    properties: withKey(now.properties, param.name, property),
-                  }))
-                }
-                onRename={(to) => rename(name, to)}
-                onDuplicate={() => duplicate(name)}
-                onRemove={() => remove(name)}
-              />
-            );
-          })}
-        </Pieces>
-      </SheetBlock>
+      <PartsBlock
+        title="Pieces"
+        path={['pieces']}
+        what="piece"
+        keys={names}
+        open={view.open}
+        add={
+          <AddMenu
+            label="Add a piece"
+            entries={typesOf(defs, 'lens_piece').map(({ value, label, description }) => ({
+              label,
+              description,
+              onClick: () => add(value),
+            }))}
+          />
+        }
+        none="No pieces yet"
+      >
+        {pieces.map((piece, i) => {
+          const name = names[i];
+          return (
+            <LensPiece
+              key={i}
+              piece={piece}
+              taken={names.filter((other) => other !== name)}
+              path={['pieces', i]}
+              colour={pieceColour(i)}
+              defs={defs}
+              own={paramsOf(name)}
+              params={params}
+              properties={properties}
+              field={field}
+              lensSource={options.source_redshift}
+              view={view}
+              onChange={(next) =>
+                edit((now) => ({ ...now, options: withPiece(now.options, name, next) }))
+              }
+              onSet={(param, property) =>
+                edit((now) => ({
+                  ...now,
+                  properties: withKey(now.properties, param.name, property),
+                }))
+              }
+              onRename={(to) => rename(name, to)}
+              onDuplicate={() => duplicate(name)}
+              onRemove={() => remove(name)}
+            />
+          );
+        })}
+      </PartsBlock>
     </OptionsContext>
   );
 }

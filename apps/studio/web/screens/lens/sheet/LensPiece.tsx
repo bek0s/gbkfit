@@ -70,7 +70,7 @@ export function LensPiece({
   onRemove: () => void;
 }) {
   const name = pieceName(piece);
-  const isOpen = view.open.has(name);
+  const isOpen = view.open.isOpen(name);
   const isHidden = view.hidden.has(name);
   // Not while the blocks that they can name are being read
   const hasOptions = useContext(OptionsContext) !== null;
@@ -90,7 +90,7 @@ export function LensPiece({
           open={isOpen}
           selected={name === view.selected}
           hidden={isHidden}
-          onFold={() => view.fold(name)}
+          onFold={() => view.open.toggle(name)}
           onSelect={() => view.select(name)}
           onRename={onRename}
           taken={taken}

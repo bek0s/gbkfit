@@ -1,30 +1,31 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { withComponent } from '@/entities/galaxy/pieces';
 import { titled } from '@/entities/library/schema';
+import { PartsBlock } from '@/features/parts/PartsBlock';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import { Tag } from '@/shared/ui/text/Tag';
 import { useGalaxySheet } from '../context';
 import { Component, type Isolation } from './Component';
 import { useFolds } from './folds';
-import { PiecesBlock } from './PiecesBlock';
 
 // The components of a galaxy, and what adds one
 export function Components(isolation: Isolation) {
   const components = componentsOf(useGalaxySheet().options);
   return (
-    <PiecesBlock
+    <PartsBlock
       title="Components"
       path={['components']}
       what="component"
       keys={components.map(componentName)}
+      open={useFolds()}
       add={<AddComponent />}
       none="No components yet"
     >
       {components.map((component, i) => (
         <Component key={i} index={i} component={component} {...isolation} />
       ))}
-    </PiecesBlock>
+    </PartsBlock>
   );
 }
 

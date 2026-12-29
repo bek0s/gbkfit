@@ -26,6 +26,7 @@ const FOLDERS = {
     'viewers',
     'data-files',
     'parameters',
+    'parts',
     'options',
     'projects',
     'drafts',
