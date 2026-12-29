@@ -9,7 +9,7 @@ from fastapi import APIRouter, Response
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
-from gbkfit_server.processes.arrays import encode_arrays
+from gbkfit_server.arrays import encode_arrays
 from gbkfit_server.rendering.evaluated import Evaluation
 from gbkfit_server.rendering.evaluations import (
     EvaluationRequest,

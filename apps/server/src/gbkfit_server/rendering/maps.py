@@ -12,10 +12,10 @@ from pydantic import Field
 
 from gbkfit.model import Extras, Galaxy
 from gbkfit.model.extras import Extra
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Point, Unit
-from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.scene.axes import KMS
 from gbkfit_server.scene.placement import systemic_velocity
 from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView

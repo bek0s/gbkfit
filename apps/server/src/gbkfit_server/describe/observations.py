@@ -15,9 +15,9 @@ import gbkfit.setup
 from gbkfit.config import ConfigProblem, collect_problems, start_config
 from gbkfit.model import LineCatalogue
 from gbkfit.observation import Observation, ObservationSky, observation_parser
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import MISTAKES, Invalid
 from gbkfit_server.model import Options, Problems
-from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.scene.responses import LSFChannels
 from gbkfit_server.scene.sampling import (
     NO_SAMPLING,

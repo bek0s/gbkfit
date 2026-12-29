@@ -1,10 +1,10 @@
-"""The answers of arrays (see processes/arrays.py) of the routes."""
+"""The answers of arrays (see gbkfit_server.arrays) of the routes."""
 
 from typing import Any
 
 from fastapi import Response
 
-from gbkfit_server.processes.arrays import Arrays, DoubleArrays
+from gbkfit_server.arrays import Arrays, DoubleArrays
 
 
 __all__ = [

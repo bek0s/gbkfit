@@ -1,10 +1,10 @@
-"""Answers of arrays as bytes (see processes/arrays.py)."""
+"""Answers of arrays as bytes (see gbkfit_server.arrays)."""
 
 import json
 
 import numpy as np
 
-from gbkfit_server.processes.arrays import Arrays, encode_arrays
+from gbkfit_server.arrays import Arrays, encode_arrays
 
 
 class Named(Arrays):

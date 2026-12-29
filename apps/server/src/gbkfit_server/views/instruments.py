@@ -12,9 +12,9 @@ import numpy as np
 from gbkfit.config import TypedParser, config_leaves, paths_relative_to
 from gbkfit.instrument.lsfs import LSF, lsf_parser
 from gbkfit.instrument.psfs import PSF, psf_parser
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Point
-from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.scene.axes import KMS, PSFWidth
 from gbkfit_server.scene.responses import (
     LSFChannels,

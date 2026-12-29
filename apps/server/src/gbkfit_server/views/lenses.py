@@ -23,9 +23,9 @@ from gbkfit.lensing import (
     quoted_factor,
 )
 from gbkfit.params import ModelEvaluationError, ParamSpace
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Options, Point
-from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.workspace.drafts import Draft
 from gbkfit_server.workspace.workspace import Workspace
 

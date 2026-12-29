@@ -7,7 +7,7 @@ import numpy as np
 from pydantic import Field
 
 from gbkfit.model import Extras
-from gbkfit_server.processes.arrays import Arrays
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.workspace.subjects import GalaxyModel
 
 from .context import RenderContext

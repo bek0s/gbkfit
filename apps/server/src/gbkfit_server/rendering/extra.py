@@ -11,9 +11,9 @@ from pydantic import Field
 import gbkfit.units
 from gbkfit.model import Extras
 from gbkfit.model.extras import Extra
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model, Point, Unit
-from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
 from .context import RenderContext

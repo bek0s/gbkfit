@@ -199,8 +199,8 @@ function contentOf(type: string, response: Response): Promise<unknown> | undefin
   return type === ARRAYS_TYPE ? response.arrayBuffer().then(readFrame) : response.blob();
 }
 
-// An answer of arrays (see the server's processes/arrays.py): the length of
-// its header (4 bytes), the header, and the values of the arrays
+// An answer of arrays (see the server's arrays.py): the length of its header
+// (4 bytes), the header, and the values of the arrays
 function readFrame(buffer: ArrayBuffer): Frame<Header> {
   const start = 4 + new DataView(buffer).getUint32(0, true);
   const text = new TextDecoder().decode(new Uint8Array(buffer, 4, start - 4));

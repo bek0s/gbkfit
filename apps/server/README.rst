@@ -28,9 +28,10 @@ It is in layers, each over those after it:
 - ``scene`` (where the light of a model is for an observation) and
   ``preferences`` (of the user of the pages);
 - ``workspace``: the projects of the folder, with their files;
-- ``processes`` (the workers, what is said to them, and the answers of
-  arrays) and ``shared_work`` (what several clients ask for at once);
-- ``errors``, ``events``, ``background`` and ``settings``;
+- ``processes`` (the workers, and what is said to them) and
+  ``shared_work`` (what several clients ask for at once);
+- ``arrays`` (how an answer of arrays is written), ``errors``, ``events``,
+  ``background`` and ``settings``;
 - ``model``: the base of the shapes of the contract, and those shared.
 
 The docstring of each package says what its modules are for.

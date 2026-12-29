@@ -12,8 +12,8 @@ from fastapi import APIRouter, Path, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
+from gbkfit_server.arrays import Arrays, encode_arrays
 from gbkfit_server.describe.observations import Regions
-from gbkfit_server.processes.arrays import Arrays, encode_arrays
 from gbkfit_server.rendering.curves import GalaxyCurves, draw_curves
 from gbkfit_server.rendering.extra import (
     GalaxyExtra,

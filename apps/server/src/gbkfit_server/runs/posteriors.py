@@ -3,7 +3,7 @@
 import numpy as np
 
 import gbkfit.outputs
-from gbkfit_server.processes.arrays import DoubleArrays
+from gbkfit_server.arrays import DoubleArrays
 
 
 __all__ = [

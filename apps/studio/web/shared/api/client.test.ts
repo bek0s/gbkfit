@@ -42,8 +42,7 @@ test('an answer without content is undefined', async () => {
   expect(await call('delete', '/runs/{run}', { path: { run: 'a' } })).toBeUndefined();
 });
 
-// An answer of arrays, as the server lays it out (see its
-// processes/arrays.py)
+// An answer of arrays, as the server lays it out (see its arrays.py)
 function answerOf(header: object, values: Float32Array | Float64Array): Response {
   const text = JSON.stringify(header);
   const said = new TextEncoder().encode(text.padEnd(Math.ceil((text.length + 4) / 8) * 8 - 4));

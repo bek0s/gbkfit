@@ -1,14 +1,14 @@
 """
 What views answer (see cut): what is said of each, whose arrays follow
-(see processes/arrays.py).
+(see gbkfit_server.arrays).
 """
 
 from typing import Annotated, Literal
 
 from pydantic import Field
 
+from gbkfit_server.arrays import Arrays
 from gbkfit_server.model import Model, Quantity, Series, Unit
-from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.scene.axes import SpectralAxis
 
 from .cubes import ArrayKind

@@ -117,7 +117,7 @@ layers = [
     'scene | preferences',
     'workspace',
     'processes | shared_work',
-    'errors | events | background | settings',
+    'arrays | errors | events | background | settings',
     'model']
 exhaustive = true
 
@@ -138,6 +138,7 @@ source_modules = [
     'gbkfit_server.scene',
     'gbkfit_server.preferences',
     'gbkfit_server.workspace',
+    'gbkfit_server.arrays',
     'gbkfit_server.errors',
     'gbkfit_server.events',
     'gbkfit_server.background',
