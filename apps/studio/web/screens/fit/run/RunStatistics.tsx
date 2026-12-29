@@ -124,11 +124,11 @@ function errorsFrom(result: FitResult): string | null {
 // posterior, and of a run of an older version); and that its bootstrap was
 // stopped
 function errorsNote(result: FitResult, isStopped: boolean): string | null {
-  const pixels = result.beam_pixels ?? 0;
-  const isCounted = result.values.some(({ error }) => error?.counts_beam);
+  const isEachAlone = result.values.some(({ error }) => error?.counts_beam === false);
+  const pixels = (isEachAlone && result.beam_pixels) || 0;
   const notes = [
     ...(isStopped ? ['its bootstrap was stopped'] : []),
-    ...(!isCounted && pixels >= 2
+    ...(pixels >= 2
       ? [
           `its errors are about ${significant(Math.sqrt(pixels), 2)} times too small: they count each pixel as independent, but a beam covers ${Math.round(pixels)}${isStopped ? '' : ' (those of a bootstrap are not)'}`,
         ]
