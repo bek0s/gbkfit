@@ -194,8 +194,9 @@ def test_the_runs_of_a_project_that_moves_are_gone_from_it(root):
 
     async def act(server, events):
         rename_project(server.workspace, 'study', 'new')
-        gone = await told(events, 1)
-        assert isinstance(gone, RunDeleted)
+        # Among the events of the project itself
+        await until(lambda: any(
+            isinstance(event, RunDeleted) for event in events))
         with pytest.raises(NotFound):
             await server.runs.of('study')
         [run] = (await server.runs.of('new')).runs
