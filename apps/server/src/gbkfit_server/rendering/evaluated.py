@@ -41,6 +41,7 @@ __all__ = [
     'Evaluated',
     'EvaluatedCubes',
     'EvaluatedItem',
+    'EvaluatedViews',
     'Evaluation',
     'EvaluationFacts',
     'EvaluationStatistics',
@@ -163,12 +164,32 @@ class EvaluatedCubes(Cubes):
             of, evaluated.items, evaluated.files,
             None if sky is None else sky.pixel_scale[0], evaluated.lines)
 
-    def with_views(
-            self, cut: CutViews) -> tuple[Evaluation, dict[str, np.ndarray]]:
-        """Return it with views of it, and their arrays."""
+    def with_views(self, cut: CutViews) -> EvaluatedViews:
+        """Return views of it, with what is known of it."""
         views, arrays = cut
-        return Evaluation(
-            source=self.source, views=views, **dict(self.facts)), arrays
+        return EvaluatedViews(
+            Evaluation(
+                source=self.source, views=views, **dict(self.facts)),
+            arrays, self.files)
+
+
+@dataclasses.dataclass(frozen=True)
+class EvaluatedViews:
+    """
+    Views of an evaluation, without its cubes.
+
+    Attributes
+    ----------
+    evaluation : Evaluation
+        What is known of the evaluation, with the views.
+    arrays : dict
+        The arrays of the views, by their names.
+    files : FileStates
+        The files that it was made of.
+    """
+    evaluation: Evaluation
+    arrays: dict[str, np.ndarray]
+    files: FileStates
 
 
 def evaluated_through(

@@ -36,7 +36,7 @@ from gbkfit_server.workspace.subjects import (
 )
 from gbkfit_server.workspace.workspace import Workspace
 
-from .evaluated import EvaluatedCubes, Evaluation
+from .evaluated import EvaluatedCubes, EvaluatedViews, Evaluation
 from .pool import Renderer
 from .subject_requests import SubjectRequest, SubjectViewsRequest
 
@@ -74,10 +74,6 @@ class ViewsRequest(Model):
     views: tuple[AnyView, ...] = Field(min_length=1)
 
 
-# An evaluation with its views, and their arrays
-type _Answer = tuple[Evaluation, dict[str, np.ndarray]]
-
-
 class Evaluations:
     """
     The evaluations of the models of a workspace, and the views of what
@@ -98,11 +94,11 @@ class Evaluations:
         self._workspace = workspace
         self._renders = renders
         self._store = CubeStore(nbytes)
-        self._answers = SharedWork[_Answer]()
+        self._answers = SharedWork[EvaluatedViews]()
 
     async def evaluation(
             self, request: EvaluationRequest, gone: Gone
-    ) -> _Answer:
+    ) -> tuple[Evaluation, dict[str, np.ndarray]]:
         """
         Return an evaluation with views of it, and their arrays. They
         are cut where it is evaluated: its cubes, which take far more,
@@ -127,15 +123,16 @@ class Evaluations:
         if self._store.has(subject.cubes_key) or any(
                 _mask_of(view) is not None for view in request.views):
             cubes = await self._evaluated(request.of, gone)
-            return cubes.with_views(
+            seen = cubes.with_views(
                 await self._cut(cubes, request.views, gone))
+        else:
+            async def evaluate(gone: Gone) -> EvaluatedViews:
+                return await self._renders.render(
+                    SubjectViewsRequest(subject, request.views), gone)
 
-        async def evaluate(gone: Gone) -> _Answer:
-            return await self._renders.render(
-                SubjectViewsRequest(subject, request.views), gone)
-
-        return await self._answers.result(
-            (subject.cubes_key, request.views), evaluate, gone)
+            seen = await self._answers.result(
+                (subject.cubes_key, request.views), evaluate, gone)
+        return seen.evaluation, seen.arrays
 
     async def views(
             self, request: ViewsRequest, gone: Gone

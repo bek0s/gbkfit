@@ -80,15 +80,12 @@ class CubeStore:
         Cancelled
             If the client goes away before they are made.
         """
-        while (kept := self._kept.pop(key, None)) is None \
-                or not kept.cubes.files.are_current():
-            # Those that another client asked for before can be of files
-            # that changed since
-            is_shared = self._made.is_running(key)
-            cubes = await self._made.result(key, make, gone)
-            if not is_shared or cubes.files.are_current():
-                kept = _Kept(cubes, model or key, 0)
-                break
+        kept = self._kept.pop(key, None)
+        if kept is None or not kept.cubes.files.are_current():
+            kept = _Kept(
+                await self._made.result(key, make, gone), model or key, 0)
+            # Another client that waited for them can have put them in
+            self._kept.pop(key, None)
         kept.used = time.monotonic()
         self._kept[key] = kept
         self._trim(kept.model)

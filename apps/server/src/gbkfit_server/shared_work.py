@@ -6,18 +6,35 @@ Work that several clients ask for at once, and that is done once
 import asyncio
 import dataclasses
 from collections.abc import Awaitable, Callable, Hashable
+from typing import Protocol
 
 from gbkfit_server.errors import Cancelled
 
 
 __all__ = [
     'Gone',
+    'MadeOfFiles',
     'SharedWork'
 ]
 
 
 # What waits until a client goes away
 type Gone = Callable[[], Awaitable[None]]
+
+
+class _Files(Protocol):
+    def are_current(self) -> bool:
+        """Check whether every file is as it was read."""
+        ...
+
+
+class MadeOfFiles(Protocol):
+    """What was made of files, which can have changed since."""
+
+    @property
+    def files(self) -> _Files:
+        """These files (see FileStates)."""
+        ...
 
 
 @dataclasses.dataclass(eq=False)
@@ -31,19 +48,17 @@ class _Work[Result]:
     waiting: int = 0
 
 
-class SharedWork[Result]:
+class SharedWork[Result: MadeOfFiles]:
     """
     Works by what they are of: one that is asked for again while it is
     done is done once, for all that wait for it, and is told that its
-    client is gone once the last of them is.
+    client is gone once the last of them is. Each client gets a result
+    of the files as they are once it asks: the work is done again for
+    those that joined it, if a file changed since it was read.
     """
 
     def __init__(self) -> None:
         self._works: dict[Hashable, _Work[Result]] = {}
-
-    def is_running(self, key: Hashable) -> bool:
-        """Check whether a work is being done now."""
-        return key in self._works
 
     async def result(
             self, key: Hashable, start: Callable[[Gone], Awaitable[Result]],
@@ -65,6 +80,20 @@ class SharedWork[Result]:
         ------
         Cancelled
             If the client of this call goes away.
+        """
+        while True:
+            is_joined = key in self._works
+            result = await self._result(key, start, gone)
+            if not is_joined or result.files.are_current():
+                return result
+
+    async def _result(
+            self, key: Hashable, start: Callable[[Gone], Awaitable[Result]],
+            gone: Gone
+    ) -> Result:
+        """
+        Return the result of a work, whatever became of its files
+        (see result).
         """
         work = self._works.get(key)
         if work is None:

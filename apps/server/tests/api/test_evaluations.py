@@ -1,5 +1,6 @@
 """The routes that evaluate galaxies, setups and runs."""
 
+import asyncio
 import copy
 import io
 import os
@@ -13,6 +14,7 @@ from astropy.io import fits
 import gbkfit.outputs
 import gbkfit_server.rendering.subject_requests
 from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.rendering.evaluations import EvaluationRequest
 
 from answers import evaluated, viewed
 from builders import (
@@ -602,6 +604,40 @@ def test_the_moments_of_a_part_are_where_the_data_have_signal(client, root):
     [profiles], _ = viewed(client, part, dict(
         view='profiles', kinds=['model'], mask_of=of))
     assert profiles['npixels'] == 9
+
+
+def test_an_evaluation_that_is_shared_is_of_the_files_as_they_are(
+        server, root, monkeypatch):
+    # A client asks for what another waits for, once a file has changed
+    async def main():
+        render = server.renders.render
+        rendered, answered = asyncio.Event(), asyncio.Event()
+
+        async def held(request, gone=None):
+            result = await render(request, gone)
+            rendered.set()
+            await answered.wait()
+            return result
+
+        def ask():
+            return asyncio.create_task(server.evaluations.evaluation(
+                EvaluationRequest.model_validate(dict(
+                    of=dict(kind='setup', project='study', setup='disk'),
+                    views=[dict(view='planes', kinds=['model'])])),
+                asyncio.Event().wait))
+        monkeypatch.setattr(server.renders, 'render', held)
+        first = ask()
+        await rendered.wait()
+        params = pathlib.Path(root, 'study/params/disk.yaml')
+        params.write_bytes(
+            params.read_bytes().replace(b'rpt_a: 1', b'rpt_a: 2'))
+        second = ask()
+        await asyncio.sleep(0)
+        answered.set()
+        _, old = await first
+        _, new = await second
+        np.testing.assert_allclose(new['0/model'], 2 * old['0/model'])
+    asyncio.run(main())
 
 
 def test_a_model_is_evaluated_once_for_all_its_views(

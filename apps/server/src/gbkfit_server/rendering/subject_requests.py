@@ -7,8 +7,6 @@ import dataclasses
 import json
 from collections.abc import Callable
 
-import numpy as np
-
 from gbkfit_server.errors import input_errors
 from gbkfit_server.views.cut import cut, joined
 from gbkfit_server.views.requests import AnyView
@@ -22,7 +20,7 @@ from gbkfit_server.workspace.subjects import (
 
 from .alone import alone_key, evaluate_alone, load_alone
 from .context import RenderContext
-from .evaluated import Evaluated, EvaluatedCubes, Evaluation
+from .evaluated import Evaluated, EvaluatedCubes, EvaluatedViews
 from .evaluated_setup import evaluate_setup
 from .kept import LoadedModel
 from .loaded_setup import load_run, load_setup, run_key, setup_key
@@ -161,9 +159,7 @@ class SubjectViewsRequest:
     def model_key(self) -> str:
         return self.of.model_key
 
-    def render(
-            self, context: RenderContext
-    ) -> tuple[Evaluation, dict[str, np.ndarray]]:
+    def render(self, context: RenderContext) -> EvaluatedViews:
         """
         Evaluate the subject (see SubjectRequest.render), and cut its
         views.
