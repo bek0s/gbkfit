@@ -8,7 +8,7 @@ import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 import { GalaxySheetContext, type GalaxySheetScope } from './context';
-import { Model, type ModelProps } from './Model';
+import { Model, type ModelProps } from './model/Model';
 import { Params } from './Params';
 
 // The sheet of a galaxy, beside its views: its model, or its parameters as one

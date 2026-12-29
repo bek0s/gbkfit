@@ -2,7 +2,7 @@
 // traits of a galaxy (see the directions of the library's traits), drawn in
 // the colour of their text.
 import type { ReactNode } from 'react';
-import styles from './Marks.module.css';
+import styles from './DirectionMark.module.css';
 
 // The marks of the directions, by name: around the centre (tan), away from
 // it in the plane (rad), up (ver), towards the observer (los), away from

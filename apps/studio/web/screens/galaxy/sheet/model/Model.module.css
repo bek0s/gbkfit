@@ -1,0 +1,7 @@
+@layer screens {
+  .model {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+  }
+}

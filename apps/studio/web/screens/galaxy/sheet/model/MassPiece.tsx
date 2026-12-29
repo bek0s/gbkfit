@@ -1,0 +1,139 @@
+import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { HEAD_OPTIONS, partsOfMass, referencesOf } from '@/entities/galaxy/parts';
+import { followable, withoutPiece, withPieceNamed } from '@/entities/galaxy/pieces';
+import {
+  asList,
+  memberOf,
+  propertiesOf,
+  startsWith,
+  type Options,
+} from '@/entities/library/schema';
+import { ownedBy } from '@/entities/parameter/params';
+import { paramText } from '@/entities/parameter/text';
+import { MassScales } from '@/features/parameters/MassScales';
+import { Select } from '@/shared/ui/field/Select';
+import { Piece, PieceBody, PieceHead } from '@/shared/ui/sheet/Piece';
+import { Row } from '@/shared/ui/sheet/Row';
+import { Note } from '@/shared/ui/state/Note';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+import { useGalaxySheet } from '../context';
+import { massKey, useFolds } from './folds';
+import { Item, PieceItems } from './Item';
+import { PieceOptions } from './Member';
+import { ParamRows } from './ParamRows';
+import { Setting } from './Setting';
+import { BY_DEFAULT, massWords, optionsWords } from './words';
+
+const FAMILY = 'mass_component';
+
+// A part of the mass of a galaxy, a piece of its sheet: what it follows, its parts,
+// e.g. the profile of a halo, its parameters, and its other options
+export function MassPiece({ index, item }: { index: number; item: Options }) {
+  const galaxy = useGalaxySheet();
+  const { defs, draft, options, params, colours, masses } = galaxy;
+  const folds = useFolds();
+  const name = String(item.name ?? '');
+  const key = massKey(name);
+  const path = ['mass', index];
+  const isOpen = folds.isOpen(key);
+  const own = ownedBy(params, path);
+  const follows = Object.entries(referencesOf(defs, FAMILY, item.type))
+    .filter(([, what]) => what === 'components')
+    .map(([option]) => option);
+  const parts = partsOfMass(defs, item.type);
+  const others = Object.keys(propertiesOf(memberOf(defs, FAMILY, item.type))).filter(
+    (option) =>
+      !HEAD_OPTIONS.has(option) &&
+      !follows.includes(option) &&
+      !parts.some((part) => part.option === option),
+  );
+
+  // What refers to it by its name is renamed with it, e.g. a halo that responds to it
+  const rename = (to: string) => {
+    if (asList(options.mass).some((other, i) => i !== index && other.name === to)) return;
+    folds.rename(key, massKey(to));
+    draft.edit(({ options }) => withPieceNamed(options, defs, 'mass', index, to));
+  };
+  const remove = () => {
+    draft.edit(({ options }) => withoutPiece(options, 'mass', index));
+    folds.forget(key);
+  };
+  return (
+    <Piece colour={colours.mass[index]}>
+      <ProblemField path={path} label={name}>
+        <PieceHead
+          kind="part of the mass"
+          name={name}
+          type={massWords(defs, item, follows.map((option) => item[option]).find(isName))}
+          about={own.map((param) => paramText(param, galaxy)).join(' · ')}
+          open={isOpen}
+          onFold={(line) => folds.toggle(key, line)}
+          onRename={rename}
+          menu={[{ label: 'Remove', onClick: remove }]}
+          menuTitle="Rename, remove"
+        />
+      </ProblemField>
+      {isOpen && (
+        <PieceItems piece={key}>
+          <PieceBody>
+            {follows.map((option) => (
+              <FollowsRow key={option} item={item} index={index} option={option} />
+            ))}
+            {parts.map((part) => (
+              <Setting key={part.option} part={part} path={[...path, part.option]} />
+            ))}
+            {/* Those of its parts are under them */}
+            <ParamRows
+              params={own.filter(
+                ({ owner }) => !parts.some(({ option }) => startsWith(owner, [...path, option])),
+              )}
+            />
+            <MassScales scales={masses.filter(({ component }) => component === name)} />
+            {others.length > 0 && (
+              <Item
+                id="options"
+                title="More options"
+                keys={others.join(' · ')}
+                summary={optionsWords(defs, FAMILY, item, others).join(', ') || BY_DEFAULT}
+              >
+                <PieceOptions family={FAMILY} path={path} keys={others} />
+              </Item>
+            )}
+          </PieceBody>
+        </PieceItems>
+      )}
+    </Piece>
+  );
+}
+
+const isName = (value: unknown): value is string => typeof value === 'string';
+
+// The component that a part of the mass follows: one of its kind, or the one that it
+// follows now
+function FollowsRow({ item, index, option }: { item: Options; index: number; option: string }) {
+  const { options, set } = useGalaxySheet();
+  const components = componentsOf(options);
+  const kin = followable(components, item.type).map((component) =>
+    componentName(component, components.indexOf(component)),
+  );
+  const followed = item[option];
+  const choices = isName(followed) && !kin.includes(followed) ? [followed, ...kin] : kin;
+  return (
+    <Row
+      label="Follows"
+      about={option}
+      control={
+        choices.length > 0 ? (
+          <Select
+            label="The component it follows"
+            value={isName(followed) ? followed : null}
+            options={choices.map((choice) => ({ value: choice, label: choice }))}
+            onChange={(choice) => set(['mass', index, option], choice)}
+          />
+        ) : (
+          <Note inline>No component of its kind</Note>
+        )
+      }
+    />
+  );
+}

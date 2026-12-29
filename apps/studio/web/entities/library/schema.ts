@@ -169,7 +169,7 @@ export function optionTitle(node: Schema | undefined, key: string): string {
   return typeof node?.title === 'string' ? node.title : key.replaceAll('_', ' ');
 }
 
-export function optionAbout(node: Schema | undefined, key: string): string {
+export function optionAbout(node: { description?: unknown } | undefined, key: string): string {
   return typeof node?.description === 'string' ? `${node.description} (${key})` : key;
 }
 
@@ -426,25 +426,4 @@ function retypedAs(forms: Schema[], old: Options, start: Options): Options {
   );
   const kept = Object.entries(old).filter(([key]) => key !== 'type' && key in propertiesOf(form));
   return { ...Object.fromEntries(begun), ...Object.fromEntries(kept) };
-}
-
-// The options of a member that a form shows, without those the screen
-// sets otherwise (e.g. the type, the name and the direction of a trait,
-// the parts of a component): its schema, and whether it has any
-export function restOf(
-  defs: Defs | undefined,
-  member: Schema | undefined,
-  without: Set<string>,
-): Schema | null {
-  if (!defs || !member) return null;
-  const resolved = resolve(member, defs);
-  const properties = propertiesOf(resolved);
-  const required = requiredOf(resolved);
-  const kept = Object.entries(properties).filter(([key]) => !without.has(key) && key !== 'type');
-  if (kept.length === 0) return null;
-  return {
-    ...resolved,
-    properties: Object.fromEntries(kept),
-    required: required.filter((key) => !without.has(key)),
-  };
 }

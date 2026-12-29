@@ -7,11 +7,15 @@ import {
   getAt,
   isObject,
   setAt,
+  startOf,
+  typesOf,
+  type Defs,
   type Options,
   type Path,
 } from '@/entities/library/schema';
 import type { GalaxyChange } from './edited';
 import { inTurn, removedFrom } from './moves';
+import type { PartInfo } from './parts';
 
 // Where the traits are in the options of a galaxy, and their heights (null:
 // they have none)
@@ -54,6 +58,20 @@ export function withoutTrait(options: Options, place: TraitPlace, index: number)
     options: isGiven ? setAt(next, [...heights, index], undefined) : next,
     moved: inTurn([removedFrom(place.traits, index), removedFrom(heights, index)])!,
   };
+}
+
+// The height that a trait starts with: a copy of the last one, else the start of
+// the first type that the component takes
+export function newHeight(
+  defs: Defs,
+  options: Options,
+  place: TraitPlace,
+  { family, types }: PartInfo,
+): Options | null {
+  const last = asList(heightsAt(options, place)).at(-1);
+  if (last) return structuredClone(last);
+  const [first] = family === null ? [] : typesOf(defs, family, types);
+  return first ? startOf(defs, family!, first.value) : null;
 }
 
 // One height for all the traits, the first of theirs; or one for each, a

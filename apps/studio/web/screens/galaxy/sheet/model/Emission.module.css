@@ -1,0 +1,13 @@
+@layer screens {
+  .names {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-height: 26px;
+  }
+  .none {
+    margin-right: 4px;
+    color: var(--muted);
+  }
+}

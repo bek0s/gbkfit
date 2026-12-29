@@ -1,0 +1,59 @@
+import { startOfPart, withDirection, type PartInfo } from '@/entities/galaxy/parts';
+import { optionAbout, startOf, typesOf, type Path } from '@/entities/library/schema';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import { AddButton } from '@/shared/ui/sheet/AddMenu';
+import { useGalaxySheet } from '../context';
+import { useShowItem } from './Item';
+import { wordOf } from './words';
+
+// What adds a part that a component does not have, e.g. '+ Add selection', and
+// unfolds it: of one type, at once; else a menu of its types
+export function AddPart({ part, path }: { part: PartInfo; path: Path }) {
+  const { defs, set } = useGalaxySheet();
+  const show = useShowItem();
+  const title = optionAbout(part, part.option);
+  const add = (value: unknown) => {
+    set(path, value);
+    show(part.option);
+  };
+  const { family } = part;
+  return family === null ? (
+    <AddButton what={wordOf(part)} title={title} onClick={() => add(startOfPart(defs, part))} />
+  ) : (
+    <AddTyped
+      part={part}
+      title={title}
+      onAdd={(type) => add(withDirection(startOf(defs, family, type), part))}
+    />
+  );
+}
+
+// What adds an item to a part, of one of its types
+export function AddTyped({
+  part,
+  title,
+  onAdd,
+}: {
+  part: PartInfo;
+  title?: string;
+  onAdd: (type: string) => void;
+}) {
+  const { defs } = useGalaxySheet();
+  const types = typesOf(defs, part.family!, part.types);
+  const what = wordOf(part);
+  const [only] = types;
+  return types.length === 1 ? (
+    <AddButton what={what} title={title ?? only.description} onClick={() => onAdd(only.value)} />
+  ) : (
+    <Menu
+      label={`Add ${what}`}
+      width={300}
+      entries={types.map(({ value, label, description }) => ({
+        label,
+        description,
+        onClick: () => onAdd(value),
+      }))}
+      target={<AddButton what={what} title={title} />}
+    />
+  );
+}

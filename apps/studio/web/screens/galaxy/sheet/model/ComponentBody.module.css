@@ -1,0 +1,10 @@
+@layer screens {
+  .section {
+    display: grid;
+  }
+  .caption {
+    margin: 10px 0 2px;
+    font: var(--text-label);
+    color: var(--muted);
+  }
+}
