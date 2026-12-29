@@ -25,6 +25,7 @@ import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { ofWorkspace } from '@/shared/api/workspace';
 import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
+import { useLastAnswer } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { Waiting } from '@/shared/ui/state/Waiting';
@@ -59,9 +60,9 @@ export function GalaxyScreen({ name }: { name: string }) {
   const options = useMemo(() => draft.value?.options ?? {}, [draft.value]);
   const components = componentsOf(options);
 
-  // (the picture is all of the state the library described last, as it
-  // settles: see the draft)
-  const [drawn] = useDebouncedValue(draft.drawn, 60);
+  // (the picture is all of the state the library described last: see the
+  // draft)
+  const { drawn } = draft;
   const drawnComponents = componentsOf(drawn?.options ?? {});
   const drawnParts = partsOf(drawn?.options ?? {});
   // (a galaxy is something to show with components or mass: of mass alone,
@@ -79,7 +80,8 @@ export function GalaxyScreen({ name }: { name: string }) {
     () => content && { project, content, values: drawnProperties, title: name },
     [project, content, drawnProperties, name],
   );
-  const masses = useGalaxyCurves(pictured ?? null).data?.mass_scales ?? [];
+  const curves = useLastAnswer(useGalaxyCurves(pictured ?? null));
+  const masses = (curves.error ? undefined : curves.data?.mass_scales) ?? [];
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
@@ -141,6 +143,7 @@ export function GalaxyScreen({ name }: { name: string }) {
                 onSeenBy={setSeenBy}
                 observations={observations}
                 galaxy={pictured}
+                curves={curves}
                 why={!something(options) ? 'empty' : draft.failing ? 'problems' : 'waiting'}
                 components={drawnParts.components}
                 mass={drawnParts.mass}

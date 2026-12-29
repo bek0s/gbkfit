@@ -1,18 +1,16 @@
 // The galaxy as an observation of the project sees it ("Seen by", in the
 // viewer of the galaxy; see the server's GalaxyThrough): its model on the
 // grid of the observation, through its instrument, at the values of its
-// parameters as they are set (as the edits settle, not as saved); its
-// field moved to the galaxy, if the galaxy is out of it; in the viewer of
-// its kind of data: a cube (its channels, its spectra, and the moments
-// measured from it, as from data), or maps (an image, or moment maps,
-// measured as the observation measures them).
+// parameters as they are set (not as saved); its field moved to the galaxy,
+// if the galaxy is out of it; in the viewer of its kind of data: a cube (its
+// channels, its spectra, and the moments measured from it, as from data), or
+// maps (an image, or moment maps, measured as the observation measures them).
 // What the library notes as it sets them up shows over it. While the galaxy
 // changes, the viewer stays as it is looked at (its channel, its tab, what is
 // picked), and so does its last picture, dimmed, while the observation cannot
 // see the galaxy (e.g. a band of an image that none of its components emits
 // in): then why shows over it, or, without a picture, in its place.
-import { useDebouncedValue } from '@mantine/hooks';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { momentOfItem } from '@/entities/dataset/moments';
 import { channelsOf, pixelsOf } from '@/entities/evaluation/items';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
@@ -35,22 +33,20 @@ import { ViewError } from './ViewError';
 // moment maps)
 const SHOWN = ['pixel_spectra', 'pixel_brightness', 'pixel_moments'];
 
-// (as the edits settle, ms)
-const SETTLE_MS = 300;
-
 interface SeenViewProps {
   galaxy: GalaxyToDraw;
   observation: string;
 }
 
 export function SeenView({ galaxy, observation }: SeenViewProps) {
-  // (a key of text, so that the same galaxy, settled, is not asked again)
-  const [settledKey] = useDebouncedValue(JSON.stringify(galaxy), SETTLE_MS);
-  const settled = useMemo(() => JSON.parse(settledKey) as GalaxyToDraw, [settledKey]);
-  const { data: model, error } = useLastAnswer(
+  const {
+    data: model,
+    error,
+    isStale,
+  } = useLastAnswer(
     useEvaluation({
       kind: 'galaxy-through',
-      ...settled,
+      ...galaxy,
       observation,
       dataset: null,
       shift: 'into-field',
@@ -78,7 +74,7 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
         <Picture
           label={`The galaxy as ${observation} sees it`}
           className={styles.picture}
-          stale={error !== null}
+          stale={isStale}
         >
           {/* (what is picked of it is of its pixels and its channels) */}
           <Shown key={model.items[0]?.shape.join()} model={model} />

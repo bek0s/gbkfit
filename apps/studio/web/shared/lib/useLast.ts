@@ -14,23 +14,34 @@ export function useLast<T>(value: T | undefined): T | undefined {
 // the 4 of 460
 const LASTING_MS = 500;
 
-// The last answer to what is asked again as it changes, and what is wrong since
-// (null: nothing), as a picture shows them: both stay while the next answer
-// comes, so that neither the picture nor its dimming flashes.
+export interface LastAnswer<T> {
+  data: T | undefined;
+  // What is wrong since (null: nothing)
+  error: Error | null;
+  // Whether it is seen to be of before: there is an error since, or the next is late
+  isStale: boolean;
+}
+
+// The last answer to what is asked again as it changes, as a picture shows it: it
+// stays while the next one comes, as does what is wrong, so that neither the
+// picture nor its dimming flashes.
 export function useLastAnswer<T>({
   data,
   error,
   isPending,
   isPlaceholderData,
+  isLate = false,
 }: {
   data: T | undefined;
   error: Error | null;
   isPending: boolean;
   isPlaceholderData: boolean;
-}): { data: T | undefined; error: Error | null } {
+  isLate?: boolean;
+}): LastAnswer<T> {
   const isAnswered = !isPending && !isPlaceholderData;
   const last = useLast(data);
   const lastError = useLast(isAnswered ? { error } : undefined)?.error ?? null;
   const isLasting = useLasting(lastError !== null, LASTING_MS);
-  return { data: last, error: isLasting || last === undefined ? lastError : null };
+  const said = isLasting || last === undefined ? lastError : null;
+  return { data: last, error: said, isStale: said !== null || isLate };
 }

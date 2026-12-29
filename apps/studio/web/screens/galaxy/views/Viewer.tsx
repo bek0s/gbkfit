@@ -79,7 +79,6 @@ export function hasHeight(galaxy: Options): boolean {
 const SETTLE_MS = 350;
 
 interface RenderMapProps {
-  // As it settles
   galaxy: GalaxyToDraw;
   orientation: Orientation;
   quantity: Quantity;
@@ -112,9 +111,11 @@ export function RenderMap({
     useMemo(() => hasDepth(galaxy.content), [galaxy.content]),
     settledKey !== key,
   );
-  const { data: shown, error } = useLastAnswer(
-    useGalaxyMaps({ ...galaxy, view: orientation, size }),
-  );
+  const {
+    data: shown,
+    error,
+    isStale,
+  } = useLastAnswer(useGalaxyMaps({ ...galaxy, view: orientation, size }));
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
@@ -133,7 +134,7 @@ export function RenderMap({
   return (
     <ViewMap
       ref={box}
-      isStale={error !== null && shown !== undefined}
+      isStale={isStale && shown !== undefined}
       look={look}
       map={map && { values: map.shown, read: map.values, unit }}
       colours={{

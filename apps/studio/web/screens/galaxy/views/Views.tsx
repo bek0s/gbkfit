@@ -26,7 +26,6 @@ import { coloursOf, type Part } from '@/entities/galaxy/colours';
 import { componentsOf } from '@/entities/galaxy/components';
 import { massCurves } from '@/entities/galaxy/curves';
 import {
-  useGalaxyCurves,
   useGalaxyExtra,
   useGalaxyMaps,
   useGalaxyVolume,
@@ -41,7 +40,7 @@ import type { ExtraOutput, GalaxyCurves } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
-import { useLastAnswer } from '@/shared/lib/useLast';
+import { useLastAnswer, type LastAnswer } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
 import { MapField } from '@/shared/map/MapTools';
 import { useMapLook } from '@/shared/map/useMapLook';
@@ -85,8 +84,8 @@ type ViewKind =
   | { kind: 'pv'; axis: 'major' | 'minor' }
   | { kind: 'extra'; name: string; ids: Record<string, string>; title: string };
 
-// What the views share: the galaxy as it settles (the last that the
-// library could make, while it has a problem), what sees it, its
+// What the views share: the galaxy as it is (the last that the library
+// could make, while it has a problem), what sees it, its
 // components and their colours
 interface ViewsData {
   galaxy: GalaxyToDraw | undefined;
@@ -104,9 +103,8 @@ interface ViewsData {
   dusty: boolean;
   // Whether it is all in a plane: a line, seen edge-on
   flat: boolean;
-  // Its curves, and why there are none now
-  curves: GalaxyCurves | undefined;
-  error: Error | null;
+  // Its curves
+  curves: LastAnswer<GalaxyCurves>;
   // The galaxy as seen, small: the whole field of its maps, and the extra
   // outputs of its evaluation
   seen: GalaxyPicture | undefined;
@@ -220,7 +218,7 @@ function applyPreset(api: DockviewApi, preset: Preset, flat: boolean, narrow: bo
 
 interface ViewsProps extends Omit<
   ViewsData,
-  'dusty' | 'flat' | 'curves' | 'error' | 'seen' | 'scale' | 'zoomOf' | 'layoutKey'
+  'dusty' | 'flat' | 'seen' | 'scale' | 'zoomOf' | 'layoutKey'
 > {
   onSeenBy: (observation: string | null) => void;
   // (all the components again, not one alone)
@@ -230,7 +228,6 @@ interface ViewsProps extends Omit<
 export function Views(props: ViewsProps) {
   const { galaxy, observations, isolated, why, onSeenBy, onShowAll } = props;
   const seenBy = props.seenBy !== null && observations.includes(props.seenBy) ? props.seenBy : null;
-  const { data: curves, error } = useLastAnswer(useGalaxyCurves(galaxy ?? null));
   const { data: seen } = useLastAnswer(
     useGalaxyMaps(galaxy ? { ...galaxy, view: 'sky', size: 64 } : null),
   );
@@ -264,8 +261,6 @@ export function Views(props: ViewsProps) {
     seenBy,
     dusty,
     flat,
-    curves,
-    error,
     seen,
     scale,
     zoomOf,
@@ -729,7 +724,7 @@ function ViewContent({
       );
     case 'profiles':
       return (
-        <KeptView of={data.curves} error={data.error}>
+        <KeptView answer={data.curves}>
           {(drawn) => (
             <Profiles
               drawn={drawn}
@@ -744,7 +739,7 @@ function ViewContent({
       );
     case 'mass':
       return (
-        <KeptView of={data.curves} error={data.error}>
+        <KeptView answer={data.curves}>
           {({ curves, radii }) => (
             <CurvePlot
               curves={massCurves(curves, colours, massColours)}
@@ -763,7 +758,7 @@ function ViewContent({
     case 'pv':
       return <PVView data={data} galaxy={galaxy} axis={kind.axis} />;
     case 'extra':
-      return <ExtraView key={entryKey(kind)} data={data} galaxy={galaxy} extra={kind} />;
+      return <ExtraView key={entryKey(kind)} data={data} galaxy={galaxy} of={kind} />;
   }
 }
 
@@ -798,8 +793,13 @@ function PVView({
   const model = rotation
     ? rotation.positions.map((position, i) => ({ position, velocity: rotation.velocities[i] }))
     : null;
+  const answer = {
+    data: pv.data?.of.model,
+    error: cube.error ?? pv.error,
+    isStale: cube.isStale || pv.isStale,
+  };
   return (
-    <KeptView of={pv.data?.of.model} error={cube.error ?? pv.error}>
+    <KeptView answer={answer}>
       {(diagram) => <PVPlot pv={diagram} model={model} scale={data.scale} />}
     </KeptView>
   );
@@ -813,7 +813,7 @@ const VOXELS = 96;
 function SlicesView({ data, galaxy }: { data: ViewsData; galaxy: GalaxyToDraw }) {
   const light = useLastAnswer(useGalaxyVolume({ ...galaxy, size: VOXELS }));
   return (
-    <KeptView of={light.data} error={light.error}>
+    <KeptView answer={light}>
       {(volume) => (
         <Slices
           volume={volume}
@@ -829,30 +829,24 @@ function SlicesView({ data, galaxy }: { data: ViewsData; galaxy: GalaxyToDraw })
 
 function Volume3DView({ galaxy }: { galaxy: GalaxyToDraw }) {
   const light = useLastAnswer(useGalaxyVolume({ ...galaxy, size: VOXELS }));
-  return (
-    <KeptView of={light.data} error={light.error}>
-      {(volume) => <VolumeView volume={volume} />}
-    </KeptView>
-  );
+  return <KeptView answer={light}>{(volume) => <VolumeView volume={volume} />}</KeptView>;
 }
 
 // An extra output of the library
 function ExtraView({
   data,
   galaxy,
-  extra,
+  of,
 }: {
   data: ViewsData;
   galaxy: GalaxyToDraw;
-  extra: { name: string; ids: Record<string, string> };
+  of: { name: string; ids: Record<string, string> };
 }) {
-  const { name, ids } = extra;
-  const { data: output, error } = useLastAnswer(
-    useGalaxyExtra({ ...galaxy, name, ids, view: 'sky', size: 128 }),
-  );
+  const { name, ids } = of;
+  const output = useLastAnswer(useGalaxyExtra({ ...galaxy, name, ids, view: 'sky', size: 128 }));
   return (
-    <KeptView of={output} error={error}>
-      {(output) => <ExtraPicture extra={output} name={name} data={data} />}
+    <KeptView answer={output}>
+      {(extra) => <ExtraPicture extra={extra} name={name} data={data} />}
     </KeptView>
   );
 }
