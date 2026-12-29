@@ -6,9 +6,12 @@
 // radii. What the curves are is up to the views (e.g. Profiles).
 import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
-import { readable, tickText, ticks } from '@/shared/lib/format';
+import { readable } from '@/shared/lib/format';
+import { nearestIndex } from '@/shared/lib/series';
+import { INSET } from './frame';
+import { bandPath, linePath } from './path';
+import { ticks, tickText } from './ticks';
 
-const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
 // (a unit of fewer characters ends where the numbers under it do)
 const SHORT = 7;
 
@@ -107,56 +110,27 @@ export function CurvePlot({
       ? Array.from({ length: decades[1] - decades[0] + 1 }, (_, i) => 10 ** (decades[0] + i))
       : ticks(low, high * 1.06, 4);
   const top = yTicks.length ? Math.max(high * 1.06, yTicks[yTicks.length - 1]) : 1;
-  const plotW = Math.max(10, width - PAD.left - PAD.right);
-  const plotH = Math.max(10, height - PAD.top - PAD.bottom);
-  const x = (r: number) => PAD.left + (r / (rmax || 1)) * plotW;
+  const plotW = Math.max(10, width - INSET.left - INSET.right);
+  const plotH = Math.max(10, height - INSET.top - INSET.bottom);
+  const x = (r: number) => INSET.left + (r / (rmax || 1)) * plotW;
   const y = log
     ? (v: number) =>
-        PAD.top +
+        INSET.top +
         ((decades[1] - Math.log10(Math.max(v, 10 ** decades[0]))) / (decades[1] - decades[0])) *
           plotH
-    : (v: number) => PAD.top + ((top - v) / (top - low || 1)) * plotH;
-  const path = (c: Curve) => {
-    const radii = radiusOf(c);
-    let d = '';
-    let pen = false;
-    c.values.forEach((v, i) => {
-      const r = radii[i];
-      if (v === null || r === null || r === undefined || !Number.isFinite(v) || (log && v <= 0)) {
-        pen = false;
-        return;
-      }
-      d += `${pen ? 'L' : 'M'}${x(r).toFixed(1)},${y(v).toFixed(1)}`;
-      pen = true;
-    });
-    return d;
-  };
-  // (a band: its high values out, its low values back, of the radii where
-  // it has both)
-  const bandPath = (c: Curve, band: NonNullable<Curve['band']>) => {
-    const radii = radiusOf(c);
-    const kept = radii
-      .map((r, i) => [r, band.low[i], band.high[i]] as const)
-      .filter(
-        ([r, low, high]) =>
-          r !== null &&
-          low !== null &&
-          high !== null &&
-          Number.isFinite(low) &&
-          Number.isFinite(high) &&
-          (!log || low > 0),
-      );
-    if (kept.length < 2) return '';
-    const out = kept.map(([r, , high]) => `${x(r!).toFixed(1)},${y(high!).toFixed(1)}`);
-    const back = kept.map(([r, low]) => `${x(r!).toFixed(1)},${y(low!).toFixed(1)}`).reverse();
-    return `M${[...out, ...back].join('L')}Z`;
-  };
+    : (v: number) => INSET.top + ((top - v) / (top - low || 1)) * plotH;
+  // The values of a curve that have a place on the plot
+  const placed = (c: Curve, values: Curve['values']) =>
+    values.map((v, i) => (radiusOf(c)[i] == null || (log && (v ?? 0) <= 0) ? null : v));
+  const pointOf =
+    (c: Curve) =>
+    (value: number, i: number): [number, number] => [x(radiusOf(c)[i]!), y(value)];
   // (each curve read at the radius of its nearest point)
   const read =
     at === null
       ? []
       : curves
-          .map((c) => ({ c, i: nearest(radiusOf(c), at) }))
+          .map((c) => ({ c, i: nearestIndex(radiusOf(c), at) }))
           .filter(
             ({ c, i }) =>
               i !== null && c.values[i] !== null && (!log || (c.values[i] as number) > 0),
@@ -174,7 +148,7 @@ export function CurvePlot({
               height={height}
               onPointerMove={(event) => {
                 const box = event.currentTarget.getBoundingClientRect();
-                const r = ((event.clientX - box.left - PAD.left) / plotW) * rmax;
+                const r = ((event.clientX - box.left - INSET.left) / plotW) * rmax;
                 setAt(r >= 0 && r <= rmax ? r : null);
               }}
               onPointerLeave={() => setAt(null)}
@@ -182,8 +156,8 @@ export function CurvePlot({
               {unit && (
                 <text
                   className="gx-tick"
-                  x={unit.length < SHORT ? PAD.left - 6 : 0}
-                  y={PAD.top - 8}
+                  x={unit.length < SHORT ? INSET.left - 6 : 0}
+                  y={INSET.top - 8}
                   textAnchor={unit.length < SHORT ? 'end' : 'start'}
                 >
                   {unit}
@@ -193,12 +167,12 @@ export function CurvePlot({
                 <g key={t}>
                   <line
                     className={t === 0 || (log && t === yTicks[0]) ? 'gx-axis' : 'gx-grid'}
-                    x1={PAD.left}
-                    x2={PAD.left + plotW}
+                    x1={INSET.left}
+                    x2={INSET.left + plotW}
                     y1={y(t)}
                     y2={y(t)}
                   />
-                  <text className="gx-tick" x={PAD.left - 6} y={y(t) + 4} textAnchor="end">
+                  <text className="gx-tick" x={INSET.left - 6} y={y(t) + 4} textAnchor="end">
                     {tickText(t, yTicks)}
                   </text>
                 </g>
@@ -208,16 +182,16 @@ export function CurvePlot({
                   key={t}
                   className="gx-tick"
                   x={x(t)}
-                  y={PAD.top + plotH + 15}
-                  textAnchor={x(t) > width - PAD.right - 12 ? 'end' : 'middle'}
+                  y={INSET.top + plotH + 15}
+                  textAnchor={x(t) > width - INSET.right - 12 ? 'end' : 'middle'}
                 >
                   {readable(t, 3)}
                 </text>
               ))}
               <text
                 className="gx-tick"
-                x={PAD.left + plotW / 2}
-                y={PAD.top + plotH + 30}
+                x={INSET.left + plotW / 2}
+                y={INSET.top + plotH + 30}
                 textAnchor="middle"
               >
                 {across.unit ? `${across.name}, ${across.unit}` : across.name}
@@ -229,8 +203,8 @@ export function CurvePlot({
                     className="gx-ring"
                     x1={x(r)}
                     x2={x(r)}
-                    y1={PAD.top + plotH}
-                    y2={PAD.top + plotH - 5}
+                    y1={INSET.top + plotH}
+                    y2={INSET.top + plotH - 5}
                   />
                 ) : null,
               )}
@@ -239,7 +213,7 @@ export function CurvePlot({
                   <path
                     key={`${c.name}-band`}
                     className="gx-band"
-                    d={bandPath(c, c.band)}
+                    d={bandPath(placed(c, c.band.low), c.band.high, pointOf(c))}
                     style={{ fill: paintOf(c.colour) }}
                   />
                 ) : null,
@@ -247,7 +221,7 @@ export function CurvePlot({
               {curves.map((c) => (
                 <path
                   key={c.name}
-                  d={path(c)}
+                  d={linePath(placed(c, c.values), pointOf(c))}
                   fill="none"
                   stroke={paintOf(c.colour)}
                   strokeWidth={c.width ?? 1.8}
@@ -257,7 +231,7 @@ export function CurvePlot({
               ))}
               {at !== null && (
                 <g className="gx-cursor">
-                  <line x1={x(at)} x2={x(at)} y1={PAD.top} y2={PAD.top + plotH} />
+                  <line x1={x(at)} x2={x(at)} y1={INSET.top} y2={INSET.top + plotH} />
                   {read.map(({ c, i }) => (
                     <circle
                       key={c.name}
@@ -342,14 +316,4 @@ export function KeyLine({
       />
     </svg>
   );
-}
-
-function nearest(radius: (number | null)[], r: number): number | null {
-  let best: number | null = null;
-  for (let i = 0; i < radius.length; i++) {
-    const v = radius[i];
-    if (v === null) continue;
-    if (best === null || Math.abs(v - r) < Math.abs((radius[best] as number) - r)) best = i;
-  }
-  return best;
 }

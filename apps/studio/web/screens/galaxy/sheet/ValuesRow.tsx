@@ -8,9 +8,12 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { elementValues, naturalSpan, sliderReach, type Param } from '@/entities/parameter/params';
 import { placeIn, useSpan, valueIn } from '@/features/parameters/ParamRow';
 import { PasteColumns, ValuesTable } from '@/features/parameters/ValuesTable';
-import { readable, significant, ticks } from '@/shared/lib/format';
+import { readable, significant } from '@/shared/lib/format';
+import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
+import { pathThrough } from '@/shared/plot/path';
+import { ticks } from '@/shared/plot/ticks';
 import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
 
 // (more values than this have no graph, nor points on their small curve)
@@ -198,7 +201,7 @@ function SmallCurve({
   return (
     <span className="gm-small-curve" title={title}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={`M${x.map((at, i) => `${at.toFixed(1)},${y[i].toFixed(1)}`).join('L')}`} />
+        <path d={pathThrough(x.map((at, i) => [at, y[i]]))} />
         {values.length <= MOST_POINTS && (
           <path
             className="gm-small-points"
@@ -246,8 +249,7 @@ function Graph({
     const dragged = snap(high - at * (high - low), [low, high]);
     return isValid(dragged, param) ? dragged : value;
   };
-  const nearestTo = (px: number) =>
-    x.reduce((best, at, i) => (Math.abs(at - px) < Math.abs(x[best] - px) ? i : best), 0);
+  const nearestTo = (px: number) => nearestIndex(x, px) ?? 0;
   const pointer = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top] as const;
@@ -314,9 +316,7 @@ function Graph({
           {low < 0 && high > 0 && (
             <line x1={ROOM.left} x2={width - ROOM.right} y1={y(0)} y2={y(0)} />
           )}
-          <path
-            d={`M${x.map((at, i) => `${at.toFixed(1)},${y(values[i]).toFixed(1)}`).join('L')}`}
-          />
+          <path d={pathThrough(x.map((at, i) => [at, y(values[i])]))} />
           {x.map((at, i) => (
             <circle
               key={i}

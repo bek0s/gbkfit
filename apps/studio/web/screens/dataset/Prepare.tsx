@@ -24,6 +24,7 @@ import {
 } from '@/entities/dataset/dataset';
 import { useMaps, useSpectrum, type Reading } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
+import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/buttons';
 import { Row } from '@/shared/ui/field/fields';
@@ -373,15 +374,10 @@ function FromTo({ children: [from, to] }: { children: [ReactNode, ReactNode] }) 
   );
 }
 
-// The range of the finite values of a map (null: it has none)
+// The range of the values of a map (null: they do not differ)
 function valueRange(values: Float32Array | undefined): [number, number] | null {
-  if (!values) return null;
-  let [low, high] = [Infinity, -Infinity];
-  for (const at of values) {
-    if (at < low) low = at;
-    if (at > high) high = at;
-  }
-  return low < high ? [low, high] : null;
+  const extent = extentOf(values ?? []);
+  return extent && extent[0] < extent[1] ? extent : null;
 }
 
 // What a range of channels spans along the spectral axis (e.g. in km/s),

@@ -8,6 +8,7 @@ import { useDebouncedValue, useElementSize } from '@mantine/hooks';
 import { useId, useMemo, useRef } from 'react';
 import type { Options } from '@/entities/library/schema';
 import { useGalaxyRender, type GalaxyRender } from '@/shared/api/queries';
+import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
 import type { Scale } from '@/shared/map/scale';
 import { MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
@@ -245,10 +246,10 @@ function mapOf(
   }
   let values = raw;
   if (quantity !== 'light' && light) {
-    const peak = finiteRange(light)?.[1] ?? 0;
+    const peak = extentOf(light)?.[1] ?? 0;
     values = raw.map((v, i) => (light[i] > FAINTEST * peak ? v : NaN));
   }
-  const range = finiteRange(values);
+  const range = extentOf(values);
   if (range === null) return { shown: values, range: [0, 1], values, bar: [0, 1], any: false };
   if (quantity === 'velocity') {
     // (diverging about the systemic velocity)
@@ -263,18 +264,6 @@ function mapOf(
   }
   const drawn = lightOn(scale, range[1]);
   return { shown: values.map(drawn.on), range: drawn.range, values, bar: drawn.bar, any: true };
-}
-
-function finiteRange(values: Float32Array): [number, number] | null {
-  let low = Infinity;
-  let high = -Infinity;
-  for (const v of values) {
-    if (Number.isFinite(v)) {
-      if (v < low) low = v;
-      if (v > high) high = v;
-    }
-  }
-  return low <= high ? [low, high] : null;
 }
 
 // The motions in the plane of the sky (vx, vy) as arrows over the map,
@@ -300,7 +289,7 @@ function Arrows({
     const n = render.size;
     const [x0, x1, y0, y1] = window;
     const every = Math.max(2, (x1 - x0 + 1) / ARROWS_ACROSS);
-    const faintest = FAINTEST * 4 * (finiteRange(light)?.[1] ?? 0);
+    const faintest = FAINTEST * 4 * (extentOf(light)?.[1] ?? 0);
     let fastest = 0;
     for (let i = 0; i < n * n; i++) {
       const speed = Math.hypot(vx[i], vy[i]);

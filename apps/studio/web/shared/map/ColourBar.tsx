@@ -16,7 +16,7 @@ import {
   useRamp,
 } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
-import { tickText, ticks } from '@/shared/lib/format';
+import { ticks, tickText } from '@/shared/plot/ticks';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { onScale, type Scale } from './scale';
 import { isStretched, stretched, UNSTRETCHED, type Stretch } from './stretch';

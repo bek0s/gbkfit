@@ -39,7 +39,7 @@ import {
   type Velocity,
 } from '@/shared/api/queries';
 import { contourPath, widthAt, type Width } from '@/shared/lib/contour';
-import { grouped, readable, significant, ticks } from '@/shared/lib/format';
+import { grouped, readable, significant } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { useLast, useLastError } from '@/shared/lib/useLast';
@@ -49,6 +49,7 @@ import { MapView } from '@/shared/map/MapView';
 import { UNSTRETCHED, type Stretch } from '@/shared/map/stretch';
 import { CutPlot } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
+import { ticks } from '@/shared/plot/ticks';
 import { ChoiceBox, Fact, NumberInput, Row } from '@/shared/ui/field/fields';
 import { splitQuantity, Segments } from '@/shared/ui/field/inputs';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';

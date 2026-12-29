@@ -5,15 +5,13 @@
 // model beside its residuals. Under them, the colour bar that the data and
 // the models share, and that of the residuals; and a place left for a
 // spectrum.
+import { FOOT, HANG } from '@/shared/plot/frame';
 
-// The gap between pictures, the height of a name over one and of a colour
-// bar under one, and the room of the numbers that hang left of a plot and
-// that of those under it (px)
+// The gap between pictures, and the height of a name over one and of a
+// colour bar under one (px)
 export const GAP = 18;
 export const OVER = 24;
 export const BAR = 36;
-export const HANG = 46;
-export const FOOT = 34;
 
 // The least height of a plot, less its name and its numbers; and the least
 // side of a map, under which the maps of several models do not all have to

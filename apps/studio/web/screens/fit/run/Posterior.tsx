@@ -12,6 +12,7 @@ import type { NamedValue } from '@/entities/fit/resultValues';
 import { BoardBar, BoardBody } from '@/features/board/parts';
 import { useFileText } from '@/shared/api/queries';
 import { colourAt, cssColour, useRamp } from '@/shared/design/ramp';
+import { quantile } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
 
@@ -116,9 +117,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
   const cell = Math.max(CELL[0], Math.min(CELL[1], Math.floor((width - LEFT - GAP * (n - 1)) / n)));
   const [top, left] = [(k: number) => k * (cell + GAP), (k: number) => LEFT + k * (cell + GAP)];
   const sorted = samples.map((s) => Float64Array.from(s).sort());
-  const at = (k: number, q: number) =>
-    sorted[k][Math.min(sorted[k].length - 1, Math.floor(sorted[k].length * q))];
-  const ranges = sorted.map((_, k) => [at(k, 0.003), at(k, 0.997)] as [number, number]);
+  const ranges = sorted.map((s) => [quantile(s, 0.003), quantile(s, 0.997)]);
   const bin = (value: number, k: number) =>
     Math.floor(((value - ranges[k][0]) / (ranges[k][1] - ranges[k][0] || 1)) * BINS);
   const cells = [];

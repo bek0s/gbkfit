@@ -3071,7 +3071,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .spectrum svg[data-still] {
   cursor: default;
 }
-.spectrum polyline {
+.spectrum .line {
   fill: none;
   stroke: var(--fg);
   stroke-width: 1.4;
@@ -3845,18 +3845,18 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .cut .axis {
   stroke: var(--line2);
 }
-.cut polyline {
+.cut .line {
   fill: none;
 }
-.cut polyline.peak {
+.cut .line.peak {
   stroke: var(--accent);
   stroke-width: 1.5;
 }
-.cut polyline.pinned {
+.cut .line.pinned {
   stroke: var(--fg2);
   stroke-width: 1.25;
 }
-.cut polyline.hover {
+.cut .line.hover {
   stroke: var(--muted);
   opacity: 0.7;
 }

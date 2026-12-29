@@ -39,6 +39,7 @@ import {
   usePV,
   type GalaxyRender,
 } from '@/shared/api/queries';
+import { extentOf } from '@/shared/lib/series';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import type { Scale } from '@/shared/map/scale';
@@ -839,16 +840,13 @@ function ExtraView({
         for (let i = 0; i < nx * ny; i++)
           values[i] += Number.isFinite(e.values[z * nx * ny + i]) ? e.values[z * nx * ny + i] : 0;
     }
-    let low = Infinity;
-    let high = -Infinity;
-    for (const v of values)
-      if (Number.isFinite(v)) [low, high] = [Math.min(low, v), Math.max(high, v)];
+    const [low, high] = extentOf(values) ?? [0, 1];
     return {
       kind: 'map' as const,
       values,
       nx,
       ny,
-      range: (low <= high ? [low, high === low ? low + 1 : high] : [0, 1]) as [number, number],
+      range: [low, high === low ? low + 1 : high] as [number, number],
       unit: unitText(e.unit),
       frame: frameAbout(e.centre, e.step, [nx, ny]),
     };

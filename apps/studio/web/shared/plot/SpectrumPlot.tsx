@@ -21,13 +21,14 @@
 import { useElementSize } from '@mantine/hooks';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { Width } from '@/shared/lib/contour';
-import { channelCoordinate, readable, tickText, ticks } from '@/shared/lib/format';
+import { channelCoordinate, readable } from '@/shared/lib/format';
+import { extentOf, nearestIndex } from '@/shared/lib/series';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { useWheel } from '@/shared/ui/hooks/useWheel';
 import { PointMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
-
-// The room under the plot, of the values of its axis and their unit (px)
-const FOOT = 34;
+import { FOOT } from './frame';
+import { pathThrough, stepPath } from './path';
+import { ticks, tickText } from './ticks';
 
 // (the room left over the top of the range and under its bottom, a
 // fraction of the plot, so that a peak does not touch its edge, as on the
@@ -112,28 +113,18 @@ export function SpectrumPlot({
   // The edges of a channel, halfway to its neighbours, on the plot
   const edge = (i: number, side: -1 | 1) =>
     Math.min(plotWidth, Math.max(0, X(xs[i] + (side * step) / 2)));
-  // (each channel a step from edge to edge; a channel without a value
-  // breaks the line)
-  const lines: string[] = [];
-  let line: string[] = [];
-  for (let i = i0; i <= i1; i++) {
-    const value = values[i];
-    if (value === null) {
-      if (line.length) lines.push(line.join(' '));
-      line = [];
-    } else {
-      const y = Y(value).toFixed(1);
-      line.push(`${edge(i, -1).toFixed(1)},${y}`, `${edge(i, 1).toFixed(1)},${y}`);
-    }
-  }
-  if (line.length) lines.push(line.join(' '));
+  const steps = stepPath(
+    values.map((value, i) => (inWindow(i) ? value : null)),
+    (value, i) => [
+      [edge(i, -1), Y(value)],
+      [edge(i, 1), Y(value)],
+    ],
+  );
   // The channel of the window nearest a point of the screen
   const channelAt = (clientX: number) => {
     const box = svg.current!.getBoundingClientRect();
     const x = x0 + ((clientX - box.left) / box.width) * (x1 - x0);
-    let best = i0;
-    for (let i = i0; i <= i1; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i;
-    return best;
+    return i0 + (nearestIndex(shownXs, x) ?? 0);
   };
   useWheel(
     svg,
@@ -259,13 +250,11 @@ export function SpectrumPlot({
           <rect x={0} y={0} width={plotWidth} height={plotHeight} />
         </clipPath>
         <g clipPath={`url(#${clip})`}>
-          {lines.map((points, i) => (
-            <polyline key={i} points={points} />
-          ))}
+          <path className="line" d={steps} />
           {curve && (
-            <polyline
-              className="curve"
-              points={curve.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ')}
+            <path
+              className="line curve"
+              d={pathThrough(curve.map(([x, y]) => [X(x), Y(y)] as const))}
             />
           )}
         </g>
@@ -350,6 +339,6 @@ export function valueRange(
   window: [number, number] | null = null,
 ): [number, number] {
   const [i0, i1] = window ?? [0, values.length - 1];
-  const finite = values.slice(i0, i1 + 1).filter((v): v is number => v !== null);
-  return finite.length ? [Math.min(0, ...finite), Math.max(...finite)] : [0, 1];
+  const extent = extentOf(values.slice(i0, i1 + 1));
+  return extent ? [Math.min(0, extent[0]), extent[1]] : [0, 1];
 }

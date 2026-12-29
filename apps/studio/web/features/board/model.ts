@@ -350,16 +350,6 @@ export function edgesOf(values: number[], step = 1): [number, number] {
   return [(values[0] - half) * step, (values[values.length - 1] + half) * step];
 }
 
-// The index of the velocity nearest a velocity (none without either)
-export function nearest(velocities: number[] | null, velocity: number | null): number | null {
-  if (!velocities || velocities.length === 0 || velocity === null) return null;
-  let best = 0;
-  velocities.forEach(
-    (v, i) => Math.abs(v - velocity) < Math.abs(velocities[best] - velocity) && (best = i),
-  );
-  return best;
-}
-
 // A number of a readout, short: 3 significant digits, or whole from 1000
 export function short(value: number): string {
   const size = Math.abs(value);

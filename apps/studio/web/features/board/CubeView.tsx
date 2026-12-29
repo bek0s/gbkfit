@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { SNR } from '@/features/viewers/CubeViewer';
 import { useChannelsOf, useProfilesOf, useSpectra } from '@/shared/api/queries';
+import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
 import { IconButton } from '@/shared/ui/button/buttons';
@@ -17,7 +18,6 @@ import { OVER, spectrumHeight } from './layout';
 import {
   contoursOf,
   cubeOf,
-  nearest,
   picturedOf,
   placeText,
   residualOf,
@@ -62,9 +62,10 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
     marks.pixel && marks.pixel[0] < shape[1] && marks.pixel[1] < shape[0] ? marks.pixel : null;
   // (at first, the middle of the light of the data; without data, where
   // the lines of the galaxy land, or the middle of the cube)
+  const landed = subjectOf(models).observed.placement?.velocity ?? null;
   const middle =
     observed.middle ??
-    nearest(velocities, subjectOf(models).observed.placement?.velocity ?? null) ??
+    (velocities && landed !== null ? nearestIndex(velocities, landed) : null) ??
     Math.floor(nchannels / 2);
   const channel = Math.min(nchannels - 1, marks.channel ?? middle);
   const setChannel = (next: number) =>

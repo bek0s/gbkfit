@@ -9,6 +9,7 @@
 // cut runs up, as the rows of a map do.
 import type { Width } from '@/shared/lib/contour';
 import { readable } from '@/shared/lib/format';
+import { stepPath } from './path';
 
 // (the room left above the top of its range, a fraction of the plot, so
 // that a peak does not touch its edge)
@@ -58,24 +59,11 @@ export function CutPlot({
     x2: b[0],
     y2: b[1],
   });
-  // (each pixel a step from edge to edge; a pixel without a value breaks
-  // the line)
-  const runs = (values: (number | null)[]) => {
-    const out: string[][] = [[]];
-    for (let i = i0; i <= i1; i++) {
-      const value = values[i];
-      if (value === null || value === undefined || !Number.isFinite(value)) out.push([]);
-      else
-        out[out.length - 1].push(
-          ...[i, i + 1].map((edge) =>
-            point(along(edge), across(value))
-              .map((x) => x.toFixed(1))
-              .join(','),
-          ),
-        );
-    }
-    return out.filter((run) => run.length > 0).map((run) => run.join(' '));
-  };
+  const steps = (values: (number | null)[]) =>
+    stepPath(
+      values.map((value, i) => (i >= i0 && i <= i1 ? value : null)),
+      (value, i) => [point(along(i), across(value)), point(along(i + 1), across(value))],
+    );
   return (
     <svg className="cut" width={w} height={h} role="img" aria-label={label}>
       <line className="axis" {...segment(point(0, 0), point(vertical ? h : w, 0))} />
@@ -108,11 +96,9 @@ export function CutPlot({
           )}
         />
       )}
-      {lines.map(({ values, kind }) =>
-        runs(values).map((points, i) => (
-          <polyline key={`${kind}-${i}`} className={kind} points={points} />
-        )),
-      )}
+      {lines.map(({ values, kind }) => (
+        <path key={kind} className={`line ${kind}`} d={steps(values)} />
+      ))}
     </svg>
   );
 }

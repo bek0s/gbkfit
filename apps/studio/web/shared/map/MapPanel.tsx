@@ -20,8 +20,9 @@
 // one box, the selection, which the next replaces; the button at its
 // statistics, or Esc, clears it.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { readable, significant, ticks } from '@/shared/lib/format';
+import { readable, significant } from '@/shared/lib/format';
 import { pixelRatio, skyOf, type SkyFrame } from '@/shared/lib/sky';
+import { ticks } from '@/shared/plot/ticks';
 import { IconButton } from '@/shared/ui/button/buttons';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from '@/shared/ui/icons/icons';
 import { useEscape } from '@/shared/ui/hooks/keys';

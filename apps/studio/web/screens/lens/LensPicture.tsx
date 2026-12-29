@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import type { LensFrame, LensView } from '@/shared/api/queries';
 import { useRamp } from '@/shared/design/ramp';
-import { fmt, readable, significant, ticks } from '@/shared/lib/format';
+import { fmt, readable, significant } from '@/shared/lib/format';
 import { snap } from '@/shared/lib/values';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { paintRaster } from '@/shared/map/paint';
@@ -23,6 +23,8 @@ import { onScale, type Scale } from '@/shared/map/scale';
 import { PictureName } from '@/shared/map/MapPanel';
 import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
 import { KeyLine } from '@/shared/plot/CurvePlot';
+import { pathThrough } from '@/shared/plot/path';
+import { ticks } from '@/shared/plot/ticks';
 import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
 import { Check } from '@/shared/ui/field/inputs';
 import { handleProps } from '@/shared/ui/hooks/drag';
@@ -453,12 +455,7 @@ function Plane({
 
 // Curves of a view, as a path on a plane
 function curvePath(lines: number[][][], place: Place): string {
-  return lines
-    .map(
-      (line) =>
-        `M${line.map(([x, y]) => `${place.x(x).toFixed(1)},${place.y(y).toFixed(1)}`).join('L')}`,
-    )
-    .join('');
+  return lines.map((line) => pathThrough(line.map(([x, y]) => [place.x(x), place.y(y)]))).join('');
 }
 
 function ImagePlane({

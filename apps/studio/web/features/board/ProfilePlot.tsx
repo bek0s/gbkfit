@@ -8,9 +8,12 @@
 // picks a point, and the one under the pointer is given as it moves.
 import { useElementSize } from '@mantine/hooks';
 import { useRef } from 'react';
-import { niceBelow, tickText, ticks } from '@/shared/lib/format';
+import { niceBelow } from '@/shared/lib/format';
+import { extentOf, isKnown, nearestIndex, type Value } from '@/shared/lib/series';
 import { Grip } from '@/shared/plot/SpectrumPlot';
-import { FOOT } from './layout';
+import { FOOT, HANG } from '@/shared/plot/frame';
+import { bandPath, linePath, stepPath } from '@/shared/plot/path';
+import { ticks, tickText } from '@/shared/plot/ticks';
 import { short, type BoardModel } from './model';
 
 // The share of the height of the strip of the residuals, the most of it,
@@ -23,12 +26,10 @@ const STRIP_GAP = 14;
 // colours the pictures beside it have too (px)
 const NAMED = 320;
 
-// The width of a digit of the numbers of the axis up, and of the space
-// beside the pictures that they are in (--pic of the styles; px)
+// The width of a digit of the numbers of the axis up (px)
 const NUMBER_WIDTH = 7;
-const BESIDE = 46;
 
-type Values = (number | null)[];
+type Values = readonly Value[];
 
 // A model of a profile: its name, its colour and its values, and whether
 // it is a part of a model alone, which leaves no residuals
@@ -87,7 +88,7 @@ export function ProfilePlot({
   const residuals = data
     ? lines
         .filter((line) => !line.part)
-        .map((line) => ({ ...line, values: data.map((d, i) => minus(d, line.values[i])) }))
+        .map((line) => ({ ...line, values: data.map((d, i) => sum(d, line.values[i], -1)) }))
     : [];
   const strip = residuals.length ? Math.min(STRIP_MOST, plotted * STRIP) : 0;
   const main = strip ? plotted - strip - STRIP_GAP : plotted;
@@ -96,36 +97,33 @@ export function ProfilePlot({
   const half = Math.abs(step) / 2;
   const [x0, x1] = [Math.min(...x) - half, Math.max(...x) + half];
   const X = (value: number) => ((value - x0) / (x1 - x0 || 1)) * width;
-  const bounds = (data ?? []).flatMap((d, i) =>
-    known(d) && known(error?.[i]) ? [d - error![i]!, d + error![i]!] : [d],
-  );
-  const all = [
-    ...(isFromZero ? [0] : []),
-    ...bounds,
-    ...lines.flatMap(({ values }) => values),
-  ].filter(known);
-  const [low, high] = padded(all.length ? [Math.min(...all), Math.max(...all)] : [0, 1]);
+  // The data less and plus their error, where both are known
+  const bound = (sign: 1 | -1) => (data ?? []).map((d, i) => sum(d, error?.[i], sign));
+  const [lower, upper] = [bound(-1), bound(1)];
+  const shown = [
+    isFromZero ? [0] : [],
+    data ?? [],
+    lower,
+    upper,
+    ...lines.map(({ values }) => values),
+  ];
+  const [low, high] = padded(extentOf(shown.flat()) ?? [0, 1]);
   const Y = (value: number) => ((high - value) / (high - low)) * main;
   const most =
-    Math.max(0, ...residuals.flatMap(({ values }) => values.filter(known).map(Math.abs))) * 1.1 ||
+    Math.max(0, ...residuals.flatMap(({ values }) => values.filter(isKnown).map(Math.abs))) * 1.1 ||
     1;
   const zero = main + STRIP_GAP + strip / 2;
   const R = (value: number) => zero - (value / most) * (strip / 2);
-  const bandOf = (): string => {
-    const kept = (data ?? [])
-      .map((d, i) => [d, error?.[i], i] as const)
-      .filter(([d, e]) => known(d) && known(e));
-    const edge = (sign: 1 | -1) =>
-      kept.map(([d, e, i]) => `${X(x[i]).toFixed(1)},${Y(d! + sign * e!).toFixed(1)}`);
-    return [...edge(1), ...edge(-1).reverse()].join(' ');
-  };
+  const stepsOf = (values: Values, y: (value: number) => number) =>
+    stepPath(values, (value, i) => [
+      [X(x[i] - step / 2), y(value)],
+      [X(x[i] + step / 2), y(value)],
+    ]);
+  const lineOf = (values: Values, y: (value: number) => number) =>
+    linePath(values, (value, i) => [X(x[i]), y(value)]);
   const pointAt = (clientX: number) => {
     const box = svg.current!.getBoundingClientRect();
-    const at = x0 + ((clientX - box.left) / box.width) * (x1 - x0);
-    return x.reduce(
-      (best, value, i) => (Math.abs(value - at) < Math.abs(x[best] - at) ? i : best),
-      0,
-    );
+    return nearestIndex(x, x0 + ((clientX - box.left) / box.width) * (x1 - x0)) ?? 0;
   };
   const across = ticks(x0, x1, Math.max(2, Math.floor(width / 90)));
   const up = ticks(low, high, Math.max(2, Math.floor(main / 44)));
@@ -136,7 +134,7 @@ export function ProfilePlot({
     <div
       className="spectrum board-profile"
       ref={ref}
-      style={{ marginLeft: Math.max(0, longest - BESIDE) }}
+      style={{ marginLeft: Math.max(0, longest - HANG) }}
     >
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events -- the arrow keys step through its channels */}
       <svg
@@ -166,14 +164,19 @@ export function ProfilePlot({
             </text>
           </g>
         ))}
-        {error && !dots && <polygon className="board-errors" points={bandOf()} />}
-        {data && !dots && <path className="board-steps" d={stepsOf(x, data, step, X, Y)} />}
+        {data && error && !dots && (
+          <path
+            className="board-errors"
+            d={bandPath(lower, upper, (value, i) => [X(x[i]), Y(value)])}
+          />
+        )}
+        {data && !dots && <path className="board-steps" d={stepsOf(data, Y)} />}
         {data &&
           dots &&
           data.map((d, i) =>
-            known(d) ? (
+            isKnown(d) ? (
               <g key={i}>
-                {known(error?.[i]) && (
+                {isKnown(error?.[i]) && (
                   <line
                     className="board-error"
                     x1={X(x[i])}
@@ -187,12 +190,7 @@ export function ProfilePlot({
             ) : null,
           )}
         {lines.map(({ key, colour, values }) => (
-          <path
-            key={key}
-            className="board-line"
-            style={{ stroke: colour }}
-            d={lineOf(x, values, X, Y)}
-          />
+          <path key={key} className="board-line" style={{ stroke: colour }} d={lineOf(values, Y)} />
         ))}
         {strip > 0 && (
           <>
@@ -207,7 +205,7 @@ export function ProfilePlot({
                 key={key}
                 className="board-left"
                 style={residuals.length > 1 ? { stroke: colour } : undefined}
-                d={dots ? lineOf(x, values, X, R) : stepsOf(x, values, step, X, R)}
+                d={dots ? lineOf(values, R) : stepsOf(values, R)}
               />
             ))}
             <text className="board-named" x={width - 8} y={main + STRIP_GAP + 6} textAnchor="end">
@@ -265,47 +263,12 @@ export function ProfilePlot({
   );
 }
 
-const known = (value: number | null | undefined): value is number =>
-  value != null && Number.isFinite(value);
-
-const minus = (a: number | null, b: number | null) => (known(a) && known(b) ? a - b : null);
+// The sum of two values, or their difference, where both are known
+const sum = (a: Value, b: Value, sign: 1 | -1) => (isKnown(a) && isKnown(b) ? a + sign * b : null);
 
 // (a little room over a range and under it, so that no peak touches the
 // edge of the plot)
 function padded([low, high]: [number, number]): [number, number] {
   const room = (high - low) * 0.08 || 1;
   return [low - (low < 0 ? room : room / 2), high + room];
-}
-
-// The values of bins as steps, each from its edge to the next, broken where
-// there is none
-function stepsOf(
-  x: number[],
-  values: Values,
-  step: number,
-  X: (x: number) => number,
-  Y: (y: number) => number,
-): string {
-  return values
-    .map((value, i) => {
-      if (!known(value)) return '';
-      const y = Y(value).toFixed(1);
-      return `${i && known(values[i - 1]) ? 'L' : 'M'}${X(x[i] - step / 2).toFixed(1)},${y}L${X(x[i] + step / 2).toFixed(1)},${y}`;
-    })
-    .join('');
-}
-
-function lineOf(
-  x: number[],
-  values: Values,
-  X: (x: number) => number,
-  Y: (y: number) => number,
-): string {
-  return values
-    .map((value, i) =>
-      known(value)
-        ? `${i && known(values[i - 1]) ? 'L' : 'M'}${X(x[i]).toFixed(1)},${Y(value).toFixed(1)}`
-        : '',
-    )
-    .join('');
 }

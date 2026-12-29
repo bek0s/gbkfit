@@ -14,7 +14,7 @@ import {
 import { upperFirst } from '@mantine/hooks';
 import { psfEllipse } from '@/entities/observation/observationOptions';
 import type { SetupObserved } from '@/shared/api/queries';
-import { significant, tickText, ticks } from '@/shared/lib/format';
+import { significant } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapField, PictureName } from '@/shared/map/MapPanel';
@@ -22,22 +22,15 @@ import { MapView } from '@/shared/map/MapView';
 import { UNSTRETCHED, useStretches, type Stretch } from '@/shared/map/stretch';
 import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
+import { HANG } from '@/shared/plot/frame';
+import { ticks, tickText } from '@/shared/plot/ticks';
 import { Caret } from '@/shared/ui/button/buttons';
 import { Check } from '@/shared/ui/field/inputs';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { InPlace } from '@/shared/ui/slots';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/views';
-import {
-  arranged,
-  GAP,
-  HANG,
-  sideOf,
-  type Arrangement,
-  type Cell,
-  type Room,
-  type Slot,
-} from './layout';
+import { arranged, GAP, sideOf, type Arrangement, type Cell, type Room, type Slot } from './layout';
 import {
   levelsText,
   residualRange,

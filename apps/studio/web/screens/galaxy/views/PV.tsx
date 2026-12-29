@@ -10,15 +10,17 @@ import { useElementSize } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PVDiagram } from '@/shared/api/queries';
 import { useRamp } from '@/shared/design/ramp';
-import { readable, tickText, ticks } from '@/shared/lib/format';
+import { readable } from '@/shared/lib/format';
+import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { paintRaster } from '@/shared/map/paint';
 import type { Scale } from '@/shared/map/scale';
+import { INSET } from '@/shared/plot/frame';
+import { pathThrough } from '@/shared/plot/path';
+import { ticks, tickText } from '@/shared/plot/ticks';
 import { InPlace } from '@/shared/ui/slots';
 import { lightOn } from './light';
-
-const PAD = { left: 44, right: 14, top: 20, bottom: 34 };
 
 export function PVPlot({
   pv,
@@ -40,10 +42,10 @@ export function PVPlot({
   const positions = pv.positions.map((p) => p * step);
   const [pLow, pHigh] = [positions[0] ?? 0, positions[npositions - 1] ?? 1];
   const [vLow, vHigh] = [Math.min(...pv.spectral), Math.max(...pv.spectral)];
-  const plotW = Math.max(10, width - PAD.left - PAD.right);
-  const plotH = Math.max(10, height - PAD.top - PAD.bottom);
-  const x = (p: number) => PAD.left + ((p - pLow) / (pHigh - pLow || 1)) * plotW;
-  const y = (v: number) => PAD.top + ((vHigh - v) / (vHigh - vLow || 1)) * plotH;
+  const plotW = Math.max(10, width - INSET.left - INSET.right);
+  const plotH = Math.max(10, height - INSET.top - INSET.bottom);
+  const x = (p: number) => INSET.left + ((p - pLow) / (pHigh - pLow || 1)) * plotW;
+  const y = (v: number) => INSET.top + ((vHigh - v) / (vHigh - vLow || 1)) * plotH;
   const light = useMemo(
     () =>
       lightOn(
@@ -69,13 +71,13 @@ export function PVPlot({
     paintRaster(canvas.current!, raster, { ramp, range: light.range });
   }, [pv, light, npositions, nchannels, ramp]);
 
-  const modelPath = model
-    ?.filter((m) => m.position >= pLow && m.position <= pHigh && Number.isFinite(m.velocity))
-    .map(
-      (m, k) =>
-        `${k ? 'L' : 'M'}${x(m.position).toFixed(1)},${y(Math.min(vHigh, Math.max(vLow, m.velocity))).toFixed(1)}`,
-    )
-    .join('');
+  const modelPath =
+    model &&
+    pathThrough(
+      model
+        .filter((m) => m.position >= pLow && m.position <= pHigh && Number.isFinite(m.velocity))
+        .map((m) => [x(m.position), y(Math.min(vHigh, Math.max(vLow, m.velocity)))] as const),
+    );
   const read = at && {
     position: positions[at.i],
     velocity: pv.spectral[at.j],
@@ -88,7 +90,7 @@ export function PVPlot({
         <canvas
           ref={canvas}
           className="gx-pv"
-          style={{ left: PAD.left, top: PAD.top, width: plotW, height: plotH }}
+          style={{ left: INSET.left, top: INSET.top, width: plotW, height: plotH }}
         />
         {width > 0 && height > 0 && (
           <svg
@@ -97,26 +99,23 @@ export function PVPlot({
             height={height}
             onPointerMove={(event) => {
               const box = event.currentTarget.getBoundingClientRect();
-              const fx = (event.clientX - box.left - PAD.left) / plotW;
-              const fy = (event.clientY - box.top - PAD.top) / plotH;
+              const fx = (event.clientX - box.left - INSET.left) / plotW;
+              const fy = (event.clientY - box.top - INSET.top) / plotH;
               if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return setAt(null);
               const i = Math.min(npositions - 1, Math.round(fx * (npositions - 1)));
               const v = vHigh - fy * (vHigh - vLow);
-              let j = 0;
-              for (let c = 1; c < nchannels; c++)
-                if (Math.abs(pv.spectral[c] - v) < Math.abs(pv.spectral[j] - v)) j = c;
-              setAt({ i, j });
+              setAt({ i, j: nearestIndex(pv.spectral, v) ?? 0 });
             }}
             onPointerLeave={() => setAt(null)}
           >
-            <text className="gx-tick" x={0} y={PAD.top - 8}>
+            <text className="gx-tick" x={0} y={INSET.top - 8}>
               {unitText(pv.unit)}
             </text>
             {ticks(vLow, vHigh, 4).map((t, _, all) => (
               <text
                 key={`v${t}`}
                 className="gx-tick"
-                x={PAD.left - 6}
+                x={INSET.left - 6}
                 y={y(t) + 4}
                 textAnchor="end"
               >
@@ -128,7 +127,7 @@ export function PVPlot({
                 key={`p${t}`}
                 className="gx-tick"
                 x={x(t)}
-                y={PAD.top + plotH + 15}
+                y={INSET.top + plotH + 15}
                 textAnchor="middle"
               >
                 {readable(t, 3)}
@@ -136,8 +135,8 @@ export function PVPlot({
             ))}
             <text
               className="gx-tick"
-              x={PAD.left + plotW / 2}
-              y={PAD.top + plotH + 30}
+              x={INSET.left + plotW / 2}
+              y={INSET.top + plotH + 30}
               textAnchor="middle"
             >
               along the axis, {unit}
@@ -146,7 +145,7 @@ export function PVPlot({
           </svg>
         )}
       </div>
-      <div style={{ padding: `0 ${PAD.right}px 0 ${PAD.left}px` }}>
+      <div style={{ padding: `0 ${INSET.right}px 0 ${INSET.left}px` }}>
         <ColourBar range={light.bar} scale={scale} diverging={false} unit="" />
       </div>
       {read && (
