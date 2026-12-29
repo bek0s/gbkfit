@@ -7,7 +7,7 @@ import { useRef } from 'react';
 import { isObject, type Defs, type Options } from '@/entities/library/schema';
 import { areSeveral, usersOf } from '@/entities/project/links';
 import { freeName } from '@/entities/project/names';
-import { useStudio } from '@/entities/project/studio';
+import { leaveThen, openNew, reopen } from '@/entities/project/place';
 import {
   keys,
   useBlockPath,
@@ -108,7 +108,6 @@ export function useSaveBlocks(
   blocks: { folder: string; name: string; saved: Options | undefined }[],
   edited: boolean,
 ) {
-  const { goToNew, reopen, setUnnamed } = useStudio();
   const info = useProject(project).data;
   const client = useQueryClient();
   const read = useReadBlocks(project);
@@ -163,8 +162,7 @@ export function useSaveBlocks(
     for (const [i, content] of contents.entries())
       if (content !== undefined)
         await create.mutateAsync({ folder: blocks[i].folder, name: free, content });
-    setUnnamed({ folder, name: free });
-    goToNew(async () => ({ kind: 'block', folder, name: free }), true);
+    leaveThen(() => openNew({ folder, name: free }), true);
   };
   const saving = useMutation({
     mutationFn: ({ contents, to }: { contents: (Options | undefined)[]; to: SharedAnswer }) =>

@@ -6,8 +6,10 @@
 // alone.
 import { useState } from 'react';
 import { projectName, RECENT } from '@/entities/project/projects';
+import { withoutProject } from '@/entities/project/memory';
+import { changeMemory, useMemory } from '@/entities/project/memoryStore';
+import { openProject, projectMoved, usePlace } from '@/entities/project/place';
 import { search } from '@/entities/project/search';
-import { useStudio } from '@/entities/project/studio';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useDeleteProject, useProjects, useRenameProject } from '@/shared/api/queries';
 import { workspace } from '@/shared/api/workspace';
@@ -15,7 +17,8 @@ import { Button, Caret, Named, TextField } from '@/shared/ui/button/buttons';
 import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 
 export function ProjectMenu() {
-  const { project, openProject, recent, forgetProject } = useStudio();
+  const { project } = usePlace();
+  const recent = useMemory().projects;
   const all = useProjects().data ?? [];
   const [dialog, setDialog] = useState<'new' | 'rename' | 'delete' | null>(null);
   const listed = recent.slice(0, RECENT).map(({ path }) => path);
@@ -28,7 +31,7 @@ export function ProjectMenu() {
         : {
             label: projectName(path),
             onClick: () => openProject(path),
-            onRemove: () => forgetProject(path),
+            onRemove: () => changeMemory((memory) => withoutProject(memory, path)),
             removeLabel: 'Remove from Recent',
           },
     ),
@@ -65,7 +68,6 @@ export function ProjectMenu() {
 // Move the open project to another folder of the workspace (its blocks
 // name their files relative to it, so they follow)
 function RenameProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
-  const { movedProject } = useStudio();
   const rename = useRenameProject();
   const [path, setPath] = useState(project);
   const folder = path.trim();
@@ -81,7 +83,7 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
             {
               onSuccess: (moved) => {
                 onClose();
-                movedProject(project, moved.path);
+                projectMoved(project, moved.path);
               },
             },
           );
@@ -106,7 +108,6 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
 
 // Delete the open project and all its files, once its path is typed
 function DeleteProjectDialog({ project, onClose }: { project: string; onClose: () => void }) {
-  const { movedProject } = useStudio();
   const remove = useDeleteProject();
   const [typed, setTyped] = useState('');
   return (
@@ -126,7 +127,7 @@ function DeleteProjectDialog({ project, onClose }: { project: string; onClose: (
           remove.mutate(project, {
             onSuccess: () => {
               onClose();
-              movedProject(project, null);
+              projectMoved(project, null);
             },
           });
         }}

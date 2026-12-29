@@ -4,7 +4,9 @@
 import { useState } from 'react';
 import { RECENT } from '@/entities/project/projects';
 import { search } from '@/entities/project/search';
-import { useStudio } from '@/entities/project/studio';
+import { withoutBlock } from '@/entities/project/memory';
+import { changeMemory, useMemory } from '@/entities/project/memoryStore';
+import { go, useProjectPath } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
@@ -18,10 +20,9 @@ import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { TableHeading } from '@/shared/ui/table/table';
 
 export function Home() {
-  const { project } = useStudio();
+  const project = useProjectPath();
   const info = useProject(project).data;
   const fits = info?.pieces.setups ?? [];
-  if (project === null) return null;
   return (
     <section className="screen">
       <SheetLayout
@@ -52,7 +53,7 @@ export function Home() {
 // makes it: the first not done stands out
 function Steps() {
   const start = useStart();
-  const info = useProject(useStudio().project).data;
+  const info = useProject(useProjectPath()).data;
   const has = (folder: string) => (info?.pieces[folder] ?? []).length > 0;
   const steps = [
     { title: 'Data', act: 'New dataset', folder: 'datasets', done: has('datasets') },
@@ -87,8 +88,8 @@ function Steps() {
 // The blocks opened last, each of which can be taken off; the search has
 // the others
 function Recent() {
-  const { visited, go, forgetVisit } = useStudio();
-  const blocks = visited.flatMap(({ screen, at }) =>
+  const project = useProjectPath();
+  const blocks = (useMemory().blocks[project] ?? []).flatMap(({ screen, at }) =>
     screen.kind === 'block' ? [{ screen, at }] : [],
   );
   return (
@@ -102,7 +103,10 @@ function Recent() {
             <b>{screen.name}</b>
             <small>{when(at)}</small>
           </button>
-          <RemoveButton label="Remove from Recent" onRemove={() => forgetVisit(screen)} />
+          <RemoveButton
+            label="Remove from Recent"
+            onRemove={() => changeMemory((memory) => withoutBlock(memory, project, screen))}
+          />
         </div>
       ))}
       {blocks.length > RECENT && (

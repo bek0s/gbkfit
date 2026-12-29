@@ -3,7 +3,7 @@
 // GBKFIT (see OlderProject); and what a screen says there (see
 // ScreenHead).
 import { useMemo, useState } from 'react';
-import { useStudio } from '@/entities/project/studio';
+import { usePlace } from '@/entities/project/place';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { whenBriefly } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/buttons';
@@ -12,7 +12,7 @@ import { Notice } from '@/shared/ui/state/Notice';
 import type { Connection } from '../eventMessages';
 
 export function Notices({ connection }: { connection: Connection | null }) {
-  const { project } = useStudio();
+  const { project } = usePlace();
   const older = useOlder();
   const [updating, setUpdating] = useState(false);
   // (what the page shows, e.g. a run that runs, is of when it was lost)

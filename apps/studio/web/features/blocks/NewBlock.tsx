@@ -7,7 +7,7 @@ import { deviceOf, useLastFitDriver } from '@/entities/library/devices';
 import { startOf, type Defs } from '@/entities/library/schema';
 import { freeName } from '@/entities/project/names';
 import { kindOf } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
+import { go, leaveThen, openNew, usePlace } from '@/entities/project/place';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { useCreateBlock, useDevices, useProject, useSchema } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
@@ -60,9 +60,10 @@ const newBlock = createStore<{ folder: string; failed?: string } | null>(null);
 // takesEdits: the options have the edits of the screen, which is left
 // without asking. One that cannot be made says so in a dialog.
 export function useMake() {
-  const { project, goToNew, setUnnamed } = useStudio();
+  // (none while Go to finds a project to open)
+  const { project } = usePlace();
   const pieces = useProject(project).data?.pieces;
-  const { mutateAsync: create } = useCreateBlock(project ?? '.');
+  const { mutateAsync: create } = useCreateBlock(project ?? '');
   const devices = useDevices().data;
   const driver = useLastFitDriver();
   const defs = useSchema().data?.$defs as Defs | undefined;
@@ -72,8 +73,8 @@ export function useMake() {
       options?: Record<string, unknown>,
       like = kindOf(folder).toLowerCase(),
       takesEdits = false,
-    ) =>
-      goToNew(async () => {
+    ) => {
+      const make = async () => {
         const name = freeName(like, pieces?.[folder] ?? []);
         const start = () => {
           if (folder === 'observations') return startOf(defs, 'observation', 'pixel_spectra');
@@ -85,19 +86,19 @@ export function useMake() {
           await create({ folder, name, content: options ?? start() });
         } catch (error) {
           newBlock.set({ folder, failed: error instanceof Error ? error.message : String(error) });
-          throw error;
+          return;
         }
-        setUnnamed({ folder, name });
-        return { kind: 'block', folder, name };
-      }, takesEdits),
-    [goToNew, setUnnamed, pieces, create, devices, driver, defs],
+        openNew({ folder, name });
+      };
+      leaveThen(() => void make(), takesEdits);
+    },
+    [pieces, create, devices, driver, defs],
   );
 }
 
 // What starts a new block of a folder, from anywhere: a dataset on a screen
 // of its own; any other, made at once
 export function useStart() {
-  const { go } = useStudio();
   const make = useMake();
   const older = useOlder();
   return useCallback(
@@ -106,7 +107,7 @@ export function useStart() {
       else if (older) newBlock.set({ folder });
       else make(folder);
     },
-    [go, make, older],
+    [make, older],
   );
 }
 

@@ -15,7 +15,7 @@ import {
   typesOf,
   type Defs,
 } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { go } from '@/entities/project/place';
 import type { EditedBlock } from '@/features/drafts/editing';
 import { OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
@@ -34,7 +34,6 @@ export function BootstrapBlock({
   blocks: Record<string, string[]>;
   defs: Defs;
 }) {
-  const { go } = useStudio();
   const own = isObject(setup.bootstrap) ? setup.bootstrap : null;
   const node = defs.BootstrapOptions;
   const { scheme, ...rest } = propertiesOf(node);

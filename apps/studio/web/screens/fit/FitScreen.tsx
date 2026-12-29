@@ -26,7 +26,7 @@ import { valuesTable } from '@/entities/fit/resultTables';
 import { freeValues } from '@/entities/fit/resultValues';
 import { observationType, useFitRun } from '@/entities/fit/run';
 import { useFitRuns, useSharedChanges, type RunEntry } from '@/entities/fit/runs';
-import { useStudio } from '@/entities/project/studio';
+import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { useMake } from '@/features/blocks/NewBlock';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
@@ -55,12 +55,12 @@ import { SetupMap } from './SetupMap';
 const NO_PARAMS: SetupParam[] = [];
 
 export function FitScreen({ name }: { name: string }) {
-  const { project, screen, showRun } = useStudio();
-  const root = project ?? '.';
-  const draft = useEditedBlock(root, 'setups', name);
+  const project = useProjectPath();
+  const { screen } = usePlace();
+  const draft = useEditedBlock(project, 'setups', name);
   const { path } = draft;
   const number = (screen.kind === 'block' ? screen.run : undefined) ?? null;
-  const entries = useFitRuns(root, name, path);
+  const entries = useFitRuns(project, name, path);
   // (the run waited for, by the id of its job, once it is queued: it has no
   // number yet, which the address shows it by)
   const [awaited, setAwaited] = useState<string | null>(null);
@@ -78,19 +78,16 @@ export function FitScreen({ name }: { name: string }) {
     if (arrived === null) return;
     setAwaited(null);
     showRun(arrived, true);
-  }, [arrived, showRun]);
+  }, [arrived]);
   const [deleting, setDeleting] = useState<(RunEntry & { run: string }) | null>(null);
   const run = useFitRun(current);
   const deletable = current?.run && !run?.isRunning ? { ...current, run: current.run } : null;
-  const head = useBlockHead(
-    root,
-    'setups',
-    name,
+  const head = useBlockHead(project, 'setups', name, {
     draft,
-    deletable
+    more: deletable
       ? [{ label: `Delete run ${deletable.number}…`, onClick: () => setDeleting(deletable) }]
       : [],
-  );
+  });
 
   // (described by the library as it settles)
   const [settled] = useDebouncedValue(draft.options, 300);
@@ -172,14 +169,13 @@ export function FitScreen({ name }: { name: string }) {
     );
     show(null);
   };
-  const sharedFitter = useFitterOptions(root, draft.options?.fitter);
-  const shared = useSharedChanges(root, path, entries);
+  const sharedFitter = useFitterOptions(project, draft.options?.fitter);
+  const shared = useSharedChanges(project, path, entries);
   const make = useMake();
 
   const result = useRunResult(run, params);
-  const galaxies = useItemOptions(root, settled ?? {}, 'galaxies');
-  const observations = useItemOptions(root, settled ?? {}, 'observations');
-  if (project === null) return null;
+  const galaxies = useItemOptions(project, settled ?? {}, 'galaxies');
+  const observations = useItemOptions(project, settled ?? {}, 'observations');
   const setup = draft.options;
   const drafted: DraftShown = {
     path,

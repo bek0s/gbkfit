@@ -18,7 +18,7 @@ import {
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { isObject, titled, type Defs } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { go } from '@/entities/project/place';
 import { inSentence } from '@/shared/lib/format';
 import { useItemOptions } from './draft/RecipeTab';
 
@@ -40,7 +40,6 @@ export function SetupMap({
   setup: Options;
   defs: Defs | undefined;
 }) {
-  const { go } = useStudio();
   const galaxyItems = itemsOf(setup, 'galaxies');
   const lensItems = itemsOf(setup, 'lenses');
   const observationItems = itemsOf(setup, 'observations');

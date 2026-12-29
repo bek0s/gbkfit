@@ -14,7 +14,7 @@ import {
   runTitle,
 } from '@/entities/comparison/comparison';
 import { useResultGlances } from '@/entities/fit/runs';
-import { useStudio } from '@/entities/project/studio';
+import { useProjectPath } from '@/entities/project/place';
 import {
   BlockRow,
   BlockTable,
@@ -41,9 +41,8 @@ const COLUMNS: Column[] = [
 ];
 
 export function CompareOverview() {
-  const { project } = useStudio();
+  const project = useProjectPath();
   const info = useProject(project).data;
-  if (project === null) return null;
   return (
     <section className="screen">
       <BlockTable

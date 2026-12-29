@@ -16,7 +16,7 @@ import { draftOfDataset, kindOfType } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { unitKinds, type Options } from '@/entities/library/schema';
 import { objectAt, textAt } from '@/entities/observation/observationOptions';
-import { useStudio } from '@/entities/project/studio';
+import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -136,9 +136,9 @@ type RestUnits = { kinds: Record<string, string[]>; unit: string };
 type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean; known: boolean };
 
 export function ResponseScreen({ family, name }: { family: Family; name: string }) {
-  const { project } = useStudio();
+  const project = useProjectPath();
   const folder = `${family}s`;
-  const edited = useEditedBlock(project ?? '.', folder, name);
+  const edited = useEditedBlock(project, folder, name);
   const { path, options } = edited;
   const [drawn, setDrawn] = useState<Drawn>({ source: 'own' });
   // (drawn as they settle while they change)
@@ -148,7 +148,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   const defs = edited.defs ?? {};
   // (what it is drawn on, of an observation or a dataset)
   const of = drawn.source === 'dataset' || drawn.source === 'observation' ? drawn : null;
-  const onData = useGridOf(project ?? '', family, of);
+  const onData = useGridOf(project, family, of);
   const step =
     drawn.source === 'typed'
       ? typedStep(drawn.x, drawn.y, family)
@@ -158,7 +158,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   // The problems of its options, as the library finds them (and a failure
   // to describe them, one more), all at its options (see Problems); and of
   // an LSF with no error, the units of its widths with their kinds
-  const described = usePartDescription(project ?? '', family, project === null ? undefined : shown);
+  const described = usePartDescription(project, family, shown);
   const problems = useMemo<Problem[]>(
     () => [
       ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
@@ -230,13 +230,13 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   // (the size of the pixels or channels it is drawn on, as the server drew
   // it (of its own scale, the server's): the query of the preview)
   const psfView = usePsfView(
-    project ?? '',
+    project,
     shown ?? {},
     pairOf(step),
     family === 'psf' && project !== null && shown !== undefined,
   );
   const lsfView = useLsfView(
-    project ?? '',
+    project,
     shown ?? {},
     lsf.at,
     family === 'lsf' && project !== null && shown !== undefined && lsf.drawable,
@@ -249,8 +249,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
       : lsf.drawable && lsfView.data
         ? [lsfView.data.step]
         : step;
-  const head = useBlockHead(project ?? '', folder, name);
-  if (project === null) return null;
+  const head = useBlockHead(project, folder, name);
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen response-screen">

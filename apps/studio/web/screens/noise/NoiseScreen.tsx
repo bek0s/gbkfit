@@ -8,7 +8,7 @@
 // are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { retyped, typesOf, type Options } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -24,15 +24,14 @@ import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { NoiseExample } from './NoiseExample';
 
 export function NoiseScreen({ name }: { name: string }) {
-  const { project, go } = useStudio();
-  const root = project ?? '.';
-  const edited = useEditedBlock(root, 'noise', name);
-  const head = useBlockHead(root, 'noise', name);
+  const project = useProjectPath();
+  const edited = useEditedBlock(project, 'noise', name);
+  const head = useBlockHead(project, 'noise', name);
   const { options, defs } = edited;
   // (its problems, as its options settle; a failure to describe them is
   // one more, at its options)
   const [settled] = useDebouncedValue(options, 300);
-  const described = usePartDescription(root, 'noise', settled);
+  const described = usePartDescription(project, 'noise', settled);
   const problems: Problem[] = [
     ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
     ...(described.error
@@ -42,12 +41,11 @@ export function NoiseScreen({ name }: { name: string }) {
   const ctx: RowsContext | null = defs
     ? {
         defs,
-        project: root,
+        project,
         blocks: edited.blocks,
         openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
       }
     : null;
-  if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen nz-screen">
@@ -77,7 +75,7 @@ export function NoiseScreen({ name }: { name: string }) {
             // (its options as they settle)
             picture={
               <NoiseExample
-                project={root}
+                project={project}
                 options={settled ?? options}
                 canDraw={
                   described.data === undefined || described.isPlaceholderData

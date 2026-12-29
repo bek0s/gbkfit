@@ -26,7 +26,7 @@ import {
   type Options,
 } from '@/entities/library/schema';
 import { naturalSpan, settingOf, withValues } from '@/entities/parameter/params';
-import { useStudio } from '@/entities/project/studio';
+import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
@@ -58,14 +58,13 @@ interface PiecesView {
 }
 
 export function LensScreen({ name }: { name: string }) {
-  const { project } = useStudio();
-  const root = project ?? '.';
-  const draft = useLensDraft(root, name);
-  const head = useBlockHead(root, 'lenses', name);
+  const project = useProjectPath();
+  const draft = useLensDraft(project, name);
+  const head = useBlockHead(project, 'lenses', name);
   const options = draft.state?.options;
   const properties = useMemo(() => draft.state?.properties ?? {}, [draft.state]);
   const pieces = piecesOf(options ?? {});
-  const description = useLensDescription(root, options);
+  const description = useLensDescription(project, options);
   // (the description of the options as they are: none while it comes; its
   // problems, or those of the options before, while it comes)
   const current = description.data && !description.isPlaceholderData ? description.data : undefined;
@@ -122,7 +121,7 @@ export function LensScreen({ name }: { name: string }) {
     return { lens: current.of, values, hidden };
   }, [current, bare, properties, ui.hidden]);
   const [asked] = useDebouncedValue(shown, 80);
-  const view = useLensView(root, asked?.lens, asked?.values ?? {}, frame, asked?.hidden ?? []);
+  const view = useLensView(project, asked?.lens, asked?.values ?? {}, frame, asked?.hidden ?? []);
   // (what the picture draws: the view of what is shown, else the last it
   // drew, while the next comes or while the lens cannot be drawn; and a
   // note of why, if it is not the lens as it is)
@@ -156,7 +155,6 @@ export function LensScreen({ name }: { name: string }) {
         : { ...s, x: centre[0] + half / 30, y: centre[1] + half / 60 },
     );
   }, [fitted]);
-  if (project === null) return null;
   // (how far the picture reaches from the origin, the span of the slider
   // of a position)
   const field = frame
@@ -346,8 +344,8 @@ function PiecesBlock({
 }) {
   const defs = draft.defs;
   const types = typesOf(defs, 'lens_piece');
-  const { project, go } = useStudio();
-  const blocks = useProject(project ?? '.').data?.pieces;
+  const project = useProjectPath();
+  const blocks = useProject(project).data?.pieces;
   // (of the rows of the options of the pieces: e.g. the galaxies of the
   // project, of the mass of one)
   const ctx: RowsContext | null =

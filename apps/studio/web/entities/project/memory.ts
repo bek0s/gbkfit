@@ -7,7 +7,7 @@ import { sameScreen, type Screen } from './navigation';
 import { sectionOf, type SectionKey } from './sections';
 
 // Something opened, and when (ISO 8601)
-export type Opened<T> = T & { at: string };
+type Opened<T> = T & { at: string };
 
 // Each old name, with the next
 type Names = Record<string, string>;

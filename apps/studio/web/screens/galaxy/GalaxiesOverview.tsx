@@ -13,7 +13,7 @@ import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
 import { settingOf, type Param, type Properties } from '@/entities/parameter/params';
-import { useStudio } from '@/entities/project/studio';
+import { useProjectPath } from '@/entities/project/place';
 import {
   BlockRow,
   BlockTable,
@@ -52,10 +52,9 @@ const COLUMNS: Column[] = [
 ];
 
 export function GalaxiesOverview() {
-  const { project } = useStudio();
+  const project = useProjectPath();
   const info = useProject(project).data;
   const defs = useSchema().data?.$defs as Defs | undefined;
-  if (project === null) return null;
   return (
     <section className="screen">
       <BlockTable

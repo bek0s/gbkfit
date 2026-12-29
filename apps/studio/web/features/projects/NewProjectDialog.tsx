@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useStudio } from '@/entities/project/studio';
+import { openProject } from '@/entities/project/place';
 import { useCreateProject } from '@/shared/api/queries';
 import { Button, TextField } from '@/shared/ui/button/buttons';
 import { Dialog } from '@/shared/ui/overlay/overlays';
@@ -7,7 +7,6 @@ import { Dialog } from '@/shared/ui/overlay/overlays';
 // A new project: its folder in the workspace, made with the folders of its
 // blocks; it opens once made
 export function NewProjectDialog({ onClose }: { onClose: () => void }) {
-  const { openProject } = useStudio();
   const create = useCreateProject();
   const [path, setPath] = useState('');
   const folder = path.trim();

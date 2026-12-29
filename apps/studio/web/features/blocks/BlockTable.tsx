@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import { kindOf } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
+import { go } from '@/entities/project/place';
 import { inSentence, when } from '@/shared/lib/format';
 import { placeText, problemText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
@@ -172,7 +172,6 @@ export function BlockRow({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { go } = useStudio();
   const block = useBlockActions(project, folder, name);
   const what = inSentence(kindOf(folder));
   const rowRef = useRef<HTMLTableRowElement>(null);
@@ -274,7 +273,6 @@ export function BlockLink({
   name: string;
   exists: boolean;
 }) {
-  const { go } = useStudio();
   const kind = inSentence(kindOf(folder));
   if (!exists) {
     return (

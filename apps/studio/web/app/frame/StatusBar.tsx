@@ -6,7 +6,7 @@
 // (put there by the picture they are on, see InPlace). Previews of
 // preparations that were not kept are left out.
 import type { ReactNode } from 'react';
-import { useStudio } from '@/entities/project/studio';
+import { go, usePlace } from '@/entities/project/place';
 import type { components } from '@/shared/api/contract';
 import {
   useCancelRender,
@@ -218,7 +218,7 @@ function runOf(job: Job): string | null {
 // once it has one; else by its task and the file it works on), and what
 // opens a run (null: one of no fit of the open project)
 function useJobTexts() {
-  const { project, go } = useStudio();
+  const { project } = usePlace();
   const info = useProject(project).data;
   // (its folder: that of the runs of its project, its fit, its number)
   const runName = (run: string) =>

@@ -9,7 +9,7 @@
 import { useMemo } from 'react';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { useProjectPath } from '@/entities/project/place';
 import {
   BlockRow,
   BlockTable,
@@ -40,10 +40,9 @@ const COLUMNS: Column[] = [
 ];
 
 export function LensesOverview() {
-  const { project } = useStudio();
+  const project = useProjectPath();
   const info = useProject(project).data;
   const defs = useSchema().data?.$defs as Defs | undefined;
-  if (project === null) return null;
   return (
     <section className="screen">
       <BlockTable

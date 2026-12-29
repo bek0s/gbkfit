@@ -3,13 +3,12 @@
 // their instrument), a section of the sheet of its screen; each opens from
 // it.
 import { kindOf } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
+import { go } from '@/entities/project/place';
 import { useReferences } from '@/shared/api/queries';
 import { NavItem } from '@/shared/ui/button/buttons';
 import { Section } from '@/shared/ui/sheet/section';
 
 export function UsedBy({ path }: { path: string }) {
-  const { go } = useStudio();
   const references = useReferences(path).data;
   return (
     <Section id="used-by" title="Used by">

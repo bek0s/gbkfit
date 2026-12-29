@@ -26,7 +26,7 @@ import {
 } from '@/entities/comparison/comparison';
 import { useResultGlances, type FitResultGlance } from '@/entities/fit/runs';
 import { isObject, titled, titleOf, type Defs } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { joinPath } from '@/features/data-files/FilePicker';
@@ -55,16 +55,15 @@ interface Result {
 }
 
 export function CompareScreen({ name }: { name: string }) {
-  const { project } = useStudio();
-  const root = project ?? '.';
-  const edited = useEditedBlock(root, 'comparisons', name);
-  const head = useBlockHead(root, 'comparisons', name);
+  const project = useProjectPath();
+  const edited = useEditedBlock(project, 'comparisons', name);
+  const head = useBlockHead(project, 'comparisons', name);
   const defs = useSchema().data?.$defs as Defs | undefined;
   const runs = comparedRuns(edited.options);
-  const fitted = useFittedRuns(root).data;
+  const fitted = useFittedRuns(project).data;
   // (the results hidden from the pictures, by run: of the screen, not saved)
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const ofRuns = runs.map((run) => fitted?.find((f) => f.run === joinPath(root, run)) ?? null);
+  const ofRuns = runs.map((run) => fitted?.find((f) => f.run === joinPath(project, run)) ?? null);
   const glances = useResultGlances(ofRuns.map((run) => run?.run ?? ''));
   const results = runs.map((run, i): Result => ({
     run,
@@ -103,7 +102,6 @@ export function CompareScreen({ name }: { name: string }) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- as the results change, not their list
     [resultsKey, isRead],
   );
-  if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen">
@@ -199,7 +197,6 @@ function Dataset({
   count: string | null;
   defs: Defs | undefined;
 }) {
-  const { go } = useStudio();
   const info = useProject(project).data;
   const options = usePiece(isPiece ? blockPath(project, info, 'datasets', name) : null).data;
   const kind =
@@ -344,7 +341,6 @@ function ResultLine({
   onHide: () => void;
   onRemove: () => void;
 }) {
-  const { go } = useStudio();
   const { fitted: run, glance } = result;
   const title = titleOfResult(result);
   const behind = glance?.bic == null || peers.length < 2 ? null : glance.bic - Math.min(...peers);

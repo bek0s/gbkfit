@@ -18,7 +18,7 @@ import {
   slotTitle,
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
-import { useStudio } from '@/entities/project/studio';
+import { useProjectPath } from '@/entities/project/place';
 import {
   BlockRow,
   BlockTable,
@@ -59,9 +59,8 @@ const COLUMNS: Column[] = [
 const UNIT_CAP = 20;
 
 export function DatasetsOverview() {
-  const { project } = useStudio();
+  const project = useProjectPath();
   const info = useProject(project).data;
-  if (project === null) return null;
   return (
     <section className="screen">
       <BlockTable

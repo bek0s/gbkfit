@@ -30,7 +30,7 @@ import {
 import { comparedRuns } from '@/entities/fit/shownRuns';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
 import { overviewOf } from '@/entities/project/navigation';
-import { useStudio } from '@/entities/project/studio';
+import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import {
   BlockLink,
   BlockRow,
@@ -79,10 +79,10 @@ const TABS: { key: Folder; title: string }[] = [
 ];
 
 export function FitsOverview() {
-  const { project, screen, go } = useStudio();
+  const project = useProjectPath();
+  const { screen } = usePlace();
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
-  if (project === null) return null;
   const tab =
     TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   return (

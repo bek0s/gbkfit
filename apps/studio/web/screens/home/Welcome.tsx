@@ -3,8 +3,10 @@
 // workspace does not have, if the address asked for it.
 import { useState } from 'react';
 import { projectName, RECENT } from '@/entities/project/projects';
+import { withoutProject } from '@/entities/project/memory';
+import { changeMemory, useMemory } from '@/entities/project/memoryStore';
+import { openProject, usePlace } from '@/entities/project/place';
 import { search } from '@/entities/project/search';
-import { useStudio } from '@/entities/project/studio';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useProjects } from '@/shared/api/queries';
 import { when } from '@/shared/lib/format';
@@ -12,7 +14,8 @@ import { Button, Named } from '@/shared/ui/button/buttons';
 import { RemoveButton } from '@/shared/ui/overlay/overlays';
 
 export function Welcome() {
-  const { openProject, missing, recent, forgetProject } = useStudio();
+  const { missing } = usePlace();
+  const recent = useMemory().projects;
   const all = useProjects().data ?? [];
   const [making, setMaking] = useState(false);
   const listed: { path: string; at?: string }[] = (
@@ -40,7 +43,10 @@ export function Welcome() {
                   {at && <small>{when(at)}</small>}
                 </button>
                 {at && (
-                  <RemoveButton label="Remove from Recent" onRemove={() => forgetProject(path)} />
+                  <RemoveButton
+                    label="Remove from Recent"
+                    onRemove={() => changeMemory((memory) => withoutProject(memory, path))}
+                  />
                 )}
               </div>
             ))}

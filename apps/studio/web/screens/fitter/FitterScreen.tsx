@@ -17,7 +17,7 @@ import {
   type Options,
   type TypeChoice,
 } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -38,15 +38,14 @@ import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
 import { Picture } from '@/shared/ui/view/views';
 
 export function FitterScreen({ name }: { name: string }) {
-  const { project, go } = useStudio();
-  const root = project ?? '.';
-  const edited = useEditedBlock(root, 'fitters', name);
-  const head = useBlockHead(root, 'fitters', name);
+  const project = useProjectPath();
+  const edited = useEditedBlock(project, 'fitters', name);
+  const head = useBlockHead(project, 'fitters', name);
   const options = edited.options;
   const defs = edited.defs;
   // (its problems, as its options settle)
   const [settled] = useDebouncedValue(options, 300);
-  const described = useFitterProblems(root, settled);
+  const described = useFitterProblems(project, settled);
   const problems: Problem[] = (described.data ?? []).map((p) => ({
     ...p,
     message: problemText(p.message),
@@ -57,12 +56,11 @@ export function FitterScreen({ name }: { name: string }) {
   const ctx: RowsContext | null = defs
     ? {
         defs,
-        project: root,
+        project,
         blocks: edited.blocks,
         openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
       }
     : null;
-  if (project === null) return null;
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ft-screen">

@@ -4,11 +4,13 @@
 // time, and the bar at the foot (what the server does, and what is under
 // the pointer). A screen that fails leaves the rest as it is.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { blockNow } from '@/entities/project/memory';
+import { memoryNow } from '@/entities/project/memoryStore';
 import { overviewOf, type Screen } from '@/entities/project/navigation';
+import { blockMoved, followProjects, go, usePlace, useProjectPath } from '@/entities/project/place';
 import { groupOf, kindOf } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
 import { NewBlockDialog } from '@/features/blocks/NewBlock';
-import { SaveQuestions } from '@/features/drafts/SaveQuestions';
+import { DraftQuestions } from '@/features/drafts/DraftQuestions';
 import { CompareOverview } from '@/screens/compare/CompareOverview';
 import { CompareScreen } from '@/screens/compare/CompareScreen';
 import { Dataset, NewDataset } from '@/screens/dataset/DatasetScreen';
@@ -26,7 +28,7 @@ import { NoiseScreen } from '@/screens/noise/NoiseScreen';
 import { ObservationScreen } from '@/screens/observation/ObservationScreen';
 import { ObservationsOverview } from '@/screens/observation/ObservationsOverview';
 import { ResponseScreen } from '@/screens/response/ResponseScreen';
-import { useProject } from '@/shared/api/queries';
+import { useProject, useProjects } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/buttons';
 import { PlacesProvider } from '@/shared/ui/slots';
@@ -39,22 +41,17 @@ import { SettingsDialog, useTabMark } from './frame/Settings';
 import { StatusBar } from './frame/StatusBar';
 import { useServerEvents } from './liveEvents';
 import { PendingBlock } from './NoScreenYet';
-import { StudioProvider } from './StudioProvider';
 
 export function App() {
-  return (
-    <StudioProvider>
-      <Layout />
-    </StudioProvider>
-  );
-}
-
-function Layout() {
-  const { project, screen, screenKey } = useStudio();
+  const { project, screen, visit } = usePlace();
+  const projects = useProjects().data;
   const connection = useServerEvents();
   const [settings, setSettings] = useState(false);
   const openSettings = useCallback(() => setSettings(true), []);
   useTabMark();
+  useEffect(() => {
+    if (projects) followProjects(projects);
+  }, [projects, project]);
   return (
     <PlacesProvider>
       <div className="app">
@@ -63,7 +60,7 @@ function Layout() {
         <Rail onSettings={openSettings} />
         <main className="stage">
           <ErrorBoundary
-            key={screenKey}
+            key={visit}
             failed={(message) => <p className="error screen-error">The screen failed: {message}</p>}
           >
             {project === null ? <Welcome /> : <ScreenView screen={screen} />}
@@ -73,7 +70,7 @@ function Layout() {
         {project !== null && (
           <>
             <NewBlockDialog project={project} />
-            <SaveQuestions project={project} />
+            <DraftQuestions project={project} />
           </>
         )}
         <GoTo onSettings={openSettings} />
@@ -83,10 +80,9 @@ function Layout() {
   );
 }
 
-// The screen shown (made anew as another is shown: see the key of the
-// screen, useStudio().screenKey)
+// The screen shown (made anew at each visit, see project/place)
 function ScreenView({ screen }: { screen: Screen }) {
-  const info = useProject(useStudio().project);
+  const info = useProject(useProjectPath());
   // (nothing until the project is read: a screen would say that it has
   // none of what is not known yet)
   if (!info.data) return info.error && <p className="error screen-error">{info.error.message}</p>;
@@ -111,8 +107,7 @@ function ScreenView({ screen }: { screen: Screen }) {
 // The screen of a block, or that the project has none of its name (e.g.
 // from the address of one since deleted)
 function BlockView({ folder, name }: { folder: string; name: string }) {
-  const { project } = useStudio();
-  const names = useProject(project).data?.pieces[folder];
+  const names = useProject(useProjectPath()).data?.pieces[folder];
   // (found once, its screen stays, also while the block is renamed on it)
   const found = useRef(false);
   if (names?.includes(name)) found.current = true;
@@ -134,11 +129,11 @@ function BlockView({ folder, name }: { folder: string; name: string }) {
 // A block that the project does not have: one renamed since opens by its
 // name now, one made since (elsewhere) once the project is read again
 function MissingBlock({ folder, name, names }: { folder: string; name: string; names: string[] }) {
-  const { project, go, renamedTo, movedBlock } = useStudio();
+  const project = useProjectPath();
   const { refetch } = useProject(project);
-  const now = renamedTo(folder, name, names);
+  const now = blockNow(memoryNow(), project, { folder, name }, names);
   useEffect(() => {
-    if (now !== null) movedBlock(folder, name, now);
+    if (now !== null) blockMoved({ folder, name }, now);
     else void refetch();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each name
   }, [now]);

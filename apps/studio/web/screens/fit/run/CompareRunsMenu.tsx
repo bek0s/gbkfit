@@ -10,7 +10,7 @@ import {
   useComparisons,
 } from '@/entities/comparison/comparison';
 import type { RunEntry } from '@/entities/fit/runs';
-import { useStudio } from '@/entities/project/studio';
+import { go } from '@/entities/project/place';
 import { useMake } from '@/features/blocks/NewBlock';
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useFittedRuns, useReadBlocks, useUpdateBlock } from '@/shared/api/queries';
@@ -26,7 +26,6 @@ export function CompareRunsMenu({
   run: RunEntry | null;
   runs: RunEntry[];
 }) {
-  const { go } = useStudio();
   const make = useMake();
   const update = useUpdateBlock();
   const read = useReadBlocks(project);

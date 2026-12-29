@@ -11,7 +11,7 @@ import { Tooltip } from '@mantine/core';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
 import { countsText, kindOf } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
+import { blockMoved, go, usePlace } from '@/entities/project/place';
 import type { Saving } from '@/features/drafts/editing';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import {
@@ -28,25 +28,27 @@ import { MoreIcon } from '@/shared/ui/icons/icons';
 import { Dialog, DialogList, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
 
-// A block on its screen: whether it has edits, and what writes it as shown
-type Draft = Pick<Saving, 'dirty' | 'save'>;
+// A block on its screen: whether it has edits, and what writes it as shown;
+// and the other entries of its menu there
+interface OnScreen {
+  draft?: Pick<Saving, 'dirty' | 'save'>;
+  more?: MenuEntry[];
+}
 
 // The actions on a block: the entries of its menu, and what they do as the
 // title of its button, whether it is being renamed (its place then shows a
 // NameInput, or the title of BlockTitle), and the dialog that exports or
 // deletes it, while it is open (or that says why it was not duplicated);
 // draft: it as its screen has it, if on it: with edits, it is exported
-// once they are saved, and without, as it is completed there; more: the
-// entries of its screen, before what deletes it
+// once they are saved, and without, as it is completed there; more: before
+// what deletes it; isNew: just made, it is being named from the start
 export function useBlockActions(
   project: string,
   folder: string,
   name: string,
-  draft?: Draft,
-  more: MenuEntry[] = [],
+  { draft, more = [], isNew = false }: OnScreen & { isNew?: boolean } = {},
 ) {
-  const { go } = useStudio();
-  const [renaming, setRenaming] = useState(false);
+  const [renaming, setRenaming] = useState(isNew);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const path = useBlockPath(project, folder, name);
@@ -94,13 +96,7 @@ export function useBlockActions(
   return { path, entries, title, renaming, setRenaming, dialog };
 }
 
-export function useBlockHead(
-  project: string,
-  folder: string,
-  name: string,
-  draft?: Draft,
-  more?: MenuEntry[],
-) {
+export function useBlockHead(project: string, folder: string, name: string, onScreen?: OnScreen) {
   const {
     path,
     entries,
@@ -108,15 +104,7 @@ export function useBlockHead(
     renaming,
     setRenaming,
     dialog,
-  } = useBlockActions(project, folder, name, draft, more);
-  // (one just made opens with its name to be typed)
-  const { unnamed, setUnnamed } = useStudio();
-  const isUnnamed = unnamed?.folder === folder && unnamed.name === name;
-  useEffect(() => {
-    if (!isUnnamed) return;
-    setRenaming(true);
-    setUnnamed(null);
-  }, [isUnnamed, setRenaming, setUnnamed]);
+  } = useBlockActions(project, folder, name, { ...onScreen, isNew: usePlace().isNew });
   const what = inSentence(kindOf(folder));
   const title = (
     <BlockTitle
@@ -249,7 +237,6 @@ export function NameInput(props: RenameProps) {
 // The state of a name being renamed: as typed, the error of the rename
 // (if any), and the props of its input
 function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
-  const { movedBlock } = useStudio();
   const rename = useRenameBlock(project);
   const [typed, setTyped] = useState(name);
   // (let go by Escape, or kept: not kept again by the blur that follows)
@@ -276,7 +263,7 @@ function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
         onSuccess: () => {
           dropped.current = true;
           onDone();
-          movedBlock(folder, name, next);
+          blockMoved({ folder, name }, next);
         },
       },
     );
@@ -321,7 +308,6 @@ export function NamedList({ names }: { names: string[] }) {
 }
 
 function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
-  const { movedBlock } = useStudio();
   const remove = useDeleteBlock(project);
   const references = useReferences(path);
   // (not the comparisons of its fits, whose runs keep what they fitted)
@@ -339,7 +325,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
       {
         onSuccess: () => {
           onClose();
-          movedBlock(folder, name, null);
+          blockMoved({ folder, name }, null);
         },
       },
     );

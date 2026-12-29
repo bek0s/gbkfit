@@ -11,13 +11,13 @@ import { titleOf, type Defs } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
 import { sectionNamed, sectionOf, SECTIONS } from '@/entities/project/sections';
 import { search, useSearched, type Searched } from '@/entities/project/search';
-import { useStudio } from '@/entities/project/studio';
+import { useMemory } from '@/entities/project/memoryStore';
+import { go, openProject, openSection, usePlace } from '@/entities/project/place';
 import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { usePieceFolders, useProject, useProjects, useSchema } from '@/shared/api/queries';
 import { inSentence, when } from '@/shared/lib/format';
 import { FindIcon, SettingsIcon } from '@/shared/ui/icons/icons';
-import { useOpenSection } from './Rail';
 
 interface Found {
   key: string;
@@ -42,7 +42,7 @@ const SHOWN = 40;
 
 // The button of the bar that opens it
 export function GoToButton() {
-  const { project, screen } = useStudio();
+  const { project, screen } = usePlace();
   const start = useCallback(
     () => search(project === null ? 'projects' : tagOf(sectionOf(screen))),
     [project, screen],
@@ -86,7 +86,7 @@ export function GoTo({ onSettings }: { onSettings: () => void }) {
 }
 
 function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) {
-  const { project } = useStudio();
+  const { project } = usePlace();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState(0);
   const query = text.trim().toLowerCase();
@@ -230,16 +230,16 @@ function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) 
 
 // All that is found under a tag, in the order it is shown
 function useFound(tag: Searched, onSettings: () => void): Found[] {
-  const { project, openProject, recent, visited, go } = useStudio();
+  const { project } = usePlace();
+  const memory = useMemory();
   const start = useStart();
-  const openSection = useOpenSection();
   const info = useProject(project).data;
   const projects = useProjects().data;
   const defs = useSchema().data?.$defs as Defs | undefined;
   const families = usePieceFolders().data;
   return useMemo<Found[]>(() => {
     if (tag === 'projects') {
-      const opened = new Map(recent.map(({ path, at }) => [path, at]));
+      const opened = new Map(memory.projects.map(({ path, at }) => [path, at]));
       const paths = [...opened.keys(), ...(projects ?? []).filter((path) => !opened.has(path))];
       return paths.map((path) => {
         const at = opened.get(path);
@@ -251,7 +251,8 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         };
       });
     }
-    const lately = visited.flatMap(({ screen, at }) =>
+    const opened = project === null ? [] : (memory.blocks[project] ?? []);
+    const lately = opened.flatMap(({ screen, at }) =>
       screen.kind === 'block' && (tag === 'recent' || tag === 'all' || sectionOf(screen) === tag)
         ? {
             key: `recent/${screen.folder}/${screen.name}`,
@@ -309,18 +310,5 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];
     return [...lately, ...(tag === 'all' ? found : found.filter((item) => item.section === tag))];
-  }, [
-    tag,
-    info,
-    projects,
-    defs,
-    families,
-    recent,
-    visited,
-    go,
-    openProject,
-    openSection,
-    start,
-    onSettings,
-  ]);
+  }, [tag, info, projects, defs, families, project, memory, start, onSettings]);
 }

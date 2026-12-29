@@ -4,15 +4,14 @@
 // overview; on a block, its own section goes up to the overview that has
 // the block.
 import { overviewOf } from '@/entities/project/navigation';
-import { SECTIONS, sectionOf, type Section, type SectionKey } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
+import { SECTIONS, sectionOf, type Section } from '@/entities/project/sections';
+import { go, openSection, usePlace } from '@/entities/project/place';
 import { SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { SettingsIcon } from '@/shared/ui/icons/icons';
 
 export function Rail({ onSettings }: { onSettings: () => void }) {
-  const { project, screen, go } = useStudio();
+  const { project, screen } = usePlace();
   const current = sectionOf(screen);
-  const open = useOpenSection();
   return (
     <nav className="rail" aria-label="The sections of the Studio">
       {project !== null &&
@@ -26,7 +25,7 @@ export function Rail({ onSettings }: { onSettings: () => void }) {
             onClick={() =>
               section.key === current && screen.kind === 'block'
                 ? go(overviewOf(screen.folder))
-                : open(section.key)
+                : openSection(section.key)
             }
           >
             {SECTION_ICONS[section.key]}
@@ -39,11 +38,4 @@ export function Rail({ onSettings }: { onSettings: () => void }) {
       </button>
     </nav>
   );
-}
-
-// Open a section: home at once; another where it was left, else at its
-// overview
-export function useOpenSection(): (key: SectionKey) => void {
-  const { places, go } = useStudio();
-  return (key) => go(key === 'home' ? { kind: 'home' } : (places[key] ?? { kind: 'section', key }));
 }

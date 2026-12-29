@@ -43,7 +43,7 @@ import {
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { typesOf, type Defs } from '@/entities/library/schema';
-import { useStudio } from '@/entities/project/studio';
+import { go, useProjectPath } from '@/entities/project/place';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -106,12 +106,11 @@ const NOTHING: Draft = { items: {}, spectral: NO_SPECTRAL, edits: NO_EDITS };
 // A new dataset
 
 export function NewDataset() {
-  const { project, go } = useStudio();
-  const root = project ?? '.';
+  const project = useProjectPath();
   const taken = useProject(project).data?.pieces.datasets ?? [];
   const older = useOlder();
-  const editor = useEditor(root, 'cube', newDraft('cube'));
-  const create = useCreateBlock(root);
+  const editor = useEditor(project, 'cube', newDraft('cube'));
+  const create = useCreateBlock(project);
   // (the name follows the file of the data until the user types one)
   const [name, setName] = useState('');
   const [named, setNamed] = useState(false);
@@ -123,7 +122,7 @@ export function NewDataset() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the names taken change as this one is added
   }, [firstFile, named]);
   const trimmed = name.trim();
-  const commit = useCommit(root, editor, async (content) => {
+  const commit = useCommit(project, editor, async (content) => {
     await create.mutateAsync({ folder: 'datasets', name: trimmed, content });
     forgetUnsaved();
     go({ kind: 'block', folder: 'datasets', name: trimmed });
@@ -137,7 +136,6 @@ export function NewDataset() {
   const problems = [...editor.problems, ...nameProblems, ...failure(commit.error)];
   useUnsaved(firstFile !== undefined || named);
   const copying = useCopyConfig(editor.options);
-  if (project === null) return null;
   const leave = () => go({ kind: 'section', key: 'data' });
   if (older) return <UpdateDialog project={project} onClose={leave} />;
   return (
@@ -172,7 +170,7 @@ export function NewDataset() {
           />
         </ScreenHead>
         {copying.said}
-        <EditorBody project={root} editor={editor} isNew />
+        <EditorBody project={project} editor={editor} isNew />
       </section>
     </ProblemsProvider>
   );
@@ -209,31 +207,30 @@ function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => voi
 // A dataset of the project
 
 export function Dataset({ name }: { name: string }) {
-  const { project } = useStudio();
-  const root = project ?? '.';
-  const path = useBlockPath(root, 'datasets', name);
+  const project = useProjectPath();
+  const path = useBlockPath(project, 'datasets', name);
   const piece = usePiece(project === null ? null : path);
   const options = piece.data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
   const title = useDatasetTitle(options?.type);
   const copying = useCopyConfig(options);
-  const head = useBlockHead(root, 'datasets', name, undefined, copying.entries);
+  const head = useBlockHead(project, 'datasets', name, { more: copying.entries });
   const older = useOlder();
   const draft = useMemo(
-    () => (info && options ? draftOfDataset(info, options, root) : NOTHING),
-    [info, options, root],
+    () => (info && options ? draftOfDataset(info, options, project) : NOTHING),
+    [info, options, project],
   );
   const resolved = useResolved(kind ?? 'cube', draft);
-  const datasetProblems = useDatasetProblems(root, resolved, Boolean(info && options), true);
-  const firstData = info && options ? Object.values(dataFiles(info, options, root))[0] : undefined;
+  const datasetProblems = useDatasetProblems(project, resolved, Boolean(info && options), true);
+  const firstData =
+    info && options ? Object.values(dataFiles(info, options, project))[0] : undefined;
   const preparation = usePreparation(firstData ?? null);
   const record = (preparation.data ?? null) as Preparation | null;
   const originals = record ? originalsOf(record) : [];
   const describeOriginals = useDescriptions(originals.map((path) => ({ path })));
   const [editing, setEditing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
-  if (project === null) return null;
   if (editing && info && options) {
     return (
       <EditDataset
@@ -252,7 +249,7 @@ export function Dataset({ name }: { name: string }) {
     if (!info || !options) return;
     const canRedo =
       record !== null && originals.every((original) => !describeOriginals(original).error);
-    setEditing(canRedo ? draftOfPreparation(info, options, record, root) : draft);
+    setEditing(canRedo ? draftOfPreparation(info, options, record, project) : draft);
   };
   // (one that cannot be read, or shown, says so in place of the screen, as
   // every screen does)
@@ -282,9 +279,7 @@ export function Dataset({ name }: { name: string }) {
                 <DatasetViewer
                   resolved={resolved}
                   dataset={
-                    hasErrors(datasetProblems) || isReading(resolved)
-                      ? null
-                      : { project: root, options }
+                    hasErrors(datasetProblems) || isReading(resolved) ? null : { project, options }
                   }
                   edits={null}
                   selection={selection}
@@ -298,10 +293,10 @@ export function Dataset({ name }: { name: string }) {
                   {preparation.isLoading ? (
                     <p className="note">…</p>
                   ) : (
-                    <MadeFrom project={root} info={info} dataset={options} record={record} />
+                    <MadeFrom project={project} info={info} dataset={options} record={record} />
                   )}
                 </Section>
-                <Files project={root} resolved={resolved} />
+                <Files project={project} resolved={resolved} />
                 <Section id="ds-properties" title="Properties">
                   <DataProperties resolved={resolved} kindTitle={title} />
                 </Section>
@@ -338,23 +333,22 @@ function EditDataset({
   initial: Draft;
   onDone: () => void;
 }) {
-  const { project } = useStudio();
-  const root = project ?? '.';
-  const editor = useEditor(root, info.kind, initial);
+  const project = useProjectPath();
+  const editor = useEditor(project, info.kind, initial);
   // (edited since it opened: from the dataset as it was then)
-  const saving = useSaveBlocks(root, [{ folder: 'datasets', name, saved }], true);
+  const saving = useSaveBlocks(project, [{ folder: 'datasets', name, saved }], true);
   const remove = useDeleteData();
   const client = useQueryClient();
   // (asked before its files are prepared)
   const to = useRef<SharedAnswer>('all');
-  const commit = useCommit(root, editor, async (options, prepared) => {
+  const commit = useCommit(project, editor, async (options, prepared) => {
     const content = savedAgain(info, saved, options, prepared);
     if (!(await saving.write([content], to.current))) return;
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
     if (record) {
       const kept = new Set(
-        Object.values(draftOfDataset(info, content, root).items).flatMap((item) =>
+        Object.values(draftOfDataset(info, content, project).items).flatMap((item) =>
           Object.values(item.files).map((file) => file.file),
         ),
       );
@@ -394,7 +388,7 @@ function EditDataset({
           />
         </ScreenHead>
         {copying.said}
-        <EditorBody project={root} editor={editor} />
+        <EditorBody project={project} editor={editor} />
       </section>
     </ProblemsProvider>
   );

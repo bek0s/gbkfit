@@ -13,7 +13,7 @@ import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/compon
 import type { ComponentTypes } from '@/entities/galaxy/parts';
 import { asList, type Options } from '@/entities/library/schema';
 import { forRender } from '@/entities/parameter/params';
-import { useStudio } from '@/entities/project/studio';
+import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import {
@@ -49,15 +49,15 @@ export function GalaxyScreen({ name }: { name: string }) {
 }
 
 function GalaxyPage({ name }: { name: string }) {
-  const { project } = useStudio();
+  const project = useProjectPath();
   // (what sees it, remembered for it; the observations of the project)
   const [seenBy, setSeenBy] = useRemembered<string | null>(
     ofWorkspace(`seen-by:${project}/${name}`),
     null,
   );
   const observations = useProject(project).data?.pieces.observations ?? [];
-  const draft = useGalaxyDraft(project ?? '.', name);
-  const head = useBlockHead(project ?? '', 'galaxies', name);
+  const draft = useGalaxyDraft(project, name);
+  const head = useBlockHead(project, 'galaxies', name);
   useUnsaved(draft.edited);
   // (the pieces of the sheet unfolded, by their keys (see Model), in the
   // order they were, remembered for the galaxy (none yet: its first
@@ -91,7 +91,7 @@ function GalaxyPage({ name }: { name: string }) {
   // (what the picture shows; and the scales of its mass, at its values)
   const pictured =
     drawn && something(options) && something(drawn.options) ? drawn.options : undefined;
-  const masses = useGalaxyCurves(project ?? '.', pictured, drawnProperties).data?.masses ?? [];
+  const masses = useGalaxyCurves(project, pictured, drawnProperties).data?.masses ?? [];
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
@@ -99,7 +99,7 @@ function GalaxyPage({ name }: { name: string }) {
   // values of the parameters, as people read them, and its failure to
   // describe the galaxy, if it fails)
   const [settled] = useDebouncedValue(drawnProperties, 300);
-  const ofValues = useGalaxyValuesCheck(project ?? '.', drawn?.options, settled).data;
+  const ofValues = useGalaxyValuesCheck(project, drawn?.options, settled).data;
   const problems = useMemo<Problem[]>(
     () => [
       ...[...draft.problems, ...(ofValues ?? [])].map((p) => ({
@@ -112,8 +112,6 @@ function GalaxyPage({ name }: { name: string }) {
     ],
     [draft.problems, ofValues, draft.describeError],
   );
-
-  if (project === null) return null;
 
   // The field of the view (half its width, arcsec), for the reach of the
   // sliders of lengths and positions

@@ -7,12 +7,13 @@ import type { ReactNode } from 'react';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { overviewOf } from '@/entities/project/navigation';
 import { groupOf, sectionNamed, sectionOf } from '@/entities/project/sections';
-import { useStudio } from '@/entities/project/studio';
+import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
 import { Slash } from '@/features/blocks/ScreenHead';
 import type { components } from '@/shared/api/contract';
 import { usePieceFolders, useProject, useSchema } from '@/shared/api/queries';
+import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
 import { Caret } from '@/shared/ui/button/buttons';
 import { BackIcon, ForwardIcon, Logo } from '@/shared/ui/icons/icons';
@@ -24,7 +25,8 @@ import { ProjectMenu } from './ProjectMenu';
 type ProjectInfo = components['schemas']['ProjectInfo'];
 
 export function Bar() {
-  const { project, screen, go, canGoBack, canGoForward } = useStudio();
+  const { project, screen } = usePlace();
+  const { hasBefore, hasAfter } = useEntries();
   return (
     <header className="bar">
       <div className="bar-start">
@@ -60,7 +62,7 @@ export function Bar() {
               className="bar-button bar-icon"
               title="Back"
               aria-label="Back"
-              disabled={!canGoBack}
+              disabled={!hasBefore}
               onClick={() => window.history.back()}
             >
               <BackIcon />
@@ -70,7 +72,7 @@ export function Bar() {
               className="bar-button bar-icon"
               title="Forward"
               aria-label="Forward"
-              disabled={!canGoForward}
+              disabled={!hasAfter}
               onClick={() => window.history.forward()}
             >
               <ForwardIcon />
@@ -87,7 +89,7 @@ export function Bar() {
 
 // The title of the overview shown (the comparisons, of Compare)
 function SectionTitle() {
-  const { screen } = useStudio();
+  const { screen } = usePlace();
   const { title, groups } = sectionNamed(sectionOf(screen));
   return <h1 className="bar-title">{groups.length === 1 ? groups[0].title : title}</h1>;
 }
@@ -95,7 +97,7 @@ function SectionTitle() {
 // The blocks beside the one shown (none: a new one), to go to: all of them
 // at a glance, then each, with what it is in a word
 function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
-  const { project, go } = useStudio();
+  const project = useProjectPath();
   const info = useProject(project).data;
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   const family = usePieceFolders().data?.find((each) => each.name === folder)?.family;

@@ -28,7 +28,7 @@ import {
   textAt,
   withSampling,
 } from '@/entities/observation/observationOptions';
-import { useStudio } from '@/entities/project/studio';
+import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/editing';
@@ -59,17 +59,16 @@ function readOf(query: { data?: unknown; isLoading: boolean }): Options | null |
 }
 
 export function ObservationScreen({ name }: { name: string }) {
-  const { project, go } = useStudio();
-  const root = project ?? '.';
-  const edited = useEditedBlock(root, 'observations', name);
-  const head = useBlockHead(root, 'observations', name);
+  const project = useProjectPath();
+  const edited = useEditedBlock(project, 'observations', name);
+  const head = useBlockHead(project, 'observations', name);
   const options = edited.options;
   const defs = edited.defs;
   const blocks = edited.blocks;
-  const info = useProject(root).data;
+  const info = useProject(project).data;
   const named = (folder: string, value: unknown) =>
     typeof value === 'string' && (blocks[folder] ?? []).includes(value)
-      ? blockPath(root, info, folder, value)
+      ? blockPath(project, info, folder, value)
       : null;
 
   // (its PSF, LSF and noise, of the project or given in place)
@@ -85,22 +84,26 @@ export function ObservationScreen({ name }: { name: string }) {
   // (its problems as the library finds them, alone; asked again as the
   // pieces it names change)
   const pieces = [psfPiece, lsfPiece, noisePiece];
-  const described = useObservationDescription(root, options, pieces);
+  const described = useObservationDescription(project, options, pieces);
   // (of one that takes its sampling from the data of a fit: the first
   // dataset it is paired with, and the observation on the sampling of it)
   const fromData = described.data?.from_data ?? [];
   const pair = fromData.length > 0 ? info?.pairs.find((p) => p.observation === name) : undefined;
-  const givenByData = useGivenByDataset(root, pair?.dataset ?? null, String(options?.type ?? ''));
+  const givenByData = useGivenByDataset(
+    project,
+    pair?.dataset ?? null,
+    String(options?.type ?? ''),
+  );
   const onData = pair ? givenByData.data?.sampling : undefined;
   const sampled = useMemo(
     () => (options && onData ? withSampling(options, onData) : options),
     [options, onData],
   );
-  const sampling = useObservationSampling(root, sampled, pieces);
+  const sampling = useObservationSampling(project, sampled, pieces);
   // (the widths of its PSF and LSF as the server draws them: the LSF of
   // its channels, which widths in channels and Hanning smoothing are of)
   const psfView = usePsfView(
-    root,
+    project,
     psfOptions ?? {},
     null,
     psfOptions !== undefined && typeof psfOptions.type === 'string',
@@ -114,7 +117,7 @@ export function ObservationScreen({ name }: { name: string }) {
     channel: channel === null ? null : Math.abs(channel),
   };
   const lsfView = useLsfView(
-    root,
+    project,
     lsfOptions ?? {},
     lsfAt,
     lsfOptions !== undefined && typeof lsfOptions.type === 'string',
@@ -130,7 +133,6 @@ export function ObservationScreen({ name }: { name: string }) {
   // (the parts of its instrument hidden in the picture, not saved)
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setCopyProblem(null), [options]);
-  if (project === null) return null;
   const set = edited.set;
   const copyDataset = async (dataset: string) => {
     if (!options) return;

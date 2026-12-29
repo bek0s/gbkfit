@@ -14,7 +14,7 @@ import { useMemo, type ReactNode } from 'react';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
 import { noiseOf, objectAt, pairOf, textAt } from '@/entities/observation/observationOptions';
 import { overviewOf } from '@/entities/project/navigation';
-import { useStudio } from '@/entities/project/studio';
+import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import {
   BlockLink,
   BlockRow,
@@ -82,11 +82,11 @@ function partColumns(title: string, size: string, by: string): Column[] {
 }
 
 export function ObservationsOverview() {
-  const { project, screen, go } = useStudio();
+  const project = useProjectPath();
+  const { screen } = usePlace();
   const info = useProject(project).data;
   const pieces = info?.pieces ?? {};
   const defs = useSchema().data?.$defs as Defs | undefined;
-  if (project === null) return null;
   const tab =
     TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   const folder = tab.key;

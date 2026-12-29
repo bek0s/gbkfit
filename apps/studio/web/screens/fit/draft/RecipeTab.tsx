@@ -54,7 +54,7 @@ import {
 } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/params';
 import { freeName } from '@/entities/project/names';
-import { useStudio } from '@/entities/project/studio';
+import { go } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import type { EditedBlock } from '@/features/drafts/editing';
 import {
@@ -232,7 +232,6 @@ function Piece({
   taken?: string[];
   children: ReactNode;
 }) {
-  const { go } = useStudio();
   const [isOpen, setIsOpen] = useState(false);
   const open = piece === null ? undefined : () => go({ kind: 'block', folder, name: piece });
   return (
@@ -763,7 +762,6 @@ function ObservationsBlock({
 // the old; its options rows under it), or likelihoods by observation, as
 // the file gives them; the home of their problems
 function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
-  const { go } = useStudio();
   const likelihoods = setup.likelihoods;
   const own = isObject(likelihoods) && typeof likelihoods.type === 'string' ? likelihoods : null;
   const type = own ? String(own.type) : 'gauss';
@@ -901,7 +899,6 @@ function FitterBlock({
   draft: EditedBlock;
   defs: Defs;
 }) {
-  const { go } = useStudio();
   const shared = draft.blocks.fitters ?? [];
   const kinds = useFitterKinds().data ?? [];
   const types = typesOf(defs, 'fitter');
