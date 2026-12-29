@@ -6,8 +6,13 @@ import { hasValues } from '@/entities/project/blockKinds';
 import type { PieceFolder } from '@/entities/project/projectIndex';
 import { pieceKey, piecesKey, projectChanged } from '@/entities/project/renew';
 import { ANY, call } from '@/shared/api/client';
-import type { Options, Piece, PieceContent, PieceRef } from '@/shared/api/contract';
-import { keyed } from '@/shared/api/queries';
+import type {
+  Options,
+  Piece,
+  PieceContent,
+  PieceRef,
+  UnreadablePiece,
+} from '@/shared/api/contract';
 
 // A block of a project by its folder and name (null: none): its options, and
 // of a galaxy or a lens the values of its parameters
@@ -22,8 +27,9 @@ export function usePieces(
   folder: PieceFolder,
   names: (string | null)[],
 ): (Piece | undefined)[] {
-  const queries = keyed(names.map((name) => pieceQuery(project, folder, name)));
-  return useQueries({ queries }).map((result) => result.data);
+  const asked = [...new Set(names.filter((name) => name !== null))];
+  const read = useQueries({ queries: asked.map((name) => pieceQuery(project, folder, name)) });
+  return names.map((name) => (name === null ? undefined : read[asked.indexOf(name)].data));
 }
 
 export function pieceQuery(project: string, folder: PieceFolder, name: string | null) {
@@ -43,9 +49,22 @@ export function pieceQuery(project: string, folder: PieceFolder, name: string | 
 export function usePiecesOf(project: string, folder: PieceFolder): Piece[] | undefined {
   return useQuery({
     queryKey: piecesKey(project, folder),
-    queryFn: () => call('get', '/pieces', { query: { project, folder } }),
-  }).data?.filter((piece) => 'content' in piece);
+    queryFn: async ({ client, signal }) => {
+      const pieces = await call('get', '/pieces', { query: { project, folder }, signal });
+      // The screen of each opens with what is known of it
+      for (const piece of pieces.filter(isRead))
+        client.setQueryData<Piece>(
+          pieceKey(project, folder, piece.name),
+          (known) => known ?? piece,
+        );
+      return pieces;
+    },
+    select: readOf,
+  }).data;
 }
+
+const isRead = (piece: Piece | UnreadablePiece): piece is Piece => 'content' in piece;
+const readOf = (pieces: (Piece | UnreadablePiece)[]): Piece[] => pieces.filter(isRead);
 
 // The text of a piece of options, as a project writes it (YAML, block style)
 export function usePieceText() {

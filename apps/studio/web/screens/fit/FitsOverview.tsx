@@ -22,8 +22,8 @@ import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { comparedRuns } from '@/entities/fit/shownRuns';
 import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
-import { isObject, titleOf, type Defs } from '@/entities/library/schema';
-import { usePiece } from '@/entities/piece/queries';
+import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
+import { usePiece, usePiecesOf } from '@/entities/piece/queries';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { useProject, useReferences } from '@/entities/project/queries';
@@ -111,10 +111,21 @@ const FIT_COLUMNS: Column[] = [
 export function FitTable({ project, fits }: { project: string; fits: string[] }) {
   const defs = useDefs();
   const info = useProject(project).data;
+  const pieces = usePiecesOf(project, 'setups');
+  const setups = useMemo(
+    () => new Map(pieces?.map(({ name, content }) => [name, content])),
+    [pieces],
+  );
   return (
     <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
       {(row) => (
-        <FitRow project={project} defs={defs} fitters={info?.names.fitters ?? []} {...row} />
+        <FitRow
+          project={project}
+          setup={setups.get(row.name)}
+          defs={defs}
+          fitters={info?.names.fitters ?? []}
+          {...row}
+        />
       )}
     </BlockTable>
   );
@@ -129,12 +140,18 @@ const LIST_CAP = 26;
 function FitRow({
   project,
   name,
+  setup,
   defs,
   fitters,
   focus,
   onValues,
-}: { project: string; defs: Defs | undefined; fitters: string[] } & TableRow) {
-  const setup = usePiece(project, 'setups', name).data?.content;
+}: {
+  project: string;
+  // Its recipe; undefined: not read yet, or it cannot be
+  setup: Options | undefined;
+  defs: Defs | undefined;
+  fitters: string[];
+} & TableRow) {
   const described = useSetupDescription(setup ? { project, name, content: setup } : null);
   const problems = (described.data?.problems ?? []) as Problem[];
   const known = useRunsOf(project, name);

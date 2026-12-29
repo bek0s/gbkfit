@@ -5,7 +5,6 @@ import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { evaluationQuery, type Evaluated } from '@/entities/evaluation/queries';
 import { useRunDetails } from '@/entities/run/queries';
 import type { AnyRun, FitResult, RunDetail } from '@/shared/api/contract';
-import { keyed } from '@/shared/api/queries';
 
 export interface CompareResult {
   // The run, its title, that short (beside the others) and its name in
@@ -55,6 +54,14 @@ export function useKnown(results: CompareResult[], dataset: string, withOthers: 
     fit: details[i].data?.result ?? null,
     evaluation: evaluations[i],
   }));
+}
+
+// Queries side by side: each that is not asked has a key of its own, by which there is
+// nothing, not what was known when it was
+function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolean }>(queries: Q[]): Q[] {
+  return queries.map((query, i) =>
+    query.enabled === false ? { ...query, queryKey: ['none', i] } : query,
+  );
 }
 
 // The observation of a dataset by a result (undefined: it did not fit it)
