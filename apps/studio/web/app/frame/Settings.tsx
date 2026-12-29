@@ -17,7 +17,8 @@ import {
   useMantineColorScheme,
   type MantineColorScheme,
 } from '@mantine/core';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import clsx from 'clsx';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { deviceName, deviceOf, isDriver, memoryText } from '@/entities/library/devices';
 import { useDevices } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
@@ -99,10 +100,32 @@ function Setting({ name, help, children }: { name: string; help?: string; childr
   );
 }
 
+// One of a group of choices, each a sample of what it is: a radio of the browser, which has
+// its keys, that is not seen itself
+const Choice = ({
+  of,
+  className,
+  isChosen,
+  onChoose,
+  children,
+}: {
+  of: string;
+  className: string;
+  isChosen: boolean;
+  onChoose: () => void;
+  children: ReactNode;
+}) => (
+  <label className={clsx(styles.choice, className)}>
+    <input type="radio" name={of} checked={isChosen} onChange={onChoose} />
+    {children}
+  </label>
+);
+
 function Appearance() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const inUse = useComputedColorScheme('dark');
   const theme = useTheme();
+  const group = useId();
   return (
     <>
       <Setting name="Light or dark">
@@ -120,20 +143,19 @@ function Appearance() {
       <Setting name="Theme">
         <div className={styles.themes} role="radiogroup" aria-label="Theme">
           {THEMES.map((each) => (
-            <button
+            <Choice
               key={each.id}
-              type="button"
-              role="radio"
-              aria-checked={each.id === theme.id}
+              of={group}
               className={styles.theme}
-              onClick={() => setTheme(each.id)}
+              isChosen={each.id === theme.id}
+              onChoose={() => setTheme(each.id)}
             >
               <ThemeSample scheme={each[inUse]} />
               <span className={styles.themeName}>
                 {each.label}
                 {each.id === theme.id && <CheckIcon />}
               </span>
-            </button>
+            </Choice>
           ))}
         </div>
       </Setting>
@@ -161,18 +183,18 @@ function Layout() {
 function Maps() {
   const chosen = useColourMap();
   const tokens = useTokens();
+  const group = useId();
   return (
     <>
       <Setting name="Colour map" help="Except velocities and residuals">
         <div className={styles.maps} role="radiogroup" aria-label="Colour map">
           {COLOUR_MAPS.map(({ name, label }) => (
-            <button
+            <Choice
               key={name}
-              type="button"
-              role="radio"
-              aria-checked={name === chosen.map}
+              of={group}
               className={styles.map}
-              onClick={() => setColourMap({ map: name })}
+              isChosen={name === chosen.map}
+              onChoose={() => setColourMap({ map: name })}
             >
               <span
                 className={styles.ramp}
@@ -180,7 +202,7 @@ function Maps() {
               />
               <span>{label}</span>
               {name === chosen.map && <CheckIcon />}
-            </button>
+            </Choice>
           ))}
         </div>
         <Checkbox

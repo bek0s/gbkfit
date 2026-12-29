@@ -53,6 +53,17 @@
     color: var(--warn);
   }
 
+  /* What is chosen by its sample, whose radio is not seen */
+  .choice {
+    position: relative;
+    cursor: pointer;
+  }
+  .choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* Each theme is a sample of the Studio in its colours, and its name; the
      one chosen is outlined in the accent */
   .themes {
@@ -64,10 +75,6 @@
   .theme {
     display: grid;
     gap: 6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    text-align: left;
   }
   .themeName {
     display: flex;
@@ -78,20 +85,13 @@
     --icon-size: 14px;
     --icon-color: var(--accent-text);
   }
-  .theme[aria-checked='true'] .themeName {
+  .theme:has(:checked) .themeName {
     color: var(--fg);
   }
   .theme:hover .sample {
     border-color: var(--line2);
   }
-  .theme[aria-checked='true'] .sample {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .theme:focus-visible {
-    outline: none;
-  }
-  .theme:focus-visible .sample {
+  .theme:has(:checked) .sample {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
@@ -201,10 +201,7 @@
     align-items: center;
     gap: 10px;
     padding: 5px 8px;
-    border: 0;
     border-radius: 6px;
-    background: none;
-    text-align: left;
     font: var(--text-body);
     color: var(--fg2);
     --icon-size: 14px;
@@ -213,9 +210,13 @@
   .map:hover {
     background: var(--panel2);
   }
-  .map[aria-checked='true'] {
+  .map:has(:checked) {
     background: var(--sel);
     color: var(--fg);
+  }
+  .map:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .ramp {
     height: 12px;
