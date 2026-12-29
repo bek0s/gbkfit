@@ -50,6 +50,7 @@ __all__ = [
 
 
 class EvaluationRequest(Model):
+    """A model to evaluate through its observation."""
     of: Subject
     views: tuple[AnyView, ...] = ()
     """Those to answer with it: e.g. those on the screen."""
@@ -70,6 +71,7 @@ type Source = Annotated[
 
 
 class ViewsRequest(Model):
+    """Views to cut from a model or from data."""
     of: Source
     views: tuple[AnyView, ...] = Field(min_length=1)
 

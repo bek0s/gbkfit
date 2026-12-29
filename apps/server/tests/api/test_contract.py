@@ -44,6 +44,12 @@ def test_the_contract_says_what_each_body_is_as_openapi_does():
                     assert content['schema'], path
 
 
+def test_each_shape_says_what_it_is():
+    schemas = openapi()['components']['schemas']
+    assert [name for name, schema in schemas.items()
+            if 'properties' in schema and not schema.get('description')] == []
+
+
 def test_each_event_has_an_order_or_what_it_tells_has():
     schemas = openapi()['components']['schemas']
 

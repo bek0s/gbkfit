@@ -77,12 +77,14 @@ class EvaluatedItem(Model):
 
 
 class ObservationStatistics(Model):
+    """How well a model fits the data of one observation."""
     label: str
     chi2_per_point: float | None
     """It counts no free parameter; null: no data."""
 
 
 class EvaluationStatistics(Model):
+    """How well a model fits its data, all and of each observation."""
     reduced_chi2: float | None
     """As a fit counts it; null: undefined."""
     observations: tuple[ObservationStatistics, ...]

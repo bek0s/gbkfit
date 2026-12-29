@@ -65,6 +65,7 @@ class PlanesRequest(ArraysRequest):
 
 
 class Pixel(Model):
+    """One pixel, counted from 0."""
     kind: Literal['pixel'] = 'pixel'
     x: int
     y: int
@@ -80,6 +81,7 @@ class Box(Model):
 
 
 class WholeField(Model):
+    """All the pixels."""
     kind: Literal['field'] = 'field'
 
 

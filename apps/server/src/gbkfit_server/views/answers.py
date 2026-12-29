@@ -36,6 +36,7 @@ type MaskKind = Literal['signal', 'data', 'none']
 
 
 class Plane(Model):
+    """A channel of a cube, or a map."""
     kind: ArrayKind
     array: str
     """Its name among the arrays; (ny, nx)."""
@@ -47,6 +48,7 @@ class Plane(Model):
 
 
 class PlanesView(Model):
+    """The same channel of the cubes of an item, or its maps."""
     view: Literal['planes'] = 'planes'
     channel: int
     """From 0."""
@@ -57,12 +59,14 @@ class PlanesView(Model):
 
 
 class Spectrum(Model):
+    """Values along the spectral axis."""
     kind: ArrayKind
     unit: Unit
     values: Series
 
 
 class SpectraView(Model):
+    """The spectra of a pixel, or summed over a region."""
     view: Literal['spectra'] = 'spectra'
     spectral_axis: SpectralAxis | None
     """null: not known."""
@@ -73,6 +77,7 @@ class SpectraView(Model):
 
 
 class ProfilesView(Model):
+    """The spectra summed over the pixels where the data have signal."""
     view: Literal['profiles'] = 'profiles'
     spectral_axis: SpectralAxis | None
     """null: not known."""
@@ -82,6 +87,7 @@ class ProfilesView(Model):
 
 
 class MomentMap(Model):
+    """A map of a moment of the lines of a cube."""
     kind: LightKind
     name: MomentName
     array: str
@@ -109,6 +115,7 @@ class MomentsView(Model):
 
 
 class PV(Model):
+    """A position-velocity diagram of a cube."""
     kind: ArrayKind
     array: str
     """Its name among the arrays; (channels, positions)."""
@@ -116,6 +123,7 @@ class PV(Model):
 
 
 class PVView(Model):
+    """Position-velocity diagrams along one slit."""
     view: Literal['pv'] = 'pv'
     positions: tuple[float, ...]
     """Pixels from the centre, positive towards the angle."""

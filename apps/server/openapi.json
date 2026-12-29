@@ -5282,7 +5282,8 @@
         "required": [
           "of"
         ],
-        "title": "EvaluationRequest"
+        "title": "EvaluationRequest",
+        "description": "A model to evaluate through its observation."
       },
       "EvaluationStatistics": {
         "properties": {
@@ -5311,7 +5312,8 @@
           "reduced_chi2",
           "observations"
         ],
-        "title": "EvaluationStatistics"
+        "title": "EvaluationStatistics",
+        "description": "How well a model fits its data, all and of each observation."
       },
       "Evidence": {
         "properties": {
@@ -7869,7 +7871,8 @@
           "array",
           "unit"
         ],
-        "title": "MomentMap"
+        "title": "MomentMap",
+        "description": "A map of a moment of the lines of a cube."
       },
       "MomentName": {
         "type": "string",
@@ -8344,7 +8347,8 @@
           "label",
           "chi2_per_point"
         ],
-        "title": "ObservationStatistics"
+        "title": "ObservationStatistics",
+        "description": "How well a model fits the data of one observation."
       },
       "OptionPath": {
         "items": {
@@ -8571,7 +8575,8 @@
           "array",
           "unit"
         ],
-        "title": "PV"
+        "title": "PV",
+        "description": "A position-velocity diagram of a cube."
       },
       "PVRequest": {
         "properties": {
@@ -8691,7 +8696,8 @@
           "spectral_axis",
           "diagrams"
         ],
-        "title": "PVView"
+        "title": "PVView",
+        "description": "Position-velocity diagrams along one slit."
       },
       "Pair": {
         "properties": {
@@ -9125,7 +9131,8 @@
           "x",
           "y"
         ],
-        "title": "Pixel"
+        "title": "Pixel",
+        "description": "One pixel, counted from 0."
       },
       "Placement": {
         "properties": {
@@ -9300,7 +9307,8 @@
           "display_range",
           "data_range"
         ],
-        "title": "Plane"
+        "title": "Plane",
+        "description": "A channel of a cube, or a map."
       },
       "PlanesRequest": {
         "properties": {
@@ -9390,7 +9398,8 @@
           "position",
           "planes"
         ],
-        "title": "PlanesView"
+        "title": "PlanesView",
+        "description": "The same channel of the cubes of an item, or its maps."
       },
       "Point": {
         "prefixItems": [
@@ -9919,7 +9928,8 @@
           "npixels",
           "spectra"
         ],
-        "title": "ProfilesView"
+        "title": "ProfilesView",
+        "description": "The spectra summed over the pixels where the data have signal."
       },
       "ProgressChanged": {
         "properties": {
@@ -12219,7 +12229,8 @@
           "npixels",
           "spectra"
         ],
-        "title": "SpectraView"
+        "title": "SpectraView",
+        "description": "The spectra of a pixel, or summed over a region."
       },
       "SpectralAxis": {
         "properties": {
@@ -12413,7 +12424,8 @@
           "unit",
           "values"
         ],
-        "title": "Spectrum"
+        "title": "Spectrum",
+        "description": "Values along the spectral axis."
       },
       "StartRun": {
         "properties": {
@@ -12775,7 +12787,8 @@
           "of",
           "views"
         ],
-        "title": "ViewsRequest"
+        "title": "ViewsRequest",
+        "description": "Views to cut from a model or from data."
       },
       "WaitingRun": {
         "properties": {
@@ -12838,7 +12851,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "WholeField"
+        "title": "WholeField",
+        "description": "All the pixels."
       },
       "WidthUnit": {
         "properties": {
