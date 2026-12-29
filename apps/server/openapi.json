@@ -5139,7 +5139,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: no data."
+            "description": "null: no data, or data that no fit could compare with it (the\nproblems say why)."
           },
           "parts": {
             "items": {

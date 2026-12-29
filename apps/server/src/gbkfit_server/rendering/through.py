@@ -15,6 +15,7 @@ import gbkfit.setup
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import dataset_parser
 from gbkfit.model import Galaxy, galaxy_parser
+from gbkfit.objective import Likelihoods, Objective
 from gbkfit.observation import (
     GroupPlan,
     ObservationGroup,
@@ -24,7 +25,7 @@ from gbkfit.observation import (
 from gbkfit.outputs import Output
 from gbkfit.params import ParamValues
 from gbkfit.project import Project
-from gbkfit_server.errors import input_errors
+from gbkfit_server.errors import MISTAKES, input_errors, message_of
 from gbkfit_server.model import Point
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.placement import placement_of
@@ -34,7 +35,14 @@ from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyThrough
 
 from .context import RenderContext
-from .evaluated import Evaluated, Items, evaluated_through, items_of
+from .evaluated import (
+    Evaluated,
+    EvaluationStatistics,
+    Items,
+    evaluated_through,
+    items_of,
+    statistics_of,
+)
 from .field import field_width, galaxy_centre, values_of
 from .kept import LoadedModel
 from .library_warnings import Made
@@ -111,6 +119,7 @@ class LoadedThrough(LoadedModel):
         # Made at the first evaluation, and the plan again after one
         # that warned: it says some warnings once
         self._plan: Made[GroupPlan] | None = None
+        self._objective: Made[Objective] | None = None
         self._has_warned = False
         self._data: Made[Items] | None = None
 
@@ -137,7 +146,7 @@ class LoadedThrough(LoadedModel):
         """
         if self._plan is None or self._has_warned:
             # Without the old one: there may be no room for both
-            self._plan = None
+            self._plan = self._objective = None
             self._plan = Made.by(lambda: self.group.plan(context.driver))
         plan = self._plan.value
 
@@ -162,6 +171,39 @@ class LoadedThrough(LoadedModel):
             for name, kinds in part.items():
                 items.setdefault(name, {}).update(kinds)
         return items
+
+    def statistics(
+            self, values: ParamValues, notes: list[str]
+    ) -> EvaluationStatistics | None:
+        """
+        Return the statistics of its model, once it is evaluated, as a
+        fit counts them that has nothing free; None without data, or
+        with data that no fit could compare with it, as the notes then
+        say.
+        """
+        if self._dataset is None:
+            return None
+        assert self._plan is not None
+        plan = self._plan.value
+
+        def prepared() -> Objective:
+            objective = Objective(
+                plan, Likelihoods(self.group, [self._dataset]))
+            objective.prepare()
+            return objective
+        try:
+            if self._objective is None:
+                self._objective = Made.by(prepared)
+            objective = self._objective.value
+            evaluation = Made.by(lambda: objective.evaluate(values))
+        except MISTAKES as e:
+            notes.append(f"no statistics: {message_of(e)}")
+            return None
+        # What its model warned of is said already
+        notes += [
+            note for note in (*self._objective.notes, *evaluation.notes)
+            if note not in notes]
+        return statistics_of(self.group, objective, evaluation.value, 0)
 
     def _mock(
             self, context: RenderContext, plan: GroupPlan, values: ParamValues
@@ -232,6 +274,7 @@ def evaluate_through(
             if subject.shift == 'into-field' else subject.shift
         values = _shifted(galaxy, values, shift)
         items = loaded.evaluate(context, values, subject.with_mock, notes)
+        statistics = loaded.statistics(values, notes)
     # They call an observation without a name by its position
     if isinstance(subject.observation, str):
         notes = [note.replace(
@@ -240,7 +283,7 @@ def evaluate_through(
     return evaluated_through(
         seen, items, loaded.files + value_files, notes,
         lines=lines_in_cube(seen, galaxy, values), shift=shift,
-        placement=placement_of(galaxy, values, seen))
+        placement=placement_of(galaxy, values, seen), statistics=statistics)
 
 
 def _shift_into(

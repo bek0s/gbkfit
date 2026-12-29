@@ -10,14 +10,16 @@ from typing import Any, Literal, cast
 import numpy as np
 
 from gbkfit.grid import GridData, SpectraData
+from gbkfit.objective import Objective, ObjectiveEvaluation
 from gbkfit.observation import (
+    ObservationGroup,
     ObservationSky,
     ObservationSlitSpectra,
     ObservationVisibilities,
 )
 from gbkfit.outputs import Output
 from gbkfit.units import format_unit
-from gbkfit_server.model import Model, Point, Problem, Unit
+from gbkfit_server.model import Model, Point, Problem, Unit, finite
 from gbkfit_server.scene.axes import (
     KMS,
     ChannelVelocities,
@@ -52,7 +54,8 @@ __all__ = [
     'Items',
     'ObservationStatistics',
     'evaluated_through',
-    'items_of'
+    'items_of',
+    'statistics_of'
 ]
 
 
@@ -110,7 +113,10 @@ class EvaluationFacts(Model):
     rotation: Rotation | None
     """null: that galaxy has none, or is lensed."""
     statistics: EvaluationStatistics | None
-    """null: no data."""
+    """
+    null: no data, or data that no fit could compare with it (the
+    problems say why).
+    """
     parts: tuple[str, ...]
     """Those of the model whose light can be seen alone."""
     problems: tuple[Problem, ...]
@@ -315,6 +321,25 @@ def _beam_cards(observation: Any, item: str) -> dict[str, float]:
     return dict(
         BMAJ=float(beam.bmaj) / 3600, BMIN=float(beam.bmin) / 3600,
         BPA=float(beam.bpa))
+
+
+def statistics_of(
+        group: ObservationGroup, objective: Objective,
+        evaluation: ObjectiveEvaluation, nfree: int
+) -> EvaluationStatistics:
+    """
+    Return the statistics of the last evaluation of an objective, of a
+    group and a number of free elements.
+    """
+    each = objective.observation_reduced_chi2()
+    return EvaluationStatistics(
+        reduced_chi2=finite(
+            objective.statistics(evaluation, nfree).reduced_chi2),
+        observations=tuple(
+            ObservationStatistics(
+                label=group.observation_label(i),
+                chi2_per_point=finite(each.get(i)))
+            for i in range(group.nobservations())))
 
 
 def _item_unit(observation: Any, item: str) -> Unit:

@@ -506,6 +506,45 @@ def test_the_model_of_a_cube_is_given_as_fits_with_its_rotation(client):
         of=of, item='spectra', kind='data')).status_code == 422
 
 
+def test_a_galaxy_beside_data_has_its_statistics(client, root):
+    # Of data that are its own model and two of their errors more: 4 for
+    # each point
+    assert evaluated(client, through(CUBE, GAS))[0]['statistics'] is None
+    response = client.post('/api/v1/evaluations/fits', json=dict(
+        of=through(CUBE, GAS), item='spectra', kind='model'))
+    with fits.open(io.BytesIO(response.content)) as hdus:
+        data = hdus[0].data = hdus[0].data + 0.2
+        hdus.writeto(pathlib.Path(root, 'study/data.fits'))
+    beside = through(CUBE, GAS, dataset=dict(
+        type='pixel_spectra', data='data.fits', error=0.1))
+
+    def chi2(**values):
+        seen, _ = evaluated(client, beside | dict(values=values))
+        [own] = seen['statistics']['observations']
+        assert own['chi2_per_point'] == seen['statistics']['reduced_chi2']
+        return own['chi2_per_point']
+    assert chi2() == pytest.approx(4, rel=1e-3)
+    # Of no light, that of the data alone
+    assert chi2(rpt_a=0) == pytest.approx(np.mean((data / 0.1) ** 2))
+
+
+def test_a_galaxy_says_why_it_has_no_statistics(client, root):
+    # Beside a map of velocities, which its model can lack: a fit asks
+    # what such a pixel costs
+    header = fits.Header(dict(
+        CTYPE1='RA---TAN', CRVAL1=10.0, CRPIX1=10.5, CDELT1=-1 / 3600,
+        CTYPE2='DEC--TAN', CRVAL2=-30.0, CRPIX2=5.5, CDELT2=1 / 3600))
+    fits.writeto(
+        pathlib.Path(root, 'study/map.fits'), np.ones((10, 20)), header)
+    seen, _ = evaluated(client, through(
+        dict(type='pixel_moments', orders=[1], spectral=CUBE['spectral']),
+        GAS, dataset=dict(
+            type='pixel_moments', moment1=dict(data='map.fits', error=1))))
+    assert seen['statistics'] is None
+    [problem] = seen['problems']
+    assert problem['message'].startswith('no statistics: missing_residual')
+
+
 def test_the_velocities_of_an_evaluation_are_said_as_stated(client, root):
     def axis(of):
         return evaluated(client, of)[0]['spectral_axis']

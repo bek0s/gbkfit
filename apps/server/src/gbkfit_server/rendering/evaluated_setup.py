@@ -6,10 +6,7 @@ data, the residuals and the statistics; or a run, at its best fit.
 
 from gbkfit.observation import ObservationGroup
 from gbkfit.outputs import Output
-from gbkfit.params import ParamSpace
-from gbkfit.setup import SetupEvaluation
 from gbkfit_server.errors import Invalid
-from gbkfit_server.model import finite
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.parts import part_model, parts_of
 from gbkfit_server.scene.placement import (
@@ -22,10 +19,9 @@ from gbkfit_server.scene.rotation import major_rotation
 from .context import RenderContext
 from .evaluated import (
     Evaluated,
-    EvaluationStatistics,
-    ObservationStatistics,
     evaluated_through,
     items_of,
+    statistics_of,
 )
 from .loaded_setup import LoadedSetup, SetupParams
 
@@ -77,7 +73,10 @@ def evaluate_setup(
     chosen = statistics = None
     if part is None:
         # Of this evaluation, the last of its objective
-        statistics = _statistics(loaded, params.space, evaluation)
+        if loaded.objective is not None and evaluation.objective is not None:
+            statistics = statistics_of(
+                group, loaded.objective, evaluation.objective,
+                len(params.space.free_elements()))
         items = loaded.model(observation, evaluation, notes)
     elif part not in parts:
         raise Invalid(f"the observation sees no part '{part}'")
@@ -133,25 +132,3 @@ def _is_lensed(group: ObservationGroup, index: int) -> bool:
     return multiplane is not None and any(
         index in plane.galaxies and multiplane.lensed(p)
         for p, plane in enumerate(multiplane.planes()))
-
-
-def _statistics(
-        loaded: LoadedSetup, space: ParamSpace, evaluation: SetupEvaluation
-) -> EvaluationStatistics | None:
-    """
-    Return the statistics of the last evaluation of a setup, or None if
-    no observation has data.
-    """
-    objective, group = loaded.objective, loaded.group
-    if objective is None or evaluation.objective is None:
-        return None
-    whole = objective.statistics(
-        evaluation.objective, len(space.free_elements()))
-    each = objective.observation_reduced_chi2()
-    return EvaluationStatistics(
-        reduced_chi2=finite(whole.reduced_chi2),
-        observations=tuple(
-            ObservationStatistics(
-                label=group.observation_label(i),
-                chi2_per_point=finite(each.get(i)))
-            for i in range(group.nobservations())))
