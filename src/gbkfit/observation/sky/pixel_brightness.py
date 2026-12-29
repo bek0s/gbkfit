@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from gbkfit.config import check_options
+from gbkfit.config import InputError, check_options
 from gbkfit.dataset import Data, DatasetPixelBrightness
 from gbkfit.driver import Driver
 from gbkfit.grid import (
@@ -69,8 +69,9 @@ class ObservationPixelBrightness(ObservationSky):
     Raises
     ------
     ValueError
-        If median_size is not an odd number of at least 3, or an option
-        of every observation on the sky is not valid
+        If median_size is not an odd number of at least 3, the noise is
+        correlated along the spectral axis, which an image has not, or
+        an option of every observation on the sky is not valid
         (see ObservationSky).
     """
 
@@ -131,6 +132,10 @@ class ObservationPixelBrightness(ObservationSky):
         grid = self._options(dict(
             size=size, step=step, rpix=rpix, rval=rval, rota=rota))
         check_median_size(median_size)
+        if noise is not None and noise.correlations()[1] is not None:
+            raise InputError(
+                f"no spectral axis in {self.type()} data · remove it",
+                ['noise', 'spectral_correlation'])
         self._median_size = median_size
         super().__init__(
             self._make_grid(**grid), source_grid, instrument, tracer,

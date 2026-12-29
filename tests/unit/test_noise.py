@@ -8,8 +8,10 @@ import astropy.units as u
 import numpy as np
 import pytest
 
+from gbkfit.config import InputError
 from gbkfit.grid import make_grid
 from gbkfit.instrument import LSFConvolution, LSFHanning, PSFGauss
+from gbkfit.observation import observation_parser
 from gbkfit.observation.noise import (
     NoiseGauss, NoisePoisson, NoiseStudentT, noise_parser)
 
@@ -251,6 +253,16 @@ def test_a_spectral_correlation_is_drawn_on_the_channels_of_the_data():
                                            "noise is drawn on the channels"):
         NoiseGauss(rms=1, spectral_correlation=LSFHanning(0.5)).draw(
             np.random.default_rng(), GRID, None, SIGNAL)
+
+
+def test_an_image_refuses_a_spectral_correlation():
+    # It has no channels to correlate, and says so as it is made
+    with pytest.raises(InputError, match="no spectral axis") as caught:
+        observation_parser.load(dict(
+            type='pixel_brightness', size=[8, 8], step=[1, 1],
+            noise=dict(type='gauss', rms=1,
+                       spectral_correlation=dict(type='hanning'))))
+    assert caught.value.config_path == ['noise', 'spectral_correlation']
 
 
 def test_a_varying_correlation_covers_the_channels():
