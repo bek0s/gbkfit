@@ -74,7 +74,9 @@ def sample_info(cls):
 
 def registered_types(parsers):
     return [
-        pytest.param(parser, cls, id=f'{name}-{cls.type()}')
+        pytest.param(
+            parser, cls, id=f'{name}-{cls.type()}',
+            marks=[pytest.mark.cuda] if cls.type() == 'cuda' else [])
         for name, parser in parsers.items()
         for cls in parser.registered_classes().values()
         if cls.type() not in FILE_TYPES]

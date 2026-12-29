@@ -133,6 +133,8 @@ build = ['cp314-*']
 skip = ['*-musllinux_*']
 archs = ['auto64']
 test-groups = ['test']
+# What the tests of the fitters and of visibilities need
+test-extras = ['cmaes', 'dynesty', 'emcee', 'finufft', 'lmfit', 'nautilus']
 test-sources = ['tests', 'pyproject.toml']
 test-command = 'pytest tests -m "not cuda"'
 test-environment = { GBKFIT_REQUIRE_DRIVERS = 'host' }

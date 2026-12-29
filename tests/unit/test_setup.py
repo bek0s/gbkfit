@@ -504,9 +504,12 @@ def test_a_configuration_without_data_cannot_fit():
     assert model['brightness'].data.sum() > 0
     with pytest.raises(ValueError, match="a fit needs a fitter"):
         loaded.fit()
-    # A configuration of a fit, with workers even of MPI outside a job,
-    # loads without data, e.g. to draw mocks, but does not fit: audit
+
+
+def test_a_configuration_of_a_fit_without_data_loads_but_does_not_fit():
+    # With workers even of MPI outside a job, e.g. to draw mocks: audit
     # 2026-10-31 #27, #28
+    pytest.importorskip('mpi4py')
     loaded = gbkfit.load(dict(
         version=VERSION, galaxies=[GALAXY], observations=[observation()],
         params=PARAMS, fitter=dict(type='scipy.least_squares'),
