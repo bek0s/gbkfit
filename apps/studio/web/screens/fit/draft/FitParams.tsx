@@ -15,7 +15,7 @@
 // it; / finds.
 import clsx from 'clsx';
 import { useRef, useState } from 'react';
-import { asParam, groupsOf, type SetupParam } from '@/entities/fit/groups';
+import { asParam, groupsOf, radiiOf, type SetupParam } from '@/entities/fit/groups';
 import {
   layeredPieces,
   leftoverKeys,
@@ -24,7 +24,6 @@ import {
   withOwnProperty,
   type Options,
 } from '@/entities/fit/recipe';
-import { radiiOf } from '@/entities/fit/resultValues';
 import { isObject, titled, type Defs, type Path } from '@/entities/library/schema';
 import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
 import { usePieces } from '@/entities/piece/queries';

@@ -4,10 +4,9 @@
 // table. Of the curves, those that change with the radius: a value alone
 // is among the parameters.
 import type { ReactNode } from 'react';
-import { curvesTable } from '@/entities/fit/resultTables';
 import { saveCsv } from '@/shared/lib/save';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
-import type { Curve } from '@/shared/plot/curves';
+import { curvesTable, type Curve } from '@/shared/plot/curves';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Figure } from '@/shared/ui/view/Figure';
 import styles from './CurvesView.module.css';

@@ -83,12 +83,14 @@ def write_run_of(root, setup, number, **changes):
     """
     path = f'study/runs/{setup}/{number}'
     folder = pathlib.Path(root, path)
-    config = gbkfit.setup.read_config(
-        str(pathlib.Path(root, f'study/setups/{setup}.yaml'))).config
+    read = gbkfit.setup.read_config(
+        str(pathlib.Path(root, f'study/setups/{setup}.yaml')))
     study = os.path.relpath(pathlib.Path(root, 'study'), folder)
     with gbkfit.outputs.create(str(folder), 'fit') as writer:
-        writer.write('config.yaml', 'config', config | dict(
+        writer.write('config.yaml', 'config', read.config | dict(
             version=FORMAT_VERSION, root=study) | changes)
+        writer.write('setup.json', 'setup', dict(
+            project=study, **read.sources.to_dict()))
     return path
 
 

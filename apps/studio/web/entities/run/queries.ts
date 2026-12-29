@@ -6,6 +6,7 @@ import {
   queryOptions,
   skipToken,
   useMutation,
+  useQueries,
   useQuery,
   type QueryClient,
 } from '@tanstack/react-query';
@@ -53,9 +54,9 @@ export function useRunsOf(project: string, setup: string): AnyRun[] | undefined 
 }
 
 /**
- * A run that changed, or is new: it is so in the list of its project, and
- * its manifest is asked for again; and, once it has ended, its files and
- * what is made of them (one that went on wrote them again).
+ * A run that changed, or is new: it is so in the list of its project, by whose
+ * order it is read again; and, once it has ended, what is made of its best fit
+ * is made again (one that went on has another).
  */
 export function runChanged(client: QueryClient, run: Run): void {
   change(client, run.project, run.order, (runs) =>
@@ -63,9 +64,7 @@ export function runChanged(client: QueryClient, run: Run): void {
       ? runs.map((one) => (one.run === run.run ? run : one))
       : [...runs, run].sort(byNumber),
   );
-  void client.invalidateQueries(
-    isGoing(run) ? { queryKey: ['run', run.run] } : { predicate: naming(run.run) },
-  );
+  if (!isGoing(run)) void client.invalidateQueries({ predicate: madeOf(run.run) });
 }
 
 /**
@@ -75,16 +74,15 @@ export function runChanged(client: QueryClient, run: Run): void {
  */
 export function runDeleted(client: QueryClient, { project, run, order }: RunDeleted): void {
   change(client, project, order, (runs) => runs.filter((one) => one.run !== run));
-  client.removeQueries({ predicate: naming(run) });
+  client.removeQueries({ queryKey: ['run', run] });
+  client.removeQueries({ predicate: madeOf(run) });
 }
 
-// Whether what was read is of a run, or of a file of it
-const naming =
+// Whether what was asked for is made of a run (e.g. its model), not read of it
+const madeOf =
   (run: string) =>
-  ({ queryKey }: { queryKey: readonly unknown[] }) =>
-    queryKey.some(
-      (part) => typeof part === 'string' && (part === run || part.startsWith(`${run}/`)),
-    );
+  ({ queryKey: [kind, ...of] }: { queryKey: readonly unknown[] }) =>
+    kind !== 'run' && of.includes(run);
 
 /**
  * A fit has another name, and its runs with it, or is deleted with them
@@ -140,15 +138,50 @@ function change(
   );
 }
 
+/**
+ * What is read of a run, whose order says that its files changed, stays until it
+ * is read again (null: no run, or none that can be read, asks nothing).
+ */
+const ofRun = (run: AnyRun | null, what: string) => ({
+  queryKey: ['run', run?.run ?? '', what, run && orderOf(run)] as const,
+  enabled: run !== null && orderOf(run) !== null,
+  placeholderData: <Read>(before?: Read, query?: { queryKey: readonly unknown[] }) =>
+    query?.queryKey[1] === run?.run ? before : undefined,
+});
+
+/** The order of a run (null: it cannot be read). */
+const orderOf = (run: AnyRun) => ('order' in run ? run.order : null);
+
+const detailQuery = (run: AnyRun | null) =>
+  queryOptions({
+    ...ofRun(run, 'detail'),
+    queryFn: ({ signal }) => call('get', '/runs/{run}', { path: { run: run!.run }, signal }),
+  });
+
+/** A run with its recipe and its result. */
+export function useRunDetail(run: AnyRun | null) {
+  return useQuery(detailQuery(run));
+}
+
+/** The same of several runs, in their order. */
+export function useRunDetails(runs: AnyRun[]) {
+  return useQueries({ queries: runs.map(detailQuery) });
+}
+
 /** The reports of a run since it started, which the events add to. */
 export function useRunProgress(run: AnyRun | null) {
   return useQuery({
-    queryKey: ['run', run?.run ?? '', 'progress', run && orderOf(run)] as const,
-    enabled: run !== null && orderOf(run) !== null,
-    placeholderData: (previous: ProgressHistory | undefined, query) =>
-      query?.queryKey[1] === run?.run ? previous : undefined,
+    ...ofRun(run, 'progress'),
     queryFn: ({ signal }) =>
       call('get', '/runs/{run}/progress', { path: { run: run!.run }, signal }),
+  });
+}
+
+/** The text of the recipe of a run, as it ran or is to run (null: of one without). */
+export function useRunRecipe(run: AnyRun | null) {
+  return useQuery({
+    ...ofRun(run, 'recipe'),
+    queryFn: ({ signal }) => call('get', '/runs/{run}/recipe', { path: { run: run!.run }, signal }),
   });
 }
 
@@ -158,11 +191,8 @@ const LOG_EVERY = 3000;
 /** The log of a run, of which only what is new is read as it grows. */
 export function useRunLog(run: AnyRun) {
   return useQuery({
-    queryKey: ['run', run.run, 'log', orderOf(run)] as const,
-    enabled: orderOf(run) !== null,
+    ...ofRun(run, 'log'),
     refetchInterval: isGoing(run) ? LOG_EVERY : false,
-    placeholderData: (previous: Log | undefined, query) =>
-      query?.queryKey[1] === run.run ? previous : undefined,
     queryFn: async ({ client, queryKey, signal }): Promise<Log> => {
       const before = client.getQueryData<Log>(queryKey);
       const next = await call('get', '/runs/{run}/log', {
@@ -181,7 +211,7 @@ export function useRunLog(run: AnyRun) {
  */
 export function useRunPosterior(run: AnyRun) {
   return useQuery({
-    queryKey: ['run', run.run, 'posterior', orderOf(run)] as const,
+    ...ofRun(run, 'posterior'),
     structuralSharing: false,
     queryFn: async ({ signal }) => {
       const { header, arrays } = await call('get', '/runs/{run}/posterior', {
@@ -196,9 +226,6 @@ export function useRunPosterior(run: AnyRun) {
     },
   });
 }
-
-/** The order of a run (null: it cannot be read): another says that its files changed. */
-const orderOf = (run: AnyRun) => ('order' in run ? run.order : null);
 
 const byNumber = (a: AnyRun, b: AnyRun) =>
   a.setup === b.setup ? a.number - b.number : a.setup < b.setup ? -1 : 1;

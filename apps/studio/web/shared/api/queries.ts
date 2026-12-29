@@ -318,59 +318,6 @@ function momentsQuery(
   };
 }
 
-// The manifest of a run of a project (see the server's /runs): its task, its
-// times and products), asked again as the server says it changed
-export function useManifest(run: string | null) {
-  return useQuery(manifestQuery(run));
-}
-
-// The manifests of several runs, in their order (undefined until read)
-export function useManifests(runs: string[]) {
-  return useQueries({ queries: keyed(runs.map(manifestQuery)) }).map((result) => result.data);
-}
-
-function manifestQuery(run: string | null) {
-  return {
-    queryKey: ['run', run ?? ''],
-    enabled: run !== null,
-    // (a run just made has no manifest yet: its event asks again)
-    retry: false,
-    queryFn: () => call('get', '/runs/{run}', { path: { run: run ?? '' } }),
-  };
-}
-
-// The text of a file of the workspace (e.g. the log of a run), asked again
-// every few seconds while it may grow (none: once), and as its version
-// changes (e.g. the time its run was last written)
-export function useFileText(path: string | null, every: number | false = false, version = '') {
-  return useQuery({
-    queryKey: ['file', path ?? '', version],
-    enabled: path !== null,
-    refetchInterval: every,
-    queryFn: () => readText(path ?? ''),
-  });
-}
-
-const readText = (path: string) => call('get', '/files/{path}', { path: { path } });
-
-// The options of a file of the workspace, e.g. the recipe of a run (none: of
-// no path), and those of several, in their order (undefined until read)
-export function useFileOptions(path: string | null) {
-  return useQuery(fileOptionsQuery(path));
-}
-
-export function useFilesOptions(paths: (string | null)[]) {
-  return useQueries({ queries: keyed(paths.map(fileOptionsQuery)) }).map((result) => result.data);
-}
-
-function fileOptionsQuery(path: string | null) {
-  return {
-    queryKey: ['options', path ?? ''],
-    enabled: path !== null,
-    queryFn: () => call('get', '/pieces/{path}', { path: { path: path ?? '' } }),
-  };
-}
-
 // The curves of a galaxy (by its index: the first) of each of runs at its
 // best fit, and their bands of its posterior, if it has one (see the
 // server's /views/run-curves), in their order
@@ -410,34 +357,6 @@ export function useSetupCurves(
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) =>
       call('post', '/views/setup-curves', { signal, body: { path, setup: setup ?? {}, galaxy } }),
-  });
-}
-
-// The texts of the products of a kind of runs, in their order (e.g. the
-// result of each of their fits; null of a run without one, undefined until
-// read), read again as each run's manifest changes
-export function useRunProductTexts(runs: string[], kind: string): (string | null | undefined)[] {
-  const manifests = useQueries({
-    // (none of a run not known: '')
-    queries: keyed(runs.map((run) => manifestQuery(run === '' ? null : run))),
-  });
-  const paths = runs.map((run, i) => {
-    const product = manifests[i]?.data?.products.find((p) => p.kind === kind);
-    return product
-      ? { path: `${run}/${String(product.path)}`, version: manifests[i].data!.updated }
-      : null;
-  });
-  return useQueries({
-    queries: keyed(
-      paths.map((at) => ({
-        queryKey: ['file', at?.path ?? '', at?.version ?? ''],
-        enabled: at !== null,
-        queryFn: () => readText(at?.path ?? ''),
-      })),
-    ),
-  }).map((result, i) => {
-    const isKnown = runs[i] === '' || manifests[i].data !== undefined || manifests[i].isError;
-    return (isKnown && paths[i] === null) || result.isError ? null : result.data;
   });
 }
 
@@ -1056,16 +975,6 @@ export function useSetupDescription(path: string, setup: Record<string, unknown>
   return useQuery(setupDescriptionQuery(path, setup));
 }
 
-// Setups described (as useSetupDescription), each of its file and its
-// options, in their order (e.g. the best fits of runs)
-export function useSetupDescriptions(
-  setups: { path: string; setup: Record<string, unknown> | undefined }[],
-) {
-  return useQueries({
-    queries: keyed(setups.map(({ path, setup }) => setupDescriptionQuery(path, setup))),
-  }).map((result) => result.data);
-}
-
 function setupDescriptionQuery(path: string, setup: Record<string, unknown> | undefined) {
   return {
     queryKey: keys.view('setup', path, JSON.stringify(setup ?? null)),
@@ -1078,8 +987,8 @@ function setupDescriptionQuery(path: string, setup: Record<string, unknown> | un
 }
 
 // A setup of a project of the given options (null: as its file has them,
-// e.g. the best fit of a run, its fit/restart.yaml; none yet: nothing) at
-// the starts of its parameters, as a fit evaluates it, through one of its
+// or, of the folder of a run, its best fit; none yet: nothing) at the
+// starts of its parameters, as a fit evaluates it, through one of its
 // observations (see the server's /views/setup-observed): as useObserved,
 // with the residuals over the noise of the data, the merits of the setup
 // there, and the index of the observation; or a part of its model alone,

@@ -5,17 +5,12 @@
 // its model.
 import { upperFirst } from '@mantine/hooks';
 import type { ReactNode } from 'react';
-import {
-  beamPixelsOf,
-  EVIDENCE_NOTE,
-  evidenceText,
-  warningsOf,
-  type FitResult,
-} from '@/entities/fit/result';
 import type { FitRun } from '@/entities/fit/run';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf } from '@/entities/library/schema';
 import { meritOf, progressText } from '@/entities/run/progress';
+import { errorsOf, EVIDENCE_NOTE, evidenceText } from '@/entities/run/result';
+import type { FitResult } from '@/shared/api/contract';
 import { useSetupFluxes, type SetupObserved } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
@@ -29,39 +24,39 @@ export function RunStatistics({
   merits: SetupObserved['merits'] | null;
 }) {
   const defs = useDefs();
-  const result = run.isRunning ? null : run.result;
-  const best = result?.solutions[0];
+  const { recipe, result } = run;
+  const statistics = result?.statistics;
   const { points } = run.progress;
   const progress = progressText(points);
   const last = points.at(-1);
   const fitter =
-    isObject(run.config?.fitter) && typeof run.config.fitter.type === 'string'
-      ? titleOf(defs, 'fitter', run.config.fitter.type)
+    isObject(recipe?.fitter) && typeof recipe.fitter.type === 'string'
+      ? titleOf(defs, 'fitter', recipe.fitter.type)
       : null;
   const number = (value: number | null | undefined) =>
     value == null || !Number.isFinite(value) ? null : grouped(value);
   // (of one that was stopped, that it was, not that it did not converge)
   const wrong = [
     ...(run.stopped === null ? [] : [run.stopped]),
-    ...(result ? warningsOf(result) : [])
+    ...(result?.warnings ?? [])
       .filter(({ kind }) => run.stopped === null || kind !== 'not_converged')
       .map(({ message }) => message),
   ];
   const isStopped =
-    run.state.state === 'stopped' && isObject(run.config?.bootstrap) && result?.bootstrap === null;
+    run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
   const facts: [string, ReactNode, string?][] = [
-    ['χ²ᵣ', best?.reduced_chi2 == null ? null : significant(best.reduced_chi2, 4)],
+    ['χ²ᵣ', statistics?.reduced_chi2 == null ? null : significant(statistics.reduced_chi2, 4)],
     ...((merits?.observations.length ?? 0) > 1
       ? merits!.observations.map((o, i): [string, ReactNode] => [
           `χ²ᵣ of ${run.observations[i]?.name ?? o.label}`,
           o.reduced_chi2 === null ? null : significant(o.reduced_chi2, 4),
         ])
       : []),
-    ['χ²', number(best?.chi2)],
-    ['AIC', number(best?.aic)],
-    ['BIC', number(best?.bic)],
+    ['χ²', number(statistics?.chi2)],
+    ['AIC', number(statistics?.aic)],
+    ['BIC', number(statistics?.bic)],
     ['ln Z', result?.evidence ? evidenceText(result.evidence) : null, EVIDENCE_NOTE],
-    ['Data points', number(best?.nresiduals)],
+    ['Data points', number(statistics?.npoints)],
     ...(run.isRunning && last && progress
       ? ([
           ['Doing', upperFirst(progress.doing)],
@@ -76,12 +71,12 @@ export function RunStatistics({
         ] as [string, ReactNode][])
       : []),
     ['Evaluations', result ? grouped(result.nevals) : null],
-    ['Time', result ? duration(result.time) : null],
+    ['Time', result ? duration(result.elapsed) : null],
     ['Errors', result && errorsFrom(result)],
     ['Fitter', fitter],
     ['Started', 'created' in run.entry ? when(run.entry.created) : null],
     ['Ended', 'updated' in run.entry ? when(run.entry.updated) : null],
-    ['Folder', run.run],
+    ['Folder', run.entry.run],
   ];
   const note = result && errorsNote(result, isStopped);
   return (
@@ -106,9 +101,9 @@ export function RunStatistics({
           {note}
         </p>
       )}
-      {result && run.bestPath && (
+      {result && run.bestFit && (
         <Light
-          path={run.bestPath}
+          path={run.entry.run}
           observations={run.observations.map(({ name }) => name)}
           isReady={merits !== null}
         />
@@ -120,8 +115,8 @@ export function RunStatistics({
 // Where the errors of a result are from (null: it has none)
 function errorsFrom(result: FitResult): string | null {
   if (result.bootstrap) return `Of ${grouped(result.bootstrap.nsamples)} refits (bootstrap)`;
-  if (result.posterior) return 'Of the posterior';
-  return result.solutions[0]?.covariance ? 'Of the covariance' : null;
+  const errors = errorsOf(result);
+  return errors && `Of the ${errors}`;
 }
 
 // What to know of the errors of a result (null: nothing): that a beam
@@ -129,10 +124,8 @@ function errorsFrom(result: FitResult): string | null {
 // posterior, and of a run of an older version); and that its bootstrap was
 // stopped
 function errorsNote(result: FitResult, isStopped: boolean): string | null {
-  const pixels = beamPixelsOf(result);
-  const isCounted =
-    result.bootstrap !== null ||
-    (result.posterior === null && result.solutions[0]?.covariance?.raw_std !== undefined);
+  const pixels = result.beam_pixels ?? 0;
+  const isCounted = result.values.some(({ error }) => error?.counts_beam);
   const notes = [
     ...(isStopped ? ['its bootstrap was stopped'] : []),
     ...(!isCounted && pixels >= 2

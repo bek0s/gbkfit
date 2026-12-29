@@ -126,8 +126,8 @@ class Launch:
     absolute); of a new run, the texts of the setup and its pieces as it
     was asked for (None: it goes on); its task, when its manifest was
     written before (ns; None: there was none), when it was asked for and
-    when it ended, and what its process said as it failed (None: it did
-    not).
+    when it ended, what its process said as it failed, and the last
+    lines that it wrote (None: it did not fail).
     """
     setup_file: str
     texts: Mapping[str, str] | None
@@ -137,6 +137,7 @@ class Launch:
     ended: datetime.datetime | None = None
     stage: Stage = 'waits'
     words: str | None = None
+    log_end: str | None = None
 
     @property
     def is_active(self) -> bool:

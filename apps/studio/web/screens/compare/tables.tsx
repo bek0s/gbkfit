@@ -6,26 +6,14 @@
 // where one ended at a limit of its range. Export saves each as a file.
 import clsx from 'clsx';
 import type { CSSProperties, ReactNode } from 'react';
-import {
-  errorsText,
-  EVIDENCE_NOTE,
-  evidenceText,
-  valueText,
-  warningsOf,
-} from '@/entities/fit/result';
-import { comparedTable } from '@/entities/fit/resultTables';
-import {
-  apart,
-  comparedValues,
-  useParamFacts,
-  valuesOf,
-  type ComparedValue,
-} from '@/entities/fit/resultValues';
-import { keyName } from '@/entities/parameter/params';
+import { valueGroups } from '@/entities/fit/groups';
+import { errorsText, EVIDENCE_NOTE, evidenceText, valueText } from '@/entities/run/result';
+import { comparedTable } from '@/entities/run/tables';
+import { apart, comparedValues, type ComparedValue } from '@/entities/run/values';
 import { BoardBar } from '@/features/board/BoardBar';
 import { BoardBody } from '@/features/board/BoardBody';
 import type { Cell } from '@/shared/lib/csv';
-import { duration, grouped, readable, significant } from '@/shared/lib/format';
+import { duration, grouped, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
 import { unitText } from '@/shared/lib/units';
 import { Note } from '@/shared/ui/state/Note';
@@ -95,7 +83,11 @@ function ResultTable({
           <tr>
             <th aria-label={title} />
             {results.map((result) => (
-              <th key={result.run} data-hidden={result.isHidden || undefined} title={result.title}>
+              <th
+                key={result.run.run}
+                data-hidden={result.isHidden || undefined}
+                title={result.title}
+              >
                 <ResultName result={result} several={several} />
               </th>
             ))}
@@ -117,7 +109,7 @@ function ResultTable({
                     {row.title}
                   </th>
                   {row.cells.map((cell, i) => (
-                    <td key={results[i].run} data-hidden={results[i].isHidden || undefined}>
+                    <td key={results[i].run.run} data-hidden={results[i].isHidden || undefined}>
                       {cell}
                     </td>
                   ))}
@@ -165,11 +157,11 @@ interface Merit {
 export function MeritsTable({ known, datasets, name }: TableProps) {
   const results = known.map((k) => k.result);
   const several = datasets.length > 1;
-  const differences = useDifferences(results);
+  const differences = useDifferences(known);
   const merits = meritsOf(known, datasets).filter(
     ({ isLate, numbers }) => isLate || numbers.some((number) => number !== null),
   );
-  const warnings = known.map((k) => (k.fit ? warningsOf(k.fit) : null));
+  const warnings = known.map((k) => k.fit?.warnings ?? null);
   const table = (): Cell[][] => [
     ['result', ...merits.map(({ title }) => title), 'Ended'],
     ...results.map((result, i) => [
@@ -196,7 +188,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
           </thead>
           <tbody>
             {results.map((result, i) => (
-              <tr key={result.run} data-hidden={result.isHidden || undefined}>
+              <tr key={result.run.run} data-hidden={result.isHidden || undefined}>
                 <th scope="row" title={result.title}>
                   <ResultName result={result} several={several} />
                 </th>
@@ -238,8 +230,7 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
   const several = datasets.length > 1;
   const of = (value: (k: Known) => number | null | undefined): Cell[] =>
     known.map((k) => value(k) ?? null);
-  const best = (value: 'chi2' | 'aic' | 'bic' | 'nresiduals') =>
-    of((k) => k.fit?.solutions[0]?.[value]);
+  const best = (value: 'chi2' | 'aic' | 'bic' | 'npoints') => of((k) => k.fit?.statistics[value]);
   // (of a joint fit, of all of its data)
   const ofAll = known.some((k) => k.result.datasets.length > 1)
     ? 'Of all the data that a result fitted'
@@ -276,16 +267,14 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
       numbers: of((k) => k.fit?.evidence?.log_z),
       text: (_, i) => evidenceText(known[i].fit!.evidence!),
     },
-    { title: 'Data points', about: ofAll, numbers: best('nresiduals'), text: whole },
+    { title: 'Data points', about: ofAll, numbers: best('npoints'), text: whole },
     {
       title: 'Free values',
-      numbers: of((k) =>
-        k.fit?.solutions[0] ? Object.keys(k.fit.solutions[0].free).length : null,
-      ),
+      numbers: of((k) => k.fit?.values.filter(({ state }) => state === 'free').length),
       text: whole,
     },
     { title: 'Evaluations', numbers: of((k) => k.fit?.nevals), text: whole },
-    { title: 'Time', numbers: of((k) => k.fit?.time), text: duration },
+    { title: 'Time', numbers: of((k) => k.fit?.elapsed), text: duration },
   ];
 }
 
@@ -293,18 +282,18 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
 // The values
 
 export function ValuesTable({ known, datasets, name }: TableProps) {
-  const facts = useParamFacts(known.map((k) => k.best));
-  const values = comparedValues(known.map((k, i) => (k.fit ? valuesOf(k.fit, facts[i]) : [])));
+  const values = comparedValues(known.map((k) => k.fit?.values ?? []));
   const several = datasets.length > 1;
   // (what the others are compared with: the best of one dataset, else the
   // first that has values)
   const reference =
-    (several ? null : bestOn(known, datasets[0] ?? null)) ??
-    known.find((k) => k.fit?.solutions[0]) ??
-    null;
+    (several ? null : bestOn(known, datasets[0] ?? null)) ?? known.find((k) => k.fit) ?? null;
+  const groups = known.flatMap((k) =>
+    valueGroups(k.fit?.values ?? [], k.detail?.recipe, undefined),
+  );
   // (what makes a quantity, in any of the results; as the sheet of a run)
-  const groupOf = ({ name, values: ofResults }: ComparedValue) =>
-    facts.map((params) => params.get(keyName(name))?.group).find((group) => group != null) ??
+  const groupOf = ({ values: ofResults }: ComparedValue) =>
+    groups.find(({ params }) => params.some((value) => ofResults.includes(value)))?.title ??
     (ofResults.some((value) => value?.state === 'derived') ? 'Derived' : 'Parameters');
   const rows = values.map((row): Row => ({
     key: row.key,
@@ -318,7 +307,7 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
     ),
     about: row.name,
     cells: known.map((k, i) => (
-      <ValueCell key={k.result.run} row={row} index={i} known={known} reference={reference} />
+      <ValueCell key={k.result.run.run} row={row} index={i} known={known} reference={reference} />
     )),
   }));
   const table = () =>
@@ -357,13 +346,13 @@ function ValueCell({
 }) {
   const value = row.values[index];
   if (value === null) return '–';
-  if (value.state !== 'free') return <span title={value.state}>{readable(value.value, 4)}</span>;
+  if (value.state !== 'free') return <span title={value.state}>{valueText(value)}</span>;
   const theirs = reference === null ? null : row.values[known.indexOf(reference)];
   const differs =
     theirs !== null && theirs !== value && theirs.state === 'free' && apart(value, theirs);
   return (
     <>
-      {value.limit && <span className={styles.limit}>at its {value.limit} </span>}
+      {value.at_limit && <span className={styles.limit}>at its {value.at_limit} </span>}
       <span
         className={styles.value}
         data-differs={differs || undefined}

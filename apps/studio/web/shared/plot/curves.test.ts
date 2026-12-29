@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { scaleOf, type Curve } from './curves';
+import { curvesTable, scaleOf, type Curve } from './curves';
 
 const curve = (values: (number | null)[], band?: Curve['band']): Curve => ({
   name: 'v',
@@ -38,4 +38,31 @@ test('a logarithmic scale has the decades of the values above 0, not too many', 
 
 test('a logarithmic scale of one power of ten has the decade under it', () => {
   expect(scaleOf([curve([10])], true)!.ticks).toEqual([1, 10]);
+});
+
+test('curves have the ends of their bands, and radii of their own', () => {
+  const rotation = {
+    name: 'rotation',
+    label: '',
+    colour: '',
+    values: [50, null],
+    band: { low: [40, null], high: [60, null] },
+  };
+  const inner = { name: 'inner', label: '', colour: '', values: [7], radius: [0.5] };
+  expect(curvesTable([{ curves: [rotation, inner], unit: 'km/s' }], [1, 2])).toEqual([
+    [
+      'radius (arcsec)',
+      'rotation (km/s)',
+      'rotation low (km/s)',
+      'rotation high (km/s)',
+      'inner radius (arcsec)',
+      'inner (km/s)',
+    ],
+    [1, 50, 40, 60, 0.5, 7],
+    [2, null, null, null, null, null],
+  ]);
+  expect(curvesTable([{ curves: [inner], unit: '' }], [0.5])).toEqual([
+    ['radius (arcsec)', 'inner'],
+    [0.5, 7],
+  ]);
 });

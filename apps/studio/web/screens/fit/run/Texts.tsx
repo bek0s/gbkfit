@@ -2,30 +2,14 @@
 // FitBoard): its recipe as it ran, and its log, read again while it runs.
 import type { FitRun } from '@/entities/fit/run';
 import { timesOf } from '@/entities/run/log';
-import { useRunLog } from '@/entities/run/queries';
-import { useFileText } from '@/shared/api/queries';
+import { useRunLog, useRunRecipe } from '@/entities/run/queries';
 import { Failure, Note } from '@/shared/ui/state/Note';
 
-// (none: what shows without the file)
-function TextState({
-  path,
-  error,
-  none,
-}: {
-  path: string | null;
-  error: Error | null;
-  none: string;
-}) {
-  if (error) return <Failure>{error.message}</Failure>;
-  return <Note>{path === null ? none : 'Reading…'}</Note>;
-}
-
 export function RecipeText({ run }: { run: FitRun }) {
-  const path = run.pathOf('config');
-  const text = useFileText(path);
-  if (text.data === undefined)
-    return <TextState path={path} error={text.error} none="No recipe yet" />;
-  return <pre className="fit-text">{text.data}</pre>;
+  const { data, error } = useRunRecipe(run.recipe && run.entry);
+  if (data) return <pre className="fit-text">{data.text}</pre>;
+  if (error) return <Failure>{error.message}</Failure>;
+  return <Note>{run.recipe || run.isReading ? 'Reading…' : 'No recipe yet'}</Note>;
 }
 
 export function LogText({ run }: { run: FitRun }) {

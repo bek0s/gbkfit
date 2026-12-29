@@ -12,7 +12,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { runFileName } from '@/entities/comparison/comparison';
-import type { SetupParam } from '@/entities/fit/groups';
+import { inPlace, type SetupParam } from '@/entities/fit/groups';
 import {
   itemsOf,
   needsSolve,
@@ -22,14 +22,14 @@ import {
   withValuesOf,
   type Options,
 } from '@/entities/fit/recipe';
-import { valuesTable } from '@/entities/fit/resultTables';
-import { freeValues } from '@/entities/fit/resultValues';
-import { observationType, useFitRun } from '@/entities/fit/run';
+import { useFitRun } from '@/entities/fit/run';
 import { useSharedChanges } from '@/entities/fit/changedSince';
 import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
 import { useDevices } from '@/entities/library/queries';
 import { useRunsOf, useStartRun } from '@/entities/run/queries';
 import { isGoing } from '@/entities/run/states';
+import { valuesTable } from '@/entities/run/tables';
+import { freeValues } from '@/entities/run/values';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { useMake } from '@/features/blocks/NewBlock';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
@@ -48,7 +48,7 @@ import { useItemOptions } from './draft/RecipeTab';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { DeleteRunDialog } from './run/RunActions';
 import { RunsBar } from './run/RunsBar';
-import { galaxiesOf, RunSheet, tabled, useRunResult } from './run/RunSheet';
+import { RunSheet, tabled, useRunResult } from './run/RunSheet';
 import { LogText, RecipeText } from './run/Texts';
 import { SetupMap } from './SetupMap';
 
@@ -151,17 +151,17 @@ export function FitScreen({ name }: { name: string }) {
   const shared = useSharedChanges(project, name, entries);
   const make = useMake();
 
-  const result = useRunResult(run, params);
+  const result = useRunResult(run);
   const galaxies = useItemOptions(project, settled ?? {}, 'galaxies');
   const observations = useItemOptions(project, settled ?? {}, 'observations');
   const setup = draft.options;
   const drafted: DraftShown = {
     path,
     setup: settled,
-    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => ({
-      name: item.name ?? item.piece,
-      type: observationType(observations[i]),
-    })),
+    observations: itemsOf(settled ?? {}, 'observations').map((item, i) => {
+      const type = observations[i]?.type;
+      return { name: item.name ?? item.piece, type: typeof type === 'string' ? type : null };
+    }),
     galaxies: galaxies.map((galaxy) => galaxy ?? {}),
     name,
     // (also of a recipe with an error: the model may not need what is
@@ -181,7 +181,7 @@ export function FitScreen({ name }: { name: string }) {
   };
   const ran: RunShown | null = run && {
     run,
-    galaxies: galaxiesOf(run.best),
+    galaxies: run.recipe ? inPlace(run.recipe, 'galaxies') : [],
     free: freeValues(result.values, result.groups),
     name: runFileName(name, run.entry.number),
     texts: [

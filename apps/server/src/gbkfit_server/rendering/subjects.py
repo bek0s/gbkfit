@@ -5,7 +5,7 @@ import os
 import time
 
 import gbkfit.outputs
-from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.errors import input_errors
 from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
 from gbkfit_server.workspace.subjects import (
@@ -21,7 +21,7 @@ from .cube import evaluate_alone
 from .evaluated import Evaluated
 from .fitted import evaluate_setup
 from .request import galaxy_title
-from .setup import current_texts, setup_texts
+from .setup import best_fit_file, current_texts, setup_texts
 from .through import evaluate_through
 
 
@@ -98,15 +98,12 @@ def _evaluate_run(context: RenderContext, subject: RunModel) -> Evaluated:
     at the best point that its fitter tried.
     """
     since = time.time_ns()
-    run = context.workspace.open_run(subject.run)
-    best = run.products('restart_config') or run.products('best_config')
-    if not best:
-        raise Invalid(f"the run '{subject.run}' has no best fit yet")
-    filename = run.filename(best[0])
+    filename = best_fit_file(context.workspace, subject.run)
     with input_errors():
         texts = current_texts(filename)
     # Its manifest says when it has a solution
-    manifest = os.path.join(run.path, gbkfit.outputs.MANIFEST)
+    manifest = os.path.join(
+        context.workspace.path(subject.run), gbkfit.outputs.MANIFEST)
     return evaluate_setup(
         context, filename, texts, subject.observation, subject.part,
         FileStates.of([filename, manifest], since))

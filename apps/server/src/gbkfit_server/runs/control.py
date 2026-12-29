@@ -235,7 +235,10 @@ class RunControl:
             launch.stage = 'starts'
             self._runs.tell(known)
             try:
-                launch.words = (await launch.execution.run()).problem
+                ended = await launch.execution.run()
+                if ended.problem is not None:
+                    launch.words = ended.problem
+                    launch.log_end = ended.log_end or None
             except OSError as e:
                 launch.words = str(e)
             except Exception as e:  # noqa: BLE001

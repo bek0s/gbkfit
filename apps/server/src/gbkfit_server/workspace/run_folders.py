@@ -20,13 +20,13 @@ from .text_files import write_text
 
 
 __all__ = [
+    'best_fit_kind',
     'check_ended',
     'delete_runs',
     'is_paused',
     'move_runs',
     'run_datasets',
     'run_sources',
-    'run_status',
     'set_paused'
 ]
 
@@ -39,6 +39,17 @@ _ROOT = re.compile(r'^(root: |  "project": ")([^"\n]+)', re.MULTILINE)
 # The empty file that marks a run as paused, in its folder: it outlasts
 # the server, and goes with the run
 _PAUSED = 'paused'
+
+
+def best_fit_kind(run: gbkfit.outputs.Run) -> str | None:
+    """
+    Return the kind of the configuration of a run whose values start at
+    the solution of its result or, before it has one, at the best point
+    that its fitter tried; None if it has neither.
+    """
+    return next((
+        kind for kind in ('restart_config', 'best_config')
+        if run.products(kind)), None)
 
 
 def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
@@ -129,16 +140,6 @@ def set_paused(path: str, paused: bool) -> None:
         mark.touch()
     else:
         mark.unlink(missing_ok=True)
-
-
-def run_status(run: gbkfit.outputs.Run) -> str:
-    """
-    Return the state of a run for people: 'running', 'complete',
-    'failed' or 'interrupted' (see Run.state), or 'paused' for an
-    interrupted one that is marked so (see set_paused): it is to go on.
-    """
-    paused = run.state == 'interrupted' and is_paused(run.path)
-    return 'paused' if paused else run.state
 
 
 def _lead_back(old: str, new: str) -> None:

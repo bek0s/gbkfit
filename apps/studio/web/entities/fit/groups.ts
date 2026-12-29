@@ -1,11 +1,11 @@
 // The parameters of a fit as its sheets list them: by what makes them (a
 // component of a galaxy, a part of its mass, a piece of a lens, an
 // observation), and how many of them it frees.
-import { componentName, componentsOf } from '@/entities/galaxy/components';
+import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { asList, titled, type Defs } from '@/entities/library/schema';
 import { settingOf, type Param, type Setting } from '@/entities/parameter/params';
-import type { SetupParamInfo } from '@/shared/api/contract';
+import type { ResultValue, SetupParamInfo } from '@/shared/api/contract';
 import { inSentence } from '@/shared/lib/format';
 import { itemsOf, type Options } from './recipe';
 
@@ -14,14 +14,16 @@ import { itemsOf, type Options } from './recipe';
 // 'components', 1])
 export type SetupParam = SetupParamInfo;
 
-// A group of parameters: what makes them (e.g. a component of a galaxy), by
-// its name and what it is
-export interface Group {
+// A group of parameters, or of their values: what makes them (e.g. a
+// component of a galaxy), by its name and what it is
+export interface Group<P> {
   key: string;
   title: string;
   sub: string;
-  params: SetupParam[];
+  params: P[];
 }
+
+type Made = Pick<SetupParam, 'owner' | 'item'>;
 
 // The options of the galaxies and of the lenses of a fit, in their order
 // (null: not read yet)
@@ -30,15 +32,21 @@ interface Models {
   lenses: (Options | null)[];
 }
 
-// Parameters by their groups, in the order of the first of each, with all
-// of its own
-export function groupsOf(
-  params: SetupParam[],
+// The options of the galaxies, or of the lenses, of the recipe of a run,
+// which has its pieces in place
+export function inPlace(recipe: Options, section: 'galaxies' | 'lenses'): Options[] {
+  return itemsOf(recipe, section).map(({ options }) => options ?? {});
+}
+
+// Parameters, or their values, by their groups, in the order of the first
+// of each, with all of its own
+export function groupsOf<P extends Made>(
+  params: P[],
   setup: Options,
   models: Models,
   defs: Defs | undefined,
-): Group[] {
-  const groups = new Map<string, Group>();
+): Group<P>[] {
+  const groups = new Map<string, Group<P>>();
   for (const p of params) {
     const g = groupOf(p, setup, models, defs);
     const group = groups.get(g.key);
@@ -48,12 +56,33 @@ export function groupsOf(
   return [...groups.values()];
 }
 
+// The values of the result of a run by what makes them; those without a
+// title in none: they are derived, or of a recipe that the library cannot
+// set up
+export function valueGroups(
+  values: ResultValue[],
+  recipe: Options | null | undefined,
+  defs: Defs | undefined,
+): Group<ResultValue>[] {
+  if (!recipe) return [];
+  const models = {
+    galaxies: inPlace(recipe, 'galaxies'),
+    lenses: inPlace(recipe, 'lenses'),
+  };
+  return groupsOf(
+    values.filter(({ title }) => title !== null),
+    recipe,
+    models,
+    defs,
+  );
+}
+
 // The group of a parameter: the component of a galaxy that makes it (its
 // name, and its type), the part of its mass, or the rest of it; the piece of
 // a lens or the rest of it; or the item it is of (e.g. an observation, of
 // its offsets)
 function groupOf(
-  param: SetupParam,
+  param: Made,
   setup: Options,
   { galaxies, lenses }: Models,
   defs: Defs | undefined,
@@ -101,6 +130,17 @@ function groupOf(
     };
   }
   return { key: `i/${param.item}`, title: param.item || 'other', sub: '' };
+}
+
+// The radii of the rings that the values of a parameter are of: those of
+// its component, if it has one value for each (null: it has not)
+export function radiiOf(
+  { owner: [section, galaxy, part, component], size }: SetupParam,
+  galaxies: (Options | null)[],
+): number[] | null {
+  if (section !== 'galaxies' || part !== 'components') return null;
+  const radii = ringRadii(componentsOf(galaxies[Number(galaxy)] ?? {})[Number(component)]?.rnodes);
+  return size > 1 && radii.length === size ? radii : null;
 }
 
 // A parameter of a fit, as one of the galaxy that makes it (its owner

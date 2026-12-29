@@ -16,8 +16,8 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
-import { useFilesOptions, useManifests, useRunProductTexts } from '@/shared/api/queries';
-import type { CompareResult } from './results';
+import type { RunDetail } from '@/shared/api/contract';
+import type { Known } from './results';
 
 interface Difference {
   title: string;
@@ -25,13 +25,14 @@ interface Difference {
   values: (string | null)[];
 }
 
-// (the recipe of a run as it ran, and where its pieces were from: their
-// files, that of the setup itself of those in place; null: not read)
+// The recipe of a run as it ran, null: not read; and what its pieces were
 export interface RecipeOf {
   title: string;
   config: Options | null;
-  sources: Record<string, unknown> | null;
+  sources: RunDetail['sources'];
 }
+
+const NO_SOURCES: RecipeOf['sources'] = { galaxies: [], lenses: [], observations: [] };
 
 const PIECES = [
   ['galaxies', 'Galaxies'],
@@ -39,20 +40,12 @@ const PIECES = [
   ['observations', 'Observations'],
 ] as const;
 
-export function useDifferences(results: CompareResult[]): Difference[] {
+export function useDifferences(known: Known[]): Difference[] {
   const defs = useDefs();
-  const runs = results.map((result) => result.run);
-  const configs = useFilesOptions(
-    useManifests(runs).map((manifest, i) => {
-      const config = manifest?.products.find((product) => product.kind === 'config');
-      return config ? `${runs[i]}/${String(config.path)}` : null;
-    }),
-  );
-  const setups = useRunProductTexts(runs, 'setup');
-  const recipes = results.map((result, i): RecipeOf => ({
+  const recipes = known.map(({ result, detail }): RecipeOf => ({
     title: result.short,
-    config: isObject(configs[i]) ? configs[i] : null,
-    sources: setups[i] ? (JSON.parse(setups[i]) as Record<string, unknown>) : null,
+    config: detail?.recipe ?? null,
+    sources: detail?.sources ?? NO_SOURCES,
   }));
   const key = JSON.stringify(recipes);
   return useMemo(() => differencesOf(JSON.parse(key) as RecipeOf[], defs), [key, defs]);
@@ -70,7 +63,7 @@ export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Diff
   );
   const pieces = PIECES.map(([section, title]) => ({
     title,
-    values: recipes.map(({ sources }) => namesOf(sources, section)),
+    values: recipes.map(({ sources }) => namesOf(sources[section])),
   })).filter(({ values }) => isMixed(values));
   // (of one model: others have other parameters)
   const settings =
@@ -111,19 +104,9 @@ export function differencesOf(recipes: RecipeOf[], defs: Defs | undefined): Diff
 
 const isMixed = (values: unknown[]) => new Set(values).size > 1;
 
-// The pieces of a section of a recipe, by the names of their files (null:
-// it has none)
-function namesOf(sources: RecipeOf['sources'], section: string): string | null {
-  const files = Array.isArray(sources?.[section]) ? sources[section] : [];
-  return (
-    files
-      .map((file) =>
-        typeof file !== 'string' || file === sources?.file
-          ? 'in the fit'
-          : (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, ''),
-      )
-      .join(', ') || null
-  );
+// What the items of a section of a recipe were (null: it has none)
+function namesOf(pieces: (string | null)[]): string | null {
+  return pieces.map((name) => name ?? 'in the fit').join(', ') || null;
 }
 
 // The value of an option of a fitter as text: its default, if it is not

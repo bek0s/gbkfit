@@ -147,7 +147,7 @@ export function elementsOf(
 }
 
 // The options of element i of free elements ('*' lists: one item each)
-export function elementAt(property: Options, i: number): Options {
+function elementAt(property: Options, i: number): Options {
   return Object.fromEntries(
     Object.entries(property).map(([key, option]) =>
       key.startsWith('*') && Array.isArray(option) ? [key.slice(1), option[i]] : [key, option],

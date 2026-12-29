@@ -5,19 +5,14 @@
 // run (at its best values, if it has any). Nothing of a run can be changed.
 import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
-import { groupsOf, type Group, type SetupParam } from '@/entities/fit/groups';
-import { itemsOf, type Options } from '@/entities/fit/recipe';
-import {
-  massValuesOf,
-  useParamFacts,
-  valuesOf,
-  valuesSoFar,
-  type ResultValue,
-} from '@/entities/fit/resultValues';
+import { inPlace, valueGroups, type Group } from '@/entities/fit/groups';
+import type { Options } from '@/entities/fit/recipe';
 import type { FitRun } from '@/entities/fit/run';
 import { useDefs } from '@/entities/library/queries';
 import { progressText } from '@/entities/run/progress';
-import { useCurvesOfGalaxies, useSetupDescriptions, useSetupObserved } from '@/shared/api/queries';
+import { massValuesOf, valuesSoFar, type TabledValue } from '@/entities/run/values';
+import type { ResultValue } from '@/shared/api/contract';
+import { useCurvesOfGalaxies, useSetupObserved } from '@/shared/api/queries';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { Button } from '@/shared/ui/button/Button';
@@ -27,27 +22,24 @@ import { useResume, useStop } from './RunActions';
 import { RunStatistics } from './RunStatistics';
 import { RunValues, type MassValues } from './RunValues';
 
-// What a run gave of its parameters: their groups, their values, and the
-// scales of the mass of its galaxies
+// What a run gave of its parameters: their values, also by what makes them,
+// and the scales of the mass of its galaxies
 export interface RunResult {
-  groups: Group[];
   values: ResultValue[];
+  groups: Group<ResultValue>[];
   masses: MassValues[];
 }
 
-// (of its best fit; while it runs, of the best model so far, as the recipe
-// that it runs has the parameters; those of the fit, which its runs share,
-// until the library has described it)
-export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult {
+// What a run gave: of its best fit or, without a result, of its best model
+// so far
+export function useRunResult(run: FitRun | null): RunResult {
   const defs = useDefs();
-  const recipe = run?.isRunning ? run.config : (run?.best ?? null);
-  const path = (run?.isRunning ? run.pathOf('config') : run?.bestPath) ?? null;
-  const [facts] = useParamFacts([path]);
-  const [description] = useSetupDescriptions([{ path: path ?? '', setup: recipe ?? undefined }]);
-  const params = description?.parameters ?? ofFit;
-  const galaxies = galaxiesOf(recipe);
-  const result = run?.isRunning ? null : (run?.result ?? null);
-  const curves = useCurvesOfGalaxies(run?.run ?? '', result && run?.bestPath ? galaxies.length : 0);
+  const recipe = run?.recipe ?? null;
+  const galaxies = recipe ? inPlace(recipe, 'galaxies') : [];
+  const curves = useCurvesOfGalaxies(
+    run?.entry.run ?? '',
+    run?.result && run.bestFit ? galaxies.length : 0,
+  );
   const masses = curves.flatMap(({ data }, i) => {
     const scales = data?.masses ?? [];
     const galaxy = galaxies.length > 1 ? `${galaxies[i].name ?? `galaxy ${i + 1}`}.` : '';
@@ -56,29 +48,17 @@ export function useRunResult(run: FitRun | null, ofFit: SetupParam[]): RunResult
       scales: scales.filter((scale) => scale.component === component),
     }));
   });
-  const so = run?.progress.best;
+  const values = run?.result?.values ?? valuesSoFar(run?.elements ?? [], run?.progress.best ?? {});
   return {
-    groups: recipe
-      ? groupsOf(
-          params,
-          recipe,
-          { galaxies, lenses: itemsOf(recipe, 'lenses').map(({ options }) => options) },
-          defs,
-        )
-      : [],
-    values: result ? valuesOf(result, facts) : so ? valuesSoFar(so, params, facts) : [],
+    values,
+    groups: valueGroups(values, recipe, defs),
     masses,
   };
 }
 
-// The options of the galaxies of a recipe, in their order
-export function galaxiesOf(recipe: Options | null): Options[] {
-  return recipe ? itemsOf(recipe, 'galaxies').map((galaxy) => galaxy.options ?? {}) : [];
-}
-
 // The values of a run, as the rows of a table: those of the parameters,
 // and the scales of its mass
-export function tabled({ values, masses }: RunResult): ResultValue[] {
+export function tabled({ values, masses }: RunResult): TabledValue[] {
   return [...values, ...masses.flatMap(massValuesOf)];
 }
 
@@ -88,13 +68,10 @@ type OnUse = (recipe: Options) => void;
 export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: OnUse }) {
   const [tab, setTab] = useRemembered<'values' | 'statistics'>('fit-run-tab', 'values');
   const [query, setQuery] = useState('');
-  const { data } = useSetupObserved(
-    run.bestPath ?? '',
-    run.result && run.bestPath && !run.isRunning ? null : undefined,
-    0,
-  );
+  const path = run.entry.run;
+  const { data } = useSetupObserved(path, run.result && run.bestFit ? null : undefined, 0);
   // (not of the run shown before, while this one is evaluated)
-  const seen = data?.path === run.bestPath ? data : undefined;
+  const seen = data?.path === path ? data : undefined;
   return (
     <Sheet
       label="The run"
@@ -131,7 +108,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
   const resume = useResume(run.entry);
   const { state } = run;
   const progress = run.isRunning ? progressText(run.progress.points) : null;
-  const { config, best, result } = run;
+  const { recipe, bestFit, result } = run;
   const first =
     run.entry.state === 'queued'
       ? 'Waiting for a free place'
@@ -144,7 +121,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
   const second = progress
     ? [progress.models, progress.left].filter(Boolean).join(', ')
     : result
-      ? `${grouped(result.nevals)} evaluations, ${duration(result.time)}`
+      ? `${grouped(result.nevals)} evaluations, ${duration(result.elapsed)}`
       : null;
   return (
     <>
@@ -175,8 +152,8 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
             Resume
           </Button>
         )}
-        {!run.isRunning && config && (
-          <Button onClick={() => onUse(best ?? config)}>New run from this</Button>
+        {!run.isRunning && recipe && (
+          <Button onClick={() => onUse(bestFit ?? recipe)}>New run from this</Button>
         )}
       </span>
     </>

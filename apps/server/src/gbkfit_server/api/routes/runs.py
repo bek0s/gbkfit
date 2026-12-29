@@ -13,13 +13,13 @@ from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.processes.arrays import encode_arrays
 from gbkfit_server.runs.changes import RecipeChanges, RecipeChangesRequest
+from gbkfit_server.runs.details import RunDetail
 from gbkfit_server.runs.exports import Export
 from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.posteriors import Posterior
 from gbkfit_server.runs.progress import ProgressHistory
-from gbkfit_server.workspace import project_runs
-from gbkfit_server.workspace.project_runs import RunInfo
+from gbkfit_server.workspace.pieces import PieceText
 
 
 __all__ = [
@@ -49,10 +49,12 @@ async def start_run(server: ServerDep, request: StartRun) -> Run:
 
 
 @router.get(f'/runs/{RUN}')
-def run(server: ServerDep, run: str) -> RunInfo:
-    """Return a run: its manifest."""
-    return RunInfo.model_validate(
-        project_runs.describe_run(server.workspace, run))
+async def run(server: ServerDep, run: str) -> RunDetail:
+    """
+    Return a run with its recipe and its result: each value of its best
+    solution, with the one error that it is quoted by.
+    """
+    return await server.details.of(run)
 
 
 @router.delete(f'/runs/{RUN}', status_code=status.HTTP_204_NO_CONTENT)
@@ -101,6 +103,15 @@ def run_log(
     was read before.
     """
     return server.details.log(run, after)
+
+
+@router.get(f'/runs/{RUN}/recipe')
+def run_recipe(server: ServerDep, run: str) -> PieceText:
+    """
+    Return the text of the recipe of a run, as it ran or, if it waits,
+    is to run.
+    """
+    return server.details.recipe(run)
 
 
 @router.get(

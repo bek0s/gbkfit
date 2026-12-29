@@ -44,14 +44,14 @@ export function CompareBoard({
     (k) =>
       k.observed.data &&
       k.observed.data.observation === observationOf(k.result, dataset) &&
-      k.observed.data.path === k.best,
+      k.observed.data.path === k.result.run.run,
   );
   // (all on the grid of the first: the same dataset)
   const gridOf = (k: Known) =>
     k.observed.data!.arrays.find((array) => array.kind === 'model')?.shape.join();
   const drawn = ready.filter((k) => gridOf(k) === gridOf(ready[0]));
   const models = drawn.map((k): BoardModel => ({
-    key: k.result.run,
+    key: k.result.run.run,
     name: k.result.short,
     colour: k.result.colour,
     chi2: chi2On(k, dataset),
@@ -105,12 +105,12 @@ export function CompareBoard({
         )
       }
       // (once it is known what the pictures are of, so that they come first)
-      own={kind === null && known.some((k) => k.recipe === null && k.best !== null) ? [] : own}
+      own={kind === null && known.some((k) => !k.isRead) ? [] : own}
       alerts={[
         ...shown.flatMap((k) =>
           k.observed.error
             ? [`${k.result.short}: ${k.observed.error.message}`]
-            : k.best === null && k.fit !== null
+            : k.fit !== null && k.detail?.best_fit_recipe === null
               ? [`${k.result.short}: its run has no best fit`]
               : [],
         ),
@@ -145,7 +145,7 @@ const FAMILIES = [
 
 function CompareCurves({ known, name }: { known: Known[]; name: string }) {
   const fitted = known.filter((k) => k.fit !== null);
-  const curves = useRunCurves(fitted.map((k) => k.result.run));
+  const curves = useRunCurves(fitted.map((k) => k.result.run.run));
   const infos = fitted.flatMap((k, i) =>
     curves[i].data ? [{ result: k.result, info: curves[i].data }] : [],
   );

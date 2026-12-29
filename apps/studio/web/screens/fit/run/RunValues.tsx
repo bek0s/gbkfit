@@ -4,20 +4,12 @@
 // or solved says so. Under them, what is derived of them: by the recipe,
 // and of the mass of the galaxies. A search finds them by title or name.
 import { limitPlace, UNMOVED_NOTE } from '@/entities/fit/limits';
-import {
-  beamPixelsOf,
-  errorsText,
-  propertyOf,
-  rawErrorOf,
-  startOf,
-  unmovedOf,
-  valueText,
-  type FitResult,
-} from '@/entities/fit/result';
-import type { ResultValue } from '@/entities/fit/resultValues';
 import type { FitRun } from '@/entities/fit/run';
 import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
+import { errorsOf, errorsText, valueText } from '@/entities/run/result';
+import { endsOf, valueTitle } from '@/entities/run/values';
 import { Finder } from '@/features/parameters/Finder';
+import type { FitResult, ResultValue } from '@/shared/api/contract';
 import type { SetupObserved } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';
@@ -45,32 +37,26 @@ export function RunValues({
   query: string;
   onQuery: (query: string) => void;
 }) {
-  const result = run.isRunning ? null : run.result;
+  const { result } = run;
   const isFound = searchOf(query);
-  const found = values.filter((value) => isFound(`${value.title ?? ''} ${value.element}`));
-  const unmoved = result ? unmovedOf(result) : new Set<string>();
-  // (those of no group, e.g. of a recipe that the library cannot describe)
-  const grouped = new Set(groups.flatMap(({ params }) => params.map(({ name }) => name)));
+  const isDerived = ({ state }: ResultValue) => state === 'derived';
+  // Those of no group, e.g. of a recipe that the library cannot set up
+  const others = values.filter((value) => !groups.some(({ params }) => params.includes(value)));
   const sections = [
-    ...groups.map(({ key, title, sub, params }) => ({
-      key,
-      title,
-      sub,
-      rows: found.filter((value) => params.some(({ name }) => name === value.param)),
-    })),
+    ...groups,
     {
       key: 'others',
       title: 'Parameters',
       sub: '',
-      rows: found.filter((value) => !grouped.has(value.param) && value.state !== 'derived'),
+      params: others.filter((value) => !isDerived(value)),
     },
-    {
-      key: 'derived',
-      title: 'Derived',
-      sub: '',
-      rows: found.filter((value) => value.state === 'derived'),
-    },
-  ].filter(({ rows }) => rows.length > 0);
+    { key: 'derived', title: 'Derived', sub: '', params: others.filter(isDerived) },
+  ]
+    .map(({ params, ...section }) => ({
+      ...section,
+      rows: params.filter(({ title, name }) => isFound(`${title ?? ''} ${name}`)),
+    }))
+    .filter(({ rows }) => rows.length > 0);
   const scales = masses
     .map(({ label, scales: all }) => ({
       label,
@@ -79,14 +65,13 @@ export function RunValues({
       ),
     }))
     .filter((mass) => mass.scales.length > 0);
-  const isSampled = result !== null && result.posterior !== null && result.bootstrap === null;
-  const shift =
-    placement?.vsys && placement.velocity !== null && result
-      ? {
-          element: placement.vsys,
-          by: placement.velocity - (result.solutions[0]?.elements[placement.vsys] ?? NaN),
-        }
-      : null;
+  const isSampled = values.some(({ estimate }) => estimate === 'median');
+  // How far its velocity is, on the axis of the data, from that of the model
+  const shiftOf = ({ name, best_fit: best, error }: ResultValue) => {
+    if (name !== placement?.vsys || placement.velocity === null || best === null) return null;
+    const shift = placement.velocity - best;
+    return Math.abs(shift) > (error?.below ?? 1) / 10 ? shift : null;
+  };
   if (values.length === 0)
     return (
       <Note className="fit-nothing">
@@ -126,17 +111,7 @@ export function RunValues({
               </th>
             </tr>
             {rows.map((value) => (
-              <ValueRow
-                key={value.element}
-                value={value}
-                result={result}
-                isUnmoved={unmoved.has(value.element)}
-                shift={
-                  shift?.element === value.element && Math.abs(shift.by) > (value.below ?? 1) / 10
-                    ? shift.by
-                    : null
-                }
-              />
+              <ValueRow key={value.name} value={value} shift={shiftOf(value)} />
             ))}
           </tbody>
         ))}
@@ -154,9 +129,7 @@ export function RunValues({
                   <i>{unitText(scale.unit)}</i>
                 </td>
                 <td>{significant(scale.value!, 4)}</td>
-                <td colSpan={2}>
-                  {errorsText({ value: scale.value!, below: scale.below, above: scale.above })}
-                </td>
+                <td colSpan={2}>{errorsText({ ...scale, error: endsOf(scale) })}</td>
               </tr>
             ))}
           </tbody>
@@ -166,77 +139,60 @@ export function RunValues({
   );
 }
 
-function ValueRow({
-  value,
-  result,
-  isUnmoved,
-  shift,
-}: {
-  value: ResultValue;
-  result: FitResult | null;
-  isUnmoved: boolean;
-  shift: number | null;
-}) {
-  const { element, title, radius, unit, state, limit, min, max } = value;
-  const name = `${title ?? element}${radius === null ? '' : ` at ${significant(radius, 4)}″`}`;
-  const start = result && startOf(result, element);
-  const raw = result && rawErrorOf(result, element);
-  const isUnconstrained =
-    result !== null &&
-    value.below === null &&
-    result.solutions[0].covariance?.unconstrained?.includes(element);
+function ValueRow({ value: row, shift }: { value: ResultValue; shift: number | null }) {
+  const { name, unit, state, tie, value, best_fit: best, error, start, at_limit: limit } = row;
+  const title = valueTitle(row);
+  const { min, max } = row.limits ?? { min: null, max: null };
   const flags = [
-    ...(isUnconstrained
-      ? [
+    ...(row.is_constrained
+      ? []
+      : [
           {
             text: 'not constrained',
             about:
               'The data do not constrain it, alone or with others: many values of it fit as well as this one',
           },
-        ]
-      : []),
+        ]),
     ...(limit !== null
       ? [{ text: `at its ${limit}`, about: undefined }]
-      : isUnmoved
+      : row.is_unmoved
         ? [{ text: 'did not move', about: UNMOVED_NOTE }]
         : []),
   ];
-  const place = (at: number) => `${limitPlace([min!, max!], at)}%`;
-  const setBy =
-    state === 'tied' && result
-      ? `= ${String(propertyOf(result.params.properties ?? {}, element))}`
-      : state === 'solved'
-        ? 'from the data'
-        : state === 'fixed'
-          ? 'fixed'
-          : null;
+  const setBy = {
+    tied: tie === null ? 'tied' : `= ${tie}`,
+    solved: 'from the data',
+    fixed: 'fixed',
+    free: null,
+    derived: null,
+  }[state];
   return (
     <tr data-state={state} data-limit={limit ?? undefined}>
-      <td title={`${name}\n${element}`}>
-        {name}
+      <td title={`${title}\n${name}`}>
+        {title}
         <i>{unitText(unit)}</i>
         {flags.map(({ text, about }) => (
           <small key={text} title={about}>
             {text}
           </small>
         ))}
-        {shift !== null && (
+        {shift !== null && value !== null && (
           <small
             className="fit-shifted"
             title="The velocity of the model is relativistic; the data count theirs as radio or optical velocities, or from another rest"
           >
-            {valueText({ ...value, value: value.value + shift })} on the data's axis
+            {valueText({ value: value + shift, error })} on the data's axis
           </small>
         )}
       </td>
       <td
         title={
-          result && value.state === 'free' && result.posterior
-            ? `${readable(result.solutions[0].free[element], 4)} at the best fit`
+          row.estimate === 'median' && best !== null
+            ? `${readable(best, 4)} at the best fit`
             : undefined
         }
       >
-        {valueText(value)}
+        {valueText(row)}
       </td>
       {setBy ? (
         <td colSpan={2} title={setBy}>
@@ -246,20 +202,20 @@ function ValueRow({
         <>
           <td
             title={
-              raw
-                ? `± ${significant(raw, 2)} if every pixel were independent, and the errors of the data right`
+              error?.unscaled
+                ? `± ${significant(error.unscaled, 2)} if every pixel were independent, and the errors of the data right`
                 : undefined
             }
           >
-            {errorsText(value)
+            {errorsText(row)
               .trim()
               .split(/ (?=\+)/)
-              .map((error) => (
-                <span key={error}>{error}</span>
+              .map((one) => (
+                <span key={one}>{one}</span>
               ))}
           </td>
           <td>
-            {min !== null && max !== null && max > min ? (
+            {value !== null && min !== null && max !== null && max > min ? (
               <span
                 className="fit-line"
                 title={[
@@ -269,8 +225,10 @@ function ValueRow({
                   .filter(Boolean)
                   .join(', ')}
               >
-                {start !== null && <i data-start style={{ left: place(start) }} />}
-                <i style={{ left: place(value.value) }} />
+                {start !== null && (
+                  <i data-start style={{ left: `${limitPlace([min, max], start)}%` }} />
+                )}
+                <i style={{ left: `${limitPlace([min, max], value)}%` }} />
               </span>
             ) : (
               state === 'free' && <Faint>none</Faint>
@@ -282,17 +240,18 @@ function ValueRow({
   );
 }
 
-// What the errors of a result are (see estimateOf)
+// What the errors of a result are
 function errorsAre(result: FitResult): string {
   if (result.bootstrap) return `The spread over ${result.bootstrap.nsamples} refits (bootstrap)`;
-  if (result.posterior) return 'The range of 68% of the samples';
-  const covariance = result.solutions[0]?.covariance;
-  if (!covariance) return 'None: the fitter gives none';
-  const pixels = beamPixelsOf(result);
+  const kind = errorsOf(result);
+  if (kind === 'posterior') return 'The range of 68% of the samples';
+  if (kind === null) return 'None: the fitter gives none';
+  const error = result.values.find((value) => value.error)?.error;
+  const pixels = result.beam_pixels ?? 0;
   return [
     'Of the covariance',
-    covariance.raw_std && pixels >= 2 && `counting the ${Math.round(pixels)} pixels of a beam`,
-    covariance.scaled && 'times the square root of χ²ᵣ',
+    error?.counts_beam && pixels >= 2 && `counting the ${Math.round(pixels)} pixels of a beam`,
+    error?.is_scaled && 'times the square root of χ²ᵣ',
   ]
     .filter(Boolean)
     .join(', ');

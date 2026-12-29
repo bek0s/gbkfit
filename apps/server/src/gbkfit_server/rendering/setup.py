@@ -26,6 +26,8 @@ from gbkfit_server.scene.placement import (
     placing_component,
 )
 from gbkfit_server.scene.rotation import major_rotation
+from gbkfit_server.workspace.run_folders import best_fit_kind
+from gbkfit_server.workspace.workspace import Workspace
 
 from .context import RenderContext
 from .fitted import evaluated_setup
@@ -36,6 +38,7 @@ from .request import file_title
 __all__ = [
     'SetupFluxesRequest',
     'SetupObservedRequest',
+    'best_fit_file',
     'current_texts',
     'setup_texts'
 ]
@@ -44,7 +47,8 @@ __all__ = [
 class _SetupAsked(BaseModel):
     """
     A setup evaluated as a fit evaluates it, at the starts of its
-    parameters (see SetupFluxesRequest).
+    parameters: that of a file, of the given options in its place (e.g.
+    as it is edited); or a run, by its folder, at its best fit.
     """
     path: str
     setup: dict[str, Any] | None = None
@@ -55,24 +59,23 @@ class _SetupAsked(BaseModel):
             self, context: RenderContext, notes: list[str]
     ) -> Generator[tuple[gbkfit.setup.Setup, gbkfit.setup.SetupEvaluation]]:
         """
-        Lend the setup, with its evaluation (see Setup.evaluate): of the
-        given options as the file of the path (of a project; e.g. as it
-        is edited), or of the file itself without them (e.g. the best
-        fit of a run, its fit/restart.yaml), at the starts of its
-        parameters (see ParamSpace.reference), its solved values solved
-        there (a file of an older version of the format, e.g. of an
-        older run, in the current one; see current_texts); adding the
-        warnings of its evaluation to the notes (those of the setup
-        itself are its problems, see Setups.describe). The fitter of the
-        options is left out: the model needs none, and one that is wrong
-        (e.g. without the limits it needs) hides nothing.
+        Lend the setup, with its evaluation (see Setup.evaluate) at the
+        starts of its parameters (see ParamSpace.reference), its solved
+        values solved there (a file of an older version of the format,
+        e.g. of an older run, in the current one; see current_texts);
+        adding the warnings of its evaluation to the notes (those of the
+        setup itself are its problems, see Setups.describe). The fitter
+        of the options is left out: the model needs none, and one that
+        is wrong (e.g. without the limits it needs) hides nothing.
 
         Raises
         ------
         Invalid
-            If the setup has an error, or no observation of the index.
+            If the setup has an error, or no observation of the index;
+            or if a run has no best fit yet.
         """
-        filename = context.workspace.path(self.path)
+        filename = best_fit_file(context.workspace, self.path) \
+            if _is_run(self.path) else context.workspace.path(self.path)
         with input_errors():
             texts = current_texts(filename) if self.setup is None \
                 else setup_texts(filename, self.setup)
@@ -85,14 +88,13 @@ class _SetupAsked(BaseModel):
 class SetupFluxesRequest(_SetupAsked):
     """
     A setup whose fluxes to give at the starts of its parameters
-    (see Renders.setup_fluxes): as SetupRequest (without its options,
-    as its file has it: e.g. the best fit of a run, its
-    fit/restart.yaml), with the index of its observation that sees it.
+    (see Renders.setup_fluxes), with the index of its observation that
+    sees it.
     """
 
     @property
     def title(self) -> str:
-        return f"the fluxes of {file_title(self.path)}"
+        return f"the fluxes of {_title_of(self.path)}"
 
     def render(self, context: RenderContext) -> Fluxes | None:
         """
@@ -115,7 +117,7 @@ class SetupObservedRequest(_SetupAsked):
 
     @property
     def title(self) -> str:
-        return f"{file_title(self.path)} at its start"
+        return _title_of(self.path)
 
     def render(self, context: RenderContext) -> Observed:
         """
@@ -179,6 +181,17 @@ class SetupObservedRequest(_SetupAsked):
         return observed
 
 
+def _is_run(path: str) -> bool:
+    """Return whether a path is of a run, a folder named by a number."""
+    return path.rsplit('/', 1)[-1].isdigit()
+
+
+def _title_of(path: str) -> str:
+    """Return what is evaluated of a setup or a run, for people."""
+    return f"{path.split('runs/')[-1]} at its best fit" if _is_run(path) \
+        else f"{file_title(path)} at its start"
+
+
 def _is_lensed(group: ObservationGroup, index: int) -> bool:
     """
     Return whether lenses bend the light of the galaxy of an index of a
@@ -208,6 +221,24 @@ def _merits(
         statistics.reduced_chi2,
         [(group.observation_label(i), each.get(i, np.nan))
          for i in range(group.nobservations())])
+
+
+def best_fit_file(workspace: Workspace, run: str) -> str:
+    """
+    Return the file of the configuration of a run at its best fit (see
+    best_fit_kind).
+
+    Raises
+    ------
+    NotFound
+        If there is no such run.
+    Invalid
+        If it has no best fit yet.
+    """
+    record = workspace.open_run(run)
+    if (kind := best_fit_kind(record)) is None:
+        raise Invalid(f"the run '{run}' has no best fit yet")
+    return record.filename(record.product(kind))
 
 
 def setup_texts(

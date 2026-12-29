@@ -9,11 +9,7 @@ const recipe = (
 ): RecipeOf => ({
   title,
   config: { fitter, params } as RecipeOf['config'],
-  sources: {
-    file: `setups/${title}.yaml`,
-    galaxies: [galaxy === null ? `setups/${title}.yaml` : `galaxies/${galaxy}.yaml`],
-    observations: ['observations/o.yaml'],
-  },
+  sources: { galaxies: [galaxy], lenses: [], observations: ['o'] },
 });
 
 test('only what differs is told, and recipes not read yet tell nothing', () => {

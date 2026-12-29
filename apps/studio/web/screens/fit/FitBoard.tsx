@@ -7,11 +7,11 @@
 // going from one to the other.
 import { useState, type ReactNode } from 'react';
 import type { Options } from '@/entities/fit/recipe';
-import type { NamedValue } from '@/entities/fit/resultValues';
-import type { FitObservation, FitRun } from '@/entities/fit/run';
+import type { FitRun } from '@/entities/fit/run';
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titled } from '@/entities/library/schema';
+import type { NamedValue } from '@/entities/run/values';
 import { Board, type OwnView } from '@/features/board/Board';
 import { CurvesView } from '@/features/board/views/CurvesView';
 import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
@@ -65,10 +65,17 @@ export function useFitLook(): FitLook {
   return { ...look, board, onBoard, onLook: (change) => setLook((l) => ({ ...l, ...change })) };
 }
 
+// An observation of a fit: its name (null: the library labels it), and its
+// type (null: not known yet)
+interface FitObservation {
+  name: string | null;
+  type: string | null;
+}
+
 interface Shown {
   look: FitLook;
-  // The setup shown: its file (null: none yet), and its options (null: as
-  // its file has them)
+  // What is shown: the file of a setup, or a run (null: nothing yet), and
+  // the options of the setup (null: of a run)
   path: string | null;
   setup: Options | null | undefined;
   observations: FitObservation[];
@@ -418,7 +425,7 @@ export function FitBoard({
     );
   }
   const { run, galaxies, free, name, texts, table } = shown;
-  const isDone = run.result !== null && run.bestPath !== null && !run.isRunning;
+  const isDone = run.result !== null && run.bestFit !== null;
   // (its observations: until they are read, those of the fit, which its
   // runs share, so that the views stay as the runs are looked through)
   const observations =
@@ -431,7 +438,7 @@ export function FitBoard({
   return (
     <ObservedBoard
       look={look}
-      path={isDone ? run.bestPath : null}
+      path={isDone ? run.entry.run : null}
       setup={null}
       observations={observations}
       model="Best fit"
@@ -456,12 +463,12 @@ export function FitBoard({
                   value: 'curves',
                   label: 'Curves',
                   content: isDone ? (
-                    <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} />
+                    <RunCurves look={look} run={run.entry.run} galaxies={galaxies} name={name} />
                   ) : (
                     <Empty>Reading the run…</Empty>
                   ),
                 },
-                ...(run.pathOf('posterior') !== null
+                ...('has_posterior' in run.entry && run.entry.has_posterior
                   ? [
                       {
                         value: 'posterior' as const,

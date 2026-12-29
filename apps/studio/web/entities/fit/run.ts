@@ -1,142 +1,68 @@
-// A run of a fit as its page shows it: its state, its files, its result
-// (see result.ts), the recipe of its best fit and the observations of its
-// data.
-import { useMemo } from 'react';
-import { isObject } from '@/entities/library/schema';
+// A run of a fit as its page shows it: what is read of it, which can still be on
+// its way, or why it cannot be read.
 import { stoppedText } from '@/entities/run/progress';
-import { useRunProgress } from '@/entities/run/queries';
+import { useRunDetail, useRunProgress } from '@/entities/run/queries';
 import { isGoing, signOf, type Signed } from '@/entities/run/states';
-import type { AnyRun, ProgressHistory } from '@/shared/api/contract';
-import { useFileOptions, useFileText, useManifest } from '@/shared/api/queries';
-import { itemsOf, type Options } from './recipe';
-import type { FitResult } from './result';
-
-// An observation of a fit: its name (that in the fit, else that of its
-// piece; null: neither, as the library labels it), and its type (null: not known yet)
-export interface FitObservation {
-  name: string | null;
-  type: string | null;
-}
+import type {
+  AnyRun,
+  FitResult,
+  FittedElement,
+  FittedObservation,
+  ProgressHistory,
+  RunDetail,
+} from '@/shared/api/contract';
+import type { Options } from './recipe';
 
 export interface FitRun {
-  // It among the runs of its fit, and its folder
   entry: AnyRun;
-  run: string;
   state: Signed;
   isRunning: boolean;
-  // (its files on their way, so that what it has is not known yet)
+  /** Whether what one that has ended has is not known yet. */
   isReading: boolean;
-  // (changes as its files do)
-  version: string;
-  products: Product[];
-  // The path of its product of a kind (null: none)
-  pathOf: (kind: string) => string | null;
-  // Its result (null: none, or not read), and why it, or the whole run,
-  // cannot be read
+  /** Its recipe, and that which starts at its best fit (null: none, or not read yet). */
+  recipe: Options | null;
+  bestFit: Options | null;
+  observations: FittedObservation[];
+  /** What it fits, until it has a result. */
+  elements: FittedElement[];
   result: FitResult | null;
+  /** Why it, or its result, cannot be read. */
   failed: string | null;
-  // Its recipe as it ran; and that which starts at its best fit: its path,
-  // and what it says
-  config: Options | null;
-  bestPath: string | null;
-  best: Options | null;
-  observations: FitObservation[];
-  // Its progress, of one that runs or stopped, and where it stopped
+  /** Its progress, of one that runs or stopped, and where it stopped. */
   progress: ProgressHistory;
   stopped: string | null;
 }
 
 const NO_PROGRESS: ProgressHistory = { points: [], best: null };
 
-type Product = NonNullable<ReturnType<typeof useManifest>['data']>['products'][number];
-
-// The recipe of a run that starts at its best fit, the solution of its
-// result (fit/restart.yaml); of one that is still to write it, at the
-// lowest chi-square so far (fit/best.yaml), which can be of a point that
-// its fitter only tried
-export function fittedConfig<P extends { kind?: unknown }>(products: P[]): P | undefined {
-  return (
-    products.find((p) => p.kind === 'restart_config') ??
-    products.find((p) => p.kind === 'best_config')
-  );
-}
-
-// The type of the options of an observation (null: not known)
-export function observationType(options: Options | null | undefined): string | null {
-  return typeof options?.type === 'string' ? options.type : null;
-}
-
 export function useFitRun(entry: AnyRun | null): FitRun | null {
-  const run = entry?.run ?? null;
-  const isUnreadable = entry?.state === 'unreadable';
-  const { data: manifest, isError } = useManifest(isUnreadable ? null : run);
-  // (why it has no files: they cannot be read, or it failed before it wrote
-  // any)
-  const lacking =
-    entry !== null && 'problem' in entry && (isUnreadable || isError) ? entry.problem : null;
-  const products = manifest?.products ?? [];
-  const pathOf = (kind: string) => {
-    const product = products.find((p) => p.kind === kind);
-    return product ? `${run}/${String(product.path)}` : null;
-  };
-  const version = manifest?.updated ?? '';
+  const { data: detail, error, isPlaceholderData } = useRunDetail(entry);
   const isRunning = entry !== null && isGoing(entry);
   const isStopped = entry?.state === 'stopped' || entry?.state === 'paused';
-  const text = useFileText(isRunning ? null : pathOf('fit_result'), false, version);
-  const result = useMemo(
-    () => (text.data ? (JSON.parse(text.data) as FitResult) : null),
-    [text.data],
-  );
-  const fitted = fittedConfig(products);
-  const bestPath = fitted ? `${run}/${String(fitted.path)}` : null;
-  const best = useFileOptions(bestPath).data;
-  const config = useFileOptions(pathOf('config')).data;
   const { data: progress = NO_PROGRESS } = useRunProgress(isRunning || isStopped ? entry : null);
-  const observations = useObservations(run, pathOf('setup'), best);
-  if (entry === null || run === null) return null;
+  if (entry === null) return null;
+  const isKnown = entry.state === 'unreadable' || error !== null || detail !== undefined;
   return {
     entry,
-    run,
     state: signOf(entry),
     isRunning,
-    isReading:
-      !isRunning &&
-      lacking === null &&
-      (manifest === undefined || text.isLoading || (bestPath !== null && best === undefined)),
-    version,
-    products,
-    pathOf,
-    result,
-    failed: lacking ?? text.error?.message ?? null,
-    config: isObject(config) ? config : null,
-    bestPath,
-    best: isObject(best) ? best : null,
-    observations,
+    isReading: !isRunning && (!isKnown || isPlaceholderData),
+    recipe: detail?.recipe ?? null,
+    bestFit: detail?.best_fit_recipe ?? null,
+    observations: detail?.observations ?? [],
+    elements: detail?.elements ?? [],
+    // One that goes on is still read as it was, for a moment
+    result: isRunning ? null : (detail?.result ?? null),
+    failed: problemOf(entry, detail) ?? error?.message ?? null,
     progress,
     stopped: isStopped ? stoppedText(progress.points) : null,
   };
 }
 
-// The observations of a run, in their order: the name of each in the fit,
-// as the recipe of its best fit has it, else that of its piece (see
-// setup.json of the run: their files, that of the setup itself of those in
-// place, which have none), and its type
-function useObservations(
-  run: string | null,
-  setup: string | null,
-  recipe: unknown,
-): FitObservation[] {
-  const text = useFileText(run === null ? null : setup);
-  return useMemo(() => {
-    const sources = text.data
-      ? (JSON.parse(text.data) as { file?: string; observations?: (string | null)[] })
-      : undefined;
-    const items = isObject(recipe) ? itemsOf(recipe, 'observations') : [];
-    return items.map((item, i) => {
-      const file = sources?.observations?.[i];
-      const isPiece = typeof file === 'string' && file !== sources?.file;
-      const piece = isPiece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null;
-      return { name: item.name ?? piece, type: observationType(item.options) };
-    });
-  }, [text.data, recipe]);
+/** Why a run, or its result, cannot be read (null: it can, as far as is known). */
+function problemOf(entry: AnyRun, detail: RunDetail | undefined): string | null {
+  // One that failed before it wrote a recipe has nothing else to show
+  const isBare = entry.state === 'unreadable' || detail?.recipe === null;
+  const problem = isBare && 'problem' in entry ? entry.problem : null;
+  return problem ?? detail?.result_problem ?? null;
 }

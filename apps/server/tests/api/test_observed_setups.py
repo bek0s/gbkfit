@@ -171,8 +171,8 @@ def test_a_lensed_galaxy_has_no_rotation_along_a_line(client, setup):
     assert rotation(0.2) is not None
 
 
-def test_a_part_of_a_model_is_seen_alone(client, root):
-    path = f'{write_pair(root)}/fit/restart.yaml'
+def test_a_part_of_the_best_fit_of_a_run_is_seen_alone(client, root):
+    path = write_pair(root)
 
     def observed(**options):
         return client.post('/api/v1/views/setup-observed', json=dict(
@@ -193,8 +193,15 @@ def test_a_part_of_a_model_is_seen_alone(client, root):
     assert fluxes['total'] == pytest.approx(east + west)
 
 
+def test_a_run_without_a_best_fit_is_not_observed(client, root):
+    refused = client.post('/api/v1/views/setup-observed', json=dict(
+        path=write_run_of(root, 'disk', 1)))
+    assert refused.status_code == 422
+    assert refused.json()['detail'] \
+        == "the run 'study/runs/disk/1' has no best fit yet"
+
+
 def test_a_setup_is_observed_as_its_file_has_it(client, setup):
-    # E.g. the best fit of a run: its options are those of its file
     observed = client.post('/api/v1/views/setup-observed', json=dict(
         path=setup, observation=0)).json()
     assert [a['kind'] for a in observed['arrays']] == ['model']

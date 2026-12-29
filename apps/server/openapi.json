@@ -2402,7 +2402,7 @@
     "/runs/{run}": {
       "get": {
         "summary": "Run",
-        "description": "Return a run: its manifest.",
+        "description": "Return a run with its recipe and its result: each value of its best\nsolution, with the one error that it is quoted by.",
         "operationId": "run",
         "parameters": [
           {
@@ -2421,7 +2421,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunInfo"
+                  "$ref": "#/components/schemas/RunDetail"
                 }
               }
             }
@@ -2584,6 +2584,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgressHistory"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run}/recipe": {
+      "get": {
+        "summary": "Run Recipe",
+        "description": "Return the text of the recipe of a run, as it ran or, if it waits,\nis to run.",
+        "operationId": "run_recipe",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceText"
                 }
               }
             }
@@ -4514,6 +4554,27 @@
         "title": "Beam",
         "description": "The beam of data, as FITS names it."
       },
+      "Bootstrap": {
+        "properties": {
+          "nsamples": {
+            "type": "integer",
+            "title": "Nsamples",
+            "description": "Those that found a solution."
+          },
+          "nfailed": {
+            "type": "integer",
+            "title": "Nfailed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nsamples",
+          "nfailed"
+        ],
+        "title": "Bootstrap",
+        "description": "The refits of a bootstrap."
+      },
       "Box": {
         "properties": {
           "kind": {
@@ -5901,6 +5962,13 @@
           "failed"
         ]
       },
+      "EstimateKind": {
+        "type": "string",
+        "enum": [
+          "best_fit",
+          "median"
+        ]
+      },
       "EvaluatedItem": {
         "properties": {
           "name": {
@@ -6185,6 +6253,34 @@
           "observations"
         ],
         "title": "EvaluationStatistics"
+      },
+      "Evidence": {
+        "properties": {
+          "log_z": {
+            "type": "number",
+            "title": "Log Z"
+          },
+          "log_z_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Z Error",
+            "description": "null: its fitter gives none."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "log_z",
+          "log_z_error"
+        ],
+        "title": "Evidence",
+        "description": "What a nested sampler finds, by its natural logarithm."
       },
       "Export": {
         "properties": {
@@ -6495,6 +6591,68 @@
         "title": "FitCurvesInfo",
         "description": "The curves of a galaxy of a fit, of a run at its best fit or of a\nsetup at its starts (see FitCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples of the\nparameters of the run (none without any); the problems of the curves\nthat failed; and the scales of the components of its mass."
       },
+      "FitError": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "covariance",
+              "posterior",
+              "bootstrap"
+            ],
+            "title": "Kind"
+          },
+          "below": {
+            "type": "number",
+            "title": "Below"
+          },
+          "above": {
+            "type": "number",
+            "title": "Above"
+          },
+          "level": {
+            "type": "number",
+            "title": "Level",
+            "description": "The probability between the two.",
+            "default": 0.68
+          },
+          "counts_beam": {
+            "type": "boolean",
+            "title": "Counts Beam",
+            "description": "Whether the pixels of a beam count as the one measurement that they\nare; without it, the error is too small."
+          },
+          "is_scaled": {
+            "type": "boolean",
+            "title": "Is Scaled",
+            "description": "Whether it is scaled by the root of the reduced chi-square."
+          },
+          "unscaled": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unscaled",
+            "description": "What it would be were every pixel independent and the errors of the\ndata right; null: about the same, or not known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "below",
+          "above",
+          "level",
+          "counts_beam",
+          "is_scaled",
+          "unscaled"
+        ],
+        "title": "FitError",
+        "description": "The error of a quantity of a fit."
+      },
       "FitProgress": {
         "properties": {
           "stage": {
@@ -6621,6 +6779,206 @@
         "title": "FitProgress",
         "description": "The last report of a fit."
       },
+      "FitResult": {
+        "properties": {
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ResultValue"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "As the library orders them, then those derived of them."
+          },
+          "statistics": {
+            "$ref": "#/components/schemas/FitStatistics"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/FitWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "The worst first."
+          },
+          "has_converged": {
+            "type": "boolean",
+            "title": "Has Converged"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "That of the fitter."
+          },
+          "nevals": {
+            "type": "integer",
+            "title": "Nevals"
+          },
+          "elapsed": {
+            "type": "number",
+            "title": "Elapsed"
+          },
+          "beam_pixels": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beam Pixels",
+            "description": "The pixels that the widest beam of the data covers, of those that\nthe fit counts as independent; null: none does."
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Evidence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it is not of a nested sampler."
+          },
+          "bootstrap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bootstrap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it has none."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "values",
+          "statistics",
+          "warnings",
+          "has_converged",
+          "message",
+          "nevals",
+          "elapsed",
+          "beam_pixels",
+          "evidence",
+          "bootstrap"
+        ],
+        "title": "FitResult",
+        "description": "The result of a fit."
+      },
+      "FitStatistics": {
+        "properties": {
+          "chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chi2"
+          },
+          "npoints": {
+            "type": "integer",
+            "title": "Npoints"
+          },
+          "nfitted": {
+            "type": "number",
+            "title": "Nfitted",
+            "description": "The number of quantities that were fitted."
+          },
+          "dof": {
+            "type": "number",
+            "title": "Dof"
+          },
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2"
+          },
+          "log_likelihood": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Likelihood"
+          },
+          "log_prior": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Prior"
+          },
+          "aic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aic"
+          },
+          "bic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bic"
+          },
+          "aicp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aicp"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chi2",
+          "npoints",
+          "nfitted",
+          "dof",
+          "reduced_chi2",
+          "log_likelihood",
+          "log_prior",
+          "aic",
+          "bic",
+          "aicp"
+        ],
+        "title": "FitStatistics",
+        "description": "How good the best solution is; null: not defined."
+      },
       "FitWarning": {
         "properties": {
           "kind": {
@@ -6701,6 +7059,174 @@
         ],
         "title": "FittedDataset",
         "description": "A dataset that a run fitted."
+      },
+      "FittedElement": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "E.g. 'disk_vpt_vt[3]'."
+          },
+          "parameter": {
+            "type": "string",
+            "title": "Parameter",
+            "description": "E.g. 'disk_vpt_vt'."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "null: a derived value has none."
+          },
+          "item": {
+            "type": "string",
+            "title": "Item",
+            "description": "The galaxy, the lens or the observation it is of, by its name; empty\nif that has none."
+          },
+          "owner": {
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "The option of the recipe that makes it; empty if none does."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "free",
+              "fixed",
+              "tied",
+              "solved",
+              "derived"
+            ],
+            "title": "State"
+          },
+          "tie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tie",
+            "description": "The expression that ties it to others; null: none does."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "relativistic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition",
+            "description": "null: it is not a velocity along the line of sight."
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period",
+            "description": "What its values repeat after; null: they do not."
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius",
+            "description": "That of its ring, arcsec; null: it is of none."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Where its fit started; null: it is not free, or its fitter has no\nstart."
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it is not free. Those of an offset are not of its value."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "parameter",
+          "title",
+          "item",
+          "owner",
+          "state",
+          "tie",
+          "unit",
+          "definition",
+          "period",
+          "radius",
+          "start",
+          "limits"
+        ],
+        "title": "FittedElement",
+        "description": "An element of a parameter of a fit, and what sets it."
+      },
+      "FittedObservation": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "That which the fit gives it, else that of its piece; null: neither."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "FittedObservation",
+        "description": "An observation of a fit."
       },
       "FitterFamily": {
         "type": "string",
@@ -8060,6 +8586,40 @@
           "model",
           "mock"
         ]
+      },
+      "Limits": {
+        "properties": {
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "Limits",
+        "description": "The limits that a value was fitted in; null: none on a side."
       },
       "LineRest": {
         "properties": {
@@ -11237,6 +11797,61 @@
         "title": "RecipeChangesRequest",
         "description": "A recipe, and the one before it that it is compared with."
       },
+      "RecipeSources": {
+        "properties": {
+          "galaxies": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Galaxies"
+          },
+          "lenses": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Lenses"
+          },
+          "observations": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Observations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "galaxies",
+          "lenses",
+          "observations"
+        ],
+        "title": "RecipeSources",
+        "description": "The pieces that the items of a recipe were, by name; null: it is\nwritten in the setup."
+      },
       "RefusedView": {
         "properties": {
           "view": {
@@ -11404,6 +12019,217 @@
         "title": "RestFrame",
         "description": "The rest frames of spectral axes."
       },
+      "ResultValue": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "E.g. 'disk_vpt_vt[3]'."
+          },
+          "parameter": {
+            "type": "string",
+            "title": "Parameter",
+            "description": "E.g. 'disk_vpt_vt'."
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "null: a derived value has none."
+          },
+          "item": {
+            "type": "string",
+            "title": "Item",
+            "description": "The galaxy, the lens or the observation it is of, by its name; empty\nif that has none."
+          },
+          "owner": {
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "The option of the recipe that makes it; empty if none does."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "free",
+              "fixed",
+              "tied",
+              "solved",
+              "derived"
+            ],
+            "title": "State"
+          },
+          "tie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tie",
+            "description": "The expression that ties it to others; null: none does."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "relativistic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition",
+            "description": "null: it is not a velocity along the line of sight."
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period",
+            "description": "What its values repeat after; null: they do not."
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius",
+            "description": "That of its ring, arcsec; null: it is of none."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Where its fit started; null: it is not free, or its fitter has no\nstart."
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it is not free. Those of an offset are not of its value."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "null: it is not finite."
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateKind"
+          },
+          "best_fit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Fit",
+            "description": "The value in the best solution, which a median is not."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: none is known, or it is fixed, tied or solved."
+          },
+          "is_constrained": {
+            "type": "boolean",
+            "title": "Is Constrained",
+            "description": "false: the data say nothing of it, alone or with others, and it has\nno error."
+          },
+          "at_limit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "min",
+                  "max"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Limit",
+            "description": "The limit that its fit ended at; null: neither."
+          },
+          "is_unmoved": {
+            "type": "boolean",
+            "title": "Is Unmoved",
+            "description": "Whether its fit left it at its start, though others moved."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "parameter",
+          "title",
+          "item",
+          "owner",
+          "state",
+          "tie",
+          "unit",
+          "definition",
+          "period",
+          "radius",
+          "start",
+          "limits",
+          "value",
+          "estimate",
+          "best_fit",
+          "error",
+          "is_constrained",
+          "at_limit",
+          "is_unmoved"
+        ],
+        "title": "ResultValue",
+        "description": "A value of a result, with the one error it is quoted by."
+      },
       "Rotation": {
         "properties": {
           "positions": {
@@ -11563,74 +12389,102 @@
         "title": "RunDeleted",
         "description": "A run is gone: its name can be that of another later."
       },
-      "RunInfo": {
+      "RunDetail": {
         "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
+          "run": {
+            "$ref": "#/components/schemas/Run"
           },
-          "task": {
-            "type": "string",
-            "title": "Task"
+          "recipe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As it ran or, if it waits, is to run, with its pieces in place;\nnull: it failed before it wrote one, or it cannot be read."
           },
-          "options": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Options"
+          "best_fit_recipe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That whose values start at its best fit; null: it has none."
           },
-          "status": {
-            "type": "string",
-            "title": "Status"
+          "sources": {
+            "$ref": "#/components/schemas/RecipeSources"
           },
-          "gbkfit_version": {
-            "type": "string",
-            "title": "Gbkfit Version"
-          },
-          "created": {
-            "type": "string",
-            "title": "Created"
-          },
-          "updated": {
-            "type": "string",
-            "title": "Updated"
-          },
-          "products": {
+          "observations": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/FittedObservation"
             },
             "type": "array",
-            "title": "Products"
+            "title": "Observations"
           },
-          "datasets": {
+          "elements": {
             "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/FittedElement"
             },
             "type": "array",
-            "title": "Datasets",
-            "default": []
+            "title": "Elements",
+            "description": "What it fits, until it has a result, whose values say it: what the\nvalues of its progress are of. Empty also of a recipe that cannot be\nset up (e.g. without its data)."
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it has none, or result_problem says why."
+          },
+          "result_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Problem",
+            "description": "Why its result cannot be read; null: it can, or there is none."
+          },
+          "log_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log End",
+            "description": "The last lines that one which failed wrote, as this server heard\nthem; null: none."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "path",
-          "task",
-          "options",
-          "status",
-          "gbkfit_version",
-          "created",
-          "updated",
-          "products"
+          "run",
+          "recipe",
+          "best_fit_recipe",
+          "sources",
+          "observations",
+          "elements",
+          "result",
+          "result_problem",
+          "log_end"
         ],
-        "title": "RunInfo",
-        "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place). The\nstatus of an interrupted run that was paused, which is to go on, is\n'paused'."
+        "title": "RunDetail",
+        "description": "A run, with its recipe and its result."
       },
       "RunModel": {
         "properties": {
@@ -12051,7 +12905,7 @@
           "path"
         ],
         "title": "SetupFluxesRequest",
-        "description": "A setup whose fluxes to give at the starts of its parameters\n(see Renders.setup_fluxes): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its\nfit/restart.yaml), with the index of its observation that sees it."
+        "description": "A setup whose fluxes to give at the starts of its parameters\n(see Renders.setup_fluxes), with the index of its observation that\nsees it."
       },
       "SetupInfo": {
         "properties": {

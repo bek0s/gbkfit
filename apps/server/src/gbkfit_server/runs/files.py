@@ -8,7 +8,6 @@ import dataclasses
 import functools
 import hashlib
 import json
-import math
 import os
 import re
 from collections.abc import Mapping
@@ -22,6 +21,7 @@ import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.describe.catalogue import library
 from gbkfit_server.errors import MISTAKES, Invalid, message_of
+from gbkfit_server.model import finite
 from gbkfit_server.workspace.run_folders import (
     is_paused,
     run_datasets,
@@ -29,7 +29,7 @@ from gbkfit_server.workspace.run_folders import (
 )
 
 from .models import FittedDataset, FitWarning, RunStatistics
-from .results import read_result
+from .results import read_result, warnings_of
 
 
 __all__ = [
@@ -138,10 +138,12 @@ def read_files(
         else _facts_of(project, manifest, recipe, state))
 
 
-def recipe_of(run: gbkfit.outputs.Run) -> dict[str, Any]:
+def recipe_of(
+        run: gbkfit.outputs.Run, kind: str = 'config') -> dict[str, Any]:
     """
-    Return the configuration of a run as it ran, in the current version
-    of the format.
+    Return the configuration of a run as it ran, or another of its
+    configurations by the kind of its product, in the current version of
+    the format.
 
     Raises
     ------
@@ -149,7 +151,7 @@ def recipe_of(run: gbkfit.outputs.Run) -> dict[str, Any]:
         If the run kept none, or it cannot be read.
     """
     try:
-        with open(run.filename(run.product('config')), encoding='utf-8') as f:
+        with open(run.filename(run.product(kind)), encoding='utf-8') as f:
             config = ruamel.yaml.YAML(typ='safe').load(f)
         gbkfit.migration.migrate(config)
     except (*MISTAKES, LookupError, ruamel.yaml.YAMLError) as e:
@@ -227,7 +229,7 @@ def _facts_of(
     return EndedFacts(
         datasets, None if result is None else result['fitter'].get('type'),
         None if result is None else _statistics_of(result),
-        () if result is None else _warnings_of(result),
+        () if result is None else warnings_of(result),
         bool(run.products('posterior')), _data_revision(recipe),
         _last_error(run) if state == 'failed' else None)
 
@@ -236,33 +238,8 @@ def _statistics_of(result: Mapping[str, Any]) -> RunStatistics:
     """Return the statistics of the best solution of a result."""
     best = result['solutions'][0]
     return RunStatistics(
-        reduced_chi2=_finite(best['reduced_chi2']), bic=_finite(best['bic']),
+        reduced_chi2=finite(best['reduced_chi2']), bic=finite(best['bic']),
         npoints=best['nresiduals'])
-
-
-def _warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
-    """
-    Return what is wrong with a result, as the library says it; of one
-    of an older version, what it kept of it.
-    """
-    if 'warnings' in result:
-        return tuple(
-            FitWarning(
-                kind=x['kind'], message=x['message'],
-                elements=tuple(x['elements']))
-            for x in result['warnings'])
-    covariance = result['solutions'][0].get('covariance') or {}
-    found = [] if result['success'] else [FitWarning(
-        kind='not_converged', elements=(),
-        message=f"it did not converge: {result['message']}")]
-    for kind, key, message in (
-            ('unconstrained', 'unconstrained', "the data do not constrain "),
-            ('limits', 'at_bounds', "at a limit: ")):
-        if elements := covariance.get(key):
-            found.append(FitWarning(
-                kind=kind, elements=tuple(elements),
-                message=message + ', '.join(elements)))
-    return tuple(found)
 
 
 def _data_revision(recipe: Mapping[str, Any] | None) -> str | None:
@@ -295,8 +272,3 @@ def _last_error(run: gbkfit.outputs.Run) -> str | None:
         return None
     error = [line for line in lines[frames[-1] + 1:] if line.strip()]
     return _MODULE.sub('', ' '.join(error)) or None
-
-
-def _finite(value: float | None) -> float | None:
-    """Return a number, or None if there is none or it is not finite."""
-    return value if value is not None and math.isfinite(value) else None

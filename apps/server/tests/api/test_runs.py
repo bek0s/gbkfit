@@ -167,9 +167,6 @@ def test_the_list_says_what_each_run_is(client, root):
     # project, and one in place
     assert joint['datasets'] == [
         dict(observation=1, name='map'), dict(observation=2, name=None)]
-    # The files of a run say them too
-    assert client.get('/api/v1/runs/study/runs/discs/joint/2').json()[
-        'datasets'] == [None, 'map', None]
     assert first['state'] == 'complete'
     assert first['datasets'] == [dict(observation=0, name='map')]
     assert first['statistics'] is None and first['warnings'] == []

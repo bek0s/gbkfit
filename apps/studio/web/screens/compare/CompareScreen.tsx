@@ -82,7 +82,7 @@ export function CompareScreen({ name }: { name: string }) {
   const datasets = datasetNames(found.map((r) => r.fitted));
   const short = shortTitles(found.map((r) => r.fitted));
   const shown = found.map(({ run, colour, fitted: f }, i): CompareResult => ({
-    run: f.run,
+    run: f,
     title: runTitle(f.setup, f.number),
     short: short[i],
     name: runFileName(f.setup, f.number),

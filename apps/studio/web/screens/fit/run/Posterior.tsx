@@ -4,9 +4,9 @@
 // its result gives them, under the histogram of each.
 // One of many parameters is wider than its place, which then scrolls.
 import { useElementSize } from '@mantine/hooks';
-import { errorsText, valueText } from '@/entities/fit/result';
-import type { NamedValue } from '@/entities/fit/resultValues';
 import { useRunPosterior } from '@/entities/run/queries';
+import { errorsText, valueText } from '@/entities/run/result';
+import type { NamedValue } from '@/entities/run/values';
 import { BoardBar } from '@/features/board/BoardBar';
 import { BoardBody } from '@/features/board/BoardBody';
 import type { AnyRun } from '@/shared/api/contract';
@@ -20,7 +20,7 @@ import { Figure } from '@/shared/ui/view/Figure';
 export function PosteriorView({ run, free }: { run: AnyRun; free: NamedValue[] }) {
   const { data: samples, error } = useRunPosterior(run);
   const sampled = free.flatMap((value) => {
-    const own = samples?.get(value.element);
+    const own = samples?.get(value.name);
     return own ? [{ value, samples: own }] : [];
   });
   return (
@@ -141,11 +141,11 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
             aria-label="The posterior: each free parameter, and each pair"
           >
             {cells}
-            {values.slice(1).map(({ element, label }, k) => {
+            {values.slice(1).map(({ name, label }, k) => {
               const middle = top(k + 1) + cell / 2;
               return (
-                <g key={element}>
-                  <title>{element}</title>
+                <g key={name}>
+                  <title>{name}</title>
                   {linesOf(label, cell).map((line, i, { length }) => {
                     const x = LEFT - 9 - (length - 1 - i) * LINE;
                     return (
@@ -173,7 +173,7 @@ function Corner({ values, samples }: { values: NamedValue[]; samples: Float64Arr
             }}
           >
             {values.map((value) => (
-              <span key={value.element} title={value.element}>
+              <span key={value.name} title={value.name}>
                 {value.label}
                 {value.unit && ` ${unitText(value.unit)}`}
                 <b>

@@ -4,6 +4,7 @@ clients send and what the server answers (see api/contract.py).
 """
 
 import dataclasses
+import math
 from collections.abc import Collection
 from typing import Any, Literal
 
@@ -22,7 +23,8 @@ __all__ = [
     'Quantity',
     'Series',
     'Time',
-    'Unit'
+    'Unit',
+    'finite'
 ]
 
 
@@ -54,6 +56,12 @@ type Series = tuple[float | None, ...]
 
 # A position: x, y
 type Point = tuple[float, float]
+
+
+def finite(value: float | None) -> float | None:
+    """Return a number, or None if there is none or it is not finite."""
+    return None if value is None or not math.isfinite(value) \
+        else float(value)
 
 
 @dataclasses.dataclass(frozen=True)
