@@ -646,15 +646,15 @@ class GravityHuSawicki(Gravity):
 
 class GravityPalatini(Gravity):
     """
-    Palatini f(R) gravity in its weak-field limit, of any
+    Palatini f(R) gravity in its weak-field limit: Newtonian gravity,
+    corrected where there is mass. It is that of any
 
         f(R) = R + alpha R^2 + O(R^3)
 
-    Newtonian gravity, corrected where there is mass. Its metric is
-    g = gbar / f'(R), of the metric gbar of general relativity of the
-    mass and f'(R) = 1 + 16 pi G alpha rho / c^2, so that the potential
-    of the motion and its laplacian are, of the density rho of all the
-    mass,
+    Its metric is g = gbar / f'(R), of the metric gbar of general
+    relativity of the mass and f'(R) = 1 + 16 pi G alpha rho / c^2, so
+    that the potential of the motion and its laplacian are, of the
+    density rho of all the mass,
 
         Phi = Phi_N - 8 pi G alpha rho
         laplacian(Phi) = 4 pi G (rho - 2 alpha laplacian(rho))
