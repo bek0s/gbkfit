@@ -1,5 +1,6 @@
 """The workspace: its projects, and the files it reads and writes."""
 
+import asyncio
 import concurrent.futures
 import io
 import os
@@ -13,7 +14,12 @@ import gbkfit.project
 from gbkfit_server.errors import Invalid, NotFound, Unavailable
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
-from gbkfit_server.workspace.data import import_data
+from gbkfit_server.workspace.data import (
+    delete_data,
+    import_data,
+    receive_data,
+)
+from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.pieces import (
     NewFromContent,
     NewFromCopy,
@@ -25,6 +31,7 @@ from gbkfit_server.workspace.pieces import (
 )
 from gbkfit_server.workspace.projects import (
     create_project,
+    delete_project,
     read_notes,
     rename_project,
     write_notes,
@@ -167,3 +174,59 @@ def test_files_of_one_name_at_once_are_all_kept(root):
     assert len(set(names)) == 8
     for i, name in enumerate(names):
         assert (fits.getdata(workspace.file(name)) == i).all()
+
+
+def test_each_write_in_a_project_tells_its_revision(root):
+    told = []
+    workspace = Workspace(root, lambda *change: told.append(change))
+    overviews = Overviews(workspace)
+
+    def heard():
+        """Return what was told since it was last asked."""
+        changes = told.copy()
+        told.clear()
+        return changes
+
+    def now(project='study', moved_from=None):
+        return project, overviews.read(project).revision, moved_from
+
+    write_notes(workspace, 'study', 'notes', ANY)
+    assert heard() == [now()]
+    # Not one that changes nothing, or that is refused
+    write_notes(workspace, 'study', 'notes', ANY)
+    with pytest.raises(NotFound):
+        delete_piece(workspace, 'study', 'psfs', 'none', ANY)
+    assert heard() == []
+    delete_piece(workspace, 'study', 'galaxies', 'disk', ANY)
+    assert heard() == [now()]
+    fits.writeto(pathlib.Path(root, 'cube.fits'), np.ones((2, 3)))
+    file = import_data(workspace, 'study', 'cube.fits')
+    assert heard() == [now()]
+    delete_data(workspace, file)
+    assert heard() == [now()]
+    # Several in one block are one
+    with workspace.locked(workspace.path('study')):
+        write_notes(workspace, 'study', 'more', ANY)
+        write_notes(workspace, 'study', 'most', ANY)
+    assert heard() == [now()]
+    # A project made, moved and deleted
+    rename_project(workspace, 'study', 'lecture')
+    assert heard() == [
+        now('lecture', moved_from='study'), ('study', None, None)]
+    create_project(workspace, 'study')
+    assert heard() == [now()]
+    delete_project(workspace, 'study')
+    assert heard() == [('study', None, None)]
+
+
+def test_data_sent_to_a_project_that_goes_meanwhile_make_it_not_anew(root):
+    workspace = Workspace(root)
+
+    async def chunks():
+        yield b'SIMPLE'
+        delete_project(workspace, 'study')
+        yield b'T'
+
+    with pytest.raises(NotFound):
+        asyncio.run(receive_data(workspace, 'study', 'cube.fits', chunks()))
+    assert os.listdir(root) == []

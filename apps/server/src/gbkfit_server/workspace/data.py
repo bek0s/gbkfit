@@ -22,7 +22,7 @@ from gbkfit.tasks.prep import (
     read_preparation,
     write_preparation,
 )
-from gbkfit_server.errors import InUse, Invalid
+from gbkfit_server.errors import InUse, Invalid, NotFound
 
 from .names import temporary_beside
 from .workspace import DATA_FILES, Workspace
@@ -200,10 +200,11 @@ def keep_prepared(
         relative = keep_data(workspace, path, folder)
         moved[os.path.abspath(path)] = workspace.path(relative)
         return relative
-    kept = with_files(files, PreparedFiles, keep)
-    if preparation is not None:
-        write_preparation(
-            preparation.with_paths(lambda path: moved.get(path, path)))
+    with workspace.locked(folder):
+        kept = with_files(files, PreparedFiles, keep)
+        if preparation is not None:
+            write_preparation(
+                preparation.with_paths(lambda path: moved.get(path, path)))
     return kept
 
 
@@ -260,10 +261,18 @@ def _keep(workspace: Workspace, temporary: Path, name: str) -> str:
     name, and return its path: that of the file of the name already
     there if it is the same, or else of the name, or of the first
     free one numbered after it (e.g. cube-2.fits).
+
+    Raises
+    ------
+    NotFound
+        If its folder is gone since it was written there.
     """
     try:
         # Two files of one name, at once: each finds a name of its own
         with workspace.locked(str(temporary)):
+            if not temporary.exists():
+                raise NotFound(
+                    f"the project of '{name}' was renamed or deleted")
             for target in _numbered(temporary.parent, name):
                 if not target.exists():
                     os.replace(temporary, target)

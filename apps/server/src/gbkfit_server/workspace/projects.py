@@ -120,7 +120,7 @@ def create_project(workspace: Workspace, relative: str) -> None:
             raise kind(
                 f"'{relative}' is in the project "
                 f"'{workspace.relative(outer.path)}'")
-        gbkfit.project.create(path)
+        workspace.tell(gbkfit.project.create(path).path)
     except (OSError, ValueError) as e:
         raise refusal(
             e, f"cannot create the project '{relative}': {e}") from e
@@ -161,6 +161,7 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
                 f"'{to}' is in the project '{workspace.relative(outer.path)}'")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         os.rename(project.path, target)
+        workspace.tell(target, moved_from=project.path)
         return workspace.relative(target)
 
 
@@ -224,6 +225,7 @@ def migrate_project(workspace: Workspace, relative: str) -> Migration:
             raise refusal(
                 e, f"{refused}: {e}; it is as it was in "
                 f"'{workspace.relative(copy)}'") from e
+        workspace.tell(copy)
         return Migration(
             project=workspace.relative(project.path),
             backup=workspace.relative(copy))

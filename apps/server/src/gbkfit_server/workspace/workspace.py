@@ -9,7 +9,7 @@ import dataclasses
 import os
 import re
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,8 @@ import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import DATA_FORMATS, FORMAT_VERSION
 from gbkfit_server.errors import Invalid, NotFound, OtherFormat
+
+from .revisions import project_revision
 
 
 __all__ = [
@@ -81,6 +83,10 @@ class Workspace:
     root : str
         The folder: of projects, or of one. One in a project (e.g. its
         folder of data) stands for the project.
+    changed : Callable, optional
+        What is told of each project written in here, in the thread that
+        did: its path, its revision (see project_revision; None if it is
+        no longer there), and the path it was moved from, if it was.
 
     Raises
     ------
@@ -88,12 +94,18 @@ class Workspace:
         If the folder does not exist.
     """
 
-    def __init__(self, root: str):
+    def __init__(
+            self, root: str,
+            changed: Callable[
+                [str, str | None, str | None], None] | None = None):
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
+        self._changed = changed
         # One for each project written in, by its folder (see locked)
         self._locks: dict[str, threading.RLock] = {}
+        # Those being written in, changed by who has their lock
+        self._writing: set[str] = set()
         # A project that cannot be read says why once it is opened
         with contextlib.suppress(ValueError):
             if (project := gbkfit.project.find(self._root)) is not None:
@@ -219,7 +231,8 @@ class Workspace:
         path (absolute), or in its folder, if it is in none: a request
         that changes several files (e.g. a piece renamed, and those that
         name it), or chooses the name of one, is not mixed with another.
-        Lend the project, as it is once those before have ended.
+        Lend the project, as it is once those before have ended; and if
+        it is another after the block, whatever ended this, tell so.
 
         Raises
         ------
@@ -229,7 +242,29 @@ class Workspace:
         project = self._project_of(path)
         folder = os.path.dirname(path) if project is None else project.path
         with self._locks.setdefault(folder, threading.RLock()):
-            yield self._project_of(path)
+            project = self._project_of(path)
+            if folder in self._writing:
+                # In another block of its thread, which tells
+                yield project
+                return
+            self._writing.add(folder)
+            before = project_revision(folder)
+            try:
+                yield project
+            finally:
+                self._writing.remove(folder)
+                if project_revision(folder) != before:
+                    self.tell(folder)
+
+    def tell(self, folder: str, moved_from: str | None = None) -> None:
+        """
+        Tell that the project of a folder (absolute) changed, came there
+        from another folder, or is gone (see Workspace).
+        """
+        if self._changed is not None:
+            self._changed(
+                self.relative(folder), project_revision(folder),
+                None if moved_from is None else self.relative(moved_from))
 
     def check_current(self, relative: str) -> None:
         """

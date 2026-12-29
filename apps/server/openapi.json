@@ -9336,6 +9336,54 @@
         "title": "Project",
         "description": "The index of a project."
       },
+      "ProjectChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "project",
+            "title": "Type",
+            "default": "project"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision",
+            "description": "That of the project now; null if it is no longer there."
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved From",
+            "description": "Its path before, if it was moved; that one is told of next."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "project",
+          "revision",
+          "moved_from"
+        ],
+        "title": "ProjectChanged",
+        "description": "The event of a write in a project through the server; what is\nchanged there by others (e.g. an editor) is not followed."
+      },
       "ProjectName": {
         "properties": {
           "path": {
@@ -10125,6 +10173,9 @@
             "$ref": "#/components/schemas/ProgressChanged"
           },
           {
+            "$ref": "#/components/schemas/ProjectChanged"
+          },
+          {
             "$ref": "#/components/schemas/PreferencesChanged"
           }
         ],
@@ -10134,6 +10185,7 @@
             "preferences": "#/components/schemas/PreferencesChanged",
             "preparation": "#/components/schemas/PreparationChanged",
             "progress": "#/components/schemas/ProgressChanged",
+            "project": "#/components/schemas/ProjectChanged",
             "render": "#/components/schemas/RenderChanged",
             "run": "#/components/schemas/RunChanged",
             "run-deleted": "#/components/schemas/RunDeleted",

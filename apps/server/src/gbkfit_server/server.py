@@ -3,6 +3,7 @@ The server: what works for its clients as long as it runs, which the API
 serves (see api).
 """
 
+import asyncio
 import contextlib
 import os
 import uuid
@@ -53,7 +54,7 @@ from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
 from gbkfit_server.views.store import Views
-from gbkfit_server.workspace.overview import Overviews
+from gbkfit_server.workspace.overview import Overviews, ProjectChanged
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -104,7 +105,7 @@ class Snapshot(Model):
 
 type ServerEvent = Annotated[
     Snapshot | RenderChanged | PreparationChanged | RunChanged | RunDeleted
-    | ProgressChanged | PreferencesChanged,
+    | ProgressChanged | ProjectChanged | PreferencesChanged,
     Field(discriminator='type')]
 
 
@@ -158,7 +159,9 @@ class Server:
     ):
         self._limits = limits
         self._instance = uuid.uuid4().hex
-        self.workspace = Workspace(root)
+        # That of the clients, while it runs
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self.workspace = Workspace(root, self._project_changed)
         self.overviews = Overviews(self.workspace)
         self.events = Events()
         self.preparations = Preparations(
@@ -232,6 +235,7 @@ class Server:
         releases what nothing uses. Each ends with the block, the last
         first, even if another fails to.
         """
+        self._loop = asyncio.get_running_loop()
         async with contextlib.AsyncExitStack() as stack:
             for part in (
                     self.renders, self.runs, self.control,
@@ -241,6 +245,18 @@ class Server:
                         "releasing what nothing uses")):
                 await stack.enter_async_context(part)
             yield
+
+    def _project_changed(
+            self, project: str, revision: str | None,
+            moved_from: str | None) -> None:
+        """
+        Tell the clients that a project was written in, whichever thread
+        did.
+        """
+        event = ProjectChanged(
+            project=project, revision=revision, moved_from=moved_from)
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self.events.publish, event)
 
     async def _release(self) -> None:
         """Release what nothing uses."""

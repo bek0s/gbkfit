@@ -31,6 +31,9 @@ export function after(now: Snapshot | null, event: ServerEvent): Snapshot | null
       return { ...now, runs: withProgress(now.runs, event) };
     case 'preferences':
       return { ...now, preferences: event.preferences };
+    // (nothing of the snapshot)
+    case 'project':
+      return now;
   }
 }
 
