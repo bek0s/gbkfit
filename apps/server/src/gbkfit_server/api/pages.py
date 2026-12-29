@@ -27,6 +27,7 @@ def installed_pages() -> dict[str, str]:
             entry_points(group='gbkfit_server.pages'), key=lambda e: e.name):
         try:
             pages[entry.name] = entry.load()()
-        except Exception as e:
+        # Whatever fails in the package of the page
+        except Exception as e:  # noqa: BLE001
             _log.warning(f"the page '{entry.name}' is not served: {e}")
     return pages

@@ -369,11 +369,11 @@ def test_a_paused_run_goes_on_or_is_stopped(root, setup):
             """
             await until(lambda: job.run is not None)
             writer = write(str(pathlib.Path(root, job.run)))
-            await until(lambda: server.runs.list())
+            await until(lambda: server.runs.running())
             server.runs.stop(job.run, pause)
             writer.close('interrupted')
             await ended(job)
-            await until(lambda: not server.runs.list())
+            await until(lambda: not server.runs.running())
             return server.workspace.run(job.run)['status']
 
         def create(path):
@@ -404,17 +404,17 @@ def test_a_run_that_is_not_of_a_job_is_followed(root):
         events, listening = follow(server)
         # As the command line writes it, with a report half written
         with gbkfit.outputs.create(str(path), 'fit') as writer:
-            await until(server.runs.list)
+            await until(server.runs.running)
             writer.record('progress.jsonl', 'progress', 'jsonl')
             (path / 'progress.jsonl').write_text('{"done": 1}\n{"done": 2')
-            await until(lambda: server.runs.list()[0].report)
-            [running] = server.runs.list()
+            await until(lambda: server.runs.running()[0].report)
+            [running] = server.runs.running()
             for change in (
                     lambda: server.workspace.delete_project('study'),
                     lambda: server.workspace.rename_project('study', 'new')):
                 with pytest.raises(Invalid, match='still running'):
                     change()
-        await until(lambda: not server.runs.list())
+        await until(lambda: not server.runs.running())
         await asyncio.sleep(0)
         listening.cancel()
         await server.close()
@@ -445,7 +445,7 @@ def test_a_run_that_is_not_of_a_job_is_paused(root):
         with subprocess.Popen(
                 [sys.executable, '-c', script, str(path)],
                 stderr=subprocess.DEVNULL) as process:
-            await until(server.runs.list)
+            await until(server.runs.running)
             server.runs.stop('study/runs/disk/1', pause=True)
             await until(lambda: process.poll() is not None)
         with pytest.raises(Invalid, match='is not running'):
@@ -467,8 +467,8 @@ def test_runs_that_ended_before_are_not_events(root):
         events, listening = follow(server)
         server.runs.watch('study')
         with gbkfit.outputs.create(str(path / '2'), 'fit'):
-            await until(server.runs.list)
-        await until(lambda: not server.runs.list())
+            await until(server.runs.running)
+        await until(lambda: not server.runs.running())
         await asyncio.sleep(0)
         listening.cancel()
         await server.close()
@@ -493,12 +493,12 @@ def test_a_run_that_goes_on_reports_its_new_progress_only(root, report):
         server.runs.watch('study')
         await asyncio.sleep(0.2)
         with gbkfit.outputs.reopen(str(path)):
-            await until(server.runs.list)
-            before = server.runs.list()[0].report
+            await until(server.runs.running)
+            before = server.runs.running()[0].report
             # Its file is written anew
             progress.write_text(json.dumps(report) + '\n')
-            await until(lambda: server.runs.list()[0].report)
-            after = server.runs.list()[0].report
+            await until(lambda: server.runs.running()[0].report)
+            after = server.runs.running()[0].report
         await server.close()
         return before, after
 
@@ -521,7 +521,7 @@ def test_the_runs_are_followed_after_an_error(root, monkeypatch, caplog):
             await until(lambda: len(looks) > 1)
         path = pathlib.Path(root, 'study/runs/disk/1')
         with gbkfit.outputs.create(str(path), 'fit'):
-            await until(server.runs.list)
+            await until(server.runs.running)
         await server.close()
 
     asyncio.run(run())
@@ -628,8 +628,9 @@ def model(frame):
     """Return the model of the one data item of a frame of a result."""
     header, data = frames.decode(frame)
     (array,) = [
-        array for info, array in zip(header['arrays'], frames.arrays(
-            header, data)) if info['kind'] == 'model']
+        array for info, array in zip(
+            header['arrays'], frames.arrays(header, data), strict=True)
+        if info['kind'] == 'model']
     return array
 
 
@@ -698,7 +699,7 @@ def test_a_session_with_data_has_residuals_and_a_chi_square(root, setup):
     assert info['data'] is True
     assert [a['kind'] for a in data[0]['arrays']] == ['data']
     kinds = {a['kind']: x for a, x in zip(
-        start[0]['arrays'], frames.arrays(*start))}
+        start[0]['arrays'], frames.arrays(*start), strict=True)}
     assert {'model', 'residual'} <= set(kinds)
     np.testing.assert_allclose(kinds['residual'], 0, atol=1e-6)
     assert start[0]['chi2'] == pytest.approx(0, abs=1e-9)

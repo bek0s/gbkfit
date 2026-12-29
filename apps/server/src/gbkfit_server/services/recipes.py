@@ -13,7 +13,11 @@ from typing import IO, Any
 
 import gbkfit.setup
 from gbkfit.config import (
-    FORMAT_VERSION, config_text, paths_relative_to, resolve_path)
+    FORMAT_VERSION,
+    config_text,
+    paths_relative_to,
+    resolve_path,
+)
 
 from .errors import NotFound, input_errors
 from .workspace import Workspace

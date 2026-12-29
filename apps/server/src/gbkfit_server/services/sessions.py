@@ -66,9 +66,12 @@ class Session:
             ready: Mapping[str, Any],
             data: bytes
     ):
+        # Sessions.open starts it with a pipe for each
+        assert process.stdin is not None and process.stdout is not None
         self._id = id_
         self._config = config
         self._process = process
+        self._stdin, self._stdout = process.stdin, process.stdout
         self._output = output
         self._reading = reading
         self._ready = dict(ready)
@@ -130,10 +133,10 @@ class Session:
         """
         async with self._lock:
             try:
-                self._process.stdin.write(frames.encode(dict(
+                self._stdin.write(frames.encode(dict(
                     type='evaluate', values=dict(values))))
-                await self._process.stdin.drain()
-                header, data = await frames.read_async(self._process.stdout)
+                await self._stdin.drain()
+                header, data = await frames.read_async(self._stdout)
             except (asyncio.IncompleteReadError, ConnectionError) as e:
                 raise Failed(
                     f"the session of {self._config} has ended:\n"
@@ -143,7 +146,7 @@ class Session:
     async def close(self) -> None:
         """End the worker (when its input ends)."""
         if self._process.returncode is None:
-            self._process.stdin.close()
+            self._stdin.close()
         await self._process.wait()
         await self._reading
 
@@ -177,6 +180,7 @@ class Sessions:
             self._workspace.path(config), cwd=self._workspace.root,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, start_new_session=True)
+        assert process.stdout is not None and process.stderr is not None
         output = OutputTail()
         reading = asyncio.create_task(output.read(process.stderr))
         try:

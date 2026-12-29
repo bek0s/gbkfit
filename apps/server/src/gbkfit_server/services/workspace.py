@@ -17,7 +17,12 @@ import re
 import shutil
 import uuid
 from collections.abc import (
-    AsyncIterator, Callable, Iterator, Mapping, Sequence)
+    AsyncIterator,
+    Callable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from pathlib import Path
 from typing import Any
 
@@ -29,21 +34,31 @@ from astropy.io import fits
 import gbkfit.dataset
 import gbkfit.grid
 import gbkfit.io
-import gbkfit.outputs
-from gbkfit.config import (
-    DATA_FORMATS, FORMAT_VERSION, ConfigError, ConfigProblem, config_leaves,
-    config_text, paths_relative_to, with_files)
 import gbkfit.model
+import gbkfit.outputs
 import gbkfit.project
+import gbkfit.units
+from gbkfit.config import (
+    DATA_FORMATS,
+    FORMAT_VERSION,
+    ConfigError,
+    ConfigProblem,
+    config_leaves,
+    config_text,
+    paths_relative_to,
+    with_files,
+)
 from gbkfit.tasks.migrate import migrate
 from gbkfit.tasks.prep import (
-    PreparedFiles, preparation_path, read_preparation, write_preparation)
-import gbkfit.units
-from gbkfit.utils.pathutils import write_atomic
+    PreparedFiles,
+    preparation_path,
+    read_preparation,
+    write_preparation,
+)
 
 from .errors import Invalid, NotFound
 from .runs import check_ended, delete_runs, move_runs, run_status
-from .text_files import write_text
+from .text_files import copy_text, write_text
 
 
 __all__ = [
@@ -514,6 +529,8 @@ class Workspace:
         ------
         NotFound
             If the piece is not one of a project.
+        Invalid
+            If it has two files.
         """
         self.check_current(relative)
         target, folder, name = self._piece_of(relative)
@@ -533,9 +550,10 @@ class Workspace:
             if other not in taken)
         for each in folders:
             source = _piece_path(target, each, name)
-            write_atomic(
-                str(source.with_name(Path(copy).name + source.suffix)),
-                functools.partial(shutil.copyfile, source))
+            if source is None:
+                raise Invalid(f"the piece '{name}' of {each} has two files")
+            copy_text(
+                source, source.with_name(Path(copy).name + source.suffix))
         return folder, copy
 
     def update_piece(self, relative: str, content: dict[str, Any]) -> None:
@@ -1179,7 +1197,9 @@ def rest_text(rest: astropy.units.Quantity) -> str:
 
 @functools.lru_cache(_DESCRIPTIONS)
 def _description(
-        path: str, changed: int, spectral: gbkfit.io.SpectralReading,
+        path: str,
+        changed: int,  # noqa: ARG001
+        spectral: gbkfit.io.SpectralReading,
         unit: str | None, stated: tuple[str, ...], plane: int | None
 ) -> list[gbkfit.io.HDUDescription]:
     """

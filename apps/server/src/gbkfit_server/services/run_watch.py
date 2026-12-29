@@ -107,7 +107,7 @@ class RunWatch:
         """Follow the runs of a project too, from now on."""
         self._projects.setdefault(self._workspace.path(project), False)
 
-    def list(self) -> list[RunningRun]:
+    def running(self) -> list[RunningRun]:
         """Return the runs that are running, the oldest first."""
         return sorted(self._running.values(), key=lambda run: run.created)
 
@@ -132,7 +132,7 @@ class RunWatch:
         set_paused(path, pause)
         # Of a job, by what runs it, which knows how (see Executor)
         job = next((
-            job for job in self._jobs.list()
+            job for job in self._jobs.all()
             if job.run == run and job.state == 'running'), None)
         try:
             if job is not None:
@@ -161,7 +161,7 @@ class RunWatch:
     async def _follow(self) -> None:
         """Read once what changed of the runs, and publish it."""
         runs = {self._workspace.path(run) for run in self._running} | {
-            self._workspace.path(job.run) for job in self._jobs.list()
+            self._workspace.path(job.run) for job in self._jobs.all()
             if job.state == 'running' and job.run is not None}
         if (time.monotonic() - self._looked >= _LOOK
                 or not all(self._projects.values())):

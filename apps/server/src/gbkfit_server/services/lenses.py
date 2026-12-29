@@ -16,8 +16,16 @@ import numpy as np
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
-    Deflects, Lens, LensEPL, LensNFW, LensSIE, OfGalaxy, SkyPoints,
-    critical_curves, quoted_factor)
+    Deflects,
+    Lens,
+    LensEPL,
+    LensNFW,
+    LensSIE,
+    OfGalaxy,
+    SkyPoints,
+    critical_curves,
+    quoted_factor,
+)
 from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit.setup import describe_lens
 
@@ -232,7 +240,7 @@ def _fitted_centre(
     """
     if not centres:
         return 0.0, 0.0
-    xs, ys = zip(*centres)
+    xs, ys = zip(*centres, strict=True)
     return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 
 
@@ -317,7 +325,9 @@ def _made(lens: Mapping[str, Any]) -> Lens:
 
 def _points(x: np.ndarray, y: np.ndarray) -> list[list[float]]:
     """Return points as pairs, rounded."""
-    return [[round(float(a), 5), round(float(b), 5)] for a, b in zip(x, y)]
+    return [
+        [round(float(a), 5), round(float(b), 5)]
+        for a, b in zip(x, y, strict=True)]
 
 
 def _rounded(values: np.ndarray) -> list[float]:

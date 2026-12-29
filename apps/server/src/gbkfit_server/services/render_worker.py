@@ -31,9 +31,9 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from gbkfit.config import error_message
-
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid, NotFound
+
 
 if TYPE_CHECKING:
     from gbkfit_server.services.renders import Renders
@@ -59,14 +59,16 @@ def main() -> None:
     def send(header: dict[str, Any], data: bytes = b'') -> None:
         frames.write(out, frames.encode(header, data))
 
+    def render(request: Mapping[str, Any]) -> None:
+        id_ = dict(id=request['id'])
+        header, data = answer(renders, request, lambda stage: send(
+            id_ | dict(type='progress', stage=stage)))
+        send(id_ | header, data)
+        renders.release()
+
     send(dict(type='ready'))
     while (frame := frames.read(sys.stdin.buffer)) is not None:
-        request, _ = frame
-        id_ = request['id']
-        header, data = answer(renders, request, lambda stage: send(
-            dict(type='progress', id=id_, stage=stage)))
-        send(header | dict(id=id_), data)
-        renders.release()
+        render(frame[0])
 
 
 def answer(
@@ -88,7 +90,7 @@ def answer(
         return dict(type='error', error=name, message=str(e)), b''
     # Any other error is a failure of the render, perhaps a mistake of
     # the code, and the worker goes on
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         return dict(
             type='error', error='Failed', message=error_message(e),
             traceback=traceback.format_exc()), b''

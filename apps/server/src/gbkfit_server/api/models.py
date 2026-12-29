@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from gbkfit_server.services.jobs import TASKS
+from gbkfit_server.services.jobs import Task
 
 
 __all__ = [
@@ -1313,7 +1313,7 @@ class JobRequest(BaseModel):
     stay apart, to be looked at, until kept (POST /jobs/{id}/keep);
     previews not kept are removed in time.
     """
-    task: Literal[TASKS]
+    task: Task
     options: dict[str, Any] = {}
     preview: bool = False
 

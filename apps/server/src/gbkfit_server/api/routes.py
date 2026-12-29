@@ -18,10 +18,21 @@ from typing import IO, Annotated, Any, Literal
 import astropy.units
 import numpy as np
 from fastapi import (
-    APIRouter, Body, Depends, Query, Request, Response, WebSocket,
-    WebSocketException, status)
+    APIRouter,
+    Body,
+    Depends,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketException,
+    status,
+)
 from fastapi.responses import (
-    FileResponse, PlainTextResponse, StreamingResponse)
+    FileResponse,
+    PlainTextResponse,
+    StreamingResponse,
+)
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from starlette.requests import HTTPConnection
 
@@ -30,38 +41,109 @@ import gbkfit.config
 import gbkfit.model
 import gbkfit.project
 from gbkfit.grid import (
-    AIR_MIN_WAVELENGTH, DopplerConvention, Medium, SpectralKind,
-    VelocityConvention, air_refractive_index)
+    AIR_MIN_WAVELENGTH,
+    DopplerConvention,
+    Medium,
+    SpectralKind,
+    VelocityConvention,
+    air_refractive_index,
+)
 from gbkfit.io import SpectralReading
-
 from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices as list_devices
 from gbkfit_server.services.errors import (
-    Failed, Invalid, NotFound, input_errors)
+    Failed,
+    Invalid,
+    NotFound,
+    input_errors,
+)
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
 from gbkfit_server.services.views import Cube, Reading
 from gbkfit_server.services.workspace import rest_text
+
 from .models import (
-    ArrayInfo, CatalogueLine, ChangeInfo, ChangesRequest, CheckRequest,
-    CheckResult, ComponentPartInfo, ComponentType, CopyRequest, CubeRenderInfo,
-    DatasetGivesInfo, DatasetGivesRequest, DatasetMapRequest,
-    DatasetMomentsRequest, DatasetPictureInfo, DatasetPictureRequest,
-    DatasetRequest, DeviceInfo, FitCurvesInfo, FittedRunInfo,
-    FitterKindInfo, FitterRequest, FluxesInfo, FolderInfo,
-    GalaxyExtraRequest, GalaxyInfo, GalaxyRenderRequest, GalaxyRequest,
-    GalaxyValuesRequest, GalaxyVolumeRequest, HeaderInfo, ImportRequest,
-    JobInfo, JobRequest, LSFRequest, LSFViewInfo, LensInfo, LensRequest,
-    LensViewInfo, LensViewRequest, MeritsInfo, ObservationInfo,
-    ObservationMeritsInfo, ObservationRequest, ObservedArrayInfo, ObservedInfo,
-    ObservedRequest, PSFRequest, PSFViewInfo, PartInfo, PartRequest,
-    PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
-    PlacementInfo, PreferencesInfo, PreparationInfo, Problem, ProfilesView,
-    ProjectInfo, ProjectRename, ProjectRequest, RecipeInfo, RenderInfo,
-    RotationInfo, RunCurvesRequest, RunInfo, RunningInfo, SamplingInfo,
-    SessionInfo, SessionRequest, SetupCurvesRequest, SetupFluxesRequest,
-    SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView,
-    WorkspaceInfo)
+    ArrayInfo,
+    CatalogueLine,
+    ChangeInfo,
+    ChangesRequest,
+    CheckRequest,
+    CheckResult,
+    ComponentPartInfo,
+    ComponentType,
+    CopyRequest,
+    CubeRenderInfo,
+    DatasetGivesInfo,
+    DatasetGivesRequest,
+    DatasetMapRequest,
+    DatasetMomentsRequest,
+    DatasetPictureInfo,
+    DatasetPictureRequest,
+    DatasetRequest,
+    DeviceInfo,
+    FitCurvesInfo,
+    FittedRunInfo,
+    FitterKindInfo,
+    FitterRequest,
+    FluxesInfo,
+    FolderInfo,
+    GalaxyExtraRequest,
+    GalaxyInfo,
+    GalaxyRenderRequest,
+    GalaxyRequest,
+    GalaxyValuesRequest,
+    GalaxyVolumeRequest,
+    HeaderInfo,
+    ImportRequest,
+    JobInfo,
+    JobRequest,
+    LensInfo,
+    LensRequest,
+    LensViewInfo,
+    LensViewRequest,
+    LSFRequest,
+    LSFViewInfo,
+    MeritsInfo,
+    ObservationInfo,
+    ObservationMeritsInfo,
+    ObservationRequest,
+    ObservedArrayInfo,
+    ObservedInfo,
+    ObservedRequest,
+    PartInfo,
+    PartRequest,
+    PieceContent,
+    PieceFolder,
+    PieceReference,
+    PieceRename,
+    PieceRequest,
+    PlacementInfo,
+    PreferencesInfo,
+    PreparationInfo,
+    Problem,
+    ProfilesView,
+    ProjectInfo,
+    ProjectRename,
+    ProjectRequest,
+    PSFRequest,
+    PSFViewInfo,
+    RecipeInfo,
+    RenderInfo,
+    RotationInfo,
+    RunCurvesRequest,
+    RunInfo,
+    RunningInfo,
+    SamplingInfo,
+    SessionInfo,
+    SessionRequest,
+    SetupCurvesRequest,
+    SetupFluxesRequest,
+    SetupInfo,
+    SetupObservedRequest,
+    SetupRequest,
+    SpectrumView,
+    WorkspaceInfo,
+)
 
 
 __all__ = [
@@ -936,7 +1018,7 @@ def setup_changes(
     either cannot be read.
     """
     waiting = next(
-        (job for job in server.jobs.list() if job.id == request.since), None)
+        (job for job in server.jobs.all() if job.id == request.since), None)
     changes = server.setups.changes(request.path, request.since) \
         if waiting is None else server.setups.changes(
             request.path, waiting.options['config'], waiting.texts)
@@ -967,7 +1049,8 @@ def recipe_zip(
     names, if so asked. It is made on the disk: the files can be large.
     """
     exported = server.recipes.recipe(path)
-    stream = tempfile.TemporaryFile()
+    # Closed once it is sent
+    stream = tempfile.TemporaryFile()  # noqa: SIM115
     exported.write_zip(stream, files)
     size = stream.tell()
     stream.seek(0)
@@ -986,7 +1069,7 @@ def _blocks(stream: IO[bytes]) -> Iterator[bytes]:
 
 
 @router.get('/devices')
-def devices(server: ServerDep) -> list[DeviceInfo]:
+def devices() -> list[DeviceInfo]:
     """
     Return the devices of the machine that evaluate models: its
     processor, then its graphics cards that can be used, with their free
@@ -1306,7 +1389,7 @@ def array(server: ServerDep, path: str, plane: int | None = None) -> Response:
 @router.get('/jobs')
 async def jobs(server: ServerDep) -> list[JobInfo]:
     """List the jobs, oldest first."""
-    return [JobInfo.model_validate(job.info()) for job in server.jobs.list()]
+    return [JobInfo.model_validate(job.info()) for job in server.jobs.all()]
 
 
 @router.post('/jobs', status_code=status.HTTP_201_CREATED)
@@ -1340,7 +1423,7 @@ async def running(server: ServerDep) -> list[RunningInfo]:
     """
     return [
         RunningInfo.model_validate(run, from_attributes=True)
-        for run in server.runs.list()]
+        for run in server.runs.running()]
 
 
 @router.post(
@@ -1471,7 +1554,8 @@ async def evaluate(websocket: WebSocket, server: ServerDep, id_: str) -> None:
     try:
         live = server.sessions.get(id_)
     except NotFound as e:
-        raise WebSocketException(status.WS_1008_POLICY_VIOLATION, str(e))
+        raise WebSocketException(
+            status.WS_1008_POLICY_VIOLATION, str(e)) from e
     await websocket.accept()
     await websocket.send_bytes(live.data())
     latest = Latest()

@@ -23,9 +23,16 @@ from gbkfit.grid import VelocityConvention
 from gbkfit.io import Beam
 from gbkfit.model import Galaxy, Reference, SceneState
 from gbkfit.observation import (
-    GroupPlan, HostModelData, ObservationGroup, ObservationPixelBrightness,
-    ObservationPixelMoments, ObservationPixelSpectra, ObservationSky,
-    SeenGalaxies, models_to_host)
+    GroupPlan,
+    HostModelData,
+    ObservationGroup,
+    ObservationPixelBrightness,
+    ObservationPixelMoments,
+    ObservationPixelSpectra,
+    ObservationSky,
+    SeenGalaxies,
+    models_to_host,
+)
 
 
 # The observations whose light sums to a flux: of pixels on the sky
@@ -159,7 +166,8 @@ def _emitters(
     view = observation.view()
     emitters = {}
     for g, chosen in zip(
-            group.seen_galaxies(index), group.seen_by(index).components):
+            group.seen_galaxies(index), group.seen_by(index).components,
+            strict=True):
         components = group.galaxies()[g].components()
         seen = tuple(
             i for i, component in enumerate(components)
@@ -183,7 +191,7 @@ class _Sight:
     galaxies: tuple[int, ...]
     components: tuple[tuple[int, ...], ...]
 
-    def of(self, emitters: Mapping[int, Collection[int]]) -> '_Sight':
+    def of(self, emitters: Mapping[int, Collection[int]]) -> _Sight:
         """
         Return it with the light of some components alone, by the galaxy
         they are of (indices in the group): without the planes behind
@@ -192,7 +200,7 @@ class _Sight:
         """
         chosen = tuple(
             tuple(own.index(i) for i in emitters.get(g, ()))
-            for g, own in zip(self.galaxies, self.components))
+            for g, own in zip(self.galaxies, self.components, strict=True))
         planes = list(self.seen.planes)
         while not any(chosen[k] for k in planes[-1].galaxies):
             planes.pop()
@@ -244,7 +252,7 @@ def _without_dust(
     galaxies, mappings, states, components = [], [], [], []
     for galaxy, mapping, state, g in zip(
             sight.seen.galaxies, sight.seen.mappings, sight.state.galaxies,
-            sight.galaxies):
+            sight.galaxies, strict=True):
         kept = tuple(
             i for i in range(len(galaxy.components()))
             if i not in galaxy.absorbers())
@@ -351,7 +359,7 @@ def _line_ratios(
 
 def _line_fluxes(
         plan: _SightPlan, ratios: Mapping[str, str | None] | None,
-        measure: '_Measure'
+        measure: _Measure
 ) -> dict[str | None, float]:
     """
     Return the flux of each line of the light of a component, by name
@@ -464,7 +472,7 @@ def _channel_widths(
     widths = convention.wavelength(velocities + step / 2) \
         - convention.wavelength(velocities - step / 2)
     length = next(
-        (base for base, power in zip(unit.bases, unit.powers)
+        (base for base, power in zip(unit.bases, unit.powers, strict=True)
          if power == -1 and base.is_equivalent(u.m)), u.Angstrom)
     return (np.abs(widths) * u.m).to_value(length), length
 

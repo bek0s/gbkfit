@@ -33,7 +33,11 @@ from gbkfit import prep
 from gbkfit.analysis import PVDiagram, pv_diagram
 from gbkfit.config import ConfigError, user_problems
 from gbkfit.io import (
-    SpectralReading, log_velocity_axis, read_oriented, spectral_points)
+    SpectralReading,
+    log_velocity_axis,
+    read_oriented,
+    spectral_points,
+)
 
 from .errors import Gone, Invalid, input_errors
 from .workspace import Workspace

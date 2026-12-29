@@ -10,7 +10,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from gbkfit.config import (
-    collect_problems, paths_relative_to, registered_families, strict_mode)
+    collect_problems,
+    paths_relative_to,
+    registered_families,
+    strict_mode,
+)
 from gbkfit.fitting import FITTER_FAMILY_TITLES, Fitter, fitter_parser
 
 from .workspace import Workspace

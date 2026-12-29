@@ -90,7 +90,8 @@ def placement_of(
         matrix, offset = sky_to_pixel(grid)
         pixel = matrix @ np.asarray(centre) + offset
         in_field = all(
-            -0.5 <= float(p) <= n - 0.5 for p, n in zip(pixel, grid.size))
+            -0.5 <= float(p) <= n - 0.5
+            for p, n in zip(pixel, grid.size[:2], strict=True))
     in_channels = None
     channels = channels_of(observation)
     if velocity is not None and channels is not None:
@@ -195,7 +196,8 @@ def line_factors(observation: Any, galaxy: Galaxy) -> dict[str, float]:
         if lines is None or lines.items() is None:
             continue
         for name, factor in zip(
-                lines.names(), lines.factors(axis, galaxy.redshift())):
+                lines.names(), lines.factors(axis, galaxy.redshift()),
+                strict=True):
             if seen is None or name in seen:
                 factors.setdefault(name, float(factor))
     return factors

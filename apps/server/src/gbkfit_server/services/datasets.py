@@ -19,8 +19,12 @@ import numpy as np
 import gbkfit.project
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import (
-    Dataset, DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra,
-    dataset_parser)
+    Dataset,
+    DatasetPixelBrightness,
+    DatasetPixelMoments,
+    DatasetPixelSpectra,
+    dataset_parser,
+)
 from gbkfit.units import format_unit
 
 from .errors import Invalid, input_errors
@@ -144,7 +148,7 @@ class Datasets:
             If the dataset cannot be read, or has no such map.
         """
         data = load_dataset(self._workspace.open_project(project), dataset)
-        if key not in data.keys() or data[key].data().ndim != 2:
+        if key not in data or data[key].data().ndim != 2:
             raise Invalid(f"the dataset has no map {key!r}")
         unit = data[key].unit()
         return data[key].data(), None if unit is None else format_unit(unit)

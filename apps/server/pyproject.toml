@@ -29,7 +29,10 @@ Documentation = 'https://gbkfit.readthedocs.io'
 gbkfit-server = 'gbkfit_server.main:main'
 
 [dependency-groups]
-test = ['pytest>=8', 'httpx2']
+test = ['pytest>=8', 'pytest-xdist', 'httpx2']
+# The checkers of the server too (see their tables below, and the job of
+# CI that runs them); ruff is that of the repository
+check = [{ include-group = 'test' }, 'import-linter', 'pyright']
 
 [tool.pytest.ini_options]
 minversion = '8.0'
@@ -37,6 +40,82 @@ testpaths = ['tests']
 addopts = ['-ra', '--strict-markers', '--strict-config']
 xfail_strict = true
 markers = ['cuda: needs the cuda driver and a CUDA GPU']
+
+# The rules of the repository, and for the server also: sorted imports,
+# likely bugs, current syntax, simpler code, unused arguments, blocking
+# calls in the event loop, tasks that nothing keeps, and errors of any
+# kind caught
+[tool.ruff]
+extend = '../../pyproject.toml'
+line-length = 79
+
+[tool.ruff.lint]
+extend-select = [
+    'I', 'B', 'UP', 'SIM', 'RET', 'ARG', 'ASYNC', 'RUF006', 'BLE']
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 99
+max-doc-length = 72
+
+[tool.ruff.lint.isort]
+known-first-party = ['gbkfit', 'gbkfit_server']
+lines-after-imports = 2
+
+[tool.ruff.lint.flake8-bugbear]
+# Values that never change, which can be defaults
+extend-immutable-calls = [
+    'gbkfit.io.SpectralReading', 'gbkfit_server.services.views.Reading']
+
+[tool.ruff.lint.extend-per-file-ignores]
+# Fixtures and stand-ins take what they do not use; tests may block
+'tests/**' = ['ARG', 'ASYNC']
+
+# The types, of the server only: pyright -p apps/server, in an
+# environment with its dependencies (the library is read as source)
+[tool.pyright]
+include = ['src']
+extraPaths = ['../../src']
+pythonVersion = '3.14'
+typeCheckingMode = 'standard'
+reportDeprecated = 'error'
+
+# The layers of the server, which lint-imports (import-linter) checks:
+# each module imports only from the layers below its own, and those of a
+# layer (between |) do not import each other. A new module has to be
+# placed in one.
+[tool.importlinter]
+root_packages = ['gbkfit_server']
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = 'The command, the API and the services, in layers'
+type = 'layers'
+containers = ['gbkfit_server']
+layers = ['__main__', 'main', 'api', 'services']
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = 'The services, in layers'
+type = 'layers'
+containers = ['gbkfit_server.services']
+layers = [
+    # What is started: the server, and the processes it starts
+    'server | render_worker | session_worker | checker',
+    'renders | setups | lenses | comparisons | recipes | fitters | render_pool | run_watch | sessions | checks',
+    'placement | galaxies | responses | jobs',
+    'observations',
+    'datasets',
+    'views',
+    'workspace',
+    'runs | preferences',
+    'errors | text_files | reports | background | events | executors | frames | changes | parts | devices | memory']
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = 'The services do not use the web framework'
+type = 'forbidden'
+source_modules = ['gbkfit_server.services']
+forbidden_modules = ['fastapi', 'starlette', 'uvicorn']
 
 # The version of the repository (that of gbkfit too)
 [tool.setuptools_scm]

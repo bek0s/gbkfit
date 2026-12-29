@@ -36,16 +36,27 @@ import gbkfit.project
 import gbkfit.setup
 import gbkfit.units
 from gbkfit.config import (
-    FORMAT_VERSION, config_text, error_message, paths_relative_to)
+    FORMAT_VERSION,
+    config_text,
+    error_message,
+    paths_relative_to,
+)
 from gbkfit.dataset import dataset_parser
 from gbkfit.driver import Driver, DriverCuda, DriverHost
 from gbkfit.fitting import weighted_quantiles
 from gbkfit.grid import GridData, SpectraData, VelocityConvention, doppler
 from gbkfit.model import (
-    Bounded, Component, Extras, Galaxy, GalaxyFunctions, LinePlacement,
-    galaxy_parser, orbit_weights, plane_frame)
-from gbkfit.observation import (
-    ObservationGroup, draw_mocks, observation_parser)
+    Bounded,
+    Component,
+    Extras,
+    Galaxy,
+    GalaxyFunctions,
+    LinePlacement,
+    galaxy_parser,
+    orbit_weights,
+    plane_frame,
+)
+from gbkfit.observation import ObservationGroup, draw_mocks, observation_parser
 from gbkfit.params import ParamEvaluationError, ParamSpace
 
 from .errors import MISTAKES, Invalid, input_errors
@@ -54,9 +65,19 @@ from .memory import return_memory
 from .observations import channels_of
 from .parts import Fluxes, fluxes, part_model, parts_of
 from .placement import (
-    Placement, axis_line, emits_lines, galaxy_values, line_at_rest,
-    line_factors, middle_value, moving_lines, placement_of,
-    placing_component, placing_frame, systemic_velocity)
+    Placement,
+    axis_line,
+    emits_lines,
+    galaxy_values,
+    line_at_rest,
+    line_factors,
+    middle_value,
+    moving_lines,
+    placement_of,
+    placing_component,
+    placing_frame,
+    systemic_velocity,
+)
 from .responses import psf_axes
 from .views import Cube, CubeLine
 from .workspace import Workspace
@@ -1073,7 +1094,8 @@ def _driver(card: int | None) -> Driver:
     if card is not None:
         try:
             return DriverCuda(card)
-        except Exception as e:  # No CuPy, no GPU, or no CUDA module
+        # No CuPy, no GPU, or no CUDA module
+        except Exception as e:  # noqa: BLE001
             _log.info(f"renders on the host: no GPU ({e})")
     return DriverHost()
 
@@ -1082,24 +1104,27 @@ def _quiet(stage: str) -> None:
     """Hear the stage of a render, and do nothing with it."""
 
 
-class _noted:
+class _noted(logging.Handler):
     """
     Keep the warnings that the library logs in this thread while in it,
     as notes (e.g. of an observation, as it is set up).
     """
 
     def __init__(self, notes: list[str]):
+        super().__init__(logging.WARNING)
         self._notes = notes
-        self._handler = logging.Handler(logging.WARNING)
-        thread = threading.get_ident()
-        self._handler.addFilter(lambda record: record.thread == thread)
-        self._handler.emit = lambda record: notes.append(record.getMessage())
+        self._thread = threading.get_ident()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Note a warning, if it is of this thread."""
+        if record.thread == self._thread:
+            self._notes.append(record.getMessage())
 
     def __enter__(self) -> None:
-        logging.getLogger('gbkfit').addHandler(self._handler)
+        logging.getLogger('gbkfit').addHandler(self)
 
     def __exit__(self, *_: object) -> None:
-        logging.getLogger('gbkfit').removeHandler(self._handler)
+        logging.getLogger('gbkfit').removeHandler(self)
 
 
 def _item_unit(item: str, light: Any) -> str:
@@ -1469,7 +1494,8 @@ def _cube_lines(
     velocities = channels.first + channels.step * np.arange(channels.size)
     low, high = velocities.min(), velocities.max()
     found = {}
-    for group, start, end in zip(groups, edges, edges[1:]):
+    for group, (start, end) in zip(
+            groups, itertools.pairwise(edges), strict=True):
         within = np.flatnonzero((velocities >= start) & (velocities < end))
         if len(within) < 2 or not np.any(
                 (centres[group] >= low) & (centres[group] <= high)):
@@ -1604,7 +1630,7 @@ def _oriented(galaxy: Galaxy, values: dict[str, Any], view: View) -> dict:
         posa, incl = np.broadcast_arrays(*(
             np.asarray(values[name], dtype=float) for name in names))
         turned = _plane_angles(plane_frame(posa, incl) @ turn.T)
-        values.update(zip(names, turned))
+        values.update(zip(names, turned, strict=True))
     return values
 
 
@@ -1698,10 +1724,9 @@ def _turned(
     turned = np.stack((x, y, z), axis=-1) @ turn
     source = [
         (turned[..., a] + centre[a]) / step[a] + rpix[a] for a in range(3)]
-    values = scipy.ndimage.map_coordinates(
+    return scipy.ndimage.map_coordinates(
         cube, [source[2].T, source[1].T, source[0].T], order=1,
         mode='constant', cval=0.0, prefilter=False)
-    return values
 
 
 def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
@@ -1862,7 +1887,7 @@ def _bands(
         return {}, {}, 0
     count = 0
     stacks: dict[str, list[list[float]]] = {name: [] for name in names}
-    for row, ntimes in zip(*_spread_rows(table, samples)):
+    for row, ntimes in zip(*_spread_rows(table, samples), strict=True):
         try:
             values = _sampled_values(table, space, row)
         except ParamEvaluationError:
@@ -1987,7 +2012,7 @@ def _fitted_masses(
     if not _samples_space(table, space):
         return scales
     drawn: dict[str, list[float]] = {scale.name: [] for scale in scales}
-    for row, ntimes in zip(*_spread_rows(table, _NMASS)):
+    for row, ntimes in zip(*_spread_rows(table, _NMASS), strict=True):
         try:
             values = own(_sampled_values(table, space, row))
         except ParamEvaluationError:

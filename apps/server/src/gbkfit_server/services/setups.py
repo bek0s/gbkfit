@@ -23,7 +23,11 @@ from gbkfit.fitting.uncertainty import finite_difference_steps
 from gbkfit.objective import Likelihoods
 from gbkfit.observation import FluxScale, ObservationGroup
 from gbkfit.params import (
-    ParamEvaluationError, ParamSpace, SolveGauss, solve_parser)
+    ParamEvaluationError,
+    ParamSpace,
+    SolveGauss,
+    solve_parser,
+)
 
 from .changes import Change, recipe_changes
 from .galaxies import param_info
@@ -334,12 +338,12 @@ def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
     """
     options: dict[str, list[str | int]] = {}
     for index, (galaxy, mapping) in enumerate(
-            zip(group.galaxies(), group.mappings())):
+            zip(group.galaxies(), group.mappings(), strict=True)):
         owners = galaxy.param_owners()
         for own, name in mapping.items():
             options[name] = ['galaxies', index, *owners.get(own, ())]
     for index, (lens, mapping) in enumerate(
-            zip(group.lenses(), group.lens_mappings())):
+            zip(group.lenses(), group.lens_mappings(), strict=True)):
         owners = lens.param_owners()
         for own, name in mapping.items():
             options[name] = ['lenses', index, *owners.get(own, ())]

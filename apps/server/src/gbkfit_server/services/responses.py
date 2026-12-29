@@ -19,7 +19,12 @@ import gbkfit.units
 from gbkfit.config import TypedParser, config_leaves, paths_relative_to
 from gbkfit.grid.spectral import VelocityConvention, make_rest
 from gbkfit.instrument.lsfs import (
-    LSF, VelocityChannel, ChannelLSF, UnitChannel, lsf_parser)
+    LSF,
+    ChannelLSF,
+    UnitChannel,
+    VelocityChannel,
+    lsf_parser,
+)
 from gbkfit.instrument.psfs import PSF, psf_parser
 
 from .errors import Invalid, input_errors

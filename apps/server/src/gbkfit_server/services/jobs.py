@@ -16,15 +16,21 @@ import signal
 import uuid
 from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 import gbkfit.outputs
 import gbkfit.project
 import gbkfit.setup
 import gbkfit.tasks
 from gbkfit.config import (
-    ConfigError, config_leaves, error_message, from_config, option_types,
-    type_problem, with_files)
+    ConfigError,
+    config_leaves,
+    error_message,
+    from_config,
+    option_types,
+    type_problem,
+    with_files,
+)
 from gbkfit.tasks.prep import PreparedFiles
 
 from .errors import Invalid, NotFound
@@ -36,7 +42,8 @@ from .workspace import Workspace
 __all__ = [
     'TASKS',
     'Job',
-    'Jobs'
+    'Jobs',
+    'Task'
 ]
 
 
@@ -46,10 +53,15 @@ _log = logging.getLogger(__name__)
 # (in the folder of their option output_dir), and those of prep, which
 # prepare files of data into the folder of their option output_dir
 # (see gbkfit.tasks.prep)
-_MAKE_RUN = ('eval', 'fit')
-_CONTINUE_RUN = ('resume',)
-_PREPARE = ('prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments')
-TASKS = _MAKE_RUN + _CONTINUE_RUN + _PREPARE
+_MakeRun = Literal['eval', 'fit']
+_ContinueRun = Literal['resume']
+_Prepare = Literal[
+    'prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments']
+Task = Literal[_MakeRun, _ContinueRun, _Prepare]
+TASKS: tuple[Task, ...] = get_args(Task)
+_MAKE_RUN = get_args(_MakeRun)
+_CONTINUE_RUN = get_args(_ContinueRun)
+_PREPARE = get_args(_Prepare)
 
 # The previews of prep (see Jobs.submit) of a folder kept at most: the
 # older ones are removed as a new one ends
@@ -76,7 +88,7 @@ class Job:
     log.
     """
     id: str
-    task: str
+    task: Task
     options: dict[str, Any]
     created: str
     preview: bool = False
@@ -137,7 +149,7 @@ class Jobs:
         self._executions: dict[str, _Execution] = {}
         self._running: dict[asyncio.Task[None], Job] = {}
 
-    def list(self) -> list[Job]:
+    def all(self) -> list[Job]:
         """Return the jobs, oldest first."""
         return list(self._jobs.values())
 
@@ -155,7 +167,10 @@ class Jobs:
         return self._jobs[id_]
 
     def submit(
-            self, task: str, options: Mapping[str, Any], preview: bool = False
+            self,
+            task: Task,
+            options: Mapping[str, Any],
+            preview: bool = False
     ) -> Job:
         """
         Queue a job, and start it if there is room: of a task that makes
@@ -218,7 +233,7 @@ class Jobs:
             return path == folder or path.startswith(folder + os.sep)
 
         return [
-            job for job in self.list()
+            job for job in self.all()
             if job.state in ('queued', 'running')
             and any(inside(value) for value in paths([job.options, job.run]))]
 
@@ -328,7 +343,7 @@ class Jobs:
         except (Invalid, OSError) as e:
             job.output = str(e)
             self._end(job, 'failed')
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             _log.exception("the job %s of %s failed", job.id, job.task)
             job.output = error_message(e)
             self._end(job, 'failed')

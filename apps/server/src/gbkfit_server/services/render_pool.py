@@ -115,15 +115,14 @@ class _Worker:
     when it has done none (time.monotonic).
     """
 
-    def __init__(
-            self,
-            process: asyncio.subprocess.Process,
-            output: OutputTail,
-            logging: asyncio.Task[None]
-    ):
+    def __init__(self, process: asyncio.subprocess.Process):
+        # The pool starts it with a pipe for each
+        assert process.stdin is not None and process.stdout is not None \
+            and process.stderr is not None
         self.process = process
-        self.output = output
-        self.logging = logging
+        self.stdin, self.stdout = process.stdin, process.stdout
+        self.output = OutputTail()
+        self.logging = asyncio.create_task(self.output.read(process.stderr))
         self.render: Render | None = None
         self.idle_since = time.monotonic()
         self.reading: asyncio.Task[None] | None = None
@@ -288,10 +287,10 @@ class RenderPool:
         worker.render = render
         render.stage = 'starting'
         self._spare()
-        worker.process.stdin.write(frames.encode(dict(
+        worker.stdin.write(frames.encode(dict(
             type='render', id=render.id, kind=render.kind,
             args=render.args, driver=self._driver())))
-        await worker.process.stdin.drain()
+        await worker.stdin.drain()
 
     async def _take(self) -> _Worker:
         """
@@ -346,12 +345,9 @@ class RenderPool:
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE, start_new_session=True)
-            output = OutputTail()
-            worker = _Worker(
-                process, output,
-                asyncio.create_task(output.read(process.stderr)))
+            worker = _Worker(process)
             try:
-                ready, _ = await frames.read_async(process.stdout)
+                ready, _ = await frames.read_async(worker.stdout)
             except asyncio.IncompleteReadError:
                 ready = dict(type='error')
         finally:
@@ -361,7 +357,7 @@ class RenderPool:
             await worker.logging
             raise Failed(
                 f"a worker of the renders could not start:\n"
-                f"{output.text()}")
+                f"{worker.output.text()}")
         self._workers.add(worker)
         worker.reading = asyncio.create_task(self._read(worker))
         self._idle.put_nowait(worker)
@@ -373,7 +369,7 @@ class RenderPool:
         """
         try:
             while True:
-                header, data = await frames.read_async(worker.process.stdout)
+                header, data = await frames.read_async(worker.stdout)
                 render = worker.render
                 if render is None or header.get('id') != render.id:
                     continue

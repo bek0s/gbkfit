@@ -8,24 +8,24 @@ from typing import Any
 
 from .background import repeat
 from .checks import Checks
-from .errors import Invalid
-from .events import Events
 from .comparisons import Comparisons
 from .datasets import Datasets
+from .errors import Invalid
+from .events import Events
+from .executors import Executor
 from .fitters import Fitters
 from .galaxies import Galaxies
-from .lenses import Lenses
-from .observations import Observations
-from .recipes import Recipes
-from .setups import Setups
-from .executors import Executor
 from .jobs import Jobs
+from .lenses import Lenses
 from .memory import return_memory
+from .observations import Observations
 from .preferences import Preferences
+from .recipes import Recipes
 from .render_pool import Renderer, RenderPool
 from .responses import Responses
 from .run_watch import RunWatch
 from .sessions import Sessions
+from .setups import Setups
 from .views import Views
 from .workspace import Workspace
 

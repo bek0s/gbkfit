@@ -21,13 +21,22 @@ import numpy as np
 import gbkfit.project
 import gbkfit.units
 from gbkfit.config import (
-    ConfigProblem, collect_problems, paths_relative_to, start_config,
-    strict_mode)
+    ConfigProblem,
+    collect_problems,
+    paths_relative_to,
+    start_config,
+    strict_mode,
+)
 from gbkfit.grid import Grid, sky_positions
 from gbkfit.instrument import WIDTH_KINDS, lsf_parser, psf_parser
 from gbkfit.observation import (
-    ObservationRegionMoments, ObservationRegionSpectra, ObservationSky,
-    ObservationSlitSpectra, noise_parser, observation_parser)
+    ObservationRegionMoments,
+    ObservationRegionSpectra,
+    ObservationSky,
+    ObservationSlitSpectra,
+    noise_parser,
+    observation_parser,
+)
 from gbkfit.setup import describe_observation
 
 from .datasets import load_dataset
@@ -267,7 +276,7 @@ class Observations:
                 key for key in kind.options_from_data(data) if key != 'unit'
             ) | kind.data_options(data)
         type_ = kind.type()
-        beams = [data[key].beam() for key in data.keys()]
+        beams = [item.beam() for item in data.values()]
         beams = [beam for beam in beams if beam is not None]
         if not beams:
             return DatasetGives(

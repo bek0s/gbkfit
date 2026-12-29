@@ -10,15 +10,27 @@ from collections.abc import AsyncGenerator, Callable, Mapping
 from importlib.metadata import version
 
 from fastapi import (
-    Depends, FastAPI, HTTPException, Request, WebSocketException, status)
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    WebSocketException,
+    status,
+)
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
 from gbkfit.config import error_message
 from gbkfit_server.services.errors import (
-    Cancelled, Failed, Gone, Invalid, NotFound)
+    Cancelled,
+    Failed,
+    Gone,
+    Invalid,
+    NotFound,
+)
 from gbkfit_server.services.server import Server
+
 from .models import ServerInfo
 from .pages import installed_pages
 from .routes import router
@@ -75,7 +87,7 @@ def create_app(
         and closes it as it shuts down.
     """
     @contextlib.asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         if server is not None:
             server.start()
         yield

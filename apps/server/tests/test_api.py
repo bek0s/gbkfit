@@ -1154,8 +1154,9 @@ def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
     # bands; of a sampler, of a nested one, whose first samples, at 140
     # km/s, have next to no weight, and of least squares; a run without
     # samples has none
-    import gbkfit.outputs
     from astropy.table import Table
+
+    import gbkfit.outputs
     config = dict(
         version=FORMAT_VERSION, driver=dict(type='host'),
         galaxies=[dict(components=[dict(
@@ -1242,8 +1243,9 @@ def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):
     # samples, the best fit and half of these; a sample that the halo
     # does not take is left out, and what no free parameter changes has
     # no errors
-    import gbkfit.outputs
     from astropy.table import Table
+
+    import gbkfit.outputs
     config = dict(
         version=FORMAT_VERSION, driver=dict(type='host'),
         galaxies=[dict(
@@ -2467,7 +2469,8 @@ def moments_of_dataset(client, dataset, **options):
     assert response.status_code == 200, response.text
     header, data = frames.decode(response.content)
     names = [array['name'] for array in header['arrays']]
-    return dict(zip(names, frames.arrays(header, data))), header
+    return dict(zip(
+        names, frames.arrays(header, data), strict=True)), header
 
 
 def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
@@ -2920,7 +2923,7 @@ def render(client, galaxy, **request):
     header, data = frames.decode(response.content)
     maps = dict(zip(
         [info['name'] for info in header['arrays']],
-        frames.arrays(header, data)))
+        frames.arrays(header, data), strict=True))
     return header, maps
 
 

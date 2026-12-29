@@ -36,7 +36,7 @@ async def repeat(
     while True:
         try:
             await action()
-        except Exception:
+        except Exception:  # noqa: BLE001
             if not fails:
                 _log.exception("%s failed; it is tried again", what)
             fails = True

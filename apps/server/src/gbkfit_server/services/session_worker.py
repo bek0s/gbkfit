@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit_server.services import frames
+from gbkfit_server.services.errors import MISTAKES
 
 
 # The kinds of the outputs (see gbkfit.Setup.outputs) of the data, sent
@@ -38,8 +39,8 @@ def main() -> None:
     out = os.fdopen(os.dup(1), 'wb')
     os.dup2(2, 1)
     from gbkfit import load
-    from gbkfit.tasks import log_handler
     from gbkfit.config import error_message, user_problems
+    from gbkfit.tasks import log_handler
 
     logger = logging.getLogger('gbkfit')
     logger.setLevel(logging.INFO)
@@ -76,7 +77,9 @@ def main() -> None:
                 else evaluation.objective.merits.chi2
             frames.write(out, frames.array_frame(
                 dict(type='result', chi2=chi2), _arrays(outputs, _RESULT)))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
+            if not isinstance(e, MISTAKES):
+                logger.exception("the values cannot be evaluated")
             frames.write(out, frames.encode(dict(type='error', message=str(e))))
 
 
