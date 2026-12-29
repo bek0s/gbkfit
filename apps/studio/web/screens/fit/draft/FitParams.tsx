@@ -23,9 +23,10 @@ import {
   sourceOf,
   withOwnProperty,
 } from '@/entities/fit/recipe/layers';
+import { wayBackOf } from '@/entities/fit/recipe/wayBack';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { isObject, titled, type Defs, type Options, type Path } from '@/entities/library/schema';
-import { settingOf, withValues } from '@/entities/parameter/setting';
+import { settingOf } from '@/entities/parameter/setting';
 import { tieChoices } from '@/entities/parameter/ties';
 import { usePieces } from '@/entities/piece/queries';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
@@ -121,32 +122,19 @@ export function FitParams({
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
 
   // What the fit's own value of a parameter can go back to, and what does it
-  // (null: to nothing): that of its galaxy, if this has one; else, also of
-  // one that has none yet, its default, as a value of the fit's own (the
-  // library takes none by itself); one that the fit solves from the data
-  // would be solved again
+  // (null: to nothing)
   const takeOutOf = (param: SetupParam) => {
-    const property = own[param.name];
-    if (
-      property !== undefined &&
-      JSON.stringify(property) === JSON.stringify({ solve: param.solve })
-    )
-      return null;
     const piece = pieceOf(setup, param);
-    const given = piece === null ? undefined : before[piece]?.[nameInPiece(param)];
-    if (given !== undefined && property === undefined) return null;
-    if (given !== undefined)
-      return {
-        text: `Use ${settingText(settingOf({ [param.name]: given }, param))} of ${piece}`,
-        onClick: () => edits.set(param, undefined),
-      };
-    if (param.default === null) return null;
-    const next = withValues(typeof property === 'string' ? undefined : property, asParam(param), [
-      param.default,
-    ]);
-    return JSON.stringify(next) === JSON.stringify(property)
-      ? null
-      : { text: `Use its default, ${param.default}`, onClick: () => edits.set(param, next) };
+    const ofPiece = piece === null ? undefined : before[piece]?.[nameInPiece(param)];
+    const back = wayBackOf(param, own[param.name], ofPiece);
+    if (back === null) return null;
+    const { to, property } = back;
+    return to === 'piece'
+      ? {
+          text: `Use ${settingText(settingOf({ [param.name]: property }, param))} of ${piece}`,
+          onClick: () => edits.set(param, undefined),
+        }
+      : { text: `Use its default, ${param.default}`, onClick: () => edits.set(param, property) };
   };
 
   const toggle = (name: string) => setOpened((was) => (was === name ? null : name));

@@ -6,12 +6,11 @@ import {
   withoutItem,
 } from '@/entities/fit/recipe/itemEdits';
 import { isRenamed, itemLabel, itemsOf, namesOfItems } from '@/entities/fit/recipe/items';
-import { layeredPieces, ownProperties } from '@/entities/fit/recipe/layers';
+import { giversOf } from '@/entities/fit/recipe/layers';
 import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { titled, type Options } from '@/entities/library/schema';
-import { keyName } from '@/entities/parameter/param';
 import { inSentence } from '@/shared/lib/format';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
 import { PieceBlock } from '@/shared/ui/sheet/Piece';
@@ -169,8 +168,7 @@ function valuesText(
   parameters: string[],
   valued: Set<string>,
 ): string {
-  const hasOwn = Object.keys(ownProperties(setup)).some((key) => parameters.includes(keyName(key)));
-  if (piece === null || !valued.has(piece) || !layeredPieces(setup).has(piece))
-    return hasOwn ? "This fit's own" : 'Its defaults';
-  return hasOwn ? `Of ${piece}, and this fit's own` : `Of ${piece}`;
+  const { ofPiece, ofFit } = giversOf(setup, piece, parameters, valued);
+  if (!ofPiece) return ofFit ? "This fit's own" : 'Its defaults';
+  return ofFit ? `Of ${piece}, and this fit's own` : `Of ${piece}`;
 }

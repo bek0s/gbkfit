@@ -54,6 +54,20 @@ export function layeredPieces(setup: Options): Set<string> {
   );
 }
 
+// Whether a galaxy or a lens gives its parameters values (piece: its piece, if it is one),
+// and whether the fit's own layer does, given their names
+export function giversOf(
+  setup: Options,
+  piece: string | null,
+  parameters: string[],
+  valued: Set<string>,
+): { ofPiece: boolean; ofFit: boolean } {
+  return {
+    ofPiece: piece !== null && valued.has(piece) && layeredPieces(setup).has(piece),
+    ofFit: Object.keys(ownProperties(setup)).some((key) => parameters.includes(keyName(key))),
+  };
+}
+
 // The setup with the layers of its galaxies and lenses laid out anew, first of all, given
 // the setup before these changed, whose layers of them go. A piece without saved values,
 // which is not among the valued, has its layer too, for the fit to have them once they

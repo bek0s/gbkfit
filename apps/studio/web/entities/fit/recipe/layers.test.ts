@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { withItems } from './itemEdits';
-import { currentProperties, leftoverKeys, withOwnProperty } from './layers';
+import { currentProperties, giversOf, leftoverKeys, withOwnProperty } from './layers';
 
 test('the properties of a fit are its own as they are, over those described', () => {
   const setup = { params: ['ngc', { properties: { disk_incl: { value: 40 } } }] };
@@ -33,4 +33,16 @@ test('the one layer of a fit written by hand stays one, not a list', () => {
   };
   expect(withOwnProperty(fit, 'disk_incl', 40).params).toEqual({ properties: { disk_incl: 40 } });
   expect(withItems(fit, 'observations', [], new Set(['ngc'])).params).toEqual(['ngc', fit.params]);
+});
+
+test('the values of a galaxy are of its piece, of the fit, of both or of neither', () => {
+  const own = { properties: { 'disk_vt[0]': 3 } };
+  const valued = new Set(['ngc']);
+  const of = (params: unknown[], piece: string | null = 'ngc') =>
+    giversOf({ galaxies: ['ngc'], params }, piece, ['disk_incl', 'disk_vt'], valued);
+  expect(of(['ngc', own])).toEqual({ ofPiece: true, ofFit: true });
+  expect(of(['ngc'])).toEqual({ ofPiece: true, ofFit: false });
+  // The fit leaves its layer out, or it is written in the fit
+  expect(of([own])).toEqual({ ofPiece: false, ofFit: true });
+  expect(of([], null)).toEqual({ ofPiece: false, ofFit: false });
 });
