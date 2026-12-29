@@ -7,7 +7,7 @@ import pytest
 from astropy.io import fits
 
 from answers import read_arrays
-from builders import SKY_REFERENCES, write_data
+from builders import SKY_REFERENCES, write_cube, write_data
 
 
 def test_a_dataset_is_drawn_small(client, root):
@@ -123,6 +123,22 @@ def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
     assert np.nanmedian(maps['velocity'][galaxy]) == pytest.approx(50, abs=3)
     assert client.post('/api/v1/datasets/moments', json=dict(
         project='study', dataset=cube, channels=[4, 11])).status_code == 422
+
+
+def test_the_mask_of_some_channels_is_that_of_all_of_them(client, root):
+    # A galaxy in channels 5 to 9, and in channels 0 and 1 a few voxels
+    # as bright, too few beside those of the galaxy to be signal: also
+    # where they are asked for without it
+    values = np.zeros((11, 12, 12))
+    values[5:10, 6:11, 6:11] = values[:2, 1:3, 1:3] = 30
+    write_cube(
+        root, 'cube.fits', values, CTYPE3='VRAD', CRVAL3=0, CDELT3=10,
+        CRPIX3=1, CUNIT3='km/s')
+    cube = dict(type='pixel_spectra', data='data/cube.fits', error=1)
+    _, maps = moments_of_dataset(client, cube, channels=[0, 4])
+    assert np.isnan(maps['flux']).all()
+    _, maps = moments_of_dataset(client, cube, channels=[0, 6])
+    assert np.count_nonzero(np.isfinite(maps['flux'])) == 25
 
 
 def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(

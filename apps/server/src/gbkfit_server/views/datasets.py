@@ -196,8 +196,8 @@ class Datasets:
         (see views.moments_of), of its values as a fit has them, of the
         voxels of the mask of their signal of a signal-to-noise ratio,
         of their errors, if it has them (see views.signal_of; 0: of all
-        of them): of all its channels, or of a range (the first and the
-        last, inclusive).
+        of them): of all its channels, or of those of its mask in a
+        range (the first and the last, inclusive).
 
         Raises
         ------
@@ -212,14 +212,14 @@ class Datasets:
             raise Invalid("the dataset is not of a cube")
         values, errors = data['spectra'].data(), data['spectra'].error()
         part = channel_range(values.shape[0], channels)
-        values = values[part]
-        errors = None if errors is None else errors[part]
+        # Of all the channels, which know the noise better than a few
         signal = np.ones(values.shape, bool) if snr == 0 \
             else signal_of(values, snr, errors)
         return DatasetMoments(
             moments_of(
-                values, data.grid().centres(_spectral_axis(data))[part],
-                signal, method),
+                values[part],
+                data.grid().centres(_spectral_axis(data))[part],
+                signal[part], method),
             is_signal_alone(values, errors))
 
 
