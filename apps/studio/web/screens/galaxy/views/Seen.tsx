@@ -6,9 +6,11 @@
 // its kind of data: a cube (its channels, its spectra, and the moments
 // measured from it, as from data), or maps (an image, or moment maps,
 // measured as the observation measures them).
-// What the library notes as it sets them up shows over it, and why the
-// observation cannot see the galaxy, if it cannot (e.g. a band of an
-// image that none of its components emits in).
+// What the library notes as it sets them up shows over it. While the galaxy
+// changes, the viewer stays as it is looked at (its channel, its tab, what is
+// picked), and so does its last picture, dimmed, while the observation cannot
+// see the galaxy (e.g. a band of an image that none of its components emits
+// in): then why shows over it, or, without a picture, in its place.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { momentOfItem } from '@/entities/dataset/moments';
@@ -20,12 +22,14 @@ import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import type { EvaluatedItem } from '@/shared/api/contract';
 import { pixelOf, skyFrameOf } from '@/shared/lib/sky';
+import { useLastAnswer } from '@/shared/lib/useLast';
 import { type Region } from '@/shared/map/pixels';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { Picture } from '@/shared/ui/view/Picture';
 import styles from './Seen.module.css';
+import { ViewError } from './ViewError';
 
 // (the kinds of observations shown, on a grid of pixels: a cube, an image,
 // moment maps)
@@ -43,21 +47,21 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
   // (a key of text, so that the same galaxy, settled, is not asked again)
   const [settledKey] = useDebouncedValue(JSON.stringify(galaxy), SETTLE_MS);
   const settled = useMemo(() => JSON.parse(settledKey) as GalaxyToDraw, [settledKey]);
-  const observed = useEvaluation({
-    kind: 'galaxy-through',
-    ...settled,
-    observation,
-    dataset: null,
-    shift: 'into-field',
-    with_mock: false,
-  });
-  const problems = observed.data?.problems ?? [];
+  const { data: model, error } = useLastAnswer(
+    useEvaluation({
+      kind: 'galaxy-through',
+      ...settled,
+      observation,
+      dataset: null,
+      shift: 'into-field',
+      with_mock: false,
+    }),
+  );
+  const problems = model?.problems ?? [];
   // (a galaxy out of the channels too has no light in the field it is moved
   // to: the library's note says it all)
   const isMoved =
-    observed.data !== undefined &&
-    isShifted(observed.data) &&
-    observed.data.placement?.is_in_channels !== false;
+    model !== undefined && isShifted(model) && model.placement?.is_in_channels !== false;
   return (
     <div className={styles.seen} data-fills>
       {(isMoved || problems.length > 0) && (
@@ -70,19 +74,27 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
           ))}
         </ul>
       )}
-      {observed.error && (
+      {model ? (
+        <Picture
+          label={`The galaxy as ${observation} sees it`}
+          className={styles.picture}
+          stale={error !== null}
+        >
+          {/* (what is picked of it is of its pixels and its channels) */}
+          <Shown key={model.items[0]?.shape.join()} model={model} />
+        </Picture>
+      ) : error ? (
         <div className={styles.problem}>
           <p>
             <b>{observation}</b> cannot see this galaxy
           </p>
-          <Failure>{observed.error.message}</Failure>
+          <Failure>{error.message}</Failure>
         </div>
+      ) : (
+        <Waiting />
       )}
-      {!observed.error && !observed.data && <Waiting />}
-      {!observed.error && observed.data && (
-        <Picture label={`The galaxy as ${observation} sees it`} className={styles.picture}>
-          <Shown key={observation} model={observed.data} />
-        </Picture>
+      {model && error && (
+        <ViewError message={`${observation} cannot see this galaxy: ${error.message}`} over />
       )}
     </div>
   );
@@ -112,14 +124,12 @@ function Shown({ model }: { model: Evaluated }) {
   const frame = kept && isShifted(model) ? { ...kept, rpix: pixelOf(model.shift, kept) } : kept;
   const [nx, ny] = pixelsOf(first);
   if (type === 'pixel_spectra') {
-    const nchannels = channelsOf(first);
     return (
       <CubeViewer
-        key={model.source}
         layers={[layerOf(first)]}
-        shape={[nx, ny, nchannels]}
+        shape={[nx, ny, channelsOf(first)]}
         selection={selection}
-        band={band !== null && band[1] < nchannels ? band : null}
+        band={band}
         onSelection={setSelection}
         onBand={setBand}
         noiseless
@@ -142,7 +152,6 @@ function Shown({ model }: { model: Evaluated }) {
   }));
   return (
     <MapsViewer
-      key={model.source}
       maps={maps}
       shape={[nx, ny]}
       selection={selection}

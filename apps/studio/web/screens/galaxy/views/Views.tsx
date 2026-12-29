@@ -707,7 +707,9 @@ function ViewContent({
     return <Empty>No components, no light</Empty>;
   switch (kind.kind) {
     case 'seen':
-      return data.seenBy && <SeenView galaxy={galaxy} observation={data.seenBy} />;
+      return (
+        data.seenBy && <SeenView key={data.seenBy} galaxy={galaxy} observation={data.seenBy} />
+      );
     case 'map':
       if (kind.orientation === 'edge-on' && data.flat) return <Empty>{FLAT}</Empty>;
       return (
