@@ -1,21 +1,27 @@
 """The workspace: its projects, and the files it reads and writes."""
 
+import concurrent.futures
 import io
 import os
 import pathlib
 
+import numpy as np
 import pytest
+from astropy.io import fits
 
 import gbkfit.project
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import Invalid, NotFound
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.workspace.data import import_data
 from gbkfit_server.workspace.overview import project_overview
 from gbkfit_server.workspace.pieces import (
     copy_piece,
     create_piece,
     update_piece,
 )
+from gbkfit_server.workspace.projects import create_project, rename_project
+from gbkfit_server.workspace.workspace import Workspace
 
 
 def test_texts_are_written_in_utf_8(root, monkeypatch):
@@ -85,3 +91,35 @@ def test_a_folder_in_a_project_stands_for_the_project(root):
     (study / gbkfit.project.MARKER).write_text('format: other\n')
     workspace = Server(str(study), LocalExecutor()).workspace
     assert (workspace.root, workspace.projects()) == (str(study), ['.'])
+
+
+def test_one_writes_in_a_project_at_a_time(root):
+    workspace = Workspace(root)
+    create_project(workspace, 'other')
+    with concurrent.futures.ThreadPoolExecutor() as threads:
+        with workspace.writing('study/params/disk.yaml'):
+            waits = threads.submit(rename_project, workspace, 'study', 'new')
+            # Of another project, one does not wait
+            threads.submit(
+                workspace.write_text, 'other/README.md', 'notes').result(5)
+            with pytest.raises(TimeoutError):
+                waits.result(0.2)
+        waits.result(5)
+    # What waited for the project finds it gone
+    with pytest.raises(NotFound), workspace.writing('study'):
+        pass
+
+
+def test_files_of_one_name_at_once_are_all_kept(root):
+    workspace = Workspace(root)
+    for i in range(8):
+        folder = pathlib.Path(root, f'night-{i}')
+        folder.mkdir()
+        fits.writeto(folder / 'cube.fits', np.full((2, 3), i))
+    with concurrent.futures.ThreadPoolExecutor(8) as threads:
+        names = list(threads.map(
+            lambda i: import_data(workspace, 'study', f'night-{i}/cube.fits'),
+            range(8)))
+    assert len(set(names)) == 8
+    for i, name in enumerate(names):
+        assert (fits.getdata(workspace.file(name)) == i).all()

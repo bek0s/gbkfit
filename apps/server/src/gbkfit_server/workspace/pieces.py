@@ -60,20 +60,20 @@ def create_piece(
     Invalid
         If the folder or the name is invalid, or the piece exists.
     """
-    workspace.check_current(project)
-    target = workspace.open_project(project)
-    try:
-        if folder not in STUDIO_PIECES:
-            return workspace.relative(
-                target.create_piece(folder, name, content))
-        path = studio_file(target.path, folder, name)
-        if path.exists():
-            raise FileExistsError(
-                f"the project has a piece '{name}' of {folder}")
-        write_text(path, config_text(content or {}))
-        return workspace.relative(str(path))
-    except (ValueError, OSError) as e:
-        raise Invalid(f"cannot create the piece '{name}': {e}") from e
+    with workspace.writing(project):
+        target = workspace.open_project(project)
+        try:
+            if folder not in STUDIO_PIECES:
+                return workspace.relative(
+                    target.create_piece(folder, name, content))
+            path = studio_file(target.path, folder, name)
+            if path.exists():
+                raise FileExistsError(
+                    f"the project has a piece '{name}' of {folder}")
+            write_text(path, config_text(content or {}))
+            return workspace.relative(str(path))
+        except (ValueError, OSError) as e:
+            raise Invalid(f"cannot create the piece '{name}': {e}") from e
 
 
 def references(workspace: Workspace, relative: str) -> list[dict[str, str]]:
@@ -115,37 +115,37 @@ def rename_piece(workspace: Workspace, relative: str, name: str) -> str:
         setup, if a run of it has not ended, or the name has runs
         too (of a setup deleted).
     """
-    workspace.check_current(relative)
-    target, folder, old = _piece_of(workspace, relative)
-    try:
-        if folder in STUDIO_PIECES:
-            source = studio_file(target.path, folder, old)
-            path = studio_file(target.path, folder, name)
-            if path.exists():
+    with workspace.writing(relative):
+        target, folder, old = _piece_of(workspace, relative)
+        try:
+            if folder in STUDIO_PIECES:
+                source = studio_file(target.path, folder, old)
+                path = studio_file(target.path, folder, name)
+                if path.exists():
+                    raise FileExistsError(
+                        f"the project has a piece '{name}' of {folder}")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                source.rename(path)
+                _prune(Path(target.path, folder), source.parent)
+                return workspace.relative(str(path))
+            valued = folder in _VALUED and old in target.names('params')
+            if valued and name in target.names('params'):
                 raise FileExistsError(
-                    f"the project has a piece '{name}' of {folder}")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            source.rename(path)
-            _prune(Path(target.path, folder), source.parent)
-            return workspace.relative(str(path))
-        valued = folder in _VALUED and old in target.names('params')
-        if valued and name in target.names('params'):
-            raise FileExistsError(
-                f"the project has a piece '{name}' of params")
-        runs = target.runs(old) if folder == 'setups' else []
-        check_ended(runs)
-        if runs and target.runs(name):
-            raise FileExistsError(
-                f"runs/{name} has the runs of another, deleted before")
-        renamed = target.rename_piece(folder, old, name)
-        if valued:
-            target.rename_piece('params', old, name)
-    except (ValueError, FileExistsError) as e:
-        raise Invalid(f"cannot rename the piece '{old}': {e}") from e
-    if runs:
-        moved = move_runs(target, runs, name)
-        replace_runs(target, dict(zip(runs, moved, strict=True)))
-    return workspace.relative(renamed)
+                    f"the project has a piece '{name}' of params")
+            runs = target.runs(old) if folder == 'setups' else []
+            check_ended(runs)
+            if runs and target.runs(name):
+                raise FileExistsError(
+                    f"runs/{name} has the runs of another, deleted before")
+            renamed = target.rename_piece(folder, old, name)
+            if valued:
+                target.rename_piece('params', old, name)
+        except (ValueError, FileExistsError) as e:
+            raise Invalid(f"cannot rename the piece '{old}': {e}") from e
+        if runs:
+            moved = move_runs(target, runs, name)
+            replace_runs(target, dict(zip(runs, moved, strict=True)))
+        return workspace.relative(renamed)
 
 
 def copy_piece(workspace: Workspace, relative: str) -> tuple[str, str]:
@@ -164,29 +164,29 @@ def copy_piece(workspace: Workspace, relative: str) -> tuple[str, str]:
     Invalid
         If it has two files.
     """
-    workspace.check_current(relative)
-    target, folder, name = _piece_of(workspace, relative)
-    # The pieces to copy: of its name, in each of these folders
-    folders = [folder]
-    if folder in _VALUED and name in target.names('params'):
-        folders.append('params')
-    # A copy of a copy is another of the first; a name is taken by
-    # the values, or the runs, that it would find too
-    taken = {
-        *piece_names(target, folder),
-        *(target.names('params') if folder in _VALUED else ()),
-        *(run.setup for run in target.runs() if folder == 'setups')}
-    first = re.sub(r'_copy(_\d+)?$', '', name)
-    copy = next(
-        other for other in alternatives(f'{first}_copy')
-        if other not in taken)
-    for each in folders:
-        source = piece_path(target, each, name)
-        if source is None:
-            raise Invalid(f"the piece '{name}' of {each} has two files")
-        copy_text(
-            source, source.with_name(Path(copy).name + source.suffix))
-    return folder, copy
+    with workspace.writing(relative):
+        target, folder, name = _piece_of(workspace, relative)
+        # The pieces to copy: of its name, in each of these folders
+        folders = [folder]
+        if folder in _VALUED and name in target.names('params'):
+            folders.append('params')
+        # A copy of a copy is another of the first; a name is taken by
+        # the values, or the runs, that it would find too
+        taken = {
+            *piece_names(target, folder),
+            *(target.names('params') if folder in _VALUED else ()),
+            *(run.setup for run in target.runs() if folder == 'setups')}
+        first = re.sub(r'_copy(_\d+)?$', '', name)
+        copy = next(
+            other for other in alternatives(f'{first}_copy')
+            if other not in taken)
+        for each in folders:
+            source = piece_path(target, each, name)
+            if source is None:
+                raise Invalid(f"the piece '{name}' of {each} has two files")
+            copy_text(
+                source, source.with_name(Path(copy).name + source.suffix))
+        return folder, copy
 
 
 def update_piece(
@@ -202,13 +202,13 @@ def update_piece(
     NotFound
         If the piece is not one of a project.
     """
-    workspace.check_current(relative)
-    target, folder, name = _piece_of(workspace, relative)
-    if folder not in STUDIO_PIECES:
-        target.update_piece(folder, name, content)
-        return
-    write_text(
-        studio_file(target.path, folder, name), config_text(content))
+    with workspace.writing(relative):
+        target, folder, name = _piece_of(workspace, relative)
+        if folder not in STUDIO_PIECES:
+            target.update_piece(folder, name, content)
+            return
+        write_text(
+            studio_file(target.path, folder, name), config_text(content))
 
 
 def delete_piece(
@@ -227,20 +227,20 @@ def delete_piece(
         If a run that is to go cannot (see delete_run); nothing is
         then deleted.
     """
-    workspace.check_current(relative)
-    target, folder, name = _piece_of(workspace, relative)
-    if folder == 'setups' and runs:
-        gone = target.runs(name)
-        delete_runs(gone)
-        replace_runs(target, dict.fromkeys(gone))
-    if folder not in STUDIO_PIECES:
-        target.delete_piece(folder, name)
-        if folder in _VALUED and name in target.names('params'):
-            target.delete_piece('params', name)
-        return
-    path = studio_file(target.path, folder, name)
-    path.unlink()
-    _prune(Path(target.path, folder), path.parent)
+    with workspace.writing(relative):
+        target, folder, name = _piece_of(workspace, relative)
+        if folder == 'setups' and runs:
+            gone = target.runs(name)
+            delete_runs(gone)
+            replace_runs(target, dict.fromkeys(gone))
+        if folder not in STUDIO_PIECES:
+            target.delete_piece(folder, name)
+            if folder in _VALUED and name in target.names('params'):
+                target.delete_piece('params', name)
+            return
+        path = studio_file(target.path, folder, name)
+        path.unlink()
+        _prune(Path(target.path, folder), path.parent)
 
 
 def _piece_of(

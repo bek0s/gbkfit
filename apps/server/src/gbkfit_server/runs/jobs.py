@@ -286,7 +286,7 @@ class Jobs:
             self._end(job, 'cancelled')
         return job
 
-    def keep(self, id_: str) -> Job:
+    async def keep(self, id_: str) -> Job:
         """
         Keep the files of a preview of prep (see submit) into the folder
         of its output_dir, as the files of a job of prep are kept
@@ -307,10 +307,12 @@ class Jobs:
                 f"there (complete, and not removed)")
         folder = self._prep_folder(job)
         target = self._workspace.path(job.options['output_dir'])
+        # Not to be kept again meanwhile
+        files, job.files = job.files, None
         try:
-            job.files = keep_prepared(
-                self._workspace,
-                with_files(job.files, PreparedFiles, self._workspace.path),
+            job.files = await asyncio.to_thread(
+                keep_prepared, self._workspace,
+                with_files(files, PreparedFiles, self._workspace.path),
                 target)
         except OSError as e:
             raise Invalid(f"cannot keep the prepared files: {e}") from e
@@ -404,7 +406,8 @@ class Jobs:
         if job.task in _PREPARE:
             folder = options['output_dir']
             if state == 'complete':
-                state = self._keep_prepared(job, folder, process.result())
+                state = await self._keep_prepared(
+                    job, folder, process.result())
             else:
                 shutil.rmtree(folder, ignore_errors=True)
         self._end(job, state)
@@ -508,7 +511,7 @@ class Jobs:
             raise Invalid(f"{key}: {problem}")
         return value
 
-    def _keep_prepared(
+    async def _keep_prepared(
             self, job: Job, folder: str, files: PreparedFiles) -> State:
         """
         Keep the files that a complete job of prep wrote (files, as it
@@ -525,8 +528,8 @@ class Jobs:
                     files, PreparedFiles, self._workspace.relative)
                 self._prune_previews(job)
                 return 'complete'
-            job.files = keep_prepared(
-                self._workspace, files,
+            job.files = await asyncio.to_thread(
+                keep_prepared, self._workspace, files,
                 self._workspace.path(job.options['output_dir']))
         except (Invalid, OSError) as e:
             job.output += f"\ncannot keep the prepared files: {e}"

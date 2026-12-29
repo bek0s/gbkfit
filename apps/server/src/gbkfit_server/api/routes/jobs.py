@@ -70,4 +70,4 @@ async def keep_job(server: ServerDep, id_: str) -> JobInfo:
     Keep the files of a preview of prep into the folder of its
     output_dir (see JobRequest); the job then gives the files kept.
     """
-    return JobInfo.model_validate(server.jobs.keep(id_).info())
+    return JobInfo.model_validate((await server.jobs.keep(id_)).info())

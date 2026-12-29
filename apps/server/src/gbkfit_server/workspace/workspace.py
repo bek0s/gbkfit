@@ -7,6 +7,8 @@ it, and stay in it.
 import contextlib
 import dataclasses
 import os
+import threading
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +104,8 @@ class Workspace:
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
+        # One for each project written in, by its folder (see locked)
+        self._locks: dict[str, threading.RLock] = {}
         # A project that cannot be read says why once it is opened
         with contextlib.suppress(ValueError):
             if (project := gbkfit.project.find(self._root)) is not None:
@@ -178,25 +182,92 @@ class Workspace:
         except ValueError as e:
             raise NotFound(str(e)) from e
 
+    @contextlib.contextmanager
+    def writing(
+            self, relative: str, older: bool = False
+    ) -> Generator[None]:
+        """
+        In the block, write in the project of a file or a folder (see
+        locked).
+
+        Parameters
+        ----------
+        relative : str
+            The file or the folder.
+        older : bool, optional
+            Whether the project can be of an older version of the format
+            (e.g. to move it as a whole, or to migrate it).
+
+        Raises
+        ------
+        NotFound
+            If it is in no project (e.g. it was renamed).
+        Invalid
+            If the project is of an older version, or of one newer than
+            this gbkfit reads, or it is out of the workspace.
+        """
+        with self.locked(self.path(relative)) as project:
+            if project is None:
+                raise NotFound(f"{relative} is not a project, nor in one")
+            if not older:
+                self._check_current(project)
+            yield
+
+    @contextlib.contextmanager
+    def locked(
+            self, path: str) -> Generator[gbkfit.project.Project | None]:
+        """
+        In the block, be the only one that writes in the project of a
+        path (absolute), or in its folder, if it is in none: a request
+        that changes several files (e.g. a piece renamed, and those that
+        name it), or chooses the name of one, is not mixed with another.
+        Lend the project, as it is once those before have ended.
+
+        Raises
+        ------
+        Invalid
+            If the project is of a version newer than this gbkfit reads.
+        """
+        project = self._project_of(path)
+        folder = os.path.dirname(path) if project is None else project.path
+        with self._locks.setdefault(folder, threading.RLock()):
+            yield self._project_of(path)
+
     def check_current(self, relative: str) -> None:
         """
-        Check that a file or a folder to write is not in a project of an
-        older version of the format (see migrate_project), or of one
-        newer than this gbkfit reads.
+        Check that a file or a folder is not in a project of an older
+        version of the format (see migrate_project), or of one newer
+        than this gbkfit reads.
 
         Raises
         ------
         Invalid
             If it is, or is out of the workspace.
         """
-        try:
-            project = gbkfit.project.find(self.path(relative))
-        except ValueError as e:
-            raise Invalid(str(e)) from e
-        if project is not None and project.version() < FORMAT_VERSION:
+        project = self._project_of(self.path(relative))
+        if project is not None:
+            self._check_current(project)
+
+    def _check_current(self, project: gbkfit.project.Project) -> None:
+        """Check the version of a project (see check_current)."""
+        if project.version() < FORMAT_VERSION:
             raise Invalid(
                 f"the project '{self.relative(project.path)}' was made with "
                 f"an older GBKFIT: update it first")
+
+    def _project_of(self, path: str) -> gbkfit.project.Project | None:
+        """
+        Return the project of a path (absolute), if it is in one.
+
+        Raises
+        ------
+        Invalid
+            If the project cannot be read (e.g. of a newer version).
+        """
+        try:
+            return gbkfit.project.find(path)
+        except ValueError as e:
+            raise Invalid(str(e)) from e
 
     def read_text(self, relative: str) -> str:
         """
@@ -250,7 +321,13 @@ class Workspace:
 
     def write_text(self, relative: str, text: str) -> None:
         """
-        Write the text of a file, and its folders (see text_files).
+        Write the text of a file of a project, and its folders (see
+        text_files).
+
+        Raises
+        ------
+        NotFound
+            If it is in no project (e.g. it was renamed).
         """
-        self.check_current(relative)
-        write_text(self.path(relative), text)
+        with self.writing(relative):
+            write_text(self.path(relative), text)

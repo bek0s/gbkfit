@@ -67,6 +67,13 @@ def test_files_are_written_and_can_be_emptied(client):
     assert client.get(f'/api/v1/files/{path}').text == ''
 
 
+def test_a_file_of_a_project_that_is_gone_is_not_written(client, root):
+    client.patch('/api/v1/projects/study', json=dict(path='lecture'))
+    response = client.put('/api/v1/files/study/README.md', content='notes')
+    assert response.status_code == 404
+    assert os.listdir(root) == ['lecture']
+
+
 def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
     def files(folder):
         return {

@@ -3,6 +3,7 @@ The files of data of a project (of its folder data): imported, sent,
 prepared and deleted.
 """
 
+import asyncio
 import filecmp
 import itertools
 import os
@@ -95,33 +96,33 @@ def delete_data(workspace: Workspace, relative: str) -> None:
         If it is not a file of data of the folder data of a project,
         or the project names it.
     """
-    workspace.check_current(relative)
-    path = Path(workspace.file(relative))
-    if not path.name.lower().endswith(DATA_FILES) \
-            or path.parent.name != 'data':
-        raise Invalid(
-            f"'{relative}' is not a file of data of the folder data of "
-            f"a project")
-    project = path.parent.parent
-    try:
-        gbkfit.project.open(str(project))
-    except ValueError as e:
-        raise Invalid(
-            f"'{relative}' is not a file of data of a project") from e
-    texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
-    for text in texts:
-        # But the records of preparations, which name their files
-        parts = text.relative_to(project).parts
-        if parts[0] == 'data' or any(p.startswith('.') for p in parts):
-            continue
-        if path.name in text.read_text(
-                encoding='utf-8', errors='replace'):
+    with workspace.writing(relative):
+        path = Path(workspace.file(relative))
+        if not path.name.lower().endswith(DATA_FILES) \
+                or path.parent.name != 'data':
             raise Invalid(
-                f"'{relative}' is in use: "
-                f"{text.relative_to(project).as_posix()} names it")
-    if read_preparation(str(path)) is not None:
-        os.remove(preparation_path(str(path)))
-    path.unlink()
+                f"'{relative}' is not a file of data of the folder data of "
+                f"a project")
+        project = path.parent.parent
+        try:
+            gbkfit.project.open(str(project))
+        except ValueError as e:
+            raise Invalid(
+                f"'{relative}' is not a file of data of a project") from e
+        texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
+        for text in texts:
+            # But the records of preparations, which name their files
+            parts = text.relative_to(project).parts
+            if parts[0] == 'data' or any(p.startswith('.') for p in parts):
+                continue
+            if path.name in text.read_text(
+                    encoding='utf-8', errors='replace'):
+                raise Invalid(
+                    f"'{relative}' is in use: "
+                    f"{text.relative_to(project).as_posix()} names it")
+        if read_preparation(str(path)) is not None:
+            os.remove(preparation_path(str(path)))
+        path.unlink()
 
 
 def import_data(workspace: Workspace, project: str, relative: str) -> str:
@@ -176,7 +177,8 @@ async def receive_data(
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
-    return _keep(workspace, temporary, name)
+    # It can be compared with a large one of its name
+    return await asyncio.to_thread(_keep, workspace, temporary, name)
 
 
 def keep_prepared(
@@ -260,12 +262,14 @@ def _keep(workspace: Workspace, temporary: Path, name: str) -> str:
     free one numbered after it (e.g. cube-2.fits).
     """
     try:
-        for target in _numbered(temporary.parent, name):
-            if not target.exists():
-                os.replace(temporary, target)
-                return workspace.relative(str(target))
-            if filecmp.cmp(temporary, target, shallow=False):
-                return workspace.relative(str(target))
+        # Two files of one name, at once: each finds a name of its own
+        with workspace.locked(str(temporary)):
+            for target in _numbered(temporary.parent, name):
+                if not target.exists():
+                    os.replace(temporary, target)
+                    return workspace.relative(str(target))
+                if filecmp.cmp(temporary, target, shallow=False):
+                    return workspace.relative(str(target))
     finally:
         temporary.unlink(missing_ok=True)
     raise AssertionError("unreachable: the names are endless")

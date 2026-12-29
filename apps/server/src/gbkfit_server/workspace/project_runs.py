@@ -51,18 +51,18 @@ def delete_run(workspace: Workspace, relative: str) -> None:
         If the run has not ended, or the folder has files but no
         manifest of a run (see runs.delete_runs).
     """
-    workspace.check_current(relative)
-    path = workspace.path(relative)
-    try:
-        project = gbkfit.project.find(path)
-    except ValueError as e:
-        raise NotFound(str(e)) from e
-    runs = [] if project is None \
-        else [run for run in project.runs() if run.path == path]
-    if project is None or not runs:
-        raise NotFound(f"no run '{relative}'")
-    delete_runs(runs)
-    replace_runs(project, dict.fromkeys(runs))
+    with workspace.writing(relative):
+        path = workspace.path(relative)
+        try:
+            project = gbkfit.project.find(path)
+        except ValueError as e:
+            raise NotFound(str(e)) from e
+        runs = [] if project is None \
+            else [run for run in project.runs() if run.path == path]
+        if project is None or not runs:
+            raise NotFound(f"no run '{relative}'")
+        delete_runs(runs)
+        replace_runs(project, dict.fromkeys(runs))
 
 
 def describe_run(workspace: Workspace, relative: str) -> dict[str, Any]:
