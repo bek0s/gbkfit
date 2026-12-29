@@ -148,7 +148,7 @@ export function FitScreen({ name }: { name: string }) {
     show(null);
   };
   const sharedFitter = useFitterOptions(project, draft.options?.fitter);
-  const shared = useSharedChanges(project, path, entries);
+  const shared = useSharedChanges(project, name, entries);
   const make = useMake();
 
   const result = useRunResult(run, params);

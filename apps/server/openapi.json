@@ -540,6 +540,110 @@
         }
       }
     },
+    "/export-files/{setup}": {
+      "get": {
+        "summary": "Export Files",
+        "description": "Return the recipe of a setup, as it is saved, as a zip that runs on\nanother computer: its configuration and, if so asked, the files that\nit names. It is made on the disk: the files can be large.",
+        "operationId": "export_files",
+        "parameters": [
+          {
+            "name": "setup",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Setup"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "with_data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "With Data"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exports/{setup}": {
+      "get": {
+        "summary": "Export",
+        "description": "Return what the recipe of a setup, as it is saved, is exported with\n(see /export-files).",
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "setup",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Setup"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/files/{path}": {
       "get": {
         "summary": "Read File",
@@ -1914,75 +2018,28 @@
         }
       }
     },
-    "/recipe-zips/{path}": {
-      "get": {
-        "summary": "Recipe Zip",
-        "description": "Return the recipe of a setup as a zip that runs on another computer\n(see Recipe.write_zip): its configuration, with the files that it\nnames, if so asked. It is made on the disk: the files can be large.",
-        "operationId": "recipe_zip",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "files",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": true,
-              "title": "Files"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/zip": {}
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
+    "/recipe-changes": {
+      "post": {
+        "summary": "Recipe Changes",
+        "description": "Return what changed from a recipe to another: each that of a setup,\nwith the pieces that it names in place, or that of a run. Whatever\ndoes not change what is fitted is left out (e.g. its driver).",
+        "operationId": "recipe_changes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeChangesRequest"
               }
             }
-          }
-        }
-      }
-    },
-    "/recipes/{path}": {
-      "get": {
-        "summary": "Recipe",
-        "description": "Return what the recipe of a setup is exported with (its file, as\nsaved; see /recipe-zips): its name, and the files that it names.",
-        "operationId": "recipe",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecipeInfo"
+                  "$ref": "#/components/schemas/RecipeChanges"
                 }
               }
             }
@@ -2320,56 +2377,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ServerIdentity"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/setups/changes": {
-      "post": {
-        "summary": "Setup Changes",
-        "description": "Return what changed in the recipe of a setup (its file as saved,\nwith the pieces it names in place), or of a run (as it ran), since\na run (one that waits: as it is to run); null if either cannot be\nread.",
-        "operationId": "setup_changes",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "items": {
-                        "$ref": "#/components/schemas/ChangeInfo"
-                      },
-                      "type": "array"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response Setup Changes"
                 }
               }
             }
@@ -4339,72 +4346,6 @@
         "title": "ArrayProblem",
         "description": "A problem of an array of a file (see gbkfit's describe_fits): an\nerror (a dataset of it refuses it) or a warning (it is read as FITS\nsays, but may not be meant), the option of a dataset of it that\nfixes it (e.g. ['spectral', 'unit']; [] if none) and its message\n(e.g. \"CUNIT3 'KMS' invalid\")."
       },
-      "ChangeInfo": {
-        "properties": {
-          "path": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Path"
-          },
-          "owners": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Owners"
-          },
-          "before": {
-            "title": "Before"
-          },
-          "after": {
-            "title": "After"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path",
-          "owners",
-          "before",
-          "after"
-        ],
-        "title": "ChangeInfo",
-        "description": "An option that differs between two recipes (see Change): its path in\nthem, the type of the piece that each key of it is an option of, and\nits values before and after (null: absent)."
-      },
-      "ChangesRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "since": {
-            "type": "string",
-            "title": "Since"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path",
-          "since"
-        ],
-        "title": "ChangesRequest",
-        "description": "The recipe of a fit (the path of a setup, or the folder of a run,\nrelative to the workspace), and the run that it is compared with,\nby its folder (see Recipes.changes)."
-      },
       "ChannelVelocities": {
         "properties": {
           "convention": {
@@ -5343,6 +5284,58 @@
           "unavailable",
           "failed"
         ]
+      },
+      "Export": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "command": {
+            "type": "string",
+            "title": "Command",
+            "description": "What runs it in its folder, in a shell."
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFile"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Those that it names, once each."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "command",
+          "files"
+        ],
+        "title": "Export",
+        "description": "The recipe of a setup, to run on another computer."
+      },
+      "ExportFile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Relative to the recipe (e.g. 'data/cube.fits')."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "In bytes."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "size"
+        ],
+        "title": "ExportFile",
+        "description": "A file that a recipe names."
       },
       "ExtraOutputInfo": {
         "properties": {
@@ -7533,6 +7526,20 @@
         },
         "type": "array"
       },
+      "OptionValue": {
+        "properties": {
+          "value": {
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "OptionValue",
+        "description": "The value of an option that is there, which can be null."
+      },
       "Options": {
         "additionalProperties": true,
         "type": "object"
@@ -8875,51 +8882,113 @@
         "title": "RangeInfo",
         "description": "The valid range of a parameter (see gbkfit's ValidRange): its ends\n(none where it has none) and whether each is out of it (exclusive)."
       },
-      "RecipeFileInfo": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
+      "Recipe": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SetupRecipe"
           },
-          "size": {
-            "type": "integer",
-            "title": "Size"
+          {
+            "$ref": "#/components/schemas/RunRecipe"
           }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "size"
         ],
-        "title": "RecipeFileInfo",
-        "description": "A file that a recipe names: its name relative to the recipe\n(e.g. 'data/cube.fits') and its size (bytes)."
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "run": "#/components/schemas/RunRecipe",
+            "setup": "#/components/schemas/SetupRecipe"
+          }
+        }
       },
-      "RecipeInfo": {
+      "RecipeChange": {
         "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
+          "path": {
+            "$ref": "#/components/schemas/OptionPath",
+            "description": "The pieces of a list are by their names, if they have them."
           },
-          "command": {
-            "type": "string",
-            "title": "Command"
-          },
-          "files": {
+          "owners": {
             "items": {
-              "$ref": "#/components/schemas/RecipeFileInfo"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "type": "array",
-            "title": "Files"
+            "title": "Owners",
+            "description": "The type of the piece that each key of the path is an option of, in\nthe later recipe; null: a place in a list, or a piece of no type."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: absent."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: absent."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
-          "command",
-          "files"
+          "path",
+          "owners",
+          "before",
+          "after"
         ],
-        "title": "RecipeInfo",
-        "description": "The recipe of a fit to export (see Recipe): its name, what runs it\nin its folder, and the files that it names."
+        "title": "RecipeChange",
+        "description": "An option that differs between two recipes. A piece of another type\nis one change, that of its type; one added or taken out is one too,\nwith its options as its value."
+      },
+      "RecipeChanges": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "title": "RecipeChanges",
+        "description": "What changed from a recipe to another, by its sections."
+      },
+      "RecipeChangesRequest": {
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/Recipe"
+          },
+          "since": {
+            "$ref": "#/components/schemas/Recipe"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "of",
+          "since"
+        ],
+        "title": "RecipeChangesRequest",
+        "description": "A recipe, and the one before it that it is compared with."
       },
       "RegionMapInfo": {
         "properties": {
@@ -9222,6 +9291,27 @@
         ],
         "title": "RunInfo",
         "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place). The\nstatus of an interrupted run that was paused, which is to go on, is\n'paused'."
+      },
+      "RunRecipe": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "run",
+            "title": "Kind",
+            "default": "run"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run"
+        ],
+        "title": "RunRecipe",
+        "description": "The recipe of a run, as it ran or, if it waits, is to run."
       },
       "RunStatistics": {
         "properties": {
@@ -9870,6 +9960,32 @@
         ],
         "title": "SetupParamInfo",
         "description": "A parameter of a setup (see ParamInfo; its owner the option of the\nsetup that makes it): the item it is of (item; '' for one galaxy\nwithout a name), the properties the layers of the setup give it, by\nkey, the file of the layer that gives them (source; relative to\nthe project); the solve that takes it from the data (e.g. {type:\ngauss, mean: 1, std: 0.5, min: 0}, as the solve of a property), of a\nflux scale that the fit can solve; else null; and what the relative\nstep of the finite differences of least squares is a fraction of, in\nits unit, of a free one (null: not one for all its elements)."
+      },
+      "SetupRecipe": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "setup",
+            "title": "Kind",
+            "default": "setup"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "setup"
+        ],
+        "title": "SetupRecipe",
+        "description": "The recipe of a setup, as it and its pieces are saved."
       },
       "SetupRequest": {
         "properties": {

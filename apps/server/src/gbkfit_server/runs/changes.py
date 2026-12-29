@@ -4,17 +4,23 @@ pieces they name in place): the options that differ, each with the piece
 that has it, for people to read (e.g. of a run, since the one before).
 """
 
-import dataclasses
 import json
 from collections.abc import Iterator, Mapping
-from typing import Any
+from typing import Annotated, Any, Literal, TypeGuard
 
-from pydantic import BaseModel
+from pydantic import Field
+
+from gbkfit_server.model import Model, OptionPath
 
 
 __all__ = [
-    'Change',
-    'ChangeInfo',
+    'OptionValue',
+    'Recipe',
+    'RecipeChange',
+    'RecipeChanges',
+    'RecipeChangesRequest',
+    'RunRecipe',
+    'SetupRecipe',
     'recipe_changes'
 ]
 
@@ -24,77 +30,113 @@ __all__ = [
 _NOT_THE_RECIPE = ('version', 'root', 'driver', 'drivers', 'workers')
 
 
-class ChangeInfo(BaseModel):
-    """
-    An option that differs between two recipes (see Change): its path in
-    them, the type of the piece that each key of it is an option of, and
-    its values before and after (null: absent).
-    """
-    path: list[str | int]
-    owners: list[str | None]
-    before: Any
-    after: Any
+class SetupRecipe(Model):
+    """The recipe of a setup, as it and its pieces are saved."""
+    kind: Literal['setup'] = 'setup'
+    project: str
+    setup: str
 
 
-@dataclasses.dataclass
-class Change:
+class RunRecipe(Model):
+    """The recipe of a run, as it ran or, if it waits, is to run."""
+    kind: Literal['run'] = 'run'
+    run: str
+
+
+type Recipe = Annotated[
+    SetupRecipe | RunRecipe, Field(discriminator='kind')]
+
+
+class RecipeChangesRequest(Model):
+    """A recipe, and the one before it that it is compared with."""
+    of: Recipe
+    since: Recipe
+
+
+class OptionValue(Model):
+    """The value of an option that is there, which can be null."""
+    value: Any
+
+
+class RecipeChange(Model):
     """
-    An option that differs between two recipes: its path in them (the
-    pieces of a list by their names, if they have them; e.g.
-    ['galaxies', 0, 'mass', 'halo', 'type']); of each key of the path,
-    the type of the piece it is an option of, in the later recipe (None
-    of one without a type, and of a place in a list); and its values in
-    the earlier one and in the later one (None: absent, or null). A
-    piece of another type is one change, that of its type; one added or
-    taken out is one too, with its options as its value.
+    An option that differs between two recipes. A piece of another type
+    is one change, that of its type; one added or taken out is one too,
+    with its options as its value.
     """
-    path: list[str | int]
-    owners: list[str | None]
-    before: Any
-    after: Any
+    path: OptionPath
+    """The pieces of a list are by their names, if they have them."""
+    owners: tuple[str | None, ...]
+    """
+    The type of the piece that each key of the path is an option of, in
+    the later recipe; null: a place in a list, or a piece of no type.
+    """
+    before: OptionValue | None
+    """null: absent."""
+    after: OptionValue | None
+    """null: absent."""
+
+
+class RecipeChanges(Model):
+    """What changed from a recipe to another, by its sections."""
+    changes: tuple[RecipeChange, ...]
 
 
 def recipe_changes(
         before: Mapping[str, Any], after: Mapping[str, Any]
-) -> list[Change]:
+) -> tuple[RecipeChange, ...]:
     """
     Return what changed from one configuration to another, in the order
     of their sections, whatever does not change what is fitted left out
-    (its version, its root, its drivers and its workers).
+    (its version, its root, its drivers and its workers). An option that
+    is null is as one that is absent.
     """
-    return list(_changes([], [], *(
-        {k: v for k, v in _plain(config).items() if k not in _NOT_THE_RECIPE}
+    return tuple(_changes((), (), *(
+        OptionValue(value={
+            k: v for k, v in _plain(config).items()
+            if k not in _NOT_THE_RECIPE})
         for config in (before, after))))
 
 
 def _changes(
-        path: list[str | int], owners: list[str | None], before: Any,
-        after: Any
-) -> Iterator[Change]:
-    """Yield what changed of an option at a path."""
-    if before == after:
+        path: OptionPath, owners: tuple[str | None, ...],
+        before: OptionValue | None, after: OptionValue | None
+) -> Iterator[RecipeChange]:
+    """Yield what changed of an option at a path (None: absent)."""
+    was, now = (
+        None if option is None else option.value
+        for option in (before, after))
+    if was == now:
         return
-    if isinstance(before, dict) and isinstance(after, dict):
-        type_ = after.get('type')
-        if before.get('type') != type_:
-            yield Change(
-                [*path, 'type'], [*owners, type_], before.get('type'), type_)
+    if isinstance(was, dict) and isinstance(now, dict):
+        type_ = now.get('type')
+        inner = (*owners, type_)
+        if was.get('type') != type_:
+            yield RecipeChange(
+                path=(*path, 'type'), owners=inner,
+                before=_option(was, 'type'), after=_option(now, 'type'))
             return
-        for key in [*before, *(k for k in after if k not in before)]:
-            yield from _changes(
-                [*path, key], [*owners, type_], before.get(key),
-                after.get(key))
-    elif _are_pieces(before) and _are_pieces(after):
-        pieces, later = _by_name(before), _by_name(after)
-        for key in [*pieces, *(k for k in later if k not in pieces)]:
-            yield from _changes(
-                [*path, key], [*owners, None], pieces.get(key),
-                later.get(key))
+    elif _are_pieces(was) and _are_pieces(now):
+        was, now = _by_name(was), _by_name(now)
+        inner = (*owners, None)
     else:
-        yield Change(path, owners, before, after)
+        yield RecipeChange(
+            path=path, owners=owners, before=before, after=after)
+        return
+    for key in [*was, *(k for k in now if k not in was)]:
+        yield from _changes(
+            (*path, key), inner, _option(was, key), _option(now, key))
 
 
-def _are_pieces(value: Any) -> bool:
+def _option(
+        options: Mapping[Any, Any], key: str | int) -> OptionValue | None:
+    """Return an option of a piece; None if it is absent."""
+    return OptionValue(value=options[key]) if key in options else None
+
+
+def _are_pieces(
+        value: Any
+) -> TypeGuard[dict[str, Any] | list[dict[str, Any] | None]]:
     """
     Return whether a value is a piece or a list of them (or of none,
     null).

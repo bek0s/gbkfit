@@ -35,6 +35,7 @@ from gbkfit_server.rendering.pool import (
 )
 from gbkfit_server.runs.control import RunControl
 from gbkfit_server.runs.executor import Executor
+from gbkfit_server.runs.exports import Exports
 from gbkfit_server.runs.known import KnownRuns
 from gbkfit_server.runs.models import (
     ProgressChanged,
@@ -142,6 +143,7 @@ class Server:
     observations : Observations
     setups : Setups
     recipes : Recipes
+    exports : Exports
     renders : Renderer
     preferences : PreferencesFile
     """
@@ -168,7 +170,8 @@ class Server:
         self.lenses = Lenses(self.workspace)
         self.observations = Observations(self.workspace)
         self.setups = Setups(self.workspace)
-        self.recipes = Recipes(self.workspace)
+        self.recipes = Recipes(self.workspace, self.runs)
+        self.exports = Exports(self.workspace)
         self.preferences = preferences if preferences is not None \
             else PreferencesFile()
         self.renders: Renderer = renders if renders is not None \

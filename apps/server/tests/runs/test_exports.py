@@ -11,11 +11,9 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.setup
-from gbkfit_server.runs.recipes import Recipes
+from gbkfit_server.runs.exports import Exports
 from gbkfit_server.workspace.workspace import Workspace
 
-
-yaml = ruamel.yaml.YAML(typ='safe')
 
 yaml = ruamel.yaml.YAML(typ='safe')
 
@@ -59,8 +57,7 @@ def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
     # Its name with a space is one word there
     path = pathlib.Path(root, fitted)
     named = path.rename(path.with_name('rings as barolo.yaml'))
-    recipe = Recipes(Workspace(root)).recipe(
-        str(named.relative_to(root)))
+    recipe = Exports(Workspace(root)).recipe('study', named.stem)
     assert shlex.split(recipe.command) == [
         'gbkfit-cli', 'fit', 'rings as barolo.yaml']
     assert recipe.text.startswith(
@@ -68,7 +65,7 @@ def test_the_command_of_a_recipe_runs_in_a_shell(root, fitted):
 
 
 def test_a_recipe_has_the_files_it_names(root, fitted):
-    recipe = Recipes(Workspace(root)).recipe(fitted)
+    recipe = Exports(Workspace(root)).recipe('study', 'disk')
     assert recipe.name == 'disk'
     # Two files of one name, one of them named twice
     assert [(file.name, file.path) for file in recipe.files] == [
@@ -83,10 +80,13 @@ def test_a_recipe_has_the_files_it_names(root, fitted):
 
 def test_an_exported_recipe_runs_elsewhere(
         client, root, fitted, tmp_path_factory):
-    info = client.get(f'/api/v1/recipes/{fitted}').json()
-    response = client.get(f'/api/v1/recipe-zips/{fitted}')
-    alone = client.get(
-        f'/api/v1/recipe-zips/{fitted}', params=dict(files=False))
+    def get(path, **asked):
+        return client.get(
+            f'/api/v1/{path}/disk', params=dict(project='study', **asked))
+
+    info = get('exports').json()
+    response = get('export-files')
+    alone = get('export-files', with_data=False)
     names = ['data/map.fits', 'data/2/map.fits']
     assert [file['name'] for file in info['files']] == names
     assert 'disk.zip' in response.headers['content-disposition']
@@ -104,6 +104,7 @@ def test_an_exported_recipe_runs_elsewhere(
 
 def test_a_recipe_of_a_missing_file_is_not_exported(client, root, fitted):
     pathlib.Path(root, 'study/data/map.fits').unlink()
-    response = client.get(f'/api/v1/recipes/{fitted}')
+    response = client.get(
+        '/api/v1/exports/disk', params=dict(project='study'))
     assert response.status_code == 404
     assert "'data/map.fits', which is missing" in response.json()['detail']

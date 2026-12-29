@@ -2,7 +2,7 @@
 
 import copy
 
-from gbkfit_server.runs.changes import Change, recipe_changes
+from gbkfit_server.runs.changes import recipe_changes
 
 
 RECIPE = dict(
@@ -19,10 +19,20 @@ RECIPE = dict(
 
 
 def changed(change):
-    """The changes of the recipe that a function makes to a copy."""
+    """
+    The changes of the recipe that a function makes to a copy, as the
+    answer has them: the path, the owners, and the values.
+    """
     after = copy.deepcopy(RECIPE)
     change(after)
-    return recipe_changes(RECIPE, after)
+    return [
+        tuple(change.model_dump().values())
+        for change in recipe_changes(RECIPE, after)]
+
+
+def option(value):
+    """The value of an option that is there."""
+    return dict(value=value)
 
 
 def test_an_option_that_differs_is_a_change_with_its_piece():
@@ -33,23 +43,24 @@ def test_an_option_that_differs_is_a_change_with_its_piece():
         recipe['params']['properties']['disk_vsys']['min'] = 300
         recipe['fitter']['nwalkers'] = 8
     assert changed(change) == [
-        Change(['galaxies', 0, 'components', 'disk', 'vptraits',
-                'direction'],
-               [None, None, None, None, 'line_thin_disk', 'arctan'],
-               'tan', 'rad'),
-        Change(['params', 'properties', 'disk_incl'], [None] * 3, 50, 60),
-        Change(['params', 'properties', 'disk_vsys', 'min'], [None] * 4,
-               380, 300),
-        Change(['fitter', 'nwalkers'], [None, 'emcee'], None, 8)]
+        (('galaxies', 0, 'components', 'disk', 'vptraits', 'direction'),
+         (None, None, None, None, 'line_thin_disk', 'arctan'),
+         option('tan'), option('rad')),
+        (('params', 'properties', 'disk_incl'), (None,) * 3, option(50),
+         option(60)),
+        (('params', 'properties', 'disk_vsys', 'min'), (None,) * 4,
+         option(380), option(300)),
+        (('fitter', 'nwalkers'), (None, 'emcee'), None, option(8))]
 
 
 def test_a_piece_of_another_type_is_one_change():
     def change(recipe):
         recipe['galaxies'][0]['mass'][0] = dict(
             type='burkert', name='halo', rnodes=[0, 80], other=1)
-    assert changed(change) == [Change(
-        ['galaxies', 0, 'mass', 'halo', 'type'],
-        [None, None, None, None, 'burkert'], 'nfw', 'burkert')]
+    assert changed(change) == [(
+        ('galaxies', 0, 'mass', 'halo', 'type'),
+        (None, None, None, None, 'burkert'), option('nfw'),
+        option('burkert'))]
 
 
 def test_a_piece_more_or_less_is_one_change():
@@ -58,10 +69,17 @@ def test_a_piece_more_or_less_is_one_change():
     def change(recipe):
         recipe['galaxies'][0]['components'].insert(0, wind)
         recipe['galaxies'][0]['mass'] = []
-    [added, gone] = changed(change)
-    assert (added.path[-1], added.before, added.after) == (
-        'wind', None, wind)
-    assert (gone.path[-1], gone.after) == ('halo', None)
+    [(added, _, before, after), (gone, _, _, now)] = changed(change)
+    assert (added[-1], before, after) == ('wind', None, option(wind))
+    assert (gone[-1], now) == ('halo', None)
+
+
+def test_an_option_that_is_null_is_as_one_that_is_absent():
+    # Of one that differs, it is told which of the two it is
+    def change(recipe):
+        recipe['fitter'] |= dict(moves=None, nsteps=None)
+    assert changed(change) == [
+        (('fitter', 'nsteps'), (None, 'emcee'), option(200), option(None))]
 
 
 def test_where_a_fit_runs_is_not_of_its_recipe():
@@ -76,6 +94,6 @@ def test_a_piece_beside_one_given_alone_is_one_change():
     def change(recipe):
         [component] = recipe['galaxies'][0]['components']
         component['vptraits'] = [component['vptraits'], ramp]
-    [added] = changed(change)
-    assert (added.path[-2:], added.before, added.after) == (
-        ['vptraits', 1], None, ramp)
+    [(path, _, before, after)] = changed(change)
+    assert (path[-2:], before, after) == (
+        ('vptraits', 1), None, option(ramp))

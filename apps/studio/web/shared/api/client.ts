@@ -35,6 +35,17 @@ type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unk
     signal?: AbortSignal;
   };
 
+// The same, of whatever call
+interface Parts {
+  path?: Record<string, unknown>;
+  query?: Record<string, unknown>;
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+// What is given to a call: nothing, if it takes nothing
+type Args<O> = object extends Given<O> ? [given?: Given<O>] : [given: Given<O>];
+
 // An answer of arrays: what it says of them, and these by their names (views
 // of the bytes of the answer, not copies)
 interface Header {
@@ -93,10 +104,14 @@ export function takeToken(): void {
   }
 }
 
-// The address of a path of the API with the token, for what cannot send
-// headers (the events, a link)
-export function tokenUrl(path: string): string {
-  const url = new URL(ROOT + path, window.location.href);
+// The address of what an operation answers, with the token, for what cannot
+// send headers (the events, a link)
+export function tokenUrl<P extends PathOf<'get'>>(
+  path: P,
+  ...[given]: Args<OperationOf<P, 'get'>>
+): string {
+  const { path: names = {}, query = {} } = (given ?? {}) as Parts;
+  const url = new URL(urlOf(path, names, query), window.location.href);
   url.searchParams.set('token', token);
   return url.toString();
 }
@@ -106,21 +121,9 @@ export function tokenUrl(path: string): string {
 export async function call<M extends Method, P extends PathOf<M>>(
   method: M,
   path: P,
-  ...[given]: object extends Given<OperationOf<P, M>>
-    ? [given?: Given<OperationOf<P, M>>]
-    : [given: Given<OperationOf<P, M>>]
+  ...[given]: Args<OperationOf<P, M>>
 ): Promise<Answer<OperationOf<P, M>>> {
-  const {
-    path: names = {},
-    query = {},
-    body,
-    signal,
-  } = (given ?? {}) as {
-    path?: Record<string, unknown>;
-    query?: Record<string, unknown>;
-    body?: unknown;
-    signal?: AbortSignal;
-  };
+  const { path: names = {}, query = {}, body, signal } = (given ?? {}) as Parts;
   const isText = typeof body === 'string';
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   if (body !== undefined) headers.set('Content-Type', isText ? TEXT_TYPE : JSON_TYPE);

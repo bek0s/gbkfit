@@ -10,6 +10,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 import gbkfit.project
+from gbkfit_server.errors import NotFound, input_errors
 
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     'PieceReference',
     'piece_names',
     'piece_path',
+    'setup_file',
     'studio_file',
     'studio_pieces_of'
 ]
@@ -94,3 +96,20 @@ def piece_path(
         return Path(project.piece_file(folder, name))
     except ValueError:
         return None
+
+
+def setup_file(project: gbkfit.project.Project, name: str) -> str:
+    """
+    Return the file of a setup of a project (absolute).
+
+    Raises
+    ------
+    NotFound
+        If the project has no such setup.
+    Invalid
+        If the setup has two files.
+    """
+    if name not in project.names('setups'):
+        raise NotFound(f"no setup '{name}'")
+    with input_errors():
+        return project.piece_file('setups', name)

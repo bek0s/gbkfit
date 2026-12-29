@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { changeTexts, type Change } from './changes';
+import type { RecipeChange } from '@/shared/api/contract';
+import { changeTexts } from './changes';
 
 const member = (type: string, title: string, options: object = {}) => ({
   title,
@@ -56,16 +57,17 @@ const schema = {
   },
 };
 
+// (null: absent)
 const change = (
-  path: Change['path'],
+  path: RecipeChange['path'],
   owner: string | null,
   before: unknown,
   after: unknown,
-): Change => ({
+): RecipeChange => ({
   path,
   owners: path.map((_, i) => (i === path.length - 1 ? owner : null)),
-  before,
-  after,
+  before: before === null ? null : { value: before },
+  after: after === null ? null : { value: after },
 });
 
 test('pieces are told by their names and the titles of their types', () => {

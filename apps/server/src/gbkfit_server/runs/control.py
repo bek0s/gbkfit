@@ -21,6 +21,7 @@ from gbkfit_server.errors import (
     input_errors,
     refusal,
 )
+from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.project_runs import delete_run
 from gbkfit_server.workspace.run_folders import delete_runs, set_paused
 from gbkfit_server.workspace.workspace import Workspace
@@ -182,9 +183,7 @@ class RunControl:
         workspace = self._workspace
         with workspace.writing(request.project):
             project = workspace.open_project(request.project)
-            if request.setup not in project.names('setups'):
-                raise NotFound(f"no setup '{request.setup}'")
-            setup = project.piece_file('setups', request.setup)
+            setup = setup_file(project, request.setup)
             with input_errors():
                 texts = gbkfit.setup.config_texts(setup)
             try:

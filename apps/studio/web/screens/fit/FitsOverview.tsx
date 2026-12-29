@@ -125,19 +125,10 @@ const FIT_COLUMNS: Column[] = [
 export function FitTable({ project, fits }: { project: string; fits: string[] }) {
   const defs = useDefs();
   const info = useProject(project).data;
-  // (the times of the pieces of the project: a recipe that names one
-  // changes as it changes)
-  const version = JSON.stringify(info?.modified ?? {});
   return (
     <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
       {(row) => (
-        <FitRow
-          project={project}
-          defs={defs}
-          fitters={info?.pieces.fitters ?? []}
-          version={version}
-          {...row}
-        />
+        <FitRow project={project} defs={defs} fitters={info?.pieces.fitters ?? []} {...row} />
       )}
     </BlockTable>
   );
@@ -154,10 +145,9 @@ function FitRow({
   name,
   defs,
   fitters,
-  version,
   focus,
   onValues,
-}: { project: string; defs: Defs | undefined; fitters: string[]; version: string } & TableRow) {
+}: { project: string; defs: Defs | undefined; fitters: string[] } & TableRow) {
   const path = useBlockPath(project, 'setups', name);
   const piece = usePiece(path).data;
   const setup = isObject(piece) ? piece : undefined;
@@ -177,9 +167,9 @@ function FitRow({
   ).map(({ run }) => run);
   const lowest = { chi2: lowestOf(compared, 'reduced_chi2'), bic: lowestOf(compared, 'bic') };
   const none = <NoValue reading={setup === undefined} />;
-  const changes = useChangeTexts(path, latest && !isGoing(latest) ? latest.run : null, version);
+  const changes = useChangeTexts(project, name, latest && !isGoing(latest) ? latest.run : null);
   // (its runs share their data and their model)
-  const shared = useSharedChanges(project, path, runs);
+  const shared = useSharedChanges(project, name, runs);
   const submit = useStartRun(project);
   const stop = useStop(latest);
   const resume = useResume(latest);

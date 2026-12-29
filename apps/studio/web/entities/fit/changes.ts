@@ -1,5 +1,5 @@
 // What changed between two recipes of a fit (see the server's
-// /setups/changes) as short texts, e.g. 'halo profile: Burkert → NFW',
+// /recipe-changes) as short texts, e.g. 'halo profile: Burkert → NFW',
 // 'disk_posa: fixed → free', '+ wind (Cone of lines)': the pieces by their
 // names, the options and the types by their titles in the schema.
 import {
@@ -13,10 +13,14 @@ import {
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
-import type { ChangeInfo } from '@/shared/api/contract';
+import type { RecipeChange } from '@/shared/api/contract';
 import { inSentence, significant } from '@/shared/lib/format';
 
-export type Change = ChangeInfo;
+// A change as it is told: an option that is absent is as one that is null
+interface Change extends Pick<RecipeChange, 'path' | 'owners'> {
+  before: unknown;
+  after: unknown;
+}
 
 export interface ChangeTexts {
   // (those of pieces first, and the options of a piece with several
@@ -41,8 +45,14 @@ const PLAIN = new Set(['instrument', 'params', 'properties']);
 // The most options of one piece that are told one by one
 const OPTIONS_CAP = 2;
 
-export function changeTexts(changes: Change[], schema: Schema): ChangeTexts {
+export function changeTexts(recipeChanges: RecipeChange[], schema: Schema): ChangeTexts {
   const defs = (schema.$defs ?? {}) as Defs;
+  const changes = recipeChanges.map(({ path, owners, before, after }): Change => ({
+    path,
+    owners,
+    before: before?.value ?? null,
+    after: after?.value ?? null,
+  }));
   // (the parameters of pieces that came, went or are of another type come
   // and go with them)
   const rebuilt = changes.some((change) => change.path[0] !== 'params' && isOfPiece(change));

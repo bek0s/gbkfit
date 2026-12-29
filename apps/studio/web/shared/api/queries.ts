@@ -1529,25 +1529,6 @@ export function useGalaxyCurves(
   return useGalaxyRender(project, galaxy, properties, 'sky', 64);
 }
 
-// What changed in the recipe of a setup (its file as saved, with the
-// pieces it names in place), or of a run (as it ran), since a run (its
-// folder; see the server's /setups/changes; null: either cannot be read);
-// that of a setup asked again as the pieces of its project change (version:
-// e.g. their times)
-export function useRecipeChanges(path: string | null, since: string | null, version = '') {
-  return useQuery(recipeChangesQuery(path, since, version));
-}
-
-function recipeChangesQuery(path: string | null, since: string | null, version: string) {
-  return {
-    queryKey: keys.view('recipe-changes', path ?? '', since ?? '', version),
-    enabled: path !== null && since !== null,
-    retry: false,
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      call('post', '/setups/changes', { signal, body: { path: path ?? '', since: since ?? '' } }),
-  };
-}
-
 // The progress of a fit, as its run reports it (see the library's
 // FitProgress): how far the fitter is (done of total, in its unit, of a
 // fitter of a fixed length; else null), what it is doing, the evaluations
@@ -1584,18 +1565,6 @@ export function useSetupDescriptions(
   return useQueries({
     queries: keyed(setups.map(({ path, setup }) => setupDescriptionQuery(path, setup))),
   }).map((result) => result.data);
-}
-
-// What the recipe of a setup is exported with (its file, as saved): its
-// name, and the files that it names (see the server's /recipes); asked for
-// anew each time
-export function useRecipe(path: string) {
-  return useQuery({
-    queryKey: ['recipe', path],
-    gcTime: 0,
-    retry: false,
-    queryFn: ({ signal }) => call('get', '/recipes/{path}', { signal, path: { path } }),
-  });
 }
 
 function setupDescriptionQuery(path: string, setup: Record<string, unknown> | undefined) {

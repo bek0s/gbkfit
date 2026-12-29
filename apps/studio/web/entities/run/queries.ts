@@ -2,7 +2,13 @@
 // (see app/stream.ts), and what is done with them. An answer and an event
 // can cross: so each list has an order, of the count of the server, and an
 // event that is not newer than the list changes nothing.
-import { queryOptions, useMutation, useQuery, type QueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
 import type { AnyRun, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
 import { newId } from '@/shared/lib/ids';
@@ -115,6 +121,34 @@ function change(
 
 const byNumber = (a: AnyRun, b: AnyRun) =>
   a.setup === b.setup ? a.number - b.number : a.setup < b.setup ? -1 : 1;
+
+/**
+ * What changed in the recipe of a fit, as it is saved, since a run (null: of
+ * none), as it ran or is to run; asked for again with another version of
+ * the pieces that the fit names.
+ */
+export function useRecipeChanges(
+  project: string,
+  setup: string,
+  since: string | null,
+  version: string,
+) {
+  return useQuery({
+    queryKey: ['recipe-changes', project, setup, since, version],
+    // (one that cannot be read cannot be compared)
+    retry: false,
+    queryFn:
+      since === null
+        ? skipToken
+        : async ({ signal }) => {
+            const body = {
+              of: { kind: 'setup', project, setup },
+              since: { kind: 'run', run: since },
+            } as const;
+            return (await call('post', '/recipe-changes', { signal, body })).changes;
+          },
+  });
+}
 
 /** Run a fit as it is saved now; resolves to its run, which waits for its turn. */
 export function useStartRun(project: string) {

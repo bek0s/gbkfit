@@ -95,7 +95,7 @@ export function useBlockActions(
       onClose={() => setDeleting(false)}
     />
   ) : exporting ? (
-    <ExportRecipeDialog path={path} onClose={() => setExporting(false)} />
+    <ExportRecipeDialog project={project} setup={name} onClose={() => setExporting(false)} />
   ) : copy.error ? (
     <Dialog title="Not duplicated" onClose={copy.reset}>
       <Failure>{copy.error.message}</Failure>

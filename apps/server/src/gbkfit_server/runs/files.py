@@ -21,7 +21,7 @@ import gbkfit.migration
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.describe.catalogue import library
-from gbkfit_server.errors import MISTAKES
+from gbkfit_server.errors import MISTAKES, Invalid, message_of
 from gbkfit_server.workspace.run_folders import (
     is_paused,
     run_datasets,
@@ -129,7 +129,7 @@ def read_files(
         state = _state_of(manifest)
     try:
         recipe = recipe_of(manifest)
-    except (*MISTAKES, LookupError, ruamel.yaml.YAMLError):
+    except Invalid:
         recipe = None
     return RunFiles(
         written, manifest, state, why_not_resumed(manifest, recipe),
@@ -141,10 +141,19 @@ def recipe_of(run: gbkfit.outputs.Run) -> dict[str, Any]:
     """
     Return the configuration of a run as it ran, in the current version
     of the format.
+
+    Raises
+    ------
+    Invalid
+        If the run kept none, or it cannot be read.
     """
-    with open(run.filename(run.product('config')), encoding='utf-8') as f:
-        config = ruamel.yaml.YAML(typ='safe').load(f)
-    gbkfit.migration.migrate(config)
+    try:
+        with open(run.filename(run.product('config')), encoding='utf-8') as f:
+            config = ruamel.yaml.YAML(typ='safe').load(f)
+        gbkfit.migration.migrate(config)
+    except (*MISTAKES, LookupError, ruamel.yaml.YAMLError) as e:
+        raise Invalid(
+            f"the recipe of the run cannot be read: {message_of(e)}") from e
     return config
 
 

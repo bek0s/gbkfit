@@ -21,10 +21,20 @@ from stand_ins import HeldExecutor, RendersHere, write_fit
 yaml = ruamel.yaml.YAML(typ='safe')
 
 
-def changes(client, path, since):
-    """Return what changed in a recipe since a run."""
-    return client.post(
-        '/api/v1/setups/changes', json=dict(path=path, since=since)).json()
+SETUP = dict(kind='setup', project='study', setup='disk')
+
+
+def compared(client, of, since):
+    """Ask what changed in a recipe since another, each a run or not."""
+    return client.post('/api/v1/recipe-changes', json={
+        name: dict(kind='run', run=recipe)
+        if isinstance(recipe, str) else recipe
+        for name, recipe in dict(of=of, since=since).items()})
+
+
+def changes(client, of, since):
+    """Return what changed in a recipe since another."""
+    return compared(client, of, since).json()['changes']
 
 
 def turn(client, posa):
@@ -36,7 +46,7 @@ def turn(client, posa):
 
 
 def test_a_recipe_says_what_changed_since_a_run_that_waits(
-        root, token, setup):
+        root, token):
     # One starts before it; neither has written a file yet
     server = Server(root, HeldExecutor(), renders=RendersHere(root))
     with TestClient(
@@ -44,27 +54,41 @@ def test_a_recipe_says_what_changed_since_a_run_that_waits(
             headers=dict(authorization=f'Bearer {token}')) as client:
         runs = [start(client, name).json()['run'] for name in 'ab']
         assert runs_of(client)[runs[1]]['state'] == 'queued'
-        assert [changes(client, setup, run) for run in runs] == [[], []]
+        assert [changes(client, SETUP, run) for run in runs] == [[], []]
         turn(client, 31)
         for run in runs:
-            [change] = changes(client, setup, run)
-            assert (change['before'], change['after']) == (30, 31)
+            [change] = changes(client, SETUP, run)
+            assert (change['before'], change['after']) == (
+                dict(value=30), dict(value=31))
 
 
-def test_a_recipe_says_what_changed_since_a_run(client, root, setup):
+def test_a_recipe_says_what_changed_since_a_run(client, root):
     # Nothing as it ran; then a value of a piece that it names; the same
-    # of a later run; a run that is not one cannot say
+    # of a later run
     first = write_run_of(root, 'disk', 1)
-    assert changes(client, setup, first) == []
+    assert changes(client, SETUP, first) == []
     turn(client, 31)
     posa = dict(
-        path=['params', 'properties', 'posa'], owners=[None] * 3, before=30,
-        after=31)
-    assert changes(client, setup, first) == [posa]
+        path=['params', 'properties', 'posa'], owners=[None] * 3,
+        before=dict(value=30), after=dict(value=31))
+    assert changes(client, SETUP, first) == [posa]
     later = write_run_of(root, 'disk', 2)
     assert changes(client, later, first) == [posa]
-    assert changes(client, 'study/nothing', first) is None
-    assert changes(client, setup, 'study/nothing') is None
+
+
+def test_a_recipe_that_cannot_be_read_is_not_compared(client, root, setup):
+    run = write_run_of(root, 'disk', 1)
+    for other in ('study/runs/disk/9', SETUP | dict(setup='gone')):
+        assert compared(client, run, other).status_code == 404
+        assert compared(client, other, run).status_code == 404
+    pathlib.Path(root, run, 'config.yaml').write_text(
+        'galaxies: [', encoding='utf-8')
+    refused = compared(client, SETUP, run)
+    assert refused.json()['type'] == 'invalid'
+    assert 'the recipe of the run' in refused.json()['detail']
+    pathlib.Path(root, setup).write_text(
+        'galaxies: [', encoding='utf-8')
+    assert compared(client, SETUP, SETUP).status_code == 422
 
 
 def runs_of(client, project='study'):
