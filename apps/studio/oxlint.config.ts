@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { defineConfig, type OxlintOverride } from 'oxlint';
 
 // The layers of the page: app -> screens -> features -> entities -> shared.
@@ -7,10 +8,12 @@ import { defineConfig, type OxlintOverride } from 'oxlint';
 const FOLDERS = {
   shared: ['api', 'lib', 'design', 'ui', 'plot', 'map', 'figure'],
   entities: [
+    'evaluation',
     'project',
     'piece',
     'library',
     'parameter',
+    'response',
     'galaxy',
     'lens',
     'dataset',
@@ -38,6 +41,14 @@ const ABOVE = {
   screens: ['@/screens/**', '@/app/**'],
   app: ['@/app/**'],
 };
+
+// A folder without a place in the order would have no rule
+for (const [layer, inOrder] of Object.entries(FOLDERS)) {
+  const found = readdirSync(new URL(`./web/${layer}`, import.meta.url));
+  const missing = found.filter((folder) => !inOrder.includes(folder));
+  if (missing.length > 0)
+    throw new Error(`web/${layer}: ${missing.join(', ')} not in FOLDERS (oxlint.config.ts)`);
+}
 
 // What a file may not import: folders out of the order, and its own folder by
 // the alias; or a path that leads out of its folder
