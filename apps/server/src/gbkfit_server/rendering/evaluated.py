@@ -27,12 +27,12 @@ from gbkfit_server.scene.axes import (
 )
 from gbkfit_server.scene.lines import CubeLine
 from gbkfit_server.scene.placement import Placement
+from gbkfit_server.scene.responses import psf_width
 from gbkfit_server.scene.rotation import Rotation
 from gbkfit_server.scene.sampling import channel_velocities, field_of
 from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cubes import ArrayKind, Cube, Cubes
 from gbkfit_server.views.cut import CutViews
-from gbkfit_server.views.instruments import psf_axes
 from gbkfit_server.workspace.file_states import FileStates
 
 
@@ -336,12 +336,7 @@ def _psf_of(observation: Any) -> PSFWidth | None:
     """Return the width of the PSF of an observation, if it has one."""
     psf = observation.instrument().psf() \
         if isinstance(observation, ObservationSky) else None
-    axes = None if psf is None else psf_axes(psf)
-    if axes is None:
-        return None
-    major, minor, angle = axes
-    return PSFWidth(
-        fwhm_major=major, fwhm_minor=minor, position_angle=angle)
+    return None if psf is None or psf.varies() else psf_width(psf)
 
 
 def _central_channel(
