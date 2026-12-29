@@ -15,7 +15,7 @@
 // view as a figure on white (see export.ts), the models as the observation
 // records them (FITS), and what its screen adds.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, data } from '../../api/client';
+import { useReadModel } from '../../api/queries';
 import { useZoom } from '../../components/MapView';
 import { pixelRatio } from '../../components/sky';
 import type { MenuEntry } from '../../components/ui/overlays';
@@ -112,13 +112,13 @@ export function Board({
       const { savePdf, savePng } = await import('./export');
       if (body.current) await (format === 'png' ? savePng : savePdf)(body.current, fileName(view));
     });
+  const readModel = useReadModel();
   // (the model of each item of each model, as the observation records it)
   const saveModels = saving(async () => {
     const { save } = await import('../../components/save');
     for (const model of models) {
       for (const item of model.items) {
-        const blob = await data(api.GET('/api/v1/views/fits/{path}', { params: { path: { path: item.model.path }, query: { kind: 'model' } }, parseAs: 'blob' }));
-        save(blob as Blob, `${fileName(models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`);
+        save(await readModel(item.model.path), `${fileName(models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`);
       }
     }
   });

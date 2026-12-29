@@ -10,6 +10,9 @@ one is not, so that the renders of a slider do not crowd the pages.
 A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped once
 it comes, but a render that has run longer than the moment is stopped.
+
+A worker that renders nothing for a while is ended (see release): it
+holds memory, also of the GPU, as long as it lives.
 """
 
 import asyncio
@@ -77,7 +80,10 @@ class Render:
 
 
 class _Worker:
-    """A worker process, the tail of its log, and the render it does."""
+    """
+    A worker process, the tail of its log, the render it does, and since
+    when it has done none (time.monotonic).
+    """
 
     def __init__(
             self,
@@ -89,6 +95,7 @@ class _Worker:
         self.output = output
         self.logging = logging
         self.render: Render | None = None
+        self.idle_since = time.monotonic()
         self.reading: asyncio.Task[None] | None = None
 
 
@@ -194,6 +201,20 @@ class RenderPool:
         if id_ not in self._renders:
             raise NotFound(f"no render '{id_}'")
         self._cancel(self._renders[id_], stop=True)
+
+    async def release(self, unused: float) -> None:
+        """
+        End the workers that have rendered nothing for a time (s);
+        others start as they are next needed.
+        """
+        before = time.monotonic() - unused
+        idle = [self._idle.get_nowait() for _ in range(self._idle.qsize())]
+        for worker in idle:
+            if worker.idle_since > before:
+                self._idle.put_nowait(worker)
+        await asyncio.gather(*(
+            self._end(worker) for worker in idle
+            if worker.idle_since <= before))
 
     async def close(self) -> None:
         """Cancel every render, and end the workers."""
@@ -335,6 +356,7 @@ class RenderPool:
                         render.result.set_exception(
                             _ERRORS[header['error']](header['message']))
                 worker.render = None
+                worker.idle_since = time.monotonic()
                 self._idle.put_nowait(worker)
         except (asyncio.IncompleteReadError, ConnectionError):
             pass

@@ -2,13 +2,16 @@
 The live sessions: a configuration set up once in a process of its own
 (see session_worker), and evaluated at the values of its free
 parameters that a client sends (e.g. as it moves a slider), in memory,
-without files.
+without files. One that no client uses for a while is closed
+(see Sessions.release): its process holds memory, also of the GPU.
 """
 
 import asyncio
+import contextlib
 import sys
+import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from . import frames
@@ -71,6 +74,9 @@ class Session:
         self._ready = dict(ready)
         self._data = frames.encode(self._ready, data)
         self._lock = asyncio.Lock()
+        # The clients that use it, and when it was last used
+        self._clients = 0
+        self._used = time.monotonic()
 
     @property
     def id(self) -> str:
@@ -87,6 +93,21 @@ class Session:
         return dict(
             id=self._id, config=self._config, free=self._ready['free'],
             data=self._ready['data'])
+
+    @contextlib.contextmanager
+    def using(self) -> Iterator[None]:
+        """Use it for as long as a client is connected to it."""
+        self._clients += 1
+        try:
+            yield
+        finally:
+            self._clients -= 1
+            self._used = time.monotonic()
+
+    def unused(self, seconds: float) -> bool:
+        """Return whether no client has used it for a time (s)."""
+        return not self._clients \
+            and time.monotonic() - self._used >= seconds
 
     def data(self) -> bytes:
         """
@@ -199,6 +220,14 @@ class Sessions:
         session = self.get(id_)
         del self._sessions[id_]
         await session.close()
+
+    async def release(self, unused: float) -> None:
+        """
+        Close the sessions that no client has used for a time (s).
+        """
+        await asyncio.gather(*(
+            self.close(id_) for id_, session in list(self._sessions.items())
+            if session.unused(unused)))
 
     async def close_all(self) -> None:
         """Close every session."""

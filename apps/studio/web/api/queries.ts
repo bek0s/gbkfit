@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import { api, checked, data } from './client';
+import { triedAgain } from './cubes';
 import { decodeFrame } from './frames';
 import type { components, operations } from './schema';
 
@@ -243,6 +244,7 @@ export function useChannel(path: string | null, hdu: number, channel: number, re
     queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(reading)),
     enabled: path !== null,
     placeholderData: keepPreviousData,
+    retry: triedAgain(1),
     queryFn: () => readChannel(path ?? '', hdu, channel, reading),
   });
 }
@@ -269,6 +271,7 @@ export function useChannelsOf(paths: (string | null)[], hdu: number, channels: n
         channels.map((channel) => ({
           queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
           enabled: path !== null,
+          retry: triedAgain(1),
           queryFn: () => readChannel(path ?? '', hdu, channel, null),
         })),
       ),
@@ -289,6 +292,7 @@ export function useMaps(maps: MapSource[], of: string | null = null) {
   const results = useQueries({
     queries: maps.map((map) => ({
       queryKey: keys.view('channel', map.path, map.hdu, 0, readingKey(mapReading(map))),
+      retry: triedAgain(1),
       queryFn: () => readChannel(map.path, map.hdu, 0, mapReading(map)),
     })),
   });
@@ -353,6 +357,7 @@ function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null
     queryKey: keys.view('spectrum', path, hdu, pixel?.join() ?? '', region?.join() ?? '', readingKey(reading), errors ?? ''),
     enabled,
     placeholderData: keepPreviousData,
+    retry: triedAgain(1),
     queryFn: () => data(api.GET('/api/v1/views/spectrum/{path}', { params: { path: { path }, query } })),
   };
 }
@@ -406,6 +411,7 @@ function momentsQuery(
     queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), dataPath ?? '', line ?? '', error ?? '', channels?.join() ?? ''),
     enabled,
     placeholderData: keepPreviousData,
+    retry: triedAgain(1),
     queryFn: async () =>
       decodeFrame(
         await data(
@@ -1343,7 +1349,7 @@ function pvQuery(path: string | undefined, hdu: number, pa: number, centre: [num
     queryKey: keys.view('pv', path ?? '', hdu, pa, JSON.stringify(centre), width),
     enabled: path !== undefined,
     placeholderData: keepPreviousData,
-    retry: false,
+    retry: triedAgain(0),
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<PVDiagram> => {
       const query = { hdu, pa, width, ...(centre ? { x: centre[0], y: centre[1] } : {}) };
       const frame = decodeFrame(await data(api.GET('/api/v1/views/pv/{path}', { signal, params: { path: { path: path ?? '' }, query }, parseAs: 'arrayBuffer' })));
@@ -1579,9 +1585,21 @@ function profilesQuery(data: string | undefined, model: string | undefined, erro
     queryKey: keys.view('profiles', data ?? '', model ?? '', error ?? '', snr),
     enabled: data !== undefined && model !== undefined,
     placeholderData: keepPreviousData,
-    retry: false,
+    retry: triedAgain(0),
     queryFn: ({ signal }: { signal: AbortSignal }) => readProfiles(signal, data ?? '', model ?? '', error, snr),
   };
+}
+
+// Read the model of an observation, at the path of its cube, as FITS
+export function useReadModel() {
+  const client = useQueryClient();
+  return (path: string) =>
+    client.fetchQuery({
+      queryKey: keys.view('fits', path),
+      gcTime: 0,
+      retry: false,
+      queryFn: async () => (await data(api.GET('/api/v1/views/fits/{path}', { params: { path: { path }, query: { kind: 'model' } }, parseAs: 'blob' }))) as Blob,
+    });
 }
 
 function readProfiles(signal: AbortSignal, cube: string, model: string, error: string | undefined, snr: number) {

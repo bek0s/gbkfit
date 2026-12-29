@@ -70,10 +70,14 @@ export function errorMessage(error: unknown, status: number, statusText: string)
   return `${status} ${statusText}`;
 }
 
+// What a request names was made by the server, which no longer keeps it
+// (e.g. a cube, see cubes.ts)
+export class Gone extends Error {}
+
 // The data of a response, or its error, with the detail the server gave
 export async function data<T>(request: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data: value, error, response } = await request;
-  if (error !== undefined || value === undefined) throw new Error(errorMessage(error, response.status, response.statusText));
+  if (error !== undefined || value === undefined) throw new (response.status === 410 ? Gone : Error)(errorMessage(error, response.status, response.statusText));
   return value;
 }
 

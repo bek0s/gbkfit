@@ -2,6 +2,8 @@
 The server: its services, which the API serves (see gbkfit_server.api).
 """
 
+import asyncio
+import contextlib
 from typing import Any
 
 from .checks import Checks
@@ -17,6 +19,7 @@ from .recipes import Recipes
 from .setups import Setups
 from .executors import Executor
 from .jobs import Jobs
+from .memory import return_memory
 from .preferences import Preferences
 from .render_pool import RenderPool
 from .responses import Responses
@@ -29,6 +32,13 @@ from .workspace import Workspace
 __all__ = [
     'Server'
 ]
+
+
+# How long what nothing uses is kept (the cubes in memory, the processes
+# of the renders and those of the sessions, with what they hold of the
+# GPU), and how often it is looked for (s)
+_UNUSED = 600
+_LOOK = 60
 
 
 class Server:
@@ -90,6 +100,7 @@ class Server:
             else Preferences()
         self.renders = RenderPool(
             self.workspace, self.events, self._pictures_driver)
+        self._releasing: asyncio.Task[None] | None = None
 
     def _pictures_driver(self) -> dict[str, Any] | None:
         """
@@ -108,14 +119,29 @@ class Server:
     def start(self) -> None:
         """
         Remove what a server that did not close left (see
-        Jobs.clear_previews), and start to follow the runs.
+        Jobs.clear_previews), and start to follow the runs, and to
+        release what nothing uses.
         """
         self.jobs.clear_previews()
         self.runs.start()
+        self._releasing = asyncio.create_task(self._release())
 
     async def close(self) -> None:
         """Close the sessions, stop the jobs, and end the renders."""
+        if self._releasing is not None:
+            self._releasing.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._releasing
         await self.sessions.close_all()
         await self.jobs.close()
         await self.runs.close()
         await self.renders.close()
+
+    async def _release(self) -> None:
+        """Release what nothing uses, until cancelled."""
+        while True:
+            await asyncio.sleep(_LOOK)
+            self.views.release(_UNUSED)
+            await self.renders.release(_UNUSED)
+            await self.sessions.release(_UNUSED)
+            return_memory()

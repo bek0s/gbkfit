@@ -1,8 +1,8 @@
 """
 The renders of the server in their worker processes (see RenderPool): a
 long render is announced and can be stopped, a waiting one is dropped
-when its client goes, and the errors of a render are those of the
-render.
+when its client goes, the errors of a render are those of the render,
+and a worker that renders nothing is ended.
 """
 
 import asyncio
@@ -124,6 +124,35 @@ def test_the_errors_of_a_render_are_its_own(root):
             result = await pool.render(
                 'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
             assert 'light' in result.maps
+        finally:
+            await pool.close()
+    asyncio.run(main())
+
+
+def test_a_worker_that_renders_nothing_is_ended(root):
+    async def main():
+        pool = RenderPool(Workspace(root), Events(), size=1)
+
+        async def render():
+            disk = await pool.render(
+                'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
+            worker, = pool._workers
+            return worker.process, disk.maps['light']
+        try:
+            first, light = await render()
+            await pool.release(60)
+            assert first.returncode is None
+            await pool.release(0)
+            assert first.returncode is not None and not pool._workers
+            # Another starts for the next render, which is not ended as
+            # it renders
+            rendering = asyncio.create_task(render())
+            while not rendering.done():
+                await pool.release(0)
+                await asyncio.sleep(0.01)
+            second, again = await rendering
+            assert second.pid != first.pid
+            assert again.shape == light.shape
         finally:
             await pool.close()
     asyncio.run(main())

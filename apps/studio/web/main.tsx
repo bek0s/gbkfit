@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useMemo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { takeToken } from './api/client';
+import { renewCubes } from './api/cubes';
 import { App } from './App';
 import { loadPreferences } from './api/preferences';
 import { loadWorkspace } from './api/workspace';
@@ -23,6 +24,7 @@ takeToken();
 // server that can be on this computer: a request is sent, and fails if it
 // is out of reach, rather than wait)
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: 1, networkMode: 'always' }, mutations: { networkMode: 'always' } } });
+renewCubes(client);
 
 // (Mantine, in the theme chosen, drawn again as another is)
 function Themed({ children }: { children: ReactNode }) {

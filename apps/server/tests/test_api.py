@@ -3561,7 +3561,7 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     # A cube no longer kept is asked for again
     response = client.get(
         '/api/v1/views/spectrum/@render/999', params=dict(hdu=0))
-    assert response.status_code == 400 and 'make it again' in response.text
+    assert response.status_code == 410 and 'try again' in response.text
 
 
 @pytest.mark.parametrize('galaxy, request_, message', [

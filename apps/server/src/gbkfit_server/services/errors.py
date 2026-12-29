@@ -7,6 +7,7 @@ their responses (e.g. not found).
 __all__ = [
     'Cancelled',
     'Failed',
+    'Gone',
     'Invalid',
     'NotFound',
     'ServiceError'
@@ -19,6 +20,10 @@ class ServiceError(Exception):
 
 class NotFound(ServiceError):
     """What a request names does not exist."""
+
+
+class Gone(ServiceError):
+    """What a request names was made here, and is no longer kept."""
 
 
 class Invalid(ServiceError):

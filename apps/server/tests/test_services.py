@@ -21,11 +21,13 @@ import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices
-from gbkfit_server.services.errors import Invalid
+from gbkfit_server.services.errors import Gone, Invalid, NotFound
 from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.preferences import Preferences, user_folder
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
+from gbkfit_server.services.views import Cube, KeptCubes, Views
+from gbkfit_server.services.workspace import Workspace
 
 
 yaml = ruamel.yaml.YAML(typ='safe')
@@ -549,6 +551,22 @@ def test_a_session_with_data_has_residuals_and_a_chi_square(root, setup):
     assert steeper[0]['chi2'] > 1
 
 
+def test_a_session_that_no_client_uses_is_closed(root, setup):
+    async def run():
+        server = Server(root, LocalExecutor())
+        session = await server.sessions.open(setup)
+        with session.using():
+            await server.sessions.release(0)
+            assert server.sessions.get(session.id) is session
+        await server.sessions.release(60)
+        assert server.sessions.get(session.id) is session
+        await server.sessions.release(0)
+        with pytest.raises(NotFound):
+            server.sessions.get(session.id)
+        await server.close()
+    asyncio.run(run())
+
+
 def test_a_session_of_an_invalid_configuration_does_not_open(root):
     async def run():
         server = Server(root, LocalExecutor())
@@ -581,3 +599,27 @@ def test_preferences_mended_by_hand_are_kept_until_valid(user_home, text):
     with pytest.raises(Invalid, match='mend or delete'):
         Preferences().update(dict(theme='clay'))
     assert (user_home / 'preferences.json').read_text() == text
+
+
+def test_the_cubes_kept_are_those_used():
+    # Room for two: a third takes the place of the one not used for
+    # longest; one larger than the room is kept alone
+    cubes = [Cube.of(np.full((1, 2, 2), i, dtype=float)) for i in range(3)]
+    kept = KeptCubes(2 * cubes[0].values.nbytes)
+    assert kept.put('a', cubes[0]) == kept.put('b', cubes[1]) == []
+    assert kept.get('a') is cubes[0]
+    assert kept.put('c', cubes[2]) == ['b']
+    assert kept.get('b') is None
+    assert kept.put('large', Cube.of(np.zeros((5, 5, 5)))) == ['a', 'c']
+    # Those not used for a while are released
+    assert kept.release(60) == []
+    assert kept.release(0) == ['large']
+
+
+def test_a_cube_made_that_nothing_used_is_gone(tmp_path):
+    views = Views(Workspace(str(tmp_path)))
+    path = views.put(Cube.of(np.ones((2, 3, 3))))
+    assert views.channel(path, 0, 1).shape == (3, 3)
+    views.release(0)
+    with pytest.raises(Gone, match='no longer in memory'):
+        views.channel(path, 0, 1)

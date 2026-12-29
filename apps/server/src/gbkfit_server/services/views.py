@@ -4,11 +4,11 @@ channel, the spectrum of a pixel, and their quick moment maps, by the
 tools of the library (read_oriented, prep.signal_mask,
 moments.moment_maps). A cube is read once for each reading of its
 spectral axis (see Reading), in the orientation of the model, and kept
-for the next views (the latest few cubes). Its spectral axis is read as
-a dataset of it reads it, of what is given of it, in a unit to read
-(km/s, GHz or micron): a cube of wavelengths is seen before it is made
-one of velocities, with a rest. Cubes made here (e.g. a render of a
-galaxy, see Views.put) are kept the same way, at paths of their own
+for the next views while it is used (see KeptCubes). Its spectral axis
+is read as a dataset of it reads it, of what is given of it, in a unit
+to read (km/s, GHz or micron): a cube of wavelengths is seen before it
+is made one of velocities, with a rest. Cubes made here (e.g. a render
+of a galaxy, see Views.put) are kept the same way, at paths of their own
 ('@render/1').
 """
 
@@ -18,7 +18,9 @@ import dataclasses
 import os
 import tempfile
 import threading
+import time
 import warnings
+from collections.abc import Iterable
 from typing import Any, Literal
 
 import astropy.units as u
@@ -33,7 +35,7 @@ from gbkfit.config import ConfigError, user_problems
 from gbkfit.io import (
     SpectralReading, log_velocity_axis, read_oriented, spectral_points)
 
-from .errors import Invalid
+from .errors import Gone, Invalid
 from .workspace import Workspace
 
 
@@ -41,6 +43,7 @@ __all__ = [
     'MADE_PREFIX',
     'Cube',
     'CubeLine',
+    'KeptCubes',
     'Profiles',
     'Reading',
     'Views',
@@ -52,15 +55,12 @@ __all__ = [
 ]
 
 
-# The cubes kept: the latest, as many as fit in this many bytes (at
-# least the last one)
+# The most bytes of the cubes kept of files, and of those made here
+# (e.g. of 300 x 300 pixels and 100 channels, those of 11 results of
+# fits)
 _KEPT_BYTES = 2 ** 31
 
-# The cubes made here that are kept: the latest, as many as fit in this
-# many bytes (at least the last one; e.g. the arrays of an observation
-# of moment maps are many and small, those of a cube few and large), and
-# the start of their paths
-_MADE_BYTES = 2 ** 29
+# The start of the paths of the cubes made here
 MADE_PREFIX = '@render/'
 
 # The units of the spectral axes shown, by the kind of their coordinates
@@ -186,6 +186,62 @@ class Profiles:
     unit: str | None
 
 
+class KeptCubes:
+    """
+    Cubes kept in memory, by their keys: the latest used, as many as fit
+    in a number of bytes (at least the last one), until they are
+    released (see release).
+
+    Parameters
+    ----------
+    nbytes : int
+        The most bytes of their values.
+    """
+
+    def __init__(self, nbytes: int):
+        self._nbytes = nbytes
+        # Each with when it was last used, in that order
+        self._cubes: collections.OrderedDict[Any, tuple[Cube, float]] = \
+            collections.OrderedDict()
+
+    def __contains__(self, key: Any) -> bool:
+        return key in self._cubes
+
+    def get(self, key: Any) -> Cube | None:
+        """Return a cube, now the latest used, or None if not kept."""
+        if key not in self._cubes:
+            return None
+        cube, _ = self._cubes.pop(key)
+        self._cubes[key] = cube, time.monotonic()
+        return cube
+
+    def put(self, key: Any, cube: Cube) -> list[Any]:
+        """
+        Keep a cube, and return the keys of those dropped for it, the
+        ones not used for longest.
+        """
+        self._cubes[key] = cube, time.monotonic()
+        total = sum(c.values.nbytes for c, _ in self._cubes.values())
+        dropped = []
+        while total > self._nbytes and len(self._cubes) > 1:
+            old, (cube, _) = self._cubes.popitem(last=False)
+            total -= cube.values.nbytes
+            dropped.append(old)
+        return dropped
+
+    def release(self, unused: float) -> list[Any]:
+        """
+        Drop the cubes that were not used for a time (s), and return
+        their keys.
+        """
+        before = time.monotonic() - unused
+        dropped = [
+            key for key, (_, used) in self._cubes.items() if used <= before]
+        for key in dropped:
+            del self._cubes[key]
+        return dropped
+
+
 class Views:
     """
     The views of the cubes of a workspace.
@@ -198,8 +254,11 @@ class Views:
 
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
-        self._cubes: collections.OrderedDict[tuple, Cube] = \
-            collections.OrderedDict()
+        # The cubes of files, and those made here, by their paths, and
+        # how many were made
+        self._files = KeptCubes(_KEPT_BYTES)
+        self._made = KeptCubes(_KEPT_BYTES)
+        self._count = 0
         # The moment maps of the cubes kept, by their signal-to-noise
         # ratios, methods, the cubes of their masks and of the errors of
         # these, their lines and channels; and the masks of their
@@ -211,26 +270,29 @@ class Views:
         # Held as a cube is read: one at a time, as the page asks for
         # several views of one at once, each of which would read it
         self._reading = threading.Lock()
-        # The cubes made here, by their paths, and how many were made
-        self._made: collections.OrderedDict[str, Cube] = \
-            collections.OrderedDict()
-        self._count = 0
+
+    def release(self, unused: float) -> None:
+        """
+        Release the cubes that were not used for a time (s): those of
+        files are read again as they are next used; of those made here,
+        what asks for them makes them again (see cube).
+        """
+        with self._lock:
+            files = self._files.release(unused)
+            made = self._made.release(unused)
+            self._forget([*files, *((path, 0, 0) for path in made)])
 
     def put(self, cube: Cube) -> str:
         """
-        Keep a cube made here (not of a file), and return its path,
-        which the views take as that of a file (its array 0); the latest
-        are kept (see _MADE_BYTES).
+        Keep a cube made here (not of a file) while it is used, and
+        return its path, which the views take as that of a file (its
+        array 0).
         """
         with self._lock:
             self._count += 1
             path = f'{MADE_PREFIX}{self._count}'
-            self._made[path] = cube
-            while len(self._made) > 1 and sum(
-                    c.values.nbytes for c in self._made.values()) \
-                    > _MADE_BYTES:
-                old, _ = self._made.popitem(last=False)
-                self._forget((old, 0, 0))
+            self._forget(
+                (old, 0, 0) for old in self._made.put(path, cube))
         return path
 
     def cube(self, path: str, hdu: int, reading: Reading = Reading()) -> Cube:
@@ -243,56 +305,50 @@ class Views:
         ------
         NotFound
             If the file does not exist.
+        Gone
+            If a cube made here is no longer kept: it was not used for a
+            while, or others took its place.
         Invalid
-            If the array cannot be read so or is not a cube, or a cube
-            made here is no longer kept.
+            If the array cannot be read so or is not a cube.
         """
         if path.startswith(MADE_PREFIX):
             with self._lock:
-                if path in self._made and hdu == 0:
-                    return self._made[path]
-            raise Invalid(f"the cube {path} is no longer kept; make it again")
+                cube = self._made.get(path) if hdu == 0 else None
+            if cube is None:
+                raise Gone(
+                    f"the cube is no longer in memory (room for "
+                    f"{_KEPT_BYTES / 2 ** 30:.0f} GB) · try again")
+            return cube
         key = self._key(path, hdu, reading)
-        if (cube := self._latest(key)) is not None:
+        with self._lock:
+            cube = self._files.get(key)
+        if cube is not None:
             return cube
         with self._reading:
             # Read by another while this waited
-            if (cube := self._latest(key)) is not None:
-                return cube
-            cube = _read(self._workspace.file(path), hdu, reading)
             with self._lock:
-                self._cubes[key] = cube
-                while len(self._cubes) > 1 and sum(
-                        c.values.nbytes for c in self._cubes.values()) \
-                        > _KEPT_BYTES:
-                    old, _ = self._cubes.popitem(last=False)
-                    self._forget(old)
+                cube = self._files.get(key)
+            if cube is None:
+                cube = _read(self._workspace.file(path), hdu, reading)
+                with self._lock:
+                    self._forget(self._files.put(key, cube))
         return cube
 
-    def _latest(self, key: tuple) -> Cube | None:
+    def _forget(self, keys: Iterable[tuple]) -> None:
         """
-        Return a cube that is kept, by its key, now the latest used.
+        Drop what is kept of cubes no longer kept (their moment maps and
+        the masks of their signal), by their keys; with the lock held.
         """
-        with self._lock:
-            if key not in self._cubes:
-                return None
-            self._cubes.move_to_end(key)
-            return self._cubes[key]
-
-    def _forget(self, key: tuple) -> None:
-        """
-        Drop what is kept of a cube no longer kept (its moment maps and
-        the masks of its signal), by its key; with the lock held.
-        """
-        self._moments.pop(key, None)
-        self._masks.pop(key, None)
+        for key in keys:
+            self._moments.pop(key, None)
+            self._masks.pop(key, None)
 
     def _kept(self, key: tuple) -> bool:
         """
         Return whether a cube is kept, by its key (what is made of it
         can be kept with it); with the lock held.
         """
-        return key in self._cubes or key[0] in self._made
+        return key in self._files or key[0] in self._made
 
     def channel(
             self, path: str, hdu: int, channel: int,

@@ -1441,7 +1441,8 @@ async def open_session(
         server: ServerDep, request: SessionRequest) -> SessionInfo:
     """
     Open a live session of a configuration: set it up once, to evaluate
-    it at the values of its free parameters (see evaluate).
+    it at the values of its free parameters (see evaluate). One that no
+    client is connected to for a while is closed.
     """
     session = await server.sessions.open(request.config)
     return SessionInfo.model_validate(session.info())
@@ -1488,14 +1489,16 @@ async def evaluate(websocket: WebSocket, server: ServerDep, id_: str) -> None:
 
     receiving = asyncio.create_task(receive())
     try:
-        while True:
-            getting = asyncio.create_task(latest.get())
-            await asyncio.wait(
-                (receiving, getting), return_when=asyncio.FIRST_COMPLETED)
-            if not getting.done():
-                getting.cancel()
-                break
-            await websocket.send_bytes(await live.evaluate(getting.result()))
+        with live.using():
+            while True:
+                getting = asyncio.create_task(latest.get())
+                await asyncio.wait(
+                    (receiving, getting), return_when=asyncio.FIRST_COMPLETED)
+                if not getting.done():
+                    getting.cancel()
+                    break
+                await websocket.send_bytes(
+                    await live.evaluate(getting.result()))
     except Failed as e:
         await websocket.close(status.WS_1011_INTERNAL_ERROR, str(e)[-120:])
     finally:

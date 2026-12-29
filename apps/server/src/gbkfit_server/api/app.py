@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
 from gbkfit_server.services.errors import (
-    Cancelled, Failed, Invalid, NotFound)
+    Cancelled, Failed, Gone, Invalid, NotFound)
 from gbkfit_server.services.server import Server
 from .models import ServerInfo
 from .pages import installed_pages
@@ -36,6 +36,7 @@ API = '/api/v1'
 # The responses to the errors of the services
 _ERRORS = {
     NotFound: status.HTTP_404_NOT_FOUND,
+    Gone: status.HTTP_410_GONE,
     Invalid: status.HTTP_400_BAD_REQUEST,
     Failed: status.HTTP_500_INTERNAL_SERVER_ERROR,
     Cancelled: status.HTTP_409_CONFLICT}

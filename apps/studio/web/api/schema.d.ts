@@ -1747,7 +1747,8 @@ export interface paths {
         /**
          * Open Session
          * @description Open a live session of a configuration: set it up once, to evaluate
-         *     it at the values of its free parameters (see evaluate).
+         *     it at the values of its free parameters (see evaluate). One that no
+         *     client is connected to for a while is closed.
          */
         post: operations["open_session_api_v1_sessions_post"];
         delete?: never;

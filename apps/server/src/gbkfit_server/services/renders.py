@@ -39,7 +39,7 @@ from gbkfit.config import (
     FORMAT_VERSION, ConfigError, config_text, error_message,
     paths_relative_to)
 from gbkfit.dataset import dataset_parser
-from gbkfit.driver import Driver, DriverHost
+from gbkfit.driver import Driver, DriverCuda, DriverHost
 from gbkfit.fitting import weighted_quantiles
 from gbkfit.grid import GridData, SpectraData, VelocityConvention, doppler
 from gbkfit.model import (
@@ -51,6 +51,7 @@ from gbkfit.params import ParamEvaluationError, ParamSpace
 
 from .errors import Invalid
 from .galaxies import param_values
+from .memory import return_memory
 from .observations import channels_of
 from .parts import Fluxes, fluxes, part_model, parts_of
 from .placement import (
@@ -393,6 +394,8 @@ class Renders:
     def __init__(self, workspace: Workspace):
         self._workspace = workspace
         self._card: int | None = 0
+        # The driver of the last render, until its memory is released
+        self._used: Driver | None = None
 
     def use(self, driver: Mapping[str, Any] | None) -> None:
         """
@@ -408,7 +411,18 @@ class Renders:
 
     def _driver(self) -> Driver:
         """Return the driver of the renders (see use)."""
-        return _driver(self._card)
+        self._used = _driver(self._card)
+        return self._used
+
+    def release(self) -> None:
+        """
+        Give back the memory that the last render used, that of its
+        graphics card too: as large as the render, it would be kept for
+        the next, and there would be less for fits.
+        """
+        used, self._used = self._used, None
+        return_memory(
+            used.device() if isinstance(used, DriverCuda) else None)
 
     def galaxy(
             self,
@@ -1057,7 +1071,6 @@ def _driver(card: int | None) -> Driver:
     """
     if card is not None:
         try:
-            from gbkfit.driver import DriverCuda
             return DriverCuda(card)
         except Exception as e:  # No CuPy, no GPU, or no CUDA module
             _log.info(f"renders on the host: no GPU ({e})")
