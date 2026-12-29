@@ -3,7 +3,7 @@ The responses to the errors of the requests: each a problem of RFC 9457,
 of a type that programs can tell and with a message for people.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from http import HTTPMethod, HTTPStatus
 from typing import Any
 
@@ -167,7 +167,8 @@ def _path_of(error: Mapping[str, Any], body: Any) -> OptionPath:
     """
     Return the path of an error of the framework in the part of the
     request that it is of: without the kinds of the shapes that were
-    tried there, which the framework names among its keys.
+    tried there, which the framework names among its keys, and without
+    the place in the text of a body that is not JSON.
     """
     part, *keys = error['loc']
     if part != 'body':
@@ -175,7 +176,7 @@ def _path_of(error: Mapping[str, Any], body: Any) -> OptionPath:
     path, value = [], body
     for i, key in enumerate(keys):
         is_there = key in value if isinstance(value, Mapping) \
-            else isinstance(value, Sequence) and isinstance(key, int)
+            else isinstance(value, list) and isinstance(key, int)
         if is_there:
             value = value[key]
         if is_there or error['type'] == 'missing' and i == len(keys) - 1:

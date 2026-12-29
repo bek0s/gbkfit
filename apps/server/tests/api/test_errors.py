@@ -59,6 +59,16 @@ def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
         ('of', 'content')}
 
 
+@pytest.mark.parametrize('body', ['data', '{"content": 3', '["a", ]', ''])
+def test_a_body_that_is_not_json_is_refused_as_a_whole(client, body):
+    response = client.post(
+        '/api/v1/piece-text', content=body,
+        headers={'content-type': 'application/json'})
+    assert response.status_code == 422
+    assert response.json()['type'] == 'invalid'
+    assert [each['path'] for each in response.json()['problems']] == [[]]
+
+
 def test_a_query_parameter_that_is_none_of_the_route_is_refused(client):
     response = client.delete(
         '/api/v1/pieces/setups/disk', headers={'if-match': '*'},
