@@ -22,8 +22,9 @@ The code is in layers, each over those after it:
 - ``scene`` (where the light of a model is for an observation) and
   ``preferences`` (of the user of the pages);
 - ``workspace``: the projects of the folder, with their files;
-- ``processes`` (frames, memory, output), ``errors``, ``events`` and
-  ``background``.
+- ``processes``: the workers, what is said to them, and the frames of
+  arrays;
+- ``errors``, ``events``, ``background`` and ``settings``.
 
 ``lint-imports`` checks them (see ``pyproject.toml``).
 
