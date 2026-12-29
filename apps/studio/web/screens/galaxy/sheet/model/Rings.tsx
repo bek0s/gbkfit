@@ -1,13 +1,11 @@
 // The rings of a component, or its shells, or the nodes of a spheroid, radii on its
 // midplane.
-import { useState } from 'react';
 import { ringRadii, roundStep } from '@/entities/galaxy/components';
 import { ringUnit } from '@/entities/galaxy/parts';
 import { isObject, memberOf, requiredOf, type Options, type Path } from '@/entities/library/schema';
 import { RemoveButton } from '@/shared/ui/button/RemoveButton';
-import { TextLines } from '@/shared/ui/field/Box';
+import { ListInput } from '@/shared/ui/field/ListInput';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
-import { savedText } from '@/shared/ui/field/saved';
 import { Select } from '@/shared/ui/field/Select';
 import { AddButton } from '@/shared/ui/sheet/AddMenu';
 import { Row } from '@/shared/ui/sheet/Row';
@@ -136,7 +134,21 @@ function Radii({
         }
       />
       {Array.isArray(value) && (
-        <Row label="List" unit="″" control={<RadiiText radii={value} onCommit={onChange} />} />
+        <Row
+          label="List"
+          unit="″"
+          control={
+            <ListInput
+              value={value}
+              label="The radii (arcsec)"
+              valid={Number.isFinite}
+              least={2}
+              settled
+              lines={2}
+              onChange={onChange}
+            />
+          }
+        />
       )}
       {isObject(value) && (
         <>
@@ -164,38 +176,5 @@ function Radii({
         </div>
       )}
     </ItemPart>
-  );
-}
-
-// Radii as typed, by commas or spaces: set as the box is left, if each reads as a
-// number, and not as they are typed, as a list on the way to another, e.g. a
-// shorter one, would resample the values of each ring. One that is saved and is no
-// number shows as it is, the box marked.
-function RadiiText({ radii, onCommit }: { radii: unknown[]; onCommit: (radii: number[]) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    const numbers = (text ?? '')
-      .split(/[\s,]+/)
-      .filter(Boolean)
-      .map(Number);
-    if (
-      text !== null &&
-      numbers.length >= 2 &&
-      numbers.every(Number.isFinite) &&
-      numbers.join() !== radii.join()
-    )
-      onCommit(numbers);
-    setText(null);
-  };
-  return (
-    <TextLines
-      value={text ?? radii.map(savedText).join(', ')}
-      invalid={text === null && !radii.every((radius) => typeof radius === 'number')}
-      rows={2}
-      onChange={(event) => setText(event.currentTarget.value)}
-      onBlur={commit}
-      aria-label="The radii (arcsec)"
-      spellCheck={false}
-    />
   );
 }
