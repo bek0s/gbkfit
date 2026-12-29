@@ -36,6 +36,7 @@ __all__ = [
     'PieceFolderFacts',
     'emission_lines',
     'library',
+    'readable_rest',
     'rest_text'
 ]
 
@@ -218,7 +219,7 @@ def emission_lines(
     for name in catalogue.names():
         rest = catalogue.line(name).rest()
         lines.append(LineRest(
-            name=name, rest=_readable_rest(rest),
+            name=name, rest=readable_rest(rest),
             values={
                 given: _rest_in(rest, unit, medium)
                 for given, unit in in_units.items()},
@@ -245,7 +246,7 @@ def _rest_in(
     return _value(u.Quantity(metres / air_refractive_index(metres), u.m), unit)
 
 
-def _readable_rest(rest: u.Quantity) -> Quantity:
+def readable_rest(rest: u.Quantity) -> Quantity:
     """
     Return a rest in the unit that people read it in: a wavelength in
     Angstrom (um from 1 um), a frequency in GHz (MHz below 1 GHz).
@@ -263,6 +264,6 @@ def _value(quantity: u.Quantity, unit: u.UnitBase) -> float:
 
 
 def rest_text(rest: u.Quantity) -> str:
-    """Return a rest as short text (see _readable_rest)."""
-    readable = _readable_rest(rest)
+    """Return a rest as short text (see readable_rest)."""
+    readable = readable_rest(rest)
     return f"{readable.value:.7g} {readable.unit}"

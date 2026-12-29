@@ -515,6 +515,45 @@
         }
       }
     },
+    "/descriptions/data-file": {
+      "post": {
+        "summary": "Describe File",
+        "description": "Describe a file of data from its headers, its arrays as a dataset of\nthem is to read them, and how it was prepared.",
+        "operationId": "describe_file",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/devices": {
       "get": {
         "summary": "Devices",
@@ -4768,6 +4807,34 @@
           "visibility"
         ]
       },
+      "Beam": {
+        "properties": {
+          "bmaj": {
+            "type": "number",
+            "title": "Bmaj",
+            "description": "arcsec"
+          },
+          "bmin": {
+            "type": "number",
+            "title": "Bmin",
+            "description": "arcsec"
+          },
+          "bpa": {
+            "type": "number",
+            "title": "Bpa",
+            "description": "degrees"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bmaj",
+          "bmin",
+          "bpa"
+        ],
+        "title": "Beam",
+        "description": "The beam of data, as FITS names it."
+      },
       "Box": {
         "properties": {
           "kind": {
@@ -4937,6 +5004,94 @@
         ],
         "title": "ChannelView",
         "description": "A channel of a cube: the array 'plane' (ny, nx)."
+      },
+      "Channels": {
+        "properties": {
+          "quantity": {
+            "$ref": "#/components/schemas/SpectralQuantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "convention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DopplerConvention"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: they are not velocities, or it is not known."
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Medium"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of wavelengths, and of the rest wavelength of velocities; null: of\nneither."
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestFrame"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the unit that people read it in; null: not known."
+          },
+          "first": {
+            "type": "number",
+            "title": "First"
+          },
+          "last": {
+            "type": "number",
+            "title": "Last"
+          },
+          "width": {
+            "type": "number",
+            "title": "Width",
+            "description": "Negative if the coordinates fall along the channels."
+          },
+          "nchannels": {
+            "type": "integer",
+            "title": "Nchannels"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity",
+          "unit",
+          "convention",
+          "medium",
+          "frame",
+          "rest",
+          "first",
+          "last",
+          "width",
+          "nchannels"
+        ],
+        "title": "Channels",
+        "description": "Even channels, by their coordinates."
       },
       "ChannelsInfo": {
         "properties": {
@@ -5110,6 +5265,214 @@
         "title": "CubeRenderInfo",
         "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), where the galaxy is for it, and its rotation along its\nmajor axis (null if it has none), as of a setup's observation (see\nObservedInfo)."
       },
+      "DataArray": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index",
+            "description": "In the file."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "In the file; '': it has none."
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Shape",
+            "description": "In the order of numpy: channels, y, x, whatever that of the file;\nalso of its axes of 1 pixel, which reading leaves out."
+          },
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/FileAxis"
+            },
+            "type": "array",
+            "title": "Axes",
+            "description": "In the order of the shape."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "That given, or that of the header, as it writes one not valid."
+          },
+          "pixel_scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The size of its pixels on the sky (arcsec), also while `sky` cannot\nbe known; null: the header does not say."
+          },
+          "sky": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkyFrame"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the header does not say, or its spectral axis needs something\ngiven first."
+          },
+          "beam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Beam"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the header has none, or one of each channel."
+          },
+          "channel_beams": {
+            "items": {
+              "$ref": "#/components/schemas/Beam"
+            },
+            "type": "array",
+            "title": "Channel Beams",
+            "description": "Those of the channels, if each has its own."
+          },
+          "rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rms",
+            "description": "The noise that the header states; null: none."
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sigma",
+                  "variance",
+                  "inverse_variance"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Kind",
+            "description": "What its values are, as errors; null: the header does not say."
+          },
+          "mask_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "valid",
+                  "invalid"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Kind",
+            "description": "What its values but 0 mark, as a mask; null: the header does not\nsay."
+          },
+          "is_velocity_ambiguous": {
+            "type": "boolean",
+            "title": "Is Velocity Ambiguous",
+            "description": "Whether the header leaves open if they are radio or optical."
+          },
+          "spectral": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralCoordinates"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the spectral axis is, in the unit given or as the header writes\nit ('': none); of an array without one, what velocities are in it.\nnull: it is not known."
+          },
+          "velocities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Channels"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of its channels; null: it has none, or the spectral axis needs\nsomething given first."
+          },
+          "header_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header Range",
+            "description": "The first and the last value of the spectral axis, as the header\nwrites them; null: it has none that can be read."
+          },
+          "planes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Planes",
+            "description": "The names of its images, of which a dataset takes one ('': without\na name); none of one image, or of a cube."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems",
+          "index",
+          "name",
+          "shape",
+          "axes",
+          "unit",
+          "pixel_scale",
+          "sky",
+          "beam",
+          "channel_beams",
+          "rms",
+          "error_kind",
+          "mask_kind",
+          "is_velocity_ambiguous",
+          "spectral",
+          "velocities",
+          "header_range",
+          "planes"
+        ],
+        "title": "DataArray",
+        "description": "An array of a file of data (e.g. an HDU of FITS), from its header.\nIts problems are what a dataset of it refuses (errors) or reads\nthough it may not be meant (warnings), each at the option of the\ndataset that mends it."
+      },
       "DataErrorsInfo": {
         "properties": {
           "item": {
@@ -5146,6 +5509,41 @@
         "title": "DataErrorsInfo",
         "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), whether it has errors, and whether its values count\nwith a noise of 1 in its unit."
       },
+      "DataFile": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/DataArray"
+            },
+            "type": "array",
+            "title": "Arrays"
+          },
+          "preparation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreparationRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it has no record of one that this GBKFIT reads."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file",
+          "arrays",
+          "preparation"
+        ],
+        "title": "DataFile",
+        "description": "A file of data: its arrays, and how it was prepared."
+      },
       "DataFileName": {
         "properties": {
           "file": {
@@ -5161,6 +5559,36 @@
         ],
         "title": "DataFileName",
         "description": "A file of data of a project."
+      },
+      "DataFileRequest": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Reading",
+            "default": {
+              "spectral": {}
+            }
+          },
+          "stated": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stated",
+            "description": "The options of the grid that the dataset states (e.g. 'step' or\n'spectral.rval'), which the headers need not have.",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "DataFileRequest",
+        "description": "A file of data to describe, as a dataset is to read it."
       },
       "DataFileSource": {
         "properties": {
@@ -6278,6 +6706,28 @@
         ],
         "title": "FieldInfo",
         "description": "The field of an observation on the sky (see Field): its centre (x,\ny; arcsec, as the model measures positions, from its reference\npixel, which can be off the image), its width and height (arcsec),\nthe rotation of its pixels (degrees), and its pixels: how many\nacross and up, and their size (arcsec)."
+      },
+      "FileAxis": {
+        "properties": {
+          "ctype": {
+            "type": "string",
+            "title": "Ctype",
+            "description": "'': it does not say."
+          },
+          "cunit": {
+            "type": "string",
+            "title": "Cunit",
+            "description": "'': it does not say."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ctype",
+          "cunit"
+        ],
+        "title": "FileAxis",
+        "description": "An axis, as a header writes it."
       },
       "FileEntry": {
         "properties": {
@@ -10300,6 +10750,39 @@
         "title": "PreparationInfo",
         "description": "How a file of data was prepared, by the server or the command line\n(see gbkfit.tasks.prep.Preparation): the task, its options (their\nfiles: a path, or {file, hdu}; of moment maps, lists), the files it\nprepared (by the options of their files), with their paths relative\nto the workspace, and when (ISO 8601, UTC)."
       },
+      "PreparationRecord": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of the task, but where it wrote; their files are in the\nworkspace."
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PreparedFiles"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "One for each map."
+          },
+          "time": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task",
+          "options",
+          "files",
+          "time"
+        ],
+        "title": "PreparationRecord",
+        "description": "How files of data were prepared, by the server or elsewhere."
+      },
       "PreparationRequest": {
         "properties": {
           "request_id": {
@@ -10782,7 +11265,8 @@
           "plane": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -11054,6 +11538,23 @@
         ],
         "title": "RenderChanged",
         "description": "A render began to run long, reached a stage, or ended."
+      },
+      "RestFrame": {
+        "type": "string",
+        "enum": [
+          "topocentric",
+          "geocentric",
+          "barycentric",
+          "heliocentric",
+          "lsrk",
+          "lsrd",
+          "galactocentric",
+          "local_group",
+          "cmb_dipole",
+          "source"
+        ],
+        "title": "RestFrame",
+        "description": "The rest frames of spectral axes."
       },
       "Rotation": {
         "properties": {
@@ -12345,13 +12846,7 @@
       "SpectralAxis": {
         "properties": {
           "quantity": {
-            "type": "string",
-            "enum": [
-              "velocity",
-              "frequency",
-              "wavelength"
-            ],
-            "title": "Quantity"
+            "$ref": "#/components/schemas/SpectralQuantity"
           },
           "unit": {
             "type": "string",
@@ -12375,6 +12870,73 @@
         "title": "SpectralAxis",
         "description": "The coordinate of every channel."
       },
+      "SpectralCoordinates": {
+        "properties": {
+          "quantity": {
+            "$ref": "#/components/schemas/SpectralQuantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "convention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DopplerConvention"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: they are not velocities, or it is not known."
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Medium"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of wavelengths, and of the rest wavelength of velocities; null: of\nneither."
+          },
+          "frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestFrame"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the unit that people read it in; null: not known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity",
+          "unit",
+          "convention",
+          "medium",
+          "frame",
+          "rest"
+        ],
+        "title": "SpectralCoordinates",
+        "description": "What the numbers along a spectral axis mean."
+      },
       "SpectralKind": {
         "type": "string",
         "enum": [
@@ -12388,6 +12950,14 @@
         ],
         "title": "SpectralKind",
         "description": "The kinds of the spectral axes of data: what their values are."
+      },
+      "SpectralQuantity": {
+        "type": "string",
+        "enum": [
+          "velocity",
+          "frequency",
+          "wavelength"
+        ]
       },
       "SpectralReading": {
         "properties": {

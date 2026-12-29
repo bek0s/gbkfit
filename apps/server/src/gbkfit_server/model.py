@@ -18,6 +18,7 @@ __all__ = [
     'Options',
     'Point',
     'Problem',
+    'Problems',
     'Quantity',
     'Series',
     'Time',
@@ -81,3 +82,8 @@ class Problem(Model):
     path: OptionPath
     """That of the option that mends it; empty if no one does."""
     message: str
+
+
+class Problems(Model):
+    """What is described, with what is wrong with it."""
+    problems: tuple[Problem, ...]

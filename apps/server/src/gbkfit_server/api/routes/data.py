@@ -7,7 +7,10 @@ from fastapi import APIRouter, Query, Request, status
 from gbkfit_server.api.dependencies import ReadingDep, ServerDep, busy_in
 from gbkfit_server.describe.data_files import (
     ArrayInfo,
+    DataFile,
+    DataFileRequest,
     describe_data,
+    describe_data_file,
 )
 from gbkfit_server.errors import InUse
 from gbkfit_server.workspace import data
@@ -47,6 +50,15 @@ def describe(
         for array in describe_data(
             server.workspace, path, reading.spectral, reading.unit,
             stated or (), reading.plane)]
+
+
+@router.post('/descriptions/data-file')
+def describe_file(server: ServerDep, request: DataFileRequest) -> DataFile:
+    """
+    Describe a file of data from its headers, its arrays as a dataset of
+    them is to read them, and how it was prepared.
+    """
+    return describe_data_file(server.workspace, request)
 
 
 @router.get('/folders/{folder:path}')

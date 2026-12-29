@@ -1,5 +1,9 @@
 """How the files of data of a workspace are read (see Reading)."""
 
+from typing import Annotated
+
+from pydantic import Field
+
 import gbkfit.io
 from gbkfit.grid import DopplerConvention, Medium, SpectralKind
 from gbkfit_server.model import Model
@@ -34,5 +38,5 @@ class Reading(Model):
     spectral: SpectralReading = SpectralReading()
     unit: str | None = None
     """Of its values."""
-    plane: int | None = None
+    plane: Annotated[int, Field(ge=0)] | None = None
     """Of an array of several images, from 0."""
