@@ -3,7 +3,7 @@ import type { LsfRequest, LsfView } from '@/shared/api/contract';
 import { widthAt } from '@/shared/lib/contour';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { useLast } from '@/shared/lib/useLast';
+import { useLastAnswer } from '@/shared/lib/useLast';
 import { LevelWidth } from '@/shared/plot/ChannelMarks';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { PictureBody } from '@/shared/ui/view/Picture';
@@ -39,10 +39,9 @@ export function LsfFigure({
   problem: string | null;
 }) {
   const { asked, wanting } = drawing;
-  const view = useLsfDrawing(asked);
-  const last = useLast(asked ? view.data : undefined);
-  const lsf = wanting === null ? last : undefined;
-  const error = drawing.error ?? (asked ? (view.error?.message ?? null) : null);
+  const last = useLastAnswer(useLsfDrawing(asked));
+  const lsf = wanting === null ? last.data : undefined;
+  const error = drawing.error ?? (wanting === null ? (last.error?.message ?? null) : null);
   return (
     <PictureBody stale={error !== null}>
       <FigureName
