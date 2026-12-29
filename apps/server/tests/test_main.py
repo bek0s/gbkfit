@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import pytest
@@ -19,17 +20,23 @@ from gbkfit_server.main import main
 from slow_galaxy import SLOW, SLOW_VALUES
 
 
-@pytest.fixture
-def serving(root):
-    """The command, serving the workspace, and what opens a path."""
+@pytest.fixture(params=['127.0.0.1'])
+def serving(root, request):
+    """
+    The command, serving the workspace at an address, and what opens a
+    path.
+    """
     # At any port that is free (0)
-    command = [sys.executable, '-m', 'gbkfit_server', root, '--port', '0']
+    command = [
+        sys.executable, '-m', 'gbkfit_server', root, '--ip', request.param,
+        '--port', '0']
     with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as server:
         try:
             assert root in server.stderr.readline()
             link = re.fullmatch(
-                r'(http://127.0.0.1:\d+)/(\?token=\S+)',
+                r'(http://\S+:\d+)/(\?token=\S+)',
                 server.stderr.readline().strip())
+            assert urllib.parse.urlsplit(link[1]).hostname == request.param
 
             def opened(path, body=None):
                 """The answer; the server listens already: it waits."""
@@ -42,6 +49,7 @@ def serving(root):
             server.kill()
 
 
+@pytest.mark.parametrize('serving', ['127.0.0.1', '::1'], indirect=True)
 def test_it_serves_at_the_link_it_prints_until_stopped(serving):
     server, opened = serving
     with opened('/projects') as response:

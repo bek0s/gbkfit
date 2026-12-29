@@ -88,8 +88,9 @@ def main() -> None:
     token = args.token or os.environ.get('GBKFIT_SERVER_TOKEN') \
         or secrets.token_urlsafe(32)
     logging.basicConfig(level=logging.INFO, format='{message}', style='{')
+    host = f'[{args.ip}]' if listener.family == socket.AF_INET6 else args.ip
     port = listener.getsockname()[1]
-    link = f"http://{args.ip}:{port}/?token={token}"
+    link = f"http://{host}:{port}/?token={token}"
     print(
         f"gbkfit-server {version('gbkfit-server')}: serving "
         f"{server.workspace.root}\n    {link}", file=sys.stderr, flush=True)
