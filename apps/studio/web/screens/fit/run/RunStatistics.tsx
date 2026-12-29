@@ -38,15 +38,16 @@ export function RunStatistics({
       : null;
   const number = (value: number | null | undefined) =>
     value == null || !Number.isFinite(value) ? null : grouped(value);
+  const isStopped =
+    run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
   // (of one that was stopped, that it was, not that it did not converge)
   const wrong = [
     ...(run.stopped === null ? [] : [run.stopped]),
     ...(result?.warnings ?? [])
       .filter(({ kind }) => run.stopped === null || kind !== 'not_converged')
       .map(({ message }) => message),
+    ...(isStopped ? ['its bootstrap was stopped'] : []),
   ];
-  const isStopped =
-    run.state.state === 'stopped' && isObject(recipe?.bootstrap) && result?.bootstrap === null;
   const facts: [string, ReactNode, string?][] = [
     ['χ²ᵣ', statistics?.reduced_chi2 == null ? null : significant(statistics.reduced_chi2, 4)],
     ...((evaluated?.observations.length ?? 0) > 1
@@ -81,7 +82,6 @@ export function RunStatistics({
     ['Ended', 'updated' in run.entry ? when(run.entry.updated) : null],
     ['Folder', run.entry.run],
   ];
-  const note = result && errorsNote(result, isStopped);
   return (
     <div className={styles.statistics}>
       {wrong.map((line) => (
@@ -99,11 +99,6 @@ export function RunStatistics({
             </div>
           ))}
       </dl>
-      {note && (
-        <p className={styles.wrong} role="note">
-          {note}
-        </p>
-      )}
       {result && run.bestFit && (
         <Light
           run={run.entry}
@@ -120,24 +115,6 @@ function errorsFrom(result: FitResult): string | null {
   if (result.bootstrap) return `Of ${grouped(result.bootstrap.nsamples)} refits (bootstrap)`;
   const errors = errorsOf(result);
   return errors && `Of the ${errors}`;
-}
-
-// What to know of the errors of a result (null: nothing): that a beam
-// covers many of the pixels they count as independent (those of a
-// posterior, and of a run of an older version); and that its bootstrap was
-// stopped
-function errorsNote(result: FitResult, isStopped: boolean): string | null {
-  const isEachAlone = result.values.some(({ error }) => error?.counts_beam === false);
-  const pixels = (isEachAlone && result.beam_pixels) || 0;
-  const notes = [
-    ...(isStopped ? ['its bootstrap was stopped'] : []),
-    ...(pixels >= 2
-      ? [
-          `its errors are about ${significant(Math.sqrt(pixels), 2)} times too small: they count each pixel as independent, but a beam covers ${Math.round(pixels)}${isStopped ? '' : ' (those of a bootstrap are not)'}`,
-        ]
-      : []),
-  ];
-  return notes.length ? upperFirst(notes.join('; ')) : null;
 }
 
 // The light of the parts of the model, inside the field of each observation

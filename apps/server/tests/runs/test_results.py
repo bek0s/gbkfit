@@ -206,6 +206,24 @@ def test_a_result_of_an_older_version_says_what_it_kept():
     assert given.beam_pixels is None
 
 
+def test_the_errors_of_a_posterior_are_too_small_with_a_beam(folder):
+    # A posterior counts each pixel; a covariance and a bootstrap do not
+    samples = np.array([
+        [359, 4.0, 0.8, 3], [1, 4.5, 0.9, 3], [0, 5.0, 1.0, 3]])
+    sampled = Posterior(tuple(BEST), samples, None, False, dict(posa=360.0))
+
+    def warned(**changes):
+        _, result = written(folder / str(len(changes)), **changes)
+        return [warning.message for warning in result.warnings]
+    assert warned() == []
+    assert warned(posterior=sampled) == [
+        "its errors are about 2 times too small: they count each pixel as "
+        "independent, but a beam covers 4 (those of a bootstrap are not)"]
+    assert warned(posterior=sampled, bootstrap=Bootstrap(
+        tuple(BEST), samples, np.ones(3, bool), (), {},
+        dict(posa=360.0))) == []
+
+
 def test_a_result_that_cannot_be_read_says_so(folder):
     written(folder)
     run = gbkfit.outputs.open(str(folder))

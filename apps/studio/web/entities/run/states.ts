@@ -93,4 +93,5 @@ const WARNED: Partial<Record<string, string>> = {
   not_minimum: 'not at a minimum',
   unconstrained: 'not constrained',
   limits: 'at a limit',
+  small_errors: 'errors too small',
 };

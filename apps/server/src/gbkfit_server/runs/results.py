@@ -53,6 +53,11 @@ __all__ = [
 ]
 
 
+# The fewest pixels of a beam that make errors that do not count it too
+# small
+_LEAST_BEAM = 2
+
+
 class Limits(Model):
     """The limits that a value was fitted in; null: none on a side."""
     min: float | None
@@ -188,8 +193,32 @@ def read_result(run: gbkfit.outputs.Run) -> dict[str, Any] | None:
 
 def warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
     """
-    Return what is wrong with a result, as the library says it; of one
-    of an older version, what it kept of it.
+    Return what is wrong with a result, and last, with its errors: those
+    of a posterior count each pixel as independent, though a beam covers
+    several.
+    """
+    pixels = _beam_pixels(result)
+    if result['posterior'] is None or result['bootstrap'] is not None \
+            or pixels is None or pixels < _LEAST_BEAM:
+        return _warnings_of_fit(result)
+    return *_warnings_of_fit(result), FitWarning(
+        kind='small_errors', elements=(),
+        message=f"its errors are about {math.sqrt(pixels):.2g} times too "
+                f"small: they count each pixel as independent, but a beam "
+                f"covers {pixels:.0f} (those of a bootstrap are not)")
+
+
+def _beam_pixels(result: Mapping[str, Any]) -> float | None:
+    """Return the pixels of the widest beam (see FitResult)."""
+    return max(
+        (n for n in result.get('beam_pixels', ()) if n is not None),
+        default=None)
+
+
+def _warnings_of_fit(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
+    """
+    Return what the library says is wrong with a result; of one of an
+    older version, what it kept of it.
     """
     if 'warnings' in result:
         return tuple(
@@ -268,7 +297,6 @@ def fit_result_of(
     """
     best, evidence = result['solutions'][0], result['evidence']
     bootstrap = result['bootstrap']
-    pixels = [n for n in result.get('beam_pixels', ()) if n is not None]
     return FitResult(
         values=_values_of(result, params, parameters, has_start),
         statistics=FitStatistics(
@@ -279,7 +307,7 @@ def fit_result_of(
                 'bic', 'aicp')}),
         warnings=warnings_of(result), has_converged=result['success'],
         message=result['message'], nevals=result['nevals'],
-        elapsed=result['time'], beam_pixels=max(pixels, default=None),
+        elapsed=result['time'], beam_pixels=_beam_pixels(result),
         evidence=None if evidence is None else Evidence(**evidence),
         bootstrap=None if bootstrap is None else Bootstrap(
             nsamples=bootstrap['nsamples'], nfailed=bootstrap['nfailed']))
