@@ -74,7 +74,8 @@ async def stop_run(server: ServerDep, run: str, how: RunStop) -> None:
     Stop a run, whoever started it: it ends with its best so far, and is
     stopped, or paused if it is to go on (refused, if it could not; see
     `can_resume`). One that waits, or has not begun, is as if it had not
-    been asked for. It can be sent twice.
+    been asked for: a new one is gone. It can be sent twice; of a run
+    that is gone, the second is `not-found`.
     """
     await server.control.stop(run, how.pause)
 

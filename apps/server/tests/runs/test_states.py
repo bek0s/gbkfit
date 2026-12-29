@@ -8,7 +8,7 @@ import pathlib
 
 import pytest
 
-from gbkfit_server.errors import ServiceError
+from gbkfit_server.errors import NotFound, ServiceError
 from gbkfit_server.runs import known
 from gbkfit_server.runs.known import state_of
 from gbkfit_server.runs.models import StartRun
@@ -256,6 +256,9 @@ def test_what_can_be_done_with_a_run(
                         and expected != 'gone':
                     await act()
                 await reaches(server, folder, expected)
+                if expected == 'gone':
+                    with pytest.raises(NotFound):
+                        await act()
             for process in fits.processes:
                 process.end('interrupted')
     asyncio.run(main())

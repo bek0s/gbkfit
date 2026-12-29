@@ -3375,7 +3375,7 @@
           "runs"
         ],
         "summary": "Stop Run",
-        "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on (refused, if it could not; see\n`can_resume`). One that waits, or has not begun, is as if it had not\nbeen asked for. It can be sent twice.",
+        "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on (refused, if it could not; see\n`can_resume`). One that waits, or has not begun, is as if it had not\nbeen asked for: a new one is gone. It can be sent twice; of a run\nthat is gone, the second is `not-found`.",
         "operationId": "stop_run",
         "parameters": [
           {
