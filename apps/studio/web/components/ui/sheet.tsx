@@ -4,9 +4,12 @@
 // wide on every screen (by the width of the window: see styles.css). The
 // two swap in the page, not only on the screen, so that the keyboard (Tab)
 // and readers of screens follow them. A button at the corner of the
-// picture folds the sheet away.
+// picture folds the sheet away. A picture that fails leaves the sheet, and
+// its edits, as they are.
 import { useState, type ReactNode } from 'react';
 import { setPreference, usePreference } from '../../api/preferences';
+import { ErrorBoundary } from './ErrorBoundary';
+import { Picture } from './views';
 
 export type SheetSide = 'left' | 'right';
 
@@ -32,7 +35,7 @@ export function SheetLayout({ sheet, picture, className }: { sheet: ReactNode; p
           <path d={`M2.5 3h11v10h-11zM${side === 'left' ? 6.5 : 9.5} 3v10`} />
         </svg>
       </button>
-      {picture}
+      <ErrorBoundary failed={(message) => <FailedPicture message={message} />}>{picture}</ErrorBoundary>
     </div>
   );
   return (
@@ -49,6 +52,17 @@ export function SheetLayout({ sheet, picture, className }: { sheet: ReactNode; p
         </>
       )}
     </div>
+  );
+}
+
+// In the place of a picture that failed: why
+function FailedPicture({ message }: { message: string }) {
+  return (
+    <Picture label="The picture">
+      <div className="board-empty">
+        <p className="error">The picture failed: {message}</p>
+      </div>
+    </Picture>
   );
 }
 

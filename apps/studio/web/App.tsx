@@ -2,12 +2,13 @@
 // the middle, New, and the actions of the screen), the lines under it,
 // the rail of its sections down the left, the stage, with one screen at a
 // time, and the bar at the foot (what the server does, and what is under
-// the pointer).
+// the pointer). A screen that fails leaves the rest as it is.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useServerEvents } from './api/events';
 import { useProject } from './api/queries';
 import { inSentence } from './components/format';
 import { Button } from './components/ui/basics';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { PlacesProvider } from './components/ui/places';
 import { Dataset, NewDataset } from './screens/dataset/DatasetScreen';
 import { DatasetsOverview } from './screens/dataset/DatasetsOverview';
@@ -59,7 +60,11 @@ function Layout() {
         <Bar />
         <Notices connection={connection} />
         <Rail onSettings={openSettings} />
-        <main className="stage">{project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}</main>
+        <main className="stage">
+          <ErrorBoundary key={screenKey} failed={(message) => <p className="error screen-error">The screen failed: {message}</p>}>
+            {project === null ? <Welcome /> : <ScreenView screen={screen} />}
+          </ErrorBoundary>
+        </main>
         <StatusBar connection={connection} />
         <Adding />
         <AskShared />
