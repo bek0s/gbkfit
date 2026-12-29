@@ -13,10 +13,10 @@ import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titled } from '@/entities/library/schema';
 import { Board, type OwnView } from '@/features/board/Board';
-import { CurvesView } from '@/features/board/CurvesView';
+import { CurvesView } from '@/features/board/views/CurvesView';
 import { plotsOf, type CurvesOf, type FitCurves } from '@/features/board/fitCurves';
-import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
-import { useBoardState, type BoardState } from '@/features/board/parts';
+import { itemArrays, kindOfType, type BoardModel } from '@/features/board/models';
+import { useBoardState, type BoardState } from '@/features/board/state';
 import {
   useRunCurves,
   useSetupCurves,

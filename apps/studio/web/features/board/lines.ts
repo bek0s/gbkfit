@@ -1,7 +1,7 @@
 // The lines of the models of a board in a plot.
 import type { Value } from '@/shared/lib/series';
 import type { ProfileLine } from '@/shared/plot/ProfilePlot';
-import type { BoardModel } from './model';
+import type { BoardModel } from './models';
 
 // Of the values of each model, by its index
 export function linesOf(

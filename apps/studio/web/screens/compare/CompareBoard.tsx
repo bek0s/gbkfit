@@ -6,10 +6,10 @@
 // their values (see tables).
 import { useState } from 'react';
 import { Board, type OwnView } from '@/features/board/Board';
-import { changes, CurvesView, type CurvePlotted } from '@/features/board/CurvesView';
+import { changes, CurvesView, type CurvePlotted } from '@/features/board/views/CurvesView';
 import { withBands, type FitCurves } from '@/features/board/fitCurves';
-import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
-import { useBoardState } from '@/features/board/parts';
+import { itemArrays, kindOfType, type BoardModel } from '@/features/board/models';
+import { useBoardState } from '@/features/board/state';
 import { useRunCurves } from '@/shared/api/queries';
 import type { Curve } from '@/shared/plot/CurvePlot';
 import { ToolMenu } from '@/shared/ui/view/ToolBar';

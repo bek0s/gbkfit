@@ -1,0 +1,206 @@
+// Cuts, offset across and velocity up, a block each: its title, and under it
+// the data, the models and their residuals, side by side, as tall as the room
+// lets them all be seen; over the data of a cut along the major axis, the
+// rotation of the models; and under the last, one bar of the colours for all.
+import { useState } from 'react';
+import type { PVDiagram } from '@/shared/api/queries';
+import { short } from '@/shared/lib/format';
+import { edgesOf } from '@/shared/lib/series';
+import { unitText } from '@/shared/lib/units';
+import { CUT_FOOT, CutAxes } from '@/shared/map/CutAxes';
+import { MapFigure } from '@/shared/map/MapFigure';
+import type { Pixel } from '@/shared/map/cut';
+import { Block, HEAD } from '../Block';
+import { useBoardColours } from '../colours';
+import type { Compared } from '../compared';
+import { Comparison } from '../Comparison';
+import { contoursOf } from '../contours';
+import { rangeOf, shapeOf } from '../diagrams';
+import { BAR, GAP, layoutIn, OVER, type Room } from '../layout';
+import { subjectOf, type ItemArrays } from '../models';
+import { Readout } from '../Readout';
+import { residualOf, type ResidualMode } from '../residuals';
+import { slotsOf } from '../slots';
+import type { ViewProps } from '../state';
+import { RotationDots, RotationKey } from './Rotation';
+
+// The least height of a cut (px)
+const LEAST = 150;
+
+export interface ShownCut {
+  key: string;
+  title: string;
+  about?: string;
+  hint?: string;
+  // The size on the sky of a step of a pixel along it (arcsec; null: not
+  // known)
+  step: number | null;
+  // Whether it is along the major axis, where the rotation of the models goes
+  isMajor?: boolean;
+}
+
+export function CutBlocks({
+  models,
+  several,
+  state,
+  onState,
+  items,
+  cuts,
+  diagrams,
+  mode,
+  room,
+  isUnderMaps = false,
+}: Pick<ViewProps, 'models' | 'several' | 'state' | 'onState'> & {
+  // What the cuts are of, of each model
+  items: ItemArrays[];
+  cuts: ShownCut[];
+  // Of each cut
+  diagrams: Compared<PVDiagram>[];
+  mode: ResidualMode;
+  room: Room;
+  isUnderMaps?: boolean;
+}) {
+  const [first] = items;
+  const unit = unitText(first.model.unit);
+  const colours = useBoardColours('cuts');
+  const [hover, setHover] = useState<{ cut: number; at: Pixel } | null>(null);
+
+  const slots = slotsOf(models, {
+    data: first.data !== undefined,
+    residual: (m) => residualOf(items[m], mode) !== undefined,
+  });
+  const layout = layoutIn(room, slots, several, true);
+  const { side, places } = layout;
+  const rows = new Set(places.map(({ row }) => row)).size * cuts.length;
+  const left =
+    room.height -
+    (isUnderMaps ? HEAD + OVER + side + BAR + GAP : 0) -
+    cuts.length * HEAD -
+    rows * (OVER + CUT_FOOT) -
+    (rows - 1) * GAP -
+    BAR;
+  const height = Math.floor(Math.min(side, Math.max(LEAST, left / rows)));
+
+  const base = first.data ? diagrams[0]?.data : diagrams[0]?.models[0]?.model;
+  const range = base ? rangeOf(base) : null;
+  // The peak of a model over all of the cuts
+  const peakOf = (_: PVDiagram, m: number) =>
+    Math.max(0, ...diagrams.map((one) => peakIn(one.models[m]?.model)));
+  const subject = subjectOf(models);
+  const turning = (subject.part ? [subject] : models).filter(({ observed }) => observed.rotation);
+  return (
+    <>
+      {cuts.map((cut, c) => {
+        const compared = diagrams[c];
+        const contours = state.contours ? contoursOf(models, compared, shapeOf, peakOf) : [];
+        const rotating = cut.isMajor && cut.step ? turning : [];
+        return (
+          <Block
+            key={cut.key}
+            title={cut.title}
+            about={cut.about}
+            hint={cut.hint}
+            beside={rotating.length > 0 && <RotationKey models={rotating} />}
+          >
+            <Comparison
+              models={models}
+              several={several}
+              layout={layout}
+              compared={compared}
+              what={cut.title.toLowerCase()}
+              range={range}
+              unit={unit}
+              colours={colours}
+              residuals={{
+                mode,
+                onMode: first.residual ? (next) => onState({ mode: next }) : null,
+              }}
+              hasBars={c === cuts.length - 1}
+            >
+              {(figure, pv, { isFirst, isLeft }) => (
+                <MapFigure
+                  {...figure}
+                  shape={pv ? shapeOf(pv) : [1, 1]}
+                  size={[side, height]}
+                  contours={contours}
+                  cursor={hover?.cut === c ? hover.at : null}
+                  onCursor={(at) => setHover(at && { cut: c, at })}
+                  lines={
+                    isFirst &&
+                    pv &&
+                    rotating.map(({ key, colour, observed }) => (
+                      <RotationDots
+                        key={key}
+                        pv={pv}
+                        rotation={observed.rotation!}
+                        step={cut.step!}
+                        colour={colour}
+                      />
+                    ))
+                  }
+                  axes={
+                    pv && (
+                      <CutAxes
+                        size={[side, height]}
+                        across={edgesOf(pv.positions, cut.step ?? 1)}
+                        up={isLeft ? edgesOf(pv.spectral) : null}
+                        unit={cut.step ? '″' : ' px'}
+                        upUnit={pv.unit ?? 'channel'}
+                      />
+                    )
+                  }
+                />
+              )}
+            </Comparison>
+          </Block>
+        );
+      })}
+      {hover && (
+        <CutReadout
+          models={models}
+          compared={diagrams[hover.cut]}
+          cut={cuts[hover.cut]}
+          at={hover.at}
+          mode={mode}
+          unit={unit}
+        />
+      )}
+    </>
+  );
+}
+
+const peakIn = (pv: PVDiagram | undefined) => (pv ? rangeOf(pv)[1] : 0);
+
+// What is at a point of a cut
+function CutReadout({
+  models,
+  compared,
+  cut: { title, step },
+  at: [x, y],
+  mode,
+  unit,
+}: Pick<ViewProps, 'models'> & {
+  compared: Compared<PVDiagram> | undefined;
+  cut: ShownCut;
+  at: Pixel;
+  mode: ResidualMode;
+  unit: string;
+}) {
+  const pv = compared?.data ?? compared?.models[0]?.model;
+  if (!compared || !pv) return null;
+  const place = [
+    title,
+    step ? `${short(pv.positions[x] * step)}″` : `${short(pv.positions[x])} px`,
+    pv.unit ? `${short(pv.spectral[y])} ${pv.unit}` : `channel ${y}`,
+  ];
+  return (
+    <Readout
+      place={place}
+      models={models}
+      compared={compared}
+      at={({ values, positions }) => values[y * positions.length + x]}
+      mode={mode}
+      unit={unit}
+    />
+  );
+}

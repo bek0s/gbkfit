@@ -21,7 +21,8 @@ import {
   type ComparedValue,
 } from '@/entities/fit/resultValues';
 import { keyName } from '@/entities/parameter/params';
-import { BoardBar, BoardBody } from '@/features/board/parts';
+import { BoardBar } from '@/features/board/BoardBar';
+import { BoardBody } from '@/features/board/BoardBody';
 import type { Cell } from '@/shared/lib/csv';
 import { duration, grouped, readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
@@ -138,7 +139,7 @@ function Tables({
   const asTable = () => saveCsv(table(), name);
   return (
     <>
-      <BoardBar ofObservation={false} more={[{ label: 'Table as CSV', onClick: asTable }]} />
+      <BoardBar ofObservation={false} exports={[{ label: 'Table as CSV', onClick: asTable }]} />
       <BoardBody rolls>{() => children}</BoardBody>
     </>
   );

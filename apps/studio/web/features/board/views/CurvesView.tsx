@@ -9,8 +9,10 @@ import { saveCsv } from '@/shared/lib/save';
 import { CurvePlot, type Curve } from '@/shared/plot/CurvePlot';
 import { Empty } from '@/shared/ui/state/Empty';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
-import { GAP, OVER } from './layout';
-import { Alerts, BoardBar, BoardBody } from './parts';
+import { Alerts } from '../Alerts';
+import { BoardBar } from '../BoardBar';
+import { BoardBody } from '../BoardBody';
+import { GAP, OVER } from '../layout';
 
 // The least height of a plot with its name (px)
 const LEAST = 210;
@@ -59,7 +61,7 @@ export function CurvesView({
     <>
       <BoardBar
         ofObservation={false}
-        more={shown.length ? [{ label: 'Curves as CSV', onClick: asTable }] : []}
+        exports={shown.length ? [{ label: 'Curves as CSV', onClick: asTable }] : []}
       >
         {children}
       </BoardBar>

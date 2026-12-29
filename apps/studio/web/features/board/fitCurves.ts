@@ -10,7 +10,7 @@ import { coloursOf, partsOf } from '@/entities/galaxy/colours';
 import { massCurves, motionsOf } from '@/entities/galaxy/curves';
 import type { useRunCurves } from '@/shared/api/queries';
 import type { Curve } from '@/shared/plot/CurvePlot';
-import { changes, type CurvePlotted } from './CurvesView';
+import { changes, type CurvePlotted } from './views/CurvesView';
 
 // The curves of a galaxy of a fit, by their names
 export type FitCurves = NonNullable<ReturnType<typeof useRunCurves>[number]['data']>;

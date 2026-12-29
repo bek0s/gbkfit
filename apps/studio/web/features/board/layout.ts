@@ -55,6 +55,17 @@ export interface Arrangement {
   alone: boolean;
 }
 
+// How pictures are laid out in their room, with the side of each (px)
+export interface Layout extends Arrangement {
+  slots: Slot[];
+  side: number;
+}
+
+export function layoutIn(room: Room, slots: Slot[], several: boolean, rolls = false): Layout {
+  const { side, wide } = sideOf(room, slots, several, rolls);
+  return { slots, side, ...arranged(slots, several, wide) };
+}
+
 // Where the pictures go (several: of several models, each of its own run);
 // wide: a row for all of one model
 export function arranged(slots: Slot[], several: boolean, wide: boolean): Arrangement {
@@ -146,11 +157,7 @@ export function sideOf(
 
 // The height of a spectrum beside maps of a side: as tall as one with its
 // bar, or, in a row of its own, what is left of the room
-export function spectrumHeight(
-  { height }: Room,
-  side: number,
-  { alone, spectrum }: Arrangement,
-): number {
+export function spectrumHeight({ height }: Room, { side, alone, spectrum }: Layout): number {
   const beside = OVER + side + BAR;
   if (!alone) return beside;
   const rows = (spectrum.row - 1) / 2;

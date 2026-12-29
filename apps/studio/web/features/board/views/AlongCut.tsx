@@ -1,0 +1,87 @@
+// The maps along a cut across them: every pixel, the nearest, from its first
+// end to its second, the data ± their errors as dots and each model as a line
+// in its colour, of the map chosen, at first the velocities, if there are any.
+import { useState } from 'react';
+import { short } from '@/shared/lib/format';
+import { directionOf, skyAlong } from '@/shared/lib/sky';
+import { alongCut, angleOf, type Line } from '@/shared/map/cut';
+import { ProfilePlot } from '@/shared/plot/ProfilePlot';
+import { Segments } from '@/shared/ui/field/Segments';
+import { FigureTitle } from '@/shared/ui/view/FigureTitle';
+import { Block } from '../Block';
+import { mapped } from '../compared';
+import { linesOf } from '../lines';
+import type { MapKind } from '../mapKinds';
+import { placeText, type BoardModel } from '../models';
+import { Readout } from '../Readout';
+import type { Field } from '../state';
+
+// The height of the plot with its title (px)
+const HEIGHT = 268;
+
+export function AlongCut({
+  kinds,
+  models,
+  cut,
+  frame,
+}: {
+  kinds: MapKind[];
+  models: BoardModel[];
+  cut: Line;
+  frame: Field['frame'];
+}) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const kind =
+    kinds.find(({ key }) => key === chosen) ??
+    kinds.find(({ isVelocity }) => isVelocity) ??
+    kinds[0];
+  const [nx, ny] = kind.item.model.shape;
+  const points = alongCut([nx, ny], cut);
+  const step = skyAlong(directionOf(angleOf(cut, null), null), frame);
+  const along = mapped(kind.maps, ({ values }) => points.map(({ x, y }) => values[y * nx + x]));
+  const at = hover === null ? undefined : points[hover];
+  return (
+    <Block
+      title="Along the cut"
+      beside={
+        kinds.length > 1 && (
+          <Segments
+            label="The map along the cut"
+            value={kind.key}
+            onChange={setChosen}
+            options={kinds.map(({ key, title }) => ({ value: key, label: title }))}
+          />
+        )
+      }
+    >
+      <figure className="board-figure" style={{ height: HEIGHT }}>
+        <FigureTitle title={kind.title} about={kind.unit} />
+        <div className="board-plot">
+          <ProfilePlot
+            x={points.map(({ t }) => t * step)}
+            unit={frame ? '″' : 'px'}
+            data={along.data ?? null}
+            error={along.error}
+            dots
+            lines={linesOf(models, (m) => along.models[m]?.model ?? [])}
+            onHover={setHover}
+            label={`${kind.title} along the cut`}
+          />
+        </div>
+      </figure>
+      {hover !== null && at && (
+        <Readout
+          place={[
+            `${short(at.t * step)}${frame ? '″' : ' px'} along the cut`,
+            placeText([at.x, at.y], frame),
+          ]}
+          models={models}
+          compared={along}
+          at={(values) => values[hover]}
+          unit={kind.unit}
+        />
+      )}
+    </Block>
+  );
+}

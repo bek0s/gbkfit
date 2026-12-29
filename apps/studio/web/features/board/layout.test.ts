@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arranged, sideOf, spectrumHeight, type Slot } from './layout';
+import { arranged, layoutIn, sideOf, spectrumHeight, type Slot } from './layout';
 
 const ONE: Slot[] = [
   { kind: 'data', model: 0 },
@@ -70,9 +70,10 @@ describe('the size of the maps', () => {
       [780, 560],
       [360, 640],
     ]) {
-      const { side, wide } = sideOf({ width, height }, ONE, false);
-      const places = arranged(ONE, false, wide);
-      const spectrum = spectrumHeight({ width, height }, side, places);
+      const layout = layoutIn({ width, height }, ONE, false);
+      const { side, columns } = layout;
+      const wide = columns === 3;
+      const spectrum = spectrumHeight({ width, height }, layout);
       const rows = wide ? 60 + side + 18 + spectrum : 2 * (60 + side) + 18;
       expect(rows).toBeLessThanOrEqual(height);
       expect((wide ? 3 : 2) * side).toBeLessThan(width);
