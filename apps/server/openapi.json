@@ -2600,7 +2600,7 @@
     "/renders/{id}/stop": {
       "post": {
         "summary": "Stop Render",
-        "description": "Stop a render that runs long, whoever asked for it: its request is\nanswered with 'cancelled'.",
+        "description": "Stop a render that runs long, whoever asked for it: its request is\nanswered with 'cancelled'. One that has ended stays as it is.",
         "operationId": "stop_render",
         "parameters": [
           {

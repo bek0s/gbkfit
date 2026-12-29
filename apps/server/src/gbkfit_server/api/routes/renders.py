@@ -191,7 +191,7 @@ async def stop_render(
         server: ServerDep, id_: Annotated[str, Path(alias='id')]) -> None:
     """
     Stop a render that runs long, whoever asked for it: its request is
-    answered with 'cancelled'.
+    answered with 'cancelled'. One that has ended stays as it is.
     """
     server.renders.stop(id_)
 

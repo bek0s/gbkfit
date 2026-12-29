@@ -14,7 +14,6 @@ import sys
 
 import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION
-from gbkfit_server.errors import NotFound
 from gbkfit_server.processes import messages
 from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.kept import KeptModels
@@ -62,8 +61,7 @@ class RendersHere:
         return ()
 
     def stop(self, id_):
-        """No render can be stopped."""
-        raise NotFound(f"no render '{id_}'")
+        """Every render has ended once it is answered."""
 
     def close_models(self):
         """Close the models that are kept."""

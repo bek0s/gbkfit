@@ -155,6 +155,9 @@ def test_a_client_renders_and_stops_it(root, token):
         assert client.post(
             f'/api/v1/renders/{render.id}/stop').status_code == 204
         assert slow.result().status_code == 409
+        # Again, as it has ended
+        assert client.post(
+            f'/api/v1/renders/{render.id}/stop').status_code == 204
         response = view(DISK, DISK_VALUES)
         assert 'surface_brightness' in read_arrays(response)[1]
 

@@ -35,7 +35,6 @@ from typing import Any, Literal, Protocol, Self
 from gbkfit_server.errors import (
     Cancelled,
     Failed,
-    NotFound,
     ServiceError,
     Unavailable,
 )
@@ -107,7 +106,7 @@ class Renderer(Protocol):
         ...
 
     def stop(self, id_: str) -> None:
-        """Stop a render."""
+        """Stop a render, unless it has ended."""
 
     def close_models(self) -> None:
         """Give back the memory of the models that are kept."""
@@ -281,17 +280,11 @@ class RenderPool:
 
     def stop(self, id_: str) -> None:
         """
-        Stop a render, which is then cancelled: one that waits is
-        dropped.
-
-        Raises
-        ------
-        NotFound
-            If no render of the id waits or runs.
+        Stop a render, unless it has ended: it is then cancelled, and
+        one that waits is dropped.
         """
-        if id_ not in self._renders:
-            raise NotFound(f"no render '{id_}'")
-        self._cancel(self._renders[id_], stop=True)
+        if (render := self._renders.get(id_)) is not None:
+            self._cancel(render, stop=True)
 
     def close_models(self) -> None:
         """
