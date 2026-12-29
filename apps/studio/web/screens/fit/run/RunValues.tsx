@@ -9,13 +9,13 @@ import { symbolOf, type MassScale } from '@/entities/galaxy/massScales';
 import { errorsOf, errorsText, valueText } from '@/entities/run/result';
 import { endsOf, valueTitle } from '@/entities/run/values';
 import { Finder } from '@/features/parameters/Finder';
+import { LimitLine } from '@/features/parameters/LimitLine';
 import type { FitResult, Placement, ResultValue } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { searchOf } from '@/shared/lib/search';
 import { unitText } from '@/shared/lib/units';
 import { Failure, Note } from '@/shared/ui/state/Note';
 import { Faint } from '@/shared/ui/text/Faint';
-import { LimitLine } from '../LimitLine';
 import type { RunResult } from './RunSheet';
 import styles from './RunValues.module.css';
 

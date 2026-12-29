@@ -22,9 +22,9 @@
     font: var(--text-data-small);
     color: var(--muted);
   }
-  .line > [data-box] {
+  :where(.line > [data-box]) {
     height: 22px;
-    padding: 0 6px;
+    padding: 0 var(--box-room, 6px);
     font: var(--text-data-small);
   }
 }

@@ -1,0 +1,14 @@
+@layer screens {
+  .prior {
+    flex: none;
+    width: 11px;
+    height: 9px;
+    fill: none;
+    stroke: var(--accent-text);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+  .prior[data-bad] {
+    stroke: var(--err);
+  }
+}

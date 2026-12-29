@@ -1,0 +1,42 @@
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { Line } from './Lines';
+import { nameOf, type FitRowProps } from './row';
+
+const NONE = 'None: its own value';
+
+// What a parameter is tied to: another, chosen by the titles of the list, or an
+// expression, typed in the box of its value
+export function TiedTo({ param, setting, ties, onTie, onTying }: FitRowProps) {
+  const tie = setting.kind === 'tied' ? setting.expression.trim() : null;
+  const choices = ties.flatMap(({ title, params }) =>
+    params.map((other) => ({ name: other.name, label: `${nameOf(other)}, ${title}` })),
+  );
+  const chosen = choices.find(({ name }) => name === tie);
+  return (
+    <Line
+      title="Tied to"
+      about="It takes the value of another parameter, or of an expression, as the fit changes it"
+    >
+      <ChoiceBox
+        label={`What ${nameOf(param)} is tied to`}
+        text={chosen?.label ?? tie ?? NONE}
+        faint={tie === null}
+        returnFocus={false}
+        entries={[
+          { label: NONE, current: tie === null, onClick: () => onTie(null) },
+          ...choices.map(({ name, label }) => ({
+            label,
+            description: name,
+            current: name === tie,
+            onClick: () => onTie(name),
+          })),
+          {
+            label: 'An expression…',
+            current: tie !== null && !chosen,
+            onClick: () => onTying(true),
+          },
+        ]}
+      />
+    </Line>
+  );
+}

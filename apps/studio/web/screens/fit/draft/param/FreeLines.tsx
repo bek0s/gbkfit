@@ -1,0 +1,137 @@
+import {
+  isObject,
+  memberOf,
+  optionAbout,
+  optionTitle,
+  propertiesOf,
+  titleOf,
+  typesOf,
+  withKey,
+  type Defs,
+  type Options,
+} from '@/entities/library/schema';
+import { freeOption, priorFits, SEVERAL, withFreeOption } from '@/entities/parameter/params';
+import { significant } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
+import { Line, Lines, NumberLine } from './Lines';
+import { limitsInFit, nameOf, type FitRowProps } from './row';
+
+// The other options of a free parameter, a line each, faint of a fixed one: its prior,
+// and the numbers that the fitter takes
+export function FreeLines(props: FitRowProps) {
+  const { param, setting, property, path, takes, onSet } = props;
+  const isFree = setting.kind === 'free';
+  return (
+    <Lines isOff={!isFree}>
+      <PriorLines {...props} />
+      {takes.numbers.map(({ key, title, about, given, unset }) => {
+        const own = freeOption(property, key);
+        return (
+          <NumberLine
+            key={key}
+            path={[...path, key]}
+            title={title}
+            about={given === null && unset ? `${about}\nWithout one: ${unset}` : about}
+            unset={given === null ? 'auto' : String(given)}
+            label={`${title}: ${nameOf(param)}`}
+            value={own}
+            isDisabled={!isFree}
+            onChange={(value) => onSet(withFreeOption(property, key, value))}
+          >
+            {key === 'step' && stepText(own ?? given, param)}
+          </NumberLine>
+        );
+      })}
+    </Lines>
+  );
+}
+
+// The prior of a free parameter, one of those that say something of it, and under it its
+// numbers
+function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitRowProps) {
+  const isFree = setting.kind === 'free';
+  const name = nameOf(param);
+  const prior = freeOption(property, 'prior');
+  const own = isObject(prior) ? prior : null;
+  const type = own && String(own.type);
+  const isBad = useProblemsAt([...path, 'prior'], true) === 'error';
+  const set = (next: Options | undefined) => onSet(withFreeOption(property, 'prior', next));
+  // A new one starts about the value, or between the limits
+  const [min, max] = limitsInFit(param, property);
+  const mean = 'values' in setting ? setting.values[0] : undefined;
+  const known: Record<string, number | null | undefined> = { mean, min, max };
+  const startOf = (next: string): Options => {
+    const keys = numbersOf(defs, next).filter((key) => known[key] != null);
+    return { type: next, ...Object.fromEntries(keys.map((key) => [key, known[key]])) };
+  };
+  const canTake = (other: string) =>
+    other === type || (numbersOf(defs, other).length > 0 && priorFits(other, param));
+  const none = takes.samples ? 'Uniform' : 'None';
+  const text = () => {
+    if (type !== null) return titleOf(defs, 'prior', type);
+    return prior === SEVERAL ? SEVERAL : none;
+  };
+  return (
+    <>
+      <Line title="Prior" about={optionAbout(propertiesOf(defs?.FreeElement).prior, 'prior')}>
+        <ChoiceBox
+          label={`The prior of ${name}`}
+          text={text()}
+          faint={prior === undefined}
+          invalid={isBad}
+          disabled={!isFree}
+          entries={[
+            {
+              label: none,
+              description: takes.samples ? 'From min to max' : undefined,
+              current: prior === undefined,
+              onClick: () => set(undefined),
+            },
+            ...typesOf(defs, 'prior')
+              .filter((choice) => canTake(choice.value))
+              .map(({ value, label, description }) => ({
+                label,
+                description,
+                current: value === type,
+                onClick: () => value !== type && set(startOf(value)),
+              })),
+          ]}
+        />
+      </Line>
+      {own &&
+        type !== null &&
+        numbersOf(defs, type).map((key) => {
+          const node = propertiesOf(memberOf(defs, 'prior', type))[key];
+          return (
+            <NumberLine
+              key={key}
+              path={[...path, 'prior', key]}
+              title={optionTitle(node, key)}
+              about={optionAbout(node, key)}
+              unset={typeof node?.default === 'number' ? String(node.default) : 'needed'}
+              label={`${name}: ${key} of its prior`}
+              value={own[key]}
+              isDisabled={!isFree}
+              isInner
+              onChange={(value) => set(withKey(own, key, value))}
+            />
+          );
+        })}
+    </>
+  );
+}
+
+// The options of a type of prior, if each is a number; none of another, which is set in
+// the file, e.g. a distribution of SciPy
+function numbersOf(defs: Defs | undefined, type: string): string[] {
+  const { type: _, ...options } = propertiesOf(memberOf(defs, 'prior', type));
+  return Object.values(options).every((node) => node.type === 'number') ? Object.keys(options) : [];
+}
+
+// A step of the differences, a fraction, in the unit of its parameter
+function stepText(step: unknown, { step_scale: scale, unit }: FitRowProps['param']): string | null {
+  if (typeof step !== 'number' || scale === null) return null;
+  return ['=', significant(step * scale, 3), unitText(unit)].filter(Boolean).join(' ');
+}

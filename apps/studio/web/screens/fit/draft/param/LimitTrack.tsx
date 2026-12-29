@@ -1,0 +1,81 @@
+import {
+  limitedSpan,
+  limitsOf,
+  naturalSpan,
+  withFreeOption,
+  withValues,
+} from '@/entities/parameter/params';
+import { placeIn, useSpan, valueIn } from '@/features/parameters/ParamRow';
+import { isValid } from '@/shared/lib/values';
+import { dragsAlong, Slider, trackPlace } from '@/shared/ui/field/Slider';
+import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
+import styles from './LimitTrack.module.css';
+import { limitsInFit, nameOf, type End, type FitRowProps } from './row';
+
+type Limits = [min: number | null, max: number | null];
+
+// The slider of a parameter. Of a free one, it is over a span about its limits, which are
+// walls on it, dragged too, with the reach between them coloured: the value stays between
+// them, and they stay on their side of it. Of a fixed one, it is over its natural span.
+export function LimitTrack({
+  param,
+  setting,
+  property,
+  field,
+  path,
+  value,
+  onSet,
+}: FitRowProps & { value: number }) {
+  const isFree = setting.kind === 'free';
+  const [min, max]: Limits = isFree ? limitsInFit(param, property) : [null, null];
+  const [least, most] = limitsOf(param, [null, null]);
+  const isBad = useProblemsAt([...path, 'value']) === 'error';
+  // The span is found again as a limit is typed, but not as its wall is dragged
+  const keyOf = (limits: Limits) => (isFree ? limits.join() : 'fixed');
+  const { span, keepFor } = useSpan(
+    value,
+    () =>
+      isFree ? limitedSpan(param, value, [min, max], field) : naturalSpan(param, value, field),
+    keyOf([min, max]),
+  );
+  const drag = (to: number) => {
+    const kept = Math.min(Math.max(to, min ?? to), max ?? to);
+    if (isValid(kept, param)) onSet(withValues(property, param, [kept]));
+  };
+  const dragWall = (end: End, to: number) => {
+    const valid = Math.min(Math.max(to, least ?? to), most ?? to);
+    const limit = end === 'min' ? Math.min(valid, value) : Math.max(valid, value);
+    keepFor(keyOf(end === 'min' ? [limit, max] : [min, limit]));
+    onSet(withFreeOption(property, end, limit));
+  };
+  const wall = (end: End, limit: number | null) =>
+    limit !== null && (
+      <div
+        className={styles.wall}
+        title={`Drag the ${end}`}
+        style={{ left: trackPlace(placeIn(span, limit)) }}
+        {...dragsAlong((at) => dragWall(end, valueIn(span, at)))}
+      />
+    );
+  return (
+    <div className={styles.track} data-free={isFree || undefined} data-bad={isBad || undefined}>
+      <Slider
+        at={placeIn(span, value)}
+        label={nameOf(param)}
+        onAt={(at) => drag(valueIn(span, at))}
+      >
+        {isFree && (
+          <div
+            className={styles.zone}
+            style={{
+              left: min === null ? 0 : trackPlace(placeIn(span, min)),
+              right: max === null ? 0 : trackPlace(1 - placeIn(span, max)),
+            }}
+          />
+        )}
+        {wall('min', min)}
+        {wall('max', max)}
+      </Slider>
+    </div>
+  );
+}

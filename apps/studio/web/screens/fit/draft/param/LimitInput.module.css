@@ -1,0 +1,23 @@
+@layer screens {
+  /* As quiet as the text of the row until it is pointed at */
+  .limit {
+    height: 22px;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+  .limit:not(:disabled):hover {
+    border-color: var(--muted);
+  }
+  .limit:focus-visible {
+    border-color: var(--accent);
+  }
+  .limit[data-bad] {
+    border-color: var(--err);
+  }
+  .min {
+    margin-left: 16px;
+    width: calc(100% - 16px);
+    text-align: left;
+  }
+}

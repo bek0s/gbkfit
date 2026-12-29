@@ -38,8 +38,9 @@ import { RowList, RowOfList } from '@/shared/ui/list/RowList';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';
-import { FitRow, priorText, settingText } from './FitParamRow';
 import styles from './FitParams.module.css';
+import { FitRow } from './param/FitRow';
+import { priorText, settingText } from './param/words';
 
 // The reach of the sliders of the lengths and positions of a fit that have
 // no limits (arcsec): about the half-width of the field of an observation
@@ -218,9 +219,9 @@ export function FitParams({
                         p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)
                       }
                       takeOut={takeOutOf(p)}
-                      open={opened === p.name}
+                      isOpen={opened === p.name}
                       onOpen={() => toggle(p.name)}
-                      current={rows.current === p.name}
+                      isCurrent={rows.current === p.name}
                       onFree={(free) => edits.setFree(p, free)}
                       onSet={(property) => edits.set(p, property)}
                       ties={

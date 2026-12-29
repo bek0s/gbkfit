@@ -1,0 +1,15 @@
+@layer screens {
+  .out {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg2);
+    font: var(--text-label);
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .out:hover {
+    color: var(--fg);
+  }
+}

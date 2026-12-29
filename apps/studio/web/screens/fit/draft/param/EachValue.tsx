@@ -1,0 +1,93 @@
+import { isObject, type Options } from '@/entities/library/schema';
+import {
+  elementsOf,
+  limitsOf,
+  propertyOf,
+  withFreedom,
+  withFreeOption,
+  withValue,
+  type Element,
+  type Param,
+} from '@/entities/parameter/params';
+import { ValuesTable } from '@/features/parameters/ValuesTable';
+import { significant } from '@/shared/lib/format';
+import { isValid } from '@/shared/lib/values';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
+import { FreeBox } from './FreeBox';
+import { LimitInput } from './LimitInput';
+import { nameOf, numberOf, type Column, type FitRowProps } from './row';
+import { unsetText } from './words';
+
+// The characters that the box of a value shows, at most
+const CHARS = 7;
+
+// Each value of a parameter of several, its limits, and whether the fit frees it. A
+// problem of the library is of an option of all of them: the boxes marked are those that
+// it can be about.
+export function EachValue({ param, property, path, radii, onSet }: FitRowProps) {
+  const elements = elementsOf(property, param);
+  const isBadFixed = useProblemsAt(path, true) === 'error';
+  const isBad = {
+    value: useProblemsAt([...path, 'value']) === 'error',
+    min: useProblemsAt([...path, 'min']) === 'error',
+    max: useProblemsAt([...path, 'max']) === 'error',
+  };
+  if (elements === null) return null;
+  const set = (i: number, element: Element) => onSet(propertyOf(elements.with(i, element)));
+  const cells = (i: number) => {
+    const element = elements[i];
+    const free = isObject(element) ? element : null;
+    const own = free ? (numberOf(free.value) ?? undefined) : (element as number);
+    const isWrong = free
+      ? isBad.value && isRefused(param, free, 'value')
+      : isBadFixed && !isValid(element as number, param);
+    const name = `${nameOf(param)} ${radii ? `at ${significant(radii[i], 4)}″` : i + 1}`;
+    return (
+      <>
+        <NumberInput
+          value={property === undefined ? undefined : own}
+          label={name}
+          placeholder={unsetText(param, property, isWrong)}
+          chars={CHARS}
+          settled
+          invalid={isWrong}
+          onChange={(value) => set(i, withValue(element, value))}
+        />
+        {(['min', 'max'] as const).map((end) =>
+          free ? (
+            <LimitInput
+              key={end}
+              param={param}
+              own={free[end]}
+              name={name}
+              end={end}
+              isBad={isBad[end] && isRefused(param, free, end)}
+              onChange={(value) => set(i, withFreeOption(free, end, value) as Element)}
+            />
+          ) : (
+            <span key={end} />
+          ),
+        )}
+        <FreeBox
+          name={name}
+          free={free !== null}
+          onFree={(isFree) => onSet(withFreedom(property, param, isFree, i))}
+        />
+      </>
+    );
+  };
+  return <ValuesTable size={param.size} radii={radii} cells={cells} />;
+}
+
+// Whether a problem of an option of the free values can be about that of one of them: a
+// value out of its limits, or none; a limit needed, or on the wrong side of the other
+function isRefused(param: Param, element: Options, key: Column): boolean {
+  const [min, max] = limitsOf(param, [numberOf(element.min), numberOf(element.max)]);
+  if (key !== 'value')
+    return (key === 'min' ? min : max) === null || (min !== null && max !== null && min >= max);
+  const value = numberOf(element.value);
+  return (
+    value === null || !isValid(value, param) || value < (min ?? value) || value > (max ?? value)
+  );
+}
