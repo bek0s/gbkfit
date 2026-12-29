@@ -54,7 +54,10 @@ def test_a_psf_is_drawn_with_its_widths(client, root):
 @pytest.mark.parametrize('options, message', [
     (dict(type='gauss'), 'sigma'),
     (dict(type='gauss', sigma=-1), 'sigma'),
-    (dict(type='image', file='../../x.fits'), 'out of the workspace')])
+    (dict(type='image', file='../../x.fits'), 'out of the workspace'),
+    (dict(type='gauss', sigma=dict(
+        points=dict(value=[1, 2], unit='GHz'), values=[2, 1])),
+     'varies along the spectral axis: such a one cannot be drawn')])
 def test_what_is_no_psf_is_not_drawn(client, options, message):
     response = rendered(client, 'psf', options)
     assert response.status_code == 422

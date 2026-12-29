@@ -269,8 +269,8 @@ def _check_constant(response: PSF | LSF, what: str) -> None:
     """Raise Invalid if a response varies along the spectral axis."""
     if response.varies():
         raise Invalid(
-            f"this {what} varies along the spectral axis; the Studio "
-            f"cannot draw one yet")
+            f"the {what} varies along the spectral axis: such a one cannot "
+            f"be drawn")
 
 
 def _size_at_most(
