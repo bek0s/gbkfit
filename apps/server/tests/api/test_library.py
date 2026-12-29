@@ -119,28 +119,31 @@ def test_the_folders_of_pieces_are_served_with_their_families(client):
 
 
 def test_the_lines_of_the_catalogue_are_served(client):
-    lines = {line['name']: line for line in client.get(
-        '/api/v1/lines').json()}
-    assert lines['halpha']['rest'] == '6564.61 Angstrom'
-    assert lines['hi21']['rest'] == '1.420406 GHz'
-    assert lines['paalpha']['rest'] == '1.87561 um'
-    assert lines['halpha']['value'] is None
-
     def asked(**query):
         return {line['name']: line for line in client.get(
             '/api/v1/lines', params=query).json()}
-    # In the unit of an axis, in vacuum and in air: Halpha is at 6562.80
-    # Angstrom in air; lines of the other kind have none
-    assert asked(unit='nm')['halpha']['value'] == pytest.approx(656.461)
-    air = asked(unit='Angstrom', medium='air')
-    assert air['halpha']['value'] == pytest.approx(6562.797, abs=1e-3)
-    assert air['hi21']['value'] is None
-    assert asked(unit='MHz')['hi21']['value'] == pytest.approx(
-        1420.405751768)
+    # In the unit that people read each in
+    lines = asked()
+    assert lines['halpha'] == dict(
+        name='halpha', rest=dict(value=pytest.approx(6564.61), unit='Angstrom'),
+        values={}, velocity=None)
+    assert lines['hi21']['rest'] == dict(
+        value=pytest.approx(1.420405751768), unit='GHz')
+    assert lines['paalpha']['rest']['unit'] == 'um'
+    # In the units of an axis, in vacuum and in air: Halpha is at
+    # 6562.80 Angstrom in air; lines of the other kind have none
+    lines = asked(units=['nm', 'MHz'])
+    assert lines['halpha']['values'] == dict(
+        nm=pytest.approx(656.461), MHz=None)
+    assert lines['hi21']['values'] == dict(
+        nm=None, MHz=pytest.approx(1420.405751768))
+    air = asked(units='Angstrom', medium='air')
+    assert air['halpha']['values'] == dict(
+        Angstrom=pytest.approx(6562.797, abs=1e-3))
     # Their velocities from a rest, in its convention: [NII] 6583 is
     # some 940 km/s (optical) from Halpha
-    near = asked(unit='Angstrom', near='6564.61 Angstrom')
+    near = asked(near='6564.61 Angstrom')
     assert near['halpha']['velocity'] == pytest.approx(0, abs=1e-6)
     assert near['nii6583']['velocity'] == pytest.approx(940, abs=10)
     assert client.get('/api/v1/lines', params=dict(
-        unit='km/s')).status_code == 422
+        units=['nm', 'km/s'])).status_code == 422

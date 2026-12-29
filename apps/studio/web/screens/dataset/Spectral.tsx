@@ -19,10 +19,10 @@ import {
   type Spectral,
   type SpectralKind,
 } from '@/entities/dataset/dataset';
-import { useDefs } from '@/entities/library/queries';
+import { useDefs, useLines } from '@/entities/library/queries';
 import { choicesOf, type Schema } from '@/entities/library/schema';
-import type { ArrayProblem, CatalogueLine } from '@/shared/api/contract';
-import { useLineRests, useLineVelocities, type Velocity } from '@/shared/api/queries';
+import type { ArrayProblem, LineRest } from '@/shared/api/contract';
+import type { Velocity } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { NumberField } from '@/shared/ui/field/NumberInput';
@@ -72,13 +72,13 @@ export function SpectralFields({
   // (the lines of the catalogue, in the units and the medium of the axis,
   // the one whose rest is typed, and their velocities from it)
   const medium = data?.spectral_medium ?? null;
-  const inUnits = useLineRests(spectrum ? units : [], medium);
-  const restsIn = (unit: string) => catalogueRests(inUnits[unit] ?? []);
+  const lines = useLines(spectrum ? { units, medium } : null).data ?? [];
+  const restsIn = (unit: string) => catalogueRests(lines, unit);
   const rests = restsIn(unit);
   const chosen = catalogueLineOf(rests, spectral.line);
   const line = Number(spectral.line);
   const velocities =
-    useLineVelocities(spectrum && line > 0 ? `${spectral.line} ${unit}` : null, medium).data ?? [];
+    useLines(spectrum && line > 0 ? { near: `${spectral.line} ${unit}`, medium } : null).data ?? [];
   if (data === undefined) return null;
   const set = (changed: Partial<Spectral>) => onChange?.({ ...spectral, ...changed });
   // (another unit keeps a line of the catalogue, in that unit)
@@ -280,12 +280,12 @@ const AXIS_UNITS = [
 
 // The lines of the catalogue near the line chosen (within NEAR km/s of it,
 // as the velocities of the axis read them: optical of wavelengths, radio
-// of frequencies; see useLineVelocities), but it, nearest first
+// of frequencies; see useLines), but it, nearest first
 const NEAR = 2500;
 
 function othersNear(
   rests: { name: string; rest: string }[],
-  velocities: CatalogueLine[],
+  velocities: LineRest[],
   chosen: string | null,
   line: number,
 ): { name: string; velocity: number }[] {

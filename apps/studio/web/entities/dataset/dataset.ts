@@ -17,7 +17,7 @@ import {
   type Defs,
   type Schema,
 } from '@/entities/library/schema';
-import type { ArrayInfo, ArrayProblem, CatalogueLine, Medium } from '@/shared/api/contract';
+import type { ArrayInfo, ArrayProblem, LineRest, Medium } from '@/shared/api/contract';
 import type {
   ErrorKind,
   MapSource,
@@ -537,13 +537,13 @@ export function restOf(spectral: Spectral): string | null {
 }
 
 // The lines of the catalogue that a spectral axis takes, each with its
-// rest in a unit and medium of the axis, as the server gives them (see
-// useLineRests), as the rest of a line is typed: 8 digits, within 0.015
-// km/s
-export function catalogueRests(lines: CatalogueLine[]): { name: string; rest: string }[] {
-  return lines.flatMap(({ name, value }) =>
-    typeof value === 'number' ? [{ name, rest: String(Number(value.toPrecision(8))) }] : [],
-  );
+// rest in a unit of the axis, one of those asked for (see useLines), as
+// the rest of a line is typed: 8 digits, within 0.015 km/s
+export function catalogueRests(lines: LineRest[], unit: string): { name: string; rest: string }[] {
+  return lines.flatMap(({ name, values }) => {
+    const value = values[unit];
+    return typeof value === 'number' ? [{ name, rest: String(Number(value.toPrecision(8))) }] : [];
+  });
 }
 
 // The line of the catalogue whose rest a typed rest is, if any

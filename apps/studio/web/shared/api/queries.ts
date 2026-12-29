@@ -13,7 +13,6 @@ import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import { ApiError, call } from './client';
 import type {
   ArrayInfo,
-  CatalogueLine,
   DopplerConvention,
   GalaxyRenderInfo,
   JobRequest,
@@ -1044,46 +1043,6 @@ function forgetRuns(client: QueryClient, project: string, runs: string[]) {
     predicate: (query) => String(query.queryKey[1]).includes('comparisons/'),
   });
   client.invalidateQueries({ queryKey: ['fitted', project] });
-}
-
-// The emission lines of the catalogue of GBKFIT ({name, rest}; see the
-// server's /lines), which emissions name
-export function useLines() {
-  return useQuery({
-    queryKey: ['lines'],
-    staleTime: Infinity,
-    queryFn: () => call('get', '/lines'),
-  });
-}
-
-// The lines of the catalogue with their rests in each of some units of a
-// spectral axis, of wavelengths in a medium (see the server's /lines), by
-// unit (none of a line of the other kind of rest)
-export function useLineRests(
-  units: string[],
-  medium: Medium | null,
-): Record<string, CatalogueLine[]> {
-  const results = useQueries({
-    queries: units.map((unit) => ({
-      queryKey: ['lines', unit, medium ?? ''],
-      staleTime: Infinity,
-      queryFn: () => call('get', '/lines', { query: { unit, ...(medium ? { medium } : {}) } }),
-    })),
-  });
-  return Object.fromEntries(units.map((unit, i) => [unit, results[i].data ?? []]));
-}
-
-// The velocities (km/s) of the lines of the catalogue from a rest of a
-// spectral axis (e.g. '6562.8 Angstrom', in the medium of its
-// wavelengths), in its convention (see the server's /lines)
-export function useLineVelocities(near: string | null, medium: Medium | null) {
-  return useQuery({
-    queryKey: ['lines', 'near', near ?? '', medium ?? ''],
-    enabled: near !== null,
-    staleTime: Infinity,
-    queryFn: () =>
-      call('get', '/lines', { query: { near: near ?? '', ...(medium ? { medium } : {}) } }),
-  });
 }
 
 // The problems of a fitter of options of a piece of a project (see the

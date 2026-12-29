@@ -10,6 +10,7 @@
 // field of its pixels) is said at the title of its section. The
 // library's problems are at their rows, and counted in the bar.
 import type { ReactNode } from 'react';
+import { useLines } from '@/entities/library/queries';
 import {
   formsOf,
   memberOf,
@@ -38,7 +39,7 @@ import {
 } from '@/entities/observation/observationOptions';
 import { BandRows } from '@/features/options/Bands';
 import { FROM_DATA, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
-import { useLines, type ObservationSampling } from '@/shared/api/queries';
+import type { ObservationSampling } from '@/shared/api/queries';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { ChoiceBox, Select } from '@/shared/ui/field/Select';
@@ -416,7 +417,7 @@ function TracerRows({
   member: Schema;
   onChange: (options: Options) => void;
 }) {
-  const catalogue = (useLines().data ?? []) as { name: string }[];
+  const catalogue = useLines().data ?? [];
   const value = options.tracer;
   const set = (next: unknown) => onChange(withKey(options, 'tracer', next));
   const taken = familyTypesOf(member, 'tracer', ctx.defs);

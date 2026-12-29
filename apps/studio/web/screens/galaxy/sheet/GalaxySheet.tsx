@@ -51,7 +51,7 @@ import {
   withTrait,
   type TraitPlace,
 } from '@/entities/galaxy/traits';
-import { useLibrary } from '@/entities/library/queries';
+import { useLibrary, useLines } from '@/entities/library/queries';
 import {
   asList,
   choicesOf,
@@ -81,7 +81,6 @@ import { useProjectBands } from '@/features/options/Bands';
 import { NamePicker, OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { SchemaForm } from '@/features/options/SchemaForm';
 import { MassScales } from '@/features/parameters/MassScales';
-import { useLines } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
@@ -2571,7 +2570,10 @@ function LinesLine({
   lines: unknown;
   onChange: (lines: unknown) => void;
 }) {
-  const catalogue = (useLines().data ?? []) as { name: string; rest: string }[];
+  const catalogue = (useLines().data ?? []).map(({ name, rest }) => ({
+    name,
+    rest: `${significant(rest.value, 7)} ${rest.unit}`,
+  }));
   const lines = lineList(value);
   const named = lines.map(lineName);
   const restOfLine = (name: string) =>

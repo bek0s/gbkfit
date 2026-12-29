@@ -1159,24 +1159,21 @@
     },
     "/lines": {
       "get": {
-        "summary": "Catalogue Lines",
-        "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of; if given, with their rests in the unit of such an\naxis and the medium of its wavelengths (vacuum by default), and\ntheir velocities from a rest of it (near, e.g. '6562.8 Angstrom',\nin that medium; see CatalogueLine).\n\nRaises\n------\nInvalid\n    If the unit is not one of wavelengths or frequencies, or near is\n    not a rest of them (see gbkfit's make_rest).",
-        "operationId": "catalogue_lines",
+        "summary": "Lines",
+        "description": "Return the emission lines of the catalogue, with their rests in some\nunits and their velocities from a rest, if asked for: near, e.g.\n'6562.8 Angstrom', in the medium of the wavelengths, vacuum by\ndefault.",
+        "operationId": "lines",
         "parameters": [
           {
-            "name": "unit",
+            "name": "units",
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Unit"
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Units"
             }
           },
           {
@@ -1220,9 +1217,9 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/CatalogueLine"
+                    "$ref": "#/components/schemas/LineRest"
                   },
-                  "title": "Response Catalogue Lines"
+                  "title": "Response Lines"
                 }
               }
             }
@@ -4411,47 +4408,6 @@
         "title": "ArrayProblem",
         "description": "A problem of an array of a file (see gbkfit's describe_fits): an\nerror (a dataset of it refuses it) or a warning (it is read as FITS\nsays, but may not be meant), the option of a dataset of it that\nfixes it (e.g. ['spectral', 'unit']; [] if none) and its message\n(e.g. \"CUNIT3 'KMS' invalid\")."
       },
-      "CatalogueLine": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "rest": {
-            "type": "string",
-            "title": "Rest"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          },
-          "velocity": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Velocity"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "rest"
-        ],
-        "title": "CatalogueLine",
-        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);\nand if asked (see the route /lines), its rest in the unit of a\nspectral axis, its wavelength in the medium of the axis (none of a\nrest of the other kind, or in air below 2000 Angstrom), and its\nvelocity from a rest (km/s, of the convention of that rest: optical\nof a wavelength, radio of a frequency)."
-      },
       "ChangeInfo": {
         "properties": {
           "path": {
@@ -6970,6 +6926,55 @@
         "title": "Library",
         "description": "What the library has to choose from: it changes with it only."
       },
+      "LineRest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "In the unit that people read it in; in vacuum."
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Values",
+            "description": "By the units asked for, in the medium asked for; null: one of the\nother kind, or a wavelength below 2000 Angstrom, which has none in\nair."
+          },
+          "velocity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Velocity",
+            "description": "From the rest asked for (km/s); null: none was."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "rest",
+          "values",
+          "velocity"
+        ],
+        "title": "LineRest",
+        "description": "The rest of an emission line of the catalogue of the library."
+      },
       "MassScaleInfo": {
         "properties": {
           "component": {
@@ -8540,6 +8545,26 @@
         ],
         "title": "ProjectRun",
         "description": "A run of a setup of a project (see gbkfit.project.Project.runs): the\nname of the setup, the number of the run, and its folder (relative\nto the workspace)."
+      },
+      "Quantity": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "unit"
+        ],
+        "title": "Quantity",
+        "description": "A number and its unit."
       },
       "RangeInfo": {
         "properties": {

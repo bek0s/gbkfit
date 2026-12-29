@@ -4,11 +4,11 @@ import functools
 import hashlib
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Response, status
+from fastapi import APIRouter, Header, Query, Response, status
 
 from gbkfit.grid import Medium
 from gbkfit_server.describe import catalogue
-from gbkfit_server.describe.catalogue import CatalogueLine, Library
+from gbkfit_server.describe.catalogue import Library, LineRest
 from gbkfit_server.describe.devices import DeviceInfo
 from gbkfit_server.describe.devices import devices as list_devices
 
@@ -60,22 +60,14 @@ def devices() -> list[DeviceInfo]:
 
 
 @router.get('/lines')
-def catalogue_lines(
-        unit: str | None = None, medium: Medium | None = None,
-        near: str | None = None
-) -> list[CatalogueLine]:
+def lines(
+        units: Annotated[tuple[str, ...], Query()] = (),
+        medium: Medium | None = None, near: str | None = None
+) -> tuple[LineRest, ...]:
     """
-    Return the emission lines of the catalogue of GBKFIT, which
-    emissions name and a spectral axis of wavelengths or frequencies
-    takes the rest of; if given, with their rests in the unit of such an
-    axis and the medium of its wavelengths (vacuum by default), and
-    their velocities from a rest of it (near, e.g. '6562.8 Angstrom',
-    in that medium; see CatalogueLine).
-
-    Raises
-    ------
-    Invalid
-        If the unit is not one of wavelengths or frequencies, or near is
-        not a rest of them (see gbkfit's make_rest).
+    Return the emission lines of the catalogue, with their rests in some
+    units and their velocities from a rest, if asked for: near, e.g.
+    '6562.8 Angstrom', in the medium of the wavelengths, vacuum by
+    default.
     """
-    return catalogue.emission_lines(unit, medium, near)
+    return catalogue.emission_lines(units, medium, near)

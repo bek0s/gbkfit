@@ -5,10 +5,10 @@ components and its fitters, and the emission lines of its catalogue.
 """
 
 import functools
-from typing import Annotated, Any, cast
+from collections.abc import Iterable
+from typing import Annotated, cast
 
 import astropy.units as u
-from pydantic import BaseModel
 
 import gbkfit
 import gbkfit.model
@@ -21,38 +21,23 @@ from gbkfit.grid import (
     VelocityConvention,
     air_refractive_index,
 )
+from gbkfit.units import format_unit
 from gbkfit_server.errors import Invalid, input_errors
-from gbkfit_server.model import Model, OneOf, Options
+from gbkfit_server.model import Model, OneOf, Options, Quantity
 from gbkfit_server.workspace.folders import PieceFolder
 
 
 __all__ = [
-    'CatalogueLine',
     'ComponentPart',
     'ComponentType',
     'FitterKind',
     'Library',
+    'LineRest',
     'PieceFolderFacts',
     'emission_lines',
     'library',
     'rest_text'
 ]
-
-
-class CatalogueLine(BaseModel):
-    """
-    An emission line of the catalogue of GBKFIT (see its LineCatalogue):
-    its name and its rest as text (e.g. '6564.61 Angstrom', in vacuum);
-    and if asked (see the route /lines), its rest in the unit of a
-    spectral axis, its wavelength in the medium of the axis (none of a
-    rest of the other kind, or in air below 2000 Angstrom), and its
-    velocity from a rest (km/s, of the convention of that rest: optical
-    of a wavelength, radio of a frequency).
-    """
-    name: str
-    rest: str
-    value: float | None = None
-    velocity: float | None = None
 
 
 class ComponentPart(Model):
@@ -179,69 +164,105 @@ def _fitter_kind(type_: str, cls: type[Fitter]) -> FitterKind:
         properties=None if params is None else tuple(params.properties))
 
 
-def emission_lines(
-        unit: str | None = None, medium: Medium | None = None,
-        near: str | None = None
-) -> list[CatalogueLine]:
+class LineRest(Model):
+    """The rest of an emission line of the catalogue of the library."""
+    name: str
+    rest: Quantity
+    """In the unit that people read it in; in vacuum."""
+    values: dict[str, float | None]
     """
-    Return the emission lines of the catalogue of GBKFIT; if given, with
-    their rests in the unit of a spectral axis of wavelengths or
-    frequencies and the medium of its wavelengths (vacuum by default),
-    and their velocities from a rest of it (near, e.g.
-    '6562.8 Angstrom', in that medium).
+    By the units asked for, in the medium asked for; null: one of the
+    other kind, or a wavelength below 2000 Angstrom, which has none in
+    air.
+    """
+    velocity: float | None
+    """From the rest asked for (km/s); null: none was."""
+
+
+def emission_lines(
+        units: Iterable[str] = (), medium: Medium | None = None,
+        near: str | None = None
+) -> tuple[LineRest, ...]:
+    """
+    Return the rests of the emission lines of the catalogue.
+
+    Parameters
+    ----------
+    units : Iterable of str, optional
+        The units of wavelengths or frequencies to give them in.
+    medium : Medium, optional
+        What the wavelengths are in, of the units and of near. The
+        default is vacuum.
+    near : str, optional
+        The rest that their velocities are from (e.g. '6562.8
+        Angstrom'), in its convention: optical of a wavelength, radio of
+        a frequency.
 
     Raises
     ------
     Invalid
-        If the unit is not one of wavelengths or frequencies, or near is
-        not a rest of them (see gbkfit's make_rest).
+        If a unit is not one of wavelengths or frequencies, or near is
+        not a rest (see gbkfit's make_rest).
     """
     with input_errors(str):
-        in_unit = None if unit is None else u.Unit(unit)
+        in_units = {unit: u.Unit(unit) for unit in units}
         convention = None if near is None else VelocityConvention(
             near, medium)
-    if in_unit is not None \
-            and in_unit.physical_type not in ('length', 'frequency'):
-        raise Invalid(
-            f"the unit of the rests must be one of wavelengths or "
-            f"frequencies; it is {unit!r}")
+    for given, unit in in_units.items():
+        if u.get_physical_type(unit) not in ('length', 'frequency'):
+            raise Invalid(
+                f"the unit of the rests must be one of wavelengths or "
+                f"frequencies; it is {given!r}")
     catalogue = gbkfit.model.LineCatalogue()
-    return [
-        _catalogue_line(catalogue.line(name), in_unit, medium, convention)
-        for name in catalogue.names()]
+    lines = []
+    for name in catalogue.names():
+        rest = catalogue.line(name).rest()
+        lines.append(LineRest(
+            name=name, rest=_readable_rest(rest),
+            values={
+                given: _rest_in(rest, unit, medium)
+                for given, unit in in_units.items()},
+            velocity=None if convention is None else float(
+                convention.velocity_at(
+                    _value(rest.to(u.Hz, u.spectral()), u.Hz)))))
+    return tuple(lines)
 
 
-def _catalogue_line(
-        line: Any, unit: u.UnitBase | None,
-        medium: Medium | None, near: VelocityConvention | None
-) -> CatalogueLine:
+def _rest_in(
+        rest: u.Quantity, unit: u.UnitBase, medium: Medium | None
+) -> float | None:
     """
-    Return a line of the catalogue (see CatalogueLine), with its rest in
-    a unit and medium, and its velocity from a rest, if given.
+    Return a rest in a unit, a wavelength in a medium (see LineRest).
     """
-    rest = line.rest()
-    value = None
-    if unit is not None and unit.physical_type == rest.unit.physical_type:
-        if medium != Medium.AIR or rest.unit.physical_type != 'length':
-            value = rest.to_value(unit)
-        elif (metres := rest.to_value('m')) >= AIR_MIN_WAVELENGTH:
-            air = metres / air_refractive_index(metres)
-            value = (air * u.m).to_value(unit)
-    velocity = None if near is None else float(near.velocity_at(
-        rest.to_value(u.Hz, u.spectral())))
-    return CatalogueLine(
-        name=line.name(), rest=rest_text(rest), value=value,
-        velocity=velocity)
+    kind = u.get_physical_type(unit)
+    if kind != u.get_physical_type(rest):
+        return None
+    if medium != Medium.AIR or kind != 'length':
+        return _value(rest, unit)
+    metres = _value(rest, u.m)
+    if metres < AIR_MIN_WAVELENGTH:
+        return None
+    return _value(u.Quantity(metres / air_refractive_index(metres), u.m), unit)
+
+
+def _readable_rest(rest: u.Quantity) -> Quantity:
+    """
+    Return a rest in the unit that people read it in: a wavelength in
+    Angstrom (um from 1 um), a frequency in GHz (MHz below 1 GHz).
+    """
+    if u.get_physical_type(rest) == 'length':
+        unit = u.Angstrom if _value(rest, u.um) < 1 else u.um
+    else:
+        unit = u.GHz if _value(rest, u.GHz) >= 1 else u.MHz
+    return Quantity(value=_value(rest, unit), unit=format_unit(unit))
+
+
+def _value(quantity: u.Quantity, unit: u.UnitBase) -> float:
+    """Return the number of a quantity in a unit."""
+    return float(cast(float, quantity.to_value(unit)))
 
 
 def rest_text(rest: u.Quantity) -> str:
-    """
-    Return a rest wavelength or frequency as short text, as the Studio
-    shows it: a wavelength in Angstrom (um from 1 um), a frequency in
-    GHz (MHz below 1 GHz).
-    """
-    if u.get_physical_type(rest) == 'length':
-        unit = 'Angstrom' if rest < u.Quantity(1, 'um') else 'um'
-    else:
-        unit = 'GHz' if rest >= u.Quantity(1, 'GHz') else 'MHz'
-    return f"{rest.to_value(unit):.7g} {unit}"
+    """Return a rest as short text (see _readable_rest)."""
+    readable = _readable_rest(rest)
+    return f"{readable.value:.7g} {readable.unit}"

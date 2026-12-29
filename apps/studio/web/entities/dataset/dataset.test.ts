@@ -447,16 +447,27 @@ describe('the plane of an array of several images', () => {
 describe('the lines of the catalogue', () => {
   // (as the server gives them in Angstrom in air: hi21 has none)
   const catalogue = [
-    { name: 'halpha', rest: '6564.61 Angstrom', value: 6562.797294 },
-    { name: 'hi21', rest: '1.420406 GHz', value: null },
+    {
+      name: 'halpha',
+      rest: { value: 6564.61, unit: 'Angstrom' },
+      values: { Angstrom: 6562.797294 },
+      velocity: null,
+    },
+    {
+      name: 'hi21',
+      rest: { value: 1.420405751768, unit: 'GHz' },
+      values: { Angstrom: null },
+      velocity: null,
+    },
   ];
 
   it('are those of the axis, typed to 8 digits', () => {
-    expect(catalogueRests(catalogue)).toEqual([{ name: 'halpha', rest: '6562.7973' }]);
+    expect(catalogueRests(catalogue, 'Angstrom')).toEqual([{ name: 'halpha', rest: '6562.7973' }]);
+    expect(catalogueRests(catalogue, 'nm')).toEqual([]);
   });
 
   it('name a typed rest that is one of theirs', () => {
-    const rests = catalogueRests(catalogue);
+    const rests = catalogueRests(catalogue, 'Angstrom');
     expect(catalogueLineOf(rests, '6562.7973')).toBe('halpha');
     expect(catalogueLineOf(rests, '6562.8')).toBeNull();
     expect(catalogueLineOf(rests, '')).toBeNull();
