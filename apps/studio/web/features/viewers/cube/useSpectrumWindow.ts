@@ -21,7 +21,7 @@ export interface SpectrumWindow {
 
 export function useSpectrumWindow(nchannels: number): SpectrumWindow {
   const [zoomed, setZoomed] = useState<Band | null>(null);
-  // A cube made again can have fewer channels
+  // Of a file that is written anew a cube can have fewer channels
   const shown = zoomed !== null && zoomed[1] < nchannels ? zoomed : null;
   const [first, last] = shown ?? [0, nchannels - 1];
   const width = last - first + 1;

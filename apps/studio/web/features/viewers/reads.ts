@@ -15,10 +15,8 @@ interface MapRead {
 
 const partOf = ({ item, kind }: Layer) => ({ item, kinds: [kind] });
 
-export function useCubeChannel(
-  layer: Layer,
-  channel: number,
-): MapRead & { range?: [number, number] } {
+// The values of a channel of a cube, or of a map, which is of one channel
+export function usePlane(layer: Layer, channel: number): MapRead & { range?: [number, number] } {
   const { data, isPending, error } = useView(layer.viewed, {
     view: 'planes',
     ...partOf(layer),
@@ -105,7 +103,7 @@ export function useMapLayer(
   layer: Layer,
   dataset: DatasetSource | null,
 ): { values?: Float32Array; unit: string | null; isFitted: boolean; error: Error | null } {
-  const ofFile = useCubeChannel(layer, 0);
+  const ofFile = usePlane(layer, 0);
   const isOfDataset = layer.key === 'data' && dataset !== null;
   const fitted = useView(isOfDataset ? ofData(dataset) : null, {
     view: 'planes',

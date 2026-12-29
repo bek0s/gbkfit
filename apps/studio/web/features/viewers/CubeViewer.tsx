@@ -43,7 +43,7 @@ import { SpectrumFigure } from './cube/SpectrumFigure';
 import { useSpectrumWindow } from './cube/useSpectrumWindow';
 import type { Layer } from './layers';
 import { LinePick } from './LinePick';
-import { useCubeChannel, useCubeMoment, useCubeSpectrum } from './reads';
+import { useCubeMoment, useCubeSpectrum, usePlane } from './reads';
 
 type View = 'channel' | MomentName;
 
@@ -129,7 +129,7 @@ export function CubeViewer({
 
   const window = useSpectrumWindow(nchannels);
   const range = useSpectrumRange(spectrum?.values, window.shown);
-  // One made again can have fewer channels, e.g. a render
+  // Of a file that is written anew it can have fewer channels
   const [chosen, setChannel] = useState(Math.floor(nchannels / 2));
   const channel = Math.min(chosen, nchannels - 1);
   const step = (by: number) =>
@@ -152,7 +152,7 @@ export function CubeViewer({
   const [snr, setSnr] = useState(noiseless ? 0 : MOMENTS_SNR);
   const [line, setLine] = useState<string | null>(null);
   const channels = band ?? cropChannels;
-  const plane = useCubeChannel(layer, channel);
+  const plane = usePlane(layer, channel);
   const measured = useCubeMoment(data, dataset, moment, {
     snr,
     line: lineShown(lines, line),
