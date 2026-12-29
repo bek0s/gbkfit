@@ -1,5 +1,6 @@
-import { MASK_KINDS, maskKindOf, withPlane, type FileArray } from '@/entities/dataset/dataset';
-import { withFile } from '@/entities/dataset/itemFiles';
+import { MASK_KINDS, type FileArray } from '@/entities/dataset/item';
+import { withFile, withPlane } from '@/entities/dataset/itemFiles';
+import { maskKindOf } from '@/entities/dataset/resolved';
 import { Segments } from '@/shared/ui/field/Segments';
 import { CompanionLines } from './CompanionLines';
 import { FileRow } from './FileRow';

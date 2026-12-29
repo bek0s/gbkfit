@@ -1,4 +1,4 @@
-import { kindOfType, type Kind } from '@/entities/dataset/dataset';
+import { kindOfType, type Kind } from '@/entities/dataset/kinds';
 import { useDefs } from '@/entities/library/queries';
 import { typesOf } from '@/entities/library/schema';
 import { Select } from '@/shared/ui/field/Select';

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { imagesOf } from '@/entities/dataset/arrays';
-import { fileArray, type FileArray } from '@/entities/dataset/dataset';
+import type { FileArray } from '@/entities/dataset/item';
+import { fileArray } from '@/entities/dataset/itemFiles';
 import {
   ArrayButton,
   arrayEntries,

@@ -7,22 +7,19 @@
 // copies. Of moment maps, a pixel left out of one map is left out of all.
 import { Fragment, type ReactNode } from 'react';
 import { kept } from '@/entities/dataset/arrays';
+import { slotName, type Slot } from '@/entities/dataset/kinds';
 import {
   clampRange,
-  errorsMadeFrom,
   keptValues,
   NO_VALUE_EDITS,
-  planeToChoose,
   rangeOf,
-  slotName,
-  sourceOf,
   type Edits,
   type Range,
-  type Resolved,
-  type Slot,
   type ValueEdits,
-} from '@/entities/dataset/dataset';
+} from '@/entities/dataset/prepEdits';
+import { errorsMadeFrom } from '@/entities/dataset/preparation';
 import { useMapsOfFiles } from '@/entities/dataset/queries';
+import { planeToChoose, sourceOf, type Resolved } from '@/entities/dataset/resolved';
 import { ofData, useView } from '@/entities/evaluation/queries';
 import type { DataFileSource } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';

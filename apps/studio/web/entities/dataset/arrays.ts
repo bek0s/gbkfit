@@ -59,3 +59,12 @@ export function sameImages(a: DataArray | undefined, b: DataArray | undefined): 
   const images = imagesOf(a);
   return images.length > 0 && images.join() === imagesOf(b).join();
 }
+
+// Whether two arrays have the same axes: their pixels, and what their headers say of them
+export function sameAxes(a: DataArray, b: DataArray): boolean {
+  const axesOf = ({ shape, axes }: DataArray) => JSON.stringify([shape, axes]);
+  const [p, q] = [a.header_range ?? [], b.header_range ?? []];
+  const areNear =
+    p.length === q.length && p.every((x, i) => Math.abs(x - q[i]) <= 1e-6 * Math.abs(x));
+  return axesOf(a) === axesOf(b) && areNear;
+}

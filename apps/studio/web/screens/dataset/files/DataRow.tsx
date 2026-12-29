@@ -1,6 +1,6 @@
 import { imagesOf, sameImages } from '@/entities/dataset/arrays';
-import { fileArray, withPlane, type FileArray } from '@/entities/dataset/dataset';
-import { withFile } from '@/entities/dataset/itemFiles';
+import type { FileArray } from '@/entities/dataset/item';
+import { fileArray, withFile, withPlane } from '@/entities/dataset/itemFiles';
 import {
   ArrayButton,
   FileLine,

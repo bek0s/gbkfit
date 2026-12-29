@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { DataArray } from '@/shared/api/contract';
-import { beamAt, kept, keptAxes, restIn } from './arrays';
+import { beamAt, kept, keptAxes, restIn, sameAxes } from './arrays';
+import { array } from './testDraft';
 
 const CUBE: DataArray = {
   index: 0,
@@ -49,4 +50,18 @@ test('a rest is written as an option gives it, to seven digits', () => {
   } as const;
   expect(restIn({ ...CUBE, spectral: velocities })).toBe('1.420406 GHz');
   expect(restIn({ ...CUBE, spectral: { ...velocities, rest: null } })).toBeNull();
+});
+
+test('two arrays have the same axes if their pixels and headers say so', () => {
+  const cube: DataArray = {
+    ...array(0, 'PRIMARY', [40, 30, 20]),
+    header_range: [4.7e-7, 9.3e-7],
+  };
+  expect(sameAxes(cube, { ...cube, name: 'LINE', unit: 'erg' })).toBe(true);
+  expect(sameAxes(cube, { ...cube, shape: [21, 30, 40] })).toBe(false);
+  expect(
+    sameAxes(cube, { ...cube, axes: cube.axes.map(({ ctype }) => ({ ctype, cunit: 'm' })) }),
+  ).toBe(false);
+  expect(sameAxes(cube, { ...cube, header_range: [4.8e-7, 9.3e-7] })).toBe(false);
+  expect(sameAxes(cube, { ...cube, header_range: null })).toBe(false);
 });

@@ -1,8 +1,9 @@
 // The pixels or the channels that a block of the project gives a response to be
 // drawn on, as the model draws it there.
 import { kept, restIn } from '@/entities/dataset/arrays';
-import { draftOfDataset, kindOfType } from '@/entities/dataset/dataset';
 import { useDataFile } from '@/entities/dataset/files';
+import { kindOfType } from '@/entities/dataset/kinds';
+import { draftOfDataset } from '@/entities/dataset/options';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { objectAt, textAt } from '@/entities/observation/observationOptions';
 import { usePiece } from '@/entities/piece/queries';

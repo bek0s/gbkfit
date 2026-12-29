@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { EMPTY_ITEM, type Item } from './dataset';
+import { EMPTY_ITEM, type Item } from './item';
 import { withErrorValue, withFile } from './itemFiles';
 
 const item: Item = {

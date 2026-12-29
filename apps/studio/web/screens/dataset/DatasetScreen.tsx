@@ -5,16 +5,12 @@
 // Without edits of the data, a dataset reads its files as they are; with edits, copies
 // that prep writes into the project, of the originals, which stay.
 import { useMemo, useState } from 'react';
-import {
-  draftOfDataset,
-  draftOfPreparation,
-  isReading,
-  kindOfType,
-  NO_DRAFT,
-  preparationOf,
-  type Draft,
-} from '@/entities/dataset/dataset';
+import { NO_DRAFT, type Draft } from '@/entities/dataset/draft';
 import { useDataFiles } from '@/entities/dataset/files';
+import { kindOfType } from '@/entities/dataset/kinds';
+import { draftOfDataset } from '@/entities/dataset/options';
+import { draftOfPreparation, originalsOf } from '@/entities/dataset/preparation';
+import { isReading, preparationOf } from '@/entities/dataset/resolved';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
@@ -33,7 +29,7 @@ import { useCopyConfig } from './copyConfig';
 import { DatasetFrame } from './DatasetFrame';
 import { EditDatasetScreen } from './EditDatasetScreen';
 import { Files } from './files/Files';
-import { MadeFrom, originalsOf } from './MadeFrom';
+import { MadeFrom } from './MadeFrom';
 import { DataProperties } from './Properties';
 import { hasSpectralChoices, SpectralFields } from './Spectral';
 import { useDatasetProblems, useDatasetTitle, useResolved } from './useDatasetDraft';

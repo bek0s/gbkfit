@@ -4,17 +4,11 @@
 // array of several, and how it is read. Each fact is set where it is said: by the menu
 // that its text opens, or by a small control in the line. The project keeps a copy of
 // each file.
-import {
-  EMPTY_ITEM,
-  isEmpty,
-  presentSlots,
-  slotName,
-  type Edits,
-  type FileArray,
-  type Item,
-  type Resolved,
-  type Slot,
-} from '@/entities/dataset/dataset';
+import { presentSlots } from '@/entities/dataset/draft';
+import { EMPTY_ITEM, isEmpty, type FileArray, type Item } from '@/entities/dataset/item';
+import { slotName, type Slot } from '@/entities/dataset/kinds';
+import type { Edits } from '@/entities/dataset/prepEdits';
+import type { Resolved } from '@/entities/dataset/resolved';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { Button } from '@/shared/ui/button/Button';
 import { Menu } from '@/shared/ui/overlay/Menu';

@@ -1,4 +1,5 @@
-import type { FileArray, Resolved } from '@/entities/dataset/dataset';
+import type { FileArray } from '@/entities/dataset/item';
+import type { Resolved } from '@/entities/dataset/resolved';
 import { CompanionLines } from './CompanionLines';
 import { FileRow } from './FileRow';
 import { dataOf } from './itemData';

@@ -1,12 +1,8 @@
-import {
-  ERROR_KINDS,
-  errorKindOf,
-  withPlane,
-  type errorsMadeFrom,
-  type FileArray,
-  type Kind,
-} from '@/entities/dataset/dataset';
-import { withErrorValue, withFile } from '@/entities/dataset/itemFiles';
+import { ERROR_KINDS, type FileArray } from '@/entities/dataset/item';
+import { withErrorValue, withFile, withPlane } from '@/entities/dataset/itemFiles';
+import type { Kind } from '@/entities/dataset/kinds';
+import type { errorsMadeFrom } from '@/entities/dataset/preparation';
+import { errorKindOf } from '@/entities/dataset/resolved';
 import {
   FileLine,
   FilePair,

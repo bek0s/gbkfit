@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react';
 import { kept } from '@/entities/dataset/arrays';
-import {
-  datasetOptions,
-  hasEdits,
-  isReading,
-  KINDS,
-  NO_EDITS,
-  type Edits,
-} from '@/entities/dataset/dataset';
+import { KINDS } from '@/entities/dataset/kinds';
+import { datasetOptions } from '@/entities/dataset/options';
+import { hasEdits, NO_EDITS, type Edits } from '@/entities/dataset/prepEdits';
+import { isReading } from '@/entities/dataset/resolved';
 import { hasError } from '@/shared/lib/problems';
 import type { Region } from '@/shared/map/pixels';
 import { Button } from '@/shared/ui/button/Button';

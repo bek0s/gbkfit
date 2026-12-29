@@ -6,22 +6,22 @@
 // its corners, and the values left out blank.
 import { useMemo, useRef, type ReactNode } from 'react';
 import { arrayLabel, imagesOf, kept } from '@/entities/dataset/arrays';
+import { ROLES, type Item } from '@/entities/dataset/item';
+import { KINDS, slotName } from '@/entities/dataset/kinds';
 import {
   cropRegion,
   hasEdits,
   keptValues,
-  KINDS,
+  rangeOf,
+  type Edits,
+} from '@/entities/dataset/prepEdits';
+import {
   NO_ARRAYS,
   planeToChoose,
-  rangeOf,
-  ROLES,
-  slotName,
   sourceOf,
   type Arrays,
-  type Edits,
-  type Item,
   type Resolved,
-} from '@/entities/dataset/dataset';
+} from '@/entities/dataset/resolved';
 import { useMapsOfFiles } from '@/entities/dataset/queries';
 import { ofData } from '@/entities/evaluation/queries';
 import { CubeViewer } from '@/features/viewers/CubeViewer';

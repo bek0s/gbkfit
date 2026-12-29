@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useDefs } from '@/entities/library/queries';
-import { kindInfo, type Kind, type KindInfo } from './dataset';
+import { kindInfo, type Kind, type KindInfo } from './kinds';
 
 // A kind with the slots of its items (see kindInfo), once the library's
 // schema is read

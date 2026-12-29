@@ -1,10 +1,5 @@
-import {
-  NO_ARRAYS,
-  type Arrays,
-  type FileArray,
-  type Item,
-  type Role,
-} from '@/entities/dataset/dataset';
+import type { FileArray, Item, Role } from '@/entities/dataset/item';
+import { NO_ARRAYS, type Arrays } from '@/entities/dataset/resolved';
 import type { DataArray } from '@/shared/api/contract';
 
 // What a row reads: the array chosen of a file, every array of that file, and the one

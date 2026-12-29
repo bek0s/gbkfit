@@ -1,7 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { draftOfDataset, savedAgain, type Draft, type KindInfo } from '@/entities/dataset/dataset';
+import type { Draft } from '@/entities/dataset/draft';
 import { dataFilesChanged, useDeleteDataFile } from '@/entities/dataset/files';
+import type { KindInfo } from '@/entities/dataset/kinds';
+import { draftOfDataset, savedAgain } from '@/entities/dataset/options';
+import { preparedFilesOf } from '@/entities/dataset/preparation';
 import { BarTitle } from '@/features/blocks/BarTitle';
 import { HeadMenu } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
@@ -16,7 +19,6 @@ import { DatasetFrame } from './DatasetFrame';
 import { DatasetEditor } from './editor/DatasetEditor';
 import { useCommit } from './editor/useCommit';
 import { useEditor } from './editor/useEditor';
-import { preparedFilesOf } from './MadeFrom';
 
 // A dataset of the project that is edited, which is saved over it
 export function EditDatasetScreen({

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { newDraft, suggestName } from '@/entities/dataset/dataset';
+import { newDraft } from '@/entities/dataset/draft';
+import { suggestName } from '@/entities/dataset/names';
 import { useCreateBlock } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';

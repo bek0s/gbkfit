@@ -7,6 +7,7 @@
 // page's: the library describes the file again with each option given.
 import type { ReactNode } from 'react';
 import { keptAxes } from '@/entities/dataset/arrays';
+import type { Resolved } from '@/entities/dataset/resolved';
 import {
   axisRange,
   catalogueLineOf,
@@ -15,9 +16,8 @@ import {
   restOf,
   spectrumOf,
   type AxisChoice,
-  type Resolved,
   type Spectral,
-} from '@/entities/dataset/dataset';
+} from '@/entities/dataset/spectralAxis';
 import { useDefs, useLines } from '@/entities/library/queries';
 import { choicesOf, type Schema } from '@/entities/library/schema';
 import type { DopplerConvention, LineRest, SpectralKind } from '@/shared/api/contract';

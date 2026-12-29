@@ -4,32 +4,23 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sameAxes } from '@/entities/dataset/arrays';
+import { newDraft, usedSlots, type Draft } from '@/entities/dataset/draft';
+import { useDataFiles } from '@/entities/dataset/files';
+import type { FileArray, Item } from '@/entities/dataset/item';
+import { KINDS, type Kind } from '@/entities/dataset/kinds';
+import { datasetOptions } from '@/entities/dataset/options';
+import { NO_EDITS, type Edits } from '@/entities/dataset/prepEdits';
+import { errorsMadeFrom, type PrepRequest } from '@/entities/dataset/preparation';
+import { pagePath, problemsOf } from '@/entities/dataset/problems';
 import {
   arraysOf,
-  datasetOptions,
-  errorsMadeFrom,
   footprintOf,
   isReading,
-  KINDS,
-  newDraft,
-  NO_EDITS,
-  NO_SPECTRAL,
-  pagePath,
   planeToChoose,
-  problemsOf,
-  restOf,
-  sameAxes,
-  usedSlots,
-  type Draft,
-  type Edits,
-  type FileArray,
-  type Item,
-  type Kind,
-  type PrepRequest,
   type Resolved,
-  type Spectral,
-} from '@/entities/dataset/dataset';
-import { useDataFiles } from '@/entities/dataset/files';
+} from '@/entities/dataset/resolved';
+import { NO_SPECTRAL, restOf, type Spectral } from '@/entities/dataset/spectralAxis';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { useDefs } from '@/entities/library/queries';
 import { titleOf } from '@/entities/library/schema';

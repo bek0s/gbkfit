@@ -1,15 +1,13 @@
+import { NO_DRAFT, type Draft } from '@/entities/dataset/draft';
+import type { Kind } from '@/entities/dataset/kinds';
+import { datasetOptions } from '@/entities/dataset/options';
 import {
-  datasetOptions,
   draftOfPrepared,
-  isReading,
   needsPrep,
-  NO_DRAFT,
   prepRequest,
-  type Draft,
-  type Kind,
   type PrepRequest,
-  type Resolved,
-} from '@/entities/dataset/dataset';
+} from '@/entities/dataset/preparation';
+import { isReading, type Resolved } from '@/entities/dataset/resolved';
 import type { Options } from '@/entities/library/schema';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import {

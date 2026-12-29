@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { datasetOptions, preparedOptions } from '@/entities/dataset/dataset';
+import { datasetOptions } from '@/entities/dataset/options';
+import { preparedOptions } from '@/entities/dataset/preparation';
 import type { Options } from '@/entities/library/schema';
 import { call } from '@/shared/api/client';
 import type { PreparedFiles } from '@/shared/api/contract';

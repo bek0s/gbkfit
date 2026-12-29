@@ -5,14 +5,9 @@
 // item. (The header itself, as it is in the file: see HeaderView.)
 import { Fragment } from 'react';
 import { kept, keptAxes } from '@/entities/dataset/arrays';
-import {
-  isReading,
-  NO_ARRAYS,
-  restOf,
-  slotName,
-  spectrumOf,
-  type Resolved,
-} from '@/entities/dataset/dataset';
+import { slotName } from '@/entities/dataset/kinds';
+import { isReading, NO_ARRAYS, type Resolved } from '@/entities/dataset/resolved';
+import { restOf, spectrumOf } from '@/entities/dataset/spectralAxis';
 import type { DataArray } from '@/shared/api/contract';
 import { grouped, readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';

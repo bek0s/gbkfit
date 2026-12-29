@@ -11,14 +11,10 @@
 // beam) by the area it spans.
 import { useMemo } from 'react';
 import { kept } from '@/entities/dataset/arrays';
-import {
-  draftOfDataset,
-  isReading,
-  kindOfType,
-  NO_DRAFT,
-  preparationOf,
-  slotTitle,
-} from '@/entities/dataset/dataset';
+import { NO_DRAFT } from '@/entities/dataset/draft';
+import { kindOfType, slotTitle } from '@/entities/dataset/kinds';
+import { draftOfDataset } from '@/entities/dataset/options';
+import { isReading, preparationOf } from '@/entities/dataset/resolved';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';

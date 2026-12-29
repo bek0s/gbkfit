@@ -1,12 +1,7 @@
-import {
-  errorsMadeFrom,
-  NO_ARRAYS,
-  slotName,
-  type Arrays,
-  type Item,
-  type Resolved,
-  type Slot,
-} from '@/entities/dataset/dataset';
+import type { Item } from '@/entities/dataset/item';
+import { slotName, type Slot } from '@/entities/dataset/kinds';
+import { errorsMadeFrom } from '@/entities/dataset/preparation';
+import { NO_ARRAYS, type Arrays, type Resolved } from '@/entities/dataset/resolved';
 import { DataRow } from './DataRow';
 import { ErrorsRow } from './ErrorsRow';
 import type { OtherMap } from './itemData';
