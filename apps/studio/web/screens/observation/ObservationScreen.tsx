@@ -48,7 +48,7 @@ import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { InstrumentSections, lsfText, psfText } from './Instrument';
-import { ObservationPicture } from './ObservationPicture';
+import { ObservationPicture } from './picture/ObservationPicture';
 import { KindBlock, LightSection, SamplingSections } from './Sheet';
 
 // A piece of the project that an observation names, as read: its options;

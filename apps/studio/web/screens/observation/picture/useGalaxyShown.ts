@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Options } from '@/entities/library/schema';
+import { startKnobs, testGalaxy, type TestKnobs } from '@/entities/observation/testGalaxy';
+import { usePiece } from '@/entities/piece/queries';
+import type { Sampled } from './useSampled';
+
+export type Offset = [x: number, y: number];
+
+// The galaxy that an observation is drawn with, only for its picture: the test
+// galaxy, or one of the project, whose parameters have the values it is saved with.
+export interface GalaxyShown {
+  // The one of the project; null: the test galaxy
+  picked: string | null;
+  // Picks another, which is then where it is, undragged
+  pick: (name: string | null) => void;
+  // Those of the test galaxy; null until the field is known
+  knobs: TestKnobs | null;
+  setKnob: (key: keyof TestKnobs, value: number) => void;
+  // How far it is dragged (arcsec) from the centre of the field, of the test
+  // galaxy, or from the centre that its parameters give; null: not dragged
+  shift: Offset | null;
+  setShift: (shift: Offset) => void;
+  // null until it is known
+  galaxy: DrawnGalaxy | null;
+}
+
+export interface DrawnGalaxy {
+  options: Options;
+  // The values of its parameters
+  properties: Options;
+  // The name it is asked for with
+  label: string;
+}
+
+export const TEST = 'test';
+
+export function useGalaxyShown(
+  project: string,
+  { field, slit, channels }: Sampled,
+  // Whether the observation sees it in lines, or in the light of a continuum
+  isInLines: boolean,
+): GalaxyShown {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [knobs, setKnobs] = useState<TestKnobs | null>(null);
+  const [shift, setShift] = useState<Offset | null>(null);
+  const [dx, dy] = shift ?? [0, 0];
+  const width = widthOf(field);
+  useEffect(() => {
+    if (knobs === null && width !== null) setKnobs(startKnobs(width, slit?.angle));
+  }, [knobs, width, slit]);
+
+  const piece = usePiece(project, 'galaxies', picked).data;
+  const galaxy = useMemo(() => {
+    if (picked !== null)
+      return piece
+        ? { options: piece.content, properties: piece.values ?? {}, label: picked }
+        : null;
+    if (!field || !knobs) return null;
+    // At the centre of the field and of the channels
+    const centre: Offset = [field.centre[0] + dx, field.centre[1] + dy];
+    const vsys = channels ? (channels.first + channels.last) / 2 : 0;
+    return { ...testGalaxy(knobs, centre, vsys, isInLines), label: TEST };
+  }, [picked, field, knobs, channels, isInLines, piece, dx, dy]);
+  return {
+    picked,
+    pick: (name) => {
+      setPicked(name);
+      setShift(null);
+    },
+    knobs,
+    setKnob: (key, value) => setKnobs((now) => now && { ...now, [key]: value }),
+    shift,
+    setShift,
+    galaxy,
+  };
+}
+
+// The width of a field, arcsec
+export const widthOf = (field: Sampled['field']): number | null =>
+  field && Math.max(field.size[0], field.size[1]);

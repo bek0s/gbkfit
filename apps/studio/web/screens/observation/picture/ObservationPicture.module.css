@@ -50,15 +50,4 @@
       grid-column: 1 / -1;
     }
   }
-
-  /* In the place of the picture, while there is nothing to draw: what it
-     needs */
-  .needs {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    --button-height: 26px;
-    --button-room: 12px;
-  }
 }

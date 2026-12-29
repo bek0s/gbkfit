@@ -1,8 +1,3 @@
-// The spectra along a slit in the picture of an observation (see
-// ObservationPicture), drawn as the cuts of the page of a fit (see
-// board/CutViews): the offset along the slit across, the velocity up. A
-// click picks a position, whose spectrum shows under it; what is under
-// the pointer shows in the bar at the foot of the page.
 import { useElementSize } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
 import type { SlitSpectra } from '@/entities/observation/slit';
@@ -11,10 +6,13 @@ import { edgesOf } from '@/shared/lib/series';
 import { CutAxes } from '@/shared/map/CutAxes';
 import { MapFigure } from '@/shared/map/MapFigure';
 import { BoxMark, Crosshair, Marks } from '@/shared/map/Marks';
-import { type Pixel } from '@/shared/map/pixels';
+import type { Pixel } from '@/shared/map/pixels';
 import type { Stretching } from '@/shared/map/stretch';
 import { InPlace } from '@/shared/ui/slots';
 
+// The spectra along a slit, drawn as the cuts of the page of a fit are: the offset
+// along the slit across, the velocity up. A click picks a position, whose spectrum
+// shows under it; what is under the pointer shows in the bar at the foot of the page.
 export function SlitPlane({
   spectra,
   range,
