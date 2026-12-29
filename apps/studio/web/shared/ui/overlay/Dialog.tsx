@@ -1,6 +1,7 @@
 import { Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Button } from '../button/Button';
+import { useFocusBack } from '../hooks/useFocusBack';
 import styles from './Dialog.module.css';
 import { Failure } from '../state/Note';
 
@@ -18,6 +19,7 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useFocusBack();
   return (
     <Modal
       opened

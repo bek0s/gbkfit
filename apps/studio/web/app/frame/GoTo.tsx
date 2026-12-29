@@ -21,6 +21,7 @@ import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { inSentence, when } from '@/shared/lib/format';
 import { useControlKeys } from '@/shared/ui/hooks/keys';
+import { useFocusBack } from '@/shared/ui/hooks/useFocusBack';
 import { FindIcon, SettingsIcon } from '@/shared/ui/icons/icons';
 import styles from './GoTo.module.css';
 
@@ -83,6 +84,7 @@ export function GoTo({ onSettings }: { onSettings: () => void }) {
 }
 
 function Search({ tag, onSettings }: { tag: Searched; onSettings: () => void }) {
+  useFocusBack();
   const { project } = usePlace();
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState(0);
