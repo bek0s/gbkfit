@@ -8,7 +8,7 @@ import asyncio
 import os
 import tempfile
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
@@ -19,7 +19,7 @@ from gbkfit_server.model import Model
 from gbkfit_server.shared_work import Gone, SharedWork
 from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cube_store import CubeStore
-from gbkfit_server.views.cubes import ArrayKind, Cubes
+from gbkfit_server.views.cubes import ArrayKind, Cube, Cubes
 from gbkfit_server.views.cut import CutView, CutViews, cut, joined
 from gbkfit_server.views.requests import (
     AnyView,
@@ -185,8 +185,7 @@ class Evaluations:
             raise Invalid(
                 f"no {request.kind} of '{request.item}' in pixels here")
         return await asyncio.to_thread(
-            _fits_of, cube.record, request.kind,
-            SubjectRequest(request.of).title)
+            _fits_of, cube, request.kind, SubjectRequest(request.of).title)
 
     def release(self, unused: float) -> None:
         """Release what was not looked at for a time (s)."""
@@ -235,16 +234,17 @@ def _mask_of(view: AnyView) -> Subject | None:
         if isinstance(view, (MomentsRequest, ProfilesRequest)) else None
 
 
-def _fits_of(record: Any, kind: ArrayKind, title: str) -> bytes:
+def _fits_of(cube: Cube, kind: ArrayKind, title: str) -> bytes:
     """
-    Return the FITS file of a value of an observation, whose card GBKFOF
-    says what it is of.
+    Return the FITS file of an array of an observation, whose card
+    GBKFOF says what it is of.
     """
     with tempfile.TemporaryDirectory() as directory:
         filename = os.path.join(directory, 'cube.fits')
         gbkfit.outputs.write_fits(
-            filename, record,
-            cards=gbkfit.outputs.provenance_cards('view', kind)
+            filename, cube.record,
+            cards=dict(cube.cards)
+            | gbkfit.outputs.provenance_cards('view', kind)
             | dict(GBKFOF=title))
         with open(filename, 'rb') as file:
             return file.read()

@@ -6,6 +6,7 @@ import io
 import os
 import pathlib
 
+import astropy.units
 import numpy as np
 import pytest
 import ruamel.yaml
@@ -503,6 +504,23 @@ def test_the_model_of_a_cube_is_given_as_fits_with_its_rotation(client):
         assert header['GBKFOF'] == 'disk at its start'
     assert client.post('/api/v1/evaluations/fits', json=dict(
         of=of, item='spectra', kind='data')).status_code == 422
+
+
+@pytest.mark.parametrize('kind', ['model', 'mock'])
+def test_a_file_of_an_evaluation_has_its_unit_and_its_beam(client, kind):
+    # Of an observation without data, whose options state them
+    seen = through(CUBE | dict(
+        unit='mJy/beam', instrument=dict(
+            psf=dict(type='gauss', bmaj=6, bmin=4.5, bpa=30)),
+        noise=dict(type='gauss', rms=0.1)), GAS, with_mock=True)
+    response = client.post('/api/v1/evaluations/fits', json=dict(
+        of=seen, item='spectra', kind=kind))
+    with fits.open(io.BytesIO(response.content)) as hdus:
+        header = hdus[0].header
+    beam = [header[card] for card in ('BMAJ', 'BMIN', 'BPA')]
+    assert beam == pytest.approx([6 / 3600, 4.5 / 3600, 30])
+    assert astropy.units.Unit(header['BUNIT']) \
+        == astropy.units.Unit('mJy/beam')
 
 
 def test_a_lensed_galaxy_has_no_rotation_along_a_line(client):

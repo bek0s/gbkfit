@@ -137,6 +137,8 @@ class Cube:
     record : Any
         The value of the library that it is of, which can be written as
         a file, if there is one (see gbkfit.outputs.write_fits).
+    cards : Mapping
+        Those of its beam in that file, if it has one.
     measures : Measures
         What was measured of it.
     """
@@ -145,6 +147,7 @@ class Cube:
     spectral_axis: SpectralAxis | None = None
     error_kind: ErrorKind | None = None
     record: Any = None
+    cards: Mapping[str, float] = dataclasses.field(default_factory=dict)
     measures: Measures = dataclasses.field(default_factory=Measures)
 
     @property

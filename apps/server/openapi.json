@@ -834,7 +834,7 @@
           "evaluations"
         ],
         "summary": "Evaluate As Fits",
-        "description": "Return an array of an evaluation as a FITS file, with its world\ncoordinates and what it is of.",
+        "description": "Return an array of an evaluation as a FITS file, with its world\ncoordinates, its unit, its beam (`BMAJ`, `BMIN`, `BPA`: also a\nGaussian PSF) and what it is of.",
         "operationId": "evaluate_as_fits",
         "requestBody": {
           "content": {

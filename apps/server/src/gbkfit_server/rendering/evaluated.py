@@ -277,6 +277,9 @@ def items_of(
                 or not 1 <= values.ndim <= 3:
             continue
         kind = cast(ArrayKind, output.kind)
+        if record is not None and record.unit is None \
+                and kind != 'wresidual':
+            record = record._replace(unit=observation.model_unit(name)[0])
         values = np.asarray(values, dtype=np.float32)
         items.setdefault(name, {})[kind] = Cube(
             values,
@@ -284,8 +287,28 @@ def items_of(
             axis if values.ndim == 3 else None,
             'sigma' if kind == 'error' else None,
             # Of the same values, which are then not kept twice
-            None if record is None else record._replace(data=values))
+            None if record is None else record._replace(data=values),
+            _beam_cards(observation, name))
     return items
+
+
+def _beam_cards(observation: Any, item: str) -> dict[str, float]:
+    """
+    Return the cards of the beam of an item of an observation, if one
+    can say it: that which its unit is per, or else its PSF.
+    """
+    if field_of(observation) is None:
+        return {}
+    _, beam = observation.model_unit(item)
+    if beam is None:
+        psf = observation.instrument().psf()
+        beam = None if psf is None else psf.exact_beam()
+    # One for each channel has no cards
+    if beam is None or any(np.ndim(value) for value in beam):
+        return {}
+    return dict(
+        BMAJ=float(beam.bmaj) / 3600, BMIN=float(beam.bmin) / 3600,
+        BPA=float(beam.bpa))
 
 
 def _item_unit(observation: Any, item: str) -> Unit:

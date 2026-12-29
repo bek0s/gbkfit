@@ -57,7 +57,8 @@ async def evaluate_as_fits(
         server: ServerDep, body: FitsRequest, gone: GoneDep) -> Response:
     """
     Return an array of an evaluation as a FITS file, with its world
-    coordinates and what it is of.
+    coordinates, its unit, its beam (`BMAJ`, `BMIN`, `BPA`: also a
+    Gaussian PSF) and what it is of.
     """
     return FitsResponse(await server.evaluations.fits(body, gone))
 
