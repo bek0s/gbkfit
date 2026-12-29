@@ -3,6 +3,7 @@ The responses to the errors of the requests: each a problem of RFC 9457,
 of a type that programs can tell and with a message for people.
 """
 
+from collections.abc import Mapping, Sequence
 from http import HTTPMethod, HTTPStatus
 from typing import Any
 
@@ -19,7 +20,7 @@ from gbkfit_server.errors import (
     ServiceError,
     is_unavailable,
 )
-from gbkfit_server.model import Model, Problem
+from gbkfit_server.model import Model, OptionPath, Problem
 
 
 __all__ = [
@@ -116,7 +117,7 @@ def _info_of(error: Exception) -> ErrorInfo:
             # (e.g. 'body')
             problems = tuple(
                 Problem(
-                    severity='error', path=each['loc'][1:],
+                    severity='error', path=_path_of(each, error.body),
                     message=each['msg'])
                 for each in error.errors())
             if any(each['type'] == 'missing' and each['loc'] == IF_MATCH
@@ -136,6 +137,26 @@ def _info_of(error: Exception) -> ErrorInfo:
     return _info(
         'unavailable' if is_unavailable(error) else 'failed',
         error_message(error))
+
+
+def _path_of(error: Mapping[str, Any], body: Any) -> OptionPath:
+    """
+    Return the path of an error of the framework in the part of the
+    request that it is of: without the kinds of the shapes that were
+    tried there, which the framework names among its keys.
+    """
+    part, *keys = error['loc']
+    if part != 'body':
+        return tuple(keys)
+    path, value = [], body
+    for i, key in enumerate(keys):
+        is_there = key in value if isinstance(value, Mapping) \
+            else isinstance(value, Sequence) and isinstance(key, int)
+        if is_there:
+            value = value[key]
+        if is_there or error['type'] == 'missing' and i == len(keys) - 1:
+            path.append(key)
+    return tuple(path)
 
 
 def _info(

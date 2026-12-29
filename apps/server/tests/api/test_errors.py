@@ -39,14 +39,24 @@ def test_a_request_without_the_token_is_told_which_it_needs(client):
 
 
 def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
-    response = client.post('/api/v1/descriptions/galaxy', json=dict(
-        project='study', content=3))
+    response = client.post('/api/v1/piece-text', json=dict(content=3))
     assert response.status_code == 422
     error = response.json()
     assert error['type'] == 'invalid'
     [problem] = error['problems']
     assert problem['path'] == ['content']
     assert problem['message'] == error['detail']
+
+    def paths(of):
+        answer = client.post('/api/v1/evaluations', json=dict(of=of))
+        return [problem['path'] for problem in answer.json()['problems']]
+    # Without the kind that was tried, which the request does not have
+    galaxy = dict(kind='galaxy', project='study', content='disk')
+    assert paths(galaxy | dict(size='wide', more=1)) == [
+        ['of', 'size'], ['of', 'more']]
+    assert paths(dict(kind='run')) == [['of', 'run']]
+    assert {*map(tuple, paths(galaxy | dict(content=3)))} == {
+        ('of', 'content')}
 
 
 def test_a_query_parameter_that_is_none_of_the_route_is_refused(client):
