@@ -16,7 +16,7 @@ import {
   type Defs,
 } from '@/entities/library/schema';
 import { openBlock } from '@/entities/project/place';
-import type { EditedBlock } from '@/features/drafts/editing';
+import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
 import { ProblemField } from '@/shared/ui/state/Problems';

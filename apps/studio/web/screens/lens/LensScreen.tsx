@@ -61,8 +61,8 @@ export function LensScreen({ name }: { name: string }) {
   const project = useProjectPath();
   const draft = useLensDraft(project, name);
   const head = useBlockHead(project, 'lenses', name);
-  const options = draft.state?.options;
-  const properties = useMemo(() => draft.state?.properties ?? {}, [draft.state]);
+  const options = draft.value?.options;
+  const properties = useMemo(() => draft.value?.properties ?? {}, [draft.value]);
   const pieces = piecesOf(options ?? {});
   const description = useLensDescription(project, options);
   // (the description of the options as they are: none while it comes; its
@@ -181,7 +181,7 @@ export function LensScreen({ name }: { name: string }) {
       <section className="screen">
         <ScreenHead title={head.title} saving={draft} menu={head.menu} />
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-        {draft.error && !draft.loaded ? null : !draft.loaded || !options ? (
+        {draft.error && !draft.isRead ? null : !draft.isRead || !options ? (
           <p className="note screen-error">Reading the lens…</p>
         ) : (
           <SheetLayout

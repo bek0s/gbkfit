@@ -12,7 +12,7 @@ import { openBlock, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
-import { useEditedBlock } from '@/features/drafts/editing';
+import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import type { RowsContext } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
 import { usePartDescription } from '@/shared/api/queries';

@@ -20,7 +20,7 @@ import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
-import { useEditedBlock } from '@/features/drafts/editing';
+import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { SchemaForm } from '@/features/options/SchemaForm';
 import {
   blockPath,

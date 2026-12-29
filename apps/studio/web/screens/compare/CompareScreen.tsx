@@ -30,7 +30,7 @@ import { go, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { joinPath } from '@/features/data-files/FilePicker';
-import { useEditedBlock } from '@/features/drafts/editing';
+import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
 import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '@/shared/api/queries';
 import { grouped, significant, when } from '@/shared/lib/format';

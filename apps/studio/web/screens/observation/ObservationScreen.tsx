@@ -7,7 +7,7 @@
 // sees it beside the galaxy itself (see ObservationPicture). The
 // problems the library finds in it, alone, and what it notes as it
 // makes the picture are at their rows, and counted in the bar. Its
-// options are edited as a whole, and saved or reverted (see editing).
+// options are edited as a whole, and saved or reverted (see useEditedBlock).
 import { useEffect, useMemo, useState } from 'react';
 import {
   isObject,
@@ -31,7 +31,7 @@ import {
 import { go, openBlock, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { useEditedBlock } from '@/features/drafts/editing';
+import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import type { RowsContext } from '@/features/options/OptionRows';
 import {
   blockPath,

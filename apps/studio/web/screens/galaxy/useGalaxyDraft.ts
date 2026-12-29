@@ -23,7 +23,7 @@ import {
   type Param,
   type Properties,
 } from '@/entities/parameter/params';
-import { same, useSaveBlocks } from '@/features/drafts/editing';
+import { useSaveBlocks } from '@/features/drafts/useSaveBlocks';
 import {
   useBlockPath,
   useGalaxyParameters,
@@ -33,6 +33,7 @@ import {
   useSchema,
 } from '@/shared/api/queries';
 import { hasError } from '@/shared/lib/problems';
+import { isSame } from '@/shared/lib/same';
 import { useLast } from '@/shared/lib/useLast';
 
 interface State {
@@ -245,11 +246,11 @@ export function useGalaxyDraft(project: string, name: string) {
     () => (current ? withDefaults(current.properties, current.params) : state?.properties),
     [current, state],
   );
-  const paramsDirty = !same(properties, saved?.properties);
+  const paramsDirty = !isSame(properties, saved?.properties);
   const dirty =
     state !== undefined &&
     saved !== undefined &&
-    (paramsDirty || !same(state.options, saved.options));
+    (paramsDirty || !isSame(state.options, saved.options));
 
   const saving = useSaveBlocks(
     project,

@@ -47,7 +47,7 @@ import { go, useProjectPath } from '@/entities/project/place';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
-import { useSaveBlocks } from '@/features/drafts/editing';
+import { useSaveBlocks } from '@/features/drafts/useSaveBlocks';
 import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import {

@@ -26,7 +26,7 @@ import {
 import { radiiOf } from '@/entities/fit/resultValues';
 import { isObject, titled, type Defs, type Path } from '@/entities/library/schema';
 import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
-import type { EditedBlock } from '@/features/drafts/editing';
+import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/ParamList';
 import { blockPath, usePieces, useProject } from '@/shared/api/queries';

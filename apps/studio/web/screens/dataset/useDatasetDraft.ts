@@ -30,7 +30,7 @@ import {
 } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { titleOf, type Defs } from '@/entities/library/schema';
-import { useEdits } from '@/features/drafts/history';
+import { useHistory } from '@/features/drafts/useHistory';
 import type { ArrayInfo } from '@/shared/api/client';
 import {
   useDatasetCheck,
@@ -180,17 +180,14 @@ export interface DraftState {
 
 export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
   const [start] = useState({ kind: startKind, draft: startDraft });
-  const { value, set, complete, undo, redo, canUndo, canRedo } = useEdits(start);
+  const { value, edit, fill, undo, redo, canUndo, canRedo } = useHistory(start);
   const { kind, draft } = value ?? start;
   const change = (next: (draft: Draft) => Draft) =>
-    set((now) => {
-      const { kind, draft } = now ?? start;
-      return { kind, draft: next(draft) };
-    });
+    edit(({ kind, draft }) => ({ kind, draft: next(draft) }));
   return {
     kind,
     draft,
-    setKind: (next) => next !== kind && set({ kind: next, draft: newDraft(next) }),
+    setKind: (next) => next !== kind && edit(() => ({ kind: next, draft: newDraft(next) })),
     setItem: (key, item) =>
       change((now) => {
         const next = withItems(now, { ...now.items, [key]: item });
@@ -207,7 +204,7 @@ export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
     setSpectral: (spectral) => change((now) => ({ ...now, spectral })),
     setEdits: (edits) => change((now) => ({ ...now, edits })),
     setFootprint: (footprint) => change((now) => ({ ...now, footprint })),
-    keepOver: (said) => complete(({ kind, draft }) => ({ kind, draft: { ...draft, ...said } })),
+    keepOver: (said) => fill(({ kind, draft }) => ({ kind, draft: { ...draft, ...said } })),
     undo,
     redo,
     canUndo,

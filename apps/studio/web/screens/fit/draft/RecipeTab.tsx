@@ -57,7 +57,7 @@ import type { BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
 import { go, openBlock } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
-import type { EditedBlock } from '@/features/drafts/editing';
+import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import {
   FitterOptionRows,
   fitterOptionsText,

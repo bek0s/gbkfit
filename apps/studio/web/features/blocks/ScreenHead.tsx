@@ -4,7 +4,7 @@
 // and Save, or the actions of the screen in their place; and its menu. Why
 // something of it failed is said on a line under the bar.
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { Saving } from '@/features/drafts/editing';
+import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
 import { BarButton, Button } from '@/shared/ui/button/buttons';
 import { RedoIcon, UndoIcon } from '@/shared/ui/icons/icons';
@@ -76,8 +76,7 @@ export function Slash() {
   );
 }
 
-// Undo and redo, of an editor with a history; Revert, and Save (also
-// Ctrl+S)
+// Undo and redo; Revert, and Save (also Ctrl+S)
 function SaveControls({ saving: s }: { saving: Saving }) {
   const older = useOlder();
   const save = () => void s.save().catch(() => undefined);
@@ -89,11 +88,9 @@ function SaveControls({ saving: s }: { saving: Saving }) {
   });
   return (
     <>
-      {s.undo && s.redo && (
-        <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />
-      )}
+      <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />
       <BarButton
-        disabled={!s.dirty || (s.lacking ?? 0) > 0}
+        disabled={!s.dirty || s.lacking > 0}
         title="Back to what is saved"
         onClick={s.revert}
       >
@@ -137,7 +134,7 @@ export function UndoRedo({
   redo,
   canUndo,
   canRedo,
-}: Required<Pick<Saving, 'undo' | 'redo'>> & Pick<Saving, 'canUndo' | 'canRedo'>) {
+}: Pick<Saving, 'undo' | 'redo' | 'canUndo' | 'canRedo'>) {
   useControlKeys((key, event) => {
     const typing =
       event.target instanceof HTMLElement &&

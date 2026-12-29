@@ -1,99 +1,20 @@
-// A block of the project being edited: its options as saved, as edited
-// (with a history, see useEdits), and how they are saved (see
-// useSaveBlocks) or reverted, as the head of its screen does (see
-// SaveControls).
-import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
+// The saving of the edits of a screen in the files of the project.
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { isObject, type Defs, type Options } from '@/entities/library/schema';
+import type { Options } from '@/entities/library/schema';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { areSeveral, usersOf } from '@/entities/project/links';
 import { freeName } from '@/entities/project/names';
 import { leaveThen, openNew, reopen } from '@/entities/project/place';
 import {
   keys,
-  useBlockPath,
   useCreateBlock,
-  usePiece,
   useProject,
   useReadBlocks,
-  useSchema,
   useUpdateBlock,
 } from '@/shared/api/queries';
-import { useUnsaved } from '@/shared/lib/unsaved';
-import { useEdits } from './history';
+import { isSame } from '@/shared/lib/same';
 import { changedElsewhere, sharedBlock, type SharedAnswer } from './questions';
-
-// The saving of the edits of a screen
-export interface Saving {
-  dirty: boolean;
-  // Of what is as its file has it, how many values its file lacks: a save
-  // writes the defaults that the page shows of them
-  lacking?: number;
-  saving: boolean;
-  saveError: Error | null;
-  // (fails as saveError says)
-  save: () => Promise<void>;
-  revert: () => void;
-  // (of an editor with a history)
-  undo?: () => void;
-  redo?: () => void;
-  canUndo?: boolean;
-  canRedo?: boolean;
-}
-
-export interface EditedBlock extends Saving {
-  path: string;
-  // The options as edited (as saved until edited; undefined: not read)
-  options: Options | undefined;
-  error: Error | null;
-  // Change them: to others, or to a change of those shown
-  set: (options: Options) => void;
-  edit: (change: (options: Options) => Options) => void;
-  // Complete them with what follows from them: saved with them, but not
-  // an edit (none to undo, nor to save)
-  complete: (change: (options: Options) => Options) => void;
-  // Write them as they are shown (nothing, if the file has them so)
-  save: () => Promise<void>;
-  // The schema of the library, and the blocks of the project by folder
-  defs: Defs | undefined;
-  blocks: Record<string, string[]>;
-}
-
-export function useEditedBlock(project: string, folder: BlockFolder, name: string): EditedBlock {
-  const path = useBlockPath(project, folder, name);
-  const piece = usePiece(path);
-  const schema = useSchema();
-  const info = useProject(project);
-  const saved = isObject(piece.data) ? piece.data : undefined;
-  const edits = useEdits(saved);
-  const draft = edits.value;
-  const saving = useSaveBlocks(project, [{ folder, name, saved }], draft !== null);
-  const written = draft === null || JSON.stringify(draft) === JSON.stringify(saved);
-  const dirty = !written && JSON.stringify(draft) !== JSON.stringify(edits.completed);
-  useUnsaved(dirty);
-  return {
-    path,
-    options: draft ?? saved,
-    error: piece.error ?? schema.error,
-    dirty,
-    set: edits.set,
-    edit: (change) => edits.set((current) => change(current ?? saved ?? {})),
-    complete: edits.complete,
-    save: async () => {
-      if (written) return;
-      if (await saving.save([draft])) edits.settle(draft);
-    },
-    revert: () => edits.set(null),
-    undo: edits.undo,
-    redo: edits.redo,
-    canUndo: edits.canUndo,
-    canRedo: edits.canRedo,
-    saving: saving.isPending,
-    saveError: saving.error,
-    defs: schema.data?.$defs as Defs | undefined,
-    blocks: info.data?.pieces ?? {},
-  };
-}
 
 // A block, by its folder, and its contents as saved (undefined: there is none
 // of it)
@@ -102,6 +23,9 @@ interface SavedBlock<Folder> {
   name: string;
   saved: Options | undefined;
 }
+
+// The blocks that are one on a screen: the one that it is of first
+export type SavedBlocks = [SavedBlock<BlockFolder>, ...SavedBlock<string>[]];
 
 // The saving of the edits of blocks of a project that are one on their
 // screen (e.g. a galaxy and its params block), of their contents
@@ -112,11 +36,7 @@ interface SavedBlock<Folder> {
 // If several others use them, the user is asked where the edits go first
 // (see SharedBlockDialog): saved as new blocks, under a free
 // name to be typed, their screen opens in the place of this one.
-export function useSaveBlocks(
-  project: string,
-  blocks: [SavedBlock<BlockFolder>, ...SavedBlock<string>[]],
-  edited: boolean,
-) {
+export function useSaveBlocks(project: string, blocks: SavedBlocks, edited: boolean) {
   const info = useProject(project).data;
   const client = useQueryClient();
   const read = useReadBlocks(project);
@@ -142,7 +62,7 @@ export function useSaveBlocks(
     const files = await read(blocks);
     if (
       files.some(
-        (file, i) => !same(file.content, base.current[i]) && !same(file.content, contents[i]),
+        (file, i) => !isSame(file.content, base.current[i]) && !isSame(file.content, contents[i]),
       )
     ) {
       const answer = await changedElsewhere.ask(null);
@@ -158,7 +78,7 @@ export function useSaveBlocks(
       const content = contents[i] ?? file.content;
       if (content !== undefined && file.content === undefined)
         await create.mutateAsync({ folder: blocks[i].folder, name: blocks[i].name, content });
-      else if (content !== undefined && !same(content, file.content))
+      else if (content !== undefined && !isSame(content, file.content))
         await update.mutateAsync({ path: file.path, content });
       base.current[i] = content;
     }
@@ -187,14 +107,10 @@ export function useSaveBlocks(
     ask,
     write,
     save: async (contents: (Options | undefined)[]): Promise<boolean> => {
-      const to = await ask(!same(contents[0], blocks[0].saved));
+      const to = await ask(!isSame(contents[0], blocks[0].saved));
       return to !== null && write(contents, to);
     },
     isPending: saving.isPending,
     error: saving.error,
   };
 }
-
-// Whether two contents are the same, whatever the order of their options
-export const same = (a: Options | undefined, b: Options | undefined) =>
-  hashKey([a]) === hashKey([b]);

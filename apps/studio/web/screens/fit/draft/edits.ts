@@ -18,7 +18,7 @@ import {
   withValues,
   type Setting,
 } from '@/entities/parameter/params';
-import type { EditedBlock } from '@/features/drafts/editing';
+import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 
 interface ParamEdits {
   // (of every parameter, by its name; the settings those of the properties)

@@ -30,7 +30,7 @@ import { showRun, usePlace, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { useMake } from '@/features/blocks/NewBlock';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
-import { useEditedBlock } from '@/features/drafts/editing';
+import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFitterOptions } from '@/features/options/fitterOptions';
 import {
   useDevices,
@@ -98,14 +98,14 @@ export function FitScreen({ name }: { name: string }) {
     description.isSuccess && !description.isPlaceholderData && settled === draft.options;
   // (its flux scales that nothing gives a value are solved from the data,
   // as the recipe then says; its checks wait for it to)
-  const { options, complete } = draft;
+  const { options, fill } = draft;
   const isUnsolved =
     parameters !== undefined &&
     options !== undefined &&
     (isDescribed ? withSolves(options, parameters) !== options : parameters.some(needsSolve));
   useEffect(() => {
-    if (isDescribed && isUnsolved) complete((s) => withSolves(s, parameters));
-  }, [isDescribed, isUnsolved, parameters, complete]);
+    if (isDescribed && isUnsolved) fill((s) => withSolves(s, parameters));
+  }, [isDescribed, isUnsolved, parameters, fill]);
   const isPending = description.isPending || isUnsolved;
   const problems = useMemo(
     () => (isPending ? [] : (description.data?.problems ?? [])),
