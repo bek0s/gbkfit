@@ -6,6 +6,7 @@ machine (LocalExecutor) or elsewhere (e.g. a cluster, later).
 
 import asyncio
 import json
+import logging
 import os
 import signal
 import tempfile
@@ -13,6 +14,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
+from gbkfit.config import error_message
 from gbkfit_server.processes.module import ModuleProcess
 
 
@@ -25,6 +27,8 @@ __all__ = [
     'Process'
 ]
 
+
+_log = logging.getLogger(__name__)
 
 # What a task writes before a mistake of what it was given
 _MISTAKE = 'error: '
@@ -118,8 +122,15 @@ class Execution:
         self.is_stopped = True
 
     async def run(self) -> Ended:
-        """Run it to its end."""
-        self._process = process = await self._executor.start(*self._given)
+        """Run it to its end, also if it cannot start."""
+        try:
+            process = await self._executor.start(*self._given)
+        except OSError as e:
+            return Ended(str(e), '', None)
+        except Exception as e:  # noqa: BLE001
+            _log.exception("the task %s could not start", self._given[0])
+            return Ended(error_message(e), '', None)
+        self._process = process
         if self.is_stopped:
             process.interrupt()
         status = await process.wait()

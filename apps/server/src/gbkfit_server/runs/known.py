@@ -9,7 +9,7 @@ import asyncio
 import dataclasses
 import datetime
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Literal, NamedTuple
 
 import gbkfit.outputs
@@ -21,7 +21,7 @@ from gbkfit_server.events import Publisher
 from gbkfit_server.workspace.run_folders import set_paused
 from gbkfit_server.workspace.workspace import Workspace
 
-from .executor import Execution
+from .executor import Ended, Execution
 from .files import (
     NEVER_STARTED,
     EndedFacts,
@@ -127,7 +127,8 @@ class Launch:
     as it was asked for (None: it goes on); its task, when its manifest
     was written before (ns; None: there was none), when it was asked for
     and when it ended, what its process said as it failed, and the last
-    lines that it wrote (None: it did not fail).
+    lines that it wrote (None: it did not fail). The run changes it (see
+    KnownRun).
     """
     job: Job
     setup_file: str
@@ -152,7 +153,8 @@ class KnownRun:
     A run: its files as last read (None: it has no manifest, or one that
     cannot be read, and why), how this server started it (None: it did
     not), whether it was asked to stop, the reports of its progress, and
-    as it was last told.
+    as it was last told. Its state follows from these, which only its
+    own methods change.
     """
     place: Place
     files: RunFiles | None = None
@@ -194,6 +196,69 @@ class KnownRun:
         if self.is_older:
             return "its project was made with an older GBKFIT: update it first"
         return self.files.not_resumed
+
+    def queue(self, launch: Launch) -> None:
+        """It waits for its turn to start, or to go on."""
+        self.launch = launch
+
+    def start(self) -> None:
+        """Its turn has come: its process starts."""
+        assert self.launch is not None
+        self.launch.stage = 'starts'
+
+    def stop(self) -> None:
+        """It was asked to stop, and does once its process has ended."""
+        self.is_stopping = True
+
+    def end(self, ended: Ended, has_begun: bool) -> None:
+        """
+        Its process has ended (has_begun: after it had written its
+        manifest).
+        """
+        launch = self.launch
+        assert launch is not None
+        launch.ended = datetime.datetime.now(datetime.UTC)
+        launch.stage = 'ended' if has_begun else 'broke'
+        if ended.problem is not None:
+            launch.words = ended.problem
+            launch.log_end = ended.log_end or None
+
+    def withdraw(self) -> None:
+        """
+        It is as it was before it was to go on, as nothing was written
+        since.
+        """
+        self.launch, self.is_stopping = None, False
+
+    def take(self, read: _Read) -> None:
+        """Take what was read of it."""
+        self.files, self.unreadable = read.files, read.unreadable
+        self.is_older = read.is_older
+        self.reports, self.progress = read.reports, read.progress
+        if not self.is_going:
+            self.is_stopping = False
+
+    def note(self, count: Callable[[], int]) -> bool:
+        """
+        Note it as it is to be told now, and return whether its state or
+        its files changed since: it then has the next order that count
+        gives. Its progress is no such change.
+        """
+        shape, before = _shape_of(self), self.told
+        files = self.own_files
+        products = () if files is None else tuple(
+            product.path for product in files.manifest.products())
+        if before is not None and products == self.told_files \
+                and _without_progress(before) == _without_progress(shape):
+            if isinstance(before, RunningRun):
+                self.told = before.model_copy(
+                    update=dict(progress=self.progress))
+            return False
+        order = count()
+        self.told_files = products
+        self.told = shape if isinstance(shape, UnreadableRun) \
+            else shape.model_copy(update=dict(order=order))
+        return True
 
 
 class _Read(NamedTuple):
@@ -459,11 +524,7 @@ class KnownRuns:
     def _take(self, known: KnownRun, read: _Read, is_told: bool) -> None:
         """Take what was read of a run, and tell it if so asked."""
         before = known.progress
-        known.files, known.unreadable = read.files, read.unreadable
-        known.is_older = read.is_older
-        known.reports, known.progress = read.reports, read.progress
-        if not known.is_going:
-            known.is_stopping = False
+        known.take(read)
         self._note(known, is_told)
         if is_told and known.progress is not None \
                 and known.progress != before \
@@ -474,26 +535,13 @@ class KnownRuns:
 
     def _note(self, known: KnownRun, is_told: bool) -> None:
         """
-        Note a run as it is now, and tell it if so asked; its order is
-        raised if its state or its files changed, not its progress.
+        Note a run as it is now, and tell it, if it changed and if so
+        asked.
         """
-        shape = _shape_of(known)
-        files = known.own_files
-        products = () if files is None else tuple(
-            product.path for product in files.manifest.products())
         before = known.told
-        if before is not None and products == known.told_files \
-                and _without_progress(before) == _without_progress(shape):
-            if isinstance(before, RunningRun):
-                known.told = before.model_copy(
-                    update=dict(progress=known.progress))
+        is_changed, told = known.note(self._events.count), known.told
+        if not is_changed or told is None or isinstance(told, UnreadableRun):
             return
-        order = self._events.count()
-        known.told_files = products
-        if isinstance(shape, UnreadableRun):
-            known.told = shape
-            return
-        known.told = told = shape.model_copy(update=dict(order=order))
         run = known.place.run
         if isinstance(told, WaitingRun | RunningRun) and run in self._ended:
             self._ended.remove(run)

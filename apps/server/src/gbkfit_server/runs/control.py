@@ -6,7 +6,6 @@ others wait, in the order they were asked for.
 
 import asyncio
 import datetime
-import logging
 import os
 from collections.abc import Callable
 from functools import partial
@@ -14,7 +13,6 @@ from functools import partial
 import gbkfit.outputs
 import gbkfit.project
 import gbkfit.setup
-from gbkfit.config import error_message
 from gbkfit_server.errors import (
     InUse,
     Invalid,
@@ -38,9 +36,6 @@ from .requests import KnownRequests
 __all__ = [
     'RunControl'
 ]
-
-
-_log = logging.getLogger(__name__)
 
 
 class RunControl:
@@ -186,35 +181,38 @@ class RunControl:
                 config=setup, output_dir=path, if_exists='overwrite',
                 texts=texts)
             known = KnownRun(place)
-            known.launch = Launch(
-                self._job(known, setup), setup, texts, Execution(
-                    self._executor, 'fit', options, workspace.root),
-                before=None, asked=_now())
-            self._jobs.add(known.launch.job)
+            self._queue(
+                known, setup, texts,
+                Execution(self._executor, 'fit', options, workspace.root))
             self._runs.add(known)
         return known
 
     def _take_up(self, known: KnownRun) -> None:
-        """Make the launch of a run that is to go on (see resume)."""
+        """Let a run be one that is to go on (see resume)."""
         workspace, place = self._workspace, known.place
         with workspace.writing(place.run):
             if not os.path.isdir(place.path):
                 raise NotFound(f"no run {place.number} of {place.setup}")
             project = workspace.open_project(place.project)
-            setup = project.piece_file('setups', place.setup)
-            known.launch = Launch(
-                self._job(known, setup), setup, None, Execution(
+            self._queue(
+                known, project.piece_file('setups', place.setup), None,
+                Execution(
                     self._executor, 'resume', dict(output_dir=place.path),
-                    workspace.root),
-                before=manifest_time(place.path), asked=_now())
-            self._jobs.add(known.launch.job)
+                    workspace.root))
 
-    def _job(self, known: KnownRun, setup: str) -> Job:
-        """Return the job of a run of a setup (its file)."""
-        return Job(
-            'run', _name(known), (known.place.path, setup),
-            do=partial(self._run, known),
+    def _queue(
+            self, known: KnownRun, setup: str, texts: dict[str, str] | None,
+            execution: Execution
+    ) -> None:
+        """Make the job of a run of a setup (see Launch)."""
+        path = known.place.path
+        job = Job(
+            'run', _name(known), (path, setup), do=partial(self._run, known),
             stop=partial(self._stop_at_end, known))
+        known.queue(Launch(
+            job, setup, texts, execution, before=manifest_time(path),
+            asked=_now()))
+        self._jobs.add(job)
 
     def _begin(self, known: KnownRun) -> None:
         """Let a run that was launched wait for its turn."""
@@ -228,30 +226,16 @@ class RunControl:
         assert launch is not None
         if launch.execution.is_stopped:
             return
-        launch.stage = 'starts'
+        known.start()
         self._runs.tell(known)
         self._make_room()
-        try:
-            ended = await launch.execution.run()
-            if ended.problem is not None:
-                launch.words = ended.problem
-                launch.log_end = ended.log_end or None
-        except OSError as e:
-            launch.words = str(e)
-        except Exception as e:  # noqa: BLE001
-            _log.exception("the run %s failed", known.place.run)
-            launch.words = error_message(e)
-        await self._settle(known, launch)
-
-    async def _settle(self, known: KnownRun, launch: Launch) -> None:
-        """Tell how a run ended whose process has."""
-        launch.ended = _now()
+        ended = await launch.execution.run()
         has_begun = await asyncio.to_thread(
             manifest_time, known.place.path) != launch.before
         if launch.execution.is_stopped and not has_begun:
             await self._withdraw(known, launch)
             return
-        launch.stage = 'ended' if has_begun else 'broke'
+        known.end(ended, has_begun)
         async with self._runs.reading:
             await self._runs.find(known.place.run)
 
@@ -261,7 +245,7 @@ class RunControl:
         one that was to go on is as it was.
         """
         if launch.texts is None:
-            known.launch, known.is_stopping = None, False
+            known.withdraw()
             self._runs.tell(known)
             return
         async with self._runs.reading:
@@ -313,7 +297,7 @@ class RunControl:
                 return
             case _:
                 return
-        known.is_stopping = True
+        known.stop()
         self._runs.tell(known)
 
     def _interrupt(self, known: KnownRun) -> None:
