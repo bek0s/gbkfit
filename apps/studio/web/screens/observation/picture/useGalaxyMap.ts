@@ -38,9 +38,9 @@ export function useGalaxyMap({
   width: number;
   moved: Offset;
   quantity: Quantity;
-}): { map: SkyMap | undefined; isFailed: boolean } {
+}): { map: SkyMap | undefined; isStale: boolean } {
   const [x, y] = field?.centre ?? [0, 0];
-  const { data, error } = useLastAnswer(
+  const { data, isStale } = useLastAnswer(
     useGalaxyMaps(
       field && galaxy
         ? {
@@ -69,5 +69,5 @@ export function useGalaxyMap({
       unit: isLight ? '' : 'km/s',
     };
   }, [data, quantity, x, y]);
-  return { map: useLast(map), isFailed: error !== null };
+  return { map: useLast(map), isStale };
 }

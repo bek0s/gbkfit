@@ -1,9 +1,7 @@
-import { useDebouncedValue } from '@mantine/hooks';
-import { useMemo } from 'react';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { Options } from '@/entities/library/schema';
 import { useLast, useLastAnswer } from '@/shared/lib/useLast';
-import { TEST, type DrawnGalaxy, type GalaxyShown, type Offset } from './useGalaxyShown';
+import { TEST, type GalaxyShown } from './useGalaxyShown';
 
 // The kinds of observations that can be drawn: on a grid of pixels, along a slit,
 // and in regions
@@ -18,22 +16,13 @@ const DRAWN = [
 
 export const isDrawn = (type: unknown): boolean => DRAWN.includes(String(type));
 
-// What the views are of
-interface Asked {
-  galaxy: DrawnGalaxy | null;
-  options: Options;
-  canDraw: boolean | null;
-  // How far the server moves a galaxy of the project that is dragged
-  moved: Offset | null;
-}
-
 export interface ObservedGalaxy {
-  asked: Asked;
   // What the server drew last, also while it draws the next, or cannot
   data: Evaluated | undefined;
   // The last that was drawn of what was asked
   last: Evaluated | undefined;
-  isFetching: boolean;
+  // Whether the next is late
+  isLate: boolean;
   // Why it could not be drawn
   failed: string | null;
 }
@@ -41,10 +30,7 @@ export interface ObservedGalaxy {
 /** What a galaxy observed is called. */
 export const nameOf = ({ of }: Evaluated) => ('title' in of ? of.title : undefined);
 
-const SETTLE_MS = 150;
-
-// The galaxy of the picture as the observation sees it, drawn by the server as the
-// edits and the knobs settle
+// The galaxy of the picture as the observation sees it, drawn by the server
 export function useObservedGalaxy({
   project,
   options,
@@ -54,40 +40,36 @@ export function useObservedGalaxy({
 }: {
   project: string;
   options: Options;
-  // Whether the observation has no error; null: not known yet
-  canDraw: boolean | null;
+  // Whether the observation had no error, as last known
+  canDraw: boolean;
   shown: GalaxyShown;
   // Whether it is drawn with the noise of the observation too
   isNoisy: boolean;
 }): ObservedGalaxy {
-  // Compared by what it says, as each render makes it anew
-  const now: Asked = { galaxy, options, canDraw, moved: picked === null ? null : shift };
-  const [askedKey] = useDebouncedValue(JSON.stringify(now), SETTLE_MS);
-  const asked = useMemo(() => JSON.parse(askedKey) as Asked, [askedKey]);
-  const { label } = asked.galaxy ?? {};
   const drawn = useEvaluation(
-    asked.galaxy && asked.canDraw === true && isDrawn(asked.options.type)
+    galaxy && canDraw && isDrawn(options.type)
       ? {
           kind: 'galaxy-through',
           project,
-          content: asked.galaxy.options,
-          values: asked.galaxy.properties,
-          title: asked.galaxy.label,
-          observation: asked.options,
+          content: galaxy.options,
+          values: galaxy.properties,
+          title: galaxy.label,
+          observation: options,
           dataset: null,
-          shift: asked.moved ?? [0, 0],
+          // (the test galaxy is moved itself)
+          shift: (picked !== null && shift) || [0, 0],
           with_mock: isNoisy,
         }
       : null,
   );
   const { data, error } = useLastAnswer(drawn);
   const last = useLast(drawn.isPlaceholderData ? undefined : drawn.data);
+  const label = galaxy?.label;
   const of = label === TEST ? 'the test galaxy' : (label ?? 'the galaxy');
   return {
-    asked,
     data,
     last,
-    isFetching: drawn.isFetching,
+    isLate: drawn.isLate,
     failed: error && `${of}: ${error.message}`,
   };
 }

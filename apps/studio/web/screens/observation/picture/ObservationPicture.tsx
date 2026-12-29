@@ -12,8 +12,9 @@
 // which counts it with the problems.
 //
 // The picture keeps its last state while the next is made, and while the observation
-// or the galaxy cannot be drawn: it is then dimmed, and says why beside its name, so
-// that nothing moves or flashes, and nothing old passes for new.
+// or the galaxy cannot be drawn: it is then dimmed, as it is while the next is late,
+// and says why beside its name, so that nothing moves or flashes, and nothing old
+// passes for new.
 import { useEffect, useMemo, useState } from 'react';
 import type { Options } from '@/entities/library/schema';
 import type { Ellipse } from '@/entities/observation/observationOptions';
@@ -116,8 +117,15 @@ export function ObservationPicture({
   // As the observation sees the galaxy
   const shown = useGalaxyShown(project, sampled, seesLines(options));
   const { picked, shift } = shown;
-  const observed = useObservedGalaxy({ project, options, canDraw, shown, isNoisy });
-  const { asked, last, failed } = observed;
+  const couldDraw = useLast(canDraw ?? undefined);
+  const observed = useObservedGalaxy({
+    project,
+    options,
+    canDraw: couldDraw === true,
+    shown,
+    isNoisy,
+  });
+  const { last, failed } = observed;
   const spectra = useObservedSpectra(observed.data, isNoisy);
   const observedMap = useObservedMap({
     observed: observed.data,
@@ -141,10 +149,10 @@ export function ObservationPicture({
   // Before the observation
   const galaxy = useGalaxyMap({
     project,
-    galaxy: isDrawn(type) ? asked.galaxy : null,
+    galaxy: isDrawn(type) ? shown.galaxy : null,
     field,
     width,
-    moved: (picked !== null && asked.moved) || [0, 0],
+    moved: (picked !== null && shift) || [0, 0],
     quantity,
   });
   const home = homeOf(picked, field, last);
@@ -175,11 +183,11 @@ export function ObservationPicture({
     inRegions,
   });
 
-  const couldDraw = useLast(canDraw ?? undefined) ?? true;
-  const isStale = !couldDraw || failed !== null;
-  const isSlow = useLasting(observed.isFetching || observedMap.isPending, SLOW_MS);
+  const isWrong = couldDraw === false || failed !== null;
+  const isStale = isWrong || observed.isLate;
+  const isSlow = useLasting(observedMap.isPending, SLOW_MS) || observed.isLate;
   const note = ((): PictureNote | null => {
-    if (!couldDraw)
+    if (couldDraw === false)
       return { text: unsampled ?? 'The observation has an error', isBad: unsampled === null };
     if (failed !== null) return { text: failed, isBad: true };
     if (isSlow) return { text: seen ? 'drawing the next…' : 'drawing…', isBad: false };
@@ -188,14 +196,14 @@ export function ObservationPicture({
   })();
   // What the picture says of the observation and the galaxy, if it is of them as
   // they are
-  const current = !isStale && last && nameOf(last) === asked.galaxy?.label ? last : undefined;
+  const current = !isWrong && last && nameOf(last) === shown.galaxy?.label ? last : undefined;
   const notesKey = JSON.stringify(current?.problems.map(({ message }) => message) ?? []);
   useEffect(() => onNotes(JSON.parse(notesKey) as string[]), [notesKey, onNotes]);
   useEffect(() => () => onNotes([]), [onNotes]);
 
   if (!isDrawn(type)) return <NoPicture title={`No picture of ${kindTitle.toLowerCase()} yet`} />;
-  if (!seen && (!couldDraw || !field))
-    return couldDraw && isReading ? (
+  if (!seen && (couldDraw === false || !field))
+    return couldDraw !== false && isReading ? (
       <NoPicture title="Reading the observation…" />
     ) : (
       <NothingToDraw unsampled={unsampled} />
@@ -296,7 +304,7 @@ export function ObservationPicture({
               />
             </figure>
           )}
-          <figure data-stale={galaxy.isFailed || failed !== null || undefined}>
+          <figure data-stale={galaxy.isStale || failed !== null || undefined}>
             <FigureTitle
               title={picked ?? 'The galaxy'}
               about={<AboutGalaxy placement={current?.placement} />}
