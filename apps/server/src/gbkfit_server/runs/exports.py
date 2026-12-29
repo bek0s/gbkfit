@@ -12,14 +12,10 @@ from pathlib import Path
 from typing import IO, Any
 
 import gbkfit.setup
-from gbkfit.config import (
-    FORMAT_VERSION,
-    config_text,
-    paths_relative_to,
-    resolve_path,
-)
+from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.model import Model
+from gbkfit_server.workspace.named_files import NamedFile, named_files
 from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -149,15 +145,11 @@ class Exports:
             read = gbkfit.setup.read_config(filename)
         name = setup.replace('/', '-')
         files: dict[str, RecipeFile] = {}
-        for leaf in list(gbkfit.setup.setup_leaves(read.config)):
-            if leaf.kind != 'file':
-                continue
-            with paths_relative_to(read.root):
-                full = os.path.abspath(resolve_path(leaf.value))
-            if full not in files:
-                files[full] = _recipe_file(
-                    leaf.value, full, {file.name for file in files.values()})
-            _replace(read.config, leaf.path, files[full].name)
+        for named in list(named_files(read.config, read.root)):
+            if named.path not in files:
+                files[named.path] = _recipe_file(
+                    named, {file.name for file in files.values()})
+            _replace(read.config, named.option, files[named.path].name)
         sections = {k: v for k, v in read.config.items() if k != 'driver'}
         command = f"gbkfit-cli fit {shlex.quote(f'{name}.yaml')}"
         text = (
@@ -166,20 +158,20 @@ class Exports:
         return ExportedRecipe(name, command, text, list(files.values()))
 
 
-def _recipe_file(given: str, path: str, taken: set[str]) -> RecipeFile:
+def _recipe_file(named: NamedFile, taken: set[str]) -> RecipeFile:
     """
-    Return the file of a recipe at a path (given: as the recipe names
-    it), by its own name, in a folder of a number if another file has
-    it (e.g. 'data/2/cube.fits').
+    Return a file that a recipe names, by its own name, in a folder of a
+    number if another file has it (e.g. 'data/2/cube.fits').
     """
-    if not os.path.exists(path):
-        raise NotFound(f"the recipe names the file '{given}', which is missing")
-    base = os.path.basename(path)
+    if not os.path.exists(named.path):
+        raise NotFound(
+            f"the recipe names the file '{named.given}', which is missing")
+    base = os.path.basename(named.path)
     name, number = f'{_FOLDER}/{base}', 2
     while name in taken:
         name, number = f'{_FOLDER}/{number}/{base}', number + 1
-    return RecipeFile(
-        name, path, sum(file.stat().st_size for file in _files_of(path)))
+    return RecipeFile(name, named.path, sum(
+        file.stat().st_size for file in _files_of(named.path)))
 
 
 def _files_of(path: str) -> list[Path]:
