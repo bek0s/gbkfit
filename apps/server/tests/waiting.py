@@ -2,6 +2,8 @@
 
 import asyncio
 
+from gbkfit_server.errors import InUse
+
 
 async def until(condition, timeout=60):
     """Wait until a condition holds."""
@@ -10,6 +12,15 @@ async def until(condition, timeout=60):
             return
         await asyncio.sleep(0.05)
     raise TimeoutError("the condition did not come to hold")
+
+
+def is_idle(server, path='study'):
+    """Check whether nothing is at work somewhere (see Jobs.idle)."""
+    try:
+        with server.jobs.idle(path):
+            return True
+    except InUse:
+        return False
 
 
 def follow(server):

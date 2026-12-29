@@ -10,7 +10,7 @@ import pytest
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.errors import InUse, NotFound
+from gbkfit_server.errors import NotFound
 from gbkfit_server.runs import known
 from gbkfit_server.runs.models import (
     ProgressChanged,
@@ -22,7 +22,7 @@ from gbkfit_server.server import Server
 from gbkfit_server.workspace.projects import rename_project
 
 from stand_ins import FitsHere, change_process, ended_process, write_fit
-from waiting import follow, until
+from waiting import follow, is_idle, until
 
 
 RUN = 'study/runs/disk/1'
@@ -86,8 +86,6 @@ def test_a_run_of_the_command_line_is_followed(root):
         before = len(events)
         await asyncio.sleep(0.1)
         assert len(events) == before
-        with pytest.raises(InUse, match='still running'):
-            rename_project(server.workspace, 'study', 'new')
         writer.close('complete')
         await until(lambda: events[-1].type == 'run'
                     and events[-1].run.state == 'complete')
@@ -238,7 +236,7 @@ def test_what_ended_lately_is_told_to_who_connects(root):
             await until(lambda count=number: len(fits.processes) > count)
             fits.processes[-1].write()
             fits.processes[-1].end('complete')
-            await until(lambda: not server.runs.launched())
+            await until(lambda: is_idle(server))
         await server.control.start(StartRun(
             request_id='last', project='study', setup='disk'))
         shown = server.snapshot(()).runs

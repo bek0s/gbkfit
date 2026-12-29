@@ -47,4 +47,4 @@ async def keep_preparation(server: ServerDep, id_: _Id) -> Preparation:
     response_class=Response)
 async def stop_preparation(server: ServerDep, id_: _Id) -> None:
     """Cancel a preparation, unless it has ended."""
-    server.preparations.stop(id_)
+    await server.preparations.stop(id_)

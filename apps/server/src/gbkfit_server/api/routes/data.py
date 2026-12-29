@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, Response, status
 
 from gbkfit_server.api.contract import BINARY
-from gbkfit_server.api.dependencies import ServerDep, check_idle
+from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.workspace import data
 from gbkfit_server.workspace.data import (
     DataFileName,
@@ -59,8 +59,8 @@ def delete_data_file(server: ServerDep, file: str) -> None:
     project names it (a piece, a setup or a run) or a preparation uses
     it.
     """
-    check_idle(server, file)
-    data.delete_data(server.workspace, file)
+    with server.jobs.idle(file):
+        data.delete_data(server.workspace, file)
 
 
 @router.post(

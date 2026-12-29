@@ -29,6 +29,7 @@ from .files import (
     RunFiles,
     read_files,
 )
+from .jobs import Job
 from .models import (
     AnyRun,
     EndedRun,
@@ -121,13 +122,14 @@ class Place(NamedTuple):
 @dataclasses.dataclass(eq=False)
 class Launch:
     """
-    How this server starts a run, or started it: its setup (its file,
-    absolute); of a new run, the texts of the setup and its pieces as it
-    was asked for (None: it goes on); its task, when its manifest was
-    written before (ns; None: there was none), when it was asked for and
-    when it ended, what its process said as it failed, and the last
+    How this server starts a run, or started it: its job; its setup (its
+    file, absolute); of a new run, the texts of the setup and its pieces
+    as it was asked for (None: it goes on); its task, when its manifest
+    was written before (ns; None: there was none), when it was asked for
+    and when it ended, what its process said as it failed, and the last
     lines that it wrote (None: it did not fail).
     """
+    job: Job
     setup_file: str
     texts: Mapping[str, str] | None
     execution: Execution
@@ -341,12 +343,6 @@ class KnownRuns:
             project=known.place.project, run=run,
             order=self._events.count()))
 
-    def launched(self) -> list[KnownRun]:
-        """Return the runs that this server starts or has started."""
-        return [
-            known for known in self._runs.values()
-            if known.launch is not None and known.launch.is_active]
-
     def launch_of(self, run: str) -> Launch | None:
         """
         Return how this server starts a new run, by its folder; None if
@@ -357,21 +353,6 @@ class KnownRuns:
         is_new = launch is not None and launch.is_active \
             and launch.texts is not None
         return launch if is_new else None
-
-    def busy(self, relative: str) -> int:
-        """
-        Return how many runs that this server starts, or has a process
-        of, are of a folder of the workspace (e.g. a project), or of a
-        setup (its file).
-        """
-        path = self._workspace.path(relative)
-        inside = path + os.sep
-        # Not changed meanwhile, whatever the thread
-        return sum(
-            known.launch is not None and known.launch.is_active and any(
-                f'{own}{os.sep}'.startswith(inside)
-                for own in (known.place.path, known.launch.setup_file))
-            for known in list(self._runs.values()))
 
     def _of(self, project: str) -> list[KnownRun]:
         """Return the runs of a project, by setup and number."""

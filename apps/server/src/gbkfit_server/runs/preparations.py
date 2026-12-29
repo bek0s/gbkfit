@@ -12,6 +12,7 @@ import os
 import shutil
 import uuid
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
@@ -35,6 +36,7 @@ from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
 
 from .executor import Execution, Executor
+from .jobs import Job, Jobs
 from .requests import KnownRequests
 
 
@@ -104,11 +106,13 @@ class PreparationChanged(Model):
 @dataclasses.dataclass(eq=False)
 class _Work:
     """
-    A preparation as it is known, the folder of its own that its task
-    writes into, the files there (absolute, by the options of prep; see
-    gbkfit.tasks.prep.PreparedFiles; None: none), and its task.
+    A preparation as it is known, its job, the folder of its own that
+    its task writes into, the files there (absolute, by the options of
+    prep; see gbkfit.tasks.prep.PreparedFiles; None: none), and its
+    task.
     """
     known: Preparation
+    job: Job
     folder: Path
     execution: Execution
     written: gbkfit.tasks.prep.PreparedFiles | None = None
@@ -121,8 +125,9 @@ class _Work:
 
 class Preparations:
     """
-    The preparations of the server. As its block ends, those that wait
-    or run are cancelled, and the previews not kept are removed.
+    The preparations of the server. As the server ends, those that wait
+    or run are cancelled; as the block of this ends, the previews not
+    kept are removed.
 
     Parameters
     ----------
@@ -132,18 +137,20 @@ class Preparations:
         What runs the tasks.
     events : Publisher
         Where they are told (see PreparationChanged).
+    jobs : Jobs
+        What is at work in the projects.
     """
 
     def __init__(
             self, workspace: Workspace, executor: Executor,
-            events: Publisher[PreparationChanged]):
+            events: Publisher[PreparationChanged], jobs: Jobs):
         self._workspace = workspace
         self._executor = executor
         self._events = events
+        self._jobs = jobs
         self._works: dict[str, _Work] = {}
         self._asked = KnownRequests[PreparationRequest, _Work](self._start)
-        self._turn = asyncio.Semaphore()
-        self._running: set[asyncio.Task[None]] = set()
+        self._turns = asyncio.Semaphore()
 
     def all(self) -> tuple[Preparation, ...]:
         """Return the preparations, the oldest first."""
@@ -178,32 +185,39 @@ class Preparations:
         return work.known
 
     async def _start(self, request: PreparationRequest) -> _Work:
-        """Make the work of a request (see start)."""
-        project = self._workspace.open_current_project(request.project)
-        options = _checked(self._workspace, request.task, request.options)
-        id_ = uuid.uuid4().hex[:12]
-        folder = Path(project.path, 'data', f'.prep-{id_}')
-        work = _Work(
-            Preparation(
-                id=id_, order=self._events.count(),
-                project=self._workspace.relative(project.path),
-                task=request.task, options=request.options,
-                is_preview=request.is_preview, state='queued', files=(),
-                created=_now(), started=None, ended=None, problem=None,
-                log_end=''),
-            folder,
-            Execution(
-                self._executor, request.task, options | dict(
-                    output_dir=str(folder), if_exists='overwrite'),
-                self._workspace.root))
-        self._works[id_] = work
-        self._events.publish(PreparationChanged(preparation=work.known))
-        task = asyncio.create_task(self._run(work))
-        self._running.add(task)
-        task.add_done_callback(self._running.discard)
+        """Make the work of a request (see start), and let it wait."""
+        work = await asyncio.to_thread(self._make, request)
+        self._works[work.known.id] = work
+        self._change(work)
+        self._jobs.begin(work.job, self._turns)
         return work
 
-    def stop(self, id_: str) -> None:
+    def _make(self, request: PreparationRequest) -> _Work:
+        """Make the work of a request (see start), as a job."""
+        workspace, id_ = self._workspace, uuid.uuid4().hex[:12]
+        with workspace.writing(request.project):
+            project = workspace.open_project(request.project)
+            options = _checked(workspace, request.task, request.options)
+            folder = Path(project.path, 'data', f'.prep-{id_}')
+            files = map(workspace.path, _files_of(request))
+            work = _Work(
+                Preparation(
+                    id=id_, order=0, project=workspace.relative(project.path),
+                    task=request.task, options=request.options,
+                    is_preview=request.is_preview, state='queued', files=(),
+                    created=_now(), started=None, ended=None, problem=None,
+                    log_end=''),
+                Job('preparation', id_, (str(folder), *files),
+                    do=partial(self._run, id_), stop=partial(self.stop, id_)),
+                folder,
+                Execution(
+                    self._executor, request.task, options | dict(
+                        output_dir=str(folder), if_exists='overwrite'),
+                    workspace.root))
+            self._jobs.add(work.job)
+        return work
+
+    async def stop(self, id_: str) -> None:
         """
         Cancel a preparation, unless it has ended.
 
@@ -215,6 +229,7 @@ class Preparations:
         work = self._work(id_)
         work.execution.stop()
         if work.known.state == 'queued':
+            self._jobs.drop(work.job)
             self._end(work, 'cancelled')
 
     async def keep(self, id_: str) -> Preparation:
@@ -247,28 +262,12 @@ class Preparations:
         self._change(work, is_preview=False, files=files)
         return work.known
 
-    def busy(self, relative: str) -> int:
-        """
-        Return how many preparations that wait or run are in a folder of
-        the workspace (e.g. a project), or name a file in it, or the
-        file itself.
-        """
-        path = Path(self._workspace.path(relative))
-        return sum(
-            any(Path(self._workspace.path(name)).is_relative_to(path)
-                for name in (work.known.project, *_files_of(work.known)))
-            for work in self._works.values() if work.is_going)
-
     async def __aenter__(self) -> Preparations:
         # In the event loop: nobody is served yet
         self._clear_previews()
         return self
 
     async def __aexit__(self, *_: object) -> None:
-        for id_, work in self._works.items():
-            if work.is_going:
-                self.stop(id_)
-        await asyncio.gather(*self._running)
         for work in self._works.values():
             shutil.rmtree(work.folder, ignore_errors=True)
 
@@ -288,19 +287,17 @@ class Preparations:
             raise NotFound(f"no preparation '{id_}'")
         return self._works[id_]
 
-    async def _run(self, work: _Work) -> None:
-        """Prepare the files in turn, whatever happens."""
-        async with self._turn:
-            if work.known.state != 'queued':
-                return
-            self._change(work, state='running', started=_now())
-            try:
-                await self._prepare(work)
-            except OSError as e:
-                self._end(work, 'failed', problem=str(e))
-            except Exception as e:  # noqa: BLE001
-                _log.exception("%s failed", work.known.task)
-                self._end(work, 'failed', problem=error_message(e))
+    async def _run(self, id_: str) -> None:
+        """Do a preparation to its end, whatever happens."""
+        work = self._work(id_)
+        self._change(work, state='running', started=_now())
+        try:
+            await self._prepare(work)
+        except OSError as e:
+            self._end(work, 'failed', problem=str(e))
+        except Exception as e:  # noqa: BLE001
+            _log.exception("%s failed", work.known.task)
+            self._end(work, 'failed', problem=error_message(e))
 
     async def _prepare(self, work: _Work) -> None:
         """Run the task to its end, and keep its files."""
@@ -416,11 +413,11 @@ def _checked_option(
     return value
 
 
-def _files_of(preparation: Preparation) -> list[str]:
+def _files_of(request: PreparationRequest) -> list[str]:
     """Return the files of the workspace that the options name."""
-    types = option_types(gbkfit.tasks.task_function(preparation.task))
+    types = option_types(gbkfit.tasks.task_function(request.task))
     return [
-        leaf.value for key, value in preparation.options.items()
+        leaf.value for key, value in request.options.items()
         if key in types for leaf in config_leaves(value, types[key])
         if leaf.kind == 'file']
 

@@ -35,15 +35,14 @@ def test_they_run_one_at_a_time_beside_a_fit(root):
                 await server.preparations.start(asked(name))
                 for name in 'abc']
             await until(lambda: states(server)[0] == 'running')
-            [fit] = server.runs.launched()
+            [fit] = server.snapshot(()).runs
             assert fit.state == 'starting'
             assert states(server) == ['running', 'queued', 'queued']
-            assert server.preparations.busy('study') == 3
             # One that waits is cancelled at once, and the next starts
             # as the first ends
-            server.preparations.stop(two.id)
+            await server.preparations.stop(two.id)
             assert states(server) == ['running', 'cancelled', 'queued']
-            server.preparations.stop(one.id)
+            await server.preparations.stop(one.id)
             await until(lambda: states(server) == [
                 'cancelled', 'cancelled', 'running'])
         return states(server)
@@ -74,7 +73,7 @@ def test_one_that_starts_is_stopped(root, closes):
             one = await server.preparations.start(asked('a'))
             await asyncio.sleep(0.01)
             if not closes:
-                server.preparations.stop(one.id)
+                await server.preparations.stop(one.id)
                 await until(lambda: states(server) == ['cancelled'])
         return states(server)
 

@@ -39,6 +39,7 @@ from gbkfit_server.runs.control import RunControl
 from gbkfit_server.runs.details import Details
 from gbkfit_server.runs.executor import Executor
 from gbkfit_server.runs.exports import Exports
+from gbkfit_server.runs.jobs import Jobs
 from gbkfit_server.runs.known import KnownRuns
 from gbkfit_server.runs.models import (
     ProgressChanged,
@@ -135,6 +136,7 @@ class Server:
     workspace : Workspace
     overviews : Overviews
     events : Events
+    jobs : Jobs
     preparations : Preparations
     runs : KnownRuns
     control : RunControl
@@ -163,8 +165,9 @@ class Server:
         self.workspace = Workspace(root, self._project_changed)
         self.overviews = Overviews(self.workspace)
         self.events: Events[ServerEvent] = Events()
+        self.jobs = Jobs(self.workspace)
         self.preparations = Preparations(
-            self.workspace, executor, self.events)
+            self.workspace, executor, self.events, self.jobs)
         self.preferences = preferences if preferences is not None \
             else PreferencesFile()
         self.renders: Renderer = renders if renders is not None \
@@ -173,7 +176,8 @@ class Server:
                 limits.renders, limits.quick, limits.model_life)
         self.runs = KnownRuns(self.workspace, self.events)
         self.control = RunControl(
-            self.workspace, executor, self.runs, self.renders.close_models)
+            self.workspace, executor, self.runs, self.jobs,
+            self.renders.close_models)
         self.details = Details(self.workspace, self.runs)
         self.descriptions = Descriptions(self.workspace)
         self.setup_checks = Checker[SetupCheck](
@@ -233,15 +237,14 @@ class Server:
     async def running(self) -> AsyncGenerator[None]:
         """
         In the block, run what works beside the requests: what renders,
-        what follows the runs, the runs, the preparations, and what
+        what follows the runs, what has the previews, the jobs, and what
         releases what nothing uses. Each ends with the block, the last
         first, even if another fails to.
         """
         self._loop = asyncio.get_running_loop()
         async with contextlib.AsyncExitStack() as stack:
             for part in (
-                    self.renders, self.runs, self.control,
-                    self.preparations,
+                    self.renders, self.runs, self.preparations, self.jobs,
                     Repeated(
                         self._release, self._limits.look,
                         "releasing what nothing uses")):

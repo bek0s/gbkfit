@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 import gbkfit.outputs
 from gbkfit_server.api import create_app
-from gbkfit_server.api.dependencies import idle
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.pieces import rename_piece
 from gbkfit_server.workspace.revisions import ANY
@@ -238,7 +237,7 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
     with gbkfit.outputs.create(str(study / 'runs/disk/4'), 'fit'):
         response = delete('study/runs/disk/4')
     assert response.status_code == 409
-    assert 'disk #4 is still running' in response.json()['detail']
+    assert 'disk #4 is waiting or running' in response.json()['detail']
     assert delete('study/runs/disk/4').status_code == 204
 
 
@@ -280,7 +279,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
     with gbkfit.outputs.create(str(path), 'fit'):
         response = pieces.rename(client, 'setups', 'disk', 'thin')
         assert response.json()['type'] == 'in-use'
-        assert 'still running' in response.json()['detail']
+        assert 'disk #2 is waiting or running' in response.json()['detail']
         assert pieces.delete(
             client, 'setups', 'disk', with_runs=True).status_code == 409
     # As it was
@@ -290,7 +289,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
 
 def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
     with futures.ThreadPoolExecutor() as threads:
-        with idle(server, setup):
+        with server.jobs.idle(setup):
             asked = threads.submit(start, client)
             time.sleep(0.3)
             assert not asked.done()
@@ -305,7 +304,7 @@ def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
     refused = pieces.rename(client, 'setups', 'new', 'other')
     assert refused.json()['type'] == 'in-use'
     assert refused.json()['detail'] == (
-        "'study/setups/new.yaml' has a run waiting or running: stop it first")
+        "the run new #1 is waiting or running: stop it first")
 
 
 def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root):

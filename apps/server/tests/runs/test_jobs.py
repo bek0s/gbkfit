@@ -1,0 +1,122 @@
+"""What is at work in the projects, and what it keeps as it is."""
+
+import asyncio
+import pathlib
+import threading
+
+import numpy as np
+import pytest
+
+import gbkfit.outputs
+from gbkfit_server.errors import InUse, NotFound
+from gbkfit_server.runs.models import StartRun
+from gbkfit_server.runs.preparations import PreparationRequest
+from gbkfit_server.server import Server
+from gbkfit_server.workspace.projects import rename_project
+
+from builders import write_cube
+from stand_ins import HeldExecutor, write_fit
+from waiting import is_idle, until
+
+
+FIRST = 'study/runs/disk/1'
+SECOND = 'study/runs/disk/2'
+SETUP = 'study/setups/disk.yaml'
+
+A_RUN = StartRun(request_id='run', project='study', setup='disk')
+
+
+def preparation(**options):
+    """The request of a preparation of the project."""
+    return PreparationRequest(
+        request_id='preparation', project='study',
+        task='prep_pixel_brightness', options=options)
+
+
+def said_of(server, path):
+    """What is said to who would change what something is at work in."""
+    with pytest.raises(InUse) as refused, server.jobs.idle(path):
+        raise AssertionError("it is idle")
+    return str(refused.value)
+
+
+def test_what_a_run_is_of_is_kept_while_it_waits(root):
+    async def main():
+        server = Server(root, HeldExecutor())
+        write_fit(pathlib.Path(root, FIRST)).close('interrupted')
+        async with server.running():
+            # A new one, and one that is to go on
+            await server.control.start(A_RUN)
+            for path in ('study', SETUP, SECOND):
+                assert said_of(server, path) == (
+                    "the run disk #2 is waiting or running: stop it first")
+            assert is_idle(server, FIRST)
+            await server.control.resume(FIRST)
+            assert not is_idle(server, FIRST)
+            assert said_of(server, SETUP) == (
+                f"'{SETUP}' has 2 runs waiting or running: stop them first")
+            for path in ('study/setups/other.yaml', 'study/runs/disk/11'):
+                assert is_idle(server, path)
+        assert is_idle(server, 'study')
+    asyncio.run(main())
+
+
+def test_what_a_run_of_the_command_line_is_of_is_kept(root):
+    server = Server(root, HeldExecutor())
+    writer = write_fit(pathlib.Path(root, FIRST))
+    for path in ('study', SETUP, FIRST):
+        assert said_of(server, path) == (
+            "the run disk #1 is waiting or running: stop it first")
+    assert is_idle(server, 'study/data/cube.fits')
+    writer.close('complete')
+    assert is_idle(server, 'study')
+
+
+def test_the_files_of_a_preparation_are_kept(root):
+    file = f"study/{write_cube(root, 'cube.fits', np.zeros((1, 1, 1)))}"
+
+    async def main():
+        server = Server(root, HeldExecutor())
+        async with server.running():
+            await server.control.start(A_RUN)
+            done = await server.preparations.start(preparation(file_d=file))
+            assert said_of(server, 'study') == (
+                "'study' has a run and a preparation waiting or running: "
+                "stop them first")
+            assert said_of(server, file) == (
+                f"'{file}' has a preparation waiting or running: stop it "
+                f"first")
+            await server.preparations.stop(done.id)
+            await until(lambda: is_idle(server, file))
+    asyncio.run(main())
+
+
+@pytest.mark.parametrize('what', ['run', 'preparation'])
+def test_nothing_starts_in_a_project_that_moves(root, what):
+    server = Server(root, HeldExecutor())
+    is_moving, may_move = threading.Event(), threading.Event()
+
+    def move():
+        with server.jobs.idle('study'):
+            is_moving.set()
+            may_move.wait()
+            rename_project(server.workspace, 'study', 'moved')
+
+    async def main():
+        async with server.running():
+            moving = asyncio.create_task(asyncio.to_thread(move))
+            await asyncio.to_thread(is_moving.wait)
+            starting = asyncio.create_task(
+                server.control.start(A_RUN) if what == 'run'
+                else server.preparations.start(preparation()))
+            await asyncio.sleep(0.1)
+            assert not starting.done()
+            may_move.set()
+            await moving
+            with pytest.raises(NotFound):
+                await starting
+    asyncio.run(main())
+    # Nor is there anything of it in the old place
+    assert not pathlib.Path(root, 'study').exists()
+    assert gbkfit.outputs.MANIFEST not in [
+        path.name for path in pathlib.Path(root, 'moved').rglob('*')]

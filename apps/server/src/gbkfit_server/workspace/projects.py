@@ -1,6 +1,7 @@
 """
 The projects of a workspace: created, renamed, deleted, and migrated to
-the current version of the format.
+the current version of the format. Whoever changes one so sees to it
+that nothing is at work in it (see gbkfit_server.runs.jobs).
 """
 
 import os
@@ -15,7 +16,6 @@ from gbkfit_server.model import Model
 
 from .names import alternatives, check_name, temporary_beside
 from .revisions import NOTES, check_revision, revision_of
-from .run_folders import check_ended
 from .text_files import write_text
 from .workspace import Workspace
 
@@ -142,8 +142,6 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
     Invalid
         If it is the workspace itself, or the new folder is no name
         (see check_name) or in a project.
-    InUse
-        If a run of it is running.
     Exists
         If the new folder does.
     """
@@ -154,7 +152,6 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
         target = workspace.path(to)
         if project.path == workspace.root:
             raise Invalid("the workspace itself cannot move")
-        check_ended(project.runs())
         if os.path.exists(target):
             raise Exists(f"'{to}' exists")
         try:
@@ -180,14 +177,11 @@ def delete_project(workspace: Workspace, relative: str) -> None:
         If the project does not exist.
     Invalid
         If it is the workspace itself.
-    InUse
-        If a run of it is running.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
         if project.path == workspace.root:
             raise Invalid("the workspace itself cannot be deleted")
-        check_ended(project.runs())
         shutil.rmtree(project.path)
 
 
@@ -201,8 +195,6 @@ def migrate_project(workspace: Workspace, relative: str) -> Migration:
     ------
     NotFound
         If the project does not exist.
-    InUse
-        If a run of it is running.
     Invalid
         If it is of the current version, or it cannot be copied or
         rewritten: it is then as it was, unless the error names the
@@ -212,7 +204,6 @@ def migrate_project(workspace: Workspace, relative: str) -> Migration:
         project = workspace.open_project(relative)
         if project.version() == FORMAT_VERSION:
             raise Invalid(f"the project '{relative}' is up to date")
-        check_ended(project.runs())
         refused = f"cannot update the project '{relative}'"
         try:
             copy = _copy_beside(project.path)

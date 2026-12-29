@@ -1,7 +1,9 @@
 """
 The folders of the runs of the setups of a project (runs/<setup>/<n>;
 see gbkfit.project.Project.runs): deleted, moved as their setup is
-renamed, or marked as paused; and what the runs were made of.
+renamed, or marked as paused; and what the runs were made of. Whoever
+deletes or moves one sees to it that it is not running (see
+gbkfit_server.runs.jobs).
 """
 
 import contextlib
@@ -14,14 +16,13 @@ from pathlib import Path
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.errors import InUse, Invalid
+from gbkfit_server.errors import Invalid
 
 from .text_files import write_text
 
 
 __all__ = [
     'best_fit_kind',
-    'check_ended',
     'delete_runs',
     'is_paused',
     'move_runs',
@@ -52,27 +53,6 @@ def best_fit_kind(run: gbkfit.outputs.Run) -> str | None:
         if run.products(kind)), None)
 
 
-def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
-    """
-    Check that no run of these is still running.
-
-    Raises
-    ------
-    InUse
-        If one is.
-    """
-    for run in runs:
-        try:
-            state = gbkfit.outputs.open(run.path).state
-        except ValueError:
-            # Without a manifest it is not running, or this server
-            # starts it, which knows (see KnownRuns.busy)
-            continue
-        if state == 'running':
-            raise InUse(
-                f"the run {run.setup} #{run.number} is still running")
-
-
 def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
     """
     Delete the folders of runs, all or none, and those above them left
@@ -81,12 +61,9 @@ def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
 
     Raises
     ------
-    InUse
-        If one is still running.
     Invalid
         If one is not the folder of a run.
     """
-    check_ended(runs)
     for run in runs:
         if os.listdir(run.path):
             try:

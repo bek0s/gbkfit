@@ -6,7 +6,6 @@ from gbkfit_server.api.dependencies import (
     TAGGED,
     IfMatch,
     ServerDep,
-    idle,
     tagged,
 )
 from gbkfit_server.workspace import projects as project_folders
@@ -65,7 +64,7 @@ def rename_project(
     Move a project to another folder of the workspace; not while a run
     or a preparation of it waits or is running.
     """
-    with idle(server, project):
+    with server.jobs.idle(project):
         renamed = project_folders.rename_project(
             server.workspace, project, to.path)
     return tagged(server.overviews.read(renamed), response)
@@ -79,7 +78,7 @@ def delete_project(server: ServerDep, project: str) -> None:
     Delete a project and all its files (its data and runs too); not
     while a run or a preparation of it waits or is running.
     """
-    with idle(server, project):
+    with server.jobs.idle(project):
         project_folders.delete_project(server.workspace, project)
 
 
@@ -90,7 +89,7 @@ def migrate_project(server: ServerDep, request: MigrationRequest) -> Migration:
     place, beside a copy of it as it was. Not while a run or a
     preparation of it waits or is running.
     """
-    with idle(server, request.project):
+    with server.jobs.idle(request.project):
         return project_folders.migrate_project(
             server.workspace, request.project)
 

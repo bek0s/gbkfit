@@ -9,7 +9,6 @@ from gbkfit_server.api.dependencies import (
     TAGGED,
     IfMatch,
     ServerDep,
-    idle,
     tagged,
 )
 from gbkfit_server.server import Server
@@ -146,9 +145,8 @@ def _idle(
         server: Server, project: str, folder: str, name: str
 ) -> contextlib.AbstractContextManager[None]:
     """
-    Return the block in which no run of a piece, a setup, waits or is
-    running (see idle).
+    Return the block in which nothing is at work in a piece, e.g. no run
+    of a setup (see Jobs.idle).
     """
-    return idle(
-        server,
+    return server.jobs.idle(
         piece_store.piece_path(server.workspace, project, folder, name))

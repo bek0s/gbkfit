@@ -7,7 +7,7 @@ import shutil
 import pytest
 
 import gbkfit.outputs
-from gbkfit_server.errors import InUse, Invalid, NotFound
+from gbkfit_server.errors import Invalid, NotFound
 from gbkfit_server.runs import known
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.runs.models import StartRun
@@ -16,7 +16,7 @@ from gbkfit_server.workspace.pieces import delete_piece
 from gbkfit_server.workspace.revisions import ANY
 
 from stand_ins import FitsHere, RendersHere, StartingExecutor, write_fit
-from waiting import until
+from waiting import is_idle, until
 
 
 FIRST = 'study/runs/disk/1'
@@ -64,7 +64,7 @@ def test_a_setup_is_run_into_its_runs(root):
             assert (run.run, run.number) == (FIRST, 1)
             assert run.state in ('queued', 'starting')
             assert pathlib.Path(root, FIRST).is_dir()
-            await until(lambda: not server.runs.launched())
+            await until(lambda: is_idle(server))
             [run] = (await server.runs.of('study')).runs
         return run
 
@@ -244,7 +244,7 @@ def test_a_fit_says_why_it_failed(root, fits):
                 if name != 1:
                     fits.processes[-1].write()
                 end(fits.processes[-1])
-                await until(lambda: not server.runs.launched())
+                await until(lambda: is_idle(server))
             return [
                 run.problem for run in (await server.runs.of('study')).runs]
 
@@ -272,24 +272,6 @@ def test_a_mistake_of_the_code_in_a_run_is_logged(root, caplog):
     assert 'Traceback' in caplog.text
 
 
-def test_a_setup_is_kept_while_a_run_of_it_waits(root, fits):
-    async def main():
-        server = Server(root, fits)
-        write_fit(pathlib.Path(root, FIRST)).close('interrupted')
-        async with server.running():
-            # Also one that is to go on
-            await server.control.start(asked('one'))
-            await server.control.resume(FIRST)
-            for path in (
-                    'study', 'study/setups/disk.yaml', FIRST, SECOND):
-                assert server.runs.busy(path)
-            for path in ('study/setups/other.yaml', 'study/runs/disk/11'):
-                assert not server.runs.busy(path)
-            with pytest.raises(InUse, match='disk #2 is waiting or running'):
-                await server.control.delete(SECOND)
-    asyncio.run(main())
-
-
 def test_the_name_of_a_run_deleted_is_used_again(root, fits):
     async def main():
         server = Server(root, fits)
@@ -297,7 +279,7 @@ def test_the_name_of_a_run_deleted_is_used_again(root, fits):
             first = await server.control.start(asked('one'))
             await server.control.stop(FIRST)
             # Stopped before it wrote anything: its number is free
-            await until(lambda: not server.runs.launched())
+            await until(lambda: is_idle(server))
             second = await server.control.start(asked('two'))
             await until(lambda: len(fits.processes) == 2)
             fits.processes[-1].write()

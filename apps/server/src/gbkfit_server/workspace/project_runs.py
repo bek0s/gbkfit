@@ -21,8 +21,6 @@ def delete_run(workspace: Workspace, relative: str) -> None:
     ------
     NotFound
         If the folder is not that of a run of a project.
-    InUse
-        If the run has not ended.
     Invalid
         If the folder has files but no manifest of a run
         (see delete_runs).

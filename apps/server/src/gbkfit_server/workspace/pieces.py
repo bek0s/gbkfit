@@ -34,7 +34,7 @@ from .piece_files import (
     update_file,
 )
 from .revisions import ANY, check_revision, revision_of
-from .run_folders import check_ended, delete_runs, move_runs
+from .run_folders import delete_runs, move_runs
 from .text_files import all_or_none, copy_text, options_of
 from .workspace import Workspace
 
@@ -316,8 +316,6 @@ def rename_piece(
     Exists
         If a piece of the name does; or, of a galaxy or a lens, values
         of it; or, of a setup, runs of it (of a setup deleted).
-    InUse
-        If a run of the setup has not ended.
     """
     with workspace.writing(project):
         target = workspace.open_project(project)
@@ -329,7 +327,6 @@ def rename_piece(
         try:
             renamed = _files_of(target, folder, new)
             _check_free(target, folder, new)
-            check_ended(runs)
             if runs and target.runs(new):
                 raise FileExistsError(
                     f"runs/{new} has the runs of another, deleted before")
@@ -378,7 +375,7 @@ def delete_piece(
         If the project does not exist, or has no such piece.
     Changed
         If the piece is of another revision.
-    InUse, Invalid
+    Invalid
         If a run that is to go cannot (see delete_runs); nothing is
         then deleted.
     """

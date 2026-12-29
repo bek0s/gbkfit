@@ -9,6 +9,7 @@ import datetime
 import logging
 import os
 from collections.abc import Callable
+from functools import partial
 
 import gbkfit.outputs
 import gbkfit.project
@@ -28,6 +29,7 @@ from gbkfit_server.workspace.workspace import Workspace
 
 from .executor import Execution, Executor
 from .files import machine_of, manifest_time
+from .jobs import Job, Jobs
 from .known import KnownRun, KnownRuns, Launch, Place
 from .models import Run, StartRun
 from .requests import KnownRequests
@@ -43,8 +45,8 @@ _log = logging.getLogger(__name__)
 
 class RunControl:
     """
-    What starts, stops and deletes the runs of a workspace. As its block
-    ends, the runs that this server started are stopped: each that is
+    What starts, stops and deletes the runs of a workspace. As the
+    server ends, the runs that it started are stopped: each that is
     going ends with its best so far, and those that wait are as if they
     had not been asked for.
 
@@ -56,32 +58,23 @@ class RunControl:
         What runs the fits.
     runs : KnownRuns
         What is known of the runs.
+    jobs : Jobs
+        What is at work in the projects.
     make_room : Callable, optional
         What gives back memory that a fit can need, before it starts.
     """
 
     def __init__(
             self, workspace: Workspace, executor: Executor, runs: KnownRuns,
-            make_room: Callable[[], None] = lambda: None
+            jobs: Jobs, make_room: Callable[[], None] = lambda: None
     ):
         self._workspace = workspace
         self._executor = executor
         self._runs = runs
+        self._jobs = jobs
         self._make_room = make_room
-        self._room = asyncio.Semaphore(executor.capacity)
-        # The runs asked for, and those being run
+        self._turns = asyncio.Semaphore(executor.capacity)
         self._asked = KnownRequests[StartRun, KnownRun](self._start)
-        self._tasks: set[asyncio.Task[None]] = set()
-
-    async def __aenter__(self) -> RunControl:
-        return self
-
-    async def __aexit__(self, *_: object) -> None:
-        for known in self._runs.launched():
-            # One that is stopping can be about to be paused
-            if known.state != 'stopping':
-                await self._stop(known, is_pause=False)
-        await asyncio.gather(*self._tasks)
 
     async def start(self, request: StartRun) -> Run:
         """
@@ -163,13 +156,8 @@ class RunControl:
 
     def _delete(self, known: KnownRun) -> None:
         """Delete the files of a run (see delete)."""
-        run = known.place.run
-        with self._workspace.writing(run):
-            if self._runs.busy(run):
-                raise InUse(
-                    f"the run {_name(known)} is waiting or running: stop it "
-                    f"first")
-            delete_run(self._workspace, run)
+        with self._jobs.idle(known.place.run):
+            delete_run(self._workspace, known.place.run)
 
     async def _start(self, request: StartRun) -> KnownRun:
         """Make a run (see start), and let it wait for its turn."""
@@ -197,12 +185,12 @@ class RunControl:
             options = dict(
                 config=setup, output_dir=path, if_exists='overwrite',
                 texts=texts)
-            known = KnownRun(place, launch=Launch(
-                setup, texts, Execution(
+            known = KnownRun(place)
+            known.launch = Launch(
+                self._job(known, setup), setup, texts, Execution(
                     self._executor, 'fit', options, workspace.root),
-                before=None, asked=_now()))
-            # Before another can write in the project: a setup that has
-            # runs which wait is not renamed
+                before=None, asked=_now())
+            self._jobs.add(known.launch.job)
             self._runs.add(known)
         return known
 
@@ -213,39 +201,47 @@ class RunControl:
             if not os.path.isdir(place.path):
                 raise NotFound(f"no run {place.number} of {place.setup}")
             project = workspace.open_project(place.project)
+            setup = project.piece_file('setups', place.setup)
             known.launch = Launch(
-                project.piece_file('setups', place.setup), None, Execution(
+                self._job(known, setup), setup, None, Execution(
                     self._executor, 'resume', dict(output_dir=place.path),
                     workspace.root),
                 before=manifest_time(place.path), asked=_now())
+            self._jobs.add(known.launch.job)
+
+    def _job(self, known: KnownRun, setup: str) -> Job:
+        """Return the job of a run of a setup (its file)."""
+        return Job(
+            'run', _name(known), (known.place.path, setup),
+            do=partial(self._run, known),
+            stop=partial(self._stop_at_end, known))
 
     def _begin(self, known: KnownRun) -> None:
         """Let a run that was launched wait for its turn."""
         assert known.launch is not None
         self._runs.tell(known)
-        task = asyncio.create_task(self._run(known, known.launch))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._jobs.begin(known.launch.job, self._turns)
 
-    async def _run(self, known: KnownRun, launch: Launch) -> None:
-        """Run a launch in its turn to its end, whatever happens."""
-        async with self._room:
-            if launch.execution.is_stopped:
-                return
-            launch.stage = 'starts'
-            self._runs.tell(known)
-            self._make_room()
-            try:
-                ended = await launch.execution.run()
-                if ended.problem is not None:
-                    launch.words = ended.problem
-                    launch.log_end = ended.log_end or None
-            except OSError as e:
-                launch.words = str(e)
-            except Exception as e:  # noqa: BLE001
-                _log.exception("the run %s failed", known.place.run)
-                launch.words = error_message(e)
-            await self._settle(known, launch)
+    async def _run(self, known: KnownRun) -> None:
+        """Do a launch to its end, whatever happens."""
+        launch = known.launch
+        assert launch is not None
+        if launch.execution.is_stopped:
+            return
+        launch.stage = 'starts'
+        self._runs.tell(known)
+        self._make_room()
+        try:
+            ended = await launch.execution.run()
+            if ended.problem is not None:
+                launch.words = ended.problem
+                launch.log_end = ended.log_end or None
+        except OSError as e:
+            launch.words = str(e)
+        except Exception as e:  # noqa: BLE001
+            _log.exception("the run %s failed", known.place.run)
+            launch.words = error_message(e)
+        await self._settle(known, launch)
 
     async def _settle(self, known: KnownRun, launch: Launch) -> None:
         """Tell how a run ended whose process has."""
@@ -280,6 +276,12 @@ class RunControl:
                 delete_runs([gbkfit.project.RunRef(
                     place.setup, place.number, place.path)])
 
+    async def _stop_at_end(self, known: KnownRun) -> None:
+        """Stop a run as the server ends."""
+        # One that is stopping can be about to be paused
+        if known.state != 'stopping':
+            await self._stop(known, is_pause=False)
+
     async def _stop(self, known: KnownRun, is_pause: bool) -> None:
         """Stop a run (see stop)."""
         launch = known.launch
@@ -288,6 +290,7 @@ class RunControl:
                 assert launch is not None
                 launch.execution.stop()
                 await self._withdraw(known, launch)
+                self._jobs.drop(launch.job)
                 return
             case 'starting':
                 assert launch is not None
