@@ -2,7 +2,8 @@ name: cicd
 
 # Builds and tests the wheels for every supported platform (the Linux and
 # Windows wheels include the CUDA module), and publishes to (Test)PyPI on
-# a release.
+# a release. The apps are checked, tested and built as packages too, but
+# these are not published.
 #
 # To build gbkfit locally, there is no need to replicate any of this; see
 # docs/source/install.rst (in short: `pip install .`). The wheel settings
@@ -50,6 +51,52 @@ jobs:
     - run: lint-imports
     - run: pyright
     - run: pytest -n auto -m "not cuda"
+    - run: pipx run build --wheel
+
+  cli:
+    # The tests of apps/cli, with the library built from here
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/cli
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0  # setuptools-scm needs the history for the version
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+    - run: pip install ../.. --editable . --group test
+    - run: pytest
+    - run: pipx run build --wheel
+
+  studio:
+    # The page of apps/studio, checked and built, then the package that
+    # ships it, and the tests of that
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0  # setuptools-scm needs the history for the version
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '26.13.0'
+        cache: npm
+        cache-dependency-path: apps/studio/package-lock.json
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.14'
+    - run: npm ci
+    - run: npm run check
+    - run: npm run build
+    - run: pipx run build --wheel
+    # The tests need neither the server nor the library
+    - run: pip install --no-deps dist/*.whl
+    - run: pip install --group test
+    - run: pytest
 
   wheels:
     name: wheels (${{ matrix.os }})
