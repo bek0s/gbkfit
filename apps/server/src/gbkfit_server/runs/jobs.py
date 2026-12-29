@@ -67,6 +67,8 @@ class Jobs:
     migrated) only while nothing is at work there (see idle), and a job
     of it starts only while nothing changes it (see add). As the block
     of this ends, the jobs are stopped, and it waits for their end.
+    Another server on the same folder sees of these the runs that are
+    going, and not what waits or is prepared.
 
     Parameters
     ----------
