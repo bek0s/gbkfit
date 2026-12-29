@@ -20,7 +20,8 @@ export interface Dock {
   onReady: (event: DockviewReadyEvent) => void;
   arrange: (preset: Preset) => void;
   add: (content: Content) => void;
-  // Shows the galaxy as observed, in the first view of it on the sky if none does so yet
+  // Shows the galaxy as observed: if no view does so yet, in the first of it on the sky, or
+  // in one more
   showObserved: () => void;
 }
 
@@ -60,7 +61,8 @@ export function useDock({ isFlat, isNarrow }: { isFlat: boolean; isNarrow: boole
     const sky = views.find(
       ({ content }) => content.kind === 'map' && content.orientation === 'sky',
     );
-    sky?.api.updateParameters({ view: { kind: 'seen' } });
+    if (sky) sky.api.updateParameters({ view: { kind: 'seen' } });
+    else add({ kind: 'seen' });
   };
 
   return { layoutKey, count, onReady, arrange, add, showObserved };
