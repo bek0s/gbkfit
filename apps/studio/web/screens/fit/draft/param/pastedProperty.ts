@@ -1,5 +1,6 @@
 import { isObject } from '@/entities/library/schema';
-import { elementsOf, propertyOf, withValue, type Param } from '@/entities/parameter/params';
+import { elementsOf, propertyOf, withValue } from '@/entities/parameter/elements';
+import type { Param } from '@/entities/parameter/param';
 import type { Column } from './row';
 
 // The property of a parameter of several values with a column pasted, of its values or of

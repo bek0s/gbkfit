@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { asList, getAt, setAt, type Options, type Path } from '@/entities/library/schema';
-import type { Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
 import { ringRadii } from './components';
 import { isInStep, withChange, withDescription, type EditedGalaxy } from './edited';
 import { withoutPiece } from './pieces';

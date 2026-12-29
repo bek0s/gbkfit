@@ -8,7 +8,8 @@ import {
   type Defs,
   type Options,
 } from '@/entities/library/schema';
-import { ownedBy, type Param } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
+import type { Param } from '@/entities/parameter/param';
 import { componentName, componentsOf } from './components';
 import type { EditedGalaxy, GalaxyChange } from './edited';
 import { inPlace, insertedAt, removedFrom } from './moves';

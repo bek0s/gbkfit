@@ -1,5 +1,5 @@
 import { optionAbout, propertiesOf, withinBounds, type Schema } from '@/entities/library/schema';
-import { ownedBy } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
 import { lengthText } from '@/shared/lib/sky';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Row, Rows } from '@/shared/ui/sheet/Row';

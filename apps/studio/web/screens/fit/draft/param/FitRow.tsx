@@ -12,8 +12,8 @@
 // A parameter of several values, e.g. one for each ring, has the same row, whose boxes set
 // all of them at once; opened, a table sets each, in the place of the slider. One solved
 // from the data says so.
-import { withValues } from '@/entities/parameter/params';
 import { PASTE_NOTE } from '@/entities/parameter/pasted';
+import { withValues } from '@/entities/parameter/setting';
 import { LimitLine } from '@/features/parameters/LimitLine';
 import { ExpressionBox } from '@/features/parameters/ParamRow';
 import { PasteColumns } from '@/features/parameters/ValuesTable';

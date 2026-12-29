@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Defs } from '@/entities/library/schema';
-import type { Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
 import {
   withComponent,
   withComponentCopied,

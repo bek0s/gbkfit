@@ -1,6 +1,9 @@
 // What the parts of the row of a parameter of a new run take.
 import type { Defs, Options, Path } from '@/entities/library/schema';
-import { freeOption, limitsOf, type Param, type Setting } from '@/entities/parameter/params';
+import { freeOption } from '@/entities/parameter/elements';
+import type { Param } from '@/entities/parameter/param';
+import { limitsOf } from '@/entities/parameter/ranges';
+import type { Setting } from '@/entities/parameter/setting';
 import type { FreeOptions } from '@/features/options/fitterOptions';
 
 export interface FitRowProps {

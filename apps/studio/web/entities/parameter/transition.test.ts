@@ -1,0 +1,101 @@
+import { expect, test } from 'vitest';
+import type { Path } from '@/entities/library/schema';
+import { transition, withPartsBefore } from './transition';
+import { param } from './testParam';
+
+test('the properties follow the parameters of the galaxy', () => {
+  const vpt = (i: number): Path => ['components', 0, 'vptraits', i];
+  const before = [
+    param('d_vpt_vt', vpt(0)),
+    param('d_vpt2_vt', vpt(1)),
+    param('d_posa', ['components', 0], 3),
+  ];
+  const after = [param('d_vpt_vt', vpt(0)), param('d_posa', ['components', 0], 5)];
+  const radii = { before: () => [0, 1, 2], after: () => [0, 0.5, 1, 1.5, 2] };
+  const properties = {
+    d_vpt_vt: 100,
+    d_vpt2_vt: { value: 50, min: 0 },
+    d_posa: [0, 10, 20],
+    other: 3,
+  };
+  // The first trait removed: the second is the first now
+  const moved = (owner: Path) =>
+    owner.length === 4
+      ? owner[3] === 0
+        ? null
+        : [...owner.slice(0, 3), (owner[3] as number) - 1]
+      : owner;
+  expect(transition(properties, before, after, moved, radii)).toEqual({
+    d_vpt_vt: { value: 50, min: 0 },
+    d_posa: [0, 5, 10, 15, 20],
+    other: 3,
+  });
+  // Without a map: by name; the parameters gone, gone
+  expect(transition(properties, before, after, null, radii)).toEqual({
+    d_vpt_vt: 100,
+    d_posa: [0, 5, 10, 15, 20],
+    other: 3,
+  });
+  // To a scalar, the first
+  expect(
+    transition(
+      { d_posa: { '*value': [1, 2, 3], min: 0 } },
+      before,
+      [param('d_posa', ['components', 0])],
+      null,
+      radii,
+    ),
+  ).toEqual({
+    d_posa: { value: 1, min: 0 },
+  });
+});
+
+test('the parameters of a part with an error stay, as they were', () => {
+  const options = { components: [{ name: 'd' }, { name: 'b' }], mass: [{ name: 'h' }] };
+  const before = [
+    param('d_xpos', ['components', 0]),
+    param('d_vpt_vt', ['components', 0, 'vptraits']),
+    param('b_xpos', ['components', 1]),
+    param('h_m', ['mass', 0]),
+  ];
+  // The second is made, with another parameter
+  const made = [param('b_xpos', ['components', 1]), param('b_s', ['components', 1])];
+  expect(withPartsBefore(before, made, null, options).map((p) => p.name)).toEqual([
+    'd_xpos',
+    'd_vpt_vt',
+    'b_xpos',
+    'b_s',
+    'h_m',
+  ]);
+  // The first was taken out since, and the other is in its place
+  const moved = (owner: Path) =>
+    owner[0] !== 'components'
+      ? owner
+      : owner[1] === 0
+        ? null
+        : ['components', 0, ...owner.slice(2)];
+  expect(
+    withPartsBefore(before, [], moved, { components: [{ name: 'b' }] }).map((p) => p.name),
+  ).toEqual(['b_xpos']);
+});
+
+test('a component renamed keeps its values, each at its place', () => {
+  const disk: Path = ['components', 0];
+  const before = [param('disk_posa', disk), param('disk_incl', disk)];
+  const after = [param('gas_posa', disk), param('gas_incl', disk)];
+  const radii = { before: () => [], after: () => [] };
+  const properties = { disk_incl: 30, 'disk_posa[0]': 5 };
+  expect(transition(properties, before, after, (owner) => owner, radii)).toEqual({
+    gas_incl: 30,
+    'gas_posa[0]': 5,
+  });
+});
+
+test('the only trait of a component keeps its values as it becomes one of a list', () => {
+  const before = [param('d_vpt_vt', ['components', 0, 'vptraits'])];
+  const after = [param('d_vpt_vt', ['components', 0, 'vptraits', 0])];
+  const radii = { before: () => [], after: () => [] };
+  expect(transition({ d_vpt_vt: 100 }, before, after, (owner) => owner, radii)).toEqual({
+    d_vpt_vt: 100,
+  });
+});

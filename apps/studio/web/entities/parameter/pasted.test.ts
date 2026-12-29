@@ -14,11 +14,11 @@ test('a column of values goes from the line it is pasted on', () => {
   expect(pastedValues('100\n120.5\n', 1, 4, RADII)).toEqual({
     values: [undefined, 100, 120.5, undefined],
   });
-  // (of a file: comments, a heading, the line ends of Windows)
+  // Of a file: comments, a heading, the line ends of Windows
   expect(pastedValues('# rings\r\nVrot\r\n100\r\n−120\r\n', 0, 4, null)).toEqual({
     values: [100, -120, undefined, undefined],
   });
-  // (a line of them)
+  // A line of them
   expect(pastedValues('1, 2, 3, 4', 0, 4, RADII)).toEqual({ values: [1, 2, 3, 4] });
   expect(pastedValues('10 120', 0, 4, RADII)).toEqual({ values: [10, 120, undefined, undefined] });
 });
@@ -27,7 +27,7 @@ test('radii and values go to the rings, by interpolation between them', () => {
   expect(pastedValues('R,V\n0,0\n10,100.1\n20,150\n30,160', 0, 4, RADII)).toEqual({
     values: [0, 100.1, 150, 160],
   });
-  // (in any order; the rings outside them stay)
+  // In any order; the rings outside them stay
   expect(pastedValues('25\t150\n5\t50', 3, 4, RADII)).toEqual({
     values: [undefined, 75, 125, undefined],
   });
@@ -48,7 +48,7 @@ test('what cannot be taken whole says why', () => {
   );
   expect(problem('5 2\n5 4')).toBe('Two values at 5″');
   expect(problem('40 2\n50 4')).toBe('No ring from 40″ to 50″');
-  // (103,4 is one number to some, two to others)
+  // 103,4 is one number to some, two to others)
   expect(problem('103,4\n115,2')).toContain('Decimal commas');
   expect(problem('Vrot\n103,4\n115,2')).toContain('Decimal commas');
   expect(pastedValues('R,V\n0,4\n10,2', 0, 4, RADII)).toEqual({

@@ -13,7 +13,7 @@ import {
   type Path,
   type Schema,
 } from '@/entities/library/schema';
-import { ownedBy } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
 import { OptionRows } from '@/features/options/OptionRow';
 import { Select } from '@/shared/ui/field/Select';
 import { Row } from '@/shared/ui/sheet/Row';

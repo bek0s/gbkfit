@@ -8,12 +8,8 @@
 // removed). A galaxy says itself what its properties are of, so that this
 // holds wherever undo and redo lead.
 import { getAt, type Options } from '@/entities/library/schema';
-import {
-  transition,
-  type OwnerMap,
-  type Param,
-  type Properties,
-} from '@/entities/parameter/params';
+import type { Param, Properties } from '@/entities/parameter/param';
+import { transition, type OwnerMap } from '@/entities/parameter/transition';
 import { ringRadii, withOpacitiesInStep } from './components';
 import { inTurn } from './moves';
 

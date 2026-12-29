@@ -5,7 +5,9 @@
 // column of them pasted.
 import { useElementSize } from '@mantine/hooks';
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { elementValues, naturalSpan, sliderReach, type Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
+import { naturalSpan, sliderReach } from '@/entities/parameter/ranges';
+import { elementValues } from '@/entities/parameter/setting';
 import { placeIn, useSpan, valueIn } from '@/features/parameters/ParamRow';
 import { PasteColumns, ValuesTable } from '@/features/parameters/ValuesTable';
 import { readable, significant } from '@/shared/lib/format';

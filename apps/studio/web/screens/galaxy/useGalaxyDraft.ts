@@ -13,7 +13,8 @@ import {
 } from '@/entities/galaxy/edited';
 import { inTurn } from '@/entities/galaxy/moves';
 import { useDefs, useLibrary } from '@/entities/library/queries';
-import { withPartsBefore, type Properties } from '@/entities/parameter/params';
+import type { Properties } from '@/entities/parameter/param';
+import { withPartsBefore } from '@/entities/parameter/transition';
 import { useDraft, type DraftForm } from '@/features/drafts/useDraft';
 import { useSaving } from '@/features/drafts/useSaving';
 import { VALUED, withDefaultsOf } from '@/features/drafts/valued';

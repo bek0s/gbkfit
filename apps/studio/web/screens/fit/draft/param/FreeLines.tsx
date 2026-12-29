@@ -10,7 +10,8 @@ import {
   type Defs,
   type Options,
 } from '@/entities/library/schema';
-import { freeOption, priorFits, SEVERAL, withFreeOption } from '@/entities/parameter/params';
+import { freeOption, SEVERAL, withFreeOption } from '@/entities/parameter/elements';
+import { priorFits } from '@/entities/parameter/priors';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { ChoiceBox } from '@/shared/ui/field/Select';

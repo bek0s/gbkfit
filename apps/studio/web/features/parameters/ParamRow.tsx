@@ -6,7 +6,8 @@
 // or fixed, its limits) is set in the fit, not here.
 import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { naturalSpan, type Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
+import { naturalSpan } from '@/entities/parameter/ranges';
 import { unitText } from '@/shared/lib/units';
 import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
 import { InputBox } from '@/shared/ui/field/Box';

@@ -1,11 +1,7 @@
 import { clsx } from 'clsx';
-import {
-  freeOption,
-  limitsOf,
-  SEVERAL,
-  withFreeOption,
-  type Param,
-} from '@/entities/parameter/params';
+import { freeOption, SEVERAL, withFreeOption } from '@/entities/parameter/elements';
+import type { Param } from '@/entities/parameter/param';
+import { limitsOf } from '@/entities/parameter/ranges';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './LimitInput.module.css';

@@ -1,14 +1,14 @@
 import { isObject, type Options } from '@/entities/library/schema';
 import {
   elementsOf,
-  limitsOf,
   propertyOf,
   withFreedom,
   withFreeOption,
   withValue,
   type Element,
-  type Param,
-} from '@/entities/parameter/params';
+} from '@/entities/parameter/elements';
+import type { Param } from '@/entities/parameter/param';
+import { limitsOf } from '@/entities/parameter/ranges';
 import { ValuesTable } from '@/features/parameters/ValuesTable';
 import { significant } from '@/shared/lib/format';
 import { isValid } from '@/shared/lib/values';

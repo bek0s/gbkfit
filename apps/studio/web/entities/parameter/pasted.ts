@@ -5,7 +5,7 @@
 // and to those between them by linear interpolation. Never a part of what
 // is pasted: all of it is taken, or it says why not.
 import { significant } from '@/shared/lib/format';
-import { resample } from './params';
+import { resample } from './resample';
 
 // A value for each element (undefined: it stays as it is), or what is
 // wrong

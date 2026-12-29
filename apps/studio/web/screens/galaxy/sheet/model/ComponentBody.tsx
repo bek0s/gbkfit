@@ -11,7 +11,7 @@ import {
   type Options,
   type Path,
 } from '@/entities/library/schema';
-import { ownedBy } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
 import { paramText } from '@/entities/parameter/text';
 import { OptionRow } from '@/features/options/OptionRow';
 import { significant } from '@/shared/lib/format';

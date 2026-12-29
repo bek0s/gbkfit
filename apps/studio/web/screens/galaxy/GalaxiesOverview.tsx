@@ -14,7 +14,7 @@ import { distanceOf } from '@/entities/galaxy/distance';
 import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
-import type { Param, Properties } from '@/entities/parameter/params';
+import type { Param, Properties } from '@/entities/parameter/param';
 import { settingText } from '@/entities/parameter/text';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';

@@ -3,7 +3,8 @@ import { createContext, useContext } from 'react';
 import type { MassScale } from '@/entities/galaxy/massScales';
 import type { ComponentTypes } from '@/entities/galaxy/parts';
 import type { Defs, Options, Path } from '@/entities/library/schema';
-import type { OwnerMap, Param, Properties } from '@/entities/parameter/params';
+import type { Param, Properties } from '@/entities/parameter/param';
+import type { OwnerMap } from '@/entities/parameter/transition';
 import type { GalaxyDraft } from '../useGalaxyDraft';
 
 export interface GalaxySheetScope {

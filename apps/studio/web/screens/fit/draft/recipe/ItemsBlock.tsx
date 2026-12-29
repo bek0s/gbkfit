@@ -11,7 +11,7 @@ import { useItemOptions } from '@/entities/fit/useItemOptions';
 import { componentsOf } from '@/entities/galaxy/components';
 import { piecesOf } from '@/entities/lens/pieces';
 import { titled, type Options } from '@/entities/library/schema';
-import { keyName } from '@/entities/parameter/params';
+import { keyName } from '@/entities/parameter/param';
 import { inSentence } from '@/shared/lib/format';
 import { AddMenu, nothingToAdd } from '@/shared/ui/sheet/AddMenu';
 import { PieceBlock } from '@/shared/ui/sheet/Piece';

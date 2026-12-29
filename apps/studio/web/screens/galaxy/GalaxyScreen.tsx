@@ -12,7 +12,7 @@ import { partsOf } from '@/entities/galaxy/colours';
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { kpcPerArcsecOf } from '@/entities/galaxy/distance';
 import { asList, type Options } from '@/entities/library/schema';
-import { forRender } from '@/entities/parameter/params';
+import { forRender } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';

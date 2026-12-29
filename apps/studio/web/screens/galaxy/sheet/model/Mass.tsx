@@ -1,7 +1,7 @@
 import { componentName, componentsOf } from '@/entities/galaxy/components';
 import { withMass } from '@/entities/galaxy/pieces';
 import { asList, isObject, titled, typesOf } from '@/entities/library/schema';
-import { ownedBy } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
 import { AddMenu } from '@/shared/ui/sheet/AddMenu';
 import { Row, Rows } from '@/shared/ui/sheet/Row';
 import { Note } from '@/shared/ui/state/Note';

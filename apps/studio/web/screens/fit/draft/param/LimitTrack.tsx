@@ -1,10 +1,6 @@
-import {
-  limitedSpan,
-  limitsOf,
-  naturalSpan,
-  withFreeOption,
-  withValues,
-} from '@/entities/parameter/params';
+import { withFreeOption } from '@/entities/parameter/elements';
+import { limitedSpan, limitsOf, naturalSpan } from '@/entities/parameter/ranges';
+import { withValues } from '@/entities/parameter/setting';
 import { placeIn, useSpan, valueIn } from '@/features/parameters/ParamRow';
 import { isValid } from '@/shared/lib/values';
 import { dragsAlong, Slider, trackPlace } from '@/shared/ui/field/Slider';

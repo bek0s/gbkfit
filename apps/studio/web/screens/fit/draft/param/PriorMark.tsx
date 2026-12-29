@@ -1,5 +1,5 @@
 import { isObject, titleOf } from '@/entities/library/schema';
-import { freeOption } from '@/entities/parameter/params';
+import { freeOption } from '@/entities/parameter/elements';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './PriorMark.module.css';
 import type { FitRowProps } from './row';

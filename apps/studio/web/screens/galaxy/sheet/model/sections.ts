@@ -8,7 +8,8 @@ import {
   type Options,
   type Path,
 } from '@/entities/library/schema';
-import { ownedBy, type Param } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
+import type { Param } from '@/entities/parameter/param';
 import type { GalaxySheetScope } from '../context';
 
 // With the rings of a component, or its shells, or the nodes of the traits of a

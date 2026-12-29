@@ -8,7 +8,7 @@ import {
 import { valueOf } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { freshName, typesOf, withKey, type Options } from '@/entities/library/schema';
-import { withValues } from '@/entities/parameter/params';
+import { withValues } from '@/entities/parameter/setting';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
 import type { LensParamInfo } from '@/shared/api/contract';

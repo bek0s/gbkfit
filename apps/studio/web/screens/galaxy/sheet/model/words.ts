@@ -14,7 +14,7 @@ import {
   type Defs,
   type Options,
 } from '@/entities/library/schema';
-import type { Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
 import { knownText } from '@/entities/parameter/text';
 import { inSentence, significant, singularOf } from '@/shared/lib/format';
 import { lengthText } from '@/shared/lib/sky';

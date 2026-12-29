@@ -8,7 +8,7 @@
 // last one in place: its properties are in the names of the fit, and the edits of the
 // screen go there.
 import { isObject, type Options } from '@/entities/library/schema';
-import { keyName } from '@/entities/parameter/params';
+import { keyName } from '@/entities/parameter/param';
 import { itemsOf } from './items';
 
 function layersOf(setup: Options): unknown[] {

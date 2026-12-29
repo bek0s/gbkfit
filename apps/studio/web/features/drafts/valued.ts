@@ -1,7 +1,8 @@
 // The options of a galaxy or a lens, and the properties of its parameters,
 // edited as one.
 import type { Options } from '@/entities/library/schema';
-import { lackingOf, withDefaults, type Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
+import { lackingOf, withDefaults } from '@/entities/parameter/setting';
 import type { DraftForm } from './useDraft';
 import type { Completion } from './useSaving';
 

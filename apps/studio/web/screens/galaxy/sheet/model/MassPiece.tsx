@@ -3,7 +3,7 @@ import { inPlace } from '@/entities/galaxy/moves';
 import { HEAD_OPTIONS, partsOfMass, referencesOf } from '@/entities/galaxy/parts';
 import { followable, withoutPiece, withPieceNamed } from '@/entities/galaxy/pieces';
 import { asList, formsOf, propertiesOf, startsWith, type Options } from '@/entities/library/schema';
-import { ownedBy } from '@/entities/parameter/params';
+import { ownedBy } from '@/entities/parameter/owners';
 import { paramText } from '@/entities/parameter/text';
 import { MemberOptions } from '@/features/options/OptionRow';
 import { MassScales } from '@/features/parameters/MassScales';

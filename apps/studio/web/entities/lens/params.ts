@@ -1,6 +1,6 @@
 // The parameters of the pieces of a lens, as the library describes them.
 import type { Options } from '@/entities/library/schema';
-import { settingOf } from '@/entities/parameter/params';
+import { settingOf } from '@/entities/parameter/setting';
 import type { LensParamInfo } from '@/shared/api/contract';
 import { pieceName, piecesOf } from './pieces';
 

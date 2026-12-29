@@ -1,4 +1,5 @@
-import { settingOf, type Param, type Properties, type Setting } from '@/entities/parameter/params';
+import type { Param, Properties } from '@/entities/parameter/param';
+import { settingOf, type Setting } from '@/entities/parameter/setting';
 import type { GalaxyDescription } from './edited';
 
 // The distance of a galaxy by its parameter, if it has one: what sets it, and its

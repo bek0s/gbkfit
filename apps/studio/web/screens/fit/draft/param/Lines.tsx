@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import type { Path } from '@/entities/library/schema';
-import { SEVERAL } from '@/entities/parameter/params';
+import { SEVERAL } from '@/entities/parameter/elements';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import styles from './Lines.module.css';

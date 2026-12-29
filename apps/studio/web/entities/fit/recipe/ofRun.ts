@@ -2,7 +2,8 @@
 // the properties of every parameter in one layer and the fitter in place.
 import { hashKey } from '@tanstack/react-query';
 import { isObject, withKey, type Options } from '@/entities/library/schema';
-import { keyName, withNames } from '@/entities/parameter/params';
+import { keyName } from '@/entities/parameter/param';
+import { withNames } from '@/entities/parameter/ties';
 import { ownProperties, withOwnProperty } from './layers';
 
 // The setup with what a run had of the parameters that it has too, given the names of all

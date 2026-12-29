@@ -1,13 +1,10 @@
 import { ringsOf } from '@/entities/galaxy/components';
 import { withKey } from '@/entities/library/schema';
-import {
-  settingOf,
-  shortName,
-  tiedValues,
-  withValues,
-  type Param,
-} from '@/entities/parameter/params';
+import { shortName } from '@/entities/parameter/owners';
+import type { Param } from '@/entities/parameter/param';
+import { settingOf, withValues } from '@/entities/parameter/setting';
 import { valuesText } from '@/entities/parameter/text';
+import { tiedValues } from '@/entities/parameter/ties';
 import { ExpressionBox, ParamRow } from '@/features/parameters/ParamRow';
 import { unitText } from '@/shared/lib/units';
 import { settled } from '@/shared/lib/values';

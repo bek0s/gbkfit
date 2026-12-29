@@ -2,7 +2,8 @@
 // their values, the fit's own values and the ties between them, the depth order, and the
 // data and the sight of each observation.
 import type { Options } from '@/entities/library/schema';
-import { keyName, withNames } from '@/entities/parameter/params';
+import { keyName } from '@/entities/parameter/param';
+import { withNames } from '@/entities/parameter/ties';
 import { freeName } from '@/entities/project/names';
 import { withDataset, withDatasets } from './datasets';
 import { withDepthRenamed } from './depthOrder';

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
 import { kpcPerArcsecOf } from './distance';
 
 const DISTANCE = { name: 'distance', owner: ['distance'], unit: 'Mpc', default: 10 } as Param;

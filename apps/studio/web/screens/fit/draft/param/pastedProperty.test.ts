@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
 import { withPasted } from './pastedProperty';
 
 const rings = { name: 'disk_vt', size: 3, default: null } as Param;

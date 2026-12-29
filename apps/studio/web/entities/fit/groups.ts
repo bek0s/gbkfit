@@ -4,7 +4,8 @@
 import { componentName, componentsOf, ringRadii } from '@/entities/galaxy/components';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { asList, titled, type Defs, type Options } from '@/entities/library/schema';
-import { settingOf, type Param, type Setting } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
+import { settingOf, type Setting } from '@/entities/parameter/setting';
 import type { ResultValue, SetupParamInfo } from '@/shared/api/contract';
 import { inSentence } from '@/shared/lib/format';
 import { itemsOf } from './recipe/items';

@@ -1,4 +1,4 @@
-import type { Param } from '@/entities/parameter/params';
+import type { Param } from '@/entities/parameter/param';
 import { ParamLine } from '../ParamLine';
 import { useFolds } from './folds';
 

@@ -1,7 +1,7 @@
 // Where edits of the options of a galaxy move what owns its parameters: maps
 // of the paths of its options (see OwnerMap).
 import { startsWith, type Path } from '@/entities/library/schema';
-import type { OwnerMap } from '@/entities/parameter/params';
+import type { OwnerMap } from '@/entities/parameter/transition';
 
 // Every path as it is: an edit that moves nothing, but can rename the
 // parameters (e.g. a component renamed)

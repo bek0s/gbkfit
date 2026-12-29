@@ -2,14 +2,10 @@
 import type { Options } from '@/entities/library/schema';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import {
-  settingOf,
-  shortName,
-  tiedValues,
-  type Param,
-  type Properties,
-  type Setting,
-} from './params';
+import { shortName } from './owners';
+import type { Param, Properties } from './param';
+import { settingOf, type Setting } from './setting';
+import { tiedValues } from './ties';
 
 // One value, or the first and the last of several, e.g. along the rings, or a
 // dash
