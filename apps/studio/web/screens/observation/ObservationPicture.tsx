@@ -21,6 +21,7 @@
 // Of a kind it does not draw, it is a note alone.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
 import { isObject, type Options } from '@/entities/library/schema';
 import type { Ellipse } from '@/entities/observation/observationOptions';
 import {
@@ -44,7 +45,6 @@ import {
   type TestKnobs,
 } from '@/entities/observation/testGalaxy';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
-import { mapUnit, SNR } from '@/features/viewers/CubeViewer';
 import { LinePick, lineShown } from '@/features/viewers/LinePick';
 import {
   blockPath,
@@ -864,7 +864,9 @@ function useSpectra(observed: Observed | undefined, noisy: boolean): Spectra | u
       noisyValues && {
         ...seen,
         values: noisyValues,
-        floors: noiseOfRegions(noisyValues, values, model.shape[0]).map((noise) => SNR * noise),
+        floors: noiseOfRegions(noisyValues, values, model.shape[0]).map(
+          (noise) => MOMENTS_SNR * noise,
+        ),
       }
     );
   }, [model, mock, velocities, values, noisyValues]);
@@ -936,7 +938,7 @@ function useObservedMaps(
   const moments = useMoments(
     cube?.path ?? '',
     0,
-    hasNoise ? SNR : 0,
+    hasNoise ? MOMENTS_SNR : 0,
     cube !== undefined,
     'moments',
     null,
@@ -977,7 +979,7 @@ function useObservedMaps(
     const unit =
       quantity === 'intensity'
         ? cube || seen
-          ? mapUnit('flux', (cube ?? seen)!.unit)
+          ? unitOfMoment('flux', (cube ?? seen)!.unit)
           : unitText(item?.unit)
         : 'km/s';
     const frame: SkyFrame = {

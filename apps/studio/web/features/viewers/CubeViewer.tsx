@@ -19,6 +19,14 @@
 // the channel map of the data.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beamAt } from '@/entities/dataset/arrays';
+import {
+  FIRST_MOMENTS,
+  MOMENTS,
+  MOMENTS_SNR,
+  SHAPE_MOMENTS,
+  unitOfMoment,
+  type MomentKey,
+} from '@/entities/dataset/moments';
 import type { ArrayInfo } from '@/shared/api/contract';
 import {
   useChannel,
@@ -34,7 +42,7 @@ import { channelCoordinate, readable, significant } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
-import { robustRange, type Colours } from '@/shared/map/range';
+import { robustRange } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
 import { SpectrumPlot, valueRange } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
@@ -64,69 +72,7 @@ export interface Layer extends MapSource {
   errors?: ErrorKind;
 }
 
-type Moment = 'flux' | 'velocity' | 'dispersion' | 'skewness' | 'kurtosis' | 'h3' | 'h4';
-type View = 'channel' | Moment;
-
-// The moment maps (by order), what they are, how their colours run
-// (sequential, diverging about their median, e.g. velocities, or about 0),
-// and how they are measured: as moments, or by a Gauss-Hermite series
-// fitted to each spectrum (h3, h4)
-type Method = 'moments' | 'gauss_hermite';
-const MOMENTS: { view: Moment; title: string; text: string; colours: Colours; method?: Method }[] =
-  [
-    {
-      view: 'flux',
-      title: 'Intensity',
-      text: 'Moment 0: the values summed over the channels, times their width. Of values per beam (e.g. Jy/beam), a surface brightness integrated over velocity; of values per pixel, a flux',
-      colours: 'sequential',
-    },
-    {
-      view: 'velocity',
-      title: 'Velocity',
-      text: 'Moment 1: the mean velocity of each spectrum',
-      colours: 'median',
-    },
-    {
-      view: 'dispersion',
-      title: 'Dispersion',
-      text: 'Moment 2: the dispersion of the velocities of each spectrum',
-      colours: 'sequential',
-    },
-    {
-      view: 'skewness',
-      title: 'Skewness',
-      text: 'Moment 3 over the dispersion cubed: the asymmetry of each spectrum',
-      colours: 'zero',
-    },
-    {
-      view: 'kurtosis',
-      title: 'Kurtosis',
-      text: 'Moment 4 over the dispersion to the 4th, less 3 (0 for a Gaussian): the tails of each spectrum',
-      colours: 'zero',
-    },
-    {
-      view: 'h3',
-      title: 'h3',
-      text: 'Of a Gauss-Hermite series fitted to each spectrum: its asymmetry (0 for a Gaussian)',
-      colours: 'zero',
-      method: 'gauss_hermite',
-    },
-    {
-      view: 'h4',
-      title: 'h4',
-      text: 'Of a Gauss-Hermite series fitted to each spectrum: peaked (above 0) or flat-topped (below 0)',
-      colours: 'zero',
-      method: 'gauss_hermite',
-    },
-  ];
-
-// (those of the segments, and those of the menu beside them)
-const FIRST_MOMENTS = MOMENTS.slice(0, 3);
-const MORE_MOMENTS = MOMENTS.slice(3);
-
-// The signal-to-noise ratio of the mask of the moments, at first (see the
-// server's views)
-export const SNR = 5;
+type View = 'channel' | MomentKey;
 
 // How often (ms) the spectrum of the pixel under the pointer is updated
 const HOVER = 40;
@@ -209,7 +155,7 @@ export function CubeViewer({
   const channel = Math.min(picked, nchannels - 1);
   // The pixel picked (none: the total spectrum is shown)
   const [pixel, setPixel] = useState<[number, number] | null>(null);
-  const [snr, setSnr] = useState(noiseless ? 0 : SNR);
+  const [snr, setSnr] = useState(noiseless ? 0 : MOMENTS_SNR);
   const [line, setLine] = useState<string | null>(null);
   // The window of the spectrum shown (first and last channel; null: all)
   const [zoomedSpectrum, setSpectrumZoom] = useState<[number, number] | null>(null);
@@ -250,7 +196,8 @@ export function CubeViewer({
   const shown: View = withMoments && layer.key === 'data' ? view : 'channel';
   const ofData = layer.key === 'data';
   const plane = useChannel(layer.path, layer.hdu, channel, reading);
-  const method = MOMENTS.find((m) => m.view === shown)?.method ?? 'moments';
+  const moment = MOMENTS.find(({ key }) => key === shown);
+  const method = moment?.method ?? 'moments';
   // (the moments of the channels selected, or else of those of the crop)
   const channels = band ?? cropChannels;
   const ofFile = useMoments(
@@ -317,10 +264,7 @@ export function CubeViewer({
     const [low, high] = limits.map((text) => (text.trim() === '' ? NaN : Number(text)));
     return Number.isFinite(low) && Number.isFinite(high) && high > low ? [low, high] : null;
   })();
-  const colours =
-    (shown === 'velocity' ? vsys : null) ??
-    MOMENTS.find((m) => m.view === shown)?.colours ??
-    'sequential';
+  const colours = (shown === 'velocity' ? vsys : null) ?? moment?.colours ?? 'sequential';
   const measured = shown === 'channel' ? plane.data?.values : momentMaps?.get(shown);
   // (moments of no voxel: no map, but why)
   const isEmpty = shown !== 'channel' && measured !== undefined && measured.every(Number.isNaN);
@@ -378,15 +322,14 @@ export function CubeViewer({
     () => [
       { value: 'channel', label: 'Channel', title: 'One channel of the cube at a time' },
       ...(which === 'all' ? FIRST_MOMENTS : []).map((m) => ({
-        value: m.view,
+        value: m.key,
         label: m.title,
         disabled: !ofData,
-        title: ofData ? `≈ ${m.text}` : 'The moments are of the data',
+        title: ofData ? `≈ ${m.about}` : 'The moments are of the data',
       })),
     ],
     [which, ofData],
   );
-  const mapTitle = isMoment ? MOMENTS.find((m) => m.view === shown)!.title : 'Channel';
   const shownText = texts?.find(({ key }) => key === text);
   return (
     <>
@@ -395,10 +338,10 @@ export function CubeViewer({
         items={views}
         more={
           withMoments
-            ? MORE_MOMENTS.map((m) => ({
-                value: m.view,
+            ? SHAPE_MOMENTS.map((m) => ({
+                value: m.key,
                 label: m.title,
-                description: m.text,
+                description: m.about,
                 disabled: !ofData,
               }))
             : []
@@ -513,7 +456,7 @@ export function CubeViewer({
           <PictureBody>
             <MapPanel
               look={look}
-              title={mapTitle}
+              title={moment?.title ?? 'Channel'}
               about={
                 isMoment ? (
                   <span
@@ -534,7 +477,7 @@ export function CubeViewer({
               values={map ?? null}
               range={range}
               diverging={colours !== 'sequential'}
-              unit={mapUnit(shown, layer.unit)}
+              unit={moment ? unitOfMoment(moment.key, layer.unit) : unitText(layer.unit)}
               stretchKey={`${layer.key}/${shown}`}
               beam={beamAt(beam, isMoment ? null : channel)}
               kept={!isMoment && ofData ? kept : null}
@@ -680,12 +623,4 @@ export function CubeViewer({
       )}
     </>
   );
-}
-
-// The unit of a map, from that of the values of the cube
-export function mapUnit(view: View, unit: string | null): string {
-  if (view === 'channel') return unitText(unit);
-  if (view === 'flux') return unit ? `${unitText(unit)} km/s` : 'km/s';
-  if (view === 'velocity' || view === 'dispersion') return 'km/s';
-  return '';
 }

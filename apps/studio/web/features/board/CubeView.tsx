@@ -5,7 +5,7 @@
 // the data have signal), or of the pixel that a click on a map picks (a
 // click on it again, Esc or its button take it off).
 import { useState } from 'react';
-import { SNR } from '@/features/viewers/CubeViewer';
+import { MOMENTS_SNR } from '@/entities/dataset/moments';
 import { useChannelsOf, useProfilesOf, useSpectra } from '@/shared/api/queries';
 import { short } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
@@ -223,7 +223,7 @@ function Spectrum({
     ofGalaxy ? first.data?.path : undefined,
     paths,
     first.error?.path,
-    SNR,
+    MOMENTS_SNR,
     picturedOf(models),
   );
   const { spectra, error: noSpectra } = useSpectra(
@@ -248,7 +248,7 @@ function Spectrum({
       ]
     : [
         ofGalaxy ? 'Whole galaxy' : 'Whole field',
-        count === 0 ? `no signal above ${SNR}σ` : ['sum', unit].filter(Boolean).join(', '),
+        count === 0 ? `no signal above ${MOMENTS_SNR}σ` : ['sum', unit].filter(Boolean).join(', '),
       ];
   return (
     <figure className="board-figure" style={{ height }}>
@@ -256,7 +256,11 @@ function Spectrum({
         title={title}
         about={
           <span
-            title={count ? `Over the ${count} pixels where the data are above ${SNR}σ` : undefined}
+            title={
+              count
+                ? `Over the ${count} pixels where the data are above ${MOMENTS_SNR}σ`
+                : undefined
+            }
           >
             {about}
           </span>

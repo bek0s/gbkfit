@@ -5,7 +5,7 @@
 // side by side, with their colour bars. The wheel rolls the page: the field
 // is that of the tools.
 import { useState, type ReactNode } from 'react';
-import { mapUnit, SNR } from '@/features/viewers/CubeViewer';
+import { FIRST_MOMENTS, momentOfItem, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
 import { LinePick, lineShown } from '@/features/viewers/LinePick';
 import { useMaps, useMomentsOf } from '@/shared/api/queries';
 import { short } from '@/shared/lib/format';
@@ -196,12 +196,6 @@ export function MapBlock({
 // ---------------------------------------------------------------------------
 // Moments
 
-const MOMENTS = [
-  { key: 'flux', title: 'Intensity' },
-  { key: 'velocity', title: 'Velocity' },
-  { key: 'dispersion', title: 'Dispersion' },
-] as const;
-
 // The moments of a cube, for the eye only: of the data, of their signal,
 // and of each model, where the data or it has signal (see
 // model_moments_of of the server); about the line chosen, if there are
@@ -228,13 +222,13 @@ export function useMomentKinds(
     error,
   } = useMomentsOf(
     [
-      { path: item.data?.path, snr: SNR, data: null, error: item.error?.path ?? null },
+      { path: item.data?.path, snr: MOMENTS_SNR, data: null, error: item.error?.path ?? null },
       ...models.map((model) => ({
         path:
           line === null || model.observed.lines.includes(line)
             ? cubeOf(model.items).model.path
             : undefined,
-        snr: item.data ? SNR : 0,
+        snr: item.data ? MOMENTS_SNR : 0,
         data: item.data?.path ?? null,
         error: item.error?.path ?? null,
       })),
@@ -242,14 +236,14 @@ export function useMomentKinds(
     line,
     picturedOf(models),
   );
-  const kinds = MOMENTS.map(({ key, title }): MapKind => {
+  const kinds = FIRST_MOMENTS.map(({ key, title }): MapKind => {
     const of = (maps: typeof data) => maps?.get(key);
     const measured = of(data);
     return {
       key,
       title,
       velocity: key === 'velocity',
-      unit: mapUnit(key, item.model.unit || null),
+      unit: unitOfMoment(key, item.model.unit || null),
       data: measured,
       models: rest.map((result, m) => {
         const model = of(result);
@@ -280,7 +274,7 @@ export function MomentsView(props: ViewProps) {
     <>
       <BoardBar field={field}>
         <LinePick lines={lines} chosen={line} onChoose={(chosen) => onMarks({ line: chosen })} />
-        <span title={item.data && `Where the data or the model is above ${SNR}σ`}>
+        <span title={item.data && `Where the data or the model is above ${MOMENTS_SNR}σ`}>
           {item.data ? 'Computed from the cube, not fitted' : 'Computed from the cube'}
         </span>
       </BoardBar>
@@ -348,13 +342,9 @@ function whereLit(values: Float32Array, light: Float32Array, whole: Float32Array
 // ---------------------------------------------------------------------------
 // Maps
 
-// The titles of the maps of moment maps and images, by their items
-const MAP_TITLES: Record<string, string> = {
-  moment0: 'Intensity',
-  moment1: 'Velocity',
-  moment2: 'Dispersion',
-  brightness: 'Light',
-};
+// The title of a map of a dataset of moment maps or of an image, by its item
+const titleOf = (item: string) =>
+  item === 'brightness' ? 'Light' : (momentOfItem(item)?.title ?? item);
 
 // The values of arrays of one channel of a picture, in their order
 // (undefined until read, and of none; of: see picturedOf)
@@ -391,7 +381,7 @@ export function MapsView(props: ViewProps) {
     'moment0',
     maps.map((item) => ({
       key: item.item,
-      title: MAP_TITLES[item.item] ?? item.item,
+      title: titleOf(item.item),
       unit: unitText(item.model.unit),
       velocity: item.item === 'moment1',
       data: of(item.data),

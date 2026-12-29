@@ -11,6 +11,7 @@
 // image that none of its components emits in).
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
+import { momentOfItem } from '@/entities/dataset/moments';
 import type { Options } from '@/entities/library/schema';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
@@ -168,11 +169,7 @@ function Shown({ observed, shift }: { observed: Observed; shift: [number, number
 
 // (what an item of an observation is, to people)
 function itemTitle(item: string): string {
-  const named: Record<string, string> = {
-    brightness: 'Brightness',
-    moment0: 'Intensity',
-    moment1: 'Velocity',
-    moment2: 'Dispersion',
-  };
-  return named[item] ?? (/^moment\d$/.test(item) ? `Moment ${item.slice(6)}` : item);
+  if (item === 'brightness') return 'Brightness';
+  const moment = momentOfItem(item);
+  return moment?.title ?? (/^moment\d$/.test(item) ? `Moment ${item.slice(6)}` : item);
 }

@@ -30,11 +30,11 @@ import { grouped, significant } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { arrayRef, imagesOf, kept, sameImages } from './arrays';
+import { momentOfItem, type Moment } from './moments';
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
 type MaskKind = 'valid' | 'invalid';
-type Colours = 'sequential' | 'median' | 'zero';
 
 export const ROLES: { role: Role; title: string }[] = [
   { role: 'data', title: 'Data' },
@@ -63,7 +63,7 @@ export interface Slot {
   key: string;
   title: string;
   quantity?: string;
-  colours: Colours;
+  colours: Moment['colours'];
 }
 
 // The tasks of prep of the files of each kind (see gbkfit.tasks.prep)
@@ -118,14 +118,6 @@ const ONE_ITEM: Record<Exclude<Kind, 'moments'>, Slot> = {
   image: { key: 'brightness', title: 'Flux', colours: 'sequential' },
 };
 
-// The quantities of the first moment maps, and how the colours of their
-// maps run (those of the others, around zero)
-const MOMENT_QUANTITIES: Record<string, { quantity: string; colours: Colours }> = {
-  moment0: { quantity: 'Intensity', colours: 'sequential' },
-  moment1: { quantity: 'Velocity', colours: 'median' },
-  moment2: { quantity: 'Dispersion', colours: 'sequential' },
-};
-
 // A kind with the slots of its items. Those of moment maps are the data
 // items of the library's dataset of moments (see dataItemsOf), in its
 // order and with its titles.
@@ -134,8 +126,8 @@ export function kindInfo(kind: Kind, defs: Defs): KindInfo {
   const slots = dataItemsOf(memberOf(defs, 'dataset', KINDS.moments.type), defs).map(
     ([key, node]): Slot => {
       const title = optionTitle(node, key);
-      const named = MOMENT_QUANTITIES[key];
-      return { key, title, quantity: named?.quantity, colours: named?.colours ?? 'zero' };
+      const moment = momentOfItem(key);
+      return { key, title, quantity: moment?.title, colours: moment?.colours ?? 'zero' };
     },
   );
   return { ...KINDS.moments, slots };
