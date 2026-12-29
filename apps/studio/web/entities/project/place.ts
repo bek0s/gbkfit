@@ -51,6 +51,7 @@ const place = createStore<Place>({
 });
 
 export const usePlace = () => useStore(place);
+export const placeNow = () => place.get();
 
 // The open project, for what is shown only while there is one
 export function useProjectPath(): string {

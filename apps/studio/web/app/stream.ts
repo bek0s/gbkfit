@@ -1,11 +1,11 @@
 // The events of the server (see stream.worker.ts), as they come: what they
 // tell is put where the screens read it (see api/streamed.ts), and what
 // they make old is asked for again.
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { isBlockFolder } from '@/entities/project/blockKinds';
 import { blockMoved } from '@/entities/project/place';
-import { projectWritten } from '@/entities/project/renew';
+import { projectKey, projectsKey, projectWritten, runsKey } from '@/entities/project/renew';
 import { fitMoved, runChanged, runDeleted, runProgressed } from '@/entities/run/queries';
 import { tokenUrl } from '@/shared/api/client';
 import type { RenamedPiece, ServerEvent, Snapshot } from '@/shared/api/contract';
@@ -44,8 +44,9 @@ function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null):
       // can be of another)
       if (before !== null && before.server.instance !== event.server.instance)
         window.location.reload();
-      // (what changed while not connected)
-      void client.invalidateQueries();
+      // (what changed while not connected; as the page starts, only what all else follows:
+      // the rest was asked for a moment ago)
+      void client.invalidateQueries(before === null ? { predicate: isFollowed } : {});
       if (event.preferences === null) void loadPreferences();
       else preferencesChanged(event.preferences);
       break;
@@ -68,6 +69,12 @@ function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null):
   }
   return now;
 }
+
+// Whether a query is one of those that the others are renewed by: the projects, the index of
+// each (see readProject) and its runs; or could not be read
+const isFollowed = ({ queryKey, state }: Query) =>
+  state.status === 'error' || FOLLOWED.includes(String(queryKey[0]));
+const FOLLOWED = [projectsKey, projectKey(''), runsKey('')].map(([kind]) => kind);
 
 /** A block was renamed, in this tab or another: its screen stays, with its edits. */
 function pieceRenamed(client: QueryClient, project: string, piece: RenamedPiece): void {

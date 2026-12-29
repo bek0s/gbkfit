@@ -19,7 +19,7 @@ import { changeMemory } from './memoryStore';
 import type { PieceFolder } from './projectIndex';
 
 export const projectsKey = ['projects'];
-const projectKey = (project: string) => ['project', project];
+export const projectKey = (project: string) => ['project', project];
 export const runsKey = (project: string) => ['runs', project] as const;
 export const notesKey = (project: string) => ['notes', project];
 export const checksKey = (project: string) => ['checks', project];

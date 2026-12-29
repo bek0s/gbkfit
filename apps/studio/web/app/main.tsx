@@ -10,12 +10,12 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useMemo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { startPlace } from '@/entities/project/place';
+import { placeNow, startPlace } from '@/entities/project/place';
 import { takeToken } from '@/shared/api/client';
 import { App } from './App';
 import { loadPreferences } from '@/shared/api/preferences';
 import { loadWorkspace } from '@/shared/api/workspace';
-import { preloadScreens } from './screens';
+import { preloadScreens, readAhead } from './screens';
 import { mantineTheme, resolver, schemeManager, useTheme } from '@/shared/design/theme';
 
 takeToken();
@@ -48,6 +48,8 @@ function Themed({ children }: { children: ReactNode }) {
 
 void Promise.all([loadPreferences(), loadWorkspace()]).then(() => {
   startPlace();
+  const { project, screen } = placeNow();
+  if (project !== null) readAhead(client, project, screen);
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Themed>
