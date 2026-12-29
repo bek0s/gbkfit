@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GalaxyVolume } from '@/entities/galaxy/queries';
 import { tableOf, useRamp } from '@/shared/design/ramp';
-import { ViewError } from './ViewError';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import styles from './Volume3D.module.css';
 
 // The most steps of a ray through the box
@@ -205,7 +206,11 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
   return (
     <div className={styles.volume} ref={box} title="Drag: turn · wheel: zoom">
       <div className={styles.canvas} ref={holder} data-drawing />
-      {failed && <ViewError message={`The 3d view needs WebGL2: ${failed}`} />}
+      {failed && (
+        <Empty>
+          <Failure>The 3d view needs WebGL2: {failed}</Failure>
+        </Empty>
+      )}
     </div>
   );
 }

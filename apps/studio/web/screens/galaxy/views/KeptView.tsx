@@ -4,6 +4,8 @@
 import type { ReactNode } from 'react';
 import { errorText } from '@/entities/parameter/errorText';
 import type { LastAnswer } from '@/shared/lib/useLast';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { useViews } from './context';
 import styles from './KeptView.module.css';
@@ -17,12 +19,19 @@ export function KeptView<T>({
   children: (data: T) => ReactNode;
 }) {
   const { params } = useViews();
+  const why = error && errorText(error, params);
   if (data === undefined)
-    return error ? <ViewError message={errorText(error, params)} /> : <Waiting />;
+    return why ? (
+      <Empty>
+        <Failure>{why}</Failure>
+      </Empty>
+    ) : (
+      <Waiting />
+    );
   return (
     <div className={styles.view} data-stale={isStale || undefined}>
       {children(data)}
-      {error && <ViewError message={errorText(error, params)} over />}
+      {why && <ViewError message={why} />}
     </div>
   );
 }

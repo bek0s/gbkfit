@@ -24,6 +24,8 @@ import { useMapPixels } from '@/shared/map/pixels';
 import { velocityRange } from '@/shared/map/range';
 import { useMapLook } from '@/shared/map/useMapLook';
 import type { KeptZoom } from '@/shared/map/useZoom';
+import { Empty } from '@/shared/ui/state/Empty';
+import { Failure } from '@/shared/ui/state/Note';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { useViews } from './context';
 import { lightOn } from './light';
@@ -119,6 +121,7 @@ export function RenderMap({
     isStale,
   } = useLastAnswer(useGalaxyMaps({ ...galaxy, view: orientation, size }));
   const { params } = useViews();
+  const why = error && errorText(error, params);
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
@@ -149,7 +152,15 @@ export function RenderMap({
       kpcPerArcsec={kpcPerArcsec}
       isRender
       label={`The ${quantity} of the galaxy`}
-      fallback={error ? <ViewError message={errorText(error, params)} /> : <Waiting />}
+      fallback={
+        why ? (
+          <Empty>
+            <Failure>{why}</Failure>
+          </Empty>
+        ) : (
+          <Waiting />
+        )
+      }
     >
       {arrows && shown && <Arrows galaxy={shown} component={isolated} />}
       {map && !map.any && (
@@ -160,7 +171,7 @@ export function RenderMap({
           No {quantity} here
         </p>
       )}
-      {error && shown && <ViewError message={errorText(error, params)} over />}
+      {why && shown && <ViewError message={why} />}
     </ViewMap>
   );
 }

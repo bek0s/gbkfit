@@ -1,8 +1,11 @@
 @layer screens {
   .error {
-    flex: none;
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    width: max-content;
     max-width: min(560px, 90%);
-    margin: auto;
+    margin: 0;
     padding: 8px 12px;
     border: 1px solid color-mix(in srgb, var(--err-fill) 45%, transparent);
     border-radius: 8px;
@@ -10,12 +13,6 @@
     color: var(--err);
     font: var(--text-body);
     overflow-wrap: anywhere;
-  }
-  .error[data-over] {
-    position: absolute;
-    left: 50%;
-    bottom: 12px;
-    width: max-content;
     transform: translateX(-50%);
   }
 }

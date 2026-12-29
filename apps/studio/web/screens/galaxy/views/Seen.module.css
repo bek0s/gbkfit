@@ -1,6 +1,5 @@
 @layer screens {
-  /* The notes of the library over the viewer, or why the observation cannot
-     see the galaxy */
+  /* The notes of the library over the viewer */
   .seen {
     flex: 1;
     min-height: 0;
@@ -24,20 +23,5 @@
     font: var(--text-label);
     color: var(--fg2);
     overflow-wrap: anywhere;
-  }
-  .problem {
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-    max-width: 720px;
-    margin: 24px auto;
-    padding: 14px 16px;
-    border: 1px solid color-mix(in srgb, var(--err-fill) 40%, transparent);
-    border-radius: 8px;
-    background: var(--panel);
-  }
-  .problem p {
-    margin: 0;
-    font: var(--text-body);
   }
 }

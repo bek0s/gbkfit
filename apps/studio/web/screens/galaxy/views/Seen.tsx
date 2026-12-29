@@ -84,16 +84,13 @@ export function SeenView({ galaxy, observation }: SeenViewProps) {
           <Shown key={model.items[0]?.shape.join()} model={model} />
         </Picture>
       ) : why ? (
-        <div className={styles.problem}>
-          <p>
-            <b>{observation}</b> cannot see this galaxy
-          </p>
+        <Empty title={`${observation} cannot see this galaxy`}>
           <Failure>{why}</Failure>
-        </div>
+        </Empty>
       ) : (
         <Waiting />
       )}
-      {model && why && <ViewError message={`${observation} cannot see this galaxy: ${why}`} over />}
+      {model && why && <ViewError message={`${observation} cannot see this galaxy: ${why}`} />}
     </div>
   );
 }
