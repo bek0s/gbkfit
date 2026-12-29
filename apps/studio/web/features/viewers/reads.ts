@@ -97,7 +97,8 @@ function regionOf(pixel: Pixel | null, selection: Region | null) {
 }
 
 // A map of a dataset, as a fit has it, or without a dataset, as it is in its
-// file, as the errors and the mask always are
+// file, as the errors and the mask always are. The map of the file stands in for
+// that of the dataset until this is read, but not if it cannot be.
 export function useMapLayer(
   item: string,
   layer: Layer,
@@ -105,12 +106,14 @@ export function useMapLayer(
 ): { values?: Float32Array; unit: string | null; isFitted: boolean; error: Error | null } {
   const ofFile = usePlane(layer, 0);
   const isOfDataset = layer.key === 'data' && dataset !== null;
-  const fitted = useView(isOfDataset ? ofData(dataset) : null, {
+  const { data, error } = useView(isOfDataset ? ofData(dataset) : null, {
     view: 'planes',
     item,
     kinds: ['data'],
     channel: 0,
-  }).data?.of.data;
+  });
+  const fitted = data?.of.data;
+  if (isOfDataset && error) return { unit: layer.unit, isFitted: false, error };
   const isFitted = isOfDataset && fitted !== undefined;
   return {
     values: isFitted ? fitted.values : ofFile.values,
