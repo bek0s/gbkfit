@@ -1,6 +1,6 @@
 @layer screens {
   .dot {
-    stroke: var(--bg);
+    stroke: var(--ink-halo);
     stroke-width: 1.5;
     cursor: pointer;
   }

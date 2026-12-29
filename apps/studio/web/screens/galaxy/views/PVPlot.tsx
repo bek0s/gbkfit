@@ -10,10 +10,12 @@ import { useElementSize } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PVDiagram } from '@/entities/evaluation/views';
 import { useRamp } from '@/shared/design/ramp';
+import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { ColourBar } from '@/shared/map/ColourBar';
+import { setInk } from '@/shared/map/ink';
 import { paintRaster } from '@/shared/map/paint';
 import type { Scale } from '@/shared/map/scale';
 import { AxisText, BottomAxis, ValueAxis } from '@/shared/plot/Axes';
@@ -36,6 +38,7 @@ export function PVPlot({
   const { ref, width, height } = useElementSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const ramp = useRamp();
+  const tokens = useTokens();
   const [at, setAt] = useState<{ i: number; j: number } | null>(null);
   const npositions = pv.positions.length;
   const nchannels = pv.spectral.length;
@@ -71,7 +74,8 @@ export function PVPlot({
       }
     const raster = { values: drawn, nx: npositions, ny: nchannels };
     paintRaster(canvas.current!, raster, { ramp, range: light.range });
-  }, [pv, light, npositions, nchannels, ramp]);
+    setInk(canvas.current!, tokens);
+  }, [pv, light, npositions, nchannels, ramp, tokens]);
 
   const modelPath =
     model &&

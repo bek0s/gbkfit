@@ -13,6 +13,7 @@ import { useTokens } from '@/shared/design/tokens';
 import { readable } from '@/shared/lib/format';
 import { offsetText, skyText } from '@/shared/lib/sky';
 import { snap } from '@/shared/lib/values';
+import { setInk } from '@/shared/map/ink';
 import { paintRaster } from '@/shared/map/paint';
 import type { Pixel } from '@/shared/map/pixels';
 import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
@@ -96,7 +97,7 @@ export function SkyPlane({
   }, [map, low, high, ramp]);
   const window = useMemo(() => map && windowOf(map, width), [map, width]);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { fg } = useTokens();
+  const tokens = useTokens();
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
@@ -104,14 +105,16 @@ export function SkyPlane({
     const element = context.canvas;
     if (element.width !== size) element.width = element.height = size;
     context.clearRect(0, 0, size, size);
-    if (!image || !window || size === 0) return;
+    if (size === 0) return;
+    if (!image || !window) return setInk(element, tokens);
     const { x0, y0, across, up } = window;
     context.imageSmoothingEnabled = !sharp;
     // The rows of the image are from the top
     context.drawImage(image, x0, image.height - (y0 + up), across, up, 0, 0, size, size);
     if (grid && size / Math.max(across, up) >= LEAST_GRID)
-      drawGrid(context, window, `rgba(${rgb(fg).join(', ')}, 0.12)`);
-  }, [image, window, side, sharp, grid, fg]);
+      drawGrid(context, window, `rgba(${rgb(tokens.fg).join(', ')}, 0.12)`);
+    setInk(element, tokens);
+  }, [image, window, side, sharp, grid, tokens]);
 
   const [pointer, setPointer] = useState<Pixel | null>(null);
   const pixelAt = (event: MouseEvent<HTMLElement>): Pixel | null => {

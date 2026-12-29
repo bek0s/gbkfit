@@ -63,7 +63,7 @@ export function OutOf({ box }: { box: Region }) {
   );
 }
 
-// A line on a halo of the ground: seen on the dark parts of a map and on its
+// A line of ink on its halo: seen on the dark parts of a map and on its
 // light ones (path: in the pixels of the map, y down, as of contourPath)
 export function Contour({ path, colour }: { path: string; colour?: string }) {
   return (

@@ -25,12 +25,12 @@
   .outline,
   .halo {
     fill: none;
-    stroke: var(--fg);
+    stroke: var(--ink);
     stroke-width: 1.2;
     vector-effect: non-scaling-stroke;
   }
   .halo {
-    stroke: var(--bg);
+    stroke: var(--ink-halo);
     stroke-width: 3;
     opacity: 0.7;
   }
@@ -41,8 +41,8 @@
     vector-effect: non-scaling-stroke;
   }
   .centre {
-    fill: var(--bg);
-    stroke: var(--fg);
+    fill: var(--ink-halo);
+    stroke: var(--ink);
     stroke-width: 1.8;
     vector-effect: non-scaling-stroke;
   }

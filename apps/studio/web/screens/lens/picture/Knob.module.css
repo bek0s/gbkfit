@@ -1,7 +1,7 @@
 @layer screens {
   .knob {
-    fill: var(--bg);
-    stroke: var(--fg);
+    fill: var(--ink-halo);
+    stroke: var(--ink);
     stroke-width: 2;
     cursor: grab;
     touch-action: none;

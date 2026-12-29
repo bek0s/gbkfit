@@ -24,7 +24,7 @@
   }
   .model {
     fill: none;
-    stroke: var(--fg);
+    stroke: var(--ink);
     stroke-width: 1.4;
     stroke-dasharray: 5 3;
     opacity: 0.85;

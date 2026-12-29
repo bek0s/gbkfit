@@ -2,7 +2,9 @@ import { useElementSize } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LensDrawing } from '@/entities/lens/queries';
 import { useRamp } from '@/shared/design/ramp';
+import { useTokens } from '@/shared/design/tokens';
 import { fmt, readable } from '@/shared/lib/format';
+import { setInk } from '@/shared/map/ink';
 import { paintRaster } from '@/shared/map/paint';
 import { barLength, Compass, ScaleBar } from '@/shared/map/SkyMarks';
 import { ticks } from '@/shared/plot/ticks';
@@ -61,6 +63,7 @@ export function Plane({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pointer, setPointer] = useState<Position | null>(null);
   const ramp = useRamp(diverging);
+  const tokens = useTokens();
   useEffect(() => {
     const step = (2 * half) / PIXELS;
     const values = Float64Array.from({ length: PIXELS ** 2 }, (_, k) => {
@@ -68,7 +71,8 @@ export function Plane({
       return map(cx - half + (i + 0.5) * step, cy - half + (j + 0.5) * step);
     });
     paintRaster(canvas.current!, { values, nx: PIXELS, ny: PIXELS }, { ramp, range: [0, 1] });
-  }, [map, ramp, half, cx, cy]);
+    setInk(canvas.current!, tokens);
+  }, [map, ramp, tokens, half, cx, cy]);
 
   const place: Place = {
     width,

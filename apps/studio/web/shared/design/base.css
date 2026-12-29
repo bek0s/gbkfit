@@ -8,6 +8,16 @@
   color-scheme: light;
 }
 
+/* The ink of the marks over a picture, and their halo (see shared/map/ink.ts) */
+:root {
+  --ink: var(--fg);
+  --ink-halo: var(--bg);
+}
+canvas[data-ink='turned'] ~ * {
+  --ink: var(--bg);
+  --ink-halo: var(--fg);
+}
+
 * {
   box-sizing: border-box;
 }

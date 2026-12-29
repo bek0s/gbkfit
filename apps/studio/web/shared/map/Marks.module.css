@@ -32,10 +32,10 @@
   }
 
   .contour {
-    stroke: var(--fg);
+    stroke: var(--ink);
   }
   .marks .halo {
-    stroke: var(--bg);
+    stroke: var(--ink-halo);
     stroke-opacity: 0.65;
     stroke-width: 3.2;
   }
@@ -45,7 +45,7 @@
     stroke-opacity: 0.7;
   }
   .marks .crossed {
-    stroke: var(--fg);
+    stroke: var(--ink);
     stroke-width: 1;
   }
 }

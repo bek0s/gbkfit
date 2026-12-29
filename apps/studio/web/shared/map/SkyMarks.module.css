@@ -1,4 +1,4 @@
-/* In the text of the page, over a halo of its ground */
+/* In the ink of what is over a picture, on its halo */
 @layer parts {
   .scale,
   .compass,
@@ -11,8 +11,8 @@
     right: 10px;
     bottom: 10px;
     height: 2px;
-    background: var(--fg);
-    box-shadow: 0 0 2px var(--bg);
+    background: var(--ink);
+    box-shadow: 0 0 2px var(--ink-halo);
   }
   /* Its label is over its middle, or, if longer than it, over it from its
      right end */
@@ -21,12 +21,12 @@
     right: 0;
     bottom: 4px;
     min-width: 100%;
-    color: var(--fg);
+    color: var(--ink);
     font: var(--text-tick);
     text-align: center;
     text-shadow:
-      0 0 3px var(--bg),
-      0 0 2px var(--bg);
+      0 0 3px var(--ink-halo),
+      0 0 2px var(--ink-halo);
     white-space: nowrap;
   }
 
@@ -39,13 +39,13 @@
   }
   .compass path {
     fill: none;
-    stroke: var(--fg);
+    stroke: var(--ink);
     stroke-width: 1.8;
   }
   .compass text {
     font: var(--text-tick);
-    fill: var(--fg);
-    stroke: var(--bg);
+    fill: var(--ink);
+    stroke: var(--ink-halo);
     stroke-width: 2.4;
     paint-order: stroke;
   }
@@ -64,7 +64,7 @@
   }
   .beam ellipse {
     fill: none;
-    stroke: var(--fg);
+    stroke: var(--ink);
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
   }

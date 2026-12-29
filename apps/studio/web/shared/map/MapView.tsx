@@ -7,6 +7,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { packed, rgb, useRamp } from '@/shared/design/ramp';
 import { useTokens } from '@/shared/design/tokens';
 import styles from './MapView.module.css';
+import { setInk } from './ink';
 import { Marks, OutOf, SelectionMark } from './Marks';
 import { paintRaster } from './paint';
 import { MapPixelsContext, type MapPixels, type Region } from './pixels';
@@ -54,7 +55,7 @@ export function MapView({
   const [x0, x1, y0, y1] = shown;
   const [keptLow, keptHigh] = kept ?? [null, null];
   const ramp = useRamp(diverging);
-  const { panel2 } = useTokens();
+  const tokens = useTokens();
   useEffect(() => {
     const isWhole = !out && keptLow === null && keptHigh === null;
     const isShown = (value: number, i: number) =>
@@ -68,12 +69,13 @@ export function MapView({
         ramp,
         range: [low, high],
         stretch,
-        ground: packed(rgb(panel2)),
+        ground: packed(rgb(tokens.panel2)),
         window: [x0, x1, y0, y1],
         isShown: isWhole ? undefined : isShown,
       },
     );
-  }, [values, nx, ny, ramp, panel2, low, high, stretch, keptLow, keptHigh, out, x0, x1, y0, y1]);
+    setInk(canvas.current!, tokens);
+  }, [values, nx, ny, ramp, tokens, low, high, stretch, keptLow, keptHigh, out, x0, x1, y0, y1]);
   const { drawn, handlers } = useMapGestures(canvas, { shape: [ny, nx], shown }, gestures);
   const box = drawn ?? selection;
   const pixels: MapPixels = { shape: [ny, nx], shown, selection: box };
