@@ -1,9 +1,9 @@
 // What the page reads of projects and changes of them, with their keys in its
 // cache.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, call } from '@/shared/api/client';
+import { ANY, call } from '@/shared/api/client';
 import type { ProjectName } from '@/shared/api/contract';
-import { keys, readText } from '@/shared/api/queries';
+import { keys } from '@/shared/api/queries';
 import { indexOf, type ProjectIndex } from './projectIndex';
 
 const pathsOf = (projects: ProjectName[]) => projects.map(({ path }) => path);
@@ -89,34 +89,24 @@ export function useDeleteProject() {
   });
 }
 
-// The notes of a project: the text of its README.md ('' if it has none)
-export function useNotes(project: string | null) {
+// The notes of a project ('' if it has none)
+export function useNotes(project: string) {
   return useQuery({
-    queryKey: ['notes', project ?? ''],
-    enabled: project !== null,
-    queryFn: () =>
-      readText(`${project}/README.md`).catch((error: unknown) => {
-        if (error instanceof ApiError && error.info.type === 'not-found') return '';
-        throw error;
-      }),
+    queryKey: ['notes', project],
+    queryFn: () => call('get', '/notes/{project}', { path: { project } }),
   });
 }
 
-// Write the notes of a project (its README.md)
+// Write the notes of a project, over whatever they are now
 export function useSaveNotes(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (text: string) => {
-      await call('put', '/files/{path}', { path: { path: `${project}/README.md` }, body: text });
-    },
-    // (as written, until read again; the project says whether it has
-    // notes)
-    onSuccess: (_, text) => {
-      client.setQueryData(['notes', project], text);
-      return Promise.all([
-        client.invalidateQueries({ queryKey: ['notes', project] }),
-        client.invalidateQueries({ queryKey: keys.project(project) }),
-      ]);
+    mutationFn: (text: string) =>
+      call('put', '/notes/{project}', { path: { project }, body: { text }, basedOn: ANY }),
+    // (they are of the revision of the project)
+    onSuccess: (notes) => {
+      client.setQueryData(['notes', project], notes);
+      return client.invalidateQueries({ queryKey: keys.project(project) });
     },
   });
 }

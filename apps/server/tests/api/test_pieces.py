@@ -197,7 +197,7 @@ def test_comparisons_are_pieces_of_the_studio(client, root):
         client.get('/api/v1/projects/study').json(), 'comparisons') == []
 
 
-def test_pieces_are_updated_and_their_comments_stay(client):
+def test_pieces_are_updated_and_their_comments_stay(client, root):
     path = client.post('/api/v1/pieces', json=dict(
         project='study', folder='psfs', name='beam')).json()
     # The comment of the template, which says what it is whatever its
@@ -206,11 +206,11 @@ def test_pieces_are_updated_and_their_comments_stay(client):
     assert client.put(f'/api/v1/pieces/{path}', json=content).status_code \
         == 204
     assert client.get(f'/api/v1/pieces/{path}').json() == content
-    assert client.get(f'/api/v1/files/{path}').text.startswith('# A PSF')
-    client.put(f'/api/v1/files/{path}', content='# mine\n' + client.get(
-        f'/api/v1/files/{path}').text, headers={'content-type': 'text/plain'})
+    file = pathlib.Path(root, path)
+    assert file.read_text(encoding='utf-8').startswith('# A PSF')
+    file.write_text('# mine\n' + file.read_text(encoding='utf-8'), encoding='utf-8')
     client.put(f'/api/v1/pieces/{path}', json=dict(content, beta=4))
-    assert client.get(f'/api/v1/files/{path}').text.startswith('# mine')
+    assert file.read_text(encoding='utf-8').startswith('# mine')
     assert client.put('/api/v1/pieces/study/psfs/no.yaml', json=content) \
         .status_code == 404
 

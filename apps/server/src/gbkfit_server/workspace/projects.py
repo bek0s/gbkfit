@@ -14,13 +14,17 @@ from gbkfit_server.errors import Exists, Invalid, refusal
 from gbkfit_server.model import Model
 
 from .names import alternatives, temporary_beside
+from .revisions import NOTES, check_revision, revision_of
 from .run_folders import check_ended
+from .text_files import write_text
 from .workspace import Workspace
 
 
 __all__ = [
     'Migration',
     'MigrationRequest',
+    'Notes',
+    'NotesText',
     'ProjectName',
     'ProjectPath',
     'create_project',
@@ -28,7 +32,9 @@ __all__ = [
     'list_projects',
     'migrate_project',
     'project_name',
-    'rename_project'
+    'read_notes',
+    'rename_project',
+    'write_notes'
 ]
 
 
@@ -57,6 +63,16 @@ class Migration(Model):
     project: str
     backup: str
     """The folder of a copy of it as it was, in the workspace."""
+
+
+class NotesText(Model):
+    """A text for the notes of a project."""
+    text: str
+
+
+class Notes(NotesText):
+    """The notes of a project (its README.md); without one, no text."""
+    revision: str
 
 
 def list_projects(workspace: Workspace) -> tuple[ProjectName, ...]:
@@ -230,3 +246,62 @@ def _copy_beside(folder: str) -> str:
         shutil.rmtree(temporary, ignore_errors=True)
         raise
     return copy
+
+
+def read_notes(workspace: Workspace, project: str) -> Notes:
+    """
+    Return the notes of a project.
+
+    Raises
+    ------
+    NotFound
+        If the project does not exist.
+    Invalid
+        If they are not a text in UTF-8.
+    """
+    file = _notes_file(workspace, project)
+    try:
+        text = file.read_text(encoding='utf-8')
+    except FileNotFoundError:
+        text = ''
+    except UnicodeDecodeError as e:
+        raise Invalid(
+            f"cannot read '{workspace.relative(str(file))}': {e}") from e
+    return Notes(text=text, revision=revision_of(text))
+
+
+def write_notes(
+        workspace: Workspace, project: str, text: str, based_on: str
+) -> Notes:
+    """
+    Write the notes of a project.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    project : str
+        The path of the project.
+    text : str
+        Their text.
+    based_on : str
+        The revision of the notes that the text is a change of, or ANY.
+
+    Raises
+    ------
+    NotFound
+        If the project does not exist.
+    Changed
+        If they are of another revision, and another text.
+    """
+    with workspace.writing(project):
+        notes = read_notes(workspace, project)
+        if text != notes.text:
+            check_revision("the notes", notes.revision, based_on)
+            write_text(_notes_file(workspace, project), text)
+        return read_notes(workspace, project)
+
+
+def _notes_file(workspace: Workspace, project: str) -> Path:
+    """Return the file of the notes of a project, which exists."""
+    return Path(workspace.open_project(project).path, NOTES)

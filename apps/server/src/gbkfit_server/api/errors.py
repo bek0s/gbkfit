@@ -18,6 +18,7 @@ from gbkfit_server.model import Model, Problem
 
 __all__ = [
     'ERRORS',
+    'IF_MATCH',
     'PROBLEM_JSON',
     'ErrorInfo',
     'answer_errors'
@@ -25,6 +26,9 @@ __all__ = [
 
 
 PROBLEM_JSON = 'application/problem+json'
+
+# The header that a change needs, where the framework says it is missing
+IF_MATCH = ('header', 'if-match')
 
 _STATUSES: dict[ErrorType, HTTPStatus] = {
     'invalid': HTTPStatus.UNPROCESSABLE_ENTITY,
@@ -34,6 +38,8 @@ _STATUSES: dict[ErrorType, HTTPStatus] = {
     'exists': HTTPStatus.CONFLICT,
     'in-use': HTTPStatus.CONFLICT,
     'other-format': HTTPStatus.CONFLICT,
+    'changed': HTTPStatus.PRECONDITION_FAILED,
+    'revision-needed': HTTPStatus.PRECONDITION_REQUIRED,
     'cancelled': HTTPStatus.CONFLICT,
     'unavailable': HTTPStatus.SERVICE_UNAVAILABLE,
     'failed': HTTPStatus.INTERNAL_SERVER_ERROR}
@@ -92,6 +98,13 @@ def _info_of(error: Exception) -> ErrorInfo:
                     severity='error', path=each['loc'][1:],
                     message=each['msg'])
                 for each in error.errors())
+            if any(each['type'] == 'missing' and each['loc'] == IF_MATCH
+                   for each in error.errors()):
+                return _info(
+                    'revision-needed',
+                    "a change says what it is based on: If-Match has the "
+                    "revision that was read, or * for whatever it is now",
+                    problems=problems)
             return _info(
                 'invalid', '; '.join(each.message for each in problems),
                 problems=problems)

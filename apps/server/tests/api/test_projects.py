@@ -59,24 +59,42 @@ def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
         ['hi']
 
 
-def test_files_are_written_and_can_be_emptied(client):
-    # E.g. notes cleared: no text writes an empty file
-    path = 'study/README.md'
-    headers = {'content-type': 'text/plain'}
-    assert client.put(
-        f'/api/v1/files/{path}', content='# notes\n',
-        headers=headers).status_code == 204
-    assert client.get(f'/api/v1/files/{path}').text == '# notes\n'
-    assert client.put(
-        f'/api/v1/files/{path}', content='', headers=headers).status_code \
-        == 204
-    assert client.get(f'/api/v1/files/{path}').text == ''
+def write_notes(client, text, based_on='*', project='study'):
+    """Write the notes of a project, based on those of a revision."""
+    return client.put(
+        f'/api/v1/notes/{project}', json=dict(text=text),
+        headers={'if-match': based_on})
 
 
-def test_a_file_of_a_project_that_is_gone_is_not_written(client, root):
+def test_the_notes_of_a_project_are_written_over_those_that_were_read(
+        client, root):
+    file = pathlib.Path(root, 'study/README.md')
+    none = client.get('/api/v1/notes/study').json()
+    assert none['text'] == ''
+    based_on = f'"{none["revision"]}"'
+    first = write_notes(client, '# Notes, é\n', based_on)
+    assert first.json()['text'] == '# Notes, é\n'
+    assert first.json() == client.get('/api/v1/notes/study').json()
+    assert file.read_text(encoding='utf-8') == '# Notes, é\n'
+    # Another has written them since: they stay, unless a change is for
+    # whatever is there; the same text again is no change
+    assert write_notes(client, 'mine', based_on).json()['type'] == 'changed'
+    assert write_notes(client, '# Notes, é\n', based_on).status_code == 200
+    assert file.read_text(encoding='utf-8') == '# Notes, é\n'
+    assert write_notes(client, '').json() == none
+    assert file.read_text(encoding='utf-8') == ''
+
+
+def test_a_change_says_what_it_is_based_on(client):
+    response = client.put('/api/v1/notes/study', json=dict(text='mine'))
+    assert (response.status_code, response.json()['type']) == (
+        428, 'revision-needed')
+    assert client.get('/api/v1/notes/study').json()['text'] == ''
+
+
+def test_nothing_is_written_in_a_project_that_is_gone(client, root):
     client.patch('/api/v1/projects/study', json=dict(path='lecture'))
-    response = client.put('/api/v1/files/study/README.md', content='notes')
-    assert response.status_code == 404
+    assert write_notes(client, 'notes').json()['type'] == 'not-found'
     assert os.listdir(root) == ['lecture']
 
 
@@ -134,7 +152,7 @@ def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
         client.delete(piece),
         client.post('/api/v1/copies', json=dict(
             path='study/galaxies/disk.yaml')),
-        client.put('/api/v1/files/study/README.md', content='notes'),
+        write_notes(client, 'notes'),
         client.post('/api/v1/uploads', params=dict(
             project='study', name='new.fits'), content=b'data'),
         client.delete('/api/v1/data/study/data/map.fits'),

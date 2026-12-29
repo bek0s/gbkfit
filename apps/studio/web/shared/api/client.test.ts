@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { ApiError, call } from './client';
+import { ANY, ApiError, call } from './client';
 
 // The next answer of the server, and what it is asked
 function answering(response: Response | Error) {
@@ -23,6 +23,18 @@ test('what is not given is not in the query', async () => {
   const fetch = answering(Response.json([]));
   await call('get', '/describe/{path}', { path: { path: 'a' }, query: { plane: undefined } });
   expect(fetch.mock.calls[0][0]).toBe('/api/v1/describe/a');
+});
+
+test('a change says the revision that it is based on, or that it is of any', async () => {
+  const change = { path: { project: 'a' }, body: { text: 'b' } };
+  for (const [basedOn, sent] of [
+    ['1f', '"1f"'],
+    [ANY, '*'],
+  ]) {
+    const fetch = answering(Response.json({ text: 'b', revision: '2' }));
+    await call('put', '/notes/{project}', { ...change, basedOn });
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get('If-Match')).toBe(sent);
+  }
 });
 
 test('an answer without content is undefined, and a text is itself', async () => {

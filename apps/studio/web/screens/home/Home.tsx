@@ -125,14 +125,13 @@ function Recent() {
 }
 
 function Notes({ project }: { project: string }) {
-  // (asked for only of a project that has them)
-  const notes = useNotes(useProject(project).data?.has_notes ? project : null);
+  const notes = useNotes(project).data?.text ?? '';
   const save = useSaveNotes(project);
   const older = useOlder();
   // (the text as edited; null: as saved)
   const [text, setText] = useState<string | null>(null);
-  const shown = text ?? notes.data ?? '';
-  const changed = text !== null && text !== (notes.data ?? '');
+  const shown = text ?? notes;
+  const changed = text !== null && text !== notes;
   useUnsaved(changed);
   // (as saved now, unless edited since)
   const saveText = () =>

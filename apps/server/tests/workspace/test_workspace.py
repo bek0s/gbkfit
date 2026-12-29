@@ -19,7 +19,13 @@ from gbkfit_server.workspace.pieces import (
     create_piece,
     update_piece,
 )
-from gbkfit_server.workspace.projects import create_project, rename_project
+from gbkfit_server.workspace.projects import (
+    create_project,
+    read_notes,
+    rename_project,
+    write_notes,
+)
+from gbkfit_server.workspace.revisions import ANY
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -29,14 +35,14 @@ def test_texts_are_written_in_utf_8(root, monkeypatch):
     monkeypatch.setattr(io, 'text_encoding', lambda encoding, *args: (
         'latin-1' if encoding is None else text_encoding(encoding, *args)))
     server = Server(root, LocalExecutor())
-    server.workspace.write_text('study/README.md', 'σ = 8 km/s')
+    write_notes(server.workspace, 'study', 'σ = 8 km/s', ANY)
     assert pathlib.Path(root, 'study/README.md').read_bytes() \
         == 'σ = 8 km/s'.encode()
-    assert server.workspace.read_text('study/README.md') == 'σ = 8 km/s'
+    assert read_notes(server.workspace, 'study').text == 'σ = 8 km/s'
 
 
 @pytest.mark.parametrize('write', [
-    lambda server: server.workspace.write_text('study/README.md', 'new'),
+    lambda server: write_notes(server.workspace, 'study', 'new', ANY),
     lambda server: create_piece(
         server.workspace, 'study', 'comparisons', 'new', dict(runs=[])),
     lambda server: update_piece(
@@ -47,7 +53,7 @@ def test_texts_are_written_in_utf_8(root, monkeypatch):
 def test_a_write_that_fails_leaves_the_files_as_they_were(
         root, user_home, monkeypatch, write):
     server = Server(root, LocalExecutor())
-    server.workspace.write_text('study/README.md', 'old')
+    write_notes(server.workspace, 'study', 'old', ANY)
     create_piece(
         server.workspace, 'study', 'comparisons', 'old',
         dict(runs=['runs/disk/1']))
@@ -101,7 +107,7 @@ def test_one_writes_in_a_project_at_a_time(root):
             waits = threads.submit(rename_project, workspace, 'study', 'new')
             # Of another project, one does not wait
             threads.submit(
-                workspace.write_text, 'other/README.md', 'notes').result(5)
+                write_notes, workspace, 'other', 'notes', ANY).result(5)
             with pytest.raises(TimeoutError):
                 waits.result(0.2)
         waits.result(5)

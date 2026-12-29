@@ -475,7 +475,7 @@ export function useFileText(path: string | null, every: number | false = false, 
   });
 }
 
-export const readText = (path: string) => call('get', '/files/{path}', { path: { path } });
+const readText = (path: string) => call('get', '/files/{path}', { path: { path } });
 
 // The curves of a galaxy (by its index: the first) of each of runs at its
 // best fit, and their bands of its posterior, if it has one (see the

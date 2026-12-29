@@ -682,48 +682,6 @@
             }
           }
         }
-      },
-      "put": {
-        "summary": "Write File",
-        "description": "Write the text of a file, and its folders; no text (an empty body)\nwrites an empty file (e.g. notes cleared).",
-        "operationId": "write_file",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "text/plain": {
-              "schema": {
-                "type": "string",
-                "default": "",
-                "title": "Text"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/fitters/describe": {
@@ -1136,6 +1094,103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Migration"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notes/{project}": {
+      "get": {
+        "summary": "Notes",
+        "description": "Return the notes of a project.",
+        "operationId": "notes",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notes"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Write Notes",
+        "description": "Write the notes of a project.",
+        "operationId": "write_notes",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotesText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notes"
                 }
               }
             }
@@ -5279,6 +5334,8 @@
           "exists",
           "in-use",
           "other-format",
+          "changed",
+          "revision-needed",
           "cancelled",
           "unavailable",
           "failed"
@@ -7200,6 +7257,41 @@
         ],
         "title": "MomentsView",
         "description": "The quick moment maps of a cube, by their names (ny, nx)."
+      },
+      "Notes": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "revision"
+        ],
+        "title": "Notes",
+        "description": "The notes of a project (its README.md); without one, no text."
+      },
+      "NotesText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "NotesText",
+        "description": "A text for the notes of a project."
       },
       "ObservationInfo": {
         "properties": {

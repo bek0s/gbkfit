@@ -3,17 +3,17 @@ The routes of the workspace: its projects, its folders and its files of
 text.
 """
 
-from typing import Annotated
-
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, status
 from fastapi.responses import PlainTextResponse
 
-from gbkfit_server.api.dependencies import ServerDep, idle
+from gbkfit_server.api.dependencies import IfMatch, ServerDep, idle
 from gbkfit_server.workspace import projects as project_folders
 from gbkfit_server.workspace.overview import Project
 from gbkfit_server.workspace.projects import (
     Migration,
     MigrationRequest,
+    Notes,
+    NotesText,
     ProjectName,
     ProjectPath,
 )
@@ -86,6 +86,21 @@ def migrate_project(server: ServerDep, request: MigrationRequest) -> Migration:
             server.workspace, request.project)
 
 
+@router.get('/notes/{project:path}')
+def notes(server: ServerDep, project: str) -> Notes:
+    """Return the notes of a project."""
+    return project_folders.read_notes(server.workspace, project)
+
+
+@router.put('/notes/{project:path}')
+def write_notes(
+        server: ServerDep, project: str, notes: NotesText, if_match: IfMatch
+) -> Notes:
+    """Write the notes of a project."""
+    return project_folders.write_notes(
+        server.workspace, project, notes.text, if_match)
+
+
 @router.get('/folders/{path:path}')
 def folder(server: ServerDep, path: str) -> FolderInfo:
     """
@@ -99,16 +114,3 @@ def folder(server: ServerDep, path: str) -> FolderInfo:
 def read_file(server: ServerDep, path: str) -> str:
     """Return the text of a file (e.g. a piece or a setup)."""
     return server.workspace.read_text(path)
-
-
-@router.put('/files/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
-def write_file(
-        server: ServerDep,
-        path: str,
-        text: Annotated[str, Body(media_type='text/plain')] = ''
-) -> None:
-    """
-    Write the text of a file, and its folders; no text (an empty body)
-    writes an empty file (e.g. notes cleared).
-    """
-    server.workspace.write_text(path, text)

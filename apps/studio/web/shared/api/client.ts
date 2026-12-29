@@ -19,8 +19,12 @@ type OperationOf<P extends keyof paths, M extends Method> = M extends keyof path
   ? paths[P][M]
   : never;
 
+// What a change is based on that is for whatever is there now
+export const ANY = '*';
+
 // What a call takes, as the contract has it: the names in its path, its
-// query and its body
+// query and its body; and of a change, the revision of what it is based on,
+// as it was read (or ANY)
 type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unknown) &
   (O extends { parameters: { query: infer V } }
     ? { query: V }
@@ -31,7 +35,8 @@ type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unk
     ? { body: C[keyof C] }
     : O extends { requestBody?: { content: infer C } }
       ? { body?: C[keyof C] }
-      : unknown) & {
+      : unknown) &
+  (O extends { parameters: { header: { 'if-match': string } } } ? { basedOn: string } : unknown) & {
     signal?: AbortSignal;
   };
 
@@ -40,6 +45,7 @@ interface Parts {
   path?: Record<string, unknown>;
   query?: Record<string, unknown>;
   body?: unknown;
+  basedOn?: string;
   signal?: AbortSignal;
 }
 
@@ -123,14 +129,14 @@ export async function call<M extends Method, P extends PathOf<M>>(
   path: P,
   ...[given]: Args<OperationOf<P, M>>
 ): Promise<Answer<OperationOf<P, M>>> {
-  const { path: names = {}, query = {}, body, signal } = (given ?? {}) as Parts;
-  const isText = typeof body === 'string';
+  const { path: names = {}, query = {}, body, basedOn, signal } = (given ?? {}) as Parts;
   const headers = new Headers({ Authorization: `Bearer ${token}` });
-  if (body !== undefined) headers.set('Content-Type', isText ? TEXT_TYPE : JSON_TYPE);
+  if (body !== undefined) headers.set('Content-Type', JSON_TYPE);
+  if (basedOn !== undefined) headers.set('If-Match', basedOn === ANY ? ANY : `"${basedOn}"`);
   const response = await fetch(urlOf(path, names, query), {
     method: method.toUpperCase(),
     headers,
-    body: body === undefined ? null : isText ? body : JSON.stringify(body),
+    body: body === undefined ? null : JSON.stringify(body),
     signal: signal ?? null,
   }).catch((error: unknown) => {
     // (no answer is a TypeError in the words of the browser)

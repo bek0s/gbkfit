@@ -1,14 +1,16 @@
 """
 What the routes share: the server and the names of the pages served with
 it, the end of the client of a request, the reading of a cube of a
-query, and the block in which nothing works in a folder.
+query, the revision that a change is based on, and the block in which
+nothing works in a folder.
 """
 
 import contextlib
 from collections.abc import Awaitable, Callable, Generator
 from typing import Annotated
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Header, Query, Request
+from pydantic import AfterValidator
 
 from gbkfit.grid import DopplerConvention, Medium, SpectralKind
 from gbkfit.io import SpectralReading
@@ -19,6 +21,7 @@ from gbkfit_server.views.cube import Reading
 
 __all__ = [
     'GoneDep',
+    'IfMatch',
     'PagesDep',
     'ReadingDep',
     'ServerDep',
@@ -83,6 +86,18 @@ def _reading(
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
+
+
+def _revision(if_match: str) -> str:
+    """
+    Return the revision in the header If-Match, which has it in quotes
+    (after 'W/', if a proxy pressed the answer), or '*'.
+    """
+    return if_match.removeprefix('W/').strip('"')
+
+
+# What a change is based on: the revision that the client read, or '*'
+IfMatch = Annotated[str, Header(), AfterValidator(_revision)]
 
 
 def busy_in(server: Server, path: str) -> int:

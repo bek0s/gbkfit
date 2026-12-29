@@ -12,12 +12,15 @@ from collections.abc import Iterator
 from typing import Any
 
 import gbkfit.project
+from gbkfit_server.errors import Changed
 
 from .folders import PIECE_FOLDERS
 
 
 __all__ = [
+    'ANY',
     'NOTES',
+    'check_revision',
     'project_revision',
     'revision_of'
 ]
@@ -25,6 +28,9 @@ __all__ = [
 
 # The file of the notes of a project
 NOTES = 'README.md'
+
+# What a change is based on that is for whatever is there now
+ANY = '*'
 
 
 def revision_of(value: Any) -> str:
@@ -35,6 +41,28 @@ def revision_of(value: Any) -> str:
     """
     numbers = json.loads(json.dumps(value, default=str), parse_int=float)
     return _digest(json.dumps(numbers, sort_keys=True))
+
+
+def check_revision(what: str, revision: str, based_on: str) -> None:
+    """
+    Check that what a client changes is as it read it.
+
+    Parameters
+    ----------
+    what : str
+        What it is, for the message.
+    revision : str
+        Its revision now.
+    based_on : str
+        That which the client read, or ANY.
+
+    Raises
+    ------
+    Changed
+        If it is another.
+    """
+    if based_on not in (ANY, revision):
+        raise Changed(f"{what} changed since it was read")
 
 
 def project_revision(project: str) -> str | None:

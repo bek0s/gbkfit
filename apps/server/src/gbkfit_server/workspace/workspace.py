@@ -20,8 +20,6 @@ import gbkfit.project
 from gbkfit.config import DATA_FORMATS, FORMAT_VERSION
 from gbkfit_server.errors import Invalid, NotFound, OtherFormat
 
-from .text_files import write_text
-
 
 __all__ = [
     'DATA_FILES',
@@ -320,19 +318,6 @@ class Workspace:
         if not os.path.isfile(path):
             raise NotFound(f"no file '{relative}'")
         return path
-
-    def write_text(self, relative: str, text: str) -> None:
-        """
-        Write the text of a file of a project, and its folders (see
-        text_files).
-
-        Raises
-        ------
-        NotFound
-            If it is in no project (e.g. it was renamed).
-        """
-        with self.writing(relative):
-            write_text(self.path(relative), text)
 
 
 def _no_run(relative: str) -> str:

@@ -17,6 +17,7 @@ from gbkfit.config import ConfigError, error_message
 __all__ = [
     'MISTAKES',
     'Cancelled',
+    'Changed',
     'ErrorType',
     'Exists',
     'Failed',
@@ -55,7 +56,8 @@ _FOR_THE_COMMAND = re.compile(
 
 type ErrorType = Literal[
     'invalid', 'unauthorized', 'not-found', 'gone', 'exists', 'in-use',
-    'other-format', 'cancelled', 'unavailable', 'failed']
+    'other-format', 'changed', 'revision-needed', 'cancelled',
+    'unavailable', 'failed']
 
 
 class ServiceError(Exception):
@@ -96,6 +98,11 @@ class InUse(ServiceError):
 class OtherFormat(ServiceError):
     """A project is of an older version of its format, or of a newer."""
     type = 'other-format'
+
+
+class Changed(ServiceError):
+    """What a request changes is not as the client read it."""
+    type = 'changed'
 
 
 class Cancelled(ServiceError):
