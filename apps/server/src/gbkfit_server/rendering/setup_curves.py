@@ -23,6 +23,7 @@ from gbkfit_server.describe.estimates import (
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.workspace.drafts import SetupDraft
+from gbkfit_server.workspace.names import run_name_of
 
 from .context import RenderContext
 from .curves import (
@@ -94,7 +95,7 @@ class RunCurvesRequest:
 
     @property
     def title(self) -> str:
-        return f"the curves of {self.run.split('runs/')[-1]}"
+        return f"the curves of {run_name_of(self.run)}"
 
     @property
     def model_key(self) -> str:

@@ -6,6 +6,7 @@ import gbkfit.project
 from gbkfit_server.errors import NotFound
 
 from .comparisons import replace_runs
+from .names import run_name_of
 from .run_folders import delete_runs
 from .workspace import Workspace
 
@@ -51,5 +52,5 @@ def delete_run(workspace: Workspace, relative: str) -> None:
         runs = [] if project is None \
             else [run for run in project.runs() if run.path == path]
         if project is None or not runs:
-            raise NotFound(f"no run '{relative}'")
+            raise NotFound(f"{run_name_of(relative)} does not exist")
         delete_project_runs(project, runs)

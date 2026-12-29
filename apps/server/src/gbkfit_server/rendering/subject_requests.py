@@ -10,6 +10,7 @@ from collections.abc import Callable
 from gbkfit_server.errors import input_errors
 from gbkfit_server.views.cut import cut, joined
 from gbkfit_server.views.requests import AnyView
+from gbkfit_server.workspace.names import run_name_of
 from gbkfit_server.workspace.subjects import (
     GalaxyAlone,
     GalaxyThrough,
@@ -58,7 +59,7 @@ class SubjectRequest:
             case SetupModel(setup=setup):
                 return f"{setup} at its start"
             case RunModel(run=run):
-                return f"{run.split('/runs/')[-1]} at its best fit"
+                return f"{run_name_of(run)}, at its best fit"
 
     @property
     def model_key(self) -> str:

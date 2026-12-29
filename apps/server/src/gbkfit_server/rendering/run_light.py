@@ -4,6 +4,7 @@ import dataclasses
 
 from gbkfit_server.errors import input_errors
 from gbkfit_server.scene.light import Light, light_of
+from gbkfit_server.workspace.names import run_name_of
 
 from .context import RenderContext
 from .evaluated_setup import check_observation
@@ -33,7 +34,7 @@ class RunLightRequest:
 
     @property
     def title(self) -> str:
-        return f"the light of {self.run.split('runs/')[-1]}"
+        return f"the light of {run_name_of(self.run)}"
 
     @property
     def model_key(self) -> str:

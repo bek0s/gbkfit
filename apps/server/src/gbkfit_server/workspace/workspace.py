@@ -6,7 +6,6 @@ it, and stay in it.
 
 import contextlib
 import os
-import re
 import threading
 from collections.abc import Callable, Generator
 from pathlib import Path
@@ -17,7 +16,7 @@ from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.errors import InUse, Invalid, NotFound, OtherFormat
 
 from .changes import ProjectChanged, RenamedPiece
-from .names import is_searched
+from .names import is_searched, run_name_of
 from .revisions import project_revision
 
 
@@ -152,10 +151,10 @@ class Workspace:
         """
         path = self.path(relative)
         if not os.path.exists(os.path.join(path, gbkfit.outputs.MANIFEST)):
-            name = _run_name(relative)
-            if name is not None and os.path.isdir(path):
+            name = run_name_of(relative)
+            if name != relative and os.path.isdir(path):
                 raise InUse(f"{name} has written nothing yet")
-            raise NotFound(f"no {name or f"run '{relative}'"}")
+            raise NotFound(f"{name} does not exist")
         try:
             return gbkfit.outputs.open(path)
         except ValueError as e:
@@ -310,12 +309,3 @@ class Workspace:
         if not os.path.isfile(path):
             raise NotFound(f"no file '{relative}'")
         return path
-
-
-def _run_name(relative: str) -> str | None:
-    """
-    Return what people call the run of a folder, by its setup and its
-    number; None if it is not one of runs.
-    """
-    run = re.search(r'(?:^|/)runs/(.+)/(\d+)$', relative)
-    return None if run is None else f"run {run[2]} of {run[1]}"

@@ -18,6 +18,7 @@ import gbkfit.outputs
 import gbkfit.project
 from gbkfit_server.errors import Invalid
 
+from .names import run_name
 from .text_files import write_text
 
 
@@ -70,7 +71,8 @@ def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
                 gbkfit.outputs.open(run.path)
             except ValueError as e:
                 raise Invalid(
-                    f"{run.setup} #{run.number} is not deleted: {e}") from e
+                    f"{run_name(run.setup, run.number)} is not deleted: {e}"
+                ) from e
     for run in runs:
         shutil.rmtree(run.path)
         _prune(run)

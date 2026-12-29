@@ -99,7 +99,7 @@ def test_what_a_project_that_is_gone_had_is_not_found(client):
         assert response.json()['detail'] == "no project 'gone'"
     response = client.get('/api/v1/runs/gone%2Fruns%2Fdisk%2F1/curves')
     assert response.status_code == 404
-    assert response.json()['detail'] == 'no run 1 of disk'
+    assert response.json()['detail'] == 'disk, run 1 does not exist'
 
 
 def test_the_renders_are_stopped_in_the_loop(server, client, monkeypatch):

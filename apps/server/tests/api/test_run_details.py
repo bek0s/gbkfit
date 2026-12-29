@@ -251,4 +251,4 @@ def test_the_samples_of_a_posterior_are_of_equal_weights(client, rings):
 def test_a_run_without_samples_has_no_posterior(client, rings):
     refused = get(client, what='/posterior')
     assert refused.status_code == 404
-    assert refused.json()['detail'] == f"the run '{RUN}' has no posterior"
+    assert refused.json()['detail'] == 'disk, run 1 has no posterior'

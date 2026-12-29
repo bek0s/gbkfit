@@ -27,6 +27,7 @@ from gbkfit_server.errors import (
     input_errors,
 )
 from gbkfit_server.model import Model, Options
+from gbkfit_server.workspace.names import run_name_of
 from gbkfit_server.workspace.pieces import PieceText
 from gbkfit_server.workspace.run_folders import best_fit_kind, run_sources
 from gbkfit_server.workspace.workspace import Workspace
@@ -178,7 +179,7 @@ class Details:
                     files.product('config'))).read_text(encoding='utf-8'))
         launch = self._runs.launch_of(run)
         if launch is None:
-            raise NotFound(f"the run '{run}' has no recipe")
+            raise NotFound(f"{run_name_of(run)} has no recipe")
         return PieceText(text=config_text(_recipe_asked(launch).options))
 
     def posterior(self, run: str) -> tuple[Posterior, np.ndarray]:
@@ -189,7 +190,7 @@ class Details:
                 if (result := read_result(files)) is not None:
                     return read_posterior(
                         files, tuple(result['solutions'][0]['free']))
-        raise NotFound(f"the run '{run}' has no posterior")
+        raise NotFound(f"{run_name_of(run)} has no posterior")
 
     @contextlib.contextmanager
     def _reading(self) -> Generator[None]:

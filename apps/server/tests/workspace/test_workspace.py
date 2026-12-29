@@ -20,6 +20,7 @@ from gbkfit_server.workspace.data import (
     import_data,
     receive_data,
 )
+from gbkfit_server.workspace.names import run_name_of
 from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.pieces import (
     NewFromContent,
@@ -239,3 +240,12 @@ def test_data_sent_to_a_project_that_goes_meanwhile_make_it_not_anew(root):
     with pytest.raises(NotFound):
         asyncio.run(receive_data(workspace, 'study', 'cube.fits', chunks()))
     assert os.listdir(root) == []
+
+
+@pytest.mark.parametrize('folder, name', [
+    ('study/runs/disk/2', 'disk, run 2'),
+    ('runs/thin/disk/10', 'thin/disk, run 10'),
+    ('runs/study/runs/disk/1', 'disk, run 1'),
+    ('elsewhere', 'elsewhere')])
+def test_a_run_is_called_by_its_setup_and_its_number(folder, name):
+    assert run_name_of(folder) == name

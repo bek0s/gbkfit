@@ -25,6 +25,7 @@ from gbkfit_server.errors import (
 )
 from gbkfit_server.model import Options
 from gbkfit_server.workspace.file_states import NO_FILES, FileStates
+from gbkfit_server.workspace.names import run_name_of
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
 from gbkfit_server.workspace.run_folders import best_fit_kind
 from gbkfit_server.workspace.workspace import Workspace
@@ -110,8 +111,8 @@ class SetupSource:
         workspace.check_current(run)
         if (kind := best_fit_kind(record)) is None:
             if record.state == 'running':
-                raise InUse(f"the run '{run}' has no best fit yet")
-            raise Invalid(f"the run '{run}' has no best fit")
+                raise InUse(f"{run_name_of(run)} has no best fit yet")
+            raise Invalid(f"{run_name_of(run)} has no best fit")
         filename = record.filename(record.product(kind))
         # Its manifest says when it has a solution
         manifest = os.path.join(workspace.path(run), gbkfit.outputs.MANIFEST)

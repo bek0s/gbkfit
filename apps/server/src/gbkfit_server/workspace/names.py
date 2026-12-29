@@ -1,9 +1,10 @@
 """
-The names that files and folders can have: those that clients give, and
-those for copies and for files being written.
+The names of files and folders: which clients can give, those for copies
+and for files being written; and what people call a run.
 """
 
 import itertools
+import re
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,6 +15,8 @@ __all__ = [
     'check_name',
     'check_project_name',
     'is_searched',
+    'run_name',
+    'run_name_of',
     'temporary_beside'
 ]
 
@@ -79,3 +82,18 @@ def temporary_beside(path: Path) -> Path:
     one.
     """
     return path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
+
+
+def run_name(setup: str, number: int) -> str:
+    """Return what people call a run, e.g. 'disk, run 2'."""
+    return f"{setup}, run {number}"
+
+
+def run_name_of(folder: str) -> str:
+    """
+    Return what people call the run of a folder: by its setup and its
+    number (see run_name), or by the folder, if it is not among the runs
+    of a project.
+    """
+    run = re.fullmatch(r'(?:.*/)?runs/(.+)/(\d+)', folder)
+    return folder if run is None else run_name(run[1], int(run[2]))

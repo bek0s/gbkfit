@@ -544,7 +544,7 @@ def test_a_run_without_a_best_fit_is_not_evaluated(client, root):
     refused = client.post(
         '/api/v1/evaluations', json=dict(of=dict(kind='run', run=run)))
     assert refused.status_code == 422
-    assert refused.json()['detail'] == f"the run '{run}' has no best fit"
+    assert refused.json()['detail'] == 'disk, run 1 has no best fit'
 
 
 def test_a_run_that_goes_is_evaluated_anew_once_it_has_a_solution(
