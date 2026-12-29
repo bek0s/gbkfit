@@ -193,7 +193,7 @@ h2 { margin: 0; font: var(--text-heading); }
 .section { padding: 0; scroll-margin: 8px; }
 .sh-head, .section-head { display: flex; align-items: center; gap: 8px; min-height: 26px; margin: 0 0 4px; font: var(--text-heading); color: var(--fg); }
 .section-head { position: relative; margin: 0; padding: 9px var(--in) 4px; }
-.section-title { min-width: 0; display: flex; align-items: center; gap: 7px; font: var(--text-heading); color: var(--fg); }
+.section-title { flex: none; display: flex; align-items: center; gap: 7px; font: var(--text-heading); color: var(--fg); }
 .section-title h2 { white-space: nowrap; }
 .section-title .ui-chevron { position: absolute; left: 5px; opacity: 0; }
 .section-title:hover .ui-chevron, .section-title:focus-visible .ui-chevron, .section[data-folded] .ui-chevron { opacity: 1; }

@@ -32,7 +32,8 @@ export function MassScales({ scales, label, errorsOf }: { scales: MassScale[]; l
       {label && `${label}: `}
       {known.map((scale, i) => (
         <span key={scale.name} title={`${scale.name}, as the derived values of a fit call it`}>
-          {i > 0 && ' · '}
+          {/* (a line can break after the dot, not before it) */}
+          {i > 0 && '\u00a0· '}
           <span>
             {symbolOf(scale)} = {significant(scale.value, 4)}
             {errorsOf?.(scale)} {unitText(scale.unit)}
