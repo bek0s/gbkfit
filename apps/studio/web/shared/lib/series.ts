@@ -31,3 +31,10 @@ export function nearestIndex(values: readonly Value[], to: number): number | nul
   });
   return nearest;
 }
+
+// The outer edges of the first and the last of evenly spaced bins, by their
+// middles, in units of a step
+export function edgesOf(middles: number[], step = 1): [number, number] {
+  const half = middles.length > 1 ? (middles[1] - middles[0]) / 2 : 0.5;
+  return [(middles[0] - half) * step, (middles[middles.length - 1] + half) * step];
+}

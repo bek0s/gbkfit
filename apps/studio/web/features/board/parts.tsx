@@ -1,7 +1,6 @@
 // The parts of the pictures of a board (see Board): its state, the bar of
-// their tools, the room that they share, a map with its name, its marks and
-// the cursor of its view, their colour bars, the ends of a cut to drag, and
-// what the bar at the foot of the page reads under the pointer.
+// their tools, the room that they share, their colour bars, and what the bar
+// at the foot of the page reads under the pointer.
 import { useElementSize } from '@mantine/hooks';
 import {
   createContext,
@@ -14,35 +13,28 @@ import {
 import { upperFirst } from '@mantine/hooks';
 import { psfEllipse } from '@/entities/observation/observationOptions';
 import type { SetupObserved } from '@/shared/api/queries';
-import { significant } from '@/shared/lib/format';
+import { short, significant } from '@/shared/lib/format';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { ColourBar } from '@/shared/map/ColourBar';
 import { MapField } from '@/shared/map/MapPanel';
-import { MapView } from '@/shared/map/MapView';
+import type { Line, Pixel } from '@/shared/map/cut';
 import { useStretch, type Stretching } from '@/shared/map/stretch';
 import type { useZoom, ZoomView } from '@/shared/map/useZoom';
-import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
+import type { Sky } from '@/shared/map/SkyMarks';
 import { HANG } from '@/shared/plot/frame';
-import { ticks, tickText } from '@/shared/plot/ticks';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
-import { handleProps } from '@/shared/ui/hooks/drag';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { InPlace } from '@/shared/ui/slots';
-import { Waiting } from '@/shared/ui/state/Waiting';
-import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { arranged, GAP, sideOf, type Arrangement, type Cell, type Room, type Slot } from './layout';
 import {
   levelsText,
   residualRange,
   rmsText,
-  short,
   type BoardModel,
   type ItemArrays,
-  type Line,
-  type Pixel,
   type ResidualMode,
 } from './model';
 
@@ -424,22 +416,6 @@ export function useBoardColours(key: string): Record<'values' | 'residual', Stre
   return { values: useStretch(`${key}/values`), residual: useStretch(`${key}/residual`) };
 }
 
-type Colours = Stretching;
-
-export function Bar({
-  range,
-  diverging = false,
-  unit,
-  colours,
-}: {
-  range: [number, number] | null;
-  diverging?: boolean;
-  unit: ReactNode;
-  colours: Colours;
-}) {
-  return <ColourBar range={range} diverging={diverging} unit={unit} {...colours} />;
-}
-
 // The bar of residuals (data: the range of the colours of the data), its
 // unit a menu of how they are shown: over the noise, if they can be, or in
 // the unit of the data
@@ -456,7 +432,7 @@ export function ResidualBar({
   onMode: (mode: ResidualMode) => void;
   data: [number, number] | null;
   unit: string;
-  colours: Colours;
+  colours: Stretching;
 }) {
   const shown = shownMode(item, mode);
   const inData = unit || 'as the data';
@@ -488,7 +464,7 @@ export function ResidualBar({
   ) : (
     unit
   );
-  return <Bar range={residualRange(shown, data)} diverging unit={units} colours={colours} />;
+  return <ColourBar range={residualRange(shown, data)} diverging unit={units} {...colours} />;
 }
 
 // How the residuals of an item are shown: over the noise only if they can be
@@ -496,256 +472,11 @@ export function shownMode(item: ItemArrays, mode: ResidualMode): ResidualMode {
   return item.residual ? mode : 'difference';
 }
 
-// ---------------------------------------------------------------------------
-// A map
-
-// The contours of a model over a map: a path in its pixels, of the model
-// over the errors of the data, in its colour
-export interface Contour {
-  key: string;
-  d: string;
-  colour: string;
-}
-
-export interface OnSky {
-  frame: SkyFrame;
-  beam: Beam | null;
-}
-
 // The marks of the maps of an observation (its beam: its PSF at its half
 // maximum; none without a frame)
-export function onSky(observed: SetupObserved, frame: SkyFrame | null): OnSky | null {
+export function onSky(observed: SetupObserved, frame: SkyFrame | null): Sky | null {
   const psf = psfEllipse(observed.psf);
   return frame && { frame, beam: psf && { ...psf, name: 'PSF' } };
-}
-
-export function BoardMap({
-  title,
-  about,
-  values,
-  shape: [ny, nx],
-  range,
-  diverging = false,
-  size: [width, height],
-  zoom = null,
-  sky = null,
-  contours = [],
-  colours,
-  mark = null,
-  cursor,
-  onCursor,
-  onPick,
-  axes,
-  label,
-  lines,
-  children,
-}: {
-  title: ReactNode;
-  about?: ReactNode;
-  // Its values (ny by nx; none yet: a wait), over a range of colours
-  // (null: not known yet)
-  values: Float32Array | undefined;
-  shape: [number, number];
-  range: [number, number] | null;
-  diverging?: boolean;
-  // (of the map on the page, px)
-  size: [number, number];
-  // The part of the sky shown (null: all of it, stretched to its size, e.g.
-  // of a cut); wheel: whether the wheel zooms it (else it rolls the page)
-  zoom?: { of: Zoom; wheel: boolean } | null;
-  // Its marks: north and east, the beam and a scale (of the first map of a
-  // view)
-  sky?: OnSky | null;
-  contours?: Contour[];
-  colours: Colours;
-  // The pixel picked, and that under the pointer on any map of the view
-  mark?: Pixel | null;
-  cursor: Pixel | null;
-  onCursor: (pixel: Pixel | null) => void;
-  onPick?: (pixel: Pixel) => void;
-  // The numbers about it: under it, and hung at its left
-  axes?: ReactNode;
-  label: string;
-  // What goes over it in its pixels, and in its box
-  lines?: ReactNode;
-  children?: ReactNode;
-}) {
-  const shown = zoom?.of.shown ?? [0, nx - 1, 0, ny - 1];
-  const [x0, x1, y0, y1] = shown;
-  return (
-    <figure className="board-figure" style={{ width }}>
-      <FigureTitle title={title} about={about} />
-      <div className="board-map" style={{ height }}>
-        {values && range && values.length === nx * ny ? (
-          <MapView
-            values={values}
-            shape={[ny, nx]}
-            range={range}
-            diverging={diverging}
-            window={shown}
-            onPick={onPick && ((x, y) => onPick([x, y]))}
-            onHover={onCursor}
-            onZoom={zoom?.wheel ? zoom.of.zoomAt : undefined}
-            onPan={zoom?.of.panBy}
-            onWhole={zoom?.of.whole}
-            {...colours}
-            label={label}
-          />
-        ) : (
-          <Waiting />
-        )}
-        <svg
-          className="board-over"
-          viewBox={`${x0} ${ny - 1 - y1} ${x1 - x0 + 1} ${y1 - y0 + 1}`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {contours.map(({ key, d, colour }) => (
-            <g key={key} style={{ stroke: colour }}>
-              <path className="board-halo" d={d} />
-              <path d={d} />
-            </g>
-          ))}
-          {lines}
-          {mark && (
-            <rect className="board-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />
-          )}
-          {cursor && cursor[0] < nx && cursor[1] < ny && (
-            <g className="board-cross" data-export="skip">
-              <path
-                d={`M${x0} ${ny - cursor[1] - 0.5}H${x1 + 1}M${cursor[0] + 0.5} ${ny - 1 - y1}V${ny - y0}`}
-              />
-              <rect x={cursor[0]} y={ny - 1 - cursor[1]} width={1} height={1} />
-            </g>
-          )}
-        </svg>
-        {sky && <SkyMarks frame={sky.frame} across={x1 - x0 + 1} beam={sky.beam} />}
-        {sky && <Compass rota={sky.frame.rota} />}
-        {children}
-      </div>
-      {axes}
-    </figure>
-  );
-}
-
-// The numbers of the axes of a cut of a size (px): under it its offsets,
-// and hung at its left, if it is the first of its row, what is up it (its
-// channels, with their unit)
-export const CUT_FOOT = 20;
-
-export function CutAxes({
-  size: [width, height],
-  across,
-  up,
-  unit,
-  upUnit,
-}: {
-  size: [number, number];
-  across: [number, number];
-  up: [number, number] | null;
-  unit: string;
-  upUnit: string;
-}) {
-  const at = (value: number, [from, to]: [number, number]) => (value - from) / (to - from);
-  const marks = (ends: [number, number], count: number) => {
-    const [low, high] = [Math.min(...ends), Math.max(...ends)];
-    return ticks(low, high, count).filter((value) => value >= low && value <= high);
-  };
-  return (
-    <svg className="board-axes" width={width} height={CUT_FOOT} aria-hidden="true">
-      {marks(across, Math.max(2, Math.floor(width / 80))).map((value) => {
-        const text = `${short(value)}${unit}`;
-        const half = 3.4 * text.length;
-        return (
-          <text
-            key={value}
-            x={Math.min(width - half, Math.max(half, at(value, across) * width))}
-            y={15}
-            textAnchor="middle"
-          >
-            {text}
-          </text>
-        );
-      })}
-      {up &&
-        marks(up, Math.max(2, Math.floor(height / 45))).map((value, _, all) => (
-          <text key={value} x={-6} y={-at(value, up) * height + 4} textAnchor="end">
-            {tickText(value, all)}
-          </text>
-        ))}
-      {up && (
-        <text
-          x={-HANG + 13}
-          y={-height / 2}
-          transform={`rotate(-90 ${-HANG + 13} ${-height / 2})`}
-          textAnchor="middle"
-        >
-          {upUnit}
-        </text>
-      )}
-    </svg>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Cuts
-
-// A line over a map, on a halo: seen on its dark parts and on its light
-// ones
-export function CutLine({ line: [a, b], ny }: { line: Line; ny: number }) {
-  const d = `M${a[0] + 0.5} ${ny - a[1] - 0.5}L${b[0] + 0.5} ${ny - b[1] - 0.5}`;
-  return (
-    <g className="board-cut">
-      <path className="board-halo" d={d} />
-      <path d={d} />
-    </g>
-  );
-}
-
-// The ends of a cut across a map (its shape, and the part of it shown),
-// which a drag moves, each to a pixel of the map; the cut changes as they
-// move, and as one is let go (done)
-export function CutEnds({
-  shape: [ny, nx],
-  zoom,
-  line,
-  onChange,
-}: {
-  shape: [number, number];
-  zoom: Zoom;
-  line: Line;
-  onChange: (line: Line) => void;
-}) {
-  const [x0, x1, y0, y1] = zoom.shown;
-  const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
-  const pixelAt = (element: Element, clientX: number, clientY: number): Pixel => {
-    const box = element.parentElement!.getBoundingClientRect();
-    const x = Math.round(x0 + ((clientX - box.left) / box.width) * w - 0.5);
-    const y = Math.round(y1 + 0.5 - ((clientY - box.top) / box.height) * h);
-    return [Math.min(nx - 1, Math.max(0, x)), Math.min(ny - 1, Math.max(0, y))];
-  };
-  return line.map(([x, y], k) => {
-    const [left, top] = [(x + 0.5 - x0) / w, (y1 + 0.5 - y) / h];
-    if (left < 0 || left > 1 || top < 0 || top > 1) return null;
-    return (
-      <span
-        key={k}
-        className="board-end"
-        data-export="skip"
-        role="slider"
-        aria-label={`The ${k ? 'second' : 'first'} end of the cut`}
-        aria-valuenow={Math.round(x)}
-        aria-valuetext={`Pixel ${Math.round(x)}, ${Math.round(y)}`}
-        title="Drag this end of the cut"
-        style={{ left: `${100 * left}%`, top: `${100 * top}%` }}
-        {...handleProps<HTMLSpanElement>((event) => {
-          const next: Line = [...line];
-          next[k] = pixelAt(event.currentTarget, event.clientX, event.clientY);
-          onChange(next);
-        })}
-      />
-    );
-  });
 }
 
 // ---------------------------------------------------------------------------

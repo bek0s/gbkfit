@@ -2,7 +2,7 @@
 // (or cost) so far against the models evaluated (see fit/progress).
 import { useState } from 'react';
 import { meritOf, type Report } from '@/entities/fit/progress';
-import { ProfilePlot } from '@/features/board/ProfilePlot';
+import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { duration, grouped } from '@/shared/lib/format';
 import { InPlace } from '@/shared/ui/slots';
 import { Empty } from '@/shared/ui/state/Empty';

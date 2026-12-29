@@ -7,8 +7,13 @@
 import { useState } from 'react';
 import { SNR } from '@/features/viewers/CubeViewer';
 import { useChannelsOf, useProfilesOf, useSpectra } from '@/shared/api/queries';
+import { short } from '@/shared/lib/format';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
+import { ColourBar } from '@/shared/map/ColourBar';
+import { MapFigure, type Contour } from '@/shared/map/MapFigure';
+import { type Pixel } from '@/shared/map/cut';
+import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon } from '@/shared/ui/icons/icons';
@@ -17,6 +22,7 @@ import { Waiting } from '@/shared/ui/state/Waiting';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Stepper } from '@/shared/ui/view/ToolBar';
 import { OVER, spectrumHeight } from './layout';
+import { linesOf } from './lines';
 import {
   contoursOf,
   cubeOf,
@@ -24,15 +30,11 @@ import {
   placeText,
   residualOf,
   residualRange,
-  short,
   subjectOf,
-  type Pixel,
 } from './model';
 import {
-  Bar,
   BoardBar,
   BoardBody,
-  BoardMap,
   BoardReadout,
   captionOf,
   ContoursTool,
@@ -47,10 +49,8 @@ import {
   slotsOf,
   useBoardColours,
   valueAt,
-  type Contour,
   type ViewProps,
 } from './parts';
-import { linesOf, ProfilePlot } from './ProfilePlot';
 
 export function CubeView({ models, several, state, onState, marks, onMarks, field }: ViewProps) {
   const cubes = models.map(({ items }) => cubeOf(items));
@@ -130,7 +130,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
               side={side}
               slots={slots}
               picture={(slot, isFirst) => (
-                <BoardMap
+                <MapFigure
                   title={slotName(slot, models, several)}
                   about={slotAbout(slot, models, several, mode, valuesOf(slot.kind, slot.model))}
                   values={valuesOf(slot.kind, slot.model)}
@@ -141,7 +141,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                   zoom={{ of: field.zoom, wheel: true }}
                   sky={isFirst ? onSky(observed, field.frame) : null}
                   contours={contours}
-                  colours={slot.kind === 'residual' ? colours.residual : colours.values}
+                  {...(slot.kind === 'residual' ? colours.residual : colours.values)}
                   mark={pixel}
                   cursor={cursor}
                   onCursor={setCursor}
@@ -151,7 +151,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
                   label={`${slotLabel(slot, models)}, ${velocityText}`}
                 />
               )}
-              bar={<Bar range={range} unit={unit} colours={colours.values} />}
+              bar={<ColourBar range={range} unit={unit} {...colours.values} />}
               residualBar={
                 residuals && (
                   <ResidualBar

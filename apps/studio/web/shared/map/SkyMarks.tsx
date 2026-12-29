@@ -14,6 +14,12 @@ export interface Beam {
   name?: string;
 }
 
+// The sky that a map is of: the frame of its pixels, and the beam of its data
+export interface Sky {
+  frame: SkyFrame;
+  beam: Beam | null;
+}
+
 // The marks over a map (its pixels on the sky, and how many it is across):
 // a scale bar at its right (its length in kpc too, if it is known), and at
 // its left the beam (none, if it is not known, or too large for the part

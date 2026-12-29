@@ -146,7 +146,7 @@ export function PVPlot({
         )}
       </div>
       <div style={{ padding: `0 ${INSET.right}px 0 ${INSET.left}px` }}>
-        <ColourBar range={light.bar} scale={scale} diverging={false} unit="" />
+        <ColourBar range={light.bar} scale={scale} unit="" />
       </div>
       {read && (
         <InPlace name="readout">

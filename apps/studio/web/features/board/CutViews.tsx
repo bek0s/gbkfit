@@ -7,8 +7,15 @@
 // major axis; one bar of the colours for all.
 import { useState, type ReactNode } from 'react';
 import { usePVs, type PVDiagram } from '@/shared/api/queries';
+import { short } from '@/shared/lib/format';
+import { edgesOf } from '@/shared/lib/series';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
+import { ColourBar } from '@/shared/map/ColourBar';
+import { CUT_FOOT, CutAxes } from '@/shared/map/CutAxes';
+import { CutEnds, CutLine } from '@/shared/map/CutLine';
+import { MapFigure, type Contour } from '@/shared/map/MapFigure';
+import { angleOf, cutThrough, middleOf, turned, type Line, type Pixel } from '@/shared/map/cut';
 import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Segments } from '@/shared/ui/field/Segments';
@@ -17,38 +24,24 @@ import { ToolGroup, ToolValue } from '@/shared/ui/view/ToolBar';
 import { BAR, GAP, OVER, type Room } from './layout';
 import { MapBlock, useArrays, useMomentKinds } from './MapViews';
 import {
-  angleOf,
   contoursOf,
   cubeOf,
-  cutThrough,
-  edgesOf,
-  middleOfLine,
   picturedOf,
   pixelAt,
   residualOf,
   residualRange,
-  short,
   subjectOf,
-  turned,
   type BoardModel,
   type ItemArrays,
-  type Line,
-  type Pixel,
   type ResidualMode,
 } from './model';
 import {
-  Bar,
   BlockHead,
   BoardBar,
   BoardBody,
-  BoardMap,
   BoardReadout,
   captionOf,
   ContoursTool,
-  CUT_FOOT,
-  CutAxes,
-  CutEnds,
-  CutLine,
   HEAD,
   layoutIn,
   onSky,
@@ -60,7 +53,6 @@ import {
   slotName,
   slotsOf,
   useBoardColours,
-  type Contour,
   type ViewProps,
 } from './parts';
 
@@ -140,7 +132,7 @@ export function PVView(props: ViewProps) {
             key: 'drawn',
             title: 'Drawn cut',
             ...along(drawn),
-            centre: middleOfLine(drawn),
+            centre: middleOf(drawn),
             half: Math.hypot(drawn[1][0] - drawn[0][0], drawn[1][1] - drawn[0][1]) / 2,
             rotation: false,
           },
@@ -257,7 +249,7 @@ function LightMaps({
       onHover={setHover}
       lines={<CutLine line={line} ny={ny} />}
     >
-      <CutEnds shape={[ny, nx]} zoom={zoom} line={line} onChange={onLine} />
+      <CutEnds shape={[ny, nx]} shown={zoom.shown} line={line} onChange={onLine} />
     </MapBlock>
   );
 }
@@ -499,7 +491,7 @@ function CutBlocks({
                 const pv = diagramOf(slot);
                 const isLeft = layout.places[slots.indexOf(slot)].column === 1;
                 return (
-                  <BoardMap
+                  <MapFigure
                     title={slotName(slot, models, several)}
                     about={slotAbout(slot, models, several, mode, pv?.values)}
                     values={pv?.values}
@@ -508,7 +500,7 @@ function CutBlocks({
                     diverging={slot.kind === 'residual'}
                     size={[side, height]}
                     contours={contours}
-                    colours={slot.kind === 'residual' ? colours.residual : colours.values}
+                    {...(slot.kind === 'residual' ? colours.residual : colours.values)}
                     cursor={hover?.cut === c ? hover.at : null}
                     onCursor={(pixel) => setHover(pixel && { cut: c, at: pixel })}
                     label={`${slotLabel(slot, models)}, ${cut.title.toLowerCase()}`}
@@ -539,7 +531,7 @@ function CutBlocks({
                   />
                 );
               }}
-              bar={isLast && <Bar range={range} unit={unit} colours={colours.values} />}
+              bar={isLast && <ColourBar range={range} unit={unit} {...colours.values} />}
               residualBar={
                 isLast && (
                   <ResidualBar

@@ -915,7 +915,7 @@ function PsfFigure({
               vertical
               label="The cuts along y"
             />
-            <ColourBar range={range} diverging={false} unit="" {...stretching} />
+            <ColourBar range={range} unit="" {...stretching} />
           </div>
         )}
         {read !== null && (

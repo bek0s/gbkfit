@@ -60,7 +60,7 @@ const FRACTIONS = Array.from({ length: 65 }, (_, k) => k / 64);
 export function ColourBar({
   range,
   scale = 'linear',
-  diverging,
+  diverging = false,
   unit,
   stretch = UNSTRETCHED,
   onStretch,
@@ -68,7 +68,7 @@ export function ColourBar({
   // (null: not known yet, a bar without values)
   range: [number, number] | null;
   scale?: Scale;
-  diverging: boolean;
+  diverging?: boolean;
   // (a text, or a menu of the units it can be in)
   unit: ReactNode;
 }) {

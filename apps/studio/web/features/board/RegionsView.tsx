@@ -2,15 +2,17 @@
 // Board): a plot of each, some at a time if they are many, from the one
 // whose number is typed.
 import { useState } from 'react';
+import { short } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Waiting } from '@/shared/ui/state/Waiting';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { Stepper, ToolValue } from '@/shared/ui/view/ToolBar';
 import { useArrays } from './MapViews';
-import { picturedOf, short } from './model';
+import { linesOf } from './lines';
+import { picturedOf } from './model';
 import { BoardBar, BoardBody, BoardReadout, captionOf, type ViewProps } from './parts';
-import { linesOf, ProfilePlot } from './ProfilePlot';
 
 // The most plots at once, the least width of one and its height with its
 // name (px)

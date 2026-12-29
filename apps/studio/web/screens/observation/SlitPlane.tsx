@@ -6,9 +6,12 @@
 import { useElementSize } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
 import type { SlitSpectra } from '@/entities/observation/slit';
-import { edgesOf, type Pixel } from '@/features/board/model';
-import { BoardMap, CutAxes, type useBoardColours } from '@/features/board/parts';
 import { readable } from '@/shared/lib/format';
+import { edgesOf } from '@/shared/lib/series';
+import { CutAxes } from '@/shared/map/CutAxes';
+import { MapFigure } from '@/shared/map/MapFigure';
+import type { Pixel } from '@/shared/map/cut';
+import type { Stretching } from '@/shared/map/stretch';
 import { InPlace } from '@/shared/ui/slots';
 
 export function SlitPlane({
@@ -21,7 +24,7 @@ export function SlitPlane({
 }: {
   spectra: SlitSpectra | undefined;
   range: [number, number] | null;
-  colours: ReturnType<typeof useBoardColours>['values'];
+  colours: Stretching;
   about: ReactNode;
   // The position picked, by its place along the slit
   picked: number | null;
@@ -34,14 +37,14 @@ export function SlitPlane({
   const value = hover && values?.[hover[1] * n + hover[0]];
   return (
     <div ref={ref}>
-      <BoardMap
+      <MapFigure
         title="As observed"
         about={about}
         values={values}
         shape={[nchannels, n]}
         range={range}
         size={[side, side]}
-        colours={colours}
+        {...colours}
         cursor={hover}
         onCursor={setHover}
         onPick={([position]) => onPick(position)}

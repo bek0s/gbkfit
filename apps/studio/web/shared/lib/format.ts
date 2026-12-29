@@ -19,6 +19,12 @@ export function readable(value: number, digits: number): string {
   return significant(value, digits).replace(/^-/, '−');
 }
 
+// The same to 3 digits, or whole from 1000: for a readout of several
+export function short(value: number): string {
+  const size = Math.abs(value);
+  return size >= 1000 && size < 1e6 ? value.toFixed(0) : readable(value, 3);
+}
+
 // The coordinate of a channel of an axis of channels (undefined: none
 // such): one far smaller than the channels are wide is a residue of its
 // arithmetic (e.g. the velocity of the line itself, -4e-11 km/s), which

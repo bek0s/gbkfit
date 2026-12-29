@@ -1,4 +1,4 @@
-// A profile of the data with those of the models (see Board): the data as
+// A profile of the data with those of the models of it: the data as
 // steps (each channel a bin), with a band of ± their error, or as dots with
 // bars of ± their error (each a point, e.g. a pixel along a cut), each
 // model as a line in its colour, and under them a strip of the data minus
@@ -8,13 +8,12 @@
 // picks a point, and the one under the pointer is given as it moves.
 import { useElementSize } from '@mantine/hooks';
 import { useRef } from 'react';
-import { niceBelow } from '@/shared/lib/format';
+import { niceBelow, short } from '@/shared/lib/format';
 import { extentOf, isKnown, nearestIndex, type Value } from '@/shared/lib/series';
-import { Grip } from '@/shared/plot/SpectrumPlot';
-import { FOOT, HANG } from '@/shared/plot/frame';
-import { bandPath, linePath, stepPath } from '@/shared/plot/path';
-import { ticks, tickText } from '@/shared/plot/ticks';
-import { short, type BoardModel } from './model';
+import { FOOT, HANG } from './frame';
+import { bandPath, linePath, stepPath } from './path';
+import { Grip } from './SpectrumPlot';
+import { ticks, tickText } from './ticks';
 
 // The share of the height of the strip of the residuals, the most of it,
 // and the gap over it (px)
@@ -33,23 +32,12 @@ type Values = readonly Value[];
 
 // A model of a profile: its name, its colour and its values, and whether
 // it is a part of a model alone, which leaves no residuals
-interface ProfileLine {
+export interface ProfileLine {
   key: string;
   name: string;
   colour: string;
   values: Values;
   part?: boolean;
-}
-
-// The lines of the models of a board, of the values of each (by its index)
-export function linesOf(models: BoardModel[], values: (model: number) => Values): ProfileLine[] {
-  return models.map(({ key, name, colour, part }, m) => ({
-    key,
-    name: models.length > 1 ? name : name.toLowerCase(),
-    colour,
-    part,
-    values: values(m),
-  }));
 }
 
 export function ProfilePlot({

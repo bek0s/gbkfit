@@ -8,42 +8,40 @@ import { useState, type ReactNode } from 'react';
 import { mapUnit, SNR } from '@/features/viewers/CubeViewer';
 import { LinePick, lineShown } from '@/features/viewers/LinePick';
 import { useMaps, useMomentsOf } from '@/shared/api/queries';
+import { short } from '@/shared/lib/format';
 import { directionOf, skyAlong, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
+import { ColourBar } from '@/shared/map/ColourBar';
+import { CutEnds, CutLine } from '@/shared/map/CutLine';
+import { MapFigure } from '@/shared/map/MapFigure';
+import type { Sky } from '@/shared/map/SkyMarks';
+import { alongCut, angleOf, cutThrough, type Line, type Pixel } from '@/shared/map/cut';
 import { robustRange, type Colours } from '@/shared/map/range';
+import { ProfilePlot } from '@/shared/plot/ProfilePlot';
 import { Segments } from '@/shared/ui/field/Segments';
 import { Failure } from '@/shared/ui/state/Note';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import type { Room } from './layout';
+import { linesOf } from './lines';
 import {
-  alongCut,
-  angleOf,
   cubeOf,
-  cutThrough,
   differenceOf,
   middleOf,
   pixelAt,
   picturedOf,
   placeText,
   residualRange,
-  short,
   subjectOf,
   type BoardModel,
   type ItemArrays,
-  type Line,
   type ObservedArray,
-  type Pixel,
 } from './model';
 import {
-  Bar,
   BlockHead,
   BoardBar,
   BoardBody,
-  BoardMap,
   BoardReadout,
   captionOf,
-  CutEnds,
-  CutLine,
   layoutIn,
   onSky,
   Pictures,
@@ -55,10 +53,8 @@ import {
   slotsOf,
   useBoardColours,
   valueAt,
-  type OnSky,
   type ViewProps,
 } from './parts';
-import { linesOf, ProfilePlot } from './ProfilePlot';
 
 // A kind of map of the models and of their data (e.g. the velocity): its
 // key, its title, its unit, whether it is of velocities (its colours then
@@ -105,7 +101,7 @@ export function MapBlock({
   kind: MapKind;
   item: ItemArrays;
   room: Room;
-  sky: OnSky | null;
+  sky: Sky | null;
   hover: Hover;
   onHover: (hover: Hover) => void;
   lines?: ReactNode;
@@ -145,7 +141,7 @@ export function MapBlock({
         side={side}
         slots={slots}
         picture={(slot, isFirst) => (
-          <BoardMap
+          <MapFigure
             title={slotName(slot, models, several)}
             about={slotAbout(slot, models, several, mode, mapOf(slot))}
             values={mapOf(slot)}
@@ -155,17 +151,17 @@ export function MapBlock({
             size={[side, side]}
             zoom={{ of: field.zoom, wheel: false }}
             sky={isFirst ? sky : null}
-            colours={slot.kind === 'residual' ? colours.residual : colours.values}
+            {...(slot.kind === 'residual' ? colours.residual : colours.values)}
             cursor={hover?.at ?? null}
             onCursor={(at) => onHover(at && { block: kind.key, at })}
             label={`${slotLabel(slot, models)}, ${kind.title.toLowerCase()}`}
             lines={lines}
           >
             {children}
-          </BoardMap>
+          </MapFigure>
         )}
         bar={
-          <Bar range={range} diverging={kind.velocity} unit={kind.unit} colours={colours.values} />
+          <ColourBar range={range} diverging={kind.velocity} unit={kind.unit} {...colours.values} />
         }
         residualBar={
           item.data && (
@@ -440,7 +436,7 @@ export function MapsView(props: ViewProps) {
               >
                 <CutEnds
                   shape={[shape[1], shape[0]]}
-                  zoom={zoom}
+                  shown={zoom.shown}
                   line={across}
                   onChange={(line) => onMarks({ across: line })}
                 />

@@ -43,7 +43,6 @@ import {
   testGalaxy,
   type TestKnobs,
 } from '@/entities/observation/testGalaxy';
-import { Bar as SlitBar, useBoardColours } from '@/features/board/parts';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import { mapUnit, SNR } from '@/features/viewers/CubeViewer';
 import { LinePick, lineShown } from '@/features/viewers/LinePick';
@@ -68,6 +67,7 @@ import { ColourBar } from '@/shared/map/ColourBar';
 import { offsetText } from '@/shared/map/MapPanel';
 import { robustRange } from '@/shared/map/range';
 import { zoomed } from '@/shared/map/SkyMarks';
+import { useStretch } from '@/shared/map/stretch';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
@@ -382,7 +382,7 @@ export function ObservationPicture({
     ),
   );
   const slitRange = useMemo(() => lightRange(alongSlit?.values), [alongSlit]);
-  const slitColours = useBoardColours('slit').values;
+  const slitColours = useStretch('slit');
   const frame = lastMap?.frame;
   const outlines = useMemo(() => {
     if (isSlit) return { galaxy: slit ? slitOutline(slit) : '' };
@@ -629,7 +629,7 @@ export function ObservationPicture({
           {isSlit ? (
             <div className="ob-bar">
               {alongSlit && (
-                <SlitBar range={slitRange} unit={unitText(alongSlit.unit)} colours={slitColours} />
+                <ColourBar range={slitRange} unit={unitText(alongSlit.unit)} {...slitColours} />
               )}
             </div>
           ) : (
