@@ -30,6 +30,7 @@ __all__ = [
     'cube_extent',
     'cube_range',
     'error_of_sum',
+    'grown_signal',
     'is_signal_alone',
     'model_moments_of',
     'moments_of',
@@ -176,8 +177,17 @@ def signal_of(
     (see prep.signal_mask), of their errors, if given, or else of the
     noise measured from them.
     """
-    if is_signal_alone(values, errors):
-        return np.isfinite(values)
+    return np.isfinite(values) if is_signal_alone(values, errors) \
+        else grown_signal(values, snr, errors)
+
+
+def grown_signal(
+        values: np.ndarray, snr: float, errors: np.ndarray | None = None
+) -> np.ndarray:
+    """
+    Return the voxels of a cube that are grown from seeds of a
+    signal-to-noise ratio (see signal_of).
+    """
     return prep.signal_mask(values, snr, GROW * snr, _REGIONS, errors)
 
 
