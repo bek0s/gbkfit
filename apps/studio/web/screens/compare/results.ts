@@ -71,8 +71,11 @@ export function typeOfDataset(known: Known[], dataset: string): string | null {
   return known.reduce<string | null>((type, { result, recipe }) => type ?? observationType(recipe && itemsOf(recipe, 'observations')[observationOf(result, dataset) ?? -1]?.options), null);
 }
 
-// The χ² reduced of a result on a dataset that it fitted (null: not known)
-export function chi2On({ result, observed }: Known, dataset: string): number | null {
+// The χ² reduced of a result on a dataset that it fitted (null: not known):
+// of one that it fitted alone, that of the fit, which counts its free values
+// (those of a fit of several are of no one dataset)
+export function chi2On({ result, fit, observed }: Known, dataset: string): number | null {
+  if (aloneOn(result) === dataset) return fit?.solutions[0]?.reduced_chi2 ?? null;
   return observed.data?.merits?.observations[observationOf(result, dataset) ?? -1]?.reduced_chi2 ?? null;
 }
 
