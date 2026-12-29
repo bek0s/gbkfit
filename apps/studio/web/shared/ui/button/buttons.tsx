@@ -288,7 +288,7 @@ export function Named({ children }: { children: ReactNode }) {
 // The sign of a button that opens a menu
 export function Caret() {
   return (
-    <svg className="ui-menu-caret" viewBox="0 0 12 12" aria-hidden="true">
+    <svg className="ui-menu-caret" data-export="skip" viewBox="0 0 12 12" aria-hidden="true">
       <path d="M2.5 4.3L6 7.8l3.5-3.5" />
     </svg>
   );

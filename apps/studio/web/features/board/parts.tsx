@@ -258,7 +258,11 @@ export function BoardBody({
       <div className="board-room" ref={ref} aria-hidden="true" />
       <div className="board-pictures" ref={body}>
         {width > 0 && children({ width, height })}
-        {caption.length > 0 && <p className="board-caption">{caption.join(' · ')}</p>}
+        {caption.length > 0 && (
+          <p className="board-caption" data-export="only">
+            {caption.join(' · ')}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -518,12 +522,7 @@ export function ResidualBar({
         },
       ]}
       target={
-        <button
-          type="button"
-          className="board-unit"
-          title="The unit of the residual"
-          data-export="text"
-        >
+        <button type="button" className="board-unit" title="The unit of the residual">
           {shown === 'sigma' ? 'σ' : inData}
           <Caret />
         </button>
@@ -655,7 +654,7 @@ export function BoardMap({
             <rect className="board-mark" x={mark[0]} y={ny - 1 - mark[1]} width={1} height={1} />
           )}
           {cursor && cursor[0] < nx && cursor[1] < ny && (
-            <g className="board-cross">
+            <g className="board-cross" data-export="skip">
               <path
                 d={`M${x0} ${ny - cursor[1] - 0.5}H${x1 + 1}M${cursor[0] + 0.5} ${ny - 1 - y1}V${ny - y0}`}
               />
@@ -775,6 +774,7 @@ export function CutEnds({
       <span
         key={k}
         className="board-end"
+        data-export="skip"
         role="slider"
         aria-label={`The ${k ? 'second' : 'first'} end of the cut`}
         aria-valuenow={Math.round(x)}

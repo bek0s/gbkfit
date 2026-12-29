@@ -328,6 +328,7 @@ export function Grip({
   return (
     <span
       className="spectrum-grip"
+      data-export="skip"
       style={{ left, height }}
       title="Drag: the channel shown (← → step)"
       {...handleProps<HTMLSpanElement>(

@@ -136,7 +136,7 @@ export function Board({
   // (the code of the export is read as it is first wanted)
   const picture = (format: 'png' | 'pdf') =>
     saving(async () => {
-      const { savePdf, savePng } = await import('@/shared/figure/export');
+      const { savePdf, savePng } = await import('@/shared/figure/save');
       if (body.current) await (format === 'png' ? savePng : savePdf)(body.current, fileName(view));
     });
   const readModel = useReadModel();
