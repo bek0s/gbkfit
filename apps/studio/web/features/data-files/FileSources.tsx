@@ -37,7 +37,7 @@ export function useFileSource(
     setFailure(null);
     importing.reset();
     setSent(0);
-    upload(project, file, setSent)
+    upload('/uploads', { query: { project, name: file.name }, body: file }, setSent)
       .then(onFile)
       .catch((error: Error) => setFailure(error.message))
       .finally(() => setSent(null));

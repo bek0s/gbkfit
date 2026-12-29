@@ -8,6 +8,7 @@ import type { ArrayEntry, ErrorInfo, paths } from './contract';
 const ROOT = '/api/v1';
 const JSON_TYPE = 'application/json';
 const TEXT_TYPE = 'text/plain';
+const BYTES_TYPE = 'application/octet-stream';
 const ARRAYS_TYPE = 'application/vnd.gbkfit.arrays';
 const ERROR_TYPE = 'application/problem+json';
 
@@ -22,6 +23,9 @@ type OperationOf<P extends keyof paths, M extends Method> = M extends keyof path
 // What a change is based on that is for whatever is there now
 export const ANY = '*';
 
+// The body of a call: a file as it is, or a value
+type BodyOf<C> = C extends { [BYTES_TYPE]: unknown } ? Blob : C[keyof C];
+
 // What a call takes, as the contract has it: the names in its path, its
 // query and its body; and of a change, the revision of what it is based on,
 // as it was read (or ANY)
@@ -32,9 +36,9 @@ type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unk
       ? { query?: V }
       : unknown) &
   (O extends { requestBody: { content: infer C } }
-    ? { body: C[keyof C] }
+    ? { body: BodyOf<C> }
     : O extends { requestBody?: { content: infer C } }
-      ? { body?: C[keyof C] }
+      ? { body?: BodyOf<C> }
       : unknown) &
   (O extends { parameters: { header: { 'if-match': string } } } ? { basedOn: string } : unknown) & {
     signal?: AbortSignal;
@@ -129,15 +133,12 @@ export async function call<M extends Method, P extends PathOf<M>>(
   path: P,
   ...[given]: Args<OperationOf<P, M>>
 ): Promise<Answer<OperationOf<P, M>>> {
-  const { path: names = {}, query = {}, body, basedOn, signal } = (given ?? {}) as Parts;
-  const headers = new Headers({ Authorization: `Bearer ${token}` });
-  if (body !== undefined) headers.set('Content-Type', JSON_TYPE);
-  if (basedOn !== undefined) headers.set('If-Match', basedOn === ANY ? ANY : `"${basedOn}"`);
-  const response = await fetch(urlOf(path, names, query), {
+  const parts = (given ?? {}) as Parts;
+  const { url, ...sent } = sentOf(path, parts);
+  const response = await fetch(url, {
     method: method.toUpperCase(),
-    headers,
-    body: body === undefined ? null : JSON.stringify(body),
-    signal: signal ?? null,
+    ...sent,
+    signal: parts.signal ?? null,
   }).catch((error: unknown) => {
     // (no answer is a TypeError in the words of the browser)
     throw error instanceof TypeError ? new Error('Not connected to the server') : error;
@@ -145,6 +146,44 @@ export async function call<M extends Method, P extends PathOf<M>>(
   const type = response.headers.get('Content-Type') ?? '';
   if (!response.ok) throw errorOf(type, await response.text(), response);
   return (await contentOf(type, response)) as Answer<OperationOf<P, M>>;
+}
+
+// Ask the server as `call` does, by a POST that sends a file, telling the
+// fraction sent. (A request of XMLHttpRequest, as fetch does not say what it
+// has sent.)
+export function upload<P extends PathOf<'post'>>(
+  path: P,
+  given: Given<OperationOf<P, 'post'>>,
+  onProgress: (fraction: number) => void,
+): Promise<Answer<OperationOf<P, 'post'>>> {
+  const { url, headers, body } = sentOf(path, given as Parts);
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', url);
+    for (const [name, value] of headers) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) =>
+      event.lengthComputable && onProgress(event.loaded / event.total);
+    request.onload = () => {
+      const type = request.getResponseHeader('Content-Type') ?? '';
+      if (request.status < 300) resolve(JSON.parse(request.responseText));
+      else reject(errorOf(type, request.responseText, request));
+    };
+    request.onerror = () => reject(new Error('the file could not be sent'));
+    request.send(body);
+  });
+}
+
+// What a call sends, and where: a file as it is, any other body as JSON
+function sentOf(path: string, { path: names = {}, query = {}, body, basedOn }: Parts) {
+  const headers = new Headers({ Authorization: `Bearer ${token}` });
+  if (body !== undefined)
+    headers.set('Content-Type', body instanceof Blob ? BYTES_TYPE : JSON_TYPE);
+  if (basedOn !== undefined) headers.set('If-Match', basedOn === ANY ? ANY : `"${basedOn}"`);
+  return {
+    url: urlOf(path, names, query),
+    headers,
+    body: body === undefined ? null : body instanceof Blob ? body : JSON.stringify(body),
+  };
 }
 
 // What a response has, by its type: a value, a text, arrays, or a file.
@@ -188,37 +227,11 @@ function urlOf(
 // The error of a response: that of the server, or the status of what
 // stands before it (e.g. a proxy)
 function errorOf(
-  type: string | null,
+  type: string,
   text: string,
   { status, statusText }: { status: number; statusText: string },
 ): Error {
   return type === ERROR_TYPE
     ? new ApiError(JSON.parse(text) as ErrorInfo)
     : new Error(`${status} ${statusText}`);
-}
-
-// Send a file of this computer into a project (see the server's
-// /uploads), reporting the fraction sent; resolves to the path of the
-// file. (A request of XMLHttpRequest, as fetch does not report what it
-// has sent.)
-export function upload(
-  project: string,
-  file: File,
-  onProgress: (fraction: number) => void,
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('POST', urlOf('/uploads', {}, { project, name: file.name }));
-    request.setRequestHeader('Authorization', `Bearer ${token}`);
-    request.setRequestHeader('Content-Type', 'application/octet-stream');
-    request.upload.onprogress = (event) =>
-      event.lengthComputable && onProgress(event.loaded / event.total);
-    request.onload = () => {
-      if (request.status === 201) resolve(JSON.parse(request.responseText) as string);
-      else
-        reject(errorOf(request.getResponseHeader('Content-Type'), request.responseText, request));
-    };
-    request.onerror = () => reject(new Error('the file could not be sent'));
-    request.send(file);
-  });
 }
