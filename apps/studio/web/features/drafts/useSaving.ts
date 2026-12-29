@@ -35,9 +35,10 @@ export function useSaving<T>(draft: Draft<T>, completion: Completion<T> | null =
     completion !== null && value !== undefined && !isEdited ? completion.lackingOf(value) : 0;
   const save = async () => {
     if (value === undefined) return;
-    const contents = draft.write(completion?.complete(value) ?? value);
+    const completed = completion?.complete(value) ?? value;
+    const contents = draft.write(completed);
     if (blocks.every(({ saved }, i) => isSame(contents[i], saved))) return;
-    if (await saving.save(contents)) draft.settle(value);
+    if (await saving.save(contents)) draft.settle(value, completed);
   };
   return {
     dirty: isEdited || lacking > 0,

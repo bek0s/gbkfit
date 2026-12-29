@@ -42,6 +42,7 @@ import {
   type Reading,
 } from '@/shared/api/queries';
 import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { isSame } from '@/shared/lib/same';
 
 // The library's title of a type of dataset (e.g. "Pixel spectra (cube)");
 // null of none
@@ -180,7 +181,7 @@ export interface DraftState {
 
 export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
   const [start] = useState({ kind: startKind, draft: startDraft });
-  const { value, edit, fill, undo, redo, canUndo, canRedo } = useHistory(start);
+  const { value, edit, fill, undo, redo, canUndo, canRedo } = useHistory(start, isSame);
   const { kind, draft } = value ?? start;
   const change = (next: (draft: Draft) => Draft) =>
     edit(({ kind, draft }) => ({ kind, draft: next(draft) }));

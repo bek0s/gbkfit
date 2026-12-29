@@ -5,11 +5,11 @@
 
 export interface History<T> {
   readonly past: readonly T[];
-  // (null: as saved)
+  // (null: what is saved)
   readonly shown: T | null;
   readonly future: readonly T[];
-  // The value as saved, with what follows from it filled in (null: nothing
-  // does): shown, it is no edit
+  // What is saved, with what follows from it filled in (null: nothing is):
+  // shown, it is no edit
   readonly filled: T | null;
   // The gesture of the last edit, and when (null: what comes next is a step
   // of its own)
@@ -35,6 +35,10 @@ export const NO_HISTORY: History<never> = {
   last: null,
 };
 
+// Whether what is shown is what is saved
+export const isAsSaved = <T>({ shown, filled }: History<T>): boolean =>
+  shown === null || shown === filled;
+
 export function withEdit<T>(history: History<T>, saved: T, next: T, step: Step): History<T> {
   const { past, last } = history;
   const before = history.shown ?? saved;
@@ -56,8 +60,7 @@ export function withFill<T>(history: History<T>, saved: T, fill: (value: T) => T
   const value = history.shown ?? saved;
   const next = fill(value);
   if (next === value) return history;
-  const isAsSaved = history.shown === null || history.shown === history.filled;
-  return { ...history, shown: next, filled: isAsSaved ? next : history.filled };
+  return { ...history, shown: next, filled: isAsSaved(history) ? next : history.filled };
 }
 
 export function undone<T>(history: History<T>, saved: T): History<T> {
@@ -82,13 +85,31 @@ export function redone<T>(history: History<T>, saved: T): History<T> {
 
 // Back to what is saved: a step, undone like any other
 export function reverted<T>(history: History<T>): History<T> {
-  const { past, shown } = history;
-  if (shown === null) return history;
-  return { ...history, past: [...past, shown].slice(-STEPS), shown: null, future: [], last: null };
+  const { past, shown, filled } = history;
+  if (shown === null || isAsSaved(history)) return history;
+  return {
+    ...history,
+    past: [...past, shown].slice(-STEPS),
+    shown: filled,
+    future: [],
+    last: null,
+  };
 }
 
-// As a value is saved: it is shown as saved, unless it was edited since
-export function settled<T>(history: History<T>, value: T): History<T> {
-  const shown = history.shown === value ? null : history.shown;
-  return { ...history, shown, filled: null, last: null };
+// As a value is saved (written: with what the save added to it): that is
+// shown, as saved, unless the value was edited since
+export function settled<T>(history: History<T>, value: T, written: T): History<T> {
+  const shown = (history.shown ?? value) === value ? written : history.shown;
+  return { ...history, shown, filled: written, last: null };
+}
+
+// As what is saved is another (saved here, or changed elsewhere): what is
+// shown as saved follows it, unless it is the same (isSame)
+export function followed<T>(
+  history: History<T>,
+  saved: T,
+  isSame: (a: T, b: T) => boolean,
+): History<T> {
+  if (history.filled !== null && isSame(history.filled, saved)) return history;
+  return { ...history, shown: isAsSaved(history) ? null : history.shown, filled: null };
 }

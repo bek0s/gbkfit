@@ -50,13 +50,15 @@ export function useDraft<T>(
   const options = isObject(block.data) ? block.data : undefined;
   const values = isObject(params.data) ? params.data : undefined;
   const saved = useMemo(() => options && form.read(options, values), [options, values, form]);
-  const edits = useHistory(saved);
+  const isAlike = (a: T, b: T) => isSame(form.write(a, values), form.write(b, values));
+  const edits = useHistory(saved, isAlike);
   const { value, isAsSaved, filled } = edits;
-  const isEdited = useMemo(() => {
-    if (isAsSaved || value === undefined || saved === undefined) return false;
-    const isAs = (other: T) => isSame(form.write(value, values), form.write(other, values));
-    return !isAs(saved) && (filled === null || !isAs(filled));
-  }, [form, value, saved, values, isAsSaved, filled]);
+  const isEdited =
+    !isAsSaved &&
+    value !== undefined &&
+    saved !== undefined &&
+    !isAlike(value, saved) &&
+    (filled === null || !isAlike(value, filled));
   useUnsaved(isEdited);
   return {
     ...edits,
