@@ -102,9 +102,11 @@ def test_a_run_of_the_command_line_is_followed(root):
 
 
 def test_a_run_of_the_command_line_is_paused(root):
-    # A process of its own, which Ctrl-C stops
+    # A process of its own, which Ctrl-C stops: also where the tests run
+    # in the background of a shell, which has their children ignore it
     script = (
-        "import sys, time; from gbkfit import outputs\n"
+        "import signal, sys, time; from gbkfit import outputs\n"
+        "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
         "with outputs.create(sys.argv[1], 'fit'):\n"
         "    time.sleep(60)")
 
