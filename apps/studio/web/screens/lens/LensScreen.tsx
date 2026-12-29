@@ -9,7 +9,7 @@ import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useLensDescription } from '@/entities/lens/queries';
 import { withKey, type Options } from '@/entities/library/schema';
 import { naturalSpan } from '@/entities/parameter/ranges';
-import { withValues } from '@/entities/parameter/setting';
+import { settingOf, withValues } from '@/entities/parameter/setting';
 import { useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
@@ -61,6 +61,7 @@ export function LensScreen({ name }: { name: string }) {
     [data, error],
   );
   const byPiece = useMemo(() => paramsByPiece(pieces, lastDescribed), [pieces, lastDescribed]);
+  const params = useMemo(() => [...byPiece.values()].flat(), [byPiece]);
   const drawing = useLensPicture({
     project,
     pieces,
@@ -77,16 +78,20 @@ export function LensScreen({ name }: { name: string }) {
   const selected =
     piecesView.selected !== null && !hidden.has(piecesView.selected) ? piecesView.selected : null;
   const valued = (piece: string) =>
-    (byPiece.get(piece) ?? []).map((param) => ({ param, value: valueOf(param, properties) }));
+    (byPiece.get(piece) ?? []).map((param) => ({
+      param,
+      value: valueOf(param, params, properties),
+    }));
   const dots = pieces.flatMap((each, i) => {
     const piece = pieceName(each);
     if (piece === selected || hidden.has(piece)) return [];
     return dotOf(piece, valued(piece), pieceColour(i)) ?? [];
   });
-  // A value that a handle sets is rounded as a drag of its slider is
+  // A value that a handle sets is rounded as a drag of its slider is. One that follows an
+  // expression has no slider, and no handle moves it.
   const setValue = (key: string, value: number) => {
-    const param = [...byPiece.values()].flat().find((each) => each.name === key);
-    if (!param) return;
+    const param = params.find((each) => each.name === key);
+    if (!param || !('values' in settingOf(properties, param))) return;
     const next = settled(snap(value, naturalSpan(param, value, reach)), param);
     if (next === null) return;
     draft.edit((now) => ({
@@ -119,6 +124,7 @@ export function LensScreen({ name }: { name: string }) {
                   options={options}
                   properties={properties}
                   byPiece={byPiece}
+                  params={params}
                   view={piecesView}
                   field={reach}
                 />

@@ -11,12 +11,12 @@ import {
   type Defs,
   type Options,
 } from '@/entities/library/schema';
+import { propertyText } from '@/entities/parameter/text';
 import { OptionsContext, useOptionsScope } from '@/features/options/context';
 import { OptionRows } from '@/features/options/OptionRow';
-import { ParamRow } from '@/features/parameters/ParamRow';
+import { SettingRow } from '@/features/parameters/SettingRow';
 import type { LensParameter } from '@/shared/api/contract';
-import { fmt, inSentence, significant } from '@/shared/lib/format';
-import { unitText } from '@/shared/lib/units';
+import { inSentence, significant } from '@/shared/lib/format';
 import { EyeButton } from '@/shared/ui/button/EyeButton';
 import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
@@ -26,11 +26,6 @@ import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import type { PiecesView } from '../usePiecesView';
 
-interface ValuedParam {
-  param: LensParameter;
-  value: number;
-}
-
 // A piece of a lens: a line, which a click selects, for its handles in the picture, and
 // unfolds to its options that are not parameters, its parameters, and its own source
 // redshift. Its eye hides it in the picture alone.
@@ -39,12 +34,14 @@ export function LensPiece({
   path,
   colour,
   defs,
+  own,
   params,
+  properties,
   field,
   lensSource,
   view,
   onChange,
-  onValue,
+  onSet,
   onRename,
   onDuplicate,
   onRemove,
@@ -54,14 +51,17 @@ export function LensPiece({
   colour: string;
   // The library's schema; undefined: not read yet
   defs: Defs | undefined;
-  params: ValuedParam[];
+  // Its parameters, those of all the pieces, and the properties of these
+  own: LensParameter[];
+  params: LensParameter[];
+  properties: Options;
   // How far the picture reaches from the origin (arcsec)
   field: number;
   // The source redshift of the lens, as given
   lensSource: unknown;
   view: PiecesView;
   onChange: (piece: Options) => void;
-  onValue: (param: LensParameter, value: number) => void;
+  onSet: (param: LensParameter, property: unknown) => void;
   onRename: (name: string) => void;
   onDuplicate: () => void;
   onRemove: () => void;
@@ -79,7 +79,9 @@ export function LensPiece({
           kind="piece"
           name={name}
           type={typeText(defs, piece)}
-          about={params.map(paramText).join(' · ')}
+          about={own
+            .map((param) => `${titleOfParam(param)} ${propertyText(param, properties)}`)
+            .join(' · ')}
           badge={source !== null && `source at z ${redshiftText(source)}`}
           badgeTitle="Its own source redshift, not that of the lens"
           open={isOpen}
@@ -106,14 +108,15 @@ export function LensPiece({
         <PieceBody>
           {hasOptions && <PieceOptions piece={piece} path={path} areNeeded onChange={onChange} />}
           {piece.type === 'mass' && <Note small>Its parameters are those of its galaxy</Note>}
-          {params.map(({ param, value }) => (
-            <ParamRow
+          {own.map((param) => (
+            <SettingRow
               key={param.name}
               param={param}
-              title={param.title ?? param.key}
-              value={value}
+              title={titleOfParam(param)}
+              params={params}
+              properties={properties}
               field={field}
-              onValue={(next) => onValue(param, next)}
+              onSet={(property) => onSet(param, property)}
             />
           ))}
           {canBeQuoted(defs, String(piece.type)) && (
@@ -215,7 +218,6 @@ function typeText(defs: Defs | undefined, piece: Options): string {
   return `${type}, ${typeof piece.galaxy === 'string' ? piece.galaxy : 'none chosen'}`;
 }
 
-const paramText = ({ param, value }: ValuedParam) =>
-  `${param.title ?? param.key} ${fmt(value)}${unitText(param.unit)}`;
+const titleOfParam = ({ title, key }: LensParameter) => title ?? key;
 
 const redshiftText = (redshift: number) => significant(redshift, 6);

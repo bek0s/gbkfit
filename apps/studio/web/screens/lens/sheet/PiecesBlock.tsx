@@ -5,10 +5,8 @@ import {
   withPieceCopied,
   withPieceRenamed,
 } from '@/entities/lens/edits';
-import { valueOf } from '@/entities/lens/params';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { freshName, typesOf, withKey, type Options } from '@/entities/library/schema';
-import { withValues } from '@/entities/parameter/setting';
 import { useProject } from '@/entities/project/queries';
 import { OptionsContext } from '@/features/options/context';
 import type { LensParameter } from '@/shared/api/contract';
@@ -30,6 +28,7 @@ export function PiecesBlock({
   options,
   properties,
   byPiece,
+  params,
   view,
   field,
 }: {
@@ -39,6 +38,8 @@ export function PiecesBlock({
   properties: Options;
   // The parameters of each piece, by its name
   byPiece: Map<string, LensParameter[]>;
+  // Those of all the pieces
+  params: LensParameter[];
   view: PiecesView;
   // How far the picture reaches from the origin (arcsec)
   field: number;
@@ -105,24 +106,19 @@ export function PiecesBlock({
                 path={['pieces', i]}
                 colour={pieceColour(i)}
                 defs={defs}
-                params={paramsOf(name).map((param) => ({
-                  param,
-                  value: valueOf(param, properties),
-                }))}
+                own={paramsOf(name)}
+                params={params}
+                properties={properties}
                 field={field}
                 lensSource={options.source_redshift}
                 view={view}
                 onChange={(next) =>
                   edit((now) => ({ ...now, options: withPiece(now.options, name, next) }))
                 }
-                onValue={(param, value) =>
+                onSet={(param, property) =>
                   edit((now) => ({
                     ...now,
-                    properties: withKey(
-                      now.properties,
-                      param.name,
-                      withValues(now.properties[param.name], param, [value]),
-                    ),
+                    properties: withKey(now.properties, param.name, property),
                   }))
                 }
                 onRename={(to) => rename(name, to)}

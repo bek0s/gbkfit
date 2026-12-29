@@ -1,6 +1,7 @@
 // The parameters of the pieces of a lens, as the library describes them.
 import type { Options } from '@/entities/library/schema';
 import { settingOf } from '@/entities/parameter/setting';
+import { tiedValues } from '@/entities/parameter/ties';
 import type { LensParameter } from '@/shared/api/contract';
 import { pieceName, piecesOf } from './pieces';
 
@@ -36,8 +37,16 @@ export function paramsByPiece(
   );
 }
 
-// The value of a parameter, its default if it has none
-export function valueOf(param: LensParameter, properties: Options): number {
+// The value of a parameter among those of its lens, that of the other if it is tied to
+// one; undefined: not known here, e.g. that of an expression
+export function valueOf(
+  param: LensParameter,
+  params: LensParameter[],
+  properties: Options,
+): number | undefined {
   const setting = settingOf(properties, param);
-  return ('values' in setting ? setting.values[0] : undefined) ?? param.default ?? 0;
+  if ('values' in setting) return setting.values[0] ?? param.default ?? 0;
+  return setting.kind === 'tied'
+    ? tiedValues(setting.expression, properties, params)[0]
+    : undefined;
 }

@@ -36,12 +36,16 @@ interface Piece {
   properties: Properties;
 }
 
-// A parameter and what it is set to, for a line that lists some
-export function paramText(param: Param, { options, params, properties }: Piece): string {
+// What a parameter is set to, its values with their unit
+export function propertyText(param: Param, properties: Properties): string {
   const setting = settingOf(properties, param);
   const text = settingText(setting);
-  return `${shortName(param, options, params)} ${'values' in setting ? withUnit(text, param) : text}`;
+  return 'values' in setting ? withUnit(text, param) : text;
 }
+
+// A parameter and what it is set to, for a line that lists some
+export const paramText = (param: Param, { options, params, properties }: Piece): string =>
+  `${shortName(param, options, params)} ${propertyText(param, properties)}`;
 
 // The value of a parameter with its unit, if it is known (null: e.g. of one that
 // follows an expression, which the fit works out)
