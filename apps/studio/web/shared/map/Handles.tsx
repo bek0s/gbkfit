@@ -2,6 +2,7 @@
 // by whole pixels, on the map.
 import type { PointerEvent } from 'react';
 import { handleProps } from '@/shared/ui/hooks/drag';
+import { isShortcut } from '@/shared/ui/hooks/keys';
 import type { Line } from './cut';
 import styles from './Handles.module.css';
 import { BoxMark, Marks, OutOf } from './Marks';
@@ -83,18 +84,31 @@ function Corners({ box, onChange }: { box: Region; onChange: (box: Region) => vo
   );
 }
 
-// The ends of a cut
+// The pixels that each arrow key moves an end of a cut by, along x and y
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowDown: [0, -1],
+  ArrowUp: [0, 1],
+};
+
+// The ends of a cut: the one last pressed is moved by the arrow keys too
 export function CutEnds({ line, onChange }: { line: Line; onChange: (line: Line) => void }) {
   const {
     shape: [ny, nx],
   } = useMapPixels();
   const { styleAt, placeOf } = usePlaces();
-  const pixelUnder = (event: Drag): Pixel => {
-    const [x, y] = placeOf(event);
-    return [within(Math.round(x - 0.5), 0, nx - 1), within(Math.round(y - 0.5), 0, ny - 1)];
-  };
+  const pixelAt = (x: number, y: number): Pixel => [
+    within(Math.round(x), 0, nx - 1),
+    within(Math.round(y), 0, ny - 1),
+  ];
   return line.map(([x, y], k) => {
     const style = styleAt(x + 0.5, y + 0.5);
+    const move = (end: Pixel) => {
+      const next: Line = [...line];
+      next[k] = end;
+      onChange(next);
+    };
     return (
       style && (
         <span
@@ -103,15 +117,26 @@ export function CutEnds({ line, onChange }: { line: Line; onChange: (line: Line)
           data-export="skip"
           role="slider"
           aria-label={`The ${k ? 'second' : 'first'} end of the cut`}
+          aria-valuemin={0}
+          aria-valuemax={nx - 1}
           aria-valuenow={Math.round(x)}
           aria-valuetext={`Pixel ${Math.round(x)}, ${Math.round(y)}`}
           title="Drag this end of the cut"
+          tabIndex={0}
           style={style}
-          {...handleProps<HTMLSpanElement>((event) => {
-            const next: Line = [...line];
-            next[k] = pixelUnder(event);
-            onChange(next);
-          })}
+          onKeyDown={(event) => {
+            const by = ARROWS[event.key];
+            if (by === undefined || isShortcut(event)) return;
+            event.preventDefault();
+            move(pixelAt(x + by[0], y + by[1]));
+          }}
+          {...handleProps<HTMLSpanElement>(
+            (event) => {
+              const [across, up] = placeOf(event);
+              move(pixelAt(across - 0.5, up - 0.5));
+            },
+            (event) => event.currentTarget.focus(),
+          )}
         />
       )
     );
