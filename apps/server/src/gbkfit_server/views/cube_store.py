@@ -41,6 +41,11 @@ class CubeStore:
         self._kept: dict[str, _Kept] = {}
         self._made = SharedWork[Cubes]()
 
+    def has(self, key: str) -> bool:
+        """Check whether cubes are kept, as their files are now."""
+        kept = self._kept.get(key)
+        return kept is not None and kept.cubes.files.are_current()
+
     async def get(
             self, key: str, make: Callable[[Gone], Awaitable[Cubes]],
             gone: Gone

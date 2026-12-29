@@ -11,6 +11,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.outputs
+import gbkfit_server.rendering.subjects
 from gbkfit.config import FORMAT_VERSION
 
 from answers import evaluated, viewed
@@ -605,22 +606,35 @@ def test_the_moments_of_a_part_are_where_the_data_have_signal(client, root):
 def test_a_model_is_evaluated_once_for_all_its_views(
         client, server, disk, monkeypatch):
     rendered, render = [], server.renders.render
+    evaluate_setup = gbkfit_server.rendering.subjects.evaluate_setup
 
     async def counted(request, gone=None):
         rendered.append(request.title)
         return await render(request, gone)
+
+    def counted_too(*args):
+        rendered.append('evaluated')
+        return evaluate_setup(*args)
     monkeypatch.setattr(server.renders, 'render', counted)
-    of = setup_of(disk)
-    info, _ = evaluated(client, of)
-    (plane,), _ = viewed(client, of, dict(view='planes', kinds=['model']))
-    assert plane['view'] == 'planes'
-    again, _ = evaluated(client, of)
+    monkeypatch.setattr(
+        gbkfit_server.rendering.subjects, 'evaluate_setup', counted_too)
+    of, plane = setup_of(disk), dict(view='planes', kinds=['model'])
+    info, first = evaluated(client, of, plane)
+    # The cubes come from its worker once they are looked at again, and
+    # stay
+    for _ in range(2):
+        (view,), arrays = viewed(client, of, plane)
+        assert view == info['views'][0]
+        np.testing.assert_array_equal(arrays['0/model'], first['0/model'])
+    again, arrays = evaluated(client, of, plane)
     assert again == info
-    assert rendered == ['disk at its start']
+    np.testing.assert_array_equal(arrays['0/model'], first['0/model'])
+    assert rendered == ['disk at its start', 'evaluated', 'disk at its start']
+    rendered.clear()
     # What a galaxy is called changes nothing of it
     for title in ('one', 'another'):
         evaluated(client, through('image', 'disk', title=title))
-    assert rendered[1:] == ['galaxy one through image']
+    assert rendered == ['galaxy one through image']
     # A piece that it names changes
     path = pathlib.Path(server.workspace.root, 'study/params/disk.yaml')
     path.write_text(path.read_text(encoding='utf-8').replace(

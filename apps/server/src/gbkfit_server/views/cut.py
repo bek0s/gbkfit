@@ -5,7 +5,7 @@ said of each (see answers), with its arrays.
 
 import dataclasses
 import math
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from typing import Literal
 
 import numpy as np
@@ -57,7 +57,10 @@ from .requests import (
 
 
 __all__ = [
-    'cut'
+    'CutView',
+    'CutViews',
+    'cut',
+    'joined'
 ]
 
 
@@ -69,14 +72,15 @@ _LIGHT = ('data', 'model', 'mock')
 
 type _Method = Literal['moments', 'gauss_hermite']
 
-# A view, and its arrays by their names
-type _View = tuple[ViewAnswer, dict[str, np.ndarray]]
+# What is said of a view, or of several, and their arrays by their names
+type CutView = tuple[ViewAnswer, dict[str, np.ndarray]]
+type CutViews = tuple[tuple[ViewAnswer, ...], dict[str, np.ndarray]]
 
 
 def cut(
         cubes: Cubes, request: AnyView, masking: Cubes | None = None,
         prefix: str = ''
-) -> _View:
+) -> CutView:
     """
     Return a view of cubes, and its arrays by their names.
 
@@ -110,6 +114,15 @@ def cut(
                 return _pv(seen, request)
     except Invalid as e:
         return RefusedView(problem=str(e)), {}
+
+
+def joined(views: Iterable[CutView]) -> CutViews:
+    """Return views, whose arrays have names of their own, as one."""
+    answers, arrays = [], {}
+    for answer, own in views:
+        answers.append(answer)
+        arrays |= own
+    return tuple(answers), arrays
 
 
 @dataclasses.dataclass(frozen=True)
@@ -258,7 +271,7 @@ class _Signal:
                 f"{expected}")
 
 
-def _planes(seen: _Seen, request: PlanesRequest) -> _View:
+def _planes(seen: _Seen, request: PlanesRequest) -> CutView:
     """Return a channel of cubes."""
     channel, nchannels = request.channel, seen.shape[0]
     if channel >= nchannels:
@@ -282,7 +295,7 @@ def _planes(seen: _Seen, request: PlanesRequest) -> _View:
         planes=tuple(planes)), arrays
 
 
-def _spectra(seen: _Seen, request: SpectraRequest) -> _View:
+def _spectra(seen: _Seen, request: SpectraRequest) -> CutView:
     """Return the spectra of a region of cubes."""
     region = request.region
     _, ny, nx = seen.shape
@@ -309,7 +322,7 @@ def _spectra(seen: _Seen, request: SpectraRequest) -> _View:
         npixels=(x1 - x0 + 1) * (y1 - y0 + 1), spectra=spectra), {}
 
 
-def _profiles(seen: _Seen, signal: _Signal) -> _View:
+def _profiles(seen: _Seen, signal: _Signal) -> CutView:
     """Return the sums of cubes over the pixels of a signal."""
     footprint = signal.mask(next(iter(seen.kinds.values()))).any(axis=0)
     spectra = tuple(
@@ -339,7 +352,7 @@ def _series(values: np.ndarray) -> Series:
 
 
 def _moments(
-        seen: _Seen, request: MomentsRequest, signal: _Signal) -> _View:
+        seen: _Seen, request: MomentsRequest, signal: _Signal) -> CutView:
     """Return moment maps of cubes, of the voxels of a signal."""
     channels = _Channels.of(seen, request)
     # Measured together, but for those that are fitted
@@ -458,7 +471,7 @@ def _moment_unit(name: MomentName, unit: Unit) -> Unit:
     return KMS if name in ('moment1', 'moment2') else ''
 
 
-def _pv(seen: _Seen, request: PVRequest) -> _View:
+def _pv(seen: _Seen, request: PVRequest) -> CutView:
     """Return the position-velocity diagrams of cubes."""
     diagrams, arrays, positions = [], {}, np.empty(0)
     for kind, cube in seen.kinds.items():

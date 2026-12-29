@@ -1,8 +1,15 @@
-"""The evaluation of a subject in a worker (see SubjectRequest)."""
+"""
+The evaluation of a subject in a worker: all of it (see SubjectRequest),
+or some views of it (see SubjectViewsRequest).
+"""
 
 import dataclasses
 
+import numpy as np
+
 from gbkfit_server.errors import input_errors
+from gbkfit_server.views.cut import cut, joined
+from gbkfit_server.views.requests import AnyView
 from gbkfit_server.workspace.subjects import (
     GalaxyAlone,
     GalaxyThrough,
@@ -13,7 +20,7 @@ from gbkfit_server.workspace.subjects import (
 
 from .context import RenderContext
 from .cube import evaluate_alone
-from .evaluated import EvaluatedCubes
+from .evaluated import EvaluatedCubes, Evaluation
 from .fitted import evaluate_setup
 from .request import galaxy_title
 from .setups import load_run, load_setup, run_key, setup_key
@@ -21,7 +28,8 @@ from .through import evaluate_through
 
 
 __all__ = [
-    'SubjectRequest'
+    'SubjectRequest',
+    'SubjectViewsRequest'
 ]
 
 
@@ -104,3 +112,39 @@ class SubjectRequest:
                         context, loaded, params, subject.observation,
                         subject.part))
         return last
+
+
+@dataclasses.dataclass(frozen=True)
+class SubjectViewsRequest:
+    """
+    Views of a subject, to cut where it is evaluated.
+
+    Attributes
+    ----------
+    of : SubjectRequest
+        The subject.
+    views : tuple of AnyView
+        The views, each masked by the subject itself, if at all.
+    """
+    of: SubjectRequest
+    views: tuple[AnyView, ...]
+
+    @property
+    def title(self) -> str:
+        return self.of.title
+
+    @property
+    def model_key(self) -> str | None:
+        return self.of.model_key
+
+    def render(
+            self, context: RenderContext
+    ) -> tuple[Evaluation, dict[str, np.ndarray]]:
+        """
+        Evaluate the subject (see SubjectRequest.render), and cut its
+        views.
+        """
+        cubes = self.of.render(context)
+        return cubes.with_views(joined(
+            cut(cubes, view, prefix=f'{place}/')
+            for place, view in enumerate(self.views)))

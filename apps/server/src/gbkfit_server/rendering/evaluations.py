@@ -16,11 +16,11 @@ from pydantic import Field
 import gbkfit.outputs
 from gbkfit_server.errors import Invalid
 from gbkfit_server.model import Model
-from gbkfit_server.processes.shared_work import Gone
-from gbkfit_server.views.answers import ViewAnswer, Views
+from gbkfit_server.processes.shared_work import Gone, SharedWork
+from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cube_store import CubeStore
 from gbkfit_server.views.cubes import ArrayKind, Cubes
-from gbkfit_server.views.cut import cut
+from gbkfit_server.views.cut import CutView, CutViews, cut, joined
 from gbkfit_server.views.requests import (
     AnyView,
     MomentsRequest,
@@ -36,13 +36,12 @@ from gbkfit_server.workspace.subjects import (
 )
 from gbkfit_server.workspace.workspace import Workspace
 
-from .evaluated import EvaluatedCubes, EvaluationFacts
+from .evaluated import EvaluatedCubes, Evaluation
 from .pool import Renderer
-from .subjects import SubjectRequest
+from .subjects import SubjectRequest, SubjectViewsRequest
 
 
 __all__ = [
-    'Evaluation',
     'EvaluationRequest',
     'Evaluations',
     'FitsRequest',
@@ -54,12 +53,6 @@ class EvaluationRequest(Model):
     of: Subject
     views: tuple[AnyView, ...] = ()
     """Those to answer with it: e.g. those on the screen."""
-
-
-class Evaluation(Views, EvaluationFacts):
-    """
-    A model evaluated through an observation, with the views asked for.
-    """
 
 
 class FitsRequest(Model):
@@ -80,9 +73,8 @@ class ViewsRequest(Model):
     views: tuple[AnyView, ...] = Field(min_length=1)
 
 
-# What is said of a view, or of those of a call, and their arrays
-type _View = tuple[ViewAnswer, dict[str, np.ndarray]]
-type _Cut = tuple[tuple[ViewAnswer, ...], dict[str, np.ndarray]]
+# An evaluation with its views, and their arrays
+type _Answer = tuple[Evaluation, dict[str, np.ndarray]]
 
 
 class Evaluations:
@@ -105,12 +97,16 @@ class Evaluations:
         self._workspace = workspace
         self._renders = renders
         self._store = CubeStore(nbytes)
+        self._answers = SharedWork[_Answer]()
 
     async def evaluation(
             self, request: EvaluationRequest, gone: Gone
-    ) -> tuple[Evaluation, dict[str, np.ndarray]]:
+    ) -> _Answer:
         """
-        Return an evaluation with views of it, and their arrays.
+        Return an evaluation with views of it, and their arrays. Those
+        of a model that is kept loaded are cut where it is evaluated:
+        its cubes, which take far more, come here only once they are
+        looked at again (see views).
 
         Parameters
         ----------
@@ -127,10 +123,19 @@ class Evaluations:
         Cancelled
             If it was cancelled.
         """
-        cubes = await self._evaluated(request.of, gone)
-        views, arrays = await self._cut(cubes, request.views, gone)
-        return Evaluation(
-            source=cubes.source, views=views, **dict(cubes.facts)), arrays
+        subject = SubjectRequest(request.of)
+        if subject.model_key is None or self._store.has(subject.cubes_key) \
+                or any(_mask_of(view) is not None for view in request.views):
+            cubes = await self._evaluated(request.of, gone)
+            return cubes.with_views(
+                await self._cut(cubes, request.views, gone))
+
+        async def evaluate(gone: Gone) -> _Answer:
+            return await self._renders.render(
+                SubjectViewsRequest(subject, request.views), gone)
+
+        return await self._answers.result(
+            (subject.cubes_key, request.views), evaluate, gone)
 
     async def views(
             self, request: ViewsRequest, gone: Gone
@@ -192,21 +197,17 @@ class Evaluations:
 
     async def _cut(
             self, cubes: Cubes, requests: Sequence[AnyView], gone: Gone
-    ) -> _Cut:
+    ) -> CutViews:
         """Cut views from cubes, all at once."""
-        async def one(place: int, request: AnyView) -> _View:
-            masking = None
-            if isinstance(request, (MomentsRequest, ProfilesRequest)) \
-                    and request.mask_of is not None:
-                masking = await self._evaluated(request.mask_of, gone)
+        async def one(place: int, request: AnyView) -> CutView:
+            mask_of = _mask_of(request)
+            masking = None if mask_of is None \
+                else await self._evaluated(mask_of, gone)
             return await asyncio.to_thread(
                 cut, cubes, request, masking, f'{place}/')
 
-        found = await asyncio.gather(*(
-            one(place, request) for place, request in enumerate(requests)))
-        return (
-            tuple(answer for answer, _ in found),
-            {name: array for _, own in found for name, array in own.items()})
+        return joined(await asyncio.gather(*(
+            one(place, request) for place, request in enumerate(requests))))
 
     async def _cubes(self, of: Source, gone: Gone) -> Cubes:
         """Return the cubes of something to look at."""
@@ -228,6 +229,12 @@ class Evaluations:
         cubes = await self._store.get(request.cubes_key, evaluate, gone)
         assert isinstance(cubes, EvaluatedCubes)
         return cubes
+
+
+def _mask_of(view: AnyView) -> Subject | None:
+    """Return the subject whose data mask a view, if it is another."""
+    return view.mask_of \
+        if isinstance(view, (MomentsRequest, ProfilesRequest)) else None
 
 
 def _fits_of(record: Any, kind: ArrayKind, title: str) -> bytes:

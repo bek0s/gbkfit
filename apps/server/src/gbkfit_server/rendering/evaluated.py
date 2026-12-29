@@ -29,7 +29,9 @@ from gbkfit_server.scene.lines import CubeLine
 from gbkfit_server.scene.placement import Placement
 from gbkfit_server.scene.rotation import Rotation
 from gbkfit_server.scene.sampling import channel_velocities, field_of
+from gbkfit_server.views.answers import Views
 from gbkfit_server.views.cubes import ArrayKind, Cube, Cubes
+from gbkfit_server.views.cut import CutViews
 from gbkfit_server.views.instruments import psf_axes
 from gbkfit_server.workspace.file_states import FileStates
 
@@ -39,6 +41,7 @@ __all__ = [
     'Evaluated',
     'EvaluatedCubes',
     'EvaluatedItem',
+    'Evaluation',
     'EvaluationFacts',
     'EvaluationStatistics',
     'Items',
@@ -109,6 +112,12 @@ class EvaluationFacts(Model):
     """The warnings of the library as it set the model up."""
 
 
+class Evaluation(Views, EvaluationFacts):
+    """
+    A model evaluated through an observation, with the views asked for.
+    """
+
+
 @dataclasses.dataclass
 class Evaluated:
     """
@@ -153,6 +162,13 @@ class EvaluatedCubes(Cubes):
         super().__init__(
             of, evaluated.items, evaluated.files,
             None if sky is None else sky.pixel_scale[0], evaluated.lines)
+
+    def with_views(
+            self, cut: CutViews) -> tuple[Evaluation, dict[str, np.ndarray]]:
+        """Return it with views of it, and their arrays."""
+        views, arrays = cut
+        return Evaluation(
+            source=self.source, views=views, **dict(self.facts)), arrays
 
 
 def evaluated_through(

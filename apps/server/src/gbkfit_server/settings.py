@@ -28,7 +28,7 @@ class Limits:
     cube_bytes : int
         The most bytes of the cubes kept in memory for their views, with
         what is measured of them (e.g. of 300 x 300 pixels and 100
-        channels, those of 22 results of fits).
+        channels, those of 11 results of fits).
     unused : float
         The seconds that what nothing uses is kept: the cubes in memory,
         and the workers of the renders, with what they hold of the GPU.
@@ -38,6 +38,6 @@ class Limits:
     renders: int = 2
     quick: float = 1.0
     model_life: float = 60.0
-    cube_bytes: int = 2 ** 32
+    cube_bytes: int = 2 ** 31
     unused: float = 600.0
     look: float = 60.0
