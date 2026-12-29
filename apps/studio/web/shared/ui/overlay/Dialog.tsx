@@ -28,6 +28,7 @@ export function Dialog({
       size={wide ? 640 : 'md'}
       yOffset="12vh"
       classNames={{ title: styles.title, body: styles.body }}
+      closeButtonProps={{ 'aria-label': 'Close' }}
     >
       {children}
     </Modal>
