@@ -8,12 +8,15 @@ from typing import IO, Annotated
 from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
 
+from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.api.paths import RUN
+from gbkfit_server.processes.arrays import encode_arrays
 from gbkfit_server.runs.changes import RecipeChanges, RecipeChangesRequest
 from gbkfit_server.runs.exports import Export
 from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
+from gbkfit_server.runs.posteriors import Posterior
 from gbkfit_server.workspace import project_runs
 from gbkfit_server.workspace.project_runs import RunInfo
 
@@ -88,6 +91,18 @@ def run_log(
     was read before.
     """
     return server.details.log(run, after)
+
+
+@router.get(
+    f'/runs/{RUN}/posterior', response_class=ArraysResponse,
+    responses=arrays_of(Posterior))
+def run_posterior(server: ServerDep, run: str) -> ArraysResponse:
+    """
+    Return the samples of the posterior of a run, of its free elements:
+    the array 'samples', (elements, samples).
+    """
+    header, samples = server.details.posterior(run)
+    return ArraysResponse(encode_arrays(header, dict(samples=samples)))
 
 
 @router.post('/recipe-changes')

@@ -123,10 +123,9 @@ const LOG_EVERY = 3000;
 
 /** The log of a run, of which only what is new is read as it grows. */
 export function useRunLog(run: AnyRun) {
-  const order = 'order' in run ? run.order : null;
   return useQuery({
-    queryKey: ['run', run.run, 'log', order] as const,
-    enabled: order !== null,
+    queryKey: ['run', run.run, 'log', orderOf(run)] as const,
+    enabled: orderOf(run) !== null,
     refetchInterval: isGoing(run) ? LOG_EVERY : false,
     placeholderData: (previous: Log | undefined, query) =>
       query?.queryKey[1] === run.run ? previous : undefined,
@@ -141,6 +140,31 @@ export function useRunLog(run: AnyRun) {
     },
   });
 }
+
+/**
+ * The samples of the posterior of a run that has one, by the names of its
+ * free values, all of equal weight.
+ */
+export function useRunPosterior(run: AnyRun) {
+  return useQuery({
+    queryKey: ['run', run.run, 'posterior', orderOf(run)] as const,
+    structuralSharing: false,
+    queryFn: async ({ signal }) => {
+      const { header, arrays } = await call('get', '/runs/{run}/posterior', {
+        path: { run: run.run },
+        signal,
+      });
+      const { names, nsamples } = header;
+      const samples = arrays.get('samples')!;
+      return new Map(
+        names.map((name, i) => [name, samples.subarray(i * nsamples, (i + 1) * nsamples)]),
+      );
+    },
+  });
+}
+
+/** The order of a run (null: it cannot be read): another says that its files changed. */
+const orderOf = (run: AnyRun) => ('order' in run ? run.order : null);
 
 const byNumber = (a: AnyRun, b: AnyRun) =>
   a.setup === b.setup ? a.number - b.number : a.setup < b.setup ? -1 : 1;

@@ -2521,6 +2521,46 @@
         }
       }
     },
+    "/runs/{run}/posterior": {
+      "get": {
+        "summary": "Run Posterior",
+        "description": "Return the samples of the posterior of a run, of its free elements:\nthe array 'samples', (elements, samples).",
+        "operationId": "run_posterior",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/Posterior"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{run}/resume": {
       "post": {
         "summary": "Resume Run",
@@ -10161,6 +10201,46 @@
         "type": "array",
         "maxItems": 2,
         "minItems": 2
+      },
+      "Posterior": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f8",
+            "title": "Dtype",
+            "default": "<f8"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "description": "The elements, by name."
+          },
+          "nsamples": {
+            "type": "integer",
+            "title": "Nsamples"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "names",
+          "nsamples"
+        ],
+        "title": "Posterior",
+        "description": "The samples of the free elements of a fit, all of equal weights: the\narray 'samples', (elements, samples)."
       },
       "Preferences": {
         "properties": {

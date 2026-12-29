@@ -3,12 +3,16 @@
 import contextlib
 from collections.abc import Generator
 
+import numpy as np
+
 import gbkfit.outputs
 from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.workspace.workspace import Workspace
 
 from .known import KnownRuns
 from .logs import Log, read_log
+from .posteriors import Posterior, read_posterior
+from .results import read_result
 
 
 __all__ = [
@@ -42,6 +46,16 @@ class Details:
             return read_log(
                 files.filename(files.product('log')), after,
                 files.state == 'running')
+
+    def posterior(self, run: str) -> tuple[Posterior, np.ndarray]:
+        """Return the samples of the posterior of a run."""
+        files = self._open(run)
+        if files is not None and files.products('posterior'):
+            with self._reading():
+                if (result := read_result(files)) is not None:
+                    return read_posterior(
+                        files, tuple(result['solutions'][0]['free']))
+        raise NotFound(f"the run '{run}' has no posterior")
 
     @contextlib.contextmanager
     def _reading(self) -> Generator[None]:

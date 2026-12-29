@@ -71,7 +71,8 @@ max-doc-length = 72
 [tool.ruff.lint.isort]
 known-first-party = ['gbkfit', 'gbkfit_server']
 known-local-folder = [
-    'answers', 'builders', 'pictures', 'pieces', 'stand_ins', 'waiting']
+    'answers', 'builders', 'fit_results', 'pictures', 'pieces', 'stand_ins',
+    'waiting']
 lines-after-imports = 2
 
 [tool.ruff.lint.flake8-bugbear]

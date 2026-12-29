@@ -17,6 +17,7 @@ from gbkfit_server.model import Model
 __all__ = [
     'ArrayEntry',
     'Arrays',
+    'DoubleArrays',
     'encode_arrays'
 ]
 
@@ -41,7 +42,15 @@ class Arrays(Model):
     arrays: tuple[ArrayEntry, ...] = ()
 
 
-def encode_arrays(header: Arrays, arrays: Mapping[str, np.ndarray]) -> bytes:
+class DoubleArrays(Model):
+    """The same, of numbers that are read and not only drawn."""
+    dtype: Literal['<f8'] = '<f8'
+    arrays: tuple[ArrayEntry, ...] = ()
+
+
+def encode_arrays(
+        header: Arrays | DoubleArrays, arrays: Mapping[str, np.ndarray]
+) -> bytes:
     """
     Return the bytes of an answer: of its header, with an entry of each
     of the arrays, by its name, and of these.

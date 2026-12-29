@@ -44,22 +44,34 @@ test('an answer without content is undefined, and a text is itself', async () =>
   expect(await call('get', '/files/{path}', { path: { path: 'a' } })).toBe('');
 });
 
+// An answer of arrays, as the server lays it out (see its
+// processes/arrays.py)
+function answerOf(header: object, values: Float32Array | Float64Array): Response {
+  const text = JSON.stringify(header);
+  const said = new TextEncoder().encode(text.padEnd(Math.ceil((text.length + 4) / 8) * 8 - 4));
+  const answer = new Uint8Array(4 + said.length + values.byteLength);
+  new DataView(answer.buffer).setUint32(0, said.length, true);
+  answer.set(said, 4);
+  answer.set(new Uint8Array(values.buffer), 4 + said.length);
+  return new Response(answer, { headers: { 'Content-Type': 'application/vnd.gbkfit.arrays' } });
+}
+
 test('the arrays of an answer are named, each where its header says', async () => {
-  // (as the server lays them out: see its processes/arrays.py)
   const said = { dtype: '<f4', arrays: [{ name: 'plane', shape: [1, 2], offset: 4 }] };
-  const text = JSON.stringify(said);
-  const header = new TextEncoder().encode(text.padEnd(Math.ceil((text.length + 4) / 8) * 8 - 4));
-  const answer = new Uint8Array(4 + header.length + 12);
-  new DataView(answer.buffer).setUint32(0, header.length, true);
-  answer.set(header, 4);
-  new Float32Array(answer.buffer, 4 + header.length).set([1, 2, 3]);
-  answering(new Response(answer, { headers: { 'Content-Type': 'application/vnd.gbkfit.arrays' } }));
+  answering(answerOf(said, new Float32Array([1, 2, 3])));
   const frame = await call('get', '/views/channel/{path}', {
     path: { path: 'a' },
     query: { hdu: 0, channel: 0 },
   });
   expect(frame.header).toEqual(said);
   expect(frame.arrays.get('plane')).toEqual(new Float32Array([2, 3]));
+});
+
+test('the arrays of an answer have the precision that its header says', async () => {
+  const said = { dtype: '<f8', arrays: [{ name: 'samples', shape: [2, 1], offset: 0 }] };
+  answering(answerOf(said, new Float64Array([0.1, 1 / 3])));
+  const frame = await call('get', '/runs/{run}/posterior', { path: { run: 'a' } });
+  expect(frame.arrays.get('samples')).toEqual(new Float64Array([0.1, 1 / 3]));
 });
 
 test('an error of the server has its type and its message', async () => {

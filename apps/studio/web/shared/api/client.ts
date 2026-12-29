@@ -59,12 +59,12 @@ type Args<O> = object extends Given<O> ? [given?: Given<O>] : [given: Given<O>];
 // An answer of arrays: what it says of them, and these by their names (views
 // of the bytes of the answer, not copies)
 interface Header {
-  dtype: '<f4';
+  dtype: '<f4' | '<f8';
   arrays: ArrayEntry[];
 }
 interface Frame<H extends Header> {
   header: H;
-  arrays: ReadonlyMap<string, Float32Array>;
+  arrays: ReadonlyMap<string, H['dtype'] extends '<f8' ? Float64Array : Float32Array>;
 }
 
 type Content<O> = O extends { responses: infer R }
@@ -201,11 +201,12 @@ function readFrame(buffer: ArrayBuffer): Frame<Header> {
   const start = 4 + new DataView(buffer).getUint32(0, true);
   const text = new TextDecoder().decode(new Uint8Array(buffer, 4, start - 4));
   const header = JSON.parse(text) as Header;
+  const Values = header.dtype === '<f8' ? Float64Array : Float32Array;
   const arrays = header.arrays.map(({ name, shape, offset }) => {
     const size = shape.reduce((product, n) => product * n, 1);
-    return [name, new Float32Array(buffer, start + offset, size)] as const;
+    return [name, new Values(buffer, start + offset, size)] as const;
   });
-  return { header, arrays: new Map(arrays) };
+  return { header, arrays: new Map(arrays) } as Frame<Header>;
 }
 
 function urlOf(

@@ -428,7 +428,6 @@ export function FitBoard({
         : draft.observations
       : [];
   const isKnown = !run.isReading || observations.some(({ type }) => type !== null);
-  const posterior = run.pathOf('posterior');
   return (
     <ObservedBoard
       look={look}
@@ -459,12 +458,12 @@ export function FitBoard({
                     <Empty>Reading the run…</Empty>
                   ),
                 },
-                ...(posterior
+                ...(run.pathOf('posterior') !== null
                   ? [
                       {
                         value: 'posterior' as const,
                         label: 'Posterior',
-                        content: <PosteriorView path={posterior} free={free} />,
+                        content: <PosteriorView run={run.entry} free={free} />,
                       },
                     ]
                   : []),

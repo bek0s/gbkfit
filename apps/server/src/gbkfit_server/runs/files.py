@@ -29,6 +29,7 @@ from gbkfit_server.workspace.run_folders import (
 )
 
 from .models import FittedDataset, FitWarning, RunStatistics
+from .results import read_result
 
 
 __all__ = [
@@ -220,30 +221,23 @@ def _facts_of(
             sources.datasets or (), run_datasets(project, sources),
             strict=True))
         if source is not None)
-    result = _result_of(run) or {}
+    result = None
+    with contextlib.suppress(OSError, ValueError):
+        result = read_result(run)
     return EndedFacts(
-        datasets, (result.get('fitter') or {}).get('type'),
-        _statistics_of(result), _warnings_of(result),
+        datasets, None if result is None else result['fitter'].get('type'),
+        None if result is None else _statistics_of(result),
+        () if result is None else _warnings_of(result),
         bool(run.products('posterior')), _data_revision(recipe),
         _last_error(run) if state == 'failed' else None)
 
 
-def _result_of(run: gbkfit.outputs.Run) -> dict[str, Any] | None:
-    """Return the result of a run; None if it has none to be read."""
-    with contextlib.suppress(OSError, LookupError, ValueError):
-        return json.loads(Path(run.filename(run.product('fit_result')))
-                          .read_text(encoding='utf-8'))
-    return None
-
-
-def _statistics_of(result: Mapping[str, Any]) -> RunStatistics | None:
+def _statistics_of(result: Mapping[str, Any]) -> RunStatistics:
     """Return the statistics of the best solution of a result."""
-    if not result.get('solutions'):
-        return None
     best = result['solutions'][0]
     return RunStatistics(
-        reduced_chi2=_finite(best.get('reduced_chi2')),
-        bic=_finite(best.get('bic')), npoints=best['nresiduals'])
+        reduced_chi2=_finite(best['reduced_chi2']), bic=_finite(best['bic']),
+        npoints=best['nresiduals'])
 
 
 def _warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
@@ -257,12 +251,10 @@ def _warnings_of(result: Mapping[str, Any]) -> tuple[FitWarning, ...]:
                 kind=x['kind'], message=x['message'],
                 elements=tuple(x['elements']))
             for x in result['warnings'])
-    if not result.get('solutions'):
-        return ()
     covariance = result['solutions'][0].get('covariance') or {}
-    found = [] if result.get('success') else [FitWarning(
+    found = [] if result['success'] else [FitWarning(
         kind='not_converged', elements=(),
-        message=f"it did not converge: {result.get('message')}")]
+        message=f"it did not converge: {result['message']}")]
     for kind, key, message in (
             ('unconstrained', 'unconstrained', "the data do not constrain "),
             ('limits', 'at_bounds', "at a limit: ")):

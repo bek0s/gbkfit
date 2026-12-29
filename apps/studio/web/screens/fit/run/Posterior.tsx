@@ -1,17 +1,15 @@
-// The posterior of a run of a sampler (its product fit/posterior.ecsv: a
-// table of samples of every parameter, with the weight of each, if of a
-// nested sampler): a corner plot of its free parameters, the histogram of
-// each and the density of each pair, over the middle 99.4% of their
-// samples; its median and its errors, as its result gives them, under the
-// histogram of each.
+// The posterior of a run of a sampler: a corner plot of the samples of its
+// free parameters, the histogram of each and the density of each pair,
+// over the middle 99.4% of their samples; its median and its errors, as
+// its result gives them, under the histogram of each.
 // One of many parameters is wider than its place, which then scrolls.
 import { useElementSize } from '@mantine/hooks';
-import { useMemo } from 'react';
 import { errorsText, valueText } from '@/entities/fit/result';
 import type { NamedValue } from '@/entities/fit/resultValues';
+import { useRunPosterior } from '@/entities/run/queries';
 import { BoardBar } from '@/features/board/BoardBar';
 import { BoardBody } from '@/features/board/BoardBody';
-import { useFileText } from '@/shared/api/queries';
+import type { AnyRun } from '@/shared/api/contract';
 import { colourAt, cssColour, useRamp } from '@/shared/design/ramp';
 import { quantile } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
@@ -19,74 +17,31 @@ import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
 import { Figure } from '@/shared/ui/view/Figure';
 
-export function PosteriorView({ path, free }: { path: string; free: NamedValue[] }) {
-  const text = useFileText(path);
-  const table = useMemo(
-    () => (text.data ? equalWeights(parseTable(text.data)) : null),
-    [text.data],
-  );
-  const sampled = free.filter(({ element }) => table?.columns[element] !== undefined);
+export function PosteriorView({ run, free }: { run: AnyRun; free: NamedValue[] }) {
+  const { data: samples, error } = useRunPosterior(run);
+  const sampled = free.flatMap((value) => {
+    const own = samples?.get(value.element);
+    return own ? [{ value, samples: own }] : [];
+  });
   return (
     <>
       <BoardBar ofObservation={false} />
-      {table && sampled.length > 0 ? (
+      {sampled.length > 0 ? (
         <BoardBody rolls>
           {() => (
-            <Figure title="Posterior" about={`${table.rows} samples`}>
+            <Figure title="Posterior" about={`${sampled[0].samples.length} samples`}>
               <Corner
-                values={sampled}
-                samples={sampled.map(({ element }) => table.columns[element])}
+                values={sampled.map(({ value }) => value)}
+                samples={sampled.map(({ samples: own }) => own)}
               />
             </Figure>
           )}
         </BoardBody>
       ) : (
-        <Empty>
-          {text.error ? <Failure>{text.error.message}</Failure> : 'Reading the samples…'}
-        </Empty>
+        <Empty>{error ? <Failure>{error.message}</Failure> : 'Reading the samples…'}</Empty>
       )}
     </>
   );
-}
-
-// An ECSV table of numbers: its columns by name, and the number of its rows
-function parseTable(text: string) {
-  const rows: number[][] = [];
-  let names: string[] | null = null;
-  for (const line of text.split('\n')) {
-    if (line.startsWith('#') || !line.trim()) continue;
-    const parts = line.trim().split(/\s+/);
-    if (names === null) names = parts;
-    else rows.push(parts.map(Number));
-  }
-  const columns: Record<string, Float64Array> = {};
-  (names ?? []).forEach((name, k) => (columns[name] = Float64Array.from(rows, (row) => row[k])));
-  return { columns, rows: rows.length };
-}
-
-// A table of weighted samples as one of as many of equal weights: those at
-// even steps of the weight of the samples before them, so that one of much
-// weight comes many times, and one of little may not
-function equalWeights(table: ReturnType<typeof parseTable>) {
-  const { weight, ...columns } = table.columns;
-  if (weight === undefined) return table;
-  const total = weight.reduce((sum, w) => sum + w, 0);
-  const picked = new Uint32Array(table.rows);
-  let [row, before] = [0, weight[0]];
-  for (let k = 0; k < table.rows; k++) {
-    while (before < ((k + 0.5) / table.rows) * total && row < table.rows - 1)
-      before += weight[++row];
-    picked[k] = row;
-  }
-  return {
-    ...table,
-    columns: Object.fromEntries(
-      Object.entries(columns).map(([name, values]) => [
-        name,
-        Float64Array.from(picked, (r) => values[r]),
-      ]),
-    ),
-  };
 }
 
 const BINS = 28;
