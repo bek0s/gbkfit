@@ -3,6 +3,7 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { arrayIn, call, type Frame, type Header } from '@/shared/api/client';
 import type { Draft, LensRequest, LensView } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
+import { useLiveQuery } from '@/shared/api/live';
 
 export const useLensDescription = (lens: Draft | null) =>
   useQuery(draftQuery('/descriptions/lens', lens));
@@ -21,21 +22,25 @@ export interface LensDrawing extends Omit<LensView, keyof Header> {
  */
 export function useLensDrawing(asked: LensRequest | null) {
   const client = useQueryClient();
-  return useQuery({
-    ...draftQuery('/renders/lens', asked),
-    placeholderData: undefined,
-    queryFn: asked
-      ? async ({ signal }) => {
-          const drawn = await call('post', '/renders/lens', { body: asked, signal });
-          // What the field that was fitted gives, which is asked for next
-          const { half_width, centre } = drawn.header;
-          const { queryKey } = draftQuery('/renders/lens', { ...asked, half_width, centre });
-          client.setQueryData(queryKey, drawn);
-          return drawn;
-        }
-      : skipToken,
-    select: drawingOf,
-  });
+  const isFitted = asked?.half_width === undefined;
+  return useLiveQuery(
+    {
+      ...draftQuery('/renders/lens', asked),
+      placeholderData: undefined,
+      queryFn: asked
+        ? async ({ signal }) => {
+            const drawn = await call('post', '/renders/lens', { body: asked, signal });
+            // What the field that was fitted gives, which is asked for next
+            const { half_width, centre } = drawn.header;
+            const { queryKey } = draftQuery('/renders/lens', { ...asked, half_width, centre });
+            client.setQueryData(queryKey, drawn);
+            return drawn;
+          }
+        : skipToken,
+      select: drawingOf,
+    },
+    isFitted ? 'a field fitted' : 'a field given',
+  );
 }
 
 function drawingOf(drawn: Frame<LensView>): LensDrawing {

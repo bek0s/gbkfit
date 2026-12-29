@@ -5,6 +5,7 @@ import { setupChecksKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
 import type { Draft, SetupCheck, SetupCurvesRequest, SetupDraft } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
+import { useLiveQuery } from '@/shared/api/live';
 
 export const useFitterDescription = (fitter: Draft | null) =>
   useQuery(draftQuery('/descriptions/fitter', fitter));
@@ -14,7 +15,7 @@ export const useSetupDescription = (setup: SetupDraft | null) =>
 
 /** Of a galaxy of it, at the starts of its parameters. */
 export const useSetupCurves = (asked: SetupCurvesRequest | null) =>
-  useQuery(draftQuery('/renders/setup-curves', asked));
+  useLiveQuery(draftQuery('/renders/setup-curves', asked), asked?.galaxy);
 
 export const setupChecksQuery = (project: string) =>
   queryOptions({

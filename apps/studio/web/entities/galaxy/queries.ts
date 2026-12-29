@@ -16,6 +16,7 @@ import type {
   GalaxyVolume as SentVolume,
 } from '@/shared/api/contract';
 import { draftQuery } from '@/shared/api/drafts';
+import { useLiveQuery } from '@/shared/api/live';
 
 export const useGalaxyDescription = (galaxy: Draft | null) =>
   useQuery(draftQuery('/descriptions/galaxy', galaxy));
@@ -32,7 +33,7 @@ export interface GalaxyToDraw extends GalaxyModel {
 
 /** Its curves along its radius, and the scales of its mass. */
 export const useGalaxyCurves = (galaxy: GalaxyModel | null) =>
-  useQuery(draftQuery('/renders/galaxy-curves', galaxy));
+  useLiveQuery(draftQuery('/renders/galaxy-curves', galaxy));
 
 /** The maps of a galaxy, on a square of `size` by `size` pixels. */
 export interface GalaxyPicture extends Omit<GalaxyMaps, keyof Header | 'maps'> {
@@ -40,7 +41,7 @@ export interface GalaxyPicture extends Omit<GalaxyMaps, keyof Header | 'maps'> {
 }
 
 export const useGalaxyMaps = (asked: GalaxyMapsRequest | null) =>
-  useQuery({ ...draftQuery('/renders/galaxy-maps', asked), select: pictureOf });
+  useLiveQuery({ ...draftQuery('/renders/galaxy-maps', asked), select: pictureOf }, asked?.view);
 
 const pictureOf = (drawn: Frame<GalaxyMaps>): GalaxyPicture => ({
   ...drawn.header,
@@ -62,7 +63,7 @@ export interface GalaxyVolume extends SentVolume {
 }
 
 export const useGalaxyVolume = (asked: GalaxyVolumeRequest | null) =>
-  useQuery({ ...draftQuery('/renders/galaxy-volume', asked), select: volumeOf });
+  useLiveQuery({ ...draftQuery('/renders/galaxy-volume', asked), select: volumeOf });
 
 const volumeOf = (drawn: Frame<SentVolume>): GalaxyVolume => ({
   ...drawn.header,
@@ -76,7 +77,7 @@ export interface GalaxyExtra extends SentExtra {
 }
 
 export const useGalaxyExtra = (asked: GalaxyExtraRequest | null) =>
-  useQuery({ ...draftQuery('/renders/galaxy-extra', asked), select: extraOf });
+  useLiveQuery({ ...draftQuery('/renders/galaxy-extra', asked), select: extraOf });
 
 const extraOf = (drawn: Frame<SentExtra>): GalaxyExtra => ({
   ...drawn.header,

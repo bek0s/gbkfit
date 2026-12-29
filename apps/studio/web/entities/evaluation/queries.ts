@@ -17,6 +17,7 @@ import {
 } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { call } from '@/shared/api/client';
+import { useLiveQuery } from '@/shared/api/live';
 import type {
   DataFileSource,
   DatasetSource,
@@ -87,6 +88,7 @@ export const evaluationQuery = (of: Subject | null) =>
                 }),
               ),
             );
+            forgetViewsBefore(client, evaluated);
             return evaluated;
           },
     placeholderData: keepPreviousData,
@@ -103,6 +105,17 @@ const viewsShownOf = (client: QueryClient, of: Subject): ViewRequest[] =>
     .map(([, , , view]) => view)
     // One in the mask of another model is of that as it was
     .filter((view) => !('mask_of' in view && view.mask_of));
+
+/** The views that nothing shows any more of a model as it was before. */
+const forgetViewsBefore = (client: QueryClient, { of, source }: Evaluated) =>
+  client.removeQueries({
+    queryKey: ['view-of'],
+    type: 'inactive',
+    predicate: ({ queryKey }) => {
+      const [, shown, before] = queryKey as unknown as ReturnType<typeof viewKey>;
+      return shown !== undefined && before !== source && nameOf(shown) === nameOf(of);
+    },
+  });
 
 /** A view of a model evaluated, or of data (null: none). */
 export const viewQuery = <Name extends ViewName>(viewed: Viewed | null, view: RequestOf<Name>) =>
@@ -127,7 +140,8 @@ export const viewQuery = <Name extends ViewName>(viewed: Viewed | null, view: Re
     retry: false,
   });
 
-export const useEvaluation = (of: Subject | null) => useQuery(evaluationQuery(of));
+export const useEvaluation = (of: Subject | null) =>
+  useLiveQuery(evaluationQuery(of), of ? nameOf(of) : undefined);
 
 export const useView = <Name extends ViewName>(viewed: Viewed | null, view: RequestOf<Name>) =>
   useQuery(viewQuery<Name>(viewed, view));

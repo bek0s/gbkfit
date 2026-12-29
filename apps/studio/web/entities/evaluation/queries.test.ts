@@ -76,6 +76,21 @@ it('has a model come with the views that are on the screen of the one before', a
   expect(asked.at(-1)).toBe('/evaluations ');
 });
 
+it('forgets the views of a model that was passed by, once nothing shows them', async () => {
+  const client = new QueryClient();
+  const before = await client.fetchQuery(evaluationQuery(setup(1)));
+  const hide = show(client, before, channel(3));
+  await vi.waitFor(() => expect(client.isFetching()).toBe(0));
+  const { queryKey } = viewQuery<'planes'>(before, channel(3));
+  source = 'b';
+  await client.fetchQuery(evaluationQuery(setup(2)));
+  expect(client.getQueryData(queryKey)).toBeDefined();
+  hide();
+  source = 'c';
+  await client.fetchQuery(evaluationQuery(setup(3)));
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+});
+
 it('evaluates a model anew once a view of it is of files that changed', async () => {
   const client = new QueryClient();
   const model = await client.fetchQuery(evaluationQuery(setup(1)));
