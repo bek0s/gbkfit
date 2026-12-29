@@ -5,7 +5,13 @@ import contextlib
 from fastapi import APIRouter, Response, status
 from starlette.convertors import Convertor, register_url_convertor
 
-from gbkfit_server.api.dependencies import IfMatch, ServerDep, idle
+from gbkfit_server.api.dependencies import (
+    TAGGED,
+    IfMatch,
+    ServerDep,
+    idle,
+    tagged,
+)
 from gbkfit_server.server import Server
 from gbkfit_server.workspace import pieces as piece_store
 from gbkfit_server.workspace.folders import PIECE_FOLDERS, PieceFolder
@@ -51,27 +57,33 @@ def list_pieces(
     return piece_store.read_pieces(server.workspace, project, folder)
 
 
-@router.post('/pieces', status_code=status.HTTP_201_CREATED)
+@router.post(
+    '/pieces', status_code=status.HTTP_201_CREATED,
+    responses={status.HTTP_201_CREATED: TAGGED})
 def create_piece(server: ServerDep, new: NewPiece, response: Response) -> Piece:
     """
     Create a piece (or a setup) of a project: of its content, of the
     template of its folder, or a copy of another.
     """
-    return _tagged(piece_store.create_piece(server.workspace, new), response)
+    return tagged(piece_store.create_piece(server.workspace, new), response)
 
 
-@router.get('/pieces/{folder:folder}/{name:path}')
+@router.get(
+    '/pieces/{folder:folder}/{name:path}',
+    responses={status.HTTP_200_OK: TAGGED})
 def read_piece(
         server: ServerDep, project: str, folder: PieceFolder, name: str,
         response: Response
 ) -> Piece:
     """Return a piece (or a setup) of a project."""
-    return _tagged(
+    return tagged(
         piece_store.read_piece(server.workspace, project, folder, name),
         response)
 
 
-@router.put('/pieces/{folder:folder}/{name:path}')
+@router.put(
+    '/pieces/{folder:folder}/{name:path}',
+    responses={status.HTTP_200_OK: TAGGED})
 def write_piece(
         server: ServerDep, project: str, folder: PieceFolder, name: str,
         piece: PieceContent, if_match: IfMatch, response: Response
@@ -80,13 +92,15 @@ def write_piece(
     Write what a piece (or a setup) has: its options that change (its
     comments stay), and the values of a galaxy or a lens, all or none.
     """
-    return _tagged(
+    return tagged(
         piece_store.write_piece(
             server.workspace, project, folder, name, piece, if_match),
         response)
 
 
-@router.patch('/pieces/{folder:folder}/{name:path}')
+@router.patch(
+    '/pieces/{folder:folder}/{name:path}',
+    responses={status.HTTP_200_OK: TAGGED})
 def rename_piece(
         server: ServerDep, project: str, folder: PieceFolder, name: str,
         to: PieceName, if_match: IfMatch, response: Response
@@ -99,7 +113,7 @@ def rename_piece(
     with _idle(server, project, folder, name):
         piece = piece_store.rename_piece(
             server.workspace, project, folder, name, to.name, if_match)
-    return _tagged(piece, response)
+    return tagged(piece, response)
 
 
 @router.delete(
@@ -126,12 +140,6 @@ def format_piece(piece: PieceContent) -> PieceText:
     copy it), as a project writes it: YAML in block style.
     """
     return piece_store.piece_text(piece.content)
-
-
-def _tagged(piece: Piece, response: Response) -> Piece:
-    """Return a piece, whose revision its answer has as its tag too."""
-    response.headers['ETag'] = f'"{piece.revision}"'
-    return piece
 
 
 def _idle(

@@ -1,15 +1,15 @@
 """
 What the routes share: the server and the names of the pages served with
 it, the end of the client of a request, the revision that a change is
-based on, the check of a query, and the block in which nothing works in
-a folder.
+based on and that an answer has, the check of a query, and the block in
+which nothing works in a folder.
 """
 
 import contextlib
 from collections.abc import Generator
-from typing import Annotated
+from typing import Annotated, Any, Protocol
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, Request, Response
 from pydantic import AfterValidator
 
 from gbkfit_server.errors import InUse, Invalid
@@ -19,13 +19,15 @@ from gbkfit_server.shared_work import Gone
 
 
 __all__ = [
+    'TAGGED',
     'GoneDep',
     'IfMatch',
     'PagesDep',
     'ServerDep',
     'check_idle',
     'check_query',
-    'idle'
+    'idle',
+    'tagged'
 ]
 
 
@@ -69,6 +71,24 @@ def _revision(if_match: str) -> str:
 
 # What a change is based on: the revision that the client read, or '*'
 IfMatch = Annotated[str, Header(), AfterValidator(_revision)]
+
+
+# What a route declares of an answer that has its revision as its tag
+TAGGED: dict[str, Any] = dict(headers=dict(ETag=dict(
+    description="Its revision, in quotes", schema=dict(type='string'))))
+
+
+class _Revised(Protocol):
+    """What has a revision."""
+
+    @property
+    def revision(self) -> str: ...
+
+
+def tagged[Answer: _Revised](answer: Answer, response: Response) -> Answer:
+    """Return an answer, whose revision its response has as its tag."""
+    response.headers['ETag'] = f'"{answer.revision}"'
+    return answer
 
 
 def check_query(request: Request) -> None:

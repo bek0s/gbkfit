@@ -4,8 +4,12 @@ import os
 import pathlib
 
 import pytest
+from fastapi.testclient import TestClient
 
+from gbkfit_server.api import create_app
 from gbkfit_server.errors import Invalid
+from gbkfit_server.runs.executor import LocalExecutor
+from gbkfit_server.server import Server
 from gbkfit_server.workspace.projects import (
     delete_project,
     migrate_project,
@@ -71,7 +75,10 @@ def test_the_notes_of_a_project_are_written_over_those_that_were_read(
     based_on = f'"{none["revision"]}"'
     first = write_notes(client, '# Notes, é\n', based_on)
     assert first.json()['text'] == '# Notes, é\n'
-    assert first.json() == client.get('/api/v1/notes/study').json()
+    again = client.get('/api/v1/notes/study')
+    assert first.json() == again.json()
+    assert first.headers['etag'] == again.headers['etag'] \
+        == f'"{first.json()["revision"]}"'
     assert file.read_text(encoding='utf-8') == '# Notes, é\n'
     # Another has written them since: they stay, unless a change is for
     # whatever is there; the same text again is no change
@@ -175,6 +182,8 @@ def test_projects_are_renamed_and_deleted(client, root):
     response = client.patch('/api/v1/projects/study', json=dict(
         path='studies/ngc1313'))
     assert response.status_code == 200
+    assert response.headers['etag'] == f'"{response.json()["revision"]}"' \
+        == client.get('/api/v1/projects/studies/ngc1313').headers['etag']
     assert names_in(response.json(), 'galaxies') == ['disk']
     assert paths(client) == ['studies/ngc1313']
     client.post('/api/v1/projects', json=dict(path='other'))
@@ -200,3 +209,17 @@ def test_projects_are_renamed_and_deleted(client, root):
     assert client.delete('/api/v1/projects/other').status_code == 204
     assert not os.path.exists(os.path.join(root, 'other'))
     assert paths(client) == ['studies/ngc1313']
+
+
+def test_a_workspace_that_is_a_project_is_named_by_a_dot(root, token):
+    # Which many clients drop from a path, also if it is sent as %2E
+    server = Server(os.path.join(root, 'study'), LocalExecutor())
+    with TestClient(
+            create_app(server, token, {}),
+            headers=dict(authorization=f'Bearer {token}')) as client:
+        for name in ('%2E', ''):
+            project = client.get(f'/api/v1/projects/{name}').json()
+            assert project['path'] == '.', name
+            assert client.get(f'/api/v1/notes/{name}').status_code == 200
+        [project] = client.get('/api/v1/projects').json()
+        assert (project['path'], project['name']) == ('.', 'study')

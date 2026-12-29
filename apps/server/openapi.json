@@ -1260,6 +1260,14 @@
                   "$ref": "#/components/schemas/Notes"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "default": {
@@ -1318,6 +1326,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Notes"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1497,6 +1513,14 @@
                   "$ref": "#/components/schemas/Piece"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "default": {
@@ -1569,6 +1593,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Piece"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1662,6 +1694,14 @@
                   "$ref": "#/components/schemas/Piece"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "default": {
@@ -1751,6 +1791,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Piece"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -2143,6 +2191,14 @@
         "responses": {
           "201": {
             "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -2190,6 +2246,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Project"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -2241,6 +2305,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Project"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Its revision, in quotes",
+                "schema": {
+                  "type": "string"
                 }
               }
             }

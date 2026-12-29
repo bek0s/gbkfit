@@ -2,7 +2,13 @@
 
 from fastapi import APIRouter, Response, status
 
-from gbkfit_server.api.dependencies import IfMatch, ServerDep, idle
+from gbkfit_server.api.dependencies import (
+    TAGGED,
+    IfMatch,
+    ServerDep,
+    idle,
+    tagged,
+)
 from gbkfit_server.workspace import projects as project_folders
 from gbkfit_server.workspace.overview import Project
 from gbkfit_server.workspace.projects import (
@@ -29,25 +35,32 @@ def list_projects(server: ServerDep) -> tuple[ProjectName, ...]:
     return project_folders.list_projects(server.workspace)
 
 
-@router.post('/projects', status_code=status.HTTP_201_CREATED)
-def create_project(server: ServerDep, new: ProjectPath) -> Project:
+@router.post(
+    '/projects', status_code=status.HTTP_201_CREATED,
+    responses={status.HTTP_201_CREATED: TAGGED})
+def create_project(
+        server: ServerDep, new: ProjectPath, response: Response) -> Project:
     """Create a project, with the folders of its pieces."""
     project_folders.create_project(server.workspace, new.path)
-    return server.overviews.read(new.path)
+    return tagged(server.overviews.read(new.path), response)
 
 
-@router.get('/projects/{project:path}')
-def read_project(server: ServerDep, project: str) -> Project:
+@router.get(
+    '/projects/{project:path}', responses={status.HTTP_200_OK: TAGGED})
+def read_project(
+        server: ServerDep, project: str, response: Response) -> Project:
     """
     Return the index of a project: its pieces, and how they name each
     other.
     """
-    return server.overviews.read(project)
+    return tagged(server.overviews.read(project), response)
 
 
-@router.patch('/projects/{project:path}')
+@router.patch(
+    '/projects/{project:path}', responses={status.HTTP_200_OK: TAGGED})
 def rename_project(
-        server: ServerDep, project: str, to: ProjectPath) -> Project:
+        server: ServerDep, project: str, to: ProjectPath, response: Response
+) -> Project:
     """
     Move a project to another folder of the workspace; not while a run
     or a preparation of it waits or is running.
@@ -55,7 +68,7 @@ def rename_project(
     with idle(server, project):
         renamed = project_folders.rename_project(
             server.workspace, project, to.path)
-    return server.overviews.read(renamed)
+    return tagged(server.overviews.read(renamed), response)
 
 
 @router.delete(
@@ -82,16 +95,22 @@ def migrate_project(server: ServerDep, request: MigrationRequest) -> Migration:
             server.workspace, request.project)
 
 
-@router.get('/notes/{project:path}')
-def read_notes(server: ServerDep, project: str) -> Notes:
+@router.get(
+    '/notes/{project:path}', responses={status.HTTP_200_OK: TAGGED})
+def read_notes(
+        server: ServerDep, project: str, response: Response) -> Notes:
     """Return the notes of a project."""
-    return project_folders.read_notes(server.workspace, project)
+    return tagged(
+        project_folders.read_notes(server.workspace, project), response)
 
 
-@router.put('/notes/{project:path}')
+@router.put(
+    '/notes/{project:path}', responses={status.HTTP_200_OK: TAGGED})
 def write_notes(
-        server: ServerDep, project: str, notes: NotesText, if_match: IfMatch
+        server: ServerDep, project: str, notes: NotesText, if_match: IfMatch,
+        response: Response
 ) -> Notes:
     """Write the notes of a project."""
-    return project_folders.write_notes(
-        server.workspace, project, notes.text, if_match)
+    return tagged(
+        project_folders.write_notes(
+            server.workspace, project, notes.text, if_match), response)
