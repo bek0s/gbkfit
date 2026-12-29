@@ -36,6 +36,7 @@ from gbkfit_server.scene.sampling import (
 )
 from gbkfit_server.workspace.workspace import Workspace
 
+from .owners import parameter_owners
 from .parameters import ParamInfo, param_info
 from .problems import problem_of
 
@@ -202,8 +203,7 @@ class Setups:
             if isinstance(params, Mapping) else {}
         sources = (
             description.sources and description.sources.parameters) or {}
-        owners = _owners(group) if group is not None else []
-        options = _options(group) if group is not None else {}
+        owners = {} if group is None else parameter_owners(group, pdescs)
         solvable = _solvable_scales(group, description.likelihoods) \
             if group is not None else set()
         scales = {} if space is None else _step_scales(space)
@@ -213,9 +213,9 @@ class Setups:
             keys = [
                 key for key in properties
                 if key.split('[', 1)[0].strip() == name]
-            parameters.append(param_info(
-                name, desc, options.get(name, ())) | dict(
-                item=_owner(name, owners),
+            item, option = owners[name]
+            parameters.append(param_info(name, desc, option) | dict(
+                item=item,
                 properties={key: properties[key] for key in keys},
                 source=next(
                     (sources[key] for key in keys if key in sources), None),
@@ -329,46 +329,3 @@ def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
                 item.has_error(), key in unit_noise)
             for key, item in data.items()])
     return errors
-
-
-def _owners(group: ObservationGroup) -> list[str]:
-    """
-    Return the names of the items of a group of a setup (its galaxies,
-    lenses and observations), which prefix the names of their
-    parameters; longest first.
-    """
-    names = [
-        item.name() for item in (
-            *group.galaxies(), *group.lenses(), *group.observations())]
-    return sorted(
-        {name for name in names if name}, key=len, reverse=True)
-
-
-def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
-    """
-    Return the option of a setup that makes each parameter of a group of
-    it, by name, as a path in the setup (see SetupDescription): of a
-    galaxy or a lens, the option of the galaxy or the lens that makes
-    it (see Galaxy.param_owners and Lens.param_owners) under it.
-    """
-    options: dict[str, list[str | int]] = {}
-    for index, (galaxy, mapping) in enumerate(
-            zip(group.galaxies(), group.mappings(), strict=True)):
-        owners = galaxy.param_owners()
-        for own, name in mapping.items():
-            options[name] = ['galaxies', index, *owners.get(own, ())]
-    for index, (lens, mapping) in enumerate(
-            zip(group.lenses(), group.lens_mappings(), strict=True)):
-        owners = lens.param_owners()
-        for own, name in mapping.items():
-            options[name] = ['lenses', index, *owners.get(own, ())]
-    return options
-
-
-def _owner(name: str, owners: list[str]) -> str:
-    """
-    Return the item of a setup a parameter is of, by its name
-    (see _owners): '' for one galaxy without a name.
-    """
-    return next((owner for owner in owners if name.startswith(f'{owner}_')),
-                '')
