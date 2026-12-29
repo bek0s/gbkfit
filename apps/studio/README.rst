@@ -30,7 +30,8 @@ Node.js, in this folder:
 ``npm run format``
     Format the code.
 ``npm run build``
-    Build the page into ``src/gbkfit_studio/page``.
+    Build the page into ``src/gbkfit_studio/page``, which the package
+    ships: a package is built after it.
 ``npm run api``
     Write the types of the API (``web/shared/api/contract.d.ts``) from
     the contract of the server (``../server/openapi.json``). ``dev``,
