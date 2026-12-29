@@ -33,8 +33,9 @@ from .piece_files import (
     rename_file,
     update_file,
 )
+from .project_runs import delete_project_runs
 from .revisions import ANY, check_revision, revision_of
-from .run_folders import delete_runs, move_runs
+from .run_folders import move_runs
 from .text_files import all_or_none, copy_text, options_of
 from .workspace import Workspace
 
@@ -388,9 +389,7 @@ def delete_piece(
                 f"the piece '{name}' of {folder}",
                 _read(workspace, target, folder, name).revision, based_on)
         if folder == 'setups' and with_runs:
-            gone = target.runs(name)
-            delete_runs(gone)
-            replace_runs(target, dict.fromkeys(gone))
+            delete_project_runs(target, target.runs(name))
         with all_or_none(files.values()):
             for each, file in files.items():
                 if file.is_file():

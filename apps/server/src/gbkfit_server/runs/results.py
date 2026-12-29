@@ -249,7 +249,7 @@ def fitted_elements(
 
 def fit_result_of(
         result: Mapping[str, Any], params: Mapping[str, Any],
-        parameters: Mapping[str, FittedParameter]
+        parameters: Mapping[str, FittedParameter], has_start: bool
 ) -> FitResult:
     """
     Return the result of a fit.
@@ -263,12 +263,14 @@ def fit_result_of(
     parameters : Mapping
         What the library says of them, by name; without it, a value has
         no title and no ring.
+    has_start : bool
+        Whether its fitter starts at their values (see fitted_elements).
     """
     best, evidence = result['solutions'][0], result['evidence']
     bootstrap = result['bootstrap']
     pixels = [n for n in result.get('beam_pixels', ()) if n is not None]
     return FitResult(
-        values=_values_of(result, params, parameters),
+        values=_values_of(result, params, parameters, has_start),
         statistics=FitStatistics(
             npoints=best['nresiduals'], nfitted=best['nfitted'],
             dof=best['dof'],
@@ -285,7 +287,7 @@ def fit_result_of(
 
 def _values_of(
         result: Mapping[str, Any], params: Mapping[str, Any],
-        parameters: Mapping[str, FittedParameter]
+        parameters: Mapping[str, FittedParameter], has_start: bool
 ) -> tuple[ResultValue, ...]:
     """Return the values of the best solution (see fit_result_of)."""
     best = result['solutions'][0]
@@ -296,8 +298,6 @@ def _values_of(
         name for warning in warnings_of(result) if warning.kind == 'limits'
         for name in warning.elements}
     unmoved = _unmoved_of(best['free'], settings)
-    # Samplers start from none of the values
-    has_start = result['posterior'] is None
     values = []
     for name, value in best['elements'].items():
         setting = settings[name]

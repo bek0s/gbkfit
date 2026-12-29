@@ -1,9 +1,13 @@
 """
 The one value, and the one error, that a quantity of a fit is quoted by:
-of its parameters, of what is derived of them, and of the masses.
+of its parameters, of what is derived of them, and of the masses; and
+the samples that they are measured on.
 """
 
 from typing import Literal, NamedTuple
+
+import numpy as np
+from astropy.table import Table
 
 from gbkfit_server.model import Model, finite
 
@@ -13,6 +17,7 @@ __all__ = [
     'EstimateKind',
     'FitError',
     'covariance_error',
+    'drawn_evenly',
     'estimate_of'
 ]
 
@@ -107,3 +112,17 @@ def covariance_error(
     return FitError(
         kind='covariance', below=std, above=std, counts_beam=counts_beam,
         is_scaled=is_scaled, unscaled=unscaled)
+
+
+def drawn_evenly(samples: Table, count: int) -> np.ndarray:
+    """
+    Return the rows of a count of samples of a fit, at even steps of the
+    weights of those before them (their column 'weight'; without it, all
+    weigh the same): one of much weight comes several times, and one of
+    little may not.
+    """
+    weights = np.asarray(samples['weight'], float) \
+        if 'weight' in samples.colnames else np.ones(len(samples))
+    before = np.cumsum(weights)
+    steps = (np.arange(count) + 0.5) / count * before[-1]
+    return np.minimum(np.searchsorted(before, steps), len(samples) - 1)

@@ -4,13 +4,12 @@ of one of its observations at the starts of its parameters, with the
 data, the residuals and the statistics; or a run, at its best fit.
 """
 
-import numpy as np
-
 from gbkfit.observation import ObservationGroup
 from gbkfit.outputs import Output
 from gbkfit.params import ParamSpace
 from gbkfit.setup import SetupEvaluation
 from gbkfit_server.errors import Invalid
+from gbkfit_server.model import finite
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.parts import part_model, parts_of
 from gbkfit_server.scene.placement import (
@@ -149,15 +148,10 @@ def _statistics(
     whole = objective.statistics(
         evaluation.objective, len(space.free_elements()))
     each = objective.observation_reduced_chi2()
-
-    def known(value: float | None) -> float | None:
-        return None if value is None or not np.isfinite(value) \
-            else float(value)
-
     return EvaluationStatistics(
-        reduced_chi2=known(whole.reduced_chi2),
+        reduced_chi2=finite(whole.reduced_chi2),
         observations=tuple(
             ObservationStatistics(
                 label=group.observation_label(i),
-                chi2_per_point=known(each.get(i)))
+                chi2_per_point=finite(each.get(i)))
             for i in range(group.nobservations())))

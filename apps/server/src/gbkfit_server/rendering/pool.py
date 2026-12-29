@@ -26,7 +26,6 @@ lives.
 import asyncio
 import collections
 import dataclasses
-import datetime
 import logging
 import time
 import uuid
@@ -40,7 +39,7 @@ from gbkfit_server.errors import (
     Unavailable,
 )
 from gbkfit_server.events import Publisher
-from gbkfit_server.model import Model, Time
+from gbkfit_server.model import Model, Time, now
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.shared_work import Gone
 from gbkfit_server.workspace.workspace import Workspace
@@ -130,8 +129,7 @@ class _Asked:
     request: RenderRequest[Any]
     result: asyncio.Future[Any]
     stage: str = 'waiting'
-    started: Time = dataclasses.field(
-        default_factory=lambda: datetime.datetime.now(datetime.UTC))
+    started: Time = dataclasses.field(default_factory=now)
     known: Render | None = None
     worker: _Worker | None = None
 

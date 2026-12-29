@@ -15,7 +15,11 @@ import gbkfit.outputs
 from gbkfit.fitting import weighted_quantiles
 from gbkfit.model import Galaxy, GalaxyFunctions
 from gbkfit.params import ParamEvaluationError, ParamSpace
-from gbkfit_server.describe.estimates import covariance_error, estimate_of
+from gbkfit_server.describe.estimates import (
+    covariance_error,
+    drawn_evenly,
+    estimate_of,
+)
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.radius import largest_radius
 from gbkfit_server.workspace.drafts import SetupDraft
@@ -291,21 +295,13 @@ class _Samples:
     ) -> Iterator[tuple[Mapping[str, Any], int]]:
         """
         Yield the values of the parameters at no more than a count of
-        the samples, at even steps of the weight of those before them
-        (evenly spread, if of equal weights), and how many times each is
-        drawn (more than once, of much weight). A sample that the model
-        cannot take (e.g. of a Laplace approximation, past a limit) is
-        left out.
+        the samples, by their weights (see drawn_evenly), and how many
+        times each is drawn. A sample that the model cannot take (e.g.
+        of a Laplace approximation, past a limit) is left out.
         """
         table = self.table
-        weights = np.asarray(table['weight'], float) \
-            if 'weight' in table.colnames else np.ones(len(table))
-        before = np.cumsum(weights)
-        count = min(count, len(table))
         rows, ntimes = np.unique(
-            np.searchsorted(
-                before, (np.arange(count) + 0.5) / count * before[-1]),
-            return_counts=True)
+            drawn_evenly(table, min(count, len(table))), return_counts=True)
         solved = [name for name in space.solves() if name in table.colnames]
         for row, times in zip(rows, ntimes, strict=True):
             try:

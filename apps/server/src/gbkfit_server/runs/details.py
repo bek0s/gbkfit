@@ -228,6 +228,7 @@ class Details:
             except ServiceError as e:
                 problem = str(e)
         params, parameters = _parameters_of(ran)
+        has_start = _has_start(ran)
         sources = self._sources_of(known, ran)
         return RunDetail(
             run=run, recipe=None if ran is None else ran.options,
@@ -235,9 +236,9 @@ class Details:
             else _best_fit_recipe(files),
             sources=sources, observations=_observations_of(ran, sources),
             elements=() if result is not None
-            else fitted_elements(params, parameters, _has_start(ran)),
+            else fitted_elements(params, parameters, has_start),
             result=None if result is None
-            else fit_result_of(result, params, parameters),
+            else fit_result_of(result, params, parameters, has_start),
             result_problem=problem,
             log_end=None if known.launch is None or run.state != 'failed'
             else known.launch.log_end)

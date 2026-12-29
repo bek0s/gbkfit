@@ -4,8 +4,9 @@ clients send and what the server answers (see api/contract.py).
 """
 
 import dataclasses
+import datetime
 import math
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -24,7 +25,9 @@ __all__ = [
     'Series',
     'Time',
     'Unit',
-    'finite'
+    'finite',
+    'now',
+    'series'
 ]
 
 
@@ -59,10 +62,20 @@ type Point = Annotated[
     tuple[float, float], Field(description="Along x, then along y.")]
 
 
+def now() -> Time:
+    """Return the time now."""
+    return datetime.datetime.now(datetime.UTC)
+
+
 def finite(value: float | None) -> float | None:
     """Return a number, or None if there is none or it is not finite."""
     return None if value is None or not math.isfinite(value) \
         else float(value)
+
+
+def series(values: Iterable[float]) -> Series:
+    """Return numbers in a row, None for those that are not finite."""
+    return tuple(map(finite, values))
 
 
 @dataclasses.dataclass(frozen=True)

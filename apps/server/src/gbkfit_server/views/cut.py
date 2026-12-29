@@ -4,7 +4,6 @@ said of each (see answers), with its arrays.
 """
 
 import dataclasses
-import math
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -13,7 +12,7 @@ from gbkfit import prep
 from gbkfit.analysis import pv_diagram
 from gbkfit.units import format_unit, parse_unit
 from gbkfit_server.errors import Invalid, input_errors
-from gbkfit_server.model import Quantity, Series, Unit
+from gbkfit_server.model import Quantity, Unit, series
 from gbkfit_server.scene.axes import KMS, SpectralAxis
 
 from .answers import (
@@ -45,6 +44,7 @@ from .measures import (
     sum_of,
 )
 from .requests import (
+    LIGHT_KINDS,
     AnyView,
     Box,
     LightKind,
@@ -68,9 +68,6 @@ __all__ = [
 
 # The moment maps that need a series fitted to every spectrum
 _FITTED = ('h3', 'h4')
-
-# The kinds of the arrays that hold light, whose colours have a range
-_LIGHT = ('data', 'model', 'mock')
 
 # The kinds whose signal is the mask of the views of an item: the first
 # of them that it has
@@ -295,7 +292,7 @@ def _planes(seen: _Seen, request: PlanesRequest) -> CutView:
             'data_range', lambda cube=cube: cube_extent(cube.values))
         planes.append(Plane(
             kind=kind, array=name, unit=cube.unit, data_range=extent,
-            display_range=None if extent is None or kind not in _LIGHT
+            display_range=None if extent is None or kind not in LIGHT_KINDS
             else cube.measures.get(
                 'display_range', lambda cube=cube: cube_range(cube.values))))
     axis = seen.spectral_axis
@@ -323,7 +320,7 @@ def _spectra(seen: _Seen, request: SpectraRequest) -> CutView:
             f"pixels")
     is_pixel = isinstance(region, Pixel)
     spectra = tuple(
-        Spectrum(kind=kind, unit=cube.unit, values=_series(
+        Spectrum(kind=kind, unit=cube.unit, values=series(
             cube.values[:, y0, x0] if is_pixel else _summed(
                 cube, cube.values[:, y0:y1 + 1, x0:x1 + 1])))
         for kind, cube in seen.kinds.items())
@@ -337,7 +334,7 @@ def _profiles(seen: _Seen, signal: _Signal) -> CutView:
     """Return the sums of cubes over the pixels of a signal."""
     footprint = signal.mask(next(iter(seen.kinds.values()))).any(axis=0)
     spectra = tuple(
-        Spectrum(kind=kind, unit=cube.unit, values=_series(
+        Spectrum(kind=kind, unit=cube.unit, values=series(
             _summed(cube, cube.values[:, footprint])))
         for kind, cube in seen.kinds.items())
     return ProfilesView(
@@ -354,12 +351,6 @@ def _summed(cube: Cube, pixels: np.ndarray) -> np.ndarray:
     if kind is None:
         return sum_of(pixels)
     return np.array([error_of_sum(channel, kind) for channel in pixels])
-
-
-def _series(values: np.ndarray) -> Series:
-    """Return numbers in a row, None for those that are not finite."""
-    return tuple(
-        value if math.isfinite(value) else None for value in values.tolist())
 
 
 def _moments(

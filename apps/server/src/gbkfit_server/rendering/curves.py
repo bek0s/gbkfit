@@ -4,7 +4,6 @@ its disks, and the circular velocity of its mass), and the scales of its
 mass.
 """
 
-import math
 from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
@@ -23,6 +22,7 @@ from gbkfit_server.model import (
     Series,
     Unit,
     finite,
+    series,
 )
 from gbkfit_server.scene.radius import FIELD
 from gbkfit_server.workspace.drafts import GalaxyDraft
@@ -40,8 +40,7 @@ __all__ = [
     'MassScale',
     'curves_of',
     'draw_curves',
-    'mass_scales_of',
-    'series_of'
+    'mass_scales_of'
 ]
 
 
@@ -144,9 +143,9 @@ class DrawnCurves(NamedTuple):
         return tuple(
             Curve(
                 **of._asdict(), unit=_unit_of(of.family),
-                values=series_of(values),
-                p16=series_of(bands[of].p16) if of in bands else None,
-                p84=series_of(bands[of].p84) if of in bands else None)
+                values=series(values),
+                p16=series(bands[of].p16) if of in bands else None,
+                p84=series(bands[of].p84) if of in bands else None)
             for of, values in self.values.items())
 
 
@@ -270,11 +269,6 @@ def curves_of(
         except MISTAKES as e:
             problems.append(_problem(f"{name}: {message_of(e)}"))
     return DrawnCurves(radii, curves, tuple(problems))
-
-
-def series_of(values: np.ndarray) -> Series:
-    """Return values, None where they are not finite."""
-    return tuple(v if math.isfinite(v) else None for v in values.tolist())
 
 
 def _along(

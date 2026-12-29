@@ -42,7 +42,8 @@ def written(folder, **changes):
     with gbkfit.outputs.create(str(folder), 'fit') as writer:
         dataclasses.replace(FIT, **changes).write(writer)
     run = gbkfit.outputs.open(str(folder))
-    return FitResult.read(run), fit_result_of(read_result(run), {}, {})
+    return FitResult.read(run), fit_result_of(
+        read_result(run), {}, {}, has_start='posterior' not in changes)
 
 
 def of(solution=None, **changes):
@@ -54,7 +55,8 @@ def of(solution=None, **changes):
     best = given['solutions'][0] | (solution or {})
     return {
         value.name: value for value in fit_result_of(
-            given | changes | dict(solutions=[best]), {}, {}).values}
+            given | changes | dict(solutions=[best]), {}, {},
+            has_start='posterior' not in changes).values}
 
 
 def test_a_least_squares_fit_is_quoted_by_its_covariance(folder):
@@ -197,7 +199,7 @@ def test_a_result_of_an_older_version_says_what_it_kept():
         ('not_converged', "it did not converge: too many evaluations"),
         ('unconstrained', "the data do not constrain posa"),
         ('limits', "at a limit: size")]
-    given = fit_result_of(result, {}, {})
+    given = fit_result_of(result, {}, {}, has_start=True)
     assert given.values[1].at_limit == 'min'
     # Its errors count every pixel
     assert not given.values[1].error.counts_beam

@@ -3,7 +3,7 @@ The views that can be asked for of cubes (see ViewRequest): their
 channels, spectra, moments, profiles and position-velocity diagrams.
 """
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import Field, model_validator
 
@@ -14,6 +14,7 @@ from .cubes import ArrayKind
 
 
 __all__ = [
+    'LIGHT_KINDS',
     'AnyView',
     'ArraysRequest',
     'Box',
@@ -31,7 +32,10 @@ __all__ = [
 
 
 # The kinds of the arrays that hold light, whose moments can be measured
+# and whose colours have a range
 type LightKind = Literal['data', 'model', 'mock']
+
+LIGHT_KINDS: tuple[LightKind, ...] = get_args(LightKind.__value__)
 
 type MomentName = Literal[
     'moment0', 'moment1', 'moment2', 'skewness', 'excess_kurtosis',
