@@ -1,9 +1,9 @@
 // The parameters of a fit as its sheets list them: by what makes them (a
-// component of a galaxy, its mass, a piece of a lens, an observation), and
-// how many of them it frees.
+// component of a galaxy, a part of its mass, a piece of a lens, an
+// observation), and how many of them it frees.
 import { inSentence } from '../../components/format';
 import { settingOf, type Param, type Setting } from '../../components/params';
-import { titled, type Defs } from '../../components/schema';
+import { asList, titled, type Defs } from '../../components/schema';
 import { componentName, componentsOf } from '../galaxy/options';
 import { pieceName, piecesOf } from '../lens/options';
 import { itemsOf, type Options } from './recipe';
@@ -39,9 +39,9 @@ export function groupsOf(params: SetupParam[], setup: Options, models: Models, d
 }
 
 // The group of a parameter: the component of a galaxy that makes it (its
-// name, and its type), the mass or the rest of a galaxy, the piece of a lens
-// or the rest of it, or the item it is of (e.g. an observation, of its
-// offsets)
+// name, and its type), the part of its mass, or the rest of it; the piece of
+// a lens or the rest of it; or the item it is of (e.g. an observation, of
+// its offsets)
 function groupOf(param: SetupParam, setup: Options, { galaxies, lenses }: Models, defs: Defs | undefined): { key: string; title: string; sub: string } {
   const [section, index, part, at] = param.owner;
   const several = itemsOf(setup, 'galaxies').length > 1;
@@ -54,7 +54,11 @@ function groupOf(param: SetupParam, setup: Options, { galaxies, lenses }: Models
       const type = component && typeof component.type === 'string' ? inSentence(titled(defs, 'component', component.type).label) : '';
       return { key: `g${index}/c${at}`, title: `${prefix}${componentName(component, at)}`, sub: type };
     }
-    if (part === 'mass') return { key: `g${index}/mass`, title: `${prefix}mass`, sub: '' };
+    if (part === 'mass') {
+      const mass = options && typeof at === 'number' ? asList(options.mass)[at] : undefined;
+      if (!mass) return { key: `g${index}/mass`, title: `${prefix}mass`, sub: '' };
+      return { key: `g${index}/m${at}`, title: `${prefix}mass · ${String(mass.name)}`, sub: inSentence(titled(defs, 'mass_component', String(mass.type)).label) };
+    }
     return { key: `g${index}`, title: `${prefix}galaxy`, sub: '' };
   }
   if (section === 'lenses' && typeof index === 'number') {

@@ -49,7 +49,7 @@ export interface ParamsProps {
 }
 
 // The block of a parameter: its component and the part of it (its frame,
-// for those of the component itself), the mass, or the galaxy
+// for those of the component itself), a part of the mass, or the galaxy
 function blockOf(param: Param, options: Options, colours: string[], titleOf: (component: Options, option: string) => string): Omit<Block, 'params'> {
   const [section, index, option] = param.owner;
   if (section === 'components' && typeof index === 'number') {
@@ -57,7 +57,13 @@ function blockOf(param: Param, options: Options, colours: string[], titleOf: (co
     const part = typeof option === 'string' ? titleOf(component, option).toLowerCase() : 'frame';
     return { key: `c${index}/${String(option ?? '')}`, title: `${componentName(component, index)}, ${part}`, colour: colours[index] };
   }
-  return section === 'mass' ? { key: 'mass', title: 'Mass' } : { key: 'galaxy', title: 'Galaxy' };
+  const mass = massOf(param, options);
+  return mass === null ? { key: 'galaxy', title: 'Galaxy' } : { key: `m${index}`, title: `Mass, ${mass}` };
+}
+
+// The part of the mass that a parameter is of, by name (null: of none)
+function massOf({ owner: [section, index] }: Param, options: Options): string | null {
+  return section === 'mass' ? String(getAt(options, ['mass', index, 'name'])) : null;
 }
 
 export function Params({ draft, field, masses, colours, types, defs }: ParamsProps) {
@@ -126,9 +132,8 @@ export function Params({ draft, field, masses, colours, types, defs }: ParamsPro
     } else if (event.key === 'Escape') setOpened(null);
   };
 
-  // (the component of the mass whose last parameter shown is one, by name)
-  const massOf = (p: Param) => (p.owner[0] === 'mass' ? String(getAt(options, ['mass', p.owner[1], 'name'])) : null);
-  const massAfter = (p: Param, inBlock: Param[]) => (massOf(p) !== null && inBlock.findLast((q) => massOf(q) === massOf(p)) === p ? massOf(p) : null);
+  // (the part of the mass whose last parameter shown is one, by name)
+  const massAfter = (p: Param, inBlock: Param[]) => (inBlock.at(-1) === p ? massOf(p, options) : null);
 
   const count = (f: Filter) => found.filter((p) => matches(p, f)).length;
   return (
