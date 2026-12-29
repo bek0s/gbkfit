@@ -13,6 +13,7 @@ from gbkfit_server.workspace.projects import (
 )
 from gbkfit_server.workspace.workspace import Workspace
 
+import pieces
 from answers import names_in
 from builders import make_older, write_data, write_run
 
@@ -33,30 +34,26 @@ def test_a_project_gives_the_links_of_its_pieces(client):
     assert client.get('/api/v1/projects/study').json()['links'] == [
         link('galaxies', 'disk'), link('observations', 'image'),
         link('params', 'disk')]
-    client.delete('/api/v1/pieces/study/observations/image.yaml')
+    pieces.delete(client, 'observations', 'image')
     assert link('observations', 'image', True) in client.get(
         '/api/v1/projects/study').json()['links']
 
 
 def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
-        client, root, setup):
+        client, root):
     # A setup pairs its observations with datasets of the project by
     # position, in its section datasets: the setup names them, and
     # follows them as they are renamed
     write_data(root)
-    content = client.get(f'/api/v1/pieces/{setup}').json()
-    client.put(f'/api/v1/pieces/{setup}', json=content | dict(
-        datasets=['map']))
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    pieces.write(client, 'setups', 'disk', content | dict(datasets=['map']))
     assert dict(
         source=dict(folder='setups', name='disk'),
         target=dict(folder='datasets', name='map'), is_missing=False) \
         in client.get('/api/v1/projects/study').json()['links']
-    assert client.get('/api/v1/references/study/datasets/map.yaml') \
-        .json() == [dict(folder='setups', name='disk')]
-    client.patch('/api/v1/pieces/study/datasets/map.yaml',
-                 json=dict(name='hi'))
-    assert client.get(f'/api/v1/pieces/{setup}').json()['datasets'] == \
-        ['hi']
+    pieces.rename(client, 'datasets', 'map', 'hi')
+    assert pieces.read(client, 'setups', 'disk').json()['content'][
+        'datasets'] == ['hi']
 
 
 def write_notes(client, text, based_on='*', project='study'):
@@ -105,8 +102,8 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
             for path in folder.rglob('*') if path.is_file()}
 
     def problems(project):
-        galaxy = client.get(f'/api/v1/pieces/{project}/galaxies/cloudy.yaml') \
-            .json()
+        galaxy = pieces.read(
+            client, 'galaxies', 'cloudy', project).json()['content']
         return client.post('/api/v1/parameters', json=dict(
             project=project, galaxy=galaxy)).json()['problems']
 
@@ -143,15 +140,12 @@ def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
     make_older(root)
     study = pathlib.Path(root, 'study')
     before = sorted(study.rglob('*'))
-    piece = '/api/v1/pieces/study/galaxies/disk.yaml'
     responses = [
-        client.post('/api/v1/pieces', json=dict(
-            project='study', folder='galaxies', name='new', content={})),
-        client.put(piece, json=dict(components=[])),
-        client.patch(piece, json=dict(name='new')),
-        client.delete(piece),
-        client.post('/api/v1/copies', json=dict(
-            path='study/galaxies/disk.yaml')),
+        pieces.create(client, 'galaxies', 'new', {}, {}),
+        pieces.write(client, 'galaxies', 'disk', dict(components=[]), {}),
+        pieces.rename(client, 'galaxies', 'disk', 'new'),
+        pieces.delete(client, 'galaxies', 'disk'),
+        pieces.copy(client, 'galaxies', 'disk'),
         write_notes(client, 'notes'),
         client.post('/api/v1/uploads', params=dict(
             project='study', name='new.fits'), content=b'data'),

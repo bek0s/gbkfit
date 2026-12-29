@@ -15,7 +15,7 @@ import {
 } from '@/entities/comparison/comparison';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult } from '@/entities/run/states';
 import {
@@ -74,8 +74,8 @@ function ComparisonRow({
   focus,
   onValues,
 }: { project: string; modified: string | null } & TableRow) {
-  const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
-  const runs = comparedRuns(piece);
+  const piece = usePiece(project, 'comparisons', name).data;
+  const runs = comparedRuns(piece?.content);
   const known = useRuns(project);
   const found = runs.flatMap(
     (run) => known?.find((one) => one.run === joinPath(project, run)) ?? [],

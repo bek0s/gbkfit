@@ -2,15 +2,15 @@
 // dataset with an observation, or the observations that have a PSF in
 // their instrument), a section of the sheet of its screen; each opens from
 // it.
-import { useReferences } from '@/entities/piece/queries';
-import { kindOf } from '@/entities/project/blockKinds';
+import { kindOf, type Block } from '@/entities/project/blockKinds';
 import { openBlock } from '@/entities/project/place';
+import { useReferences } from '@/entities/project/queries';
 import { NavItem } from '@/shared/ui/list/NavItem';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Note } from '@/shared/ui/state/Note';
 
-export function UsedBy({ path }: { path: string }) {
-  const references = useReferences(path).data;
+export function UsedBy({ project, folder, name }: Block & { project: string }) {
+  const references = useReferences(project, folder, name);
   return (
     <Section id="used-by" title="Used by">
       {!references?.length ? (

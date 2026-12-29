@@ -197,7 +197,6 @@ export function BlockRow({
                 project={project}
                 folder={folder}
                 name={name}
-                path={block.path}
                 onDone={() => block.setRenaming(false)}
               />
             )}

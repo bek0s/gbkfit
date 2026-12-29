@@ -20,9 +20,6 @@ import type {
 import { triedAgain } from './madeCubes';
 
 export const keys = {
-  projects: ['projects'],
-  project: (path: string) => ['project', path],
-  piece: (path: string) => ['piece', path],
   folder: (path: string) => ['folder', path],
   description: (path: string, reading: string) => ['description', path, reading],
   preparation: (path: string) => ['preparation', path],
@@ -476,6 +473,24 @@ export function useFileText(path: string | null, every: number | false = false, 
 }
 
 const readText = (path: string) => call('get', '/files/{path}', { path: { path } });
+
+// The options of a file of the workspace, e.g. the recipe of a run (none: of
+// no path), and those of several, in their order (undefined until read)
+export function useFileOptions(path: string | null) {
+  return useQuery(fileOptionsQuery(path));
+}
+
+export function useFilesOptions(paths: (string | null)[]) {
+  return useQueries({ queries: keyed(paths.map(fileOptionsQuery)) }).map((result) => result.data);
+}
+
+function fileOptionsQuery(path: string | null) {
+  return {
+    queryKey: ['options', path ?? ''],
+    enabled: path !== null,
+    queryFn: () => call('get', '/pieces/{path}', { path: { path: path ?? '' } }),
+  };
+}
 
 // The curves of a galaxy (by its index: the first) of each of runs at its
 // best fit, and their bands of its posterior, if it has one (see the

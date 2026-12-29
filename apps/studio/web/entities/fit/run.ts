@@ -3,10 +3,9 @@
 // data.
 import { useMemo } from 'react';
 import { isObject } from '@/entities/library/schema';
-import { usePiece } from '@/entities/piece/queries';
 import { isGoing, signOf, type Signed } from '@/entities/run/states';
 import type { AnyRun } from '@/shared/api/contract';
-import { useFileText, useManifest } from '@/shared/api/queries';
+import { useFileOptions, useFileText, useManifest } from '@/shared/api/queries';
 import { useReports, type Report } from './progress';
 import { itemsOf, type Options } from './recipe';
 import type { FitResult } from './result';
@@ -89,8 +88,8 @@ export function useFitRun(entry: AnyRun | null): FitRun | null {
   );
   const fitted = fittedConfig(products);
   const bestPath = fitted ? `${run}/${String(fitted.path)}` : null;
-  const best = usePiece(bestPath).data;
-  const config = usePiece(pathOf('config')).data;
+  const best = useFileOptions(bestPath).data;
+  const config = useFileOptions(pathOf('config')).data;
   const reports = useReports(
     isRunning || isStopped ? pathOf('progress') : null,
     isRunning ? 2000 : false,

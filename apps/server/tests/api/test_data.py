@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+import pieces
 from answers import read_arrays
 from builders import SKY_REFERENCES
 
@@ -194,9 +195,9 @@ def test_files_of_data_are_deleted_unless_the_project_names_them(
     folder = pathlib.Path(root, 'study/data')
     fits.writeto(folder / 'used.fits', np.ones((3, 4), np.float32))
     fits.writeto(folder / 'free.fits', np.ones((3, 4), np.float32))
-    client.post('/api/v1/pieces', json=dict(
-        project='study', folder='datasets', name='image', content=dict(
-            type='pixel_brightness', data='data/used.fits')))
+    pieces.create(
+        client, 'datasets', 'image',
+        dict(type='pixel_brightness', data='data/used.fits'))
     response = client.delete('/api/v1/data/study/data/used.fits')
     assert response.status_code == 409
     assert 'datasets/image.yaml' in response.json()['detail']

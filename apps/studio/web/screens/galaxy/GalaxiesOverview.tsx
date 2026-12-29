@@ -14,9 +14,9 @@ import { roleText, type ComponentTypes } from '@/entities/galaxy/parts';
 import { useDefs, useLibrary } from '@/entities/library/queries';
 import { asList, isObject, titled, type Defs, type Options } from '@/entities/library/schema';
 import { settingOf, type Param, type Properties } from '@/entities/parameter/params';
-import { useOptionalPiece, usePiece } from '@/entities/piece/queries';
+import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import {
   BlockRow,
   BlockTable,
@@ -64,7 +64,6 @@ export function GalaxiesOverview() {
         {(row) => (
           <GalaxyRow
             project={project}
-            hasParams={info?.names.params.includes(row.name) ?? false}
             defs={defs}
             modified={info?.pieceOf('galaxies', row.name)?.modified ?? null}
             {...row}
@@ -84,28 +83,20 @@ const LIGHT_CAP = 40;
 function GalaxyRow({
   project,
   name,
-  hasParams,
   defs,
   modified,
   focus,
   onValues,
 }: {
   project: string;
-  // Whether it has a params block (of its name), with the values of its
-  // parameters
-  hasParams: boolean;
   defs: Defs | undefined;
   // When its file last changed (ISO 8601; null: not known)
   modified: string | null;
 } & TableRow) {
-  const piece = usePiece(useBlockPath(project, 'galaxies', name)).data;
+  const piece = usePiece(project, 'galaxies', name).data;
   const types = useLibrary().data?.component_types;
-  const options = isObject(piece) ? piece : undefined;
-  const paramsBlock = useOptionalPiece(useBlockPath(project, 'params', name), hasParams).data;
-  const properties =
-    isObject(paramsBlock) && isObject(paramsBlock.properties)
-      ? (paramsBlock.properties as Properties)
-      : {};
+  const options = piece?.content;
+  const properties = piece?.values ?? {};
   const description = useGalaxyParameters(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;

@@ -27,7 +27,6 @@ import { radiiOf } from '@/entities/fit/resultValues';
 import { isObject, titled, type Defs, type Path } from '@/entities/library/schema';
 import { settingOf, tieChoices, withValues } from '@/entities/parameter/params';
 import { usePieces } from '@/entities/piece/queries';
-import { blockPath, useProject } from '@/entities/project/queries';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/ParamList';
@@ -274,11 +273,10 @@ export function FitParams({
 // The values that pieces of a project have in their own names
 // (params/<piece>), by piece
 function useValuesBefore(project: string, pieces: string[]): Record<string, Options> {
-  const info = useProject(project).data;
-  const files = usePieces(pieces.map((piece) => blockPath(project, info, 'params', piece)));
+  const params = usePieces(project, 'params', pieces);
   return Object.fromEntries(
-    files.flatMap((file, i) =>
-      isObject(file) && isObject(file.properties) ? [[pieces[i], file.properties]] : [],
+    params.flatMap((piece) =>
+      isObject(piece?.content.properties) ? [[piece.name, piece.content.properties]] : [],
     ),
   );
 }

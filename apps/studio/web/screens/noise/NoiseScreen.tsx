@@ -72,7 +72,7 @@ export function NoiseScreen({ name }: { name: string }) {
                     />
                   </ProblemField>
                 </Section>
-                <UsedBy path={edited.path} />
+                <UsedBy project={project} folder="noise" name={name} />
               </Sheet>
             }
             // (its options as they settle)

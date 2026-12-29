@@ -23,7 +23,7 @@ import { useLast } from '@/shared/lib/useLast';
 
 const GALAXY: DraftForm<EditedGalaxy> = {
   ...VALUED,
-  read: (options, params) => ({ ...VALUED.read(options, params), described: null, moves: [] }),
+  read: (piece) => ({ ...VALUED.read(piece), described: null, moves: [] }),
 };
 
 // A galaxy that the library has described, and its properties with it
@@ -83,7 +83,7 @@ export function useGalaxyDraft(project: string, name: string) {
     value,
     // As saved (what Changed compares its properties with)
     saved: draft.saved,
-    isRead: draft.isRead,
+    isRead: value !== undefined,
     error: draft.error ?? library.error,
     edit: (change: (galaxy: EditedGalaxy) => GalaxyChange) =>
       edit((galaxy) => withChange(galaxy, change(galaxy))),

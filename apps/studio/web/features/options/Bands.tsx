@@ -3,8 +3,7 @@
 // project gives its own (in what its observation traces); a component
 // that emits in some bands only names them, from those of the images.
 import { isObject, propertiesOf, resolve, type Schema } from '@/entities/library/schema';
-import { usePieces } from '@/entities/piece/queries';
-import { blockPath, useProject } from '@/entities/project/queries';
+import { usePiecesOf } from '@/entities/piece/queries';
 import { TextInput } from '@/shared/ui/field/TextInput';
 import { Row } from '@/shared/ui/sheet/Row';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -17,12 +16,10 @@ interface Band {
 
 // The bands of the images of a project, each name once
 export function useProjectBands(project: string): Band[] {
-  const info = useProject(project).data;
-  const names = info?.names.observations ?? [];
-  const pieces = usePieces(names.map((name) => blockPath(project, info, 'observations', name)));
+  const observations = usePiecesOf(project, 'observations') ?? [];
   const bands = new Map<string, Band>();
-  for (const piece of pieces) {
-    const band = isObject(piece) && isObject(piece.tracer) ? piece.tracer.band : null;
+  for (const { content } of observations) {
+    const band = isObject(content.tracer) ? content.tracer.band : null;
     if (
       isObject(band) &&
       typeof band.name === 'string' &&

@@ -17,7 +17,7 @@ export function useLensDraft(project: string, name: string) {
     ...useSaving(draft, params && withDefaultsOf(params)),
     value: draft.value,
     edit: draft.edit,
-    isRead: draft.isRead,
+    isRead: draft.value !== undefined,
     error: draft.error ?? library.error,
     defs,
   };

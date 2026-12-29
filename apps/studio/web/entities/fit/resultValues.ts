@@ -7,8 +7,7 @@ import { componentsOf, ringRadii } from '@/entities/galaxy/components';
 import type { MassScale } from '@/entities/galaxy/massScales';
 import { isObject } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/params';
-import { usePieces } from '@/entities/piece/queries';
-import { useSetupDescriptions } from '@/shared/api/queries';
+import { useFilesOptions, useSetupDescriptions } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
 import { groupsOf } from './groups';
 import { itemsOf, type Options } from './recipe';
@@ -239,7 +238,7 @@ export function comparedValues(results: ResultValue[][]): ComparedValue[] {
 // What the library says of the parameters of the best fits of runs (the
 // recipes of these, their paths; null: none), by name, in their order
 export function useParamFacts(best: (string | null)[]): Map<string, ParamFacts>[] {
-  const recipes = usePieces(best) as (Options | undefined)[];
+  const recipes = useFilesOptions(best);
   const descriptions = useSetupDescriptions(
     best.map((path, i) => ({ path: path ?? '', setup: recipes[i] })),
   );

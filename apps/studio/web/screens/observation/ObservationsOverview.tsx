@@ -18,7 +18,7 @@ import { usePiece } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
-import { blockPath, useBlockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import {
   BlockLink,
   BlockRow,
@@ -170,23 +170,20 @@ function ObservationRow({
   // When its file last changed (ISO 8601; null: not known)
   modified: string | null;
 } & TableRow) {
-  const options = optionsOf(usePiece(useBlockPath(project, 'observations', name)).data);
+  const options = usePiece(project, 'observations', name).data?.content;
   const title = (family: string, type: unknown) => titleOf(defs, family, String(type));
-  // (the path of the block of the project a part names; null: none, or
-  // given in place)
-  const info = useProject(project).data;
-  const pathOf = (folder: string, value: unknown) =>
-    typeof value === 'string' && (pieces[folder] ?? []).includes(value)
-      ? blockPath(project, info, folder, value)
-      : null;
+  // (the block of the project that a part names; null: none, or given in
+  // place)
+  const named = (folder: string, value: unknown) =>
+    typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? value : null;
 
   // (its PSF, LSF and noise: of the project, or given in place; its LSF at
   // the rest of the observation, which its widths of wavelength or
   // frequency need)
   const instrument = options ? objectAt(options, 'instrument') : {};
-  const psfPiece = optionsOf(usePiece(pathOf('psfs', instrument.psf)).data);
-  const lsfPiece = optionsOf(usePiece(pathOf('lsfs', instrument.lsf)).data);
-  const noisePiece = optionsOf(usePiece(pathOf('noise', options?.noise)).data);
+  const psfPiece = usePiece(project, 'psfs', named('psfs', instrument.psf)).data?.content;
+  const lsfPiece = usePiece(project, 'lsfs', named('lsfs', instrument.lsf)).data?.content;
+  const noisePiece = usePiece(project, 'noise', named('noise', options?.noise)).data?.content;
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
   const noiseOptions = isObject(options?.noise) ? options.noise : noisePiece;
@@ -206,14 +203,14 @@ function ObservationRow({
     psfOptions,
     psf,
     (type) => title('psf', type),
-    pathOf('psfs', instrument.psf) !== null,
+    named('psfs', instrument.psf) !== null,
   );
   const lsfText = partText(
     instrument.lsf,
     lsfOptions,
     lsf,
     (type) => title('lsf', type),
-    pathOf('lsfs', instrument.lsf) !== null,
+    named('lsfs', instrument.lsf) !== null,
   );
   const noiseText = noiseOptions ? noiseOf(noiseOptions, title) : null;
   const described = useObservationDescription(project, options, [psfPiece, lsfPiece, noisePiece]);
@@ -246,21 +243,21 @@ function ObservationRow({
       <PartCell
         folder="psfs"
         value={instrument.psf}
-        exists={pathOf('psfs', instrument.psf) !== null}
+        exists={named('psfs', instrument.psf) !== null}
         text={psfText ?? none}
         tip={psf.error}
       />
       <PartCell
         folder="lsfs"
         value={instrument.lsf}
-        exists={pathOf('lsfs', instrument.lsf) !== null}
+        exists={named('lsfs', instrument.lsf) !== null}
         text={lsfText ?? none}
         tip={lsf.error}
       />
       <PartCell
         folder="noise"
         value={options?.noise}
-        exists={pathOf('noise', options?.noise) !== null}
+        exists={named('noise', options?.noise) !== null}
         text={noiseText ?? none}
       />
       <TimeCell time={modified} />
@@ -328,7 +325,7 @@ function PartRow({
   defs: Defs | undefined;
   modified: string | null;
 } & TableRow) {
-  const options = optionsOf(usePiece(useBlockPath(project, folder, name)).data);
+  const options = usePiece(project, folder, name).data?.content;
   const family = folder === 'psfs' ? 'psf' : folder === 'lsfs' ? 'lsf' : 'noise';
   // (of an LSF, as its widths give it: at no rest, which those of
   // wavelength or frequency cannot be drawn at)
@@ -417,9 +414,4 @@ function noiseLevel(options: Options | undefined): Size {
     return { text: significant(options.rms, 3), value: options.rms, error: null };
   if (options?.error != null) return { text: 'error map', value: null, error: null };
   return NO_SIZE;
-}
-
-// The options of a piece read (undefined: not read yet, or not options)
-function optionsOf(piece: unknown): Options | undefined {
-  return isObject(piece) ? piece : undefined;
 }

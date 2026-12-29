@@ -1,4 +1,4 @@
-// What is asked as the edits of a block are saved (see useSaveBlocks), each
+// What is asked as the edits of a block are saved (see useSaveBlock), each
 // by a dialog (see SaveQuestions).
 import type { Block } from '@/entities/project/blockKinds';
 import type { Reference } from '@/entities/project/links';

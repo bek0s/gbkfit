@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PieceSummary, Project } from '@/shared/api/contract';
-import { indexOf } from './projectIndex';
+import { indexOf, takenNames } from './projectIndex';
 
 const piece = (folder: PieceSummary['folder'], name: string): PieceSummary => ({
   folder,
@@ -30,4 +30,6 @@ test('the blocks of a project are found by their folder and name', () => {
   expect(index.pieceOf('params', '9')?.file).toBe('study/params/9.yaml');
   expect(index.pieceOf('params', '10')).toBeUndefined();
   expect(index.revision).toBe('a');
+  expect(takenNames(index, 'galaxies')).toEqual(['10', '9', '9']);
+  expect(takenNames(index, 'psfs')).toEqual([]);
 });

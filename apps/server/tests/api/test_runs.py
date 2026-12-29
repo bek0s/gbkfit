@@ -13,7 +13,9 @@ from gbkfit_server.api import create_app
 from gbkfit_server.api.dependencies import idle
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.pieces import rename_piece
+from gbkfit_server.workspace.revisions import ANY
 
+import pieces
 from answers import names_in
 from builders import write_data, write_run, write_run_of
 from stand_ins import HeldExecutor, RendersHere, write_fit
@@ -40,10 +42,10 @@ def changes(client, of, since):
 
 def turn(client, posa):
     """Give the galaxy of the setup of the project another angle."""
-    url = '/api/v1/pieces/study/params/disk.yaml'
-    params = client.get(url).json()
-    params['properties']['posa'] = posa
-    client.put(url, json=params)
+    disk = pieces.read(client, 'galaxies', 'disk').json()
+    pieces.write(
+        client, 'galaxies', 'disk', disk['content'],
+        disk['values'] | dict(posa=posa))
 
 
 def test_a_recipe_says_what_changed_since_a_run_that_waits(
@@ -197,15 +199,15 @@ def test_runs_of_the_same_data_say_so(client, root):
 
 def compared_runs(client):
     """Return the runs that the comparison 'both' names."""
-    return client.get('/api/v1/pieces/study/comparisons/both.yaml') \
-        .json()['runs']
+    return pieces.read(client, 'comparisons', 'both').json()['content'][
+        'runs']
 
 
 def test_a_run_is_deleted_and_leaves_its_comparisons(client, root):
     first, second = write_run(root, 'disk/1'), write_run(root, 'disk/2')
-    client.post('/api/v1/pieces', json=dict(
-        project='study', folder='comparisons', name='both', content=dict(
-            runs=['runs/disk/1', 'runs/disk/2'])))
+    pieces.create(
+        client, 'comparisons', 'both',
+        dict(runs=['runs/disk/1', 'runs/disk/2']))
     assert client.delete('/api/v1/runs/study/runs/disk/2').status_code == 204
     assert first.exists() and not second.exists()
     assert compared_runs(client) == ['runs/disk/1']
@@ -243,16 +245,16 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
     assert delete('study/runs/disk/4').status_code == 204
 
 
-def test_a_setup_is_renamed_with_its_runs(client, root, setup):
+def test_a_setup_is_renamed_with_its_runs(client, root):
     write_run(root, 'disk/1')
     write_run(root, 'disk/3')
     # (of another setup, below it)
     other = write_run(root, 'disk/thick/1')
-    client.post('/api/v1/pieces', json=dict(
-        project='study', folder='comparisons', name='both', content=dict(
-            runs=['runs/disk/3', 'runs/disk/thick/1'])))
-    assert client.patch(f'/api/v1/pieces/{setup}', json=dict(
-        name='old/thin/disk')).status_code == 200
+    pieces.create(
+        client, 'comparisons', 'both',
+        dict(runs=['runs/disk/3', 'runs/disk/thick/1']))
+    assert pieces.rename(client, 'setups', 'disk', 'old/thin/disk') \
+        .status_code == 200
     assert list(runs_of(client)) == [
         'study/runs/disk/thick/1', 'study/runs/old/thin/disk/1',
         'study/runs/old/thin/disk/3']
@@ -270,22 +272,20 @@ def test_a_setup_is_renamed_with_its_runs(client, root, setup):
 
 
 def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
-        client, root, setup):
+        client, root):
     write_run(root, 'disk/1')
     # (kept from a setup deleted before)
     write_run(root, 'thick/1')
-    response = client.patch(f'/api/v1/pieces/{setup}', json=dict(name='thick'))
+    response = pieces.rename(client, 'setups', 'disk', 'thick')
     assert response.json()['type'] == 'exists'
     assert 'runs/thick' in response.json()['detail']
     path = pathlib.Path(root, 'study/runs/disk/2')
     with gbkfit.outputs.create(str(path), 'fit'):
-        response = client.patch(
-            f'/api/v1/pieces/{setup}', json=dict(name='thin'))
+        response = pieces.rename(client, 'setups', 'disk', 'thin')
         assert response.json()['type'] == 'in-use'
         assert 'still running' in response.json()['detail']
-        assert client.delete(
-            f'/api/v1/pieces/{setup}', params=dict(runs=True)
-        ).status_code == 409
+        assert pieces.delete(
+            client, 'setups', 'disk', with_runs=True).status_code == 409
     # As it was
     info = client.get('/api/v1/projects/study').json()
     assert names_in(info, 'setups') == ['disk'] and len(runs_of(client)) == 3
@@ -297,27 +297,26 @@ def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
             asked = threads.submit(start, client)
             time.sleep(0.3)
             assert not asked.done()
-            rename_piece(server.workspace, setup, 'new')
+            rename_piece(
+                server.workspace, 'study', 'setups', 'disk', 'new', ANY)
         assert asked.result().json()['detail'] == "no setup 'disk'"
     assert not pathlib.Path(root, 'study/runs/disk').exists()
     # Nor is what has one that waits or starts renamed
     write_fit(pathlib.Path(root, 'study/runs/new/1')).close('interrupted')
     assert client.post(
         '/api/v1/runs/study/runs/new/1/resume').status_code == 200
-    refused = client.patch(
-        '/api/v1/pieces/study/setups/new.yaml', json=dict(name='other'))
+    refused = pieces.rename(client, 'setups', 'new', 'other')
     assert refused.json()['type'] == 'in-use'
 
 
-def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root, setup):
+def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root):
     write_run(root, 'disk/1')
-    content = client.get(f'/api/v1/pieces/{setup}').json()
-    assert client.delete(f'/api/v1/pieces/{setup}').status_code == 204
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    assert pieces.delete(client, 'setups', 'disk').status_code == 204
     assert len(runs_of(client)) == 1
     # A setup made anew of its name has them again
-    client.post('/api/v1/pieces', json=dict(
-        project='study', folder='setups', name='disk', content=content))
-    assert client.delete(
-        f'/api/v1/pieces/{setup}', params=dict(runs=True)).status_code == 204
+    pieces.create(client, 'setups', 'disk', content)
+    assert pieces.delete(client, 'setups', 'disk', with_runs=True) \
+        .status_code == 204
     info = client.get('/api/v1/projects/study').json()
     assert names_in(info, 'setups') == [] and runs_of(client) == {}

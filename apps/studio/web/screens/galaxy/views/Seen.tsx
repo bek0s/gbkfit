@@ -14,7 +14,6 @@ import { useMemo, useState } from 'react';
 import { momentOfItem } from '@/entities/dataset/moments';
 import type { Options } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
-import { useBlockPath } from '@/entities/project/queries';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useObserved, type GalaxyRender } from '@/shared/api/queries';
@@ -48,8 +47,8 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
     () => JSON.parse(settledKey) as [Options, Record<string, unknown>],
     [settledKey],
   );
-  const seen = usePiece(useBlockPath(project, 'observations', observation));
-  const placed = useObserved(project, settledGalaxy, settledProperties, observation, seen.data);
+  const seen = usePiece(project, 'observations', observation).data?.content;
+  const placed = useObserved(project, settledGalaxy, settledProperties, observation, seen);
   const shift = useMemo(
     () => (placed.data && render ? shiftInto(placed.data, render) : null),
     [placed.data, render],
@@ -59,7 +58,7 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
     shift ? settledGalaxy : undefined,
     settledProperties,
     observation,
-    seen.data,
+    seen,
     undefined,
     null,
     shift,

@@ -1,12 +1,15 @@
 """
 The text files that the server writes (e.g. notes and pieces): each at
-once, so that readers see the old text or the whole new one; and the
-options of those of YAML, to look at them.
+once, so that readers see the old text or the whole new one, and several
+together, all or none; and the options of those of YAML, to look at
+them.
 """
 
+import contextlib
 import functools
 import os
 import shutil
+from collections.abc import Generator, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +19,7 @@ from gbkfit.utils.pathutils import write_atomic
 
 
 __all__ = [
+    'all_or_none',
     'copy_text',
     'read_yaml_quietly',
     'write_text'
@@ -40,6 +44,28 @@ def copy_text(source: str | os.PathLike, target: str | os.PathLike) -> None:
         shutil.copyfile(source, name)
 
     write_atomic(os.fspath(target), copy)
+
+
+@contextlib.contextmanager
+def all_or_none(files: Iterable[Path]) -> Generator[None]:
+    """
+    In the block, change several files (those given, which may not be
+    there yet): if one fails, all are as they were.
+    """
+    before = {
+        file: file.read_bytes() if file.is_file() else None
+        for file in files}
+    try:
+        yield
+    except BaseException:
+        for file, data in before.items():
+            now = file.read_bytes() if file.is_file() else None
+            if data is None:
+                file.unlink(missing_ok=True)
+            elif data != now:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(data)
+        raise
 
 
 def read_yaml_quietly(path: Path) -> Any:

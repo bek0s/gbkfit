@@ -24,10 +24,9 @@ import {
   shortTitles,
 } from '@/entities/comparison/comparison';
 import { useDefs } from '@/entities/library/queries';
-import { isObject, titled, titleOf, type Defs } from '@/entities/library/schema';
+import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
-import { blockPath, useProject } from '@/entities/project/queries';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
@@ -204,12 +203,8 @@ function Dataset({
   count: string | null;
   defs: Defs | undefined;
 }) {
-  const info = useProject(project).data;
-  const options = usePiece(isPiece ? blockPath(project, info, 'datasets', name) : null).data;
-  const kind =
-    isObject(options) && typeof options.type === 'string'
-      ? titled(defs, 'dataset', options.type).label
-      : null;
+  const type = usePiece(project, 'datasets', isPiece ? name : null).data?.content.type;
+  const kind = typeof type === 'string' ? titled(defs, 'dataset', type).label : null;
   const open = () => go({ kind: 'block', folder: 'datasets', name });
   return (
     <Piece>

@@ -12,6 +12,7 @@ from gbkfit_server.model import OneOf
 __all__ = [
     'PIECE_FOLDERS',
     'STUDIO_PIECES',
+    'VALUED',
     'PieceFolder'
 ]
 
@@ -22,6 +23,11 @@ __all__ = [
 # best fits they compare, by their folders relative to the project,
 # e.g. 'runs/disk/2')
 STUDIO_PIECES = ('comparisons',)
+
+# The folders of the pieces with values: those of their parameters, in
+# the piece of params of the same name (e.g. galaxies/disk.yaml, and
+# params/disk.yaml), which is written, renamed and deleted with them
+VALUED = ('galaxies', 'lenses')
 
 PIECE_FOLDERS = (*gbkfit.project.FOLDERS, *STUDIO_PIECES)
 

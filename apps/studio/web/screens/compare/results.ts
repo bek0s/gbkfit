@@ -5,8 +5,12 @@ import { itemsOf, type Options } from '@/entities/fit/recipe';
 import type { FitResult } from '@/entities/fit/result';
 import { fittedConfig, observationType } from '@/entities/fit/run';
 import { isObject } from '@/entities/library/schema';
-import { usePieces } from '@/entities/piece/queries';
-import { useManifests, useRunProductTexts, useSetupsObserved } from '@/shared/api/queries';
+import {
+  useFilesOptions,
+  useManifests,
+  useRunProductTexts,
+  useSetupsObserved,
+} from '@/shared/api/queries';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, that short
@@ -43,7 +47,7 @@ export function useKnown(results: CompareResult[], dataset: string, withOthers: 
     const product = fittedConfig(manifest?.products ?? []);
     return product ? `${runs[i]}/${String(product.path)}` : null;
   });
-  const recipes = usePieces(best);
+  const recipes = useFilesOptions(best);
   const texts = useRunProductTexts(runs, 'fit_result');
   const observed = useSetupsObserved(
     results.map((result, i) => {

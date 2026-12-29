@@ -37,6 +37,10 @@ export const BLOCK_FOLDERS = Object.keys(BLOCK_KINDS) as BlockFolder[];
 export const isBlockFolder = (folder: string): folder is BlockFolder =>
   Object.hasOwn(BLOCK_KINDS, folder);
 
+// Whether the blocks of a folder have values, of their parameters: with those
+// of a block goes the block of params of its name
+export const hasValues = (folder: string): boolean => folder === 'galaxies' || folder === 'lenses';
+
 // What the blocks of a folder are called, as the server names it (one with no
 // screens: by its own name)
 export const kindOf = (folder: string): Pick<BlockKind, 'one' | 'many'> =>

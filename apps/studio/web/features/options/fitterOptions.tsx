@@ -19,7 +19,6 @@ import {
   type TypeChoice,
 } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
-import { blockPath, useProject } from '@/entities/project/queries';
 import type { FitterKind } from '@/shared/api/contract';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
@@ -29,13 +28,10 @@ import { bareNode, OptionRows, type RowsContext } from './OptionRows';
 // it: written there, or, by its name, of the project (undefined: not read
 // yet; null: none)
 export function useFitterOptions(project: string, fitter: unknown): Options | null | undefined {
-  const info = useProject(project).data;
-  const piece = usePiece(
-    typeof fitter === 'string' ? blockPath(project, info, 'fitters', fitter) : null,
-  ).data;
+  const piece = usePiece(project, 'fitters', typeof fitter === 'string' ? fitter : null).data;
   if (isObject(fitter)) return fitter;
   if (typeof fitter !== 'string') return null;
-  return piece === undefined ? undefined : isObject(piece) ? piece : null;
+  return piece?.content;
 }
 
 // What a fitter takes of a free parameter besides its value, its limits

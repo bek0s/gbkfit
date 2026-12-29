@@ -16,7 +16,7 @@ from gbkfit_server.model import Model, Time
 
 from .comparisons import comparison_links
 from .folders import PIECE_FOLDERS
-from .piece_files import PieceRef, piece_names, piece_path
+from .piece_files import PieceRef, piece_file, piece_names
 from .projects import ProjectName, project_name
 from .revisions import NOTES, project_revision
 from .text_files import read_yaml_quietly
@@ -115,11 +115,9 @@ class Overviews:
         # Before its files, so that one that changes meanwhile is of
         # another revision
         revision = project_revision(target.path) or ''
-        # Of a piece of two files, that of YAML
         files = {
             gbkfit.project.PieceRef(folder, name):
-                piece_path(target, folder, name)
-                or Path(target.path, folder, f'{name}.yaml')
+                _file_of(target, folder, name)
             for folder in PIECE_FOLDERS
             for name in piece_names(target, folder)}
         facts = self._read_facts(target, files)
@@ -177,6 +175,15 @@ class Overviews:
         facts = {piece: read.get(piece) or before[piece] for piece in written}
         self._facts[project.path] = facts
         return facts
+
+
+def _file_of(
+        project: gbkfit.project.Project, folder: str, name: str) -> Path:
+    """Return the file of a piece of a project; of two, that of YAML."""
+    try:
+        return piece_file(project, folder, name)
+    except ValueError:
+        return Path(project.path, folder, f'{name}.yaml')
 
 
 def _ref(piece: gbkfit.project.PieceRef) -> PieceRef:

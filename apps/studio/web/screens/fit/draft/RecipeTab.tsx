@@ -12,7 +12,6 @@
 // useSharedChanges), these are only read here, and changed in a new fit; the
 // fitter and the bootstrap can differ. The words of the setups (of:, use:)
 // stay in the file (see recipe.ts).
-import { useQueries } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import type { SetupParam } from '@/entities/fit/groups';
@@ -53,11 +52,10 @@ import {
   type Defs,
 } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/params';
-import { usePiece } from '@/entities/piece/queries';
+import { usePiece, usePieces } from '@/entities/piece/queries';
 import type { BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
 import { go, openBlock } from '@/entities/project/place';
-import { blockPath, useProject } from '@/entities/project/queries';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import type { EditedBlock } from '@/features/drafts/useEditedBlock';
 import {
@@ -68,8 +66,7 @@ import {
 } from '@/features/options/fitterOptions';
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
-import { call } from '@/shared/api/client';
-import { keys, useDescribeObservation, type useSetupDescription } from '@/shared/api/queries';
+import { useDescribeObservation, type useSetupDescription } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { Button } from '@/shared/ui/button/Button';
@@ -287,20 +284,12 @@ export function useItemOptions(
   section: Section,
 ): (Options | null)[] {
   const items = itemsOf(setup, section);
-  const info = useProject(project).data;
-  const pieces = useQueries({
-    queries: items.map((item) => {
-      const path = blockPath(project, info, section, item.piece ?? '');
-      return {
-        queryKey: keys.piece(path),
-        enabled: item.piece !== null,
-        queryFn: () => call('get', '/pieces/{path}', { path: { path } }),
-      };
-    }),
-  });
-  return items.map(
-    (item, i) => item.options ?? (isObject(pieces[i]?.data) ? (pieces[i].data as Options) : null),
+  const pieces = usePieces(
+    project,
+    section,
+    items.map((item) => item.piece),
   );
+  return items.map((item, i) => item.options ?? pieces[i]?.content ?? null);
 }
 
 // Edits a fit as an observation or its first dataset comes into it (the
@@ -451,11 +440,8 @@ function DatasetKind({
   dataset: unknown;
   defs: Defs | undefined;
 }) {
-  const info = useProject(project).data;
-  const piece = usePiece(
-    typeof dataset === 'string' ? blockPath(project, info, 'datasets', dataset) : null,
-  ).data;
-  const options = typeof dataset === 'string' ? piece : dataset;
+  const piece = usePiece(project, 'datasets', typeof dataset === 'string' ? dataset : null).data;
+  const options = typeof dataset === 'string' ? piece?.content : dataset;
   return isObject(options) && typeof options.type === 'string' ? (
     <Fact label="Kind">{titled(defs, 'dataset', options.type).label}</Fact>
   ) : null;
@@ -896,21 +882,12 @@ function FitterBlock({
   const fitter = setup.fitter;
   const named = typeof fitter === 'string' ? fitter : null;
   const own = isObject(fitter) ? fitter : null;
-  const info = useProject(project).data;
   const shown = useFitterOptions(project, fitter);
   const choice = types.find((t) => t.value === shown?.type);
   const setFitter = (value: unknown) =>
     draft.edit((s) => (value === undefined ? withoutKey(s, 'fitter') : { ...s, fitter: value }));
   // (each fitter of the project by its type and the options it gives)
-  const sharedPieces = useQueries({
-    queries: shared.map((name) => {
-      const file = blockPath(project, info, 'fitters', name);
-      return {
-        queryKey: keys.piece(file),
-        queryFn: () => call('get', '/pieces/{path}', { path: { path: file } }),
-      };
-    }),
-  });
+  const sharedPieces = usePieces(project, 'fitters', shared);
   const textOf = (options: Options) =>
     [
       types.find((t) => t.value === options.type)?.label ?? String(options.type ?? ''),
@@ -923,10 +900,10 @@ function FitterBlock({
       ? [
           { section: 'Of the project' },
           ...shared.map((name, i) => {
-            const options = sharedPieces[i]?.data;
+            const options = sharedPieces[i]?.content;
             return {
               label: name,
-              description: isObject(options) ? textOf(options) : undefined,
+              description: options && textOf(options),
               current: name === named,
               onClick: () => setFitter(name),
             };

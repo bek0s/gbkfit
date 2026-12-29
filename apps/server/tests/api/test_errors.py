@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 import gbkfit.project
 
+import pieces
 from builders import RENDERED
 
 
@@ -63,7 +64,7 @@ def test_a_project_of_a_newer_gbkfit_is_of_another_format(client, root):
         f'format: {gbkfit.project.FORMAT}\nversion: 999\n', encoding='utf-8')
     for response in (
             client.get('/api/v1/projects/study'),
-            client.delete('/api/v1/pieces/study/galaxies/disk.yaml')):
+            pieces.delete(client, 'galaxies', 'disk')):
         assert response.status_code == 409
         assert response.json()['type'] == 'other-format'
         assert 'newer' in response.json()['detail']
@@ -77,14 +78,13 @@ def test_what_the_machine_cannot_do_now_is_unavailable(
         return raise_it
 
     monkeypatch.setattr(
-        'gbkfit_server.workspace.pieces.write_text',
+        'gbkfit_server.workspace.piece_files.write_text',
         fail(OSError(errno.ENOSPC, "No space left on device")))
     monkeypatch.setattr(
         'gbkfit_server.describe.galaxies.param_values',
         fail(MemoryError("no memory left on the device")))
     for response in (
-            client.post('/api/v1/pieces', json=dict(
-                project='study', folder='comparisons', name='all')),
+            pieces.create(client, 'comparisons', 'all', {}),
             quiet.post(VALUES, json=dict(project='study', galaxy=RENDERED))):
         assert response.status_code == 503
         assert response.json()['type'] == 'unavailable'

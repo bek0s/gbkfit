@@ -45,15 +45,15 @@ import { useDefs } from '@/entities/library/queries';
 import { typesOf } from '@/entities/library/schema';
 import { useCreateBlock, usePiece } from '@/entities/piece/queries';
 import { go, useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import { HeadMenu, useBlockHead } from '@/features/blocks/BlockMenu';
 import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
-import { useSaveBlocks } from '@/features/drafts/useSaveBlocks';
+import { useSaveBlock } from '@/features/drafts/useSaveBlock';
 import type { SharedAnswer } from '@/features/drafts/questions';
 import { UPDATE_FIRST, UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { call } from '@/shared/api/client';
-import type { PreparedFiles } from '@/shared/api/contract';
+import type { Piece, PreparedFiles } from '@/shared/api/contract';
 import { useDeleteData, useDescriptions, usePreparation } from '@/shared/api/queries';
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
@@ -204,9 +204,8 @@ function KindRow({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => voi
 
 export function Dataset({ name }: { name: string }) {
   const project = useProjectPath();
-  const path = useBlockPath(project, 'datasets', name);
-  const piece = usePiece(project === null ? null : path);
-  const options = piece.data as Record<string, unknown> | undefined;
+  const piece = usePiece(project, 'datasets', name);
+  const options = piece.data?.content;
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
   const title = useDatasetTitle(options?.type);
@@ -227,12 +226,12 @@ export function Dataset({ name }: { name: string }) {
   const describeOriginals = useDescriptions(originals.map((path) => ({ path })));
   const [editing, setEditing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
-  if (editing && info && options) {
+  if (editing && info && piece.data) {
     return (
       <EditDataset
         name={name}
         info={info}
-        saved={options}
+        saved={piece.data}
         record={record}
         initial={editing}
         onDone={() => setEditing(null)}
@@ -301,7 +300,7 @@ export function Dataset({ name }: { name: string }) {
                     <SpectralFields resolved={resolved} />
                   </Section>
                 )}
-                <UsedBy path={path} />
+                <UsedBy project={project} folder="datasets" name={name} />
               </Sheet>
             }
           />
@@ -324,7 +323,7 @@ function EditDataset({
 }: {
   name: string;
   info: KindInfo;
-  saved: Record<string, unknown>;
+  saved: Piece;
   record: Preparation | null;
   initial: Draft;
   onDone: () => void;
@@ -332,14 +331,14 @@ function EditDataset({
   const project = useProjectPath();
   const editor = useEditor(project, info.kind, initial);
   // (edited since it opened: from the dataset as it was then)
-  const saving = useSaveBlocks(project, [{ folder: 'datasets', name, saved }], true);
+  const saving = useSaveBlock(project, { folder: 'datasets', name }, saved, true);
   const remove = useDeleteData();
   const client = useQueryClient();
   // (asked before its files are prepared)
   const to = useRef<SharedAnswer>('all');
   const commit = useCommit(project, editor, async (options, prepared) => {
-    const content = savedAgain(info, saved, options, prepared);
-    if (!(await saving.write([content], to.current))) return;
+    const content = savedAgain(info, saved.content, options, prepared);
+    if (!(await saving.write({ content, values: null }, to.current))) return;
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
     if (record) {
@@ -362,7 +361,7 @@ function EditDataset({
   };
   const dirty = JSON.stringify(editor.state.draft) !== JSON.stringify(initial);
   useUnsaved(dirty);
-  const copying = useCopyConfig(savedAgain(info, saved, editor.options, false));
+  const copying = useCopyConfig(savedAgain(info, saved.content, editor.options, false));
   const problems = [...editor.problems, ...failure(commit.error)];
   return (
     <ProblemsProvider problems={problems}>

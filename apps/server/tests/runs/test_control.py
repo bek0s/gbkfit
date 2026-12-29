@@ -13,6 +13,7 @@ from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.pieces import delete_piece
+from gbkfit_server.workspace.revisions import ANY
 
 from stand_ins import FitsHere, StartingExecutor, write_fit
 from waiting import until
@@ -273,7 +274,7 @@ def test_a_deleted_setup_leaves_runs_that_go_on(root, fits):
         server = Server(root, fits)
         async with server.running():
             delete_piece(
-                server.workspace, 'study/setups/disk.yaml', False)
+                server.workspace, 'study', 'setups', 'disk', ANY)
             await server.control.resume(FIRST)
             await until(lambda: fits.processes)
             fits.processes[0].write()

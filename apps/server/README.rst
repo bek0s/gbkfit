@@ -8,7 +8,9 @@ gbkfit.tasks``), and their events.
 
 Run it with ``gbkfit-server [FOLDER]``; it prints the link to connect
 with. Its API is versioned (``/api/v1``), and its contract is
-``openapi.json`` (``python -m gbkfit_server.api > openapi.json``).
+``openapi.json`` (``python -m gbkfit_server.api > openapi.json``). A change
+of a piece or of the notes names the revision it is based on (``If-Match``),
+and is refused if there is another by now.
 
 The code is in layers, each over those after it:
 

@@ -1,57 +1,38 @@
 // A draft of a block of the project: what a screen edits of it (its options;
-// of a galaxy or a lens, also the values of its parameters, which are in the
-// params block of its name), as saved and as edited, with a history.
+// of a galaxy or a lens, also the values of its parameters), as saved and as
+// edited, with a history.
 import { useMemo } from 'react';
-import { isObject, type Options } from '@/entities/library/schema';
-import { useOptionalPiece, usePiece } from '@/entities/piece/queries';
+import { usePiece } from '@/entities/piece/queries';
 import type { Block } from '@/entities/project/blockKinds';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import type { Piece, PieceContent } from '@/shared/api/contract';
 import { isSame } from '@/shared/lib/same';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { useHistory, type Edits } from './useHistory';
-import type { SavedBlocks } from './useSaveBlocks';
 
-// What is edited of a block, by what its files have
+// What is edited of a block, by what it has
 export interface DraftForm<T> {
-  // Whether the values of its parameters are edited with it
-  hasValues: boolean;
-  read: (options: Options, params: Options | undefined) => T;
-  // The contents of the block, and of its params block (undefined: it has
-  // none, nor gets one), as its file has it
-  write: (value: T, params: Options | undefined) => [Options, Options?];
+  read: (piece: PieceContent) => T;
+  write: (value: T) => PieceContent;
 }
 
 export interface Draft<T> extends Edits<T> {
   project: string;
-  // What has it, each with its contents as saved
-  blocks: SavedBlocks;
-  // What it is as saved (undefined: not read)
+  block: Block;
+  // The block as saved, and what is edited of it (undefined: not read)
+  piece: Piece | undefined;
   saved: T | undefined;
-  // The contents of the blocks, of a value
-  write: (value: T) => [Options, Options?];
+  // What the block has, of a value
+  write: (value: T) => PieceContent;
   // Whether it has edits not saved
   isEdited: boolean;
-  // Whether all of it is read, and why it could not be
-  isRead: boolean;
+  // Why it could not be read
   error: Error | null;
 }
 
-export function useDraft<T>(
-  project: string,
-  { folder, name }: Block,
-  form: DraftForm<T>,
-): Draft<T> {
-  const block = usePiece(useBlockPath(project, folder, name));
-  // (its params block, if the project has one; made as it is saved)
-  const named = useProject(project).data?.names.params;
-  const params = useOptionalPiece(
-    useBlockPath(project, 'params', name),
-    form.hasValues ? named?.includes(name) : false,
-  );
-  const options = isObject(block.data) ? block.data : undefined;
-  const values = isObject(params.data) ? params.data : undefined;
-  const saved = useMemo(() => options && form.read(options, values), [options, values, form]);
-  const isAlike = (a: T, b: T) => isSame(form.write(a, values), form.write(b, values));
+export function useDraft<T>(project: string, block: Block, form: DraftForm<T>): Draft<T> {
+  const { data: piece, error } = usePiece(project, block.folder, block.name);
+  const saved = useMemo(() => piece && form.read(piece), [piece, form]);
+  const isAlike = (a: T, b: T) => isSame(form.write(a), form.write(b));
   const edits = useHistory(saved, isAlike);
   const { value, isAsSaved, filled } = edits;
   const isEdited =
@@ -61,19 +42,5 @@ export function useDraft<T>(
     !isAlike(value, saved) &&
     (filled === null || !isAlike(value, filled));
   useUnsaved(isEdited);
-  return {
-    ...edits,
-    project,
-    blocks: [
-      { folder, name, saved: options },
-      ...(form.hasValues ? [{ folder: 'params', name, saved: values }] : []),
-    ],
-    saved,
-    write: (value) => form.write(value, values),
-    isEdited,
-    // (not with a params block that cannot be read: its values are not the
-    // defaults)
-    isRead: saved !== undefined && !params.isPending && !params.error,
-    error: block.error ?? params.error,
-  };
+  return { ...edits, project, block, piece, saved, write: form.write, isEdited, error };
 }

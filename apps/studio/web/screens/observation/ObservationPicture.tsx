@@ -22,7 +22,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { lineShown, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
-import { isObject, type Options } from '@/entities/library/schema';
+import type { Options } from '@/entities/library/schema';
 import type { Ellipse } from '@/entities/observation/observationOptions';
 import {
   finerFrame,
@@ -44,8 +44,8 @@ import {
   testGalaxy,
   type TestKnobs,
 } from '@/entities/observation/testGalaxy';
-import { useOptionalPiece, usePiece } from '@/entities/piece/queries';
-import { blockPath, useProject } from '@/entities/project/queries';
+import { usePiece } from '@/entities/piece/queries';
+import { useProject } from '@/entities/project/queries';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import { LinePick } from '@/features/viewers/LinePick';
 import {
@@ -241,13 +241,8 @@ export function ObservationPicture({
   // velocity at the centre of the channels; or a galaxy of the project,
   // and its parameters as its params block gives them
   const lines = seesLines(options);
-  const info = useProject(project);
-  const paramsNames = info.data?.names.params;
-  const piece = usePiece(picked ? blockPath(project, info.data, 'galaxies', picked) : null);
-  const params = useOptionalPiece(
-    blockPath(project, info.data, 'params', picked ?? ''),
-    picked !== null && paramsNames ? paramsNames.includes(picked) : undefined,
-  );
+  const piece = usePiece(project, 'galaxies', picked).data;
+  const withValues = useProject(project).data?.names.params ?? [];
   const galaxy = useMemo(() => {
     if (picked === null) {
       if (!field || !knobs) return null;
@@ -257,11 +252,8 @@ export function ObservationPicture({
         label: 'test',
       };
     }
-    if (!isObject(piece.data) || params.isPending) return null;
-    const properties =
-      isObject(params.data) && isObject(params.data.properties) ? params.data.properties : {};
-    return { options: piece.data, properties, label: picked };
-  }, [picked, field, knobs, channels, lines, piece.data, params.data, params.isPending, dx, dy]);
+    return piece ? { options: piece.content, properties: piece.values ?? {}, label: picked } : null;
+  }, [picked, field, knobs, channels, lines, piece, dx, dy]);
 
   // What the views are of, as they settle: the galaxy, the observation,
   // and how far a galaxy of the project is dragged (the server moves it)
@@ -693,7 +685,7 @@ export function ObservationPicture({
             ) : (
               <>
                 <GalaxyFacts
-                  params={paramsNames?.includes(picked) ? `params/${picked}` : null}
+                  params={withValues.includes(picked) ? `params/${picked}` : null}
                   placement={fresh?.placement ?? null}
                   moved={shift !== null}
                 />

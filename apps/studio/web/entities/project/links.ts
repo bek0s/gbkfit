@@ -10,13 +10,19 @@ export interface Reference {
 
 const isSame = (a: Reference, b: Reference) => a.folder === b.folder && a.name === b.name;
 
+interface Link {
+  source: Reference;
+  target: Reference;
+}
+
+// The blocks that name a block, by the links of the project
+export const referencesTo = (links: Link[], block: Reference): Reference[] =>
+  links.flatMap(({ source, target }) => (isSame(target, block) ? [source] : []));
+
 // What uses any of some blocks (e.g. a galaxy and its params block), once
 // each, by the links of the project (see the server's Project): the
 // nearest first
-export function usersOf(
-  blocks: Reference[],
-  links: { source: Reference; target: Reference }[],
-): Reference[] {
+export function usersOf(blocks: Reference[], links: Link[]): Reference[] {
   const users: Reference[] = [];
   for (let last = blocks; last.length > 0;) {
     const next: Reference[] = [];

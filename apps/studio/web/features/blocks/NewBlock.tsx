@@ -10,6 +10,7 @@ import { useCreateBlock } from '@/entities/piece/queries';
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
 import { go, leaveThen, openNew, usePlace } from '@/entities/project/place';
+import { takenNames } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { inSentence } from '@/shared/lib/format';
@@ -90,7 +91,7 @@ const newBlock = createStore<{ folder: BlockFolder; failed?: string } | null>(nu
 export function useMake() {
   // (none while Go to finds a project to open)
   const { project } = usePlace();
-  const names = useProject(project).data?.names;
+  const index = useProject(project).data;
   const { mutateAsync: create } = useCreateBlock(project ?? '');
   const devices = useDevices().data ?? [];
   const last = useLastFitDriver();
@@ -104,7 +105,7 @@ export function useMake() {
       takesEdits = false,
     ) => {
       const make = async () => {
-        const name = freeName(like, names?.[folder] ?? []);
+        const name = freeName(like, takenNames(index, folder));
         try {
           await create({ folder, name, content: options ?? STARTS[folder](defs, driver) });
         } catch (error) {
@@ -115,7 +116,7 @@ export function useMake() {
       };
       leaveThen(() => void make(), takesEdits);
     },
-    [names, create, driver, defs],
+    [index, create, driver, defs],
   );
 }
 

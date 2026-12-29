@@ -16,9 +16,10 @@ import { draftOfDataset, kindOfType } from '@/entities/dataset/dataset';
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { unitKinds, type Options } from '@/entities/library/schema';
 import { objectAt, textAt } from '@/entities/observation/observationOptions';
-import { usePiece, useReferences } from '@/entities/piece/queries';
+import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
-import { blockPath, useProject } from '@/entities/project/queries';
+import type { PieceFolder } from '@/entities/project/projectIndex';
+import { useProject, useReferences } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -159,7 +160,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const project = useProjectPath();
   const folder = `${family}s` as const;
   const edited = useEditedBlock(project, folder, name);
-  const { path, options } = edited;
+  const { options } = edited;
   const [drawn, setDrawn] = useState<Drawn>({ source: 'own' });
   // (drawn as they settle while they change)
   const [settled] = useDebouncedValue(options, 120);
@@ -288,7 +289,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
                   <DrawnOn
                     family={family}
                     project={project}
-                    path={path}
+                    name={name}
                     drawn={drawn}
                     onDrawn={setDrawn}
                     used={used}
@@ -323,10 +324,10 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
                   <PsfProperties project={project} options={shown} step={step} />
                 ) : (
                   edited.defs && (
-                    <LsfProperties project={project} path={path} options={shown} units={units} />
+                    <LsfProperties project={project} name={name} options={shown} units={units} />
                   )
                 )}
-                <UsedBy path={path} />
+                <UsedBy project={project} folder={folder} name={name} />
               </Sheet>
             }
           />
@@ -345,7 +346,7 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
 function DrawnOn({
   family,
   project,
-  path,
+  name,
   drawn,
   onDrawn,
   used,
@@ -353,7 +354,7 @@ function DrawnOn({
 }: {
   family: Family;
   project: string;
-  path: string;
+  name: string;
   drawn: Drawn;
   onDrawn: (drawn: Drawn) => void;
   // (the size it is drawn on, as drawn; none before)
@@ -364,8 +365,7 @@ function DrawnOn({
   // (x and y kept one, but where those chosen differ)
   const [linked, setLinked] = useState(true);
   const pieces = useProject(project).data?.names;
-  const references = useReferences(path).data ?? [];
-  const users = new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
+  const users = useObservationsWith(project, `${family}s`, name);
   const observations = pieces?.observations ?? [];
   const { what, of } = UNITS[family];
   const isPsf = family === 'psf';
@@ -487,6 +487,12 @@ function SizeField({
   );
 }
 
+// The observations of the project that have a response, by name
+function useObservationsWith(project: string, folder: PieceFolder, name: string): Set<string> {
+  const references = useReferences(project, folder, name) ?? [];
+  return new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
+}
+
 // What a response is drawn on of an observation or a dataset of the
 // project: the size of its pixels (PSF) or the width of its channels
 // (LSF), and the rest of its spectral axis (e.g. '6562.8 Angstrom'), if
@@ -500,16 +506,17 @@ type Grid = { step: Step; rest: string | null; pending: boolean; problem: string
 // moment maps), read as the dataset reads it (its rest as the server
 // writes it, e.g. '6562.8 Angstrom')
 function useGridOf(project: string, family: Family, of: Of | null): Grid {
-  const info = useProject(project).data;
   const observation = usePiece(
-    of?.source === 'observation' ? blockPath(project, info, 'observations', of.name) : null,
+    project,
+    'observations',
+    of?.source === 'observation' ? of.name : null,
   );
-  const options = observation.data as Options | undefined;
+  const options = observation.data?.content;
   const spectral = objectAt(options ?? {}, 'spectral');
   const sampling = useObservationSampling(project, options);
   const name = of?.source === 'dataset' ? of.name : null;
-  const datasetPiece = usePiece(name === null ? null : blockPath(project, info, 'datasets', name));
-  const dataset = datasetPiece.data as Options | undefined;
+  const datasetPiece = usePiece(project, 'datasets', name);
+  const dataset = datasetPiece.data?.content;
   // (the file of its data, of its first item, as the dataset screen has it;
   // a path of the workspace)
   const datasetKind = useKindInfo(kindOfType(dataset?.type));
@@ -1085,12 +1092,12 @@ function PsfProperties({
 // Of a width in km/s of no channels (or one not known yet), the one group.
 function LsfProperties({
   project,
-  path,
+  name,
   options,
   units,
 }: {
   project: string;
-  path: string;
+  name: string;
   options: Options;
   units: LsfUnits;
 }) {
@@ -1110,7 +1117,7 @@ function LsfProperties({
         <Widths view={asGiven ? given : undefined} resolving={!inVelocity} />
       )}
       {both && <RowsCaption>In velocity</RowsCaption>}
-      {inVelocity && <InVelocity project={project} path={path} options={options} units={units} />}
+      {inVelocity && <InVelocity project={project} name={name} options={options} units={units} />}
     </Section>
   );
 }
@@ -1123,12 +1130,12 @@ function LsfProperties({
 // nothing else.
 function InVelocity({
   project,
-  path,
+  name,
   options,
   units,
 }: {
   project: string;
-  path: string;
+  name: string;
   options: Options;
   units: LsfUnits;
 }) {
@@ -1143,8 +1150,7 @@ function InVelocity({
     units.rest ? [units.rest.unit] : [],
   );
   const pieces = useProject(project).data?.names;
-  const references = useReferences(path).data ?? [];
-  const users = new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
+  const users = useObservationsWith(project, 'lsfs', name);
   const observations = pieces?.observations ?? [];
   const entries = (section: string, source: Of['source'], names: string[]): MenuEntry[] =>
     names.length === 0

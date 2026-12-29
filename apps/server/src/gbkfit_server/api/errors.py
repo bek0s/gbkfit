@@ -12,7 +12,12 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from gbkfit.config import error_message
-from gbkfit_server.errors import ErrorType, ServiceError, is_unavailable
+from gbkfit_server.errors import (
+    ErrorType,
+    Invalid,
+    ServiceError,
+    is_unavailable,
+)
 from gbkfit_server.model import Model, Problem
 
 
@@ -88,6 +93,8 @@ def _respond(_: Request, error: Exception) -> JSONResponse:
 def _info_of(error: Exception) -> ErrorInfo:
     """Return what the response to an error says."""
     match error:
+        case Invalid():
+            return _info(error.type, str(error), problems=error.problems)
         case ServiceError():
             return _info(error.type, str(error))
         case RequestValidationError():

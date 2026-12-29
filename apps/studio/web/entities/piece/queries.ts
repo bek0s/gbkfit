@@ -1,93 +1,64 @@
 // What the page reads of the blocks of projects (their pieces and setups) and
-// changes of them, with their keys in its cache.
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from '@tanstack/react-query';
-import { indexOf } from '@/entities/project/projectIndex';
-import { blockPath, projectQuery } from '@/entities/project/queries';
-import { call } from '@/shared/api/client';
-import type { Project } from '@/shared/api/contract';
-import { keyed, keys } from '@/shared/api/queries';
+// changes of them, with their keys in its cache (see also
+// project/renew.ts: what a change makes old).
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hasValues } from '@/entities/project/blockKinds';
+import type { PieceFolder } from '@/entities/project/projectIndex';
+import { pieceKey, piecesKey, projectChanged } from '@/entities/project/renew';
+import { ANY, call } from '@/shared/api/client';
+import type { Options, Piece, PieceContent, PieceRef } from '@/shared/api/contract';
+import { keyed } from '@/shared/api/queries';
 
-// A block of a project (a piece): its options
-export function usePiece(path: string | null) {
-  return useQuery(pieceQuery(path));
+// A block of a project by its folder and name (null: none): its options, and
+// of a galaxy or a lens the values of its parameters
+export function usePiece(project: string, folder: PieceFolder, name: string | null) {
+  return useQuery(pieceQuery(project, folder, name));
 }
 
-// Pieces of the workspace (as usePiece), in their order (undefined until
-// read; none of a path not given)
-export function usePieces(paths: (string | null)[]) {
-  return useQueries({ queries: keyed(paths.map(pieceQuery)) }).map((result) => result.data);
+// Blocks of a folder of a project (as usePiece), in the order of the names
+// given (undefined until read)
+export function usePieces(
+  project: string,
+  folder: PieceFolder,
+  names: (string | null)[],
+): (Piece | undefined)[] {
+  const queries = keyed(names.map((name) => pieceQuery(project, folder, name)));
+  return useQueries({ queries }).map((result) => result.data);
 }
 
-// A piece that a project may not have (e.g. the params block of the same
-// name as a galaxy): asked for only if the project has it (exists;
-// undefined: not known yet), so that a missing one is no error
-export function useOptionalPiece(path: string, exists: boolean | undefined) {
-  const piece = useQuery({ ...pieceQuery(exists === true ? path : null), retry: false });
+export function pieceQuery(project: string, folder: PieceFolder, name: string | null) {
   return {
-    data: exists ? piece.data : undefined,
-    isPending: exists === undefined || (exists && piece.isPending),
-    error: exists ? piece.error : null,
-  };
-}
-
-// The query of a piece (none: of no path)
-function pieceQuery(path: string | null) {
-  return {
-    queryKey: keys.piece(path ?? ''),
-    enabled: path !== null,
-    queryFn: () => call('get', '/pieces/{path}', { path: { path: path ?? '' } }),
-  };
-}
-
-// Read blocks of a project again, as their files are now: the path and the
-// content of each, in their order (no content: the project has none)
-export function useReadBlocks(project: string) {
-  const client = useQueryClient();
-  return async (blocks: { folder: string; name: string }[]) => {
-    const info = indexOf(await client.fetchQuery({ ...projectQuery(project), staleTime: 0 }));
-    return Promise.all(
-      blocks.map(async ({ folder, name }) => {
-        const path = blockPath(project, info, folder, name);
-        const there = info.names[folder].includes(name);
-        return {
-          path,
-          content: there
-            ? await client.fetchQuery({ ...pieceQuery(path), staleTime: 0 })
-            : undefined,
-        };
+    queryKey: pieceKey(project, folder, name),
+    enabled: name !== null,
+    queryFn: () =>
+      call('get', '/pieces/{folder}/{name}', {
+        path: { folder, name: name ?? '' },
+        query: { project },
       }),
-    );
   };
 }
 
-// The blocks of a project that name one of its blocks (by its path): their
-// folders and names
-export function useReferences(path: string | null) {
+// All the blocks of a folder of a project that can be read (undefined: not
+// read yet)
+export function usePiecesOf(project: string, folder: PieceFolder): Piece[] | undefined {
   return useQuery({
-    queryKey: ['references', path ?? ''],
-    enabled: path !== null,
-    queryFn: () => call('get', '/references/{path}', { path: { path: path ?? '' } }),
-  });
+    queryKey: piecesKey(project, folder),
+    queryFn: () => call('get', '/pieces', { query: { project, folder } }),
+  }).data?.filter((piece) => 'content' in piece);
 }
 
-// The text of a piece of a project of a content, as the project writes it
-// (YAML, block style)
+// The text of a piece of options, as a project writes it (YAML, block style)
 export function usePieceText() {
   return useMutation({
-    mutationFn: async (content: Record<string, unknown>) => {
-      return call('post', '/piece-text', { body: { content } });
+    mutationFn: async (content: Options) => {
+      const { text } = await call('post', '/piece-text', { body: { content } });
+      return text;
     },
   });
 }
 
-// Make a block of a project: with its content (its options), or from the
-// template of its folder
+// Make a block of a project: of its options and the values of its parameters
+// (none given: {}), or from the template of its folder
 export function useCreateBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
@@ -95,155 +66,94 @@ export function useCreateBlock(project: string) {
       folder,
       name,
       content,
-    }: {
-      folder: string;
-      name: string;
-      content?: Record<string, unknown>;
-    }) => call('post', '/pieces', { body: { project, folder, name, content } }),
-    onSuccess: (path, { content }) => {
-      // (as made, until read: e.g. as its screen shows it)
-      if (content) client.setQueryData(keys.piece(path), content);
-      renewSetups(client, path);
-      return client.invalidateQueries({ queryKey: keys.project(project) });
+      values = null,
+    }: PieceRef & { content?: Options; values?: Options | null }) =>
+      call('post', '/pieces', {
+        body: content
+          ? {
+              kind: 'content',
+              project,
+              folder,
+              name,
+              content,
+              values: hasValues(folder) ? (values ?? {}) : null,
+            }
+          : { kind: 'template', project, folder, name },
+      }),
+    onSuccess: (piece) => {
+      client.setQueryData(pieceKey(project, piece.folder, piece.name), piece);
+      return projectChanged(client, project);
     },
   });
 }
 
-// Copy a block of a project (by its path) under a new name (see the
-// server's /copies); resolves to the copy, once the project has it
+// Copy a block of a project under a new name; resolves to the copy, once the
+// project has it
 export function useCopyBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (path: string) => call('post', '/copies', { body: { path } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.project(project) }),
+    mutationFn: ({ folder, name }: PieceRef) =>
+      call('post', '/pieces', { body: { kind: 'copy', project, folder, source: name } }),
+    onSuccess: () => projectChanged(client, project),
   });
 }
 
-// Write the options of a block of a project (by its path)
-export function useUpdateBlock() {
+// Write a block of a project: the change of the one of a revision, or of
+// whatever it is now (ANY); resolves to it as written
+export function useUpdateBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ path, content }: { path: string; content: Record<string, unknown> }) => {
-      await call('put', '/pieces/{path}', { path: { path }, body: content });
-    },
-    onSuccess: (_, { path, content }) => {
-      // (as written, until read again: the screen shows no old options
-      // in between)
-      client.setQueryData(keys.piece(path), content);
-      client.invalidateQueries({ queryKey: keys.piece(path) });
-      renewSetups(client, path);
-      // (its type and time, as its project says them; and what uses the
-      // blocks that it names, or named)
-      client.invalidateQueries({ queryKey: ['project'] });
-      client.invalidateQueries({ queryKey: ['references'] });
+    mutationFn: ({
+      folder,
+      name,
+      content,
+      values,
+      basedOn,
+    }: PieceRef & PieceContent & { basedOn: string }) =>
+      call('put', '/pieces/{folder}/{name}', {
+        path: { folder, name },
+        query: { project },
+        body: { content, values },
+        basedOn,
+      }),
+    onSuccess: (piece) => {
+      client.setQueryData(pieceKey(project, piece.folder, piece.name), piece);
+      void projectChanged(client, project);
     },
   });
 }
 
-// Rename a block of a project (by its path, its folder and its name), and
-// the blocks that name it with it; resolves to its new path
+// Rename a block of a project, whatever it is now, and the blocks that name
+// it with it; resolves once the project has it by its new name
 export function useRenameBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ path, to }: { path: string; folder: string; from: string; to: string }) =>
-      call('patch', '/pieces/{path}', { path: { path }, body: { name: to } }),
-    onSuccess: (renamed, { path, folder, from, to }) => {
-      // (the block is known by its new name at once, as it was by its old,
-      // while the project is read again: what shows it neither shows its
-      // old name again nor reads it again; so is the params block of a
-      // galaxy or a lens, which the server renames with it)
-      const read = client.getQueryData<Project>(keys.project(project));
-      const info = read && indexOf(read);
-      const oldParams =
-        info && VALUED.includes(folder) && info.names.params.includes(from)
-          ? blockPath(project, info, 'params', from)
-          : null;
-      const newParams = oldParams && renamedFile(oldParams, from, to);
-      const moved = (oldPath: string, newPath: string) => {
-        const piece = client.getQueryData(keys.piece(oldPath));
-        if (piece !== undefined) client.setQueryData(keys.piece(newPath), piece);
-      };
-      moved(path, renamed);
-      if (oldParams && newParams) moved(oldParams, newParams);
-      client.setQueryData<Project>(keys.project(project), (project) => {
-        const named = project && withRenamed(project, folder, from, to, renamed);
-        return named && newParams ? withRenamed(named, 'params', from, to, newParams) : named;
-      });
-      client.invalidateQueries({ queryKey: keys.project(project) });
-      // (but of their old paths, which name nothing now, and of runs, which
-      // stay as they ran)
-      const gone = [path, oldParams];
-      const runs = project === '.' ? 'runs/' : `${project}/runs/`;
-      const named = ({ queryKey: [, read] }: { queryKey: readonly unknown[] }) =>
-        !gone.includes(read as string) && !String(read).startsWith(runs);
-      client.invalidateQueries({ queryKey: ['piece'], predicate: named });
-      client.invalidateQueries({ queryKey: ['references'], predicate: named });
+    mutationFn: ({ folder, name, to }: PieceRef & { to: string }) =>
+      call('patch', '/pieces/{folder}/{name}', {
+        path: { folder, name },
+        query: { project },
+        body: { name: to },
+        basedOn: ANY,
+      }),
+    onSuccess: (piece) => {
+      client.setQueryData(pieceKey(project, piece.folder, piece.name), piece);
+      return projectChanged(client, project);
     },
   });
 }
 
-// The folders of the blocks whose values the Studio keeps in the params
-// block of their name (e.g. the galaxy disk in params/disk.yaml); the
-// server renames and deletes that block with them
-const VALUED = ['galaxies', 'lenses'];
-
-// The file of a block renamed (from its file): of the same folder and
-// format
-function renamedFile(file: string, from: string, to: string): string {
-  const format = file.slice(file.lastIndexOf('.'));
-  return `${file.slice(0, -(from + format).length)}${to}${format}`;
-}
-
-// A project as it is once a block of a folder of it is renamed, as far as
-// its lists say (the block and its file; the rest is as it is read again)
-function withRenamed(
-  project: Project,
-  folder: string,
-  from: string,
-  to: string,
-  file: string,
-): Project {
-  return {
-    ...project,
-    pieces: project.pieces.map((piece) =>
-      piece.folder === folder && piece.name === from ? { ...piece, name: to, file } : piece,
-    ),
-  };
-}
-
-// Delete a block of a project (by its path); a fit with its runs or without
-// them
+// Delete a block of a project, whatever it is now; a fit with its runs, or
+// without them
 export function useDeleteBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ path, runs }: { path: string; runs: boolean }) => {
-      await call('delete', '/pieces/{path}', { path: { path }, query: { runs } });
-    },
-    onSuccess: (_, { path }) => {
-      client.invalidateQueries({ queryKey: keys.project(project) });
-      client.removeQueries({ queryKey: keys.piece(path) });
-      renewSetups(client, path);
-      // (but of the piece, which names nothing now)
-      client.invalidateQueries({
-        queryKey: ['references'],
-        predicate: (query) => query.queryKey[1] !== path,
+    mutationFn: async ({ folder, name, withRuns }: PieceRef & { withRuns: boolean }) => {
+      await call('delete', '/pieces/{folder}/{name}', {
+        path: { folder, name },
+        query: { project, with_runs: withRuns },
+        basedOn: ANY,
       });
     },
+    onSuccess: () => projectChanged(client, project),
   });
-}
-
-// The setups described and evaluated anew, as a piece that they may name
-// is written, made or deleted (by its path): their keys have their options
-// alone, not those of their pieces. Those on the screen are asked again,
-// the others forgotten, so that none shows the old values first. (A setup
-// that is written itself has another key.)
-function renewSetups(client: QueryClient, path: string) {
-  for (const view of ['setup', 'setup-observed', 'setup-curves']) {
-    const others = {
-      queryKey: keys.view(view),
-      predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[2] !== path,
-    };
-    client.removeQueries({ ...others, type: 'inactive' });
-    void client.invalidateQueries(others);
-  }
 }

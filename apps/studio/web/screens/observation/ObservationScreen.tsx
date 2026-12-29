@@ -31,11 +31,12 @@ import {
 } from '@/entities/observation/observationOptions';
 import { usePiece } from '@/entities/piece/queries';
 import { go, openBlock, useProjectPath } from '@/entities/project/place';
-import { blockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import type { RowsContext } from '@/features/options/OptionRows';
+import type { Piece } from '@/shared/api/contract';
 import {
   useLsfView,
   useObservationDescription,
@@ -53,8 +54,8 @@ import { KindBlock, LightSection, SamplingSections } from './Sheet';
 // A piece of the project that an observation names, as read: its options;
 // undefined while it is read, null if it cannot be (not in the project,
 // or unreadable: its problems say why)
-function readOf(query: { data?: unknown; isLoading: boolean }): Options | null | undefined {
-  return query.isLoading ? undefined : ((query.data as Options | undefined) ?? null);
+function readOf(query: { data?: Piece; isLoading: boolean }): Options | null | undefined {
+  return query.isLoading ? undefined : (query.data?.content ?? null);
 }
 
 export function ObservationScreen({ name }: { name: string }) {
@@ -66,18 +67,16 @@ export function ObservationScreen({ name }: { name: string }) {
   const blocks = edited.blocks;
   const info = useProject(project).data;
   const named = (folder: string, value: unknown) =>
-    typeof value === 'string' && (blocks[folder] ?? []).includes(value)
-      ? blockPath(project, info, folder, value)
-      : null;
+    typeof value === 'string' && (blocks[folder] ?? []).includes(value) ? value : null;
 
   // (its PSF, LSF and noise, of the project or given in place)
   const instrument = options ? objectAt(options, 'instrument') : {};
-  const psfQuery = usePiece(named('psfs', instrument.psf));
-  const lsfQuery = usePiece(named('lsfs', instrument.lsf));
-  const noiseQuery = usePiece(named('noise', options?.noise));
-  const psfPiece = psfQuery.data as Options | undefined;
-  const lsfPiece = lsfQuery.data as Options | undefined;
-  const noisePiece = noiseQuery.data as Options | undefined;
+  const psfQuery = usePiece(project, 'psfs', named('psfs', instrument.psf));
+  const lsfQuery = usePiece(project, 'lsfs', named('lsfs', instrument.lsf));
+  const noiseQuery = usePiece(project, 'noise', named('noise', options?.noise));
+  const psfPiece = psfQuery.data?.content;
+  const lsfPiece = lsfQuery.data?.content;
+  const noisePiece = noiseQuery.data?.content;
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
   // (its problems as the library finds them, alone; asked again as the

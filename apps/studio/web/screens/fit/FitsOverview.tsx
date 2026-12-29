@@ -21,10 +21,10 @@ import { datasetOf, IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe';
 import { comparedRuns } from '@/entities/fit/shownRuns';
 import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs } from '@/entities/library/schema';
-import { usePiece, useReferences } from '@/entities/piece/queries';
+import { usePiece } from '@/entities/piece/queries';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import { useBlockPath, useProject, useReferences } from '@/entities/project/queries';
 import { useRunsOf, useStartRun, useStopRun } from '@/entities/run/queries';
 import { hasConverged, hasResult, nameOf, signOf, type FittedRun } from '@/entities/run/states';
 import {
@@ -133,8 +133,7 @@ function FitRow({
   onValues,
 }: { project: string; defs: Defs | undefined; fitters: string[] } & TableRow) {
   const path = useBlockPath(project, 'setups', name);
-  const piece = usePiece(path).data;
-  const setup = isObject(piece) ? piece : undefined;
+  const setup = usePiece(project, 'setups', name).data?.content;
   const described = useSetupDescription(path, setup);
   const problems = (described.data?.problems ?? []) as Problem[];
   const known = useRunsOf(project, name);
@@ -437,12 +436,11 @@ function FitterRow({
   kindOf: (type: string) => string | null;
   modified: string | null;
 } & TableRow) {
-  const path = useBlockPath(project, 'fitters', name);
-  const piece = usePiece(path).data;
-  const options = isObject(piece) ? piece : undefined;
+  const options = usePiece(project, 'fitters', name).data?.content;
   const described = useFitterProblems(project, options);
   const problems = problemsOf(described);
-  const uses = useReferences(path).data?.filter((r) => r.folder === 'setups').length ?? null;
+  const uses =
+    useReferences(project, 'fitters', name)?.filter((r) => r.folder === 'setups').length ?? null;
   const type = typeof options?.type === 'string' ? options.type : null;
   const typeTitle = type ? titleOf(defs, 'fitter', type) : null;
   const kind = type ? kindOf(type) : null;

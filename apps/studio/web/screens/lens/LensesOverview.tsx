@@ -9,10 +9,10 @@
 import { useMemo } from 'react';
 import { pieceName, piecesOf } from '@/entities/lens/pieces';
 import { useDefs } from '@/entities/library/queries';
-import { isObject, titleOf, type Defs } from '@/entities/library/schema';
+import { titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import {
   BlockRow,
   BlockTable,
@@ -71,8 +71,7 @@ function LensRow({
   focus,
   onValues,
 }: { project: string; defs: Defs | undefined; modified: string | null } & TableRow) {
-  const piece = usePiece(useBlockPath(project, 'lenses', name)).data;
-  const options = isObject(piece) ? piece : undefined;
+  const options = usePiece(project, 'lenses', name).data?.content;
   const description = useLensDescription(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;
   const params = described ? description.data.parameters : null;

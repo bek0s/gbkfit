@@ -4,8 +4,8 @@
 // relative to the project (e.g. 'runs/disk/2'). The data that each fitted
 // are those of its run (see EndedRun).
 import { isObject, type Options } from '@/entities/library/schema';
-import { usePieces } from '@/entities/piece/queries';
-import { blockPath, useProject } from '@/entities/project/queries';
+import { usePiecesOf } from '@/entities/piece/queries';
+import { useProject } from '@/entities/project/queries';
 import type { AnyRun } from '@/shared/api/contract';
 
 // The runs of the options of a comparison (none yet: nothing)
@@ -21,10 +21,12 @@ export function comparisonOf(runs: string[]): Options {
 
 // The comparisons of a project, by name (nothing in one not read yet)
 export function useComparisons(project: string): { name: string; runs: string[] }[] {
-  const info = useProject(project).data;
-  const names = info?.names.comparisons ?? [];
-  const pieces = usePieces(names.map((name) => blockPath(project, info, 'comparisons', name)));
-  return names.map((name, i) => ({ name, runs: comparedRuns(pieces[i]) }));
+  const names = useProject(project).data?.names.comparisons ?? [];
+  const pieces = usePiecesOf(project, 'comparisons') ?? [];
+  return names.map((name) => ({
+    name,
+    runs: comparedRuns(pieces.find((piece) => piece.name === name)?.content),
+  }));
 }
 
 // The comparisons of a project that compare any of its runs (by their

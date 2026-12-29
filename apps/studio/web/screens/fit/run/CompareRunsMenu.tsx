@@ -1,7 +1,7 @@
 // What compares the runs of a fit (see RunsBar): a menu of a new
 // comparison, of all of them or of the one shown, and of the comparisons
 // of the project, which take that run in; each opens.
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   comparedRuns,
   comparisonOf,
@@ -9,7 +9,7 @@ import {
   runInProject,
   useComparisons,
 } from '@/entities/comparison/comparison';
-import { useReadBlocks, useUpdateBlock } from '@/entities/piece/queries';
+import { pieceQuery, useUpdateBlock } from '@/entities/piece/queries';
 import { go } from '@/entities/project/place';
 import { useRuns } from '@/entities/run/queries';
 import { useMake } from '@/features/blocks/NewBlock';
@@ -29,8 +29,8 @@ export function CompareRunsMenu({
   runs: AnyRun[];
 }) {
   const make = useMake();
-  const update = useUpdateBlock();
-  const read = useReadBlocks(project);
+  const client = useQueryClient();
+  const update = useUpdateBlock(project);
   const comparisons = useComparisons(project);
   const fitted = useRuns(project) ?? [];
   const folderOf = (entry: AnyRun) => runInProject(project, entry.run);
@@ -44,10 +44,16 @@ export function CompareRunsMenu({
   // (to its runs as they are now, which may have changed elsewhere)
   const add = useMutation({
     mutationFn: async ({ name, folder }: { name: string; folder: string }) => {
-      const [{ path, content }] = await read([{ folder: 'comparisons', name }]);
+      const query = pieceQuery(project, 'comparisons', name);
+      const { content, revision } = await client.fetchQuery({ ...query, staleTime: 0 });
       const now = comparedRuns(content);
       if (!now.includes(folder))
-        await update.mutateAsync({ path, content: comparisonOf([...now, folder]) });
+        await update.mutateAsync({
+          folder: 'comparisons',
+          name,
+          content: comparisonOf([...now, folder]),
+          basedOn: revision,
+        });
       go({ kind: 'block', folder: 'comparisons', name });
     },
   });

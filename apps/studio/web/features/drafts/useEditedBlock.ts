@@ -23,9 +23,8 @@ export interface EditedBlock extends Saving {
 }
 
 const OPTIONS: DraftForm<Options> = {
-  hasValues: false,
-  read: (options) => options,
-  write: (options) => [options],
+  read: ({ content }) => content,
+  write: (options) => ({ content: options, values: null }),
 };
 
 export function useEditedBlock(project: string, folder: BlockFolder, name: string): EditedBlock {

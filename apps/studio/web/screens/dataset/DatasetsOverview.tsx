@@ -20,7 +20,7 @@ import {
 import { useKindInfo } from '@/entities/dataset/useKindInfo';
 import { usePiece } from '@/entities/piece/queries';
 import { useProjectPath } from '@/entities/project/place';
-import { useBlockPath, useProject } from '@/entities/project/queries';
+import { useProject } from '@/entities/project/queries';
 import {
   BlockRow,
   BlockTable,
@@ -90,8 +90,7 @@ function DatasetRow({
   focus,
   onValues,
 }: { project: string; modified: string | null } & TableRow) {
-  const options = usePiece(useBlockPath(project, 'datasets', name)).data as
-    Record<string, unknown> | undefined;
+  const options = usePiece(project, 'datasets', name).data?.content;
   const kind = kindOfType(options?.type);
   const info = useKindInfo(kind);
   const draft = useMemo(

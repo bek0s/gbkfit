@@ -13,6 +13,8 @@ from typing import ClassVar, Literal
 
 from gbkfit.config import ConfigError, error_message
 
+from .model import Problem
+
 
 __all__ = [
     'MISTAKES',
@@ -66,8 +68,21 @@ class ServiceError(Exception):
 
 
 class Invalid(ServiceError):
-    """A request is invalid (e.g. a path out of the workspace)."""
+    """
+    A request is invalid (e.g. a path out of the workspace).
+
+    Parameters
+    ----------
+    message : str
+        What is wrong.
+    problems : tuple of Problem, optional
+        The same of each option that is, with its path in the request.
+    """
     type = 'invalid'
+
+    def __init__(self, message: str, problems: tuple[Problem, ...] = ()):
+        super().__init__(message)
+        self.problems = problems
 
 
 class Unauthorized(ServiceError):

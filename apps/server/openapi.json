@@ -5,45 +5,6 @@
     "version": "1"
   },
   "paths": {
-    "/copies": {
-      "post": {
-        "summary": "Copy Piece",
-        "description": "Copy a piece (or a setup) of a project under a new name (e.g.\ndisk_copy), with the values of the parameters of a galaxy or a lens,\nand without the runs of a setup; return the copy.",
-        "operationId": "copy_piece",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CopyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PieceRef"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/data/{path}": {
       "delete": {
         "summary": "Delete Data",
@@ -1422,9 +1383,9 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/PieceText"
                 }
               }
             }
@@ -1443,19 +1404,109 @@
       }
     },
     "/pieces": {
-      "post": {
-        "summary": "Create Piece",
-        "description": "Create a piece (or a setup) of a project, with its content or from\nits template; return its path.",
-        "operationId": "create_piece",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PieceRequest"
+      "get": {
+        "summary": "Pieces",
+        "description": "Return the pieces (or the setups) of a folder of a project, by their\nnames.",
+        "operationId": "pieces",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "galaxies",
+                "lenses",
+                "observations",
+                "datasets",
+                "params",
+                "fitters",
+                "noise",
+                "psfs",
+                "lsfs",
+                "setups",
+                "comparisons"
+              ],
+              "type": "string",
+              "title": "Folder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Piece"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UnreadablePiece"
+                      }
+                    ]
+                  },
+                  "title": "Response Pieces"
+                }
               }
             }
           },
-          "required": true
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Piece",
+        "description": "Create a piece (or a setup) of a project: of its content, of the\ntemplate of its folder, or a copy of another.",
+        "operationId": "create_piece",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NewFromTemplate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NewFromContent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NewFromCopy"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "template": "#/components/schemas/NewFromTemplate",
+                    "content": "#/components/schemas/NewFromContent",
+                    "copy": "#/components/schemas/NewFromCopy"
+                  }
+                },
+                "title": "New"
+              }
+            }
+          }
         },
         "responses": {
           "201": {
@@ -1463,8 +1514,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "string",
-                  "title": "Response Create Piece"
+                  "$ref": "#/components/schemas/Piece"
                 }
               }
             }
@@ -1482,11 +1532,339 @@
         }
       }
     },
-    "/pieces/{path}": {
+    "/pieces/{folder}/{name}": {
       "get": {
         "summary": "Piece",
-        "description": "Return a piece (or a setup) of a project: its options.",
+        "description": "Return a piece (or a setup) of a project.",
         "operationId": "piece",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "galaxies",
+                "lenses",
+                "observations",
+                "datasets",
+                "params",
+                "fitters",
+                "noise",
+                "psfs",
+                "lsfs",
+                "setups",
+                "comparisons"
+              ],
+              "type": "string",
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Piece"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Write Piece",
+        "description": "Write what a piece (or a setup) has: its options that change (its\ncomments stay), and the values of a galaxy or a lens, all or none.",
+        "operationId": "write_piece",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "galaxies",
+                "lenses",
+                "observations",
+                "datasets",
+                "params",
+                "fitters",
+                "noise",
+                "psfs",
+                "lsfs",
+                "setups",
+                "comparisons"
+              ],
+              "type": "string",
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceContent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Piece"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Rename Piece",
+        "description": "Rename a piece (or a setup), and what names it with it; a galaxy or\na lens with its values, and a setup with its runs. Not while a run\nof a setup waits or is running.",
+        "operationId": "rename_piece",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "galaxies",
+                "lenses",
+                "observations",
+                "datasets",
+                "params",
+                "fitters",
+                "noise",
+                "psfs",
+                "lsfs",
+                "setups",
+                "comparisons"
+              ],
+              "type": "string",
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Piece"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Piece",
+        "description": "Delete a piece (or a setup): what names it still does, and its files\nof data stay, as do the runs of a setup, unless they are to go with\nit. Not while a run of a setup waits or is running.",
+        "operationId": "delete_piece",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "galaxies",
+                "lenses",
+                "observations",
+                "datasets",
+                "params",
+                "fitters",
+                "noise",
+                "psfs",
+                "lsfs",
+                "setups",
+                "comparisons"
+              ],
+              "type": "string",
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "with_runs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "With Runs"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pieces/{path}": {
+      "get": {
+        "summary": "File Options",
+        "description": "Return the options of a file (e.g. of the recipe of a run).",
+        "operationId": "file_options",
         "parameters": [
           {
             "name": "path",
@@ -1506,143 +1884,10 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Piece"
+                  "title": "Response File Options"
                 }
               }
             }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "summary": "Rename Piece",
-        "description": "Rename a piece (or a setup) of a project, and the pieces and setups\nthat name it with it, and a setup with its runs; return its new\npath. Not while a run of a setup waits or is running.",
-        "operationId": "rename_piece",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PieceRename"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "title": "Response Rename Piece"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Update Piece",
-        "description": "Write the content of a piece (or a setup) of a project: its options\nthat change (its comments stay).",
-        "operationId": "update_piece",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "title": "Content"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "summary": "Delete Piece",
-        "description": "Delete a piece (or a setup) of a project; the pieces and setups that\nname it still do (see references), and its files of data stay, as do\nthe runs of a setup, unless they are to go with it (runs). Not while\na run of a setup waits or is running.",
-        "operationId": "delete_piece",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          },
-          {
-            "name": "runs",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Runs"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
           },
           "default": {
             "description": "Why it was not done",
@@ -2094,50 +2339,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecipeChanges"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/references/{path}": {
-      "get": {
-        "summary": "References",
-        "description": "Return the pieces and setups of a project that name one of its\npieces.",
-        "operationId": "references",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PieceRef"
-                  },
-                  "title": "Response References"
                 }
               }
             }
@@ -4659,20 +4860,6 @@
         ],
         "title": "ComponentType",
         "description": "A type of component: its role and its shape, the two halves of its\ntype (e.g. 'line' and 'thick_disk'), its parts, and the traits it\ntakes."
-      },
-      "CopyRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path"
-        ],
-        "title": "CopyRequest",
-        "description": "A piece (or a setup) of a project to copy: its path."
       },
       "CubeRenderInfo": {
         "properties": {
@@ -7258,6 +7445,126 @@
         "title": "MomentsView",
         "description": "The quick moment maps of a cube, by their names (ny, nx)."
       },
+      "NewFromContent": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of the parameters of a galaxy or a lens ({}: none is given);\nnull of any other piece."
+          },
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
+          },
+          "kind": {
+            "type": "string",
+            "const": "content",
+            "title": "Kind",
+            "default": "content"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content",
+          "folder",
+          "name",
+          "project"
+        ],
+        "title": "NewFromContent",
+        "description": "A new piece, of its content."
+      },
+      "NewFromCopy": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "copy",
+            "title": "Kind",
+            "default": "copy"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The name of the piece to copy."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "By default the first free one after it (e.g. disk_copy_2)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "folder",
+          "source"
+        ],
+        "title": "NewFromCopy",
+        "description": "A new piece, a copy of another of its folder: with the values of a\ngalaxy or a lens, without the runs of a setup."
+      },
+      "NewFromTemplate": {
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
+          },
+          "kind": {
+            "type": "string",
+            "const": "template",
+            "title": "Kind",
+            "default": "template"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder",
+          "name",
+          "project"
+        ],
+        "title": "NewFromTemplate",
+        "description": "A new piece, of the template of its folder."
+      },
       "Notes": {
         "properties": {
           "text": {
@@ -8137,20 +8444,87 @@
         "title": "PartRequest",
         "description": "A part that observations share to describe: the project of its\npiece, its family (a PSF, an LSF or a noise) and its options (its\nfiles relative to the project)."
       },
+      "Piece": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of the parameters of a galaxy or a lens ({}: none is given);\nnull of any other piece."
+          },
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "file": {
+            "type": "string",
+            "title": "File",
+            "description": "Its file, in the workspace."
+          },
+          "modified": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision",
+            "description": "It changes with its content and its values."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content",
+          "values",
+          "folder",
+          "name",
+          "project",
+          "file",
+          "modified",
+          "revision"
+        ],
+        "title": "Piece",
+        "description": "A piece (or a setup) of a project."
+      },
       "PieceContent": {
         "properties": {
           "content": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Content"
+            "$ref": "#/components/schemas/Options"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of the parameters of a galaxy or a lens ({}: none is given);\nnull of any other piece."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "content"
         ],
         "title": "PieceContent",
-        "description": "The content of a piece (its options; e.g. those of a dataset)."
+        "description": "What a piece (or a setup) has."
       },
       "PieceFolder": {
         "type": "string",
@@ -8195,6 +8569,21 @@
         "title": "PieceFolderFacts",
         "description": "A folder of the pieces of a project."
       },
+      "PieceName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PieceName",
+        "description": "A name for a piece: its path in its folder, without .yaml."
+      },
       "PieceRef": {
         "properties": {
           "folder": {
@@ -8214,56 +8603,6 @@
         ],
         "title": "PieceRef",
         "description": "A piece (or a setup) of a project: its folder and its name."
-      },
-      "PieceRename": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "PieceRename",
-        "description": "The new name of a piece (a path in its folder, without .yaml)."
-      },
-      "PieceRequest": {
-        "properties": {
-          "project": {
-            "type": "string",
-            "title": "Project"
-          },
-          "folder": {
-            "type": "string",
-            "title": "Folder"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "content": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content"
-          }
-        },
-        "type": "object",
-        "required": [
-          "project",
-          "folder",
-          "name"
-        ],
-        "title": "PieceRequest",
-        "description": "A piece (or a setup) to create: its project, its folder\n(e.g. galaxies, psfs or setups), its name (its path in the folder,\nwithout .yaml), and its content (its options); by default, that of\nthe template of its folder."
       },
       "PieceSummary": {
         "properties": {
@@ -8307,6 +8646,21 @@
         ],
         "title": "PieceSummary",
         "description": "A piece (or a setup) of a project, but for its options."
+      },
+      "PieceText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PieceText",
+        "description": "The text of a piece, as a project writes it (YAML)."
       },
       "PlacementInfo": {
         "properties": {
@@ -10397,6 +10751,39 @@
             "type": "null"
           }
         ]
+      },
+      "UnreadablePiece": {
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder",
+          "name",
+          "file",
+          "problems"
+        ],
+        "title": "UnreadablePiece",
+        "description": "A piece (or a setup) of a project whose file cannot be read."
       },
       "UnreadableRun": {
         "properties": {

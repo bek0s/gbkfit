@@ -3,7 +3,6 @@
 import type { Item, Options } from '@/entities/fit/recipe';
 import { isObject } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
-import { blockPath, useProject } from '@/entities/project/queries';
 import { Thumbnail } from '@/features/viewers/Thumbnail';
 import { useGalaxyRender } from '@/shared/api/queries';
 
@@ -24,13 +23,9 @@ export function GalaxyPicture({
   size?: number;
   label: string;
 }) {
-  const info = useProject(project).data;
-  const values = usePiece(
-    item.piece !== null && valued.has(item.piece)
-      ? blockPath(project, info, 'params', item.piece)
-      : null,
-  ).data;
-  const properties = isObject(values) && isObject(values.properties) ? values.properties : {};
+  const hasValues = item.piece !== null && valued.has(item.piece);
+  const values = usePiece(project, 'params', hasValues ? item.piece : null).data?.content;
+  const properties = isObject(values?.properties) ? values.properties : {};
   const render = useGalaxyRender(project, options ?? undefined, properties, 'sky', 48).data;
   return (
     <Thumbnail

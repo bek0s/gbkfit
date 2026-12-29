@@ -1,17 +1,18 @@
-// What the page reads of projects and changes of them, with their keys in its
-// cache.
+// What the page reads of projects and changes of them (see also renew.ts:
+// what a change makes old).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ANY, call } from '@/shared/api/client';
 import type { ProjectName } from '@/shared/api/contract';
-import { keys } from '@/shared/api/queries';
-import { indexOf, type ProjectIndex } from './projectIndex';
+import { referencesTo, type Reference } from './links';
+import { indexOf, type PieceFolder } from './projectIndex';
+import { notesKey, projectChanged, projectQuery, projectsKey } from './renew';
 
 const pathsOf = (projects: ProjectName[]) => projects.map(({ path }) => path);
 
 // The paths of the projects of the workspace
 export function useProjects() {
   return useQuery({
-    queryKey: keys.projects,
+    queryKey: projectsKey,
     select: pathsOf,
     queryFn: () => call('get', '/projects'),
   });
@@ -19,34 +20,27 @@ export function useProjects() {
 
 // The index of a project (none: of no path)
 export function useProject(path: string | null) {
-  return useQuery({ ...projectQuery(path), select: indexOf });
+  return useQuery({ ...projectQuery(path ?? ''), enabled: path !== null, select: indexOf });
 }
 
-// The query of a project, as the server says it (none: of no path)
-export function projectQuery(path: string | null) {
-  return {
-    queryKey: keys.project(path ?? ''),
-    enabled: path !== null,
-    queryFn: () => call('get', '/projects/{project}', { path: { project: path ?? '' } }),
-  };
+// The blocks of a project that name one of its blocks (undefined: not known
+// yet)
+export function useReferences(
+  project: string,
+  folder: PieceFolder,
+  name: string,
+): Reference[] | undefined {
+  const index = useProject(project).data;
+  return index && referencesTo(index.links, { folder, name });
 }
 
 // The file of a block of a project by its folder and name: the one the
 // project lists (YAML or JSON), or the YAML file of a new one (as
-// joinPath, which this module cannot import: it imports this module)
-export function blockPath(
-  project: string,
-  info: ProjectIndex | undefined,
-  folder: string,
-  name: string,
-): string {
-  const file = `${folder}/${name}.yaml`;
-  return info?.pieceOf(folder, name)?.file ?? (project === '.' ? file : `${project}/${file}`);
-}
-
-// The file of a block of a project (see blockPath), as the project is read
+// joinPath of features/data-files)
 export function useBlockPath(project: string, folder: string, name: string): string {
-  return blockPath(project, useProject(project).data, folder, name);
+  const file = `${folder}/${name}.yaml`;
+  const listed = useProject(project).data?.pieceOf(folder, name)?.file;
+  return listed ?? (project === '.' ? file : `${project}/${file}`);
 }
 
 // Make a project in a folder of the workspace
@@ -54,7 +48,7 @@ export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (path: string) => call('post', '/projects', { body: { path } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
+    onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
   });
 }
 
@@ -64,7 +58,7 @@ export function useRenameProject() {
   return useMutation({
     mutationFn: ({ path, to }: { path: string; to: string }) =>
       call('patch', '/projects/{project}', { path: { project: path }, body: { path: to } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
+    onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
   });
 }
 
@@ -85,14 +79,14 @@ export function useDeleteProject() {
     mutationFn: async (path: string) => {
       await call('delete', '/projects/{project}', { path: { project: path } });
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
+    onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
   });
 }
 
 // The notes of a project ('' if it has none)
 export function useNotes(project: string) {
   return useQuery({
-    queryKey: ['notes', project],
+    queryKey: notesKey(project),
     queryFn: () => call('get', '/notes/{project}', { path: { project } }),
   });
 }
@@ -103,10 +97,9 @@ export function useSaveNotes(project: string) {
   return useMutation({
     mutationFn: (text: string) =>
       call('put', '/notes/{project}', { path: { project }, body: { text }, basedOn: ANY }),
-    // (they are of the revision of the project)
     onSuccess: (notes) => {
-      client.setQueryData(['notes', project], notes);
-      return client.invalidateQueries({ queryKey: keys.project(project) });
+      client.setQueryData(notesKey(project), notes);
+      return projectChanged(client, project);
     },
   });
 }

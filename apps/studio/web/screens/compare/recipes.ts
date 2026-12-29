@@ -16,8 +16,7 @@ import {
   type Options,
   type Schema,
 } from '@/entities/library/schema';
-import { usePieces } from '@/entities/piece/queries';
-import { useManifests, useRunProductTexts } from '@/shared/api/queries';
+import { useFilesOptions, useManifests, useRunProductTexts } from '@/shared/api/queries';
 import type { CompareResult } from './results';
 
 interface Difference {
@@ -43,7 +42,7 @@ const PIECES = [
 export function useDifferences(results: CompareResult[]): Difference[] {
   const defs = useDefs();
   const runs = results.map((result) => result.run);
-  const configs = usePieces(
+  const configs = useFilesOptions(
     useManifests(runs).map((manifest, i) => {
       const config = manifest?.products.find((product) => product.kind === 'config');
       return config ? `${runs[i]}/${String(config.path)}` : null;

@@ -10,15 +10,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
-import {
-  useCopyBlock,
-  useDeleteBlock,
-  useReferences,
-  useRenameBlock,
-} from '@/entities/piece/queries';
+import { useCopyBlock, useDeleteBlock, useRenameBlock } from '@/entities/piece/queries';
 import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
 import { blockMoved, go, usePlace } from '@/entities/project/place';
-import { useBlockPath } from '@/entities/project/queries';
+import { useReferences } from '@/entities/project/queries';
 import { fitMoved, useRunsOf } from '@/entities/run/queries';
 import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
@@ -59,13 +54,15 @@ export function useBlockActions(
   const [renaming, setRenaming] = useState(isNew);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const path = useBlockPath(project, folder, name);
   const copy = useCopyBlock(project);
   const older = useOlder();
   const exported = folder === 'setups';
   // (the copy opens)
   const duplicate = () =>
-    copy.mutate(path, { onSuccess: ({ name: made }) => go({ kind: 'block', folder, name: made }) });
+    copy.mutate(
+      { folder, name },
+      { onSuccess: ({ name: made }) => go({ kind: 'block', folder, name: made }) },
+    );
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
     { label: 'Duplicate', onClick: duplicate },
@@ -91,7 +88,6 @@ export function useBlockActions(
       project={project}
       folder={folder}
       name={name}
-      path={path}
       onClose={() => setDeleting(false)}
     />
   ) : exporting ? (
@@ -101,7 +97,7 @@ export function useBlockActions(
       <Failure>{copy.error.message}</Failure>
     </Dialog>
   ) : null;
-  return { path, entries, title, renaming, setRenaming, dialog };
+  return { entries, title, renaming, setRenaming, dialog };
 }
 
 export function useBlockHead(
@@ -111,7 +107,6 @@ export function useBlockHead(
   onScreen?: OnScreen,
 ) {
   const {
-    path,
     entries,
     title: does,
     renaming,
@@ -125,7 +120,6 @@ export function useBlockHead(
       project={project}
       folder={folder}
       name={name}
-      path={path}
       renaming={renaming}
       onRenaming={setRenaming}
     />
@@ -168,27 +162,19 @@ function BlockTitle({
   project,
   folder,
   name,
-  path,
   renaming,
   onRenaming,
 }: {
   project: string;
   folder: BlockFolder;
   name: string;
-  path: string;
   renaming: boolean;
   onRenaming: (renaming: boolean) => void;
 }) {
   const what = inSentence(BLOCK_KINDS[folder].one);
   if (renaming)
     return (
-      <TitleInput
-        project={project}
-        folder={folder}
-        name={name}
-        path={path}
-        onDone={() => onRenaming(false)}
-      />
+      <TitleInput project={project} folder={folder} name={name} onDone={() => onRenaming(false)} />
     );
   return (
     <h1 className="block-title">
@@ -208,8 +194,6 @@ interface RenameProps {
   project: string;
   folder: BlockFolder;
   name: string;
-  // The path of its file in the workspace
-  path: string;
   onDone: () => void;
 }
 
@@ -246,7 +230,7 @@ export function NameInput(props: RenameProps) {
 
 // The state of a name being renamed: as typed, the error of the rename
 // (if any), and the props of its input
-function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
+function useRenaming({ project, folder, name, onDone }: RenameProps) {
   const client = useQueryClient();
   const rename = useRenameBlock(project);
   const [typed, setTyped] = useState(name);
@@ -269,7 +253,7 @@ function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
       return;
     }
     rename.mutate(
-      { path, folder, from: name, to: next },
+      { folder, name, to: next },
       {
         onSuccess: () => {
           dropped.current = true;
@@ -304,8 +288,6 @@ interface DialogProps {
   project: string;
   folder: BlockFolder;
   name: string;
-  // The path of its file in the workspace
-  path: string;
   onClose: () => void;
 }
 
@@ -319,12 +301,12 @@ export function NamedList({ names }: { names: string[] }) {
   ));
 }
 
-function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
+function DeleteDialog({ project, folder, name, onClose }: DialogProps) {
   const client = useQueryClient();
   const remove = useDeleteBlock(project);
-  const references = useReferences(path);
+  const references = useReferences(project, folder, name);
   // (not the comparisons of its fits, whose runs keep what they fitted)
-  const named = (references.data ?? []).filter((block) => block.folder !== 'comparisons');
+  const named = (references ?? []).filter((block) => block.folder !== 'comparisons');
   const isMixed = named.some((block) => block.folder !== named[0].folder);
   const what = inSentence(BLOCK_KINDS[folder].one);
   // (of a fit: its runs, by their folders, which it asks about)
@@ -334,7 +316,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   const comparing = useComparing(project, runs);
   const deleteIt = (withRuns: boolean) =>
     remove.mutate(
-      { path, runs: withRuns },
+      { folder, name, withRuns },
       {
         onSuccess: () => {
           onClose();
@@ -352,7 +334,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
       }
       action={runs.length > 0 ? 'Delete with runs' : 'Delete'}
       kind="danger"
-      disabled={references.isPending || (isFit && ofFit === undefined) || remove.isPending}
+      disabled={references === undefined || (isFit && ofFit === undefined) || remove.isPending}
       error={remove.error}
       others={
         runs.length > 0 && (

@@ -2,7 +2,7 @@
 // does (see ScreenHead).
 import { isSame } from '@/shared/lib/same';
 import type { Draft } from './useDraft';
-import { useSaveBlocks } from './useSaveBlocks';
+import { useSaveBlock } from './useSaveBlock';
 
 export interface Saving {
   dirty: boolean;
@@ -29,16 +29,16 @@ export interface Completion<T> {
 }
 
 export function useSaving<T>(draft: Draft<T>, completion: Completion<T> | null = null): Saving {
-  const { project, blocks, value, isEdited, undo, redo, revert, canUndo, canRedo } = draft;
-  const saving = useSaveBlocks(project, blocks, !draft.isAsSaved);
+  const { project, block, piece, value, isEdited, undo, redo, revert, canUndo, canRedo } = draft;
+  const saving = useSaveBlock(project, block, piece, !draft.isAsSaved);
   const lacking =
     completion !== null && value !== undefined && !isEdited ? completion.lackingOf(value) : 0;
   const save = async () => {
-    if (value === undefined) return;
+    if (piece === undefined || value === undefined) return;
     const completed = completion?.complete(value) ?? value;
-    const contents = draft.write(completed);
-    if (blocks.every(({ saved }, i) => isSame(contents[i], saved))) return;
-    if (await saving.save(contents)) draft.settle(value, completed);
+    const has = draft.write(completed);
+    if (isSame(has, { content: piece.content, values: piece.values })) return;
+    if (await saving.save(has)) draft.settle(value, completed);
   };
   return {
     dirty: isEdited || lacking > 0,

@@ -83,7 +83,7 @@ export function FitterScreen({ name }: { name: string }) {
                 <Section id="ft-options" title="Options">
                   <FitterOptionRows ctx={ctx} options={options} path={[]} onChange={edited.set} />
                 </Section>
-                <UsedBy path={edited.path} />
+                <UsedBy project={project} folder="fitters" name={name} />
               </Sheet>
             }
             picture={

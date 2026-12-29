@@ -9,6 +9,7 @@ import {
   useQuery,
   type QueryClient,
 } from '@tanstack/react-query';
+import { projectChanged, runsKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
 import type { AnyRun, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
 import { newId } from '@/shared/lib/ids';
@@ -22,7 +23,7 @@ const TRIES = 5;
 
 export const runsQuery = (project: string) =>
   queryOptions({
-    queryKey: ['runs', project] as const,
+    queryKey: runsKey(project),
     queryFn: async ({ signal }): Promise<Runs> => {
       for (let tried = 1; ; tried++) {
         const runs = await call('get', '/runs', { query: { project }, signal });
@@ -64,10 +65,7 @@ export function runChanged(client: QueryClient, run: Run): void {
 export function runDeleted(client: QueryClient, { project, run, order }: RunDeleted): void {
   change(client, project, order, (runs) => runs.filter((one) => one.run !== run));
   client.removeQueries({ predicate: naming(run) });
-  void client.invalidateQueries({
-    queryKey: ['piece'],
-    predicate: ({ queryKey }) => String(queryKey[1]).includes('comparisons/'),
-  });
+  void projectChanged(client, project);
 }
 
 // Whether what was read is of a run, or of a file of it

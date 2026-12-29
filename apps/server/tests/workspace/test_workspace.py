@@ -10,14 +10,18 @@ import pytest
 from astropy.io import fits
 
 import gbkfit.project
-from gbkfit_server.errors import Invalid, NotFound
+from gbkfit_server.errors import Invalid, NotFound, Unavailable
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.data import import_data
 from gbkfit_server.workspace.pieces import (
-    copy_piece,
+    NewFromContent,
+    NewFromCopy,
+    PieceContent,
     create_piece,
-    update_piece,
+    delete_piece,
+    rename_piece,
+    write_piece,
 )
 from gbkfit_server.workspace.projects import (
     create_project,
@@ -43,20 +47,23 @@ def test_texts_are_written_in_utf_8(root, monkeypatch):
 
 @pytest.mark.parametrize('write', [
     lambda server: write_notes(server.workspace, 'study', 'new', ANY),
-    lambda server: create_piece(
-        server.workspace, 'study', 'comparisons', 'new', dict(runs=[])),
-    lambda server: update_piece(
-        server.workspace, 'study/comparisons/old.yaml', dict(runs=[])),
-    lambda server: copy_piece(server.workspace, 'study/params/disk.yaml'),
+    lambda server: create_piece(server.workspace, NewFromContent(
+        project='study', folder='comparisons', name='new',
+        content=dict(runs=[]))),
+    lambda server: write_piece(
+        server.workspace, 'study', 'comparisons', 'old',
+        PieceContent(content=dict(runs=[])), ANY),
+    lambda server: create_piece(server.workspace, NewFromCopy(
+        project='study', folder='params', source='disk')),
     lambda server: server.preferences.update(dict(theme='clay')),
 ], ids=['notes', 'new comparison', 'comparison', 'copy', 'preferences'])
 def test_a_write_that_fails_leaves_the_files_as_they_were(
         root, user_home, monkeypatch, write):
     server = Server(root, LocalExecutor())
     write_notes(server.workspace, 'study', 'old', ANY)
-    create_piece(
-        server.workspace, 'study', 'comparisons', 'old',
-        dict(runs=['runs/disk/1']))
+    create_piece(server.workspace, NewFromContent(
+        project='study', folder='comparisons', name='old',
+        content=dict(runs=['runs/disk/1'])))
     server.preferences.update(dict(theme='glacier'))
 
     def files():
@@ -72,6 +79,37 @@ def test_a_write_that_fails_leaves_the_files_as_they_were(
     # Said as it is, or as an error of the request
     with pytest.raises((OSError, Invalid), match='the disk is full'):
         write(server)
+    assert files() == before
+
+
+@pytest.mark.parametrize('write', [
+    lambda workspace: create_piece(workspace, NewFromContent(
+        project='study', folder='galaxies', name='new',
+        content=dict(components=[]), values=dict(xpos=1))),
+    lambda workspace: create_piece(workspace, NewFromCopy(
+        project='study', folder='galaxies', source='disk')),
+    lambda workspace: write_piece(
+        workspace, 'study', 'galaxies', 'disk',
+        PieceContent(content=dict(components=[]), values=dict(xpos=1)), ANY),
+    lambda workspace: rename_piece(
+        workspace, 'study', 'galaxies', 'disk', 'thin', ANY),
+    lambda workspace: delete_piece(
+        workspace, 'study', 'galaxies', 'disk', ANY),
+], ids=['new', 'copy', 'change', 'rename', 'delete'])
+def test_a_galaxy_and_its_values_are_written_both_or_neither(root, write):
+    def files():
+        return {
+            path: path.read_text(encoding='utf-8')
+            for path in pathlib.Path(root).rglob('*') if path.is_file()}
+
+    # Its values are the second of its files
+    before, params = files(), pathlib.Path(root, 'study/params')
+    params.chmod(0o500)
+    try:
+        with pytest.raises((OSError, Unavailable)):
+            write(Workspace(root))
+    finally:
+        params.chmod(0o700)
     assert files() == before
 
 
