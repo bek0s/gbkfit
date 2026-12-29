@@ -1,0 +1,7 @@
+@layer screens {
+  /* The names of the rows of the sheet are as wide in every part of it, so that their
+     values start at one edge */
+  .screen {
+    --named: 76px;
+  }
+}

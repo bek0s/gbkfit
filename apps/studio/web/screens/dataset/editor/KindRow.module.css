@@ -1,0 +1,12 @@
+@layer screens {
+  .kind {
+    display: grid;
+    grid-template-columns: var(--named) minmax(0, 1fr);
+    align-items: center;
+    padding: 9px var(--in);
+    border-bottom: 1px solid var(--line);
+  }
+  .kind b {
+    font: var(--text-heading);
+  }
+}

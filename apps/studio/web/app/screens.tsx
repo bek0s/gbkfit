@@ -5,8 +5,6 @@ import type { BlockFolder } from '@/entities/project/blockKinds';
 import type { SectionKey } from '@/entities/project/sections';
 import { lazyScreen, type LazyScreen } from './lazyScreen';
 
-const readDatasets = () => import('@/screens/dataset/DatasetScreen');
-
 export const SECTION_SCREENS: Record<SectionKey, LazyScreen<object>> = {
   home: lazyScreen(async () => (await import('@/screens/home/Home')).Home),
   data: lazyScreen(
@@ -26,7 +24,7 @@ export const SECTION_SCREENS: Record<SectionKey, LazyScreen<object>> = {
 };
 
 export const BLOCK_SCREENS: Record<BlockFolder, LazyScreen<{ name: string }>> = {
-  datasets: lazyScreen(async () => (await readDatasets()).Dataset),
+  datasets: lazyScreen(async () => (await import('@/screens/dataset/DatasetScreen')).DatasetScreen),
   observations: lazyScreen(
     async () => (await import('@/screens/observation/ObservationScreen')).ObservationScreen,
   ),
@@ -42,7 +40,9 @@ export const BLOCK_SCREENS: Record<BlockFolder, LazyScreen<{ name: string }>> = 
   ),
 };
 
-export const NewDatasetScreen = lazyScreen(async () => (await readDatasets()).NewDataset);
+export const NewDatasetScreen = lazyScreen(
+  async () => (await import('@/screens/dataset/NewDatasetScreen')).NewDatasetScreen,
+);
 
 // Read them all while the page is idle, so that none is waited for as it is
 // first shown (one that cannot be read now is, as it is shown)

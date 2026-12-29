@@ -38,6 +38,8 @@ export interface Selection {
   band: [number, number] | null;
 }
 
+export const NO_SELECTION: Selection = { region: null, band: null };
+
 export function DatasetViewer({
   resolved,
   dataset,
