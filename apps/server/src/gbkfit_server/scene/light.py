@@ -1,14 +1,12 @@
 """
-The fluxes of the light of the model of an observation: of all of it,
-and of each line of each of its parts (see parts).
+The light of the model of an observation: the flux of all of it, and of
+each line of each of its parts (see parts).
 """
 
-import dataclasses
 from collections.abc import Collection, Mapping
 
 import astropy.units as u
 import numpy as np
-from pydantic import BaseModel
 
 import gbkfit.units
 from gbkfit.grid import VelocityConvention
@@ -24,17 +22,16 @@ from gbkfit.observation import (
     ObservationSky,
 )
 from gbkfit.params import ParamValues
+from gbkfit_server.model import Model, Unit
 
 from .parts import Sight, SightPlan, emitting_components, sight_of
 from .sampling import channel_velocities
 
 
 __all__ = [
-    'Fluxes',
-    'FluxesInfo',
-    'PartFlux',
-    'PartFluxInfo',
-    'fluxes'
+    'Light',
+    'PartLight',
+    'light_of'
 ]
 
 
@@ -44,71 +41,43 @@ _PIXELS = (
     ObservationPixelSpectra)
 
 
-class PartFluxInfo(BaseModel):
-    """
-    The flux of a component (see PartFlux): its galaxy and its name
-    (null without names), its line (null of a component of one, or of
-    none), its flux, and its flux without the dust that dims it (null
-    without dust, or if it cannot be left out).
-    """
+class PartLight(Model):
+    """The light of a line of a component of a galaxy."""
     galaxy: str | None
+    """null: it has no name."""
     component: str | None
+    """null: it has no name."""
     line: str | None
+    """null: the component has one line, or none."""
     flux: float
-    undimmed: float | None
-
-
-class FluxesInfo(BaseModel):
+    unattenuated_flux: float | None
     """
-    The fluxes of the light that an observation sees, summed over its
-    field and its channels (see Fluxes): their unit ('' if its data have
-    none), that of all of it, and those of its parts.
+    Without the dust that dims it; null: there is none, or the galaxy
+    cannot be without it.
     """
-    unit: str
-    total: float
-    parts: list[PartFluxInfo]
 
 
-@dataclasses.dataclass
-class PartFlux:
+class Light(Model):
     """
-    The flux of a line of a component (see Fluxes): the galaxy and the
-    component, by name (None without one), the line (None of a component
-    of one line, or of none), its flux, and its flux without the dust
-    that dims it (None if there is no dust, or it cannot be left out).
+    The light of a model that an observation sees, summed over its field
+    and its channels.
     """
-    galaxy: str | None
-    component: str | None
-    line: str | None
-    flux: float
-    undimmed: float | None
+    unit: Unit
+    """null: its data have none, and a flux is the sum of the values."""
+    total: float | None
+    """null: the observation has no light in pixels."""
+    parts: tuple[PartLight, ...]
 
 
-@dataclasses.dataclass
-class Fluxes:
+def light_of(plan: GroupPlan, index: int, values: ParamValues) -> Light:
     """
-    The fluxes of the light that an observation sees, summed over its
-    field (and its channels): of all of it, and of each line of each
-    component; and their unit ('' if its data have none).
-    """
-    unit: str
-    total: float
-    parts: list[PartFlux]
-
-
-def fluxes(
-        plan: GroupPlan, index: int, values: ParamValues
-) -> Fluxes | None:
-    """
-    Return the fluxes of the light that the observation of the given
-    index of a planned group sees (see Fluxes), at the values of the
-    parameters of the group; None of an observation without pixels on
-    the sky, or without data of light (e.g. of velocities).
+    Return the light that the observation of the given index of a
+    planned group sees, at the values of the parameters of the group.
     """
     group = plan.group()
     observation = group.observations()[index]
     if not isinstance(observation, _PIXELS) or not observation.light_items():
-        return None
+        return Light(unit=None, total=None, parts=())
     measure = _Measure(observation)
     sight = sight_of(plan, index, values)
     without_dust = _without_dust(plan, sight, values)
@@ -117,18 +86,21 @@ def fluxes(
         galaxy = group.galaxies()[g]
         for i in components:
             ratios = _line_ratios(group, observation, g, i)
-            seen, *undimmed = (
+            seen, *unattenuated = (
                 _line_fluxes(
                     SightPlan(plan, index, light.of({g: (i,)}), values),
                     ratios, measure)
                 for light in (sight, without_dust) if light is not None)
             parts += [
-                PartFlux(
-                    galaxy.name(), galaxy.components()[i].name(), line,
-                    seen[line], undimmed[0][line] if undimmed else None)
+                PartLight(
+                    galaxy=galaxy.name(),
+                    component=galaxy.components()[i].name(), line=line,
+                    flux=seen[line], unattenuated_flux=unattenuated[0][line]
+                    if unattenuated else None)
                 for line in seen]
-    return Fluxes(
-        measure.unit, measure(plan.model_h(values)[index]), parts)
+    return Light(
+        unit=measure.unit, total=measure(plan.model_h(values)[index]),
+        parts=tuple(parts))
 
 
 def _without_dust(
@@ -240,8 +212,8 @@ class _Measure:
 
     Attributes
     ----------
-    unit : str
-        The unit of the fluxes; '' if the light has none (the flux is
+    unit : str or None
+        The unit of the fluxes; None if the light has none (the flux is
         then the sum of the values).
     """
 
@@ -249,7 +221,7 @@ class _Measure:
         [self._item] = observation.light_items()
         unit, beam = observation.model_unit(self._item)
         self._factor: float | np.ndarray = 1.0
-        self.unit = ''
+        self.unit: str | None = None
         if unit is None:
             return
         self._factor, unit = _per_pixel(observation, unit, beam)

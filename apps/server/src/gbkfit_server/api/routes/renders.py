@@ -25,14 +25,12 @@ from gbkfit_server.rendering.observed import (
     ObservedRequest,
 )
 from gbkfit_server.rendering.setup import (
-    SetupFluxesRequest,
     SetupObservedRequest,
 )
 from gbkfit_server.rendering.volume import (
     GalaxyVolumeInfo,
     GalaxyVolumeRequest,
 )
-from gbkfit_server.scene.fluxes import FluxesInfo
 from gbkfit_server.scene.placement import PlacementInfo
 from gbkfit_server.scene.rotation import RotationInfo
 from gbkfit_server.server import Server
@@ -184,23 +182,6 @@ async def view_setup_observed(
     """
     observed = await server.renders.render(request, gone)
     return _observed_info(server, observed)
-
-
-@router.post('/views/setup-fluxes')
-async def view_setup_fluxes(
-        server: ServerDep, request: SetupFluxesRequest,
-        gone: GoneDep) -> FluxesInfo | None:
-    """
-    Return the fluxes of the light of the model of a setup of a project
-    of the given options (or of its file), at the starts of its
-    parameters, as one of its observations sees it
-    (see Renders.setup_fluxes): of all of it, and of each line of each
-    component; null of an observation without light in pixels on the
-    sky.
-    """
-    fluxes = await server.renders.render(request, gone)
-    return None if fluxes is None else FluxesInfo.model_validate(
-        fluxes, from_attributes=True)
 
 
 def _observed_info(server: Server, observed: Observed) -> ObservedInfo:

@@ -9,9 +9,10 @@ from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
-from gbkfit_server.api.dependencies import ServerDep
+from gbkfit_server.api.dependencies import GoneDep, ServerDep
 from gbkfit_server.api.paths import RUN
 from gbkfit_server.processes.arrays import encode_arrays
+from gbkfit_server.rendering.run_light import RunLightRequest
 from gbkfit_server.runs.changes import RecipeChanges, RecipeChangesRequest
 from gbkfit_server.runs.details import RunDetail
 from gbkfit_server.runs.exports import Export
@@ -19,6 +20,7 @@ from gbkfit_server.runs.logs import Log
 from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.posteriors import Posterior
 from gbkfit_server.runs.progress import ProgressHistory
+from gbkfit_server.scene.light import Light
 from gbkfit_server.workspace.pieces import PieceText
 
 
@@ -124,6 +126,19 @@ def run_posterior(server: ServerDep, run: str) -> ArraysResponse:
     """
     header, samples = server.details.posterior(run)
     return ArraysResponse(encode_arrays(header, dict(samples=samples)))
+
+
+@router.get(f'/runs/{RUN}/light')
+async def run_light(
+        server: ServerDep, run: str, gone: GoneDep,
+        observation: Annotated[int, Query(ge=0)] = 0
+) -> Light:
+    """
+    Return the light of a run at its best fit, as one of its
+    observations sees it: that of each line of each component, with and
+    without the dust.
+    """
+    return await server.renders.render(RunLightRequest(run, observation), gone)
 
 
 @router.post('/recipe-changes')

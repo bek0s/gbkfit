@@ -1,9 +1,8 @@
-// The light of the parts of a model at the best fit of a run (see the
-// server's /views/setup-fluxes): through each observation of its light in
-// pixels, the flux of each galaxy, component and line inside its field,
-// its share of the whole, and of a model with dust, its flux without it
-// and how much of it the dust takes.
-import type { SetupFluxes } from '@/shared/api/queries';
+// The light of the parts of a model at the best fit of a run: through each
+// observation of its light in pixels, the flux of each galaxy, component and
+// line inside its field, its share of the whole, and of a model with dust,
+// its flux without it and how much of it the dust takes.
+import type { Light, PartLight } from '@/shared/api/contract';
 import { readable, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 
@@ -15,37 +14,35 @@ interface Row {
   name: string;
   depth: number;
   flux: number;
-  undimmed: number | null;
+  unattenuated: number | null;
 }
 
-type PartFlux = SetupFluxes['parts'][number];
-
-// The parts of fluxes, by a name of each, in their order
-function groupBy(parts: PartFlux[], by: 'galaxy' | 'component'): PartFlux[][] {
-  const groups = new Map<string | null, PartFlux[]>();
+// The parts of light, by a name of each, in their order
+function groupBy(parts: PartLight[], by: 'galaxy' | 'component'): PartLight[][] {
+  const groups = new Map<string | null, PartLight[]>();
   for (const part of parts) groups.set(part[by], [...(groups.get(part[by]) ?? []), part]);
   return [...groups.values()];
 }
 
 // The row of parts in all
-function rowOf(key: string, name: string, depth: number, parts: PartFlux[]): Row {
-  const undimmed = parts.map((part) => part.undimmed);
+function rowOf(key: string, name: string, depth: number, parts: PartLight[]): Row {
+  const unattenuated = parts.map((part) => part.unattenuated_flux);
   return {
     key,
     name,
     depth,
     flux: parts.reduce((sum, part) => sum + part.flux, 0),
-    undimmed: undimmed.every((flux) => flux !== null)
-      ? undimmed.reduce((sum, flux) => sum + flux, 0)
+    unattenuated: unattenuated.every((flux) => flux !== null)
+      ? unattenuated.reduce((sum, flux) => sum + flux, 0)
       : null,
   };
 }
 
-// The rows of fluxes: of each galaxy, if several; within it, of each of
+// The rows of light: of each galaxy, if several; within it, of each of
 // its components, if several; and within that, of each of its lines, if
 // several; then the whole, of several
-function rowsOfFluxes(fluxes: SetupFluxes): Row[] {
-  const galaxies = groupBy(fluxes.parts, 'galaxy');
+function rowsOf(parts: PartLight[]): Row[] {
+  const galaxies = groupBy(parts, 'galaxy');
   const rows = galaxies.flatMap((galaxy, g) => {
     const components = groupBy(galaxy, 'component');
     const named = galaxies.length > 1;
@@ -66,12 +63,12 @@ function rowsOfFluxes(fluxes: SetupFluxes): Row[] {
       }),
     ];
   });
-  return fluxes.parts.length > 1 ? [...rows, rowOf('whole', 'Everything', 0, fluxes.parts)] : rows;
+  return parts.length > 1 ? [...rows, rowOf('whole', 'Everything', 0, parts)] : rows;
 }
 
-export function FluxTable({ fluxes }: { fluxes: SetupFluxes }) {
-  const rows = rowsOfFluxes(fluxes);
-  const dusty = rows.some((row) => row.undimmed !== null);
+export function LightTable({ light: { unit, total, parts } }: { light: Light }) {
+  const rows = rowsOf(parts);
+  const dusty = rows.some((row) => row.unattenuated !== null);
   const percent = (fraction: number) => `${significant(100 * fraction, 2)}%`;
   return (
     <table className="fit-light">
@@ -89,17 +86,17 @@ export function FluxTable({ fluxes }: { fluxes: SetupFluxes }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ key, name, depth, flux, undimmed }) => (
+        {rows.map(({ key, name, depth, flux, unattenuated }) => (
           <tr key={key} data-whole={key === 'whole' || undefined}>
             <td style={{ paddingLeft: 14 * depth }}>{name}</td>
             <td>
-              {readable(flux, 4)} <i>{unitText(fluxes.unit)}</i>
+              {readable(flux, 4)} <i>{unitText(unit)}</i>
             </td>
-            {rows.length > 1 && <td>{percent(flux / fluxes.total)}</td>}
+            {rows.length > 1 && <td>{percent(flux / total!)}</td>}
             {dusty && (
               <>
-                <td>{undimmed === null ? '–' : significant(undimmed, 4)}</td>
-                <td>{undimmed === null ? '–' : percent(1 - flux / undimmed)}</td>
+                <td>{unattenuated === null ? '–' : significant(unattenuated, 4)}</td>
+                <td>{unattenuated === null ? '–' : percent(1 - flux / unattenuated)}</td>
               </>
             )}
           </tr>

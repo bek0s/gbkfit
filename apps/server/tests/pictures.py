@@ -24,7 +24,9 @@ from gbkfit_server.rendering.evaluations import (
     FitsRequest,
     ViewsRequest,
 )
-from gbkfit_server.rendering.setup import SetupFluxesRequest
+from gbkfit_server.rendering.fitted import evaluated_setup
+from gbkfit_server.rendering.setup import setup_texts
+from gbkfit_server.scene.light import light_of
 from gbkfit_server.workspace.workspace import Workspace
 
 from stand_ins import RendersHere
@@ -172,8 +174,7 @@ class Pictures:
 
     def flux(self, **setup):
         """The flux of the model of a setup, and its unit."""
-        light = asyncio.run(self._renders.render(SetupFluxesRequest(
-            path='study/setups/tried.yaml', setup=setup)))
+        light = asyncio.run(self._renders.render(_LightOfSetup(setup)))
         return light.total, light.unit
 
     def header(self, path):
@@ -203,6 +204,21 @@ class Pictures:
 async def _stays():
     """The client of a picture does not go away."""
     await asyncio.Event().wait()
+
+
+@dataclasses.dataclass
+class _LightOfSetup:
+    """The light of a setup of the project, at its starts."""
+    setup: dict[str, Any]
+    title = 'the light of a setup'
+
+    def render(self, context):
+        """Return the light that its first observation sees."""
+        filename = context.workspace.path('study/setups/tried.yaml')
+        with evaluated_setup(
+                context, filename, setup_texts(filename, self.setup), 0,
+                []) as (_, loaded, evaluation):
+            return light_of(loaded.group_plan(), 0, evaluation.values)
 
 
 def _of_dataset(dataset):

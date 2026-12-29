@@ -1,6 +1,6 @@
 """
 The model of a setup at the starts of its parameters, as a fit evaluates
-it: as one of its observations sees it, and the fluxes of its light.
+it, as one of its observations sees it.
 """
 
 import contextlib
@@ -18,7 +18,6 @@ from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit.observation import ObservationGroup
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.cube_lines import lines_in_cube
-from gbkfit_server.scene.fluxes import Fluxes, fluxes
 from gbkfit_server.scene.parts import part_model, parts_of
 from gbkfit_server.scene.placement import (
     galaxy_values,
@@ -36,7 +35,6 @@ from .request import file_title
 
 
 __all__ = [
-    'SetupFluxesRequest',
     'SetupObservedRequest',
     'best_fit_file',
     'current_texts',
@@ -83,27 +81,6 @@ class _SetupAsked(BaseModel):
                 context, filename, texts, self.observation, notes) as (
                 _, loaded, evaluation):
             yield loaded, evaluation
-
-
-class SetupFluxesRequest(_SetupAsked):
-    """
-    A setup whose fluxes to give at the starts of its parameters
-    (see Renders.setup_fluxes), with the index of its observation that
-    sees it.
-    """
-
-    @property
-    def title(self) -> str:
-        return f"the fluxes of {_title_of(self.path)}"
-
-    def render(self, context: RenderContext) -> Fluxes | None:
-        """
-        Return the fluxes of the light of the model, as the observation
-        sees it (see scene.fluxes).
-        """
-        with self.evaluated(context, []) as (loaded, evaluation):
-            return fluxes(
-                loaded.group_plan(), self.observation, evaluation.values)
 
 
 class SetupObservedRequest(_SetupAsked):

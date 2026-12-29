@@ -9,12 +9,13 @@ import type { FitRun } from '@/entities/fit/run';
 import { useDefs } from '@/entities/library/queries';
 import { isObject, titleOf } from '@/entities/library/schema';
 import { meritOf, progressText } from '@/entities/run/progress';
+import { useRunLight } from '@/entities/run/queries';
 import { errorsOf, EVIDENCE_NOTE, evidenceText } from '@/entities/run/result';
-import type { FitResult } from '@/shared/api/contract';
-import { useSetupFluxes, type SetupObserved } from '@/shared/api/queries';
+import type { AnyRun, FitResult } from '@/shared/api/contract';
+import type { SetupObserved } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { Failure, Note } from '@/shared/ui/state/Note';
-import { FluxTable } from './Light';
+import { LightTable } from './Light';
 
 export function RunStatistics({
   run,
@@ -103,7 +104,7 @@ export function RunStatistics({
       )}
       {result && run.bestFit && (
         <Light
-          path={run.entry.run}
+          run={run.entry}
           observations={run.observations.map(({ name }) => name)}
           isReady={merits !== null}
         />
@@ -141,27 +142,27 @@ function errorsNote(result: FitResult, isStopped: boolean): string | null {
 // (one without light in pixels has none), once the board has its model,
 // which the server draws first
 function Light({
-  path,
+  run,
   observations,
   isReady,
 }: {
-  path: string;
+  run: AnyRun;
   observations: (string | null)[];
   isReady: boolean;
 }) {
-  const seen = useSetupFluxes(path, observations.length, isReady);
+  const seen = useRunLight(run, observations.length, isReady);
   const shown = seen
-    .map((fluxes, i) => ({ fluxes, name: observations[i] ?? `Observation ${i + 1}` }))
-    .filter(({ fluxes }) => fluxes.data !== null);
-  return shown.map(({ fluxes, name }) => (
+    .map((light, i) => ({ light, name: observations[i] ?? `Observation ${i + 1}` }))
+    .filter(({ light }) => light.data?.total !== null);
+  return shown.map(({ light, name }) => (
     <section key={name}>
       <h3 title="The flux inside the field, summed over the channels, as the observation sees it">
         Light{observations.length > 1 && <span> through {name}</span>}
       </h3>
-      {fluxes.error ? (
-        <Failure>{fluxes.error.message}</Failure>
-      ) : fluxes.data ? (
-        <FluxTable fluxes={fluxes.data} />
+      {light.error ? (
+        <Failure>{light.error.message}</Failure>
+      ) : light.data ? (
+        <LightTable light={light.data} />
       ) : (
         <Note>Evaluating…</Note>
       )}

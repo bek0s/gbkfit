@@ -185,12 +185,14 @@ def test_a_part_of_the_best_fit_of_a_run_is_seen_alone(client, root):
     assert [array['kind'] for array in west['arrays']] == ['model']
     refused = observed(part='north')
     assert refused.status_code == 422 and 'north' in refused.text
-    fluxes = client.post(
-        '/api/v1/views/setup-fluxes', json=dict(path=path)).json()
-    assert [part['galaxy'] for part in fluxes['parts']] == ['east', 'west']
-    east, west = (part['flux'] for part in fluxes['parts'])
+    light = client.get(f'/api/v1/runs/{path}/light').json()
+    assert [part['galaxy'] for part in light['parts']] == ['east', 'west']
+    east, west = (part['flux'] for part in light['parts'])
     assert west == pytest.approx(3 * east, rel=1e-3)
-    assert fluxes['total'] == pytest.approx(east + west)
+    assert light['total'] == pytest.approx(east + west)
+    refused = client.get(f'/api/v1/runs/{path}/light', params=dict(
+        observation=1))
+    assert refused.status_code == 422
 
 
 def test_a_run_without_a_best_fit_is_not_observed(client, root):

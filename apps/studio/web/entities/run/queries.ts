@@ -185,6 +185,28 @@ export function useRunRecipe(run: AnyRun | null) {
   });
 }
 
+/**
+ * The light of a run at its best fit, through each of so many of its
+ * observations, in their order; none until ready.
+ */
+export function useRunLight(run: AnyRun, observations: number, isReady: boolean) {
+  const { queryKey, enabled, placeholderData } = ofRun(run, 'light');
+  return useQueries({
+    queries: Array.from({ length: observations }, (_, observation) => ({
+      queryKey: [...queryKey, observation],
+      enabled: enabled && isReady,
+      placeholderData,
+      retry: false,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        call('get', '/runs/{run}/light', {
+          path: { run: run.run },
+          query: { observation },
+          signal,
+        }),
+    })),
+  });
+}
+
 /** How often the log of a run that goes is read (ms). */
 const LOG_EVERY = 3000;
 

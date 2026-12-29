@@ -1,6 +1,6 @@
 """
 Tests for the parts of the model of an observation (its galaxies and
-their components, each seen alone) and their fluxes.
+their components, each seen alone) and their light.
 """
 
 import numpy as np
@@ -11,7 +11,7 @@ from gbkfit.lensing import Lens, LensSIE
 from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.params import ParamSpace
-from gbkfit_server.scene.fluxes import fluxes
+from gbkfit_server.scene.light import light_of
 from gbkfit_server.scene.parts import part_model, parts_of
 
 
@@ -108,11 +108,11 @@ def test_a_model_of_one_part_has_none():
     assert parts_of(plan.group(), 0) == []
 
 
-def test_the_fluxes_are_of_each_line_and_without_the_dust():
+def test_the_light_is_of_each_line_and_without_the_dust():
     plan, values = dusty_pair()
-    result = fluxes(plan, 0, values)
+    result = light_of(plan, 0, values)
     # No data give the unit of the light
-    assert result.unit == ''
+    assert result.unit is None
     found = {(p.galaxy, p.component, p.line): p for p in result.parts}
     assert list(found) == [
         (galaxy, component, line)
@@ -125,13 +125,13 @@ def test_the_fluxes_are_of_each_line_and_without_the_dust():
             ('near', 'disk', 0.5), ('near', 'inner', 2), ('far', 'disk', 0.3)):
         first, second = (found[galaxy, component, line] for line in LINES)
         assert second.flux == pytest.approx(ratio * first.flux, rel=1e-3)
-        assert second.undimmed == pytest.approx(
-            ratio * first.undimmed, rel=1e-3)
-        assert 0 < first.flux < 0.9 * first.undimmed
+        assert second.unattenuated_flux == pytest.approx(
+            ratio * first.unattenuated_flux, rel=1e-3)
+        assert 0 < first.flux < 0.9 * first.unattenuated_flux
     # The light of the galaxy behind, without that in front
     alone, values = dusty_pair(seen=[['far']])
-    assert fluxes(alone, 0, values).total == pytest.approx(sum(
-        found['far', 'disk', line].undimmed for line in LINES), rel=1e-4)
+    assert light_of(alone, 0, values).total == pytest.approx(sum(
+        found['far', 'disk', line].unattenuated_flux for line in LINES), rel=1e-4)
 
 
 @pytest.mark.parametrize('observation, expected, unit', [
@@ -144,7 +144,7 @@ def test_the_fluxes_are_of_each_line_and_without_the_dust():
     (dict(type='pixel_brightness', size=[24, 24], step=[0.5, 0.5],
           unit='mJy/arcsec2'), 0.25, 'mJy'),
 ])
-def test_the_fluxes_have_the_unit_of_the_light(observation, expected, unit):
+def test_a_flux_has_the_unit_of_the_light(observation, expected, unit):
     kind = 'line' if observation['type'] == 'pixel_spectra' else 'continuum'
     motions = dict(
         vptraits=dict(type='uniform', direction='tan'),
@@ -155,7 +155,7 @@ def test_the_fluxes_have_the_unit_of_the_light(observation, expected, unit):
             | RINGS | motions]), observation,
         FRAME | dict(rpt_a=1, rpt_s=2)
         | (VELOCITIES if kind == 'line' else {}))
-    result = fluxes(plan, 0, values)
+    result = light_of(plan, 0, values)
     [data] = [item.data for item in plan.model_h(values)[0].values()]
     assert result.total == pytest.approx(
         data.sum(dtype=float) * expected, rel=1e-6)
@@ -163,7 +163,7 @@ def test_the_fluxes_have_the_unit_of_the_light(observation, expected, unit):
         == gbkfit.units.parse_unit(unit)
     [part] = result.parts
     assert part.flux == pytest.approx(result.total)
-    assert part.undimmed is None
+    assert part.unattenuated_flux is None
 
 
 def test_the_parts_before_and_behind_a_lens_sum_to_the_image():

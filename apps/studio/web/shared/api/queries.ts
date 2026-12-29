@@ -1050,26 +1050,6 @@ function setupObservedQuery(
   };
 }
 
-// The fluxes of the light of the model of a setup, as its file has it (e.g.
-// the best fit of a run), through each of so many of its observations (see
-// the server's /views/setup-fluxes; null of one without light in pixels),
-// in their order; none until ready
-export function useSetupFluxes(path: string, observations: number, ready: boolean) {
-  return useQueries({
-    queries: Array.from({ length: observations }, (_, observation) => ({
-      queryKey: keys.view('setup-fluxes', path, observation),
-      enabled: ready,
-      retry: false,
-      staleTime: Infinity,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        call('post', '/views/setup-fluxes', { signal, body: { path, observation } }),
-    })),
-  });
-}
-
-// The fluxes that an observation sees (see useSetupFluxes)
-export type SetupFluxes = NonNullable<ReturnType<typeof useSetupFluxes>[number]['data']>;
-
 // A setup observed (see useSetupObserved)
 export type SetupObserved = NonNullable<ReturnType<typeof useSetupObserved>['data']>;
 

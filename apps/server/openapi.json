@@ -2470,6 +2470,57 @@
         }
       }
     },
+    "/runs/{run}/light": {
+      "get": {
+        "summary": "Run Light",
+        "description": "Return the light of a run at its best fit, as one of its\nobservations sees it: that of each line of each component, with and\nwithout the dust.",
+        "operationId": "run_light",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "observation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Observation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Light"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{run}/log": {
       "get": {
         "summary": "Run Log",
@@ -4030,53 +4081,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FitCurvesInfo"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Why it was not done",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorInfo"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/views/setup-fluxes": {
-      "post": {
-        "summary": "View Setup Fluxes",
-        "description": "Return the fluxes of the light of the model of a setup of a project\nof the given options (or of its file), at the starts of its\nparameters, as one of its observations sees it\n(see Renders.setup_fluxes): of all of it, and of each line of each\ncomponent; null of an observation without light in pixels on the\nsky.",
-        "operationId": "view_setup_fluxes",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetupFluxesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/FluxesInfo"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response View Setup Fluxes"
                 }
               }
             }
@@ -7329,33 +7333,6 @@
         "title": "FitterRequest",
         "description": "A fitter to describe: the project of its piece and its options (its\nfiles relative to the project)."
       },
-      "FluxesInfo": {
-        "properties": {
-          "unit": {
-            "type": "string",
-            "title": "Unit"
-          },
-          "total": {
-            "type": "number",
-            "title": "Total"
-          },
-          "parts": {
-            "items": {
-              "$ref": "#/components/schemas/PartFluxInfo"
-            },
-            "type": "array",
-            "title": "Parts"
-          }
-        },
-        "type": "object",
-        "required": [
-          "unit",
-          "total",
-          "parts"
-        ],
-        "title": "FluxesInfo",
-        "description": "The fluxes of the light that an observation sees, summed over its\nfield and its channels (see Fluxes): their unit ('' if its data have\nnone), that of all of it, and those of its parts."
-      },
       "Folder": {
         "properties": {
           "path": {
@@ -8578,6 +8555,42 @@
         ],
         "title": "Library",
         "description": "What the library has to choose from: it changes with it only."
+      },
+      "Light": {
+        "properties": {
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "null: its data have none, and a flux is the sum of the values."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "null: the observation has no light in pixels."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartLight"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "unit",
+          "total",
+          "parts"
+        ],
+        "title": "Light",
+        "description": "The light of a model that an observation sees, summed over its field\nand its channels."
       },
       "LightKind": {
         "type": "string",
@@ -10033,68 +10046,6 @@
         "title": "ParamInfo",
         "description": "A parameter of a piece (see gbkfit's ParamDesc): its name, its title\nand description, its number of elements, default, unit, valid range\nand period, and the option of the piece that makes it, as a path\n(e.g. ['components', 0, 'vptraits', 1]; see Galaxy.param_owners)."
       },
-      "PartFluxInfo": {
-        "properties": {
-          "galaxy": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Galaxy"
-          },
-          "component": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Component"
-          },
-          "line": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Line"
-          },
-          "flux": {
-            "type": "number",
-            "title": "Flux"
-          },
-          "undimmed": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Undimmed"
-          }
-        },
-        "type": "object",
-        "required": [
-          "galaxy",
-          "component",
-          "line",
-          "flux",
-          "undimmed"
-        ],
-        "title": "PartFluxInfo",
-        "description": "The flux of a component (see PartFlux): its galaxy and its name\n(null without names), its line (null of a component of one, or of\nnone), its flux, and its flux without the dust that dims it (null\nwithout dust, or if it cannot be left out)."
-      },
       "PartInfo": {
         "properties": {
           "problems": {
@@ -10126,6 +10077,73 @@
         ],
         "title": "PartInfo",
         "description": "A part that observations share as the library describes it (see\nObservations.describe_part): its problems, and of an LSF with no\nerror, the units of its widths, which tell what it needs to be drawn\n(e.g. Angstrom, of wavelength: a rest of a line)."
+      },
+      "PartLight": {
+        "properties": {
+          "galaxy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Galaxy",
+            "description": "null: it has no name."
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component",
+            "description": "null: it has no name."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "null: the component has one line, or none."
+          },
+          "flux": {
+            "type": "number",
+            "title": "Flux"
+          },
+          "unattenuated_flux": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unattenuated Flux",
+            "description": "Without the dust that dims it; null: there is none, or the galaxy\ncannot be without it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "galaxy",
+          "component",
+          "line",
+          "flux",
+          "unattenuated_flux"
+        ],
+        "title": "PartLight",
+        "description": "The light of a line of a component of a galaxy."
       },
       "PartRequest": {
         "properties": {
@@ -12875,37 +12893,6 @@
         ],
         "title": "SetupCurvesRequest",
         "description": "A setup whose curves to give at the starts of its parameters\n(see Renders.setup_curves): as SetupRequest, with the index of its\ngalaxy whose they are."
-      },
-      "SetupFluxesRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "setup": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Setup"
-          },
-          "observation": {
-            "type": "integer",
-            "title": "Observation",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "path"
-        ],
-        "title": "SetupFluxesRequest",
-        "description": "A setup whose fluxes to give at the starts of its parameters\n(see Renders.setup_fluxes), with the index of its observation that\nsees it."
       },
       "SetupInfo": {
         "properties": {
