@@ -11,7 +11,7 @@ import { tokenUrl } from '@/shared/api/client';
 import type { RenamedPiece, ServerEvent, Snapshot } from '@/shared/api/contract';
 import { loadPreferences, preferencesChanged } from '@/shared/api/preferences';
 import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
-import { after, type Connection, type StreamMessage } from './snapshot';
+import { after, type Connection, type StreamMessage, type TabMessage } from './snapshot';
 
 /** Follow the events; returns how the connection is (null: not known yet). */
 export function useStream(): Connection | null {
@@ -27,7 +27,17 @@ export function useStream(): Connection | null {
       if ('connection' in data) setConnection(data.connection);
       else snapshot = hear(client, data.event, snapshot);
     };
-    return () => worker.port.close();
+    const tell = (message: TabMessage) => worker.port.postMessage(message);
+    const leave = () => tell('gone');
+    const comeBack = ({ persisted }: PageTransitionEvent) => persisted && tell('back');
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', comeBack);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', comeBack);
+      leave();
+      worker.port.close();
+    };
   }, [client]);
   return connection;
 }

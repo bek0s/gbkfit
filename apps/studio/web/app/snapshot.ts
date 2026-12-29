@@ -11,6 +11,9 @@ export type Connection = 'connected' | 'disconnected' | 'refused';
 
 export type StreamMessage = { connection: Connection } | { event: ServerEvent };
 
+/** What a tab tells the worker: that it goes, or is back (as the browser goes back to it). */
+export type TabMessage = 'gone' | 'back';
+
 /** A snapshot (null: none yet) after an event. */
 export function after(now: Snapshot | null, event: ServerEvent): Snapshot | null {
   if (event.type === 'snapshot') return event;

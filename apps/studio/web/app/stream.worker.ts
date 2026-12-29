@@ -5,14 +5,14 @@
 // with their token. A tab that joins hears first how the connection is, and
 // all that the events told so far.
 import type { ServerEvent, Snapshot } from '@/shared/api/contract';
-import { after, type Connection, type StreamMessage } from './snapshot';
+import { after, type Connection, type StreamMessage, type TabMessage } from './snapshot';
 
 declare const self: SharedWorkerGlobalScope;
 
 // (how long to wait before another try, if the browser gave up, in ms)
 const RETRY = 3000;
 
-const tabs: MessagePort[] = [];
+const tabs = new Set<MessagePort>();
 // (null: not known yet)
 let connection: Connection | null = null;
 let snapshot: Snapshot | null = null;
@@ -54,10 +54,17 @@ async function isRefused(): Promise<boolean> {
   }
 }
 
-self.onconnect = (event) => {
-  const tab = event.ports[0];
-  tabs.push(tab);
+function join(tab: MessagePort): void {
+  tabs.add(tab);
   if (connection !== null) tab.postMessage({ connection } satisfies StreamMessage);
   if (snapshot !== null) tab.postMessage({ event: snapshot } satisfies StreamMessage);
+}
+
+self.onconnect = ({ ports: [tab] }) => {
+  tab.onmessage = ({ data }: MessageEvent<TabMessage>) => {
+    if (data === 'gone') tabs.delete(tab);
+    else join(tab);
+  };
+  join(tab);
 };
 connect();
