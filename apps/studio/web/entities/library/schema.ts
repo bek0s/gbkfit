@@ -289,8 +289,9 @@ export function asList(value: unknown): Options[] {
 
 // Options with an option set, or removed (undefined)
 export function withKey(options: Options, key: string, value: unknown): Options {
-  const { [key]: _old, ...rest } = options;
-  return value === undefined ? rest : { ...rest, [key]: value };
+  if (value !== undefined) return { ...options, [key]: value };
+  const { [key]: _, ...rest } = options;
+  return rest;
 }
 
 // A name not taken by others, of a base (base, base2, base3, ...)
