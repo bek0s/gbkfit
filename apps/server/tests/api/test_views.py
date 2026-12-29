@@ -7,7 +7,7 @@ import pytest
 from astropy.io import fits
 
 from answers import read_arrays, viewed
-from builders import SKY_REFERENCES, write_cube
+from builders import SKY_REFERENCES, age, write_cube
 
 
 # Channels of 10 km/s, from 0
@@ -195,9 +195,11 @@ def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
 
 
 def test_a_file_that_changes_is_read_again(client, root):
+    path = write_cube(root, 'cube.fits', np.ones((5, 3, 4)), **CHANNELS)
+    # One that is read as it is written can be half of it
+    age(pathlib.Path(root, 'study', path))
     asked = dict(
-        of=file(write_cube(root, 'cube.fits', np.ones((5, 3, 4)), **CHANNELS)),
-        views=[dict(view='spectra', region=WHOLE)])
+        of=file(path), views=[dict(view='spectra', region=WHOLE)])
 
     def seen():
         header, _ = read_arrays(client.post('/api/v1/views', json=asked))

@@ -22,6 +22,11 @@ yaml = ruamel.yaml.YAML(typ='safe')
 SKY_REFERENCES = dict(CRVAL1=10.0, CRPIX1=1.0, CRVAL2=-30.0, CRPIX2=1.0)
 
 
+def age(path, when=0):
+    """Let a file be written long before it is read, at a time (s)."""
+    os.utime(path, (when, when))
+
+
 def write_data(root):
     """
     Write an image of 6 x 5 pixels of 1 arcsec (data/map.fits) and its

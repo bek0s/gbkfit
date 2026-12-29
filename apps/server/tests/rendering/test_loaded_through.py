@@ -15,8 +15,8 @@ from gbkfit_server.rendering.through import load_through, through_key
 from gbkfit_server.workspace.subjects import GalaxyThrough
 from gbkfit_server.workspace.workspace import Workspace
 
-from builders import RENDERED, write_data
-from loaded import age, assert_same
+from builders import RENDERED, age, write_data
+from loaded import assert_same
 from stand_ins import render_context
 
 

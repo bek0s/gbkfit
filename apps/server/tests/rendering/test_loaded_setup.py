@@ -21,8 +21,8 @@ from gbkfit_server.rendering.loaded_setup import (
 from gbkfit_server.rendering.setup_source import SetupSource
 from gbkfit_server.workspace.workspace import Workspace
 
-from builders import write_data
-from loaded import age, assert_same
+from builders import age, write_data
+from loaded import assert_same
 from stand_ins import render_context
 
 
