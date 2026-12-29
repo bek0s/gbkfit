@@ -16,7 +16,7 @@ import type { Options } from '@/entities/library/schema';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
-import { useLast } from '@/shared/lib/useLast';
+import { useLastAnswer } from '@/shared/lib/useLast';
 import type { Scale } from '@/shared/map/scale';
 import { Marks } from '@/shared/map/Marks';
 import { useMapPixels } from '@/shared/map/pixels';
@@ -112,9 +112,9 @@ export function RenderMap({
     useMemo(() => hasDepth(galaxy.content), [galaxy.content]),
     settledKey !== key,
   );
-  const render = useGalaxyMaps({ ...galaxy, view: orientation, size });
-  // (the last render that worked stays while the galaxy has a problem)
-  const shown = useLast(render.data);
+  const { data: shown, error } = useLastAnswer(
+    useGalaxyMaps({ ...galaxy, view: orientation, size }),
+  );
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the
   // plane, under its arrows)
@@ -133,7 +133,7 @@ export function RenderMap({
   return (
     <ViewMap
       ref={box}
-      isStale={render.isError && shown !== undefined}
+      isStale={error !== null && shown !== undefined}
       look={look}
       map={map && { values: map.shown, read: map.values, unit }}
       colours={{
@@ -145,7 +145,7 @@ export function RenderMap({
       kpcPerArcsec={kpcPerArcsec}
       isRender
       label={`The ${quantity} of the galaxy`}
-      fallback={render.error ? <ViewError message={render.error.message} /> : <Waiting />}
+      fallback={error ? <ViewError message={error.message} /> : <Waiting />}
     >
       {arrows && shown && <Arrows galaxy={shown} component={isolated} />}
       {map && !map.any && (
@@ -156,7 +156,7 @@ export function RenderMap({
           No {quantity} here
         </p>
       )}
-      {render.error && shown && <ViewError message={render.error.message} over />}
+      {error && shown && <ViewError message={error.message} over />}
     </ViewMap>
   );
 }

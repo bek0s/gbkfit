@@ -9,7 +9,7 @@ import { useEvaluation, useView } from '@/entities/evaluation/queries';
 import { withKey, type Options } from '@/entities/library/schema';
 import { testGalaxy } from '@/entities/observation/testGalaxy';
 import { significant } from '@/shared/lib/format';
-import { useLast } from '@/shared/lib/useLast';
+import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import { MapPanel } from '@/shared/map/MapPanel';
 import { useMapLook } from '@/shared/map/useMapLook';
 import { PlotKey } from '@/shared/plot/PlotKey';
@@ -56,33 +56,36 @@ export function NoiseExample({
     instrument: { psf: { type: 'gauss', fwhm: FWHM } },
     noise: withKey(options, 'spectral_correlation', undefined),
   };
-  const observed = useEvaluation(
-    canDraw === true
-      ? {
-          kind: 'galaxy-through',
-          project,
-          content: EVEN,
-          values: LIT,
-          title: 'an example of the noise',
-          observation,
-          dataset: null,
-          shift: [0, 0],
-          with_mock: true,
-        }
-      : null,
+  const observed = useLastAnswer(
+    useEvaluation(
+      canDraw === true
+        ? {
+            kind: 'galaxy-through',
+            project,
+            content: EVEN,
+            values: LIT,
+            title: 'an example of the noise',
+            observation,
+            dataset: null,
+            shift: [0, 0],
+            with_mock: true,
+          }
+        : null,
+    ),
   );
-  const image = useView(observed.data ?? null, {
-    view: 'planes',
-    item: null,
-    kinds: ['model', 'mock'],
-    channel: 0,
-  });
+  const image = useLastAnswer(
+    useView(observed.data ?? null, {
+      view: 'planes',
+      item: null,
+      kinds: ['model', 'mock'],
+      channel: 0,
+    }),
+  );
   const { model, mock } = image.data?.of ?? {};
-  const drawn = useMemo(
+  const values = useMemo(
     () => (model && mock ? mock.values.map((value, i) => value - model.values[i]) : undefined),
     [model, mock],
   );
-  const values = useLast(drawn);
   const look = useMapLook([SIZE, SIZE], null);
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
   const error = (observed.error ?? image.error)?.message ?? null;
