@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { mapOf, useGalaxyMaps } from '@/entities/galaxy/queries';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { frameAbout } from '@/shared/lib/sky';
-import { useLast } from '@/shared/lib/useLast';
+import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import type { Quantity } from './quantities';
 import { FAINT, whereBright, type SkyMap } from './skyMap';
 import type { DrawnGalaxy, Offset } from './useGalaxyShown';
@@ -40,18 +40,20 @@ export function useGalaxyMap({
   quantity: Quantity;
 }): { map: SkyMap | undefined; isFailed: boolean } {
   const [x, y] = field?.centre ?? [0, 0];
-  const { data, isError } = useGalaxyMaps(
-    field && galaxy
-      ? {
-          project,
-          content: galaxy.options,
-          values: galaxy.properties,
-          view: 'sky',
-          size: SIZE,
-          field_width: width,
-          centre: [x - moved[0], y - moved[1]],
-        }
-      : null,
+  const { data, error } = useLastAnswer(
+    useGalaxyMaps(
+      field && galaxy
+        ? {
+            project,
+            content: galaxy.options,
+            values: galaxy.properties,
+            view: 'sky',
+            size: SIZE,
+            field_width: width,
+            centre: [x - moved[0], y - moved[1]],
+          }
+        : null,
+    ),
   );
   const map = useMemo((): SkyMap | undefined => {
     const values = data && mapOf(data, QUANTITY_OF[quantity]);
@@ -67,5 +69,5 @@ export function useGalaxyMap({
       unit: isLight ? '' : 'km/s',
     };
   }, [data, quantity, x, y]);
-  return { map: useLast(map), isFailed: isError };
+  return { map: useLast(map), isFailed: error !== null };
 }

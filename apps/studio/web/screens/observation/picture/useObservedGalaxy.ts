@@ -2,7 +2,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useEvaluation, type Evaluated } from '@/entities/evaluation/queries';
 import type { Options } from '@/entities/library/schema';
-import { useLast } from '@/shared/lib/useLast';
+import { useLast, useLastAnswer } from '@/shared/lib/useLast';
 import { TEST, type DrawnGalaxy, type GalaxyShown, type Offset } from './useGalaxyShown';
 
 // The kinds of observations that can be drawn: on a grid of pixels, along a slit,
@@ -29,7 +29,7 @@ interface Asked {
 
 export interface ObservedGalaxy {
   asked: Asked;
-  // What the server drew last, also while it draws the next
+  // What the server drew last, also while it draws the next, or cannot
   data: Evaluated | undefined;
   // The last that was drawn of what was asked
   last: Evaluated | undefined;
@@ -65,7 +65,7 @@ export function useObservedGalaxy({
   const [askedKey] = useDebouncedValue(JSON.stringify(now), SETTLE_MS);
   const asked = useMemo(() => JSON.parse(askedKey) as Asked, [askedKey]);
   const { label } = asked.galaxy ?? {};
-  const { data, isPlaceholderData, isFetching, error } = useEvaluation(
+  const drawn = useEvaluation(
     asked.galaxy && asked.canDraw === true && isDrawn(asked.options.type)
       ? {
           kind: 'galaxy-through',
@@ -80,9 +80,16 @@ export function useObservedGalaxy({
         }
       : null,
   );
-  const last = useLast(isPlaceholderData ? undefined : data);
+  const { data, error } = useLastAnswer(drawn);
+  const last = useLast(drawn.isPlaceholderData ? undefined : drawn.data);
   const of = label === TEST ? 'the test galaxy' : (label ?? 'the galaxy');
-  return { asked, data, last, isFetching, failed: error && `${of}: ${error.message}` };
+  return {
+    asked,
+    data,
+    last,
+    isFetching: drawn.isFetching,
+    failed: error && `${of}: ${error.message}`,
+  };
 }
 
 const SLOW_MS = 1000;
