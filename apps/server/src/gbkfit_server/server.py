@@ -86,7 +86,7 @@ class Server:
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
         self.runs = RunWatch(self.workspace, self.jobs, self.events)
-        self.views = Views(self.workspace)
+        self.views = Views(self.workspace, limits.cube_bytes)
         self.responses = Responses(self.workspace)
         self.fitters = Fitters(self.workspace)
         self.datasets = Datasets(self.workspace)

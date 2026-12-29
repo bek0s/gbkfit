@@ -3,17 +3,18 @@ Views of the cubes of files of data of the workspace, to look at them: a
 channel, the spectrum of a pixel, and their quick moment maps
 (see measures). A cube is read once for each reading of its spectral
 axis (see Reading), and kept for the next views while it is used (see
-KeptCubes). Cubes made here (e.g. a render of a galaxy, see Views.put)
+CubeStore). Cubes made here (e.g. a render of a galaxy, see Views.put)
 are kept the same way, at paths of their own ('@render/1').
 """
 
-import collections
+import dataclasses
+import itertools
 import os
 import tempfile
 import threading
 import time
-from collections.abc import Iterable
-from typing import Any, Literal
+from collections.abc import Callable, Hashable
+from typing import Literal, cast
 
 import numpy as np
 
@@ -35,75 +36,130 @@ from .measures import (
 
 
 __all__ = [
-    'MADE_PREFIX',
-    'KeptCubes',
+    'CubeStore',
     'Views'
 ]
 
 
-# The most bytes of the cubes kept of files, and of those made here
-# (e.g. of 300 x 300 pixels and 100 channels, those of 11 results of
-# fits)
-_KEPT_BYTES = 2 ** 31
+# What is measured of a cube: a mask, or maps by name
+type Measure = np.ndarray | dict[str, np.ndarray]
+
 
 # The start of the paths of the cubes made here
-MADE_PREFIX = '@render/'
+_MADE = '@render/'
 
 
-class KeptCubes:
+@dataclasses.dataclass
+class _Kept:
     """
-    Cubes kept in memory, by their keys: the latest used, as many as fit
-    in a number of bytes (at least the last one), until they are
-    released (see release).
+    A cube kept, what was measured of it, by what it is, the latest
+    last, and when it was last used.
+    """
+    cube: Cube
+    used: float
+    measures: dict[Hashable, Measure] = dataclasses.field(
+        default_factory=dict)
+
+    def nbytes(self) -> int:
+        """Return the bytes of all of it."""
+        return self.cube.values.nbytes + sum(
+            map(_nbytes, self.measures.values()))
+
+
+class CubeStore:
+    """
+    Cubes kept in memory, by their keys, with what is measured of them
+    (e.g. masks and moment maps): the latest used, as many as fit in a
+    number of bytes, all told, until they are released (see release).
+    The one used longest ago loses what was measured of it first, then
+    it goes; the last one stays, whatever its size.
 
     Parameters
     ----------
     nbytes : int
-        The most bytes of their values.
+        The most bytes.
+
+    Attributes
+    ----------
+    nbytes : int
     """
 
     def __init__(self, nbytes: int):
-        self._nbytes = nbytes
-        # Each with when it was last used, in that order
-        self._cubes: collections.OrderedDict[Any, tuple[Cube, float]] = \
-            collections.OrderedDict()
+        self.nbytes = nbytes
+        # In the order they were last used
+        self._cubes: dict[Hashable, _Kept] = {}
+        # The views ask from threads
+        self._lock = threading.Lock()
 
-    def __contains__(self, key: Any) -> bool:
-        return key in self._cubes
-
-    def get(self, key: Any) -> Cube | None:
+    def get(self, key: Hashable) -> Cube | None:
         """Return a cube, now the latest used, or None if not kept."""
-        if key not in self._cubes:
-            return None
-        cube, _ = self._cubes.pop(key)
-        self._cubes[key] = cube, time.monotonic()
-        return cube
+        with self._lock:
+            kept = self._use(key)
+        return None if kept is None else kept.cube
 
-    def put(self, key: Any, cube: Cube) -> list[Any]:
-        """
-        Keep a cube, and return the keys of those dropped for it, the
-        ones not used for longest.
-        """
-        self._cubes[key] = cube, time.monotonic()
-        total = sum(c.values.nbytes for c, _ in self._cubes.values())
-        dropped = []
-        while total > self._nbytes and len(self._cubes) > 1:
-            old, (cube, _) = self._cubes.popitem(last=False)
-            total -= cube.values.nbytes
-            dropped.append(old)
-        return dropped
+    def put(self, key: Hashable, cube: Cube) -> None:
+        """Keep a cube."""
+        with self._lock:
+            self._cubes[key] = _Kept(cube, time.monotonic())
+            self._trim()
 
-    def release(self, unused: float) -> list[Any]:
+    def measured[M: Measure](
+            self, key: Hashable, what: Hashable, measure: Callable[[], M]
+    ) -> M:
         """
-        Drop the cubes that were not used for a time (s), and return
-        their keys.
+        Return what is measured of a cube, by its key: measured once, as
+        long as it is kept.
         """
+        with self._lock:
+            kept = self._use(key)
+            if kept is not None and what in kept.measures:
+                found = kept.measures[what] = kept.measures.pop(what)
+                return cast(M, found)
+        value = measure()
+        with self._lock:
+            if key in self._cubes:
+                self._cubes[key].measures[what] = value
+                self._trim()
+        return value
+
+    def release(self, unused: float) -> None:
+        """Drop the cubes that were not used for a time (s)."""
         before = time.monotonic() - unused
-        dropped = [
-            key for key, (_, used) in self._cubes.items() if used <= before]
-        for key in dropped:
-            del self._cubes[key]
-        return dropped
+        with self._lock:
+            self._cubes = {
+                key: kept for key, kept in self._cubes.items()
+                if kept.used > before}
+
+    def _use(self, key: Hashable) -> _Kept | None:
+        """Return a cube, now the latest used; with the lock held."""
+        kept = self._cubes.pop(key, None)
+        if kept is not None:
+            kept.used = time.monotonic()
+            self._cubes[key] = kept
+        return kept
+
+    def _trim(self) -> None:
+        """
+        Drop what was used longest ago until the rest fits; with the
+        lock held.
+        """
+        total = sum(kept.nbytes() for kept in self._cubes.values())
+        while total > self.nbytes:
+            key, oldest = next(iter(self._cubes.items()))
+            if oldest.measures:
+                first = next(iter(oldest.measures))
+                total -= _nbytes(oldest.measures.pop(first))
+            elif len(self._cubes) > 1:
+                total -= self._cubes.pop(key).nbytes()
+            else:
+                return
+
+
+def _nbytes(measure: Measure) -> int:
+    """Return the bytes of what was measured of a cube."""
+    if isinstance(measure, np.ndarray):
+        return measure.nbytes
+    return sum(array.nbytes for array in measure.values())
 
 
 class Views:
@@ -114,23 +170,15 @@ class Views:
     ----------
     workspace : Workspace
         The workspace.
+    nbytes : int
+        The most bytes of the cubes kept, with what is measured of them.
     """
 
-    def __init__(self, workspace: Workspace):
+    def __init__(self, workspace: Workspace, nbytes: int):
         self._workspace = workspace
-        # The cubes of files, and those made here, by their paths, and
-        # how many were made
-        self._files = KeptCubes(_KEPT_BYTES)
-        self._made = KeptCubes(_KEPT_BYTES)
-        self._count = 0
-        # The moment maps of the cubes kept, by their signal-to-noise
-        # ratios, methods, the cubes of their masks and of the errors of
-        # these, their lines and channels; and the masks of their
-        # signal, by their signal-to-noise ratios and errors
-        self._moments: dict[
-            tuple, dict[tuple, dict[str, np.ndarray]]] = {}
-        self._masks: dict[tuple, dict[tuple, np.ndarray]] = {}
-        self._lock = threading.Lock()
+        self._store = CubeStore(nbytes)
+        # The numbers of the cubes made here
+        self._numbers = itertools.count(1)
         # Held as a cube is read: one at a time, as the page asks for
         # several views of one at once, each of which would read it
         self._reading = threading.Lock()
@@ -141,10 +189,7 @@ class Views:
         files are read again as they are next used; of those made here,
         what asks for them makes them again (see cube).
         """
-        with self._lock:
-            files = self._files.release(unused)
-            made = self._made.release(unused)
-            self._forget([*files, *((path, 0, 0) for path in made)])
+        self._store.release(unused)
 
     def put(self, cube: Cube) -> str:
         """
@@ -152,11 +197,8 @@ class Views:
         return its path, which the views take as that of a file (its
         array 0).
         """
-        with self._lock:
-            self._count += 1
-            path = f'{MADE_PREFIX}{self._count}'
-            self._forget(
-                (old, 0, 0) for old in self._made.put(path, cube))
+        path = f'{_MADE}{next(self._numbers)}'
+        self._store.put(self._key(path, 0), cube)
         return path
 
     def cube(self, path: str, hdu: int, reading: Reading = Reading()) -> Cube:
@@ -175,44 +217,21 @@ class Views:
         Invalid
             If the array cannot be read so or is not a cube.
         """
-        if path.startswith(MADE_PREFIX):
-            with self._lock:
-                cube = self._made.get(path) if hdu == 0 else None
-            if cube is None:
-                raise Gone(
-                    f"the cube is no longer in memory (room for "
-                    f"{_KEPT_BYTES / 2 ** 30:.0f} GB) · try again")
-            return cube
         key = self._key(path, hdu, reading)
-        with self._lock:
-            cube = self._files.get(key)
+        cube = self._store.get(key)
         if cube is not None:
             return cube
+        if path.startswith(_MADE):
+            raise Gone(
+                f"the cube is no longer in memory (room for "
+                f"{self._store.nbytes / 2 ** 30:.0f} GB) · try again")
         with self._reading:
             # Read by another while this waited
-            with self._lock:
-                cube = self._files.get(key)
+            cube = self._store.get(key)
             if cube is None:
                 cube = read_cube(self._workspace.file(path), hdu, reading)
-                with self._lock:
-                    self._forget(self._files.put(key, cube))
+                self._store.put(key, cube)
         return cube
-
-    def _forget(self, keys: Iterable[tuple]) -> None:
-        """
-        Drop what is kept of cubes no longer kept (their moment maps and
-        the masks of their signal), by their keys; with the lock held.
-        """
-        for key in keys:
-            self._moments.pop(key, None)
-            self._masks.pop(key, None)
-
-    def _kept(self, key: tuple) -> bool:
-        """
-        Return whether a cube is kept, by its key (what is made of it
-        can be kept with it); with the lock held.
-        """
-        return key in self._files or key[0] in self._made
 
     def channel(
             self, path: str, hdu: int, channel: int,
@@ -324,15 +343,9 @@ class Views:
                 f"the cube of the errors, {error}, is of the shape "
                 f"{errors.shape}, not that of '{path}', "
                 f"{cube.values.shape}")
-        key = self._key(path, hdu, reading)
-        with self._lock:
-            if (snr, error) in self._masks.get(key, {}):
-                return self._masks[key][snr, error]
-        mask = signal_of(cube.values, snr, errors)
-        with self._lock:
-            if self._kept(key):
-                self._masks.setdefault(key, {})[snr, error] = mask
-        return mask
+        return self._store.measured(
+            self._key(path, hdu, reading), ('signal', snr, error),
+            lambda: signal_of(cube.values, snr, errors))
 
     def moments(
             self, path: str, hdu: int, snr: float,
@@ -361,12 +374,21 @@ class Views:
             cube of the data is not of its shape, or it has no such line
             or channels (or as cube).
         """
+        return self._store.measured(
+            self._key(path, hdu, reading),
+            ('moments', snr, method, data, line, error, channels),
+            lambda: self._moments(
+                path, hdu, snr, method, reading, data, line, error,
+                channels))
+
+    def _moments(
+            self, path: str, hdu: int, snr: float,
+            method: Literal['moments', 'gauss_hermite'], reading: Reading,
+            data: str | None, line: str | None, error: str | None,
+            channels: tuple[int, int] | None
+    ) -> dict[str, np.ndarray]:
+        """Measure the moment maps of a cube (see moments)."""
         cube = self.cube(path, hdu, reading)
-        key = self._key(path, hdu, reading)
-        kept = (snr, method, data, line, error, channels)
-        with self._lock:
-            if kept in self._moments.get(key, {}):
-                return self._moments[key][kept]
         velocities = cube.velocities()
         if velocities is None:
             raise Invalid(
@@ -382,25 +404,20 @@ class Views:
             part, velocities = about.channels, about.velocities
         values = cube.values[part]
         if snr == 0:
-            result = moments_of(values, velocities, None, method)
-        elif data is None:
+            return moments_of(values, velocities, None, method)
+        if data is None:
             signal = self.signal(path, hdu, snr, reading, error)
-            result = moments_of(values, velocities, signal[part], method)
-        else:
-            signal = self.signal(data, 0, snr, reading, error)
-            if signal.shape != cube.values.shape:
-                raise Invalid(
-                    f"the cube of the data, {data}, is of the shape "
-                    f"{signal.shape}, not that of '{path}', "
-                    f"{cube.values.shape}")
-            noise = prep.noise_errors(self.cube(data, 0, reading).values) \
-                if error is None else self.cube(error, 0).values
-            result = model_moments_of(
-                values, velocities, signal[part], noise[part], method)
-        with self._lock:
-            if self._kept(key):
-                self._moments.setdefault(key, {})[kept] = result
-        return result
+            return moments_of(values, velocities, signal[part], method)
+        signal = self.signal(data, 0, snr, reading, error)
+        if signal.shape != cube.values.shape:
+            raise Invalid(
+                f"the cube of the data, {data}, is of the shape "
+                f"{signal.shape}, not that of '{path}', "
+                f"{cube.values.shape}")
+        noise = prep.noise_errors(self.cube(data, 0, reading).values) \
+            if error is None else self.cube(error, 0).values
+        return model_moments_of(
+            values, velocities, signal[part], noise[part], method)
 
     def profiles(
             self, data: str, model: str, error: str | None, snr: float
@@ -461,13 +478,15 @@ class Views:
             with open(filename, 'rb') as file:
                 return file.read()
 
-    def _key(self, path: str, hdu: int, reading: Reading) -> tuple:
+    def _key(
+            self, path: str, hdu: int, reading: Reading = Reading()
+    ) -> Hashable:
         """
         Return the key of a cube: its file and array, when the file
         changed (a file written again is read again), and how it is read
         (see Reading); of a cube made here, its path.
         """
-        if path.startswith(MADE_PREFIX):
-            return path, hdu, 0
+        if path.startswith(_MADE):
+            return path, hdu
         filename = self._workspace.file(path)
         return filename, hdu, os.stat(filename).st_mtime_ns, reading
