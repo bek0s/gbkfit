@@ -47,6 +47,7 @@ export function useBlockPath(project: string, folder: string, name: string): str
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: projectsKey,
     mutationFn: (path: string) => call('post', '/projects', { body: { path } }),
     onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
   });
@@ -56,6 +57,7 @@ export function useCreateProject() {
 export function useRenameProject() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: projectsKey,
     mutationFn: ({ path, to }: { path: string; to: string }) =>
       call('patch', '/projects/{project}', { path: { project: path }, body: { path: to } }),
     onSuccess: () => client.invalidateQueries({ queryKey: projectsKey }),
@@ -67,6 +69,7 @@ export function useRenameProject() {
 export function useMigrateProject() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: projectsKey,
     mutationFn: (project: string) => call('post', '/migrations', { body: { project } }),
     onSuccess: () => client.invalidateQueries(),
   });
@@ -76,6 +79,7 @@ export function useMigrateProject() {
 export function useDeleteProject() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: projectsKey,
     mutationFn: async (path: string) => {
       await call('delete', '/projects/{project}', { path: { project: path } });
     },

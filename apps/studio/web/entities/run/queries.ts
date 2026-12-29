@@ -9,7 +9,7 @@ import {
   useQuery,
   type QueryClient,
 } from '@tanstack/react-query';
-import { projectChanged, runsKey } from '@/entities/project/renew';
+import { runsKey } from '@/entities/project/renew';
 import { call } from '@/shared/api/client';
 import type { AnyRun, ProgressChanged, Run, RunDeleted, Runs } from '@/shared/api/contract';
 import { newId } from '@/shared/lib/ids';
@@ -60,12 +60,12 @@ export function runChanged(client: QueryClient, run: Run): void {
 
 /**
  * A run that is gone: what was read of it goes too (the next run of its fit
- * can have its number), and the comparisons, which it left, are read again.
+ * can have its number). The comparisons that it left were written in: the
+ * project is told of too.
  */
 export function runDeleted(client: QueryClient, { project, run, order }: RunDeleted): void {
   change(client, project, order, (runs) => runs.filter((one) => one.run !== run));
   client.removeQueries({ predicate: naming(run) });
-  void projectChanged(client, project);
 }
 
 // Whether what was read is of a run, or of a file of it

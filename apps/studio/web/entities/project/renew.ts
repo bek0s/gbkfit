@@ -3,20 +3,23 @@
 // is asked for again. With the keys of the cache that this is about.
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
-import type { Project } from '@/shared/api/contract';
+import type { Project, ProjectChanged, ProjectName } from '@/shared/api/contract';
 import { keys } from '@/shared/api/queries';
 import { BLOCK_FOLDERS, hasValues } from './blockKinds';
 import { changesOf } from './changes';
+import { withProjectMoved } from './memory';
+import { changeMemory } from './memoryStore';
 import type { PieceFolder } from './projectIndex';
 
 export const projectsKey = ['projects'];
 const projectKey = (project: string) => ['project', project];
 export const runsKey = (project: string) => ['runs', project] as const;
 export const notesKey = (project: string) => ['notes', project];
-export const piecesKey = (project: string, folder: PieceFolder) => ['pieces', project, folder];
+const ofPieces = (project: string) => ['pieces', project];
+const ofPiece = (project: string) => ['piece', project];
+export const piecesKey = (project: string, folder: PieceFolder) => [...ofPieces(project), folder];
 export const pieceKey = (project: string, folder: PieceFolder, name: string | null) => [
-  'piece',
-  project,
+  ...ofPiece(project),
   folder,
   name,
 ];
@@ -29,10 +32,10 @@ export const projectQuery = (project: string) => ({
 
 // Read the index of a project, and with it what it says that changed since
 // it was last read
-async function readProject({ client, queryKey }: QueryFunctionContext): Promise<Project> {
+async function readProject({ client, queryKey, signal }: QueryFunctionContext): Promise<Project> {
   const before = client.getQueryData<Project>(queryKey);
   const project = String(queryKey[1]);
-  const now = await call('get', '/projects/{project}', { path: { project } });
+  const now = await call('get', '/projects/{project}', { path: { project }, signal });
   if (before) renew(client, project, before, now);
   return now;
 }
@@ -72,3 +75,29 @@ function renewSetups(client: QueryClient): void {
 // After a change in a project: its index is read again (see readProject)
 export const projectChanged = (client: QueryClient, project: string): Promise<void> =>
   client.invalidateQueries({ queryKey: projectKey(project) });
+
+// The server says that a project was written in, by whoever: its index is
+// read again, if it is known and of another revision; and the projects, if
+// they are others. Those that this tab changes are read as that ends.
+export function projectWritten(client: QueryClient, written: ProjectChanged): void {
+  const { project, revision, moved_from: before } = written;
+  if (before !== null) follow(client, before, project);
+  const projects = client.getQueryData<ProjectName[]>(projectsKey);
+  const isListed = projects?.some(({ path }) => path === project) ?? false;
+  if (isListed !== (revision !== null) && client.isMutating({ mutationKey: projectsKey }) === 0)
+    void client.invalidateQueries({ queryKey: projectsKey });
+  const known = client.getQueryData<Project>(projectKey(project));
+  if (known && revision !== null && known.revision !== revision)
+    void projectChanged(client, project);
+}
+
+// A project was moved: what was read of it is so by its new path too, so that
+// the screen of a block stays, with its edits (see followProjects); only its
+// index says paths, and is read again
+function follow(client: QueryClient, before: string, project: string): void {
+  changeMemory((memory) => withProjectMoved(memory, before, project));
+  for (const key of [projectKey, notesKey, ofPieces, ofPiece])
+    for (const [[kind, , ...block], data] of client.getQueriesData({ queryKey: key(before) }))
+      client.setQueryData([kind, project, ...block], data);
+  void projectChanged(client, project);
+}

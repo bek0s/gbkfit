@@ -3,6 +3,7 @@
 // they make old is asked for again.
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { projectWritten } from '@/entities/project/renew';
 import { runChanged, runDeleted, runProgressed } from '@/entities/run/queries';
 import { tokenUrl } from '@/shared/api/client';
 import type { ServerEvent, Snapshot } from '@/shared/api/contract';
@@ -54,6 +55,9 @@ function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null):
       break;
     case 'progress':
       runProgressed(client, event);
+      break;
+    case 'project':
+      projectWritten(client, event);
       break;
     case 'preferences':
       preferencesChanged(event.preferences);
