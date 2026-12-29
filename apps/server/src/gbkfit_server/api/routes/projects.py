@@ -54,7 +54,7 @@ def project(server: ServerDep, path: str) -> ProjectInfo:
     from then on (see events).
     """
     overview = project_overview(server.workspace, path)
-    server.runs.watch(path)
+    server.watch.watch(path)
     return ProjectInfo.model_validate(overview, from_attributes=True)
 
 

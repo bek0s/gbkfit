@@ -1,0 +1,232 @@
+"""What is told of the runs, whoever started them."""
+
+import asyncio
+import json
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+import gbkfit.outputs
+from gbkfit_server.errors import InUse, NotFound
+from gbkfit_server.runs import known
+from gbkfit_server.runs.models import (
+    ProgressChanged,
+    RunChanged,
+    RunDeleted,
+    StartRun,
+)
+from gbkfit_server.server import Server
+from gbkfit_server.workspace.projects import rename_project
+
+from stand_ins import FitsHere, write_fit
+from waiting import follow, until
+
+
+RUN = 'study/runs/disk/1'
+
+
+@pytest.fixture(autouse=True)
+def often(monkeypatch):
+    """The runs are read more often than people need."""
+    monkeypatch.setattr(known, '_READ', 0.01)
+    monkeypatch.setattr(known, '_LOOK', 0.05)
+
+
+def report(done, **more):
+    """A report of a fit, as its run writes it: a line of JSON."""
+    return json.dumps(dict(
+        stage='fit', nevals=done, elapsed=0.5, merit='chi2', chi2=2.0,
+        best_chi2=1.0, best=dict(a=1.0), final=False, done=done, total=9,
+        unit='steps', step_models=1) | more) + '\n'
+
+
+def scenario(root, act):
+    """
+    Do something with a server that follows the runs of the project;
+    return the events of its runs and what it returned.
+    """
+    async def main():
+        server = Server(root, FitsHere())
+        async with asyncio.timeout(20), server.running():
+            await server.runs.of('study')
+            events, listening = follow(server)
+            await asyncio.sleep(0)
+            result = await act(server, events)
+            await asyncio.sleep(0.05)
+            listening.cancel()
+        return events, result
+    return asyncio.run(main())
+
+
+async def told(events, count):
+    """Wait for a number of events, and return the last."""
+    await until(lambda: len(events) >= count)
+    return events[-1]
+
+
+def test_a_run_of_the_command_line_is_followed(root):
+    folder = pathlib.Path(root, RUN)
+
+    async def act(server, events):
+        writer = write_fit(folder)
+        begun = await told(events, 1)
+        assert begun.run.state == 'running' and begun.run.can_resume
+        # Its reports, one of them half written
+        reports = folder / 'logs/progress.jsonl'
+        reports.write_text(
+            report(1) + report(2) + '{"stage": ', encoding='utf-8')
+        writer.record('logs/progress.jsonl', 'progress', 'jsonl')
+        await until(lambda: any(e.type == 'progress' for e in events))
+        [run] = server.snapshot(()).runs
+        assert run.progress.done == 2
+        # It is not changed by a report that says the same again
+        before = len(events)
+        await asyncio.sleep(0.1)
+        assert len(events) == before
+        with pytest.raises(InUse, match='still running'):
+            rename_project(server.workspace, 'study', 'new')
+        writer.close('complete')
+        await until(lambda: events[-1].type == 'run'
+                    and events[-1].run.state == 'complete')
+
+    events, _ = scenario(root, act)
+    progress = [e for e in events if e.type == 'progress']
+    assert [(e.project, e.run, e.progress.done) for e in progress] == [
+        ('study', RUN, 2)]
+    assert isinstance(progress[0], ProgressChanged)
+    orders = [e.run.order for e in events if isinstance(e, RunChanged)]
+    assert orders == sorted(set(orders))
+
+
+def test_a_run_of_the_command_line_is_paused(root):
+    # A process of its own, which Ctrl-C stops
+    script = (
+        "import sys, time; from gbkfit import outputs\n"
+        "with outputs.create(sys.argv[1], 'fit'):\n"
+        "    time.sleep(60)")
+
+    async def act(server, events):
+        with subprocess.Popen(
+                [sys.executable, '-c', script, str(pathlib.Path(root, RUN))],
+                stderr=subprocess.DEVNULL) as process:
+            await told(events, 1)
+            await server.control.stop(RUN, is_pause=True)
+            # Asked twice, it is interrupted once
+            await server.control.stop(RUN, is_pause=True)
+            await until(lambda: process.poll() is not None)
+        await until(lambda: events[-1].run.state == 'paused')
+
+    events, _ = scenario(root, act)
+    assert [e.run.state for e in events] == ['running', 'stopping', 'paused']
+
+
+@pytest.mark.parametrize('nevals', [1, 1000])
+def test_a_run_that_goes_on_reports_its_new_progress_only(root, nevals):
+    # Its file is written anew, shorter or longer than before
+    folder = pathlib.Path(root, RUN)
+    writer = write_fit(folder)
+    reports = folder / 'logs/progress.jsonl'
+    reports.write_text(report(8, nevals=88), encoding='utf-8')
+    writer.record('logs/progress.jsonl', 'progress', 'jsonl')
+    writer.close('interrupted')
+
+    async def act(server, events):
+        fits = server.control._executor
+        await server.control.resume(RUN)
+        await until(lambda: fits.processes)
+        fits.processes[0].write()
+        await until(lambda: events[-1].run.state == 'running')
+        assert events[-1].run.progress is None
+        reports.write_text(report(1, nevals=nevals), encoding='utf-8')
+        await until(lambda: events[-1].type == 'progress')
+        assert events[-1].progress.nevals == nevals
+        fits.processes[0].end('complete')
+    scenario(root, act)
+
+
+def test_the_runs_that_were_there_are_no_events(root):
+    for number in (1, 2):
+        write_fit(pathlib.Path(root, f'study/runs/disk/{number}')).close()
+
+    async def act(server, events):
+        await asyncio.sleep(0.2)
+        assert events == []
+        # Nor are they among those that ended lately
+        assert server.snapshot(()).runs == ()
+    scenario(root, act)
+
+
+def test_a_run_removed_by_hand_is_gone(root):
+    folder = pathlib.Path(root, RUN)
+    write_fit(folder).close()
+
+    async def act(server, events):
+        folder.rename(pathlib.Path(root, 'elsewhere'))
+        gone = await told(events, 1)
+        assert gone == RunDeleted(project='study', run=RUN, order=gone.order)
+        assert (await server.runs.of('study')).runs == ()
+    scenario(root, act)
+
+
+def test_the_runs_of_a_project_that_moves_are_gone_from_it(root):
+    write_fit(pathlib.Path(root, RUN)).close()
+
+    async def act(server, events):
+        rename_project(server.workspace, 'study', 'new')
+        gone = await told(events, 1)
+        assert isinstance(gone, RunDeleted)
+        with pytest.raises(NotFound):
+            await server.runs.of('study')
+        [run] = (await server.runs.of('new')).runs
+        assert (run.run, run.project) == ('new/runs/disk/1', 'new')
+    scenario(root, act)
+
+
+def test_the_runs_of_other_tasks_are_left_out(root):
+    async def act(server, events):
+        folder = pathlib.Path(root, 'study/runs/disk')
+        gbkfit.outputs.create(str(folder / '1'), 'eval').close()
+        assert (await server.runs.of('study')).runs == ()
+        with pytest.raises(NotFound, match='no run 1 of disk'):
+            await server.control.delete(RUN)
+        # Its number is taken
+        run = await server.control.start(StartRun(
+            request_id='one', project='study', setup='disk'))
+        assert run.number == 2
+    scenario(root, act)
+
+
+def test_what_ended_lately_is_told_to_who_connects(root):
+    async def act(server, events):
+        fits = server.control._executor
+        for number in range(10):
+            await server.control.start(StartRun(
+                request_id=str(number), project='study', setup='disk'))
+            await until(lambda count=number: len(fits.processes) > count)
+            fits.processes[-1].write()
+            fits.processes[-1].end('complete')
+            await until(lambda: not server.runs.launched())
+        await server.control.start(StartRun(
+            request_id='last', project='study', setup='disk'))
+        shown = server.snapshot(()).runs
+        assert [run.number for run in shown] == [11, *range(3, 11)]
+        # Not one that is gone since
+        await server.control.delete('study/runs/disk/10')
+        assert [run.number for run in server.snapshot(()).runs] == [
+            11, *range(2, 10)]
+    scenario(root, act)
+
+
+def test_the_list_is_as_its_events_told_it(root):
+    write_fit(pathlib.Path(root, RUN)).close('interrupted')
+
+    async def act(server, events):
+        before = await server.runs.of('study')
+        await server.control.stop(RUN, is_pause=True)
+        await server.control.resume(RUN)
+        after = await server.runs.of('study')
+        assert after.order >= events[-1].run.order > before.order
+        assert after.runs == (events[-1].run,)
+    scenario(root, act)

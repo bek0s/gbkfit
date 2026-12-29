@@ -2380,19 +2380,96 @@
         }
       }
     },
-    "/runs/{path}": {
+    "/runs": {
+      "get": {
+        "summary": "Get Runs",
+        "description": "Return the runs of the fits of a project, whoever started them. From\nthen on the events tell what changes of them.",
+        "operationId": "get_runs",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Runs"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Start Run",
+        "description": "Fit a setup, as it and its pieces are saved now, as soon as there is\nroom for it; the events tell how it goes.",
+        "operationId": "start_run",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run}": {
       "get": {
         "summary": "Run",
         "description": "Return a run: its manifest.",
         "operationId": "run",
         "parameters": [
           {
-            "name": "path",
+            "name": "run",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "Run"
             }
           }
         ],
@@ -2421,19 +2498,102 @@
       },
       "delete": {
         "summary": "Delete Run",
-        "description": "Delete a run of a project, with all its files; the comparisons that\nname it lose it. Not while it runs.",
+        "description": "Delete a run with all its files, once it has ended; the comparisons\nthat name it lose it.",
         "operationId": "delete_run",
         "parameters": [
           {
-            "name": "path",
+            "name": "run",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "Run"
             }
           }
         ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run}/resume": {
+      "post": {
+        "summary": "Resume Run",
+        "description": "Go on with a run that ended before its fit did, as soon as there is\nroom. It can be sent twice.",
+        "operationId": "resume_run",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run}/stop": {
+      "post": {
+        "summary": "Stop A Run",
+        "description": "Stop a run, whoever started it: it ends with its best so far, and is\nstopped, or paused if it is to go on. One that waits, or has not\nbegun, is as if it had not been asked for. It can be sent twice.",
+        "operationId": "stop_a_run",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunStop"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -4154,6 +4314,36 @@
   },
   "components": {
     "schemas": {
+      "AnyRun": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WaitingRun"
+          },
+          {
+            "$ref": "#/components/schemas/RunningRun"
+          },
+          {
+            "$ref": "#/components/schemas/EndedRun"
+          },
+          {
+            "$ref": "#/components/schemas/UnreadableRun"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "state",
+          "mapping": {
+            "complete": "#/components/schemas/EndedRun",
+            "failed": "#/components/schemas/EndedRun",
+            "paused": "#/components/schemas/EndedRun",
+            "queued": "#/components/schemas/WaitingRun",
+            "running": "#/components/schemas/RunningRun",
+            "starting": "#/components/schemas/WaitingRun",
+            "stopped": "#/components/schemas/EndedRun",
+            "stopping": "#/components/schemas/RunningRun",
+            "unreadable": "#/components/schemas/UnreadableRun"
+          }
+        }
+      },
       "ArrayEntry": {
         "properties": {
           "name": {
@@ -5265,6 +5455,141 @@
         "title": "DopplerConvention",
         "description": "The velocity conventions of spectral axes (see VelocityConvention)."
       },
+      "EndedRun": {
+        "properties": {
+          "run": {
+            "type": "string",
+            "title": "Run",
+            "description": "Its folder in the workspace: its name everywhere."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "created": {
+            "$ref": "#/components/schemas/Time",
+            "description": "When it started, or until then, when it was asked for."
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Raised as its state or its files change."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "paused",
+              "stopped",
+              "complete",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "updated": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/FittedDataset"
+            },
+            "type": "array",
+            "title": "Datasets"
+          },
+          "fitter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fitter",
+            "description": "Its type; null: there is no result."
+          },
+          "statistics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunStatistics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: there is no result."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/FitWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "The worst first."
+          },
+          "can_resume": {
+            "type": "boolean",
+            "title": "Can Resume"
+          },
+          "has_posterior": {
+            "type": "boolean",
+            "title": "Has Posterior"
+          },
+          "data_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Revision",
+            "description": "Of the sections datasets and likelihoods of its recipe: the\nchi-squares of two runs can be compared if it is the same; null: it\nhas no recipe."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it failed; null: it did not."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "project",
+          "setup",
+          "number",
+          "created",
+          "order",
+          "state",
+          "updated",
+          "datasets",
+          "fitter",
+          "statistics",
+          "warnings",
+          "can_resume",
+          "has_posterior",
+          "data_revision",
+          "problem"
+        ],
+        "title": "EndedRun",
+        "description": "A run that ended, at its end or before it."
+      },
       "ErrorInfo": {
         "properties": {
           "type": {
@@ -5547,6 +5872,190 @@
         ],
         "title": "FitCurvesInfo",
         "description": "The curves of a galaxy of a fit, of a run at its best fit or of a\nsetup at its starts (see FitCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples of the\nparameters of the run (none without any); the problems of the curves\nthat failed; and the scales of the components of its mass."
+      },
+      "FitProgress": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "description": "What it does, e.g. 'fit', 'uncertainty' or 'bootstrap'."
+          },
+          "nevals": {
+            "type": "integer",
+            "title": "Nevals"
+          },
+          "elapsed": {
+            "type": "number",
+            "title": "Elapsed"
+          },
+          "merit": {
+            "type": "string",
+            "title": "Merit",
+            "description": "What chi2 and best_chi2 are: 'chi2', or 'cost'."
+          },
+          "chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chi2"
+          },
+          "best_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Chi2"
+          },
+          "done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "What done and total count."
+          },
+          "step_models": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Models"
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best",
+            "description": "The free values at the best point; null: none yet."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage",
+          "nevals",
+          "elapsed",
+          "merit",
+          "chi2",
+          "best_chi2",
+          "done",
+          "total",
+          "unit",
+          "step_models",
+          "final",
+          "best"
+        ],
+        "title": "FitProgress",
+        "description": "The last report of a fit."
+      },
+      "FitWarning": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "E.g. 'not_converged'; one not known shows its message."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "elements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Elements"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "message",
+          "elements"
+        ],
+        "title": "FitWarning",
+        "description": "What is wrong with a result, though its fit ended."
+      },
+      "FittedDataset": {
+        "properties": {
+          "observation": {
+            "type": "integer",
+            "title": "Observation",
+            "description": "The index of its observation."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "null: it is in place, in the setup."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "observation",
+          "name"
+        ],
+        "title": "FittedDataset",
+        "description": "A dataset that a run fitted."
       },
       "FittedDatasetInfo": {
         "properties": {
@@ -8678,6 +9187,37 @@
         "title": "ProfilesView",
         "description": "The global profiles of the data of an observation and its model\n(see Profiles): the sum of each in each channel over the npixels\npixels of the footprint of the signal of the data (none where it has\nnone), and the error of that of the data (none without errors); and\nthe coordinates of the channels and their unit (as SpectrumView)."
       },
+      "ProgressChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "progress",
+            "title": "Type",
+            "default": "progress"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/FitProgress"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "project",
+          "run",
+          "progress"
+        ],
+        "title": "ProgressChanged",
+        "description": "A report of a fit; it raises no order."
+      },
       "ProjectInfo": {
         "properties": {
           "path": {
@@ -9066,6 +9606,53 @@
         "title": "RotationInfo",
         "description": "The rotation of a galaxy along its major axis, as an observation\nsees it (see Rotation): at positions along the axis (arcsec from its\ncentre, positive towards its position angle), its systemic velocity\nand its rotation on the line of sight, where its lines land on the\nchannels (km/s)."
       },
+      "Run": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WaitingRun"
+          },
+          {
+            "$ref": "#/components/schemas/RunningRun"
+          },
+          {
+            "$ref": "#/components/schemas/EndedRun"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "state",
+          "mapping": {
+            "complete": "#/components/schemas/EndedRun",
+            "failed": "#/components/schemas/EndedRun",
+            "paused": "#/components/schemas/EndedRun",
+            "queued": "#/components/schemas/WaitingRun",
+            "running": "#/components/schemas/RunningRun",
+            "starting": "#/components/schemas/WaitingRun",
+            "stopped": "#/components/schemas/EndedRun",
+            "stopping": "#/components/schemas/RunningRun"
+          }
+        }
+      },
+      "RunChanged": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "run",
+            "title": "Type",
+            "default": "run"
+          },
+          "run": {
+            "$ref": "#/components/schemas/Run"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "run"
+        ],
+        "title": "RunChanged",
+        "description": "The state or the files of a run changed, or it is new."
+      },
       "RunCurvesRequest": {
         "properties": {
           "run": {
@@ -9092,6 +9679,38 @@
         ],
         "title": "RunCurvesRequest",
         "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, the index of its galaxy whose they are,\nand the most samples of its parameters of their bands."
+      },
+      "RunDeleted": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "run-deleted",
+            "title": "Type",
+            "default": "run-deleted"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "project",
+          "run",
+          "order"
+        ],
+        "title": "RunDeleted",
+        "description": "A run is gone: its name can be that of another later."
       },
       "RunInfo": {
         "properties": {
@@ -9188,6 +9807,45 @@
         "title": "RunReported",
         "description": "A fit that is running reported its progress."
       },
+      "RunStatistics": {
+        "properties": {
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2"
+          },
+          "bic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bic"
+          },
+          "npoints": {
+            "type": "integer",
+            "title": "Npoints"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reduced_chi2",
+          "bic",
+          "npoints"
+        ],
+        "title": "RunStatistics",
+        "description": "Those of the best solution; null: not defined."
+      },
       "RunStatusChanged": {
         "properties": {
           "type": {
@@ -9223,6 +9881,20 @@
         "title": "RunStatusChanged",
         "description": "The manifest of a run changed."
       },
+      "RunStop": {
+        "properties": {
+          "pause": {
+            "type": "boolean",
+            "title": "Pause",
+            "description": "It is to go on later: it is then paused, not stopped.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RunStop",
+        "description": "How a run is stopped."
+      },
       "RunningInfo": {
         "properties": {
           "run": {
@@ -9254,6 +9926,99 @@
         ],
         "title": "RunningInfo",
         "description": "A run that is running: its folder, when it was created, and the last\nreport of its progress (of a fit; null before its first)."
+      },
+      "RunningRun": {
+        "properties": {
+          "run": {
+            "type": "string",
+            "title": "Run",
+            "description": "Its folder in the workspace: its name everywhere."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "created": {
+            "$ref": "#/components/schemas/Time",
+            "description": "When it started, or until then, when it was asked for."
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Raised as its state or its files change."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopping"
+            ],
+            "title": "State"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: before its first report."
+          },
+          "can_resume": {
+            "type": "boolean",
+            "title": "Can Resume",
+            "description": "Whether it could go on if it were stopped."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "project",
+          "setup",
+          "number",
+          "created",
+          "order",
+          "state",
+          "progress",
+          "can_resume"
+        ],
+        "title": "RunningRun",
+        "description": "A run that is going, or was asked to stop and has not ended."
+      },
+      "Runs": {
+        "properties": {
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "They are as every event of up to this order told them."
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AnyRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order",
+          "runs"
+        ],
+        "title": "Runs",
+        "description": "The runs of the fits of a project, by setup and number."
       },
       "SamplingInfo": {
         "properties": {
@@ -9354,6 +10119,15 @@
             "$ref": "#/components/schemas/RunReported"
           },
           {
+            "$ref": "#/components/schemas/RunChanged"
+          },
+          {
+            "$ref": "#/components/schemas/RunDeleted"
+          },
+          {
+            "$ref": "#/components/schemas/ProgressChanged"
+          },
+          {
             "$ref": "#/components/schemas/PreferencesChanged"
           }
         ],
@@ -9363,8 +10137,11 @@
             "job": "#/components/schemas/JobChanged",
             "preferences": "#/components/schemas/PreferencesChanged",
             "preparation": "#/components/schemas/PreparationChanged",
+            "progress": "#/components/schemas/ProgressChanged",
             "render": "#/components/schemas/RenderChanged",
             "report": "#/components/schemas/RunReported",
+            "run": "#/components/schemas/RunChanged",
+            "run-deleted": "#/components/schemas/RunDeleted",
             "run-status": "#/components/schemas/RunStatusChanged",
             "snapshot": "#/components/schemas/Snapshot"
           }
@@ -9841,6 +10618,14 @@
             "type": "array",
             "title": "Preparations"
           },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "type": "array",
+            "title": "Runs",
+            "description": "Those that wait or are going, of this server and of the projects\nwhose runs were asked for; and the last 8 that ended since it\nstarted, for the list of a page that is opened after them."
+          },
           "preferences": {
             "anyOf": [
               {
@@ -9860,6 +10645,7 @@
           "server",
           "renders",
           "preparations",
+          "runs",
           "preferences"
         ],
         "title": "Snapshot",
@@ -9930,6 +10716,32 @@
         "title": "SpectrumView",
         "description": "The spectrum of a pixel of a cube: its values (none where it has\nnone), and the coordinates of its channels along its spectral axis\nand their unit (km/s for velocities, GHz for frequencies, micron for\nwavelengths; none if its header does not give them)."
       },
+      "StartRun": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "Made by the client: sent twice, it is run once."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "project",
+          "setup"
+        ],
+        "title": "StartRun",
+        "description": "A setup to fit, as it is saved now, whatever changes later."
+      },
       "Time": {
         "type": "string",
         "format": "date-time"
@@ -9943,6 +10755,100 @@
             "type": "null"
           }
         ]
+      },
+      "UnreadableRun": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "unreadable",
+            "title": "State",
+            "default": "unreadable"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem",
+            "description": "Why, e.g. that it never started."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "run",
+          "project",
+          "setup",
+          "number",
+          "problem"
+        ],
+        "title": "UnreadableRun",
+        "description": "A folder of a run that does not say what it is."
+      },
+      "WaitingRun": {
+        "properties": {
+          "run": {
+            "type": "string",
+            "title": "Run",
+            "description": "Its folder in the workspace: its name everywhere."
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "created": {
+            "$ref": "#/components/schemas/Time",
+            "description": "When it started, or until then, when it was asked for."
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order",
+            "description": "Raised as its state or its files change."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "starting"
+            ],
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run",
+          "project",
+          "setup",
+          "number",
+          "created",
+          "order",
+          "state"
+        ],
+        "title": "WaitingRun",
+        "description": "A run that waits for others, or whose process starts: its recipe is\nthat of the moment it was asked for."
       },
       "WidthInfo": {
         "properties": {

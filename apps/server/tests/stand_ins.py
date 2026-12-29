@@ -6,8 +6,14 @@ when a test says so.
 
 import asyncio
 import io
+import json
+import pathlib
 import signal
+import subprocess
+import sys
 
+import gbkfit.outputs
+from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.errors import NotFound
 from gbkfit_server.processes import messages
 from gbkfit_server.rendering.context import RenderContext
@@ -98,6 +104,101 @@ class HeldExecutor:
 
     async def start(self, task, options, cwd):
         return HeldProcess()
+
+
+class FitHere(HeldProcess):
+    """
+    The process of a fit whose run the test writes, and which ends as
+    the test says, or when it is interrupted.
+    """
+
+    def __init__(self, task, options):
+        super().__init__()
+        self.options = options
+        self._task = task
+        self._path = options['output_dir']
+        self._writer = None
+        self._status = 0
+        self._words = ''
+
+    def write(self):
+        """Write its manifest, as the task does once it has begun."""
+        self._writer = write_fit(self._path) if self._task == 'fit' \
+            else gbkfit.outputs.reopen(self._path)
+
+    def end(self, state=None, status=0, words=''):
+        """
+        End it in a state of its manifest (None: without a word there),
+        with a status, and what it says.
+        """
+        if self._writer is not None and state is None:
+            change_process(self._path, id=ended_process())
+        elif self._writer is not None:
+            self._writer.close(state)
+        self._status, self._words = status, words
+        super().interrupt()
+
+    def fail(self, error):
+        """End it by an error, which its log has, with its traceback."""
+        log = pathlib.Path(self._writer.filename('logs/gbkfit.log'))
+        log.write_text(
+            'Traceback (most recent call last):\n'
+            f'  File "fit.py", line 1, in fit\n{error}\n', encoding='utf-8')
+        self._writer.record('logs/gbkfit.log', 'log', 'log')
+        self.end('failed', status=1, words='it ended')
+
+    def interrupt(self):
+        self.end('interrupted', status=130)
+
+    async def wait(self):
+        await super().wait()
+        return self._status
+
+    def output(self):
+        return self._words
+
+
+class FitsHere:
+    """
+    An executor of one fit at once, whose runs the test writes: the
+    processes that it started, the last at the end.
+    """
+    capacity = 1
+
+    def __init__(self):
+        self.processes = []
+
+    async def start(self, task, options, cwd):
+        self.processes.append(FitHere(task, options))
+        return self.processes[-1]
+
+
+def write_fit(path, fitter='emcee'):
+    """
+    Begin the run of a fit in a folder, whose log of evaluations it can
+    go on from; return its writer.
+    """
+    writer = gbkfit.outputs.create(str(path), 'fit', if_exists='overwrite')
+    writer.write('config.yaml', 'config', dict(
+        version=FORMAT_VERSION, root='../../..', fitter=dict(type=fitter)))
+    evaluations = pathlib.Path(writer.filename('logs/evaluations.bin'))
+    evaluations.touch()
+    writer.record('logs/evaluations.bin', 'evaluations', 'bin')
+    return writer
+
+
+def change_process(path, **changes):
+    """Change what the manifest of a run says of its process."""
+    manifest = pathlib.Path(path, gbkfit.outputs.MANIFEST)
+    content = json.loads(manifest.read_text(encoding='utf-8'))
+    content['process'].update(changes)
+    manifest.write_text(json.dumps(content), encoding='utf-8')
+
+
+def ended_process():
+    """Return the id of a process that has ended."""
+    with subprocess.Popen([sys.executable, '-c', '']) as process:
+        return process.pid
 
 
 class StartingExecutor(HeldExecutor):

@@ -27,7 +27,7 @@ test('what is not given is not in the query', async () => {
 
 test('an answer without content is undefined, and a text is itself', async () => {
   answering(new Response(null, { status: 204, headers: { 'Content-Type': 'application/json' } }));
-  expect(await call('delete', '/runs/{path}', { path: { path: 'a' } })).toBeUndefined();
+  expect(await call('delete', '/runs/{run}', { path: { run: 'a' } })).toBeUndefined();
   answering(new Response('', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
   expect(await call('get', '/files/{path}', { path: { path: 'a' } })).toBe('');
 });

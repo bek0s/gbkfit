@@ -110,11 +110,12 @@ class Execution:
 
     def stop(self) -> None:
         """
-        Interrupt it as Ctrl-C does, or as soon as it has a process.
+        Interrupt it as Ctrl-C does, or as soon as it has a process;
+        once: at a second Ctrl-C a fit ends without its best so far.
         """
-        self.is_stopped = True
-        if self._process is not None:
+        if self._process is not None and not self.is_stopped:
             self._process.interrupt()
+        self.is_stopped = True
 
     async def run(self) -> Ended:
         """Run it to its end."""

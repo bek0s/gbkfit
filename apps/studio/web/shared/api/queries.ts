@@ -555,7 +555,7 @@ function runQuery(path: string | null) {
     enabled: path !== null,
     // (a run just made has no manifest yet: its event asks again)
     retry: false,
-    queryFn: () => call('get', '/runs/{path}', { path: { path: path ?? '' } }),
+    queryFn: () => call('get', '/runs/{run}', { path: { run: path ?? '' } }),
   };
 }
 
@@ -975,7 +975,7 @@ export function useDeleteRun(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (run: string) => {
-      await call('delete', '/runs/{path}', { path: { path: run } });
+      await call('delete', '/runs/{run}', { path: { run } });
     },
     onSuccess: (_, run) => forgetRuns(client, project, [run]),
   });

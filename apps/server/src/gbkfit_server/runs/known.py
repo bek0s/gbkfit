@@ -1,0 +1,594 @@
+"""
+The runs of fits as the server knows them, whoever started them: this
+server, the command line or a script. Each is in one state, which
+follows from its files and, if this server started it, from its process
+(see state_of).
+"""
+
+import asyncio
+import dataclasses
+import datetime
+import os
+import time
+from typing import Any, Literal, NamedTuple
+
+import gbkfit.project
+from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.background import Repeated
+from gbkfit_server.errors import NotFound
+from gbkfit_server.events import Events
+from gbkfit_server.workspace.run_folders import set_paused
+from gbkfit_server.workspace.workspace import Workspace
+
+from .executor import Execution
+from .files import (
+    NEVER_STARTED,
+    EndedFacts,
+    FileState,
+    RunFiles,
+    read_files,
+)
+from .models import (
+    AnyRun,
+    EndedRun,
+    ProgressChanged,
+    Run,
+    RunChanged,
+    RunDeleted,
+    RunningRun,
+    Runs,
+    UnreadableRun,
+    WaitingRun,
+)
+from .progress import FitProgress, ReportFile
+
+
+__all__ = [
+    'KnownRun',
+    'KnownRuns',
+    'Launch',
+    'Place',
+    'Stage',
+    'State',
+    'state_of'
+]
+
+
+# How often the runs that are going are read, and how often the projects
+# are looked at, for runs that others started or removed (seconds)
+_READ = 0.5
+_LOOK = 3.0
+
+# How many of the runs that ended a client hears of as it connects
+_ENDED = 8
+
+# Where this server is with a run that it starts: it waits for its turn;
+# its process has started; it ended before it wrote its manifest; or it
+# ended
+type Stage = Literal['waits', 'starts', 'broke', 'ended']
+
+type State = Literal[
+    'queued', 'starting', 'running', 'stopping', 'paused', 'stopped',
+    'complete', 'failed', 'unreadable']
+
+
+def state_of(
+        stage: Stage | None, files: FileState | None,
+        is_stopping: bool = False
+) -> State:
+    """
+    Return the state of a run.
+
+    Parameters
+    ----------
+    stage : Stage or None
+        Where this server is with it; None if it did not start it.
+    files : FileState or None
+        What its files say; None if it has no manifest, or only that of
+        before this server's process started.
+    is_stopping : bool, optional
+        Whether it was asked to stop.
+    """
+    if stage == 'waits':
+        return 'queued'
+    if stage == 'broke':
+        return 'failed'
+    is_ours = stage == 'starts'
+    if files is None:
+        if not is_ours:
+            return 'unreadable'
+        return 'stopping' if is_stopping else 'starting'
+    # Of a process of this server that is gone, how it ended is known in
+    # a moment
+    if files == 'running' or files == 'dead' and is_ours:
+        return 'stopping' if is_stopping else 'running'
+    if files == 'dead':
+        return 'stopped' if stage is None else 'failed'
+    return files
+
+
+class Place(NamedTuple):
+    """
+    Where a run is: its folder and that of its project, in the
+    workspace, its setup and its number, and its folder (absolute).
+    """
+    run: str
+    project: str
+    setup: str
+    number: int
+    path: str
+
+
+@dataclasses.dataclass(eq=False)
+class Launch:
+    """
+    How this server starts a run, or started it: its setup (its file,
+    absolute), its task, whether the run is new or goes on, when its
+    manifest was written before (ns; None: there was none), when it was
+    asked for and when it ended, and what its process said as it failed
+    (None: it did not).
+    """
+    setup_file: str
+    execution: Execution
+    is_new: bool
+    before: int | None
+    asked: datetime.datetime
+    ended: datetime.datetime | None = None
+    stage: Stage = 'waits'
+    words: str | None = None
+
+    @property
+    def is_active(self) -> bool:
+        """Whether it waits, or has a process."""
+        return self.stage in ('waits', 'starts')
+
+
+@dataclasses.dataclass(eq=False)
+class KnownRun:
+    """
+    A run: its files as last read (None: it has no manifest, or one that
+    cannot be read, and why), how this server started it (None: it did
+    not), whether it was asked to stop, the reports of its progress, and
+    as it was last told.
+    """
+    place: Place
+    files: RunFiles | None = None
+    unreadable: str | None = None
+    is_older: bool = False
+    launch: Launch | None = None
+    is_stopping: bool = False
+    reports: ReportFile | None = None
+    progress: FitProgress | None = None
+    told: AnyRun | None = None
+    told_files: tuple[str, ...] = ()
+
+    @property
+    def own_files(self) -> RunFiles | None:
+        """Its files, but those of before a process that has started."""
+        is_before = self.launch is not None \
+            and self.launch.stage == 'starts' and self.files is not None \
+            and self.files.written == self.launch.before
+        return None if is_before else self.files
+
+    @property
+    def state(self) -> State:
+        """Its state (see state_of)."""
+        files = self.own_files
+        return state_of(
+            None if self.launch is None else self.launch.stage,
+            None if files is None else files.state, self.is_stopping)
+
+    @property
+    def is_going(self) -> bool:
+        """Whether it has a process."""
+        return self.state in ('starting', 'running', 'stopping')
+
+    @property
+    def not_resumed(self) -> str | None:
+        """Why it cannot go on once it is not going (None: it can)."""
+        if self.files is None:
+            return self.unreadable or NEVER_STARTED
+        if self.is_older:
+            return "its project was made with an older GBKFIT: update it first"
+        return self.files.not_resumed
+
+
+class _Read(NamedTuple):
+    """What was read of a run (see KnownRun)."""
+    place: Place
+    files: RunFiles | None
+    unreadable: str | None
+    is_older: bool
+    reports: ReportFile | None
+    progress: FitProgress | None
+
+
+class KnownRuns:
+    """
+    The runs of the projects whose runs were asked for, and those that
+    this server started. In its block, those that are going are read
+    again and again, and the projects looked at; whoever follows the
+    events hears what changes.
+
+    Parameters
+    ----------
+    workspace : Workspace
+        The workspace.
+    events : Events
+        Where the runs are told (see RunChanged, RunDeleted and
+        ProgressChanged).
+
+    Attributes
+    ----------
+    reading : asyncio.Lock
+        Held while the folders of runs are read, made or removed: what
+        was read is never older than what is known.
+    """
+
+    def __init__(self, workspace: Workspace, events: Events):
+        self._workspace = workspace
+        self._events = events
+        self._runs: dict[str, KnownRun] = {}
+        self._projects: set[str] = set()
+        self._looked = time.monotonic()
+        # The runs that ended while they were known, the last at the end
+        self._ended: list[str] = []
+        self.reading = asyncio.Lock()
+        self._following = Repeated(self._follow, _READ, "following the runs")
+
+    async def __aenter__(self) -> KnownRuns:
+        await self._following.__aenter__()
+        return self
+
+    async def __aexit__(self, *error: object) -> None:
+        # The runs that others started go on
+        await self._following.__aexit__(*error)
+
+    async def of(self, project: str) -> Runs:
+        """
+        Return the runs of a project, which are followed from then on.
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
+        OtherFormat
+            If this gbkfit does not read it.
+        """
+        project = self._workspace.relative(self._workspace.path(project))
+        async with self.reading:
+            await self._look(project)
+        # Nothing is awaited since: they are as the events told them
+        return Runs(order=self._events.order, runs=tuple(
+            known.told for known in self._of(project)
+            if known.told is not None))
+
+    def going_and_ended(self) -> tuple[Run, ...]:
+        """
+        Return the runs that wait or are going, and the last that ended.
+        """
+        runs = [
+            known.told for known in self._runs.values()
+            if isinstance(known.told, WaitingRun | RunningRun)]
+        ended = [self._runs[run].told for run in self._ended[-_ENDED:]]
+        return (*runs, *(run for run in ended if isinstance(run, EndedRun)))
+
+    async def find(self, run: str) -> KnownRun:
+        """
+        Return a run by its folder, as it is now; whoever calls it holds
+        the lock of reading.
+
+        Raises
+        ------
+        NotFound
+            If there is no such run.
+        """
+        known = self._runs.get(run)
+        place = known.place if known is not None \
+            else await asyncio.to_thread(self._place_of, run)
+        await self._read(known or KnownRun(place))
+        if run not in self._runs:
+            raise NotFound(f"no run {place.number} of {place.setup}")
+        return self._runs[run]
+
+    def add(self, known: KnownRun) -> None:
+        """
+        Add a run that this server starts, or is to go on with, before
+        it is told (see tell). Any thread that has the lock of its
+        project calls it (see Workspace.writing).
+        """
+        self._runs[known.place.run] = known
+
+    def tell(self, known: KnownRun) -> None:
+        """
+        Tell the clients of a run, if its state or its files changed
+        since it was last told.
+        """
+        self._note(known, is_told=True)
+
+    def told(self, known: KnownRun) -> Run:
+        """
+        Return a run as it was last told.
+
+        Raises
+        ------
+        NotFound
+            If it is gone, or cannot be read.
+        """
+        place = known.place
+        is_known = self._runs.get(place.run) is known
+        if not is_known or known.told is None \
+                or isinstance(known.told, UnreadableRun):
+            raise NotFound(f"no run {place.number} of {place.setup}")
+        return known.told
+
+    def forget(self, known: KnownRun) -> None:
+        """Tell the clients that a run is gone."""
+        run = known.place.run
+        # Its name can be that of another by now
+        if self._runs.get(run) is not known:
+            return
+        del self._runs[run]
+        if run in self._ended:
+            self._ended.remove(run)
+        self._events.publish(RunDeleted(
+            project=known.place.project, run=run,
+            order=self._events.count()))
+
+    def launched(self) -> list[KnownRun]:
+        """Return the runs that this server starts or has started."""
+        return [
+            known for known in self._runs.values()
+            if known.launch is not None and known.launch.is_active]
+
+    def busy(self, relative: str) -> int:
+        """
+        Return how many runs that this server starts, or has a process
+        of, are of a folder of the workspace (e.g. a project), or of a
+        setup (its file).
+        """
+        path = self._workspace.path(relative)
+        inside = path + os.sep
+        # Not changed meanwhile, whatever the thread
+        return sum(
+            known.launch is not None and known.launch.is_active and any(
+                f'{own}{os.sep}'.startswith(inside)
+                for own in (known.place.path, known.launch.setup_file))
+            for known in list(self._runs.values()))
+
+    def _of(self, project: str) -> list[KnownRun]:
+        """Return the runs of a project, by setup and number."""
+        return sorted(
+            (known for known in self._runs.values()
+             if known.place.project == project),
+            key=lambda known: (known.place.setup, known.place.number))
+
+    def _place_of(self, run: str) -> Place:
+        """Return where a run is, by its folder; raise NotFound."""
+        path = self._workspace.path(run)
+        try:
+            project = gbkfit.project.find(path)
+        except ValueError as e:
+            raise NotFound(str(e)) from e
+        if project is None:
+            raise NotFound(f"no run '{run}'")
+        setup, number = os.path.split(
+            os.path.relpath(path, os.path.join(project.path, 'runs')))
+        if not number.isdigit():
+            raise NotFound(f"no run '{run}'")
+        return Place(
+            self._workspace.relative(path),
+            self._workspace.relative(project.path), setup, int(number), path)
+
+    async def _follow(self) -> None:
+        """Read once what can have changed, and tell it."""
+        if time.monotonic() - self._looked >= _LOOK:
+            self._looked = time.monotonic()
+            for project in list(self._projects):
+                async with self.reading:
+                    try:
+                        await self._look(project)
+                    except (NotFound, OSError):
+                        # Moved or deleted (see _look), or not reached
+                        # now (e.g. a network disk)
+                        continue
+        for known in list(self._runs.values()):
+            if known.is_going:
+                async with self.reading:
+                    await self._read(known)
+
+    async def _look(self, project: str) -> None:
+        """
+        Read the runs of a project, and tell what changed; of a project
+        that was not looked at before, nothing is told.
+
+        Raises
+        ------
+        NotFound
+            If the project is gone: so are its runs.
+        """
+        is_first = project not in self._projects
+        try:
+            read = await asyncio.to_thread(self._read_project, project)
+        except NotFound:
+            self._projects.discard(project)
+            for known in self._of(project):
+                self.forget(known)
+            raise
+        self._projects.add(project)
+        there = {one.place.run for one in read}
+        for known in self._of(project):
+            if known.place.run not in there:
+                self.forget(known)
+        for one in read:
+            known = self._runs.setdefault(one.place.run, KnownRun(one.place))
+            self._take(known, one, is_told=not is_first)
+
+    async def _read(self, known: KnownRun) -> None:
+        """Read a run again, and tell what changed."""
+        read = await asyncio.to_thread(self._read_known, known)
+        if read is None:
+            self.forget(known)
+            return
+        if self._runs.setdefault(known.place.run, known) is known:
+            self._take(known, read, is_told=True)
+
+    def _read_project(self, project: str) -> list[_Read]:
+        """Read the runs of the fits of a project."""
+        opened = self._workspace.open_project(project)
+        is_older = opened.version() < FORMAT_VERSION
+        read = []
+        for ref in opened.runs():
+            run = self._workspace.relative(ref.path)
+            known = self._runs.get(run) or KnownRun(Place(
+                run, project, ref.setup, ref.number, ref.path))
+            one = _read_run(opened, known, is_older)
+            if _is_fit(one):
+                read.append(one)
+        return read
+
+    def _read_known(self, known: KnownRun) -> _Read | None:
+        """Read a run; None if it is gone."""
+        try:
+            project = self._workspace.open_project(known.place.project)
+        except NotFound:
+            return None
+        if not os.path.isdir(known.place.path):
+            return None
+        read = _read_run(
+            project, known, project.version() < FORMAT_VERSION)
+        return read if _is_fit(read) else None
+
+    def _take(self, known: KnownRun, read: _Read, is_told: bool) -> None:
+        """Take what was read of a run, and tell it if so asked."""
+        before = known.progress
+        known.files, known.unreadable = read.files, read.unreadable
+        known.is_older = read.is_older
+        known.reports, known.progress = read.reports, read.progress
+        if not known.is_going:
+            known.is_stopping = False
+        self._note(known, is_told)
+        if is_told and known.progress is not None \
+                and known.progress != before \
+                and isinstance(known.told, RunningRun):
+            self._events.publish(ProgressChanged(
+                project=known.place.project, run=known.place.run,
+                progress=known.progress))
+
+    def _note(self, known: KnownRun, is_told: bool) -> None:
+        """
+        Note a run as it is now, and tell it if so asked; its order is
+        raised if its state or its files changed, not its progress.
+        """
+        shape = _shape_of(known)
+        files = known.own_files
+        products = () if files is None else tuple(
+            product.path for product in files.manifest.products())
+        before = known.told
+        if before is not None and products == known.told_files \
+                and _without_progress(before) == _without_progress(shape):
+            if isinstance(before, RunningRun):
+                known.told = before.model_copy(
+                    update=dict(progress=known.progress))
+            return
+        order = self._events.count()
+        known.told_files = products
+        if isinstance(shape, UnreadableRun):
+            known.told = shape
+            return
+        known.told = told = shape.model_copy(update=dict(order=order))
+        run = known.place.run
+        if isinstance(told, WaitingRun | RunningRun) and run in self._ended:
+            self._ended.remove(run)
+        if isinstance(told, EndedRun) \
+                and isinstance(before, WaitingRun | RunningRun):
+            self._ended.append(run)
+        if is_told:
+            self._events.publish(RunChanged(run=told))
+
+
+def _is_fit(read: _Read) -> bool:
+    """Return whether a run is of a fit, as far as it is known."""
+    return read.files is None or read.files.manifest.task == 'fit'
+
+
+def _read_run(
+        project: gbkfit.project.Project, known: KnownRun, is_older: bool
+) -> _Read:
+    """Read the files of a run, and the last report of one that goes."""
+    path = known.place.path
+    try:
+        files = read_files(project, path, known.files)
+    except ValueError as e:
+        return _Read(
+            known.place, None, str(e.__cause__ or e), is_older, None, None)
+    if files is None or files.state != 'running' \
+            or files.progress_file is None:
+        return _Read(known.place, files, None, is_older, None, None)
+    reports, progress = known.reports, known.progress
+    if reports is None:
+        reports = ReportFile(files.progress_file)
+        if known.files is not None and known.files.state != 'running':
+            # It goes on: its reports until now are of before
+            reports.latest()
+    if known.files is not None and known.files.state == 'paused':
+        set_paused(path, False)
+    return _Read(
+        known.place, files, None, is_older, reports,
+        FitProgress.of(reports.latest()) or progress)
+
+
+def _without_progress(run: AnyRun) -> dict[str, Any]:
+    """Return what is told of a run, but its progress and its order."""
+    return run.model_dump(exclude={'progress', 'order'})
+
+
+def _shape_of(known: KnownRun) -> AnyRun:
+    """Return a run for the clients, without its order (0)."""
+    place, launch, files = known.place, known.launch, known.own_files
+    state = known.state
+    if state == 'unreadable':
+        return UnreadableRun(
+            run=place.run, project=place.project, setup=place.setup,
+            number=place.number,
+            problem=known.unreadable or NEVER_STARTED)
+    if known.files is not None:
+        manifest = known.files.manifest
+        created, updated = (
+            datetime.datetime.fromisoformat(time)
+            for time in (manifest.created, manifest.updated))
+    else:
+        # It is of this server: another without a manifest is unreadable
+        assert launch is not None
+        created, updated = launch.asked, launch.ended or launch.asked
+    base: dict[str, Any] = dict(
+        run=place.run, project=place.project, setup=place.setup,
+        number=place.number, created=created, order=0, state=state)
+    if state in ('queued', 'starting'):
+        return WaitingRun(**base)
+    if state in ('running', 'stopping'):
+        return RunningRun(
+            **base, progress=known.progress,
+            can_resume=files is not None and known.not_resumed is None)
+    facts = _NO_FACTS if files is None or files.facts is None else files.facts
+    return EndedRun(
+        **base, updated=updated, datasets=facts.datasets,
+        fitter=facts.fitter, statistics=facts.statistics,
+        warnings=facts.warnings, can_resume=known.not_resumed is None,
+        has_posterior=facts.has_posterior, data_revision=facts.data_revision,
+        problem=_problem_of(known, facts) if state == 'failed' else None)
+
+
+# Of a run that ended before it wrote anything
+_NO_FACTS = EndedFacts((), None, None, (), False, None, None)
+
+
+def _problem_of(known: KnownRun, facts: EndedFacts) -> str:
+    """Return why a run failed."""
+    launch, files = known.launch, known.files
+    words = None if launch is None else launch.words
+    if launch is not None and launch.stage == 'broke':
+        return words or NEVER_STARTED
+    if files is not None and files.state == 'dead':
+        return words or "it ended without a word"
+    return facts.problem or words or "it failed without a word"

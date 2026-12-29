@@ -12,8 +12,10 @@ from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from gbkfit_server.api.dependencies import ServerDep, check_idle
+from gbkfit_server.api.dependencies import ServerDep
+from gbkfit_server.api.paths import RUN
 from gbkfit_server.runs.changes import ChangeInfo
+from gbkfit_server.runs.models import Run, Runs, RunStop, StartRun
 from gbkfit_server.runs.recipes import RecipeInfo
 from gbkfit_server.runs.watch import RunningInfo
 from gbkfit_server.workspace import project_runs
@@ -113,21 +115,57 @@ def _blocks(stream: IO[bytes]) -> Iterator[bytes]:
             yield block
 
 
-@router.get('/runs/{path:path}')
-def run(server: ServerDep, path: str) -> RunInfo:
+@router.get('/runs')
+async def get_runs(server: ServerDep, project: str) -> Runs:
+    """
+    Return the runs of the fits of a project, whoever started them. From
+    then on the events tell what changes of them.
+    """
+    return await server.runs.of(project)
+
+
+@router.post('/runs', status_code=status.HTTP_201_CREATED)
+async def start_run(server: ServerDep, request: StartRun) -> Run:
+    """
+    Fit a setup, as it and its pieces are saved now, as soon as there is
+    room for it; the events tell how it goes.
+    """
+    return await server.control.start(request)
+
+
+@router.get(f'/runs/{RUN}')
+def run(server: ServerDep, run: str) -> RunInfo:
     """Return a run: its manifest."""
     return RunInfo.model_validate(
-        project_runs.describe_run(server.workspace, path))
+        project_runs.describe_run(server.workspace, run))
 
 
-@router.delete('/runs/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
-def delete_run(server: ServerDep, path: str) -> None:
+@router.delete(f'/runs/{RUN}', status_code=status.HTTP_204_NO_CONTENT)
+async def delete_run(server: ServerDep, run: str) -> None:
     """
-    Delete a run of a project, with all its files; the comparisons that
-    name it lose it. Not while it runs.
+    Delete a run with all its files, once it has ended; the comparisons
+    that name it lose it.
     """
-    check_idle(server, path)
-    project_runs.delete_run(server.workspace, path)
+    await server.control.delete(run)
+
+
+@router.post(f'/runs/{RUN}/stop', status_code=status.HTTP_204_NO_CONTENT)
+async def stop_a_run(server: ServerDep, run: str, how: RunStop) -> None:
+    """
+    Stop a run, whoever started it: it ends with its best so far, and is
+    stopped, or paused if it is to go on. One that waits, or has not
+    begun, is as if it had not been asked for. It can be sent twice.
+    """
+    await server.control.stop(run, how.pause)
+
+
+@router.post(f'/runs/{RUN}/resume')
+async def resume_run(server: ServerDep, run: str) -> Run:
+    """
+    Go on with a run that ended before its fit did, as soon as there is
+    room. It can be sent twice.
+    """
+    return await server.control.resume(run)
 
 
 @router.get('/running')
@@ -139,7 +177,7 @@ async def running(server: ServerDep) -> list[RunningInfo]:
     """
     return [
         RunningInfo.model_validate(run, from_attributes=True)
-        for run in server.runs.running()]
+        for run in server.watch.running()]
 
 
 @router.post(
@@ -152,10 +190,10 @@ async def stop_run(
     paused (see RunInfo), until it is resumed or its pause ends
     (DELETE /pauses/{run}).
     """
-    server.runs.stop(path, pause)
+    server.watch.stop(path, pause)
 
 
 @router.delete('/pauses/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
 async def end_pause(server: ServerDep, path: str) -> None:
     """End the pause of a run: it is then stopped."""
-    server.runs.end_pause(path)
+    server.watch.end_pause(path)

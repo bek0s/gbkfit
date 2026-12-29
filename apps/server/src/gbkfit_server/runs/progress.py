@@ -1,16 +1,61 @@
 """
-The reports of the progress of the runs, as they are written (lines of
-JSON; see gbkfit.tasks.fit).
+The progress of the fits: the reports that a run writes as it goes
+(lines of JSON; see gbkfit.tasks.fit).
 """
 
 import contextlib
 import json
-from typing import Any, BinaryIO
+from collections.abc import Mapping
+from typing import Any, BinaryIO, Self
+
+from pydantic import ValidationError
+
+from gbkfit_server.model import Model
 
 
 __all__ = [
+    'FitProgress',
+    'ProgressPoint',
     'ReportFile'
 ]
+
+
+class ProgressPoint(Model):
+    """A report of a fit; null: not finite, or of no fixed length."""
+    stage: str
+    """What it does, e.g. 'fit', 'uncertainty' or 'bootstrap'."""
+    nevals: int
+    elapsed: float
+    merit: str
+    """What chi2 and best_chi2 are: 'chi2', or 'cost'."""
+    chi2: float | None
+    best_chi2: float | None
+    done: int | None
+    total: int | None
+    unit: str | None
+    """What done and total count."""
+    step_models: int | None
+    final: bool
+
+
+class FitProgress(ProgressPoint):
+    """The last report of a fit."""
+    best: dict[str, float] | None
+    """The free values at the best point; null: none yet."""
+
+    @classmethod
+    def of(cls, report: Mapping[str, Any] | None) -> Self | None:
+        """
+        Return a report as it is written (None: none); None of one that
+        cannot be read (e.g. of another version of gbkfit).
+        """
+        if report is None:
+            return None
+        try:
+            return cls.model_validate(
+                {name: report.get(name) for name in cls.model_fields})
+        except ValidationError:
+            return None
 
 
 class ReportFile:

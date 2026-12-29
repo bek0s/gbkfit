@@ -88,7 +88,7 @@ def test_a_project_that_is_gone_is_not_found(client, path, request_):
 
 
 def test_what_a_project_that_is_gone_had_is_not_found(client):
-    for path in ('projects/gone', 'fitted/gone'):
+    for path in ('projects/gone', 'runs?project=gone'):
         response = client.get(f'/api/v1/{path}')
         assert response.status_code == 404
         assert 'gone is not a project' in response.json()['detail']

@@ -23,6 +23,7 @@ const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
   },
   renders: [],
   preparations: [],
+  runs: [],
   preferences: { file: '', values: {} },
   ...more,
 });

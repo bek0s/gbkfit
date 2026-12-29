@@ -12,10 +12,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any
 
-import ruamel.yaml
 from pydantic import BaseModel
 
-import gbkfit.migration
 import gbkfit.outputs
 import gbkfit.setup
 from gbkfit.config import (
@@ -29,6 +27,7 @@ from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.workspace.workspace import Workspace
 
 from .changes import Change, recipe_changes
+from .files import recipe_of
 
 
 __all__ = [
@@ -197,20 +196,8 @@ class Recipes:
         """
         full = self._workspace.path(path)
         if os.path.isdir(full):
-            return self._ran(path)
+            return recipe_of(gbkfit.outputs.open(full))
         return gbkfit.setup.read_config(full, texts=texts).config
-
-    def _ran(self, run: str) -> dict[str, Any]:
-        """
-        Return the configuration of a run as it ran, in the current
-        version of the format.
-        """
-        kept = gbkfit.outputs.open(self._workspace.path(run))
-        with open(kept.filename(kept.product('config')),
-                  encoding='utf-8') as f:
-            config = ruamel.yaml.YAML(typ='safe').load(f)
-        gbkfit.migration.migrate(config)
-        return config
 
 
 def _recipe_file(given: str, path: str, taken: set[str]) -> RecipeFile:

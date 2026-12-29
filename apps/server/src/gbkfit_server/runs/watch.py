@@ -25,7 +25,7 @@ from gbkfit_server.workspace.run_folders import run_status, set_paused
 from gbkfit_server.workspace.workspace import Workspace
 
 from .jobs import Jobs
-from .reports import ReportFile
+from .progress import ReportFile
 
 
 __all__ = [

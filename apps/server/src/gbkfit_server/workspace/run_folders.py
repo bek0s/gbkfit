@@ -22,6 +22,7 @@ from .text_files import write_text
 __all__ = [
     'check_ended',
     'delete_runs',
+    'is_paused',
     'move_runs',
     'run_datasets',
     'run_sources',
@@ -111,9 +112,17 @@ def move_runs(
     return moved
 
 
+def is_paused(path: str) -> bool:
+    """
+    Return whether the run in a folder is marked as paused: it is to go
+    on (see set_paused).
+    """
+    return Path(path, _PAUSED).exists()
+
+
 def set_paused(path: str, paused: bool) -> None:
     """
-    Mark the run in a folder as paused, or no longer (see run_status).
+    Mark the run in a folder as paused, or no longer (see is_paused).
     """
     mark = Path(path, _PAUSED)
     if paused:
@@ -128,7 +137,7 @@ def run_status(run: gbkfit.outputs.Run) -> str:
     'failed' or 'interrupted' (see Run.state), or 'paused' for an
     interrupted one that is marked so (see set_paused): it is to go on.
     """
-    paused = run.state == 'interrupted' and Path(run.path, _PAUSED).exists()
+    paused = run.state == 'interrupted' and is_paused(run.path)
     return 'paused' if paused else run.state
 
 

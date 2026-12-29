@@ -8,7 +8,7 @@ import ruamel.yaml
 
 import gbkfit.outputs
 
-from builders import write_run
+from builders import write_data, write_run
 
 
 yaml = ruamel.yaml.YAML(typ='safe')
@@ -98,6 +98,81 @@ def test_the_runs_of_fits_say_the_datasets_they_fitted(client, root):
     assert [(r['setup'], r['number']) for r in runs] == [
         ('discs/joint', 2), ('disk', 1), ('disk', 2)]
     assert runs[0]['path'] == 'study/runs/discs/joint/2'
+
+
+def runs_of(client, project='study'):
+    """Return the runs of a project, by their folders."""
+    answer = client.get('/api/v1/runs', params=dict(project=project))
+    assert answer.status_code == 200, answer.json()
+    return {run['run']: run for run in answer.json()['runs']}
+
+
+def start(client, request_id='one', **given):
+    """Ask for a run of the setup of the project; return the answer."""
+    return client.post('/api/v1/runs', json=dict(
+        request_id=request_id, project='study', setup='disk') | given)
+
+
+def test_a_run_has_its_name_as_it_is_asked_for(client, root):
+    answer = start(client)
+    assert answer.status_code == 201
+    run = answer.json()
+    assert (run['run'], run['setup'], run['number']) == (
+        'study/runs/disk/1', 'disk', 1)
+    assert start(client).json()['run'] == run['run']
+    for _ in range(600):
+        [now] = runs_of(client).values()
+        if now['state'] == 'failed':
+            break
+        time.sleep(0.1)
+    # Its setup has no fitter: it failed before it wrote anything, and
+    # says why
+    assert now['problem'] == "a fit needs the section 'fitter'"
+    assert not now['can_resume']
+    refused = client.post('/api/v1/runs/study/runs/disk/1/resume')
+    assert refused.status_code == 422
+    assert refused.json()['detail'] == (
+        "the run disk #1 cannot go on: it never started, or failed before "
+        "it wrote anything")
+
+
+def test_a_run_is_asked_for_of_what_is_there(client):
+    assert start(client, setup='gone').json()['detail'] == "no setup 'gone'"
+    assert start(client, project='gone').status_code == 404
+    assert start(client, more=1).status_code == 422
+
+
+def test_a_run_that_is_not_there_is_not_found(client, root):
+    write_run(root, 'thin/disk/1')
+    for method, path in (
+            ('delete', ''), ('post', '/stop'), ('post', '/resume')):
+        def ask(run, method=method, path=path):
+            return client.request(
+                method, f'/api/v1/runs/{run}{path}',
+                json={} if path == '/stop' else None)
+        answer = ask('study/runs/thin/disk/77')
+        assert answer.status_code == 404
+        assert answer.json()['detail'] == 'no run 77 of thin/disk'
+        # Not of the form of a run
+        assert ask('study/runs/thin/disk').status_code == 404
+
+
+def test_the_list_says_what_each_run_is(client, root):
+    write_data(root)
+    write_run(root, 'disk/1', datasets=['datasets/map.yaml', None])
+    pathlib.Path(root, 'study/runs/disk/2').mkdir()
+    broken = write_run(root, 'thin/disk/1') / 'gbkfit.json'
+    broken.write_text('{')
+    first, second, third = runs_of(client).values()
+    assert first['state'] == 'complete'
+    assert first['datasets'] == [dict(observation=0, name='map')]
+    assert first['statistics'] is None and first['warnings'] == []
+    assert second == dict(
+        state='unreadable', run='study/runs/disk/2', project='study',
+        setup='disk', number=2,
+        problem="it never started, or failed before it wrote anything")
+    assert third['state'] == 'unreadable' and third['setup'] == 'thin/disk'
+    assert root not in third['problem']
 
 
 def compared_runs(client):
