@@ -35,7 +35,7 @@ function resultOf(vt: number[], units: Record<string, string> = { vt: 'km s-1' }
 }
 
 function ringsAt(radii: number[]): Map<string, ParamFacts> {
-  return new Map([['vt', { title: 'Rotation speed', radii }]]);
+  return new Map([['vt', { title: 'Rotation speed', group: 'disk', radii }]]);
 }
 
 test('the values of a result say their ring, errors, range and what set them', () => {

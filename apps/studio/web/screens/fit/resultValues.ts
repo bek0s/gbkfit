@@ -8,6 +8,7 @@ import type { MassScale } from '../../components/MassScales';
 import { keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
 import { componentsOf, ringRadii } from '../galaxy/options';
+import { groupsOf } from './groups';
 import { itemsOf, type Options } from './recipe';
 import { estimateOf, limitOf, propertyOf, unitOf, type Estimate, type FitResult } from './result';
 
@@ -35,6 +36,8 @@ export interface ResultValue extends Estimate {
 // What the library says of a parameter of a result, by its name
 export interface ParamFacts {
   title: string | null;
+  // What makes it, e.g. a component of a galaxy (see groupsOf)
+  group: string | null;
   radii: number[] | null;
 }
 
@@ -160,8 +163,10 @@ export function useParamFacts(best: (string | null)[]): Map<string, ParamFacts>[
   const recipes = usePieces(best) as (Options | undefined)[];
   const descriptions = useSetupDescriptions(best.map((path, i) => ({ path: path ?? '', setup: recipes[i] })));
   return descriptions.map((description, i) => {
-    const galaxies = recipes[i] ? itemsOf(recipes[i], 'galaxies').map((galaxy) => galaxy.options ?? {}) : [];
-    return new Map((description?.parameters ?? []).map((param) => [param.name, { title: param.title, radii: radiiOf(param, galaxies) }]));
+    const recipe = recipes[i] ?? {};
+    const [galaxies, lenses] = (['galaxies', 'lenses'] as const).map((section) => itemsOf(recipe, section).map((item) => item.options ?? {}));
+    const groups = groupsOf(description?.parameters ?? [], recipe, { galaxies, lenses }, undefined);
+    return new Map(groups.flatMap(({ title: group, params }) => params.map((param) => [param.name, { title: param.title, group, radii: radiiOf(param, galaxies) }])));
   });
 }
 

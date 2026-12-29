@@ -8,6 +8,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { csvText, type Cell } from '../../components/csv';
 import { duration, grouped, readable, significant } from '../../components/format';
 import { PictureName } from '../../components/MapPanel';
+import { keyName } from '../../components/params';
 import { save } from '../../components/save';
 import { unitText } from '../../components/units';
 import { BoardBar, BoardBody } from '../board/parts';
@@ -39,15 +40,17 @@ function ResultName({ result, several }: { result: CompareResult; several: boole
 }
 
 // A row: what it is of (with its unit; more in its tooltip), and a cell of
-// each result
+// each result; those of a group are together, under its name
 interface Row {
   key: string;
+  group?: string;
   title: ReactNode;
   about?: string;
   cells: ReactNode[];
 }
 
 function ResultTable({ title, about, results, rows, several }: { title: string; about?: string; results: CompareResult[]; rows: Row[]; several: boolean }) {
+  const groups = [...new Set(rows.map((row) => row.group))];
   return (
     <section className="compare-table">
       <PictureName title={title} about={about} />
@@ -62,20 +65,30 @@ function ResultTable({ title, about, results, rows, several }: { title: string; 
             ))}
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row" title={row.about}>
-                {row.title}
-              </th>
-              {row.cells.map((cell, i) => (
-                <td key={results[i].run} data-hidden={results[i].isHidden || undefined}>
-                  {cell}
-                </td>
+        {groups.map((group) => (
+          <tbody key={group ?? ''}>
+            {group !== undefined && (
+              <tr className="compare-group">
+                <th scope="rowgroup">{group}</th>
+                <td colSpan={results.length} />
+              </tr>
+            )}
+            {rows
+              .filter((row) => row.group === group)
+              .map((row) => (
+                <tr key={row.key}>
+                  <th scope="row" title={row.about}>
+                    {row.title}
+                  </th>
+                  {row.cells.map((cell, i) => (
+                    <td key={results[i].run} data-hidden={results[i].isHidden || undefined}>
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
+          </tbody>
+        ))}
       </table>
     </section>
   );
@@ -188,8 +201,12 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
   // (what the others are compared with: the best of one dataset, else the
   // first that has values)
   const reference = (several ? null : bestOn(known, datasets[0] ?? null)) ?? known.find((k) => k.fit?.solutions[0]) ?? null;
+  // (what makes a quantity, in any of the results; as the sheet of a run)
+  const groupOf = ({ name, values: ofResults }: ComparedValue) =>
+    facts.map((params) => params.get(keyName(name))?.group).find((group) => group != null) ?? (ofResults.some((value) => value?.state === 'derived') ? 'Derived' : 'Parameters');
   const rows = values.map((row): Row => ({
     key: row.key,
+    group: groupOf(row),
     title: (
       <>
         {row.title ?? row.name}

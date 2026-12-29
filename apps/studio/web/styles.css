@@ -521,6 +521,9 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .compare-table thead small, .compare-merits th small { display: block; color: var(--muted); font: var(--text-caption); }
 .compare-table :is(th, td):first-child { position: sticky; left: 0; width: var(--what); padding: 5px 8px 5px 0; background: var(--bg); color: var(--fg2); text-align: left; }
 .compare-table small { color: var(--muted); font-size: inherit; }
+.compare-table .compare-group > * { border-color: var(--line2); }
+.compare-table tbody:not(:first-of-type) .compare-group > * { padding-top: 16px; }
+.compare-table .compare-group th { color: var(--fg); font-weight: 600; }
 .compare-table [data-hidden] { opacity: .5; }
 .compare-merits table { table-layout: auto; width: auto; }
 .compare-merits :is(th, td):not(:first-child) { padding-left: 16px; }
