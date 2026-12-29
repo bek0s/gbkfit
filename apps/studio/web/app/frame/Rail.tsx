@@ -3,8 +3,8 @@
 // left (each keeps its place: a block of it, or its overview), else at its
 // overview; on a block, its own section goes up to the overview that has
 // the block.
-import { overviewOf } from '@/entities/project/navigation';
-import { SECTIONS, sectionOf, type Section } from '@/entities/project/sections';
+import { overviewOf, sectionOf } from '@/entities/project/navigation';
+import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
 import { go, openSection, usePlace } from '@/entities/project/place';
 import { SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { SettingsIcon } from '@/shared/ui/icons/icons';
@@ -15,21 +15,21 @@ export function Rail({ onSettings }: { onSettings: () => void }) {
   return (
     <nav className="rail" aria-label="The sections of the Studio">
       {project !== null &&
-        SECTIONS.map((section: Section) => (
+        SECTION_KEYS.map((section) => (
           <button
-            key={section.key}
+            key={section}
             type="button"
             className="rail-item"
-            aria-current={section.key === current ? 'page' : undefined}
-            title={section.title}
+            aria-current={section === current ? 'page' : undefined}
+            title={SECTIONS[section]}
             onClick={() =>
-              section.key === current && screen.kind === 'block'
+              section === current && screen.kind === 'block'
                 ? go(overviewOf(screen.folder))
-                : openSection(section.key)
+                : openSection(section)
             }
           >
-            {SECTION_ICONS[section.key]}
-            <span>{section.title}</span>
+            {SECTION_ICONS[section]}
+            <span>{SECTIONS[section]}</span>
           </button>
         ))}
       <button type="button" className="rail-item rail-foot" title="Settings" onClick={onSettings}>

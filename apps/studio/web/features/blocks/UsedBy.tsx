@@ -2,8 +2,8 @@
 // dataset with an observation, or the observations that have a PSF in
 // their instrument), a section of the sheet of its screen; each opens from
 // it.
-import { kindOf } from '@/entities/project/sections';
-import { go } from '@/entities/project/place';
+import { kindOf } from '@/entities/project/blockKinds';
+import { openBlock } from '@/entities/project/place';
 import { useReferences } from '@/shared/api/queries';
 import { NavItem } from '@/shared/ui/button/buttons';
 import { Section } from '@/shared/ui/sheet/section';
@@ -20,8 +20,8 @@ export function UsedBy({ path }: { path: string }) {
             key={`${r.folder}/${r.name}`}
             mono
             label={r.name}
-            right={<small>{kindOf(r.folder)}</small>}
-            onClick={() => go({ kind: 'block', folder: r.folder, name: r.name })}
+            right={<small>{kindOf(r.folder).one}</small>}
+            onClick={() => openBlock(r.folder, r.name)}
           />
         ))
       )}

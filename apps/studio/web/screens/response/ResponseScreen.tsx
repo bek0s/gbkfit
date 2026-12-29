@@ -137,7 +137,7 @@ type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean;
 
 export function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const project = useProjectPath();
-  const folder = `${family}s`;
+  const folder = `${family}s` as const;
   const edited = useEditedBlock(project, folder, name);
   const { path, options } = edited;
   const [drawn, setDrawn] = useState<Drawn>({ source: 'own' });

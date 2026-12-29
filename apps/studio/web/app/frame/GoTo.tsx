@@ -9,9 +9,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { projectName } from '@/entities/project/projects';
-import { sectionNamed, sectionOf, SECTIONS } from '@/entities/project/sections';
+import { SECTION_KEYS, SECTIONS } from '@/entities/project/sections';
 import { search, useSearched, type Searched } from '@/entities/project/search';
+import { BLOCK_FOLDERS, BLOCK_KINDS } from '@/entities/project/blockKinds';
 import { useMemory } from '@/entities/project/memoryStore';
+import { sectionOf } from '@/entities/project/navigation';
 import { go, openProject, openSection, usePlace } from '@/entities/project/place';
 import { BLOCK_ICONS, SECTION_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
@@ -77,7 +79,7 @@ const titleOfTag = (tag: Searched): string =>
       ? 'Projects'
       : tag === 'all'
         ? ''
-        : sectionNamed(tag).title;
+        : SECTIONS[tag];
 
 // Its window, while something is searched
 export function GoTo({ onSettings }: { onSettings: () => void }) {
@@ -265,16 +267,14 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         : [],
     );
     if (tag === 'recent') return lately;
-    const groups = SECTIONS.flatMap((section) =>
-      section.groups.map((group) => ({ ...group, section: section.key })),
-    );
-    const blocks = groups.flatMap(({ folder, title, section }) => {
+    const blocks = BLOCK_FOLDERS.flatMap((folder) => {
+      const { many, section } = BLOCK_KINDS[folder];
       const family = families?.find((each) => each.name === folder)?.family;
       return (info?.pieces[folder] ?? []).map((name) => {
         const type = info?.types?.[folder]?.[name] ?? undefined;
         return {
           key: `${folder}/${name}`,
-          group: title,
+          group: many,
           icon: BLOCK_ICONS[folder],
           title: name,
           note: type && family ? titleOf(defs, family, type) : undefined,
@@ -285,11 +285,11 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
       });
     });
     const screens = [
-      ...SECTIONS.map(({ key, title }) => ({
+      ...SECTION_KEYS.map((key) => ({
         key: `section/${key}`,
         group: 'Screens',
         icon: SECTION_ICONS[key],
-        title,
+        title: SECTIONS[key],
         run: () => openSection(key),
       })),
       {
@@ -300,12 +300,12 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
         run: onSettings,
       },
     ];
-    const makes = groups.map(({ folder, kind, section }) => ({
+    const makes = BLOCK_FOLDERS.map((folder) => ({
       key: `new/${folder}`,
       group: 'Make',
       icon: BLOCK_ICONS[folder],
-      title: `New ${inSentence(kind)}`,
-      section,
+      title: `New ${inSentence(BLOCK_KINDS[folder].one)}`,
+      section: BLOCK_KINDS[folder].section,
       run: () => start(folder),
     }));
     const found: Found[] = [...blocks, ...screens, ...makes];

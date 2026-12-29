@@ -1,6 +1,7 @@
 // What is asked as the edits of a block are saved (see useSaveBlocks), each
 // by a dialog (see SaveQuestions).
-import type { Block } from '@/entities/project/links';
+import type { Block } from '@/entities/project/blockKinds';
+import type { Reference } from '@/entities/project/links';
 import { createQuestion } from '@/shared/lib/question';
 
 // What to do with edits whose block changed elsewhere since they started
@@ -10,7 +11,7 @@ export const changedElsewhere = createQuestion<null, 'reload' | 'overwrite'>();
 // or the model of their fits, which those with results then cannot run
 // again
 export interface SharedBlock extends Block {
-  users: Block[];
+  users: Reference[];
   locksRuns: boolean;
 }
 

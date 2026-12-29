@@ -15,7 +15,7 @@ import {
   typesOf,
   type Defs,
 } from '@/entities/library/schema';
-import { go } from '@/entities/project/place';
+import { openBlock } from '@/entities/project/place';
 import type { EditedBlock } from '@/features/drafts/editing';
 import { OptionRow, OptionRows, type RowsContext } from '@/features/options/OptionRows';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
@@ -44,7 +44,7 @@ export function BootstrapBlock({
     project,
     blocks,
     none: 'auto',
-    openBlock: (folder, name) => go({ kind: 'block', folder, name }),
+    openBlock,
   };
   const about =
     'Its errors from refits of the model plus its residuals, redrawn in blocks that keep the noise that a beam correlates. Without it, they are those of its covariance, which count the pixels of a beam once (bootstrap)';

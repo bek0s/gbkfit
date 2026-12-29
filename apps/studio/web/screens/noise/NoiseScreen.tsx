@@ -8,7 +8,7 @@
 // are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { retyped, typesOf, type Options } from '@/entities/library/schema';
-import { go, useProjectPath } from '@/entities/project/place';
+import { openBlock, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { UsedBy } from '@/features/blocks/UsedBy';
@@ -43,7 +43,7 @@ export function NoiseScreen({ name }: { name: string }) {
         defs,
         project,
         blocks: edited.blocks,
-        openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+        openBlock,
       }
     : null;
   return (

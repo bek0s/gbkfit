@@ -5,8 +5,9 @@
 // and forward, Go to and New; at the right the actions of the screen.
 import type { ReactNode } from 'react';
 import { titleOf, type Defs } from '@/entities/library/schema';
-import { overviewOf } from '@/entities/project/navigation';
-import { groupOf, sectionNamed, sectionOf } from '@/entities/project/sections';
+import { BLOCK_KINDS, foldersOf, type BlockFolder } from '@/entities/project/blockKinds';
+import { overviewOf, sectionOf } from '@/entities/project/navigation';
+import { SECTIONS } from '@/entities/project/sections';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
@@ -90,23 +91,27 @@ export function Bar() {
 // The title of the overview shown (the comparisons, of Compare)
 function SectionTitle() {
   const { screen } = usePlace();
-  const { title, groups } = sectionNamed(sectionOf(screen));
-  return <h1 className="bar-title">{groups.length === 1 ? groups[0].title : title}</h1>;
+  const section = sectionOf(screen);
+  const folders = foldersOf(section);
+  return (
+    <h1 className="bar-title">
+      {folders.length === 1 ? BLOCK_KINDS[folders[0]].many : SECTIONS[section]}
+    </h1>
+  );
 }
 
 // The blocks beside the one shown (none: a new one), to go to: all of them
 // at a glance, then each, with what it is in a word
-function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
+function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const project = useProjectPath();
   const info = useProject(project).data;
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
   const family = usePieceFolders().data?.find((each) => each.name === folder)?.family;
-  const group = groupOf(folder);
-  if (group === undefined) return null;
+  const { many } = BLOCK_KINDS[folder];
   const names = info?.pieces[folder] ?? [];
   const entries: MenuEntry[] = [
     {
-      label: `All ${inSentence(group.title)}`,
+      label: `All ${inSentence(many)}`,
       picture: info && <span className="count">{names.length}</span>,
       onClick: () => go(overviewOf(folder)),
     },
@@ -120,13 +125,13 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
   ];
   return (
     <DropMenu
-      label={group.title}
+      label={many}
       entries={entries}
       width={340}
       target={
-        <button type="button" className="bar-button bar-section" title={group.title}>
+        <button type="button" className="bar-button bar-section" title={many}>
           {BLOCK_ICONS[folder]}
-          <span>{group.title}</span>
+          <span>{many}</span>
           <Caret />
         </button>
       }
@@ -138,7 +143,7 @@ function SiblingMenu({ folder, name }: { folder: string; name?: string }) {
 // enough): a member of a family (e.g. a PSF; see usePieceFolders) its
 // type, a fit how its latest run went
 function detailOf(
-  folder: string,
+  folder: BlockFolder,
   name: string,
   info: ProjectInfo,
   defs: Defs | undefined,

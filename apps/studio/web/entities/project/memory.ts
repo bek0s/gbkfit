@@ -3,8 +3,9 @@
 // left, and what was renamed since, so that an address of an old name still
 // leads to it. Kept in the browser (see memoryStore.ts); each change here
 // gives the memory that follows from it.
-import { sameScreen, type Screen } from './navigation';
-import { sectionOf, type SectionKey } from './sections';
+import type { Block } from './blockKinds';
+import { sameScreen, sectionOf, type Screen } from './navigation';
+import type { SectionKey } from './sections';
 
 // Something opened, and when (ISO 8601)
 type Opened<T> = T & { at: string };
@@ -108,7 +109,7 @@ export function withProjectMoved(memory: Memory, path: string, to: string | null
 export function withBlockMoved(
   memory: Memory,
   project: string,
-  { folder, name }: { folder: string; name: string },
+  { folder, name }: Block,
   to: string | null,
 ): Memory {
   const now = (screen: Screen) => screenMoved(screen, { folder, name }, to);
@@ -144,7 +145,7 @@ export function withBlockMoved(
 // screen of the block, which is deleted)
 export function screenMoved(
   screen: Screen,
-  { folder, name }: { folder: string; name: string },
+  { folder, name }: Block,
   to: string | null,
 ): Screen | null {
   if (screen.kind !== 'block' || screen.folder !== folder || screen.name !== name) return screen;
@@ -161,7 +162,7 @@ export function projectNow(memory: Memory, path: string, paths: string[]): strin
 export function blockNow(
   memory: Memory,
   project: string,
-  { folder, name }: { folder: string; name: string },
+  { folder, name }: Block,
   names: string[],
 ): string | null {
   return nameNow(name, memory.renames.blocks[project]?.[folder] ?? {}, names);

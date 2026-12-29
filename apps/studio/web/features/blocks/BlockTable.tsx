@@ -14,7 +14,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { kindOf } from '@/entities/project/sections';
+import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { go } from '@/entities/project/place';
 import { inSentence, when } from '@/shared/lib/format';
 import { placeText, problemText, type Problem } from '@/shared/lib/problems';
@@ -163,7 +163,7 @@ export function BlockRow({
   children,
 }: {
   project: string;
-  folder: string;
+  folder: BlockFolder;
   name: string;
   picture?: ReactNode;
   // How the keyboard reaches it (see useRowFocus)
@@ -173,7 +173,7 @@ export function BlockRow({
   children: ReactNode;
 }) {
   const block = useBlockActions(project, folder, name);
-  const what = inSentence(kindOf(folder));
+  const what = inSentence(BLOCK_KINDS[folder].one);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const { menu, onContextMenu } = useItemMenu({
     label: `The ${what} ${name}`,
@@ -269,11 +269,11 @@ export function BlockLink({
   name,
   exists,
 }: {
-  folder: string;
+  folder: BlockFolder;
   name: string;
   exists: boolean;
 }) {
-  const kind = inSentence(kindOf(folder));
+  const kind = inSentence(BLOCK_KINDS[folder].one);
   if (!exists) {
     return (
       <span className="ov-shared" data-missing title={`The project has no ${kind} ${name}`}>

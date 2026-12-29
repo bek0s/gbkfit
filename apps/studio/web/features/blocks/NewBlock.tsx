@@ -4,9 +4,9 @@
 import { useCallback } from 'react';
 import { comparisonOf } from '@/entities/comparison/comparison';
 import { deviceOf, useLastFitDriver } from '@/entities/library/devices';
-import { startOf, type Defs } from '@/entities/library/schema';
+import { startOf, type Defs, type Options } from '@/entities/library/schema';
+import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
-import { kindOf } from '@/entities/project/sections';
 import { go, leaveThen, openNew, usePlace } from '@/entities/project/place';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { useCreateBlock, useDevices, useProject, useSchema } from '@/shared/api/queries';
@@ -19,19 +19,41 @@ import { BLOCK_ICONS } from './blockIcons';
 
 // The folders of the new blocks the menu makes: the data, how they are
 // seen, the models, and what puts them together
-const MADE = [
+const MADE: BlockFolder[][] = [
   ['datasets'],
   ['observations', 'psfs', 'lsfs', 'noise'],
   ['galaxies', 'lenses'],
   ['setups', 'fitters', 'comparisons'],
 ];
 
+// What a new block of a folder starts with (undefined: the template of its
+// folder, see the library's project templates, made to be edited by hand),
+// from the schema, and where the last fit was chosen to run: a galaxy starts
+// empty, its components and its mass added in its sheet; an observation, as
+// the library starts a cube, its kind changed in its sheet; a comparison
+// compares nothing yet; a fit, nothing yet, its pieces added in its sheet
+type Start = (defs: Defs | undefined, driver: Options | null) => Options | undefined;
+
+const fromTemplate: Start = () => undefined;
+
+const STARTS: Record<Exclude<BlockFolder, 'datasets'>, Start> = {
+  observations: (defs) => startOf(defs, 'observation', 'pixel_spectra'),
+  psfs: fromTemplate,
+  lsfs: fromTemplate,
+  noise: fromTemplate,
+  galaxies: () => ({}),
+  lenses: fromTemplate,
+  setups: (_, driver) => ({ galaxies: [], observations: [], ...(driver && { driver }) }),
+  fitters: fromTemplate,
+  comparisons: () => comparisonOf([]),
+};
+
 export function NewMenu() {
   const start = useStart();
   const entries: MenuEntry[] = MADE.flatMap((folders, i) => [
     ...(i > 0 ? [{ line: true as const }] : []),
     ...folders.map((folder) => ({
-      label: kindOf(folder),
+      label: BLOCK_KINDS[folder].one,
       icon: BLOCK_ICONS[folder],
       onClick: () => start(folder),
     })),
@@ -52,7 +74,7 @@ export function NewMenu() {
 }
 
 // The new block that a dialog is about (failed: why it could not be made)
-const newBlock = createStore<{ folder: string; failed?: string } | null>(null);
+const newBlock = createStore<{ folder: BlockFolder; failed?: string } | null>(null);
 
 // What makes a new block of a folder and opens it, its name to be typed: of
 // the options given, or of what its folder starts with (see STARTS), under
@@ -64,26 +86,21 @@ export function useMake() {
   const { project } = usePlace();
   const pieces = useProject(project).data?.pieces;
   const { mutateAsync: create } = useCreateBlock(project ?? '');
-  const devices = useDevices().data;
-  const driver = useLastFitDriver();
+  const devices = useDevices().data ?? [];
+  const last = useLastFitDriver();
+  const driver = last !== null && deviceOf(devices, last) ? last : null;
   const defs = useSchema().data?.$defs as Defs | undefined;
   return useCallback(
     (
-      folder: string,
-      options?: Record<string, unknown>,
-      like = kindOf(folder).toLowerCase(),
+      folder: keyof typeof STARTS,
+      options?: Options,
+      like = BLOCK_KINDS[folder].one.toLowerCase(),
       takesEdits = false,
     ) => {
       const make = async () => {
         const name = freeName(like, pieces?.[folder] ?? []);
-        const start = () => {
-          if (folder === 'observations') return startOf(defs, 'observation', 'pixel_spectra');
-          return folder === 'setups' && driver !== null && deviceOf(devices ?? [], driver)
-            ? { ...STARTS.setups, driver }
-            : STARTS[folder];
-        };
         try {
-          await create({ folder, name, content: options ?? start() });
+          await create({ folder, name, content: options ?? STARTS[folder](defs, driver) });
         } catch (error) {
           newBlock.set({ folder, failed: error instanceof Error ? error.message : String(error) });
           return;
@@ -92,7 +109,7 @@ export function useMake() {
       };
       leaveThen(() => void make(), takesEdits);
     },
-    [pieces, create, devices, driver, defs],
+    [pieces, create, driver, defs],
   );
 }
 
@@ -102,7 +119,7 @@ export function useStart() {
   const make = useMake();
   const older = useOlder();
   return useCallback(
-    (folder: string) => {
+    (folder: BlockFolder) => {
       if (folder === 'datasets') go({ kind: 'new-dataset' });
       else if (older) newBlock.set({ folder });
       else make(folder);
@@ -120,21 +137,8 @@ export function NewBlockDialog({ project }: { project: string }) {
   if (asked === null) return null;
   if (older) return <UpdateDialog project={project} onClose={close} />;
   return (
-    <Dialog title={`No new ${inSentence(kindOf(asked.folder))}`} onClose={close}>
+    <Dialog title={`No new ${inSentence(BLOCK_KINDS[asked.folder].one)}`} onClose={close}>
       <p className="error">{asked.failed}</p>
     </Dialog>
   );
 }
-
-// What a new block of a folder starts with, where it is not the template
-// of its folder (see the library's project templates, made to be edited
-// by hand): a galaxy starts empty, its components and its mass added in
-// its sheet; a comparison (of the Studio: it has no template) compares
-// nothing yet; a fit, nothing yet, its pieces added in its sheet (it runs
-// where the last one was chosen to, see DeviceMenu). An observation starts
-// as the library starts a cube, its kind changed in its sheet (see useMake)
-const STARTS: Record<string, Record<string, unknown>> = {
-  galaxies: {},
-  comparisons: comparisonOf([]),
-  setups: { galaxies: [], observations: [] },
-};

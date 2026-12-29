@@ -26,12 +26,12 @@ export function useComparisons(project: string): { name: string; runs: string[] 
 }
 
 // The comparisons of a project that compare any of its runs (by their
-// folders in the workspace), as blocks of it
-export function useComparing(project: string, runs: string[]): { folder: string; name: string }[] {
+// folders in the workspace), by name
+export function useComparing(project: string, runs: string[]): string[] {
   const named = runs.map((run) => runInProject(project, run));
   return useComparisons(project)
     .filter((comparison) => comparison.runs.some((run) => named.includes(run)))
-    .map(({ name }) => ({ folder: 'comparisons', name }));
+    .map(({ name }) => name);
 }
 
 // The folder of a run relative to its project, as comparisons name it

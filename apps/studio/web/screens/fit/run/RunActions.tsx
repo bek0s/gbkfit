@@ -129,7 +129,7 @@ export function DeleteRunDialog({
       <div className="dialog-form">
         {comparing.length > 0 && (
           <p>
-            Compared in <NamedList names={comparing.map((block) => block.name)} />
+            Compared in <NamedList names={comparing} />
           </p>
         )}
         {remove.error && <p className="error">{remove.error.message}</p>}

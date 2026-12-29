@@ -26,7 +26,7 @@ import {
   type Options,
 } from '@/entities/library/schema';
 import { naturalSpan, settingOf, withValues } from '@/entities/parameter/params';
-import { go, useProjectPath } from '@/entities/project/place';
+import { openBlock, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
@@ -354,7 +354,7 @@ function PiecesBlock({
           defs,
           project,
           blocks,
-          openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+          openBlock,
         }
       : null;
   const names = pieces.map(pieceName);

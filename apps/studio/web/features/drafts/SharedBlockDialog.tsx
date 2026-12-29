@@ -3,8 +3,8 @@
 // one, which leaves them as they are. They are listed, with what becomes
 // of the runs of the fits.
 import { isGoing, runsOf } from '@/entities/fit/runs';
-import type { Block } from '@/entities/project/links';
-import { countsText, kindOf } from '@/entities/project/sections';
+import { countsText, kindOf } from '@/entities/project/blockKinds';
+import type { Reference } from '@/entities/project/links';
 import { useJobs, useProject, useRunningPaths, useRunsWithResults } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { Button, Named } from '@/shared/ui/button/buttons';
@@ -20,7 +20,7 @@ export function SharedBlockDialog({
   block: SharedBlock;
   onAnswer: (answer: SharedAnswer | null) => void;
 }) {
-  const kind = inSentence(kindOf(folder));
+  const kind = inSentence(kindOf(folder).one);
   const stateOf = useFitStates(project, users, locksRuns);
   return (
     <Dialog
@@ -41,7 +41,8 @@ export function SharedBlockDialog({
           items={users.map((user) => ({
             key: `${user.folder}/${user.name}`,
             name: user.name,
-            note: user.folder === 'setups' ? stateOf(user.name) : inSentence(kindOf(user.folder)),
+            note:
+              user.folder === 'setups' ? stateOf(user.name) : inSentence(kindOf(user.folder).one),
           }))}
         />
         <div className="dialog-actions">
@@ -61,7 +62,7 @@ export function SharedBlockDialog({
 // useSharedChanges: its runs share their data and their model)
 function useFitStates(
   project: string,
-  users: Block[],
+  users: Reference[],
   locksRuns: boolean,
 ): (fit: string) => string {
   const info = useProject(project).data;

@@ -53,8 +53,9 @@ import {
   type Defs,
 } from '@/entities/library/schema';
 import { keyName } from '@/entities/parameter/params';
+import type { BlockFolder } from '@/entities/project/blockKinds';
 import { freeName } from '@/entities/project/names';
-import { go } from '@/entities/project/place';
+import { go, openBlock } from '@/entities/project/place';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import type { EditedBlock } from '@/features/drafts/editing';
 import {
@@ -214,7 +215,7 @@ function Piece({
   taken,
   children,
 }: {
-  folder: string;
+  folder: BlockFolder;
   // (what it is called, e.g. 'galaxy')
   kind: string;
   name: string;
@@ -817,7 +818,7 @@ function LikelihoodBlock({ project, setup, draft, defs, isFixed }: BlockProps) {
                       defs,
                       project,
                       blocks: draft.blocks,
-                      openBlock: (folder, name) => go({ kind: 'block', folder, name }),
+                      openBlock,
                     }}
                     node={member}
                     keys={optionKeys}
@@ -948,7 +949,7 @@ function FitterBlock({
     defs,
     project,
     blocks: draft.blocks,
-    openBlock: (folder, name) => go({ kind: 'block', folder, name }),
+    openBlock,
   };
   return (
     <section className="sh-block">

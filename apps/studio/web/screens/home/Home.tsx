@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { RECENT } from '@/entities/project/projects';
 import { search } from '@/entities/project/search';
+import type { BlockFolder } from '@/entities/project/blockKinds';
 import { withoutBlock } from '@/entities/project/memory';
 import { changeMemory, useMemory } from '@/entities/project/memoryStore';
 import { go, useProjectPath } from '@/entities/project/place';
@@ -54,8 +55,8 @@ export function Home() {
 function Steps() {
   const start = useStart();
   const info = useProject(useProjectPath()).data;
-  const has = (folder: string) => (info?.pieces[folder] ?? []).length > 0;
-  const steps = [
+  const has = (folder: BlockFolder) => (info?.pieces[folder] ?? []).length > 0;
+  const steps: { title: string; act: string; folder: BlockFolder; done: boolean }[] = [
     { title: 'Data', act: 'New dataset', folder: 'datasets', done: has('datasets') },
     {
       title: 'How it was observed',

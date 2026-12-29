@@ -10,7 +10,7 @@
 import { Tooltip } from '@mantine/core';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useComparing } from '@/entities/comparison/comparison';
-import { countsText, kindOf } from '@/entities/project/sections';
+import { BLOCK_KINDS, countsText, kindOf, type BlockFolder } from '@/entities/project/blockKinds';
 import { blockMoved, go, usePlace } from '@/entities/project/place';
 import type { Saving } from '@/features/drafts/editing';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
@@ -44,7 +44,7 @@ interface OnScreen {
 // what deletes it; isNew: just made, it is being named from the start
 export function useBlockActions(
   project: string,
-  folder: string,
+  folder: BlockFolder,
   name: string,
   { draft, more = [], isNew = false }: OnScreen & { isNew?: boolean } = {},
 ) {
@@ -57,7 +57,7 @@ export function useBlockActions(
   const exported = folder === 'setups';
   // (the copy opens)
   const duplicate = () =>
-    copy.mutate(path, { onSuccess: (made) => go({ kind: 'block', ...made }) });
+    copy.mutate(path, { onSuccess: ({ name: made }) => go({ kind: 'block', folder, name: made }) });
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
     { label: 'Duplicate', onClick: duplicate },
@@ -96,7 +96,12 @@ export function useBlockActions(
   return { path, entries, title, renaming, setRenaming, dialog };
 }
 
-export function useBlockHead(project: string, folder: string, name: string, onScreen?: OnScreen) {
+export function useBlockHead(
+  project: string,
+  folder: BlockFolder,
+  name: string,
+  onScreen?: OnScreen,
+) {
   const {
     path,
     entries,
@@ -105,7 +110,7 @@ export function useBlockHead(project: string, folder: string, name: string, onSc
     setRenaming,
     dialog,
   } = useBlockActions(project, folder, name, { ...onScreen, isNew: usePlace().isNew });
-  const what = inSentence(kindOf(folder));
+  const what = inSentence(BLOCK_KINDS[folder].one);
   const title = (
     <BlockTitle
       key={name}
@@ -160,13 +165,13 @@ function BlockTitle({
   onRenaming,
 }: {
   project: string;
-  folder: string;
+  folder: BlockFolder;
   name: string;
   path: string;
   renaming: boolean;
   onRenaming: (renaming: boolean) => void;
 }) {
-  const what = inSentence(kindOf(folder));
+  const what = inSentence(BLOCK_KINDS[folder].one);
   if (renaming)
     return (
       <TitleInput
@@ -193,7 +198,7 @@ function BlockTitle({
 
 interface RenameProps {
   project: string;
-  folder: string;
+  folder: BlockFolder;
   name: string;
   // The path of its file in the workspace
   path: string;
@@ -242,7 +247,7 @@ function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
   // (let go by Escape, or kept: not kept again by the blur that follows)
   const dropped = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const what = inSentence(kindOf(folder));
+  const what = inSentence(BLOCK_KINDS[folder].one);
   // (a press anywhere else keeps the name, as a blur does: also where the
   // press does not take the focus, e.g. on a map)
   useEffect(() => {
@@ -290,7 +295,7 @@ function useRenaming({ project, folder, name, path, onDone }: RenameProps) {
 
 interface DialogProps {
   project: string;
-  folder: string;
+  folder: BlockFolder;
   name: string;
   // The path of its file in the workspace
   path: string;
@@ -313,7 +318,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
   // (not the comparisons of its fits, whose runs keep what they fitted)
   const named = (references.data ?? []).filter((block) => block.folder !== 'comparisons');
   const isMixed = named.some((block) => block.folder !== named[0].folder);
-  const what = inSentence(kindOf(folder));
+  const what = inSentence(BLOCK_KINDS[folder].one);
   // (of a fit: its runs, by their folders, which it asks about)
   const allRuns = useProject(project).data?.runs ?? [];
   const runs =
@@ -347,7 +352,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
               items={named.map((block) => ({
                 key: `${block.folder}/${block.name}`,
                 name: block.name,
-                note: isMixed && inSentence(kindOf(block.folder)),
+                note: isMixed && inSentence(kindOf(block.folder).one),
               }))}
             />
           </>
@@ -356,7 +361,7 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
         {runs.length > 0 && <p>It has {runs.length === 1 ? 'a run' : `${runs.length} runs`}.</p>}
         {comparing.length > 0 && (
           <p>
-            Its runs are compared in <NamedList names={comparing.map((block) => block.name)} />
+            Its runs are compared in <NamedList names={comparing} />
           </p>
         )}
         {remove.error && <p className="error">{remove.error.message}</p>}

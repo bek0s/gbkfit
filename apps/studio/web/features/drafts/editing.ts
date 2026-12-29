@@ -5,6 +5,7 @@
 import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { isObject, type Defs, type Options } from '@/entities/library/schema';
+import type { BlockFolder } from '@/entities/project/blockKinds';
 import { areSeveral, usersOf } from '@/entities/project/links';
 import { freeName } from '@/entities/project/names';
 import { leaveThen, openNew, reopen } from '@/entities/project/place';
@@ -58,7 +59,7 @@ export interface EditedBlock extends Saving {
   blocks: Record<string, string[]>;
 }
 
-export function useEditedBlock(project: string, folder: string, name: string): EditedBlock {
+export function useEditedBlock(project: string, folder: BlockFolder, name: string): EditedBlock {
   const path = useBlockPath(project, folder, name);
   const piece = usePiece(path);
   const schema = useSchema();
@@ -94,6 +95,14 @@ export function useEditedBlock(project: string, folder: string, name: string): E
   };
 }
 
+// A block, by its folder, and its contents as saved (undefined: there is none
+// of it)
+interface SavedBlock<Folder> {
+  folder: Folder;
+  name: string;
+  saved: Options | undefined;
+}
+
 // The saving of the edits of blocks of a project that are one on their
 // screen (e.g. a galaxy and its params block), of their contents
 // (undefined: of a block that there is none of): those that differ from
@@ -105,7 +114,7 @@ export function useEditedBlock(project: string, folder: string, name: string): E
 // name to be typed, their screen opens in the place of this one.
 export function useSaveBlocks(
   project: string,
-  blocks: { folder: string; name: string; saved: Options | undefined }[],
+  blocks: [SavedBlock<BlockFolder>, ...SavedBlock<string>[]],
   edited: boolean,
 ) {
   const info = useProject(project).data;

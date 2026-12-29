@@ -1,6 +1,7 @@
 // The icons of the sections (of the rail) and of the blocks of each
 // folder (of the menus and lists that mix them).
 import type { ReactNode } from 'react';
+import type { BlockFolder } from '@/entities/project/blockKinds';
 import type { SectionKey } from '@/entities/project/sections';
 import {
   CompareIcon,
@@ -26,7 +27,7 @@ export const SECTION_ICONS: Record<SectionKey, ReactNode> = {
   compare: <CompareIcon />,
 };
 
-export const BLOCK_ICONS: Record<string, ReactNode> = {
+export const BLOCK_ICONS: Record<BlockFolder, ReactNode> = {
   datasets: <DataIcon />,
   observations: <ObservationIcon />,
   psfs: <PsfIcon />,

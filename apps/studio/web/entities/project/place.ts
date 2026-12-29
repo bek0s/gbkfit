@@ -8,7 +8,7 @@ import { createQuestion } from '@/shared/lib/question';
 import { createStore, useStore } from '@/shared/lib/store';
 import { forgetUnsaved, hasUnsaved } from '@/shared/lib/unsaved';
 import { forgetRefused, refusedNow } from '@/shared/ui/field/refused';
-import type { Block } from './links';
+import { isBlockFolder, type Block } from './blockKinds';
 import {
   projectNow,
   screenMoved,
@@ -147,6 +147,11 @@ function arrive(): void {
 
 export function go(screen: Screen): void {
   leaveThen(() => open(place.get().project, screen));
+}
+
+// Open a block that the server or a schema names, if its folder has screens
+export function openBlock(folder: string, name: string): void {
+  if (isBlockFolder(folder)) go({ kind: 'block', folder, name });
 }
 
 // Open a project (null: none), at its home

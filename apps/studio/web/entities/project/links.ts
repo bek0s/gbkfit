@@ -2,20 +2,24 @@
 // name one of these (of a PSF, the observations that have it, and the fits
 // of these).
 
-export interface Block {
+// A block as the server names it (e.g. also of the folder params)
+export interface Reference {
   folder: string;
   name: string;
 }
 
-const isSame = (a: Block, b: Block) => a.folder === b.folder && a.name === b.name;
+const isSame = (a: Reference, b: Reference) => a.folder === b.folder && a.name === b.name;
 
 // What uses any of some blocks (e.g. a galaxy and its params block), once
 // each, by the links of the project (see the server's ProjectInfo): the
 // nearest first
-export function usersOf(blocks: Block[], links: { source: Block; target: Block }[]): Block[] {
-  const users: Block[] = [];
+export function usersOf(
+  blocks: Reference[],
+  links: { source: Reference; target: Reference }[],
+): Reference[] {
+  const users: Reference[] = [];
   for (let last = blocks; last.length > 0;) {
-    const next: Block[] = [];
+    const next: Reference[] = [];
     for (const { source, target } of links) {
       if (
         last.some((block) => isSame(block, target)) &&
@@ -31,6 +35,6 @@ export function usersOf(blocks: Block[], links: { source: Block; target: Block }
 
 // Whether several of a kind are among the users of a block (a PSF of one
 // observation, of one fit, is not shared)
-export function areSeveral(users: Block[]): boolean {
+export function areSeveral(users: Reference[]): boolean {
   return new Set(users.map((user) => user.folder)).size < users.length;
 }

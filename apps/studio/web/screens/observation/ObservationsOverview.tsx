@@ -13,6 +13,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
 import { noiseOf, objectAt, pairOf, textAt } from '@/entities/observation/observationOptions';
+import type { BlockFolder } from '@/entities/project/blockKinds';
 import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import {
@@ -275,7 +276,7 @@ function PartCell({
   text,
   tip,
 }: {
-  folder: string;
+  folder: BlockFolder;
   value: unknown;
   exists: boolean;
   text: ReactNode;

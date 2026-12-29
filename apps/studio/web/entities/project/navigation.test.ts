@@ -31,6 +31,8 @@ test('an address that is not of a screen is of the home', () => {
     '#runs',
     '#block/galaxies',
     '#block/setups/disk/run/last',
+    '#block/params/disk',
+    '#block/toString/disk',
     '#section/fit/psfs',
     '#draft/observation-form',
   ]) {

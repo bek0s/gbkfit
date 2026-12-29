@@ -28,7 +28,7 @@ import {
   textAt,
   withSampling,
 } from '@/entities/observation/observationOptions';
-import { go, useProjectPath } from '@/entities/project/place';
+import { go, openBlock, useProjectPath } from '@/entities/project/place';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { useEditedBlock } from '@/features/drafts/editing';
@@ -195,7 +195,7 @@ export function ObservationScreen({ name }: { name: string }) {
         defs,
         project,
         blocks,
-        openBlock: (folder, block) => go({ kind: 'block', folder, name: block }),
+        openBlock,
         units: channelUnit ? [channelUnit] : [],
         fromData,
       }

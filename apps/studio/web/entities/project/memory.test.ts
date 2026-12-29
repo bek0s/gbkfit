@@ -9,6 +9,7 @@ import {
   withProjectsOf,
   withShown,
 } from './memory';
+import type { Block } from './blockKinds';
 import type { Screen } from './navigation';
 
 const DISK: Screen = { kind: 'block', folder: 'galaxies', name: 'disk' };
@@ -62,7 +63,7 @@ test('a block renamed is remembered by its new name, and found by its old one', 
   expect(memory.blocks.study[0].screen).toEqual({ ...FIT, name: 'co2' });
   expect(memory.blocks.study).toHaveLength(4);
   expect(memory.places.study).toEqual({ galaxies: BULGE, fit: { ...FIT, name: 'co2' } });
-  const block = { folder: 'setups', name: 'co' };
+  const block: Block = { folder: 'setups', name: 'co' };
   expect(blockNow(memory, 'study', block, ['hi', 'co2'])).toBe('co2');
   // (of a block of another folder, or project, it says nothing)
   expect(blockNow(memory, 'study', { ...block, folder: 'galaxies' }, ['co2'])).toBe(null);
