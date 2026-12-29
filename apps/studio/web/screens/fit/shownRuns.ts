@@ -9,16 +9,21 @@ export interface RunFit {
   converged: boolean;
 }
 
+// The runs whose fits are compared, of those that have one: those that
+// converged, if any did, else all
+export function comparedRuns<R extends { converged: boolean }>(fitted: R[]): R[] {
+  const good = fitted.filter((run) => run.converged);
+  return good.length ? good : fitted;
+}
+
 // The runs shown (their keys, newest first), of runs oldest first: the
 // newest, up to as many as there is room for, the last of them giving way
 // to the one with the lowest χ²ᵣ, if that is older; then that shown on the
 // page (current), or shown last of those out of the row (older). And the
-// run with the lowest χ²ᵣ, of those that converged, if any did; said so
-// only if the others have another.
+// run with the lowest χ²ᵣ of those compared; said so only if the others
+// have another.
 export function shownRuns(runs: RunFit[], room: number, current: string | null, older: string | null): { shown: string[]; lowest: string | null; isLowestSaid: boolean } {
-  const fitted = runs.filter((run) => run.value !== null);
-  const good = fitted.filter((run) => run.converged);
-  const compared = good.length ? good : fitted;
+  const compared = comparedRuns(runs.filter((run) => run.value !== null));
   const best = compared.reduce<RunFit | null>((least, run) => (least === null || run.value! <= least.value! ? run : least), null);
   const isLowestSaid = best !== null && compared.some((run) => run.chi2 !== best.chi2);
   const newest = runs.map((run) => run.key).reverse();

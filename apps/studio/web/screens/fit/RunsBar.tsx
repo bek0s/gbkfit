@@ -11,7 +11,7 @@ import { PlusIcon } from '../../components/icons';
 import { Caret } from '../../components/ui/basics';
 import { DropMenu } from '../../components/ui/overlays';
 import { CompareRunsMenu } from './CompareRunsMenu';
-import { nameOf, runState, useResultGlances, type RunEntry } from './Runs';
+import { hasConverged, nameOf, runState, useResultGlances, type RunEntry } from './Runs';
 import { shownRuns } from './shownRuns';
 
 // How many of the newest runs a window shows, by its width (px)
@@ -39,7 +39,7 @@ export function RunsBar({ project, entries, current, onShow }: { project: string
       chi2: chi2 === null ? null : significant(chi2, 4),
       value: chi2,
       isRead: result !== undefined,
-      converged: !!result && !result.warnings.some(({ kind }) => kind === 'not_converged'),
+      converged: !!result && hasConverged(result),
     };
   });
   // (the last shown of those that the row leaves out)

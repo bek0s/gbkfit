@@ -42,6 +42,11 @@ export interface FitResultGlance {
   fitter: string | null;
 }
 
+// Whether a fit converged, by its result
+export function hasConverged({ warnings }: FitResultGlance): boolean {
+  return !warnings.some(({ kind }) => kind === 'not_converged');
+}
+
 // The result of a run of a fit in a few numbers (see FitResultGlance);
 // null before it has one, undefined until read
 export function useResultGlance(run: string | null): FitResultGlance | null | undefined {

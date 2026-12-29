@@ -1389,9 +1389,9 @@ export function useRecipeChanges(path: string | null, since: string | null, vers
 }
 
 // What changed in the recipe of a run since each of others, in their
-// order (see useRecipeChanges)
+// order (see useRecipeChanges; undefined until read, null if it cannot be)
 export function useRecipeChangesSince(run: string | null, others: string[]) {
-  return useQueries({ queries: keyed(others.map((other) => recipeChangesQuery(run, other, ''))) }).map((query) => query.data);
+  return useQueries({ queries: keyed(others.map((other) => recipeChangesQuery(run, other, ''))) }).map((query) => (query.isError ? null : query.data));
 }
 
 function recipeChangesQuery(path: string | null, since: string | null, version: string) {

@@ -1517,8 +1517,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 
 /* the fits of the project (see screens/fit/FitsOverview): of a run that
    runs, how far it is: a bar filled to its fraction (of a fitter of a
-   fixed length), else a stripe that moves; the numbers of the run before,
-   while one runs, marked as its */
+   fixed length), else a stripe that moves */
 .ov-row .run-state { min-width: 184px; gap: 6px; font: inherit; color: inherit; vertical-align: top; }
 /* (as narrow as it is, with what runs the fit right beside it: always the
    room of two, so that nothing moves as a fit runs) */
@@ -1534,8 +1533,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 @media (prefers-reduced-motion: reduce) { .fits-meter[data-moving] i { left: 0; width: 100%; opacity: .35; animation: none; } }
 .fits-changed { display: inline-grid; color: var(--accent-text); }
 .fits-changed .icon { width: 14px; height: 14px; }
-.fits-best { display: block; font: var(--text-caption); color: var(--muted); }
-.fits-of { margin-left: 6px; font: var(--text-caption); color: var(--muted); }
 
 /* the screen of a fitter (see screens/fit/FitterScreen): its picture, the
    fitters of the library side by side, its own marked, each chosen by its
