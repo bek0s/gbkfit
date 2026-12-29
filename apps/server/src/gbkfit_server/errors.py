@@ -7,6 +7,7 @@ input_errors), rather than of the code.
 
 import contextlib
 import errno
+import re
 from collections.abc import Callable, Generator
 from typing import ClassVar, Literal
 
@@ -29,6 +30,8 @@ __all__ = [
     'Unavailable',
     'input_errors',
     'is_unavailable',
+    'message_of',
+    'plain_message',
     'refusal'
 ]
 
@@ -43,6 +46,12 @@ MISTAKES = (ConfigError, ValueError, RuntimeError, OverflowError, OSError)
 # be written
 _UNAVAILABLE = (
     errno.ENOSPC, errno.EDQUOT, errno.EROFS, errno.EACCES, errno.EPERM)
+
+# What the library puts before a message, for its command: the type of
+# the part of the configuration (e.g. '[disk] '), or the section of the
+# parameters; and in it, the class of an error of Python
+_FOR_THE_COMMAND = re.compile(
+    r'^\[[^\]]*\] |^params\.properties\.|\b[A-Za-z]+Error: ')
 
 type ErrorType = Literal[
     'invalid', 'unauthorized', 'not-found', 'gone', 'exists', 'in-use',
@@ -127,9 +136,25 @@ def refusal(error: Exception, message: str) -> ServiceError:
     return Invalid(message)
 
 
+def plain_message(message: str) -> str:
+    """
+    Return a message of the library for people who see where it is of,
+    without what it has for the command (see _FOR_THE_COMMAND).
+    """
+    return _FOR_THE_COMMAND.sub('', message)
+
+
+def message_of(error: Exception) -> str:
+    """
+    Return the message of an error of the library, plain, after its path
+    in the configuration, if any (see error_message).
+    """
+    return plain_message(error_message(error))
+
+
 @contextlib.contextmanager
 def input_errors(
-        message: Callable[[Exception], str] = error_message
+        message: Callable[[Exception], str] = message_of
 ) -> Generator[None]:
     """
     In the block, raise the mistakes of what the library is given
@@ -141,7 +166,7 @@ def input_errors(
     ----------
     message : Callable, optional
         What says what is wrong, given the error; by default, its path
-        in the configuration and its message (see error_message).
+        in the configuration and its message (see message_of).
 
     Raises
     ------

@@ -41,7 +41,7 @@ import {
   useSubmitJob,
   type Reading,
 } from '@/shared/api/queries';
-import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { hasError, type Problem } from '@/shared/lib/problems';
 import { isSame } from '@/shared/lib/same';
 
 // The library's title of a type of dataset (e.g. "Pixel spectra (cube)");
@@ -154,7 +154,7 @@ export function useDatasetProblems(
     ...[...ofFiles, ...ofValues].map(({ severity, path, message }) => ({
       severity,
       path: pagePath(kind, path),
-      message: problemText(message),
+      message,
     })),
   ];
 }

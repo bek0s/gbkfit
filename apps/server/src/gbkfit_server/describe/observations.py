@@ -33,7 +33,7 @@ from gbkfit_server.scene.sampling import (
 from gbkfit_server.workspace.reader import load_dataset, setup_lines
 from gbkfit_server.workspace.workspace import Workspace
 
-from .problems import option_problem
+from .problems import problem_of
 
 
 __all__ = [
@@ -82,7 +82,7 @@ class ObservationDescription:
     can have missing values where the data have some (None if it cannot
     be made; see ObservationSky.model_can_have_missing_values).
     """
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
     from_data: list[str]
     missing_values: bool | None
 
@@ -138,7 +138,8 @@ class Observations:
                 _, made = _made(opened, options | _start_of(
                     options['type'], from_data))
         return ObservationDescription(
-            [option_problem(problem) for problem in problems], from_data,
+            [problem_of(problem, ('observations', 0)) for problem in problems],
+            from_data,
             made.model_can_have_missing_values()
             if isinstance(made, ObservationSky) else None)
 

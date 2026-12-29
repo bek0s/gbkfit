@@ -128,10 +128,8 @@ def check_galaxy_values(
     disk): its problems, each at the path of its option (see gbkfit's
     Galaxy.value_problems).
     """
-    return [
-        Problem.model_validate(problem)
-        for problem in server.galaxies.check_values(
-            request.project, request.galaxy, request.properties)]
+    return server.galaxies.check_values(
+        request.project, request.galaxy, request.properties)
 
 
 @router.post('/lenses/describe')
@@ -210,10 +208,8 @@ def fitter_problems(
     Describe a fitter of the options of a piece of a project: its
     problems, each at the path of its option.
     """
-    return [
-        Problem.model_validate(problem)
-        for problem in server.fitters.describe(
-            request.project, request.fitter)]
+    return server.fitters.describe(
+        request.project, request.fitter)
 
 
 @router.post('/setups/describe')

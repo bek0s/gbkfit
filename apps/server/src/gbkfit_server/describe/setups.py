@@ -37,6 +37,7 @@ from gbkfit_server.scene.sampling import (
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info
+from .problems import problem_of
 
 
 __all__ = [
@@ -153,7 +154,7 @@ class SetupDescription:
     several parameters (their options).
     """
     parameters: list[dict[str, Any]]
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
     observations: list[Sampling] = dataclasses.field(default_factory=list)
     fit_refusal: str | None = None
     errors: list[list[DataErrors] | None] = dataclasses.field(
@@ -189,12 +190,10 @@ class Setups:
         filename = self._workspace.path(path)
         description = gbkfit.setup.describe(
             filename, {filename: config_text(setup)})
-        problems = [
-            dict(severity=p.severity, path=list(p.path), message=p.message)
-            for p in description.problems]
+        problems = [problem_of(p) for p in description.problems]
         space, group = description.params, description.group
         if space is not None and group is not None \
-                and all(p['severity'] != 'error' for p in problems):
+                and all(p.severity != 'error' for p in problems):
             problems += _off_at_start(group, space)
         pdescs = space.pdescs() if space is not None \
             else group.pdescs() if group is not None else {}
@@ -255,7 +254,7 @@ def _beside_properties(
 
 def _off_at_start(
         group: ObservationGroup, space: ParamSpace
-) -> list[dict[str, Any]]:
+) -> list[Problem]:
     """
     Return a warning for each galaxy of a setup that starts off an
     observation (see off_observations), at the parameter that takes it
@@ -266,8 +265,9 @@ def _off_at_start(
     except (ValueError, ParamEvaluationError):
         return []
     return [
-        dict(severity='warning', path=['params', 'properties', name],
-             message=message)
+        Problem(
+            severity='warning', path=('params', 'properties', name),
+            message=message)
         for name, message in off_observations(group, values)]
 
 

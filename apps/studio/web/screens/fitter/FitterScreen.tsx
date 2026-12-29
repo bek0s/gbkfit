@@ -29,7 +29,7 @@ import {
 } from '@/features/options/fitterOptions';
 import type { RowsContext } from '@/features/options/OptionRows';
 import { useFitterKinds, useFitterProblems } from '@/shared/api/queries';
-import { problemText, type Problem } from '@/shared/lib/problems';
+import type { Problem } from '@/shared/lib/problems';
 import { PictureName } from '@/shared/map/MapPanel';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
 import { Section } from '@/shared/ui/sheet/section';
@@ -46,10 +46,7 @@ export function FitterScreen({ name }: { name: string }) {
   // (its problems, as its options settle)
   const [settled] = useDebouncedValue(options, 300);
   const described = useFitterProblems(project, settled);
-  const problems: Problem[] = (described.data ?? []).map((p) => ({
-    ...p,
-    message: problemText(p.message),
-  }));
+  const problems: Problem[] = described.data ?? [];
   const kinds = useFitterKinds().data ?? [];
   const types = typesOf(defs, 'fitter');
   const type = typeof options?.type === 'string' ? options.type : null;

@@ -9,7 +9,6 @@ import { withKey, type Options } from '@/entities/library/schema';
 import { testGalaxy } from '@/entities/observation/testGalaxy';
 import { useMaps, useObserved } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
-import { problemText } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { MapPanel, PictureName, useMapLook } from '@/shared/map/MapPanel';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
@@ -74,7 +73,7 @@ export function NoiseExample({
   const values = useLast(drawn);
   const look = useMapLook([SIZE, SIZE], null);
   const couldDraw = useLast(canDraw ?? undefined) ?? true;
-  const error = observed.error ? problemText(observed.error.message) : null;
+  const error = observed.error?.message ?? null;
   if (!values) {
     return (
       <Picture label="An example of the noise">

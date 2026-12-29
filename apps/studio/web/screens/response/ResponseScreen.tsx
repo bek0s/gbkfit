@@ -41,7 +41,7 @@ import {
 import { UNSTRETCHED, type Stretch } from '@/shared/design/colours';
 import { contourPath, widthAt, type Width } from '@/shared/lib/contour';
 import { grouped, readable, significant, ticks } from '@/shared/lib/format';
-import { problemText, type Problem } from '@/shared/lib/problems';
+import type { Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import { ColourBar } from '@/shared/map/ColourBar';
@@ -169,9 +169,9 @@ function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const described = usePartDescription(project, family, shown);
   const problems = useMemo<Problem[]>(
     () => [
-      ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
+      ...(described.data?.problems ?? []),
       ...(described.error
-        ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }]
+        ? [{ severity: 'error' as const, path: [], message: described.error.message }]
         : []),
     ],
     [described.data, described.error],
@@ -554,7 +554,7 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
       own !== null
         ? null
         : sampling.error
-          ? `${of.name}: ${problemText(sampling.error.message)}`
+          ? `${of.name}: ${sampling.error.message}`
           : `${of.name} gives no ${UNITS[family].of}`;
     return { step: own, rest: textAt(spectral, 'rest'), pending: false, problem };
   }

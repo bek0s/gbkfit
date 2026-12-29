@@ -34,7 +34,7 @@ import { ParamRow } from '@/features/parameters/ParamRow';
 import type { LensParamInfo } from '@/shared/api/client';
 import { useLensDescription, useLensView, useProject, type LensFrame } from '@/shared/api/queries';
 import { fmt, inSentence, significant } from '@/shared/lib/format';
-import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { hasError, type Problem } from '@/shared/lib/problems';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { settled, snap } from '@/shared/lib/values';
@@ -75,13 +75,13 @@ export function LensScreen({ name }: { name: string }) {
   // lens, one more)
   const shownProblems = useMemo<Problem[]>(
     () => [
-      ...problems.map((p) => ({ ...p, message: problemText(p.message) })),
+      ...problems,
       ...(description.error
         ? [
             {
               severity: 'error' as const,
               path: [],
-              message: problemText(description.error.message),
+              message: description.error.message,
             },
           ]
         : []),
@@ -133,7 +133,7 @@ export function LensScreen({ name }: { name: string }) {
       : failing
         ? { text: 'The lens has an error', bad: true }
         : view.isError && !bare
-          ? { text: problemText(view.error.message), bad: true }
+          ? { text: view.error.message, bad: true }
           : bare
             ? { text: 'Every piece hidden: the source as it is', bad: false }
             : drawn && drawn.left_out.length > 0

@@ -9,7 +9,10 @@ from typing import Any
 
 import gbkfit.dataset
 from gbkfit.config import ConfigProblem, config_leaves, paths_relative_to
+from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import Workspace
+
+from .problems import problem_of
 
 
 __all__ = [
@@ -20,7 +23,7 @@ __all__ = [
 
 def check_dataset(
         workspace: Workspace, project: str, options: Mapping[str, Any]
-) -> list[dict[str, Any]]:
+) -> list[Problem]:
     """
     Check how the files of a dataset of the options of a piece of a
     project (its files relative to the project) fit together, from
@@ -37,7 +40,7 @@ def check_dataset(
 
 def check_dataset_values(
         workspace: Workspace, project: str, options: Mapping[str, Any]
-) -> list[dict[str, Any]]:
+) -> list[Problem]:
     """
     Check the values of a dataset, as check_dataset its files
     (see gbkfit.dataset.check_values).
@@ -55,7 +58,7 @@ def _check(
         project: str,
         options: Mapping[str, Any],
         check: Callable[[Mapping[str, Any]], Sequence[ConfigProblem]]
-) -> list[dict[str, Any]]:
+) -> list[Problem]:
     """
     Return the problems that a check finds of a dataset of a project
     (see check_dataset).
@@ -66,4 +69,4 @@ def _check(
             workspace.path(os.path.join(project, leaf.value))
     with paths_relative_to(folder):
         problems = check(options)
-    return [problem._asdict() for problem in problems]
+    return [problem_of(problem) for problem in problems]

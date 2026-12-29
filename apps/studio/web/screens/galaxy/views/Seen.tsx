@@ -15,7 +15,6 @@ import type { Options } from '@/entities/library/schema';
 import { CubeViewer } from '@/features/viewers/CubeViewer';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useBlockPath, useObserved, usePiece, type GalaxyRender } from '@/shared/api/queries';
-import { problemText } from '@/shared/lib/problems';
 import { fieldOf, frameAbout, frameOf, overlap, pixelOf, type SkyFrame } from '@/shared/lib/sky';
 import type { Region } from '@/shared/map/MapView';
 import { Picture } from '@/shared/ui/view/views';
@@ -80,7 +79,7 @@ export function SeenView({ project, galaxy, properties, observation, render }: S
           <p>
             <b>{observation}</b> cannot see this galaxy
           </p>
-          <p className="error">{problemText(observed.error.message)}</p>
+          <p className="error">{observed.error.message}</p>
         </div>
       )}
       {!observed.error && !observed.data && <div className="gx-map-wait" />}

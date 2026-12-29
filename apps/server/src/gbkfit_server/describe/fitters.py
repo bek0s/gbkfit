@@ -18,7 +18,10 @@ from gbkfit.config import (
     strict_mode,
 )
 from gbkfit.fitting import FITTER_FAMILY_TITLES, Fitter, fitter_parser
+from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import Workspace
+
+from .problems import problem_of
 
 
 __all__ = [
@@ -101,7 +104,7 @@ class Fitters:
 
     def describe(
             self, project: str, fitter: Mapping[str, Any]
-    ) -> list[dict[str, Any]]:
+    ) -> list[Problem]:
         """
         Return the problems of a fitter of the options of a piece of a
         project (its files relative to the project), each at the path of
@@ -116,9 +119,7 @@ class Fitters:
         with strict_mode(False), collect_problems() as problems, \
                 paths_relative_to(root):
             fitter_parser.load(dict(fitter))
-        return [
-            dict(severity=p.severity, path=list(p.path), message=p.message)
-            for p in problems]
+        return [problem_of(p) for p in problems]
 
 
 def _kind(type_: str, cls: type[Fitter]) -> FitterKind:

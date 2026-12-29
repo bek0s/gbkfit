@@ -15,6 +15,7 @@ from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info
+from .problems import problem_of
 
 
 __all__ = [
@@ -53,7 +54,7 @@ class LensDescription:
     parameters are not given).
     """
     parameters: list[dict[str, Any]]
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
 
 
 class Lenses:
@@ -78,9 +79,7 @@ class Lenses:
         """
         self._workspace.open_project(project)
         description = describe_lens(lens)
-        problems = [
-            dict(severity=p.severity, path=list(p.path), message=p.message)
-            for p in description.problems]
+        problems = [problem_of(p) for p in description.problems]
         made = description.lens
         if made is None:
             return LensDescription([], problems)

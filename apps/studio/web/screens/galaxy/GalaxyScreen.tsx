@@ -24,7 +24,7 @@ import {
   useProject,
 } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
-import { problemText, type Problem } from '@/shared/lib/problems';
+import type { Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
@@ -100,10 +100,8 @@ function GalaxyPage({ name }: { name: string }) {
   const ofValues = useGalaxyValuesCheck(project, drawn?.options, settled).data;
   const problems = useMemo<Problem[]>(
     () => [
-      ...[...draft.problems, ...(ofValues ?? [])].map((p) => ({
-        ...p,
-        message: problemText(p.message),
-      })),
+      ...draft.problems,
+      ...(ofValues ?? []),
       ...(draft.describeError
         ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }]
         : []),

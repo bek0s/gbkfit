@@ -26,7 +26,6 @@ import {
 } from '@/shared/api/queries';
 import { csvText } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
-import { problemText } from '@/shared/lib/problems';
 import { save } from '@/shared/lib/save';
 import { useLast, useLastError } from '@/shared/lib/useLast';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
@@ -187,14 +186,14 @@ function ObservedBoard({
       alerts={[
         ...(missed ? [missed] : []),
         // (of a new run they are among its warnings)
-        ...(setup === null ? (shown?.notes ?? []).map(problemText) : []),
+        ...(setup === null ? (shown?.notes ?? []) : []),
         ...(part !== null && alone.error ? [`${part} alone: ${alone.error.message}`] : []),
       ]}
       isBusy={observed.isFetching || alone.isFetching}
-      lateness={shown && error ? problemText(error.message) : undefined}
+      lateness={shown && error ? error.message : undefined}
       empty={
         observed.error ? (
-          <p className="error">{problemText(observed.error.message)}</p>
+          <p className="error">{observed.error.message}</p>
         ) : observed.isFetching ? (
           'Evaluating the model…'
         ) : (

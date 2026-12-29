@@ -17,7 +17,7 @@ import {
 import { BLOCK_KINDS, type BlockFolder } from '@/entities/project/blockKinds';
 import { go } from '@/entities/project/place';
 import { inSentence, when } from '@/shared/lib/format';
-import { placeText, problemText, type Problem } from '@/shared/lib/problems';
+import { placeText, type Problem } from '@/shared/lib/problems';
 import { useRemembered } from '@/shared/lib/remember';
 import { LinkIcon } from '@/shared/ui/icons/icons';
 import { useItemMenu } from '@/shared/ui/overlay/itemMenu';
@@ -213,7 +213,7 @@ export function BlockRow({
             <Tooltip
               label={problems
                 .map(({ path, message }) =>
-                  [placeText(path, null), problemText(message)].filter(Boolean).join(': '),
+                  [placeText(path, null), message].filter(Boolean).join(': '),
                 )
                 .join('\n')}
               multiline

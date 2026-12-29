@@ -11,7 +11,6 @@ import { withBands, type FitCurves } from '@/features/board/fitCurves';
 import { itemArrays, kindOfType, type BoardModel } from '@/features/board/model';
 import { PickTool, useBoardState } from '@/features/board/parts';
 import { useRunCurves } from '@/shared/api/queries';
-import { problemText } from '@/shared/lib/problems';
 import type { Curve } from '@/shared/plot/CurvePlot';
 import {
   chi2On,
@@ -117,9 +116,7 @@ export function CompareBoard({
         ...ready
           .filter((k) => !drawn.includes(k))
           .map((k) => `${k.result.short}: its grid is not that of the others`),
-        ...drawn.flatMap((k) =>
-          k.observed.data!.notes.map((note) => `${k.result.short}: ${problemText(note)}`),
-        ),
+        ...drawn.flatMap((k) => k.observed.data!.notes.map((note) => `${k.result.short}: ${note}`)),
       ]}
       isBusy={isBusy}
       empty={

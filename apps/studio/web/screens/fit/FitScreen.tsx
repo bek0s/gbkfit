@@ -38,7 +38,7 @@ import {
   useSetupObserved,
   useSubmitJob,
 } from '@/shared/api/queries';
-import { hasError, problemText, type Problem as FieldProblem } from '@/shared/lib/problems';
+import { hasError, type Problem as FieldProblem } from '@/shared/lib/problems';
 import { useLast } from '@/shared/lib/useLast';
 import { SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
@@ -128,13 +128,11 @@ export function FitScreen({ name }: { name: string }) {
     ?.notes;
   const shownProblems = useMemo<FieldProblem[]>(
     () => [
-      ...problems
-        .filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params'))
-        .map((p) => ({ ...p, message: problemText(p.message) })),
+      ...problems.filter((p) => !(isBare && p.path.length === 1 && p.path[0] === 'params')),
       ...(notes ?? []).map((note) => ({
         severity: 'warning' as const,
         path: ['observations', seen],
-        message: problemText(note),
+        message: note,
       })),
     ],
     [problems, isBare, notes, seen],

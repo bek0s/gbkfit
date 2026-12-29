@@ -44,7 +44,7 @@ import {
   useProject,
   usePsfView,
 } from '@/shared/api/queries';
-import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { hasError, type Problem } from '@/shared/lib/problems';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { ProblemsProvider } from '@/shared/ui/state/Problems';
 import { InstrumentSections, lsfText, psfText } from './Instrument';
@@ -165,12 +165,12 @@ export function ObservationScreen({ name }: { name: string }) {
     type === undefined ? '—' : titleOf(defs, family, String(type));
   const member = options ? memberOf(defs, 'observation', options.type) : undefined;
   const problems: Problem[] = [
-    ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
+    ...(described.data?.problems ?? []),
     ...(copyProblem ? [copyProblem] : []),
     ...notes.map((note) => ({
       severity: 'warning' as const,
       path: [],
-      message: problemText(note),
+      message: note,
     })),
   ];
   // (whether it can be drawn: none of its problems is an error, and it has
@@ -185,7 +185,7 @@ export function ObservationScreen({ name }: { name: string }) {
     fromData.length === 0 || onData || (pair && givenByData.isPending)
       ? null
       : givenByData.error
-        ? `${pair?.dataset}: ${problemText(givenByData.error.message)}`
+        ? `${pair?.dataset}: ${givenByData.error.message}`
         : 'No pixels of its own, and no fit with a dataset';
   // (a quantity of an observation with channels starts in their unit:
   // e.g. the width of its LSF in km/s)

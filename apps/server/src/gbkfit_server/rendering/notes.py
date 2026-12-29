@@ -3,6 +3,8 @@
 import logging
 import threading
 
+from gbkfit_server.errors import plain_message
+
 
 __all__ = [
     'NotedWarnings'
@@ -23,7 +25,7 @@ class NotedWarnings(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         """Note a warning, if it is of this thread."""
         if record.thread == self._thread:
-            self._notes.append(record.getMessage())
+            self._notes.append(plain_message(record.getMessage()))
 
     def __enter__(self) -> None:
         logging.getLogger('gbkfit').addHandler(self)

@@ -61,7 +61,6 @@ import {
   type Observed,
 } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
-import { problemText } from '@/shared/lib/problems';
 import { frameAbout, skyOf, type SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
@@ -447,7 +446,7 @@ export function ObservationPicture({
   const slow = useLater(observed.isFetching || maps.pending, SLOW_MS);
   const of =
     asked.galaxy?.label === 'test' ? 'the test galaxy' : (asked.galaxy?.label ?? 'the galaxy');
-  const failed = observed.isError ? `${of}: ${problemText(observed.error.message)}` : null;
+  const failed = observed.isError ? `${of}: ${observed.error.message}` : null;
   const stale = !couldDraw || failed !== null;
   const note: { text: string; bad: boolean } | null = !couldDraw
     ? { text: unsampled ?? 'The observation has an error', bad: unsampled === null }

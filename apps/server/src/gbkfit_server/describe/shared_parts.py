@@ -16,7 +16,7 @@ from gbkfit.observation import noise_parser
 from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import Workspace
 
-from .problems import option_problem
+from .problems import problem_of
 
 
 __all__ = [
@@ -56,7 +56,7 @@ class PartDescription:
     kind (see LSF.width_units and WIDTH_KINDS), which tell what it needs
     to be drawn (e.g. Angstrom, of wavelength: a rest of a line).
     """
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
     widths: list[dict[str, str | None]] | None
 
 
@@ -92,4 +92,4 @@ def describe_part(
                  kind=WIDTH_KINDS.kind_of(unit))
             for unit in sorted(made.width_units(), key=str)]
     return PartDescription(
-        [option_problem(problem) for problem in problems], widths)
+        [problem_of(problem) for problem in problems], widths)

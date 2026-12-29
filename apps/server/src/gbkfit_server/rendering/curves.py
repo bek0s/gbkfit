@@ -11,10 +11,9 @@ import numpy as np
 from pydantic import BaseModel
 
 import gbkfit.units
-from gbkfit.config import error_message
 from gbkfit.model import Galaxy, GalaxyFunctions
 from gbkfit.params import ParamValues
-from gbkfit_server.errors import MISTAKES
+from gbkfit_server.errors import MISTAKES, message_of
 from gbkfit_server.scene.radius import FIELD
 
 
@@ -146,7 +145,7 @@ def curves_of(
     try:
         bound = (functions or galaxy.plan_functions()).bind(values)
     except MISTAKES as e:
-        bound, problems = {}, [error_message(e)]
+        bound, problems = {}, [message_of(e)]
     kpc = bound.get('kpc_per_arcsec')
     if radius is None:
         radius = _reach(kpc)
@@ -172,7 +171,7 @@ def curves_of(
                 try:
                     result = np.asarray(function(at, direction), dtype=float)
                 except MISTAKES as e:
-                    problems.append(f"{name}: {error_message(e)}")
+                    problems.append(f"{name}: {message_of(e)}")
                     break
                 # Of the directions it moves along, where it is
                 # defined
@@ -183,7 +182,7 @@ def curves_of(
             result = np.asarray(function(at), dtype=float)
         except MISTAKES as e:
             if family != 'dispersion' or not isinstance(e, ValueError):
-                problems.append(f"{name}: {error_message(e)}")
+                problems.append(f"{name}: {message_of(e)}")
                 continue
             # That of a disk that is not isotropic, along each direction
             for direction in GalaxyFunctions.directions(name) or ():

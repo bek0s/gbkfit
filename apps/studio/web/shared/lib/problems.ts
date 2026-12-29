@@ -20,15 +20,6 @@ export function hasError(problems: readonly Pick<Problem, 'severity'>[]): boolea
   return problems.some((problem) => problem.severity === 'error');
 }
 
-// A problem as people read it: without the place the library prefixes
-// (e.g. '[pieces.0] ', or 'params.properties.' of a parameter) nor the
-// names of the errors of Python (e.g. 'ValueError: ')
-export function problemText(message: string): string {
-  return message
-    .replace(/^\[[^\]]*\] |^params\.properties\./, '')
-    .replace(/\b[A-Za-z]+Error: /g, '');
-}
-
 export const startsWith = (path: Path, prefix: Path) =>
   prefix.length <= path.length && prefix.every((part, i) => part === path[i]);
 

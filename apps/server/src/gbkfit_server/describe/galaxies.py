@@ -23,6 +23,7 @@ from gbkfit_server.workspace.reader import setup_lines
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info, param_values
+from .problems import problem_of
 
 
 __all__ = [
@@ -65,7 +66,7 @@ class GalaxyDescription:
     Galaxy.moved_by_mass; None if it was not made as a whole).
     """
     parameters: list[dict[str, Any]]
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
     whole: bool
     kpc_per_arcsec: float | None
     moved_by_mass: tuple[int, ...] | None
@@ -110,7 +111,7 @@ class Galaxies:
         else:
             parameters, with_distance = _parameters_by_part(
                 opened.path, lines, galaxy, description.problems)
-        problems = [problem._asdict() for problem in description.problems]
+        problems = [problem_of(problem) for problem in description.problems]
         return GalaxyDescription(
             parameters, problems, made is not None,
             _kpc_per_arcsec(with_distance),
@@ -119,7 +120,7 @@ class Galaxies:
     def check_values(
             self, project: str, galaxy: Mapping[str, Any],
             properties: Mapping[str, Any]
-    ) -> list[dict[str, Any]]:
+    ) -> list[Problem]:
         """
         Return the problems of the options of a galaxy at the values of
         its parameters (see Galaxy.value_problems), each at the path of
@@ -140,7 +141,7 @@ class Galaxies:
             problems = made.value_problems(param_values(made, properties))
         except MISTAKES:
             return []
-        return [problem._asdict() for problem in problems]
+        return [problem_of(problem) for problem in problems]
 
 
 def _parameters(galaxy: Galaxy) -> list[dict[str, Any]]:

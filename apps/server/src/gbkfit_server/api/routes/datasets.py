@@ -75,10 +75,8 @@ def check_dataset(server: ServerDep, request: DatasetRequest) -> list[Problem]:
     their data (e.g. errors of another shape than their data): its
     problems, each at the path of its option (see gbkfit's check_files).
     """
-    return [
-        Problem.model_validate(problem)
-        for problem in datasets.check_dataset(
-            server.workspace, request.project, request.dataset)]
+    return datasets.check_dataset(
+        server.workspace, request.project, request.dataset)
 
 
 @router.post('/datasets/check-values')
@@ -90,10 +88,8 @@ def check_dataset_values(
     (see check_dataset; e.g. a cube with a continuum): its problems,
     each at the path of its option (see gbkfit's check_values).
     """
-    return [
-        Problem.model_validate(problem)
-        for problem in datasets.check_dataset_values(
-            server.workspace, request.project, request.dataset)]
+    return datasets.check_dataset_values(
+        server.workspace, request.project, request.dataset)
 
 
 @router.post('/datasets/picture')

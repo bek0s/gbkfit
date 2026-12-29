@@ -16,7 +16,7 @@ import { useEditedBlock } from '@/features/drafts/useEditedBlock';
 import type { RowsContext } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
 import { usePartDescription } from '@/shared/api/queries';
-import { hasError, problemText, type Problem } from '@/shared/lib/problems';
+import { hasError, type Problem } from '@/shared/lib/problems';
 import { ChoiceBox, Row } from '@/shared/ui/field/fields';
 import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
@@ -33,9 +33,9 @@ export function NoiseScreen({ name }: { name: string }) {
   const [settled] = useDebouncedValue(options, 300);
   const described = usePartDescription(project, 'noise', settled);
   const problems: Problem[] = [
-    ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
+    ...(described.data?.problems ?? []),
     ...(described.error
-      ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }]
+      ? [{ severity: 'error' as const, path: [], message: described.error.message }]
       : []),
   ];
   const ctx: RowsContext | null = defs
