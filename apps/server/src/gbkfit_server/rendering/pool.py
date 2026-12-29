@@ -198,9 +198,9 @@ class RenderPool:
 
         Raises
         ------
-        Invalid, NotFound, Failed
-            The errors of the render (e.g. an invalid galaxy), or Failed
-            if its worker ended.
+        ServiceError
+            The error of the render (e.g. Invalid, of its galaxy), or
+            Failed if its worker ended.
         Cancelled
             If the render was cancelled (see cancel).
         """

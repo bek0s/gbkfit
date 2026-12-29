@@ -14,7 +14,7 @@ from pathlib import Path
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import InUse, Invalid
 
 from .text_files import write_text
 
@@ -46,7 +46,7 @@ def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
 
     Raises
     ------
-    Invalid
+    InUse
         If one is.
     """
     for run in runs:
@@ -57,7 +57,7 @@ def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
             # the server that starts, which the jobs know
             continue
         if state == 'running':
-            raise Invalid(
+            raise InUse(
                 f"the run {run.setup} #{run.number} is still running")
 
 
@@ -69,8 +69,10 @@ def delete_runs(runs: Sequence[gbkfit.project.RunRef]) -> None:
 
     Raises
     ------
+    InUse
+        If one is still running.
     Invalid
-        If one is still running, or is not the folder of a run.
+        If one is not the folder of a run.
     """
     check_ended(runs)
     for run in runs:

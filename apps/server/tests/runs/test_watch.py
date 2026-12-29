@@ -13,7 +13,7 @@ import pytest
 
 import gbkfit.outputs
 import gbkfit.project
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import InUse, Invalid
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.project_runs import describe_run
 from gbkfit_server.workspace.projects import delete_project, rename_project
@@ -78,7 +78,7 @@ def test_a_run_that_is_not_of_a_job_is_followed(root):
                         lambda: delete_project(server.workspace, 'study'),
                         lambda: rename_project(
                             server.workspace, 'study', 'new')):
-                    with pytest.raises(Invalid, match='still running'):
+                    with pytest.raises(InUse, match='still running'):
                         change()
             await until(lambda: not server.runs.running())
             await asyncio.sleep(0)

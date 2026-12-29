@@ -13,9 +13,10 @@ import gbkfit.units
 from gbkfit.config import collect_problems, paths_relative_to, strict_mode
 from gbkfit.instrument import WIDTH_KINDS, lsf_parser, psf_parser
 from gbkfit.observation import noise_parser
+from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import Workspace
 
-from .problems import Problem, option_problem
+from .problems import option_problem
 
 
 __all__ = [

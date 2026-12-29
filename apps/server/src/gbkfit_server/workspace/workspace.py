@@ -17,7 +17,7 @@ from pydantic import BaseModel
 import gbkfit.outputs
 import gbkfit.project
 from gbkfit.config import DATA_FORMATS, FORMAT_VERSION
-from gbkfit_server.errors import Invalid, NotFound
+from gbkfit_server.errors import Invalid, NotFound, OtherFormat
 
 from .text_files import write_text
 
@@ -162,11 +162,16 @@ class Workspace:
         ------
         NotFound
             If the folder is not a project (e.g. it was renamed).
+        OtherFormat
+            If this gbkfit does not read its format (e.g. a newer one).
         """
+        path = self.path(relative)
         try:
-            return gbkfit.project.open(self.path(relative))
+            return gbkfit.project.open(path)
         except ValueError as e:
-            raise NotFound(str(e)) from e
+            is_project = os.path.isfile(
+                os.path.join(path, gbkfit.project.MARKER))
+            raise (OtherFormat if is_project else NotFound)(str(e)) from e
 
     def open_run(self, relative: str) -> gbkfit.outputs.Run:
         """
@@ -202,9 +207,11 @@ class Workspace:
         ------
         NotFound
             If it is in no project (e.g. it was renamed).
-        Invalid
+        OtherFormat
             If the project is of an older version, or of one newer than
-            this gbkfit reads, or it is out of the workspace.
+            this gbkfit reads.
+        Invalid
+            If it is out of the workspace.
         """
         with self.locked(self.path(relative)) as project:
             if project is None:
@@ -225,7 +232,7 @@ class Workspace:
 
         Raises
         ------
-        Invalid
+        OtherFormat
             If the project is of a version newer than this gbkfit reads.
         """
         project = self._project_of(path)
@@ -241,8 +248,10 @@ class Workspace:
 
         Raises
         ------
+        OtherFormat
+            If it is.
         Invalid
-            If it is, or is out of the workspace.
+            If it is out of the workspace.
         """
         project = self._project_of(self.path(relative))
         if project is not None:
@@ -251,7 +260,7 @@ class Workspace:
     def _check_current(self, project: gbkfit.project.Project) -> None:
         """Check the version of a project (see check_current)."""
         if project.version() < FORMAT_VERSION:
-            raise Invalid(
+            raise OtherFormat(
                 f"the project '{self.relative(project.path)}' was made with "
                 f"an older GBKFIT: update it first")
 
@@ -261,13 +270,13 @@ class Workspace:
 
         Raises
         ------
-        Invalid
+        OtherFormat
             If the project cannot be read (e.g. of a newer version).
         """
         try:
             return gbkfit.project.find(path)
         except ValueError as e:
-            raise Invalid(str(e)) from e
+            raise OtherFormat(str(e)) from e
 
     def read_text(self, relative: str) -> str:
         """

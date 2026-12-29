@@ -39,14 +39,14 @@ def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
     angstrom = dict(type='gauss', fwhm='2.5 Angstrom')
     response = client.post('/api/v1/views/lsf', json=dict(
         project='study', options=angstrom))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert "its rest" in response.json()['detail']
     lsf = client.post('/api/v1/views/lsf', json=dict(
         project='study', options=angstrom, rest='6562.8 Angstrom')).json()
     assert np.isclose(lsf['fwhm'], 299792.458 * 2.5 / 6562.8, rtol=1e-3)
     response = client.post('/api/v1/views/lsf', json=dict(
         project='study', options=angstrom, rest='6562.8'))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert "the rest of a spectral axis" in response.json()['detail']
     assert lsf['unit'] == 'km/s'
     # Or on channels of its own unit, of no rest
@@ -73,7 +73,7 @@ def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
             (dict(unit='Hz'), "spans no length")]:
         response = client.post('/api/v1/views/lsf', json=dict(
             project='study', options=angstrom) | request)
-        assert response.status_code == 400
+        assert response.status_code == 422
         assert message in response.json()['detail'], response.json()
     # Of an image of the project, relative to it
     os.makedirs(os.path.join(root, 'study/data'), exist_ok=True)
@@ -90,11 +90,11 @@ def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
             (dict(type='image', file='../../x.fits'), 'out of the workspace')]:
         response = client.post('/api/v1/views/psf', json=dict(
             project='study', options=options))
-        assert response.status_code == 400
+        assert response.status_code == 422
         assert message in response.json()['detail'], response.json()
     response = client.post('/api/v1/views/lsf', json=dict(
         project='study', options=dict(
             type='gauss', sigma='10 km/s'),
         step=0.001))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert "channels of 0.001 km/s" in response.json()['detail']

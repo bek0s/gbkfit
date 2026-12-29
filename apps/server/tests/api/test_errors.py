@@ -1,0 +1,109 @@
+"""The responses to the errors of the requests (see api/errors.py)."""
+
+import errno
+import pathlib
+
+import pytest
+from fastapi.testclient import TestClient
+
+import gbkfit.project
+
+from builders import RENDERED
+
+
+VALUES = '/api/v1/galaxies/check-values'
+
+
+@pytest.fixture
+def quiet(client):
+    """The client, which gets the answer of an error that is raised."""
+    return TestClient(
+        client.app, headers=client.headers, raise_server_exceptions=False)
+
+
+def test_an_error_says_its_type_and_what_happened(client):
+    response = client.get('/api/v1/projects/gone')
+    assert response.headers['content-type'] == 'application/problem+json'
+    error = response.json()
+    assert 'gone is not a project' in error.pop('detail')
+    assert error == dict(
+        type='not-found', title='Not found', status=404, problems=[])
+
+
+def test_a_request_without_the_token_is_told_which_it_needs(client):
+    response = client.get(
+        '/api/v1/projects', headers=dict(authorization=''))
+    assert response.json()['type'] == 'unauthorized'
+    assert response.headers['www-authenticate'] == 'Bearer'
+
+
+def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
+    response = client.post(VALUES, json=dict(project='study', galaxy=3))
+    assert response.status_code == 422
+    error = response.json()
+    assert error['type'] == 'invalid'
+    [problem] = error['problems']
+    assert problem['path'] == ['galaxy']
+    assert problem['message'] == error['detail']
+
+
+def test_a_request_of_no_route_is_answered_as_the_others(client):
+    response = client.get('/api/v1/nothing')
+    assert (response.status_code, response.json()['type']) \
+        == (404, 'not-found')
+    response = client.delete('/api/v1/workspace')
+    assert (response.status_code, response.json()['type']) \
+        == (405, 'invalid')
+    assert response.headers['allow'] == 'GET'
+
+
+def test_a_project_of_a_newer_gbkfit_is_of_another_format(client, root):
+    marker = pathlib.Path(root, 'study', gbkfit.project.MARKER)
+    marker.write_text(
+        f'format: {gbkfit.project.FORMAT}\nversion: 999\n', encoding='utf-8')
+    for response in (
+            client.get('/api/v1/projects/study'),
+            client.delete('/api/v1/pieces/study/galaxies/disk.yaml')):
+        assert response.status_code == 409
+        assert response.json()['type'] == 'other-format'
+        assert 'newer' in response.json()['detail']
+
+
+def test_what_the_machine_cannot_do_now_is_unavailable(
+        client, quiet, monkeypatch):
+    def fail(error):
+        def raise_it(*args):
+            raise error
+        return raise_it
+
+    monkeypatch.setattr(
+        'gbkfit_server.workspace.pieces.write_text',
+        fail(OSError(errno.ENOSPC, "No space left on device")))
+    monkeypatch.setattr(
+        'gbkfit_server.describe.galaxies.param_values',
+        fail(MemoryError("no memory left on the device")))
+    for response in (
+            client.post('/api/v1/pieces', json=dict(
+                project='study', folder='comparisons', name='all')),
+            quiet.post(VALUES, json=dict(project='study', galaxy=RENDERED))):
+        assert response.status_code == 503
+        assert response.json()['type'] == 'unavailable'
+        assert "left on" in response.json()['detail']
+
+
+def test_a_mistake_of_the_code_is_answered_and_raised(
+        client, quiet, monkeypatch):
+    # It is not a mistake of the request; once it is answered, it is
+    # raised for the web server, which logs it with its traceback
+    def fail(*args):
+        raise TypeError("a mistake of the code")
+
+    monkeypatch.setattr(
+        'gbkfit_server.describe.galaxies.param_values', fail)
+    values = dict(project='study', galaxy=RENDERED)
+    with pytest.raises(TypeError, match="a mistake of the code"):
+        client.post(VALUES, json=values)
+    response = quiet.post(VALUES, json=values)
+    assert response.status_code == 500
+    assert response.json()['type'] == 'failed'
+    assert "a mistake of the code" in response.json()['detail']

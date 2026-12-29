@@ -20,7 +20,14 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from gbkfit.config import error_message
-from gbkfit_server.errors import Failed, Invalid, NotFound, ServiceError
+from gbkfit_server.errors import (
+    Failed,
+    Invalid,
+    NotFound,
+    OtherFormat,
+    ServiceError,
+    Unavailable,
+)
 
 from . import messages
 from .module import ModuleProcess
@@ -34,6 +41,10 @@ __all__ = [
 
 
 _log = logging.getLogger(__name__)
+
+# The errors of a request that a worker answers with: of the classes
+# that the server knows, not of its own (e.g. of a galaxy without light)
+_REFUSALS = (Invalid, NotFound, OtherFormat, Unavailable)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -120,8 +131,8 @@ class WorkerProcess:
 
         Raises
         ------
-        Invalid, NotFound
-            If the request is a mistake.
+        ServiceError
+            If the request is refused (see _REFUSALS).
         Failed
             If answering it fails, which is logged with its traceback.
         WorkerEnded
@@ -204,9 +215,8 @@ class WorkerChannel:
         """
         try:
             message = messages.encode(_Answer(work()))
-        # Of the class that the server knows, not of its own
-        except (Invalid, NotFound) as e:
-            kind = Invalid if isinstance(e, Invalid) else NotFound
+        except _REFUSALS as e:
+            kind = next(each for each in _REFUSALS if isinstance(e, each))
             message = messages.encode(_Error(kind(str(e))))
         # A mistake of the code, or of the library: the worker goes on
         except Exception as e:  # noqa: BLE001

@@ -12,7 +12,7 @@ from gbkfit_server.describe.data_files import (
     describe_data,
     read_header,
 )
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import InUse
 from gbkfit_server.workspace import data
 from gbkfit_server.workspace.data import PreparationInfo
 
@@ -111,5 +111,5 @@ def delete_data(server: ServerDep, path: str) -> None:
     project names it (a piece, a setup or a run) or a job uses it.
     """
     if server.jobs.busy(path):
-        raise Invalid(f"'{path}' is in use by a job")
+        raise InUse(f"'{path}' is in use by a job")
     data.delete_data(server.workspace, path)

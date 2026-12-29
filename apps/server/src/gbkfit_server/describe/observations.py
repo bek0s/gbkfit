@@ -21,6 +21,7 @@ from gbkfit.dataset import Dataset
 from gbkfit.observation import Observation, ObservationSky, observation_parser
 from gbkfit.setup import describe_observation
 from gbkfit_server.errors import input_errors
+from gbkfit_server.model import Problem
 from gbkfit_server.scene.sampling import (
     Sampling,
     channels_of,
@@ -32,7 +33,7 @@ from gbkfit_server.scene.sampling import (
 from gbkfit_server.workspace.reader import load_dataset, setup_lines
 from gbkfit_server.workspace.workspace import Workspace
 
-from .problems import Problem, option_problem
+from .problems import option_problem
 
 
 __all__ = [

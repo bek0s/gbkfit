@@ -15,10 +15,10 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.units
 from gbkfit_server.errors import Invalid, NotFound
+from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import DATA_FILES, Workspace
 
 from .catalogue import rest_text
-from .problems import Problem
 
 
 __all__ = [

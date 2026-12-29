@@ -115,7 +115,8 @@ layers = [
     'scene | preferences',
     'workspace',
     'processes',
-    'errors | events | background | settings']
+    'errors | events | background | settings',
+    'model']
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -139,7 +140,8 @@ source_modules = [
     'gbkfit_server.events',
     'gbkfit_server.background',
     'gbkfit_server.settings',
-    'gbkfit_server.processes']
+    'gbkfit_server.processes',
+    'gbkfit_server.model']
 forbidden_modules = ['fastapi', 'starlette', 'uvicorn']
 
 # The version of the repository (that of gbkfit too)

@@ -22,7 +22,7 @@ from gbkfit.io import (
     read_oriented,
     spectral_points,
 )
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import Invalid, refusal
 from gbkfit_server.scene.lines import CubeLine
 
 
@@ -142,8 +142,8 @@ def read_cube(filename: str, hdu: int, reading: Reading) -> Cube:
             p.message.removeprefix(f"{filename}: ") for p in problems)
             or str(e)) from e
     except (OSError, IndexError, ConfigError) as e:
-        raise Invalid(f"cannot read the array {hdu} of {filename}: {e}") \
-            from e
+        raise refusal(
+            e, f"cannot read the array {hdu} of {filename}: {e}") from e
     if values.ndim not in (2, 3):
         raise Invalid(
             f"the array {hdu} of {filename} is neither a cube nor a map: "

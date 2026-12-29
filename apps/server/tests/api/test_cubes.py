@@ -51,7 +51,7 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
     assert client.get(
         f'/api/v1/views/spectrum/{path}',
         params=query | dict(x0=1, x1=9, y0=0, y1=1)
-    ).status_code == 400
+    ).status_code == 422
     # Of errors, the error of the sum: of 12 of 1, 3.5, not 12
     for kind, error in dict(
             sigma=12 ** 0.5, variance=12, inverse_variance=1 / 12).items():
@@ -74,7 +74,7 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
     assert all(a.shape == flux.shape for a in frames.arrays(header, data))
     assert client.get(
         f'/api/v1/views/channel/{path}', params=query | dict(channel=5)
-    ).status_code == 400
+    ).status_code == 422
 
 
 def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
@@ -138,10 +138,10 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
         path, params=dict(hdu=0, spectral_unit='km/s')
     ).json()['spectral'] == pytest.approx([0, 10, 20, 30, 40])
     response = client.get(path, params=dict(hdu=0, spectral_unit='Jy'))
-    assert response.status_code == 400 and 'Jy' in response.text
+    assert response.status_code == 422 and 'Jy' in response.text
     response = client.get(
         path, params=dict(hdu=0, spectral_unit='Angstrom'))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json()['detail'] == "CUNIT3 'Angstrom' not of VRAD"
     # A cube without CTYPE3: described as one whose type must be given;
     # seen in channels alone until it is, then as of the type and unit
@@ -249,7 +249,7 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     # Of cubes of other shapes, none
     write_data(root)
     assert client.get('/api/v1/views/profiles', params=dict(
-        data=data, model='study/data/map.fits')).status_code == 400
+        data=data, model='study/data/map.fits')).status_code == 422
 
 
 @pytest.mark.parametrize('ctype, cdelt, rest', [
@@ -271,7 +271,7 @@ def test_the_moments_of_a_cube_of_wavelengths_are_of_a_rest(
     fits.writeto(pathlib.Path(root, 'study/data/waves.fits'), values, header)
     path = '/api/v1/views/moments/study/data/waves.fits'
     response = client.get(path, params=dict(hdu=0, snr=0))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert "rest of a line" in response.json()['detail']
     header, data = frames.decode(client.get(
         path, params=dict(hdu=0, snr=0, spectral_rest=rest)).content)

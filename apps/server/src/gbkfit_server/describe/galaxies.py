@@ -18,11 +18,11 @@ from gbkfit.model import Galaxy, LineCatalogue, MassComponent
 from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 from gbkfit_server.errors import MISTAKES
+from gbkfit_server.model import Problem
 from gbkfit_server.workspace.reader import setup_lines
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info, param_values
-from .problems import Problem
 
 
 __all__ = [

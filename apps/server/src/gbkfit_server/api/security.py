@@ -3,7 +3,9 @@
 import secrets
 from collections.abc import Callable
 
-from fastapi import HTTPException, Request, status
+from fastapi import Request
+
+from gbkfit_server.errors import Unauthorized
 
 
 __all__ = [
@@ -21,7 +23,5 @@ def authorize(token: str) -> Callable[[Request], None]:
             given = value
         if given is None \
                 or not secrets.compare_digest(given.encode(), token.encode()):
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, "a valid token is needed",
-                headers={'WWW-Authenticate': 'Bearer'})
+            raise Unauthorized("a valid token is needed")
     return check

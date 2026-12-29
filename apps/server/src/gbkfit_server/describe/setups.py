@@ -25,6 +25,7 @@ from gbkfit.params import (
     SolveGauss,
     solve_parser,
 )
+from gbkfit_server.model import Problem
 from gbkfit_server.scene.placement import off_observations
 from gbkfit_server.scene.sampling import (
     Sampling,
@@ -36,7 +37,6 @@ from gbkfit_server.scene.sampling import (
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info
-from .problems import Problem
 
 
 __all__ = [

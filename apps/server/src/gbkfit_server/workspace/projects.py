@@ -10,7 +10,7 @@ from pathlib import Path
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.tasks.migrate import migrate
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import Exists, Invalid, refusal
 
 from .names import alternatives, temporary_beside
 from .overview import ProjectOverview, project_overview
@@ -32,19 +32,22 @@ def create_project(workspace: Workspace, relative: str) -> ProjectOverview:
 
     Raises
     ------
+    Exists
+        If the folder is a project.
     Invalid
-        If the folder is a project, or in one.
+        If it is in one, or cannot be made.
     """
     path = workspace.path(relative)
     try:
         if (outer := gbkfit.project.find(path)) is not None:
-            raise Invalid(
+            kind = Exists if outer.path == path else Invalid
+            raise kind(
                 f"'{relative}' is in the project "
                 f"'{workspace.relative(outer.path)}'")
         gbkfit.project.create(path)
     except (OSError, ValueError) as e:
-        raise Invalid(f"cannot create the project '{relative}': {e}") \
-            from e
+        raise refusal(
+            e, f"cannot create the project '{relative}': {e}") from e
     return project_overview(workspace, relative)
 
 
@@ -59,8 +62,12 @@ def rename_project(
     NotFound
         If the project does not exist.
     Invalid
-        If it is the workspace itself, or a run of it is running, or
-        the new folder exists, or is in a project.
+        If it is the workspace itself, or the new folder is in a
+        project.
+    InUse
+        If a run of it is running.
+    Exists
+        If the new folder does.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
@@ -69,7 +76,7 @@ def rename_project(
             raise Invalid("the workspace itself cannot move")
         check_ended(project.runs())
         if os.path.exists(target):
-            raise Invalid(f"'{to}' exists")
+            raise Exists(f"'{to}' exists")
         try:
             outer = gbkfit.project.find(os.path.dirname(target))
         except ValueError as e:
@@ -91,7 +98,9 @@ def delete_project(workspace: Workspace, relative: str) -> None:
     NotFound
         If the project does not exist.
     Invalid
-        If it is the workspace itself, or a run of it is running.
+        If it is the workspace itself.
+    InUse
+        If a run of it is running.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
@@ -112,10 +121,12 @@ def migrate_project(workspace: Workspace, relative: str) -> str:
     ------
     NotFound
         If the project does not exist.
+    InUse
+        If a run of it is running.
     Invalid
-        If it is of the current version, or a run of it is running,
-        or it cannot be copied or rewritten: it is then as it was,
-        unless the error names the copy.
+        If it is of the current version, or it cannot be copied or
+        rewritten: it is then as it was, unless the error names the
+        copy.
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
@@ -126,7 +137,8 @@ def migrate_project(workspace: Workspace, relative: str) -> str:
         try:
             copy = _copy_beside(project.path)
         except OSError as e:
-            raise Invalid(f"{refused}: it cannot be copied: {e}") from e
+            raise refusal(
+                e, f"{refused}: it cannot be copied: {e}") from e
         try:
             migrate(project.path)
         except (ConfigError, ValueError, OSError) as e:
@@ -135,8 +147,8 @@ def migrate_project(workspace: Workspace, relative: str) -> str:
                     and project.version() < FORMAT_VERSION:
                 shutil.rmtree(copy)
                 raise Invalid(f"{refused}: {e}") from e
-            raise Invalid(
-                f"{refused}: {e}; it is as it was in "
+            raise refusal(
+                e, f"{refused}: {e}; it is as it was in "
                 f"'{workspace.relative(copy)}'") from e
         return workspace.relative(copy)
 

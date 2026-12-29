@@ -31,7 +31,7 @@ def test_a_dataset_is_drawn_small(client, root):
     )).json()
     assert wide['pixel_ratio'] == pytest.approx(0.5)
     assert client.post('/api/v1/datasets/picture', json=dict(
-        project='study', dataset='nothing')).status_code == 400
+        project='study', dataset='nothing')).status_code == 422
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):
@@ -53,7 +53,7 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
     dataset['error'] = '../../outside.fits'
     response = client.post(
         '/api/v1/datasets/check', json=dict(project='study', dataset=dataset))
-    assert response.status_code == 400
+    assert response.status_code == 422
 
 
 def test_the_values_of_a_dataset_are_checked(client, root):
@@ -129,7 +129,7 @@ def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
     maps, _ = moments_of_dataset(client, cube, snr=0, channels=[4, 6])
     assert np.nanmedian(maps['velocity'][galaxy]) == pytest.approx(50, abs=3)
     assert client.post('/api/v1/datasets/moments', json=dict(
-        project='study', dataset=cube, channels=[4, 11])).status_code == 400
+        project='study', dataset=cube, channels=[4, 11])).status_code == 422
 
 
 def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
@@ -159,7 +159,7 @@ def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
     assert header['unit'] == 'km s-1'
     assert client.post(
         '/api/v1/datasets/map',
-        json=request | dict(item='moment0')).status_code == 400
+        json=request | dict(item='moment0')).status_code == 422
 
 
 def test_the_files_of_moment_maps_are_lists(client):
@@ -212,4 +212,4 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
             'pixel_brightness', 'nosuch')):
         response = client.post('/api/v1/observations/of-dataset', json=dict(
             project='study', type=type_, dataset=dataset))
-        assert response.status_code in (400, 404)
+        assert response.status_code in (404, 422)

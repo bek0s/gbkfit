@@ -36,7 +36,7 @@ def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
     # An observation it cannot be, or one not there, is refused
     assert client.post('/api/v1/views/observed', json=dict(
         project='study', galaxy=galaxy, observation='none')
-    ).status_code in (400, 404)
+    ).status_code in (404, 422)
 
 
 def test_a_galaxy_is_observed_with_the_noise_of_its_observation(client):
@@ -219,7 +219,7 @@ def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
     response = client.get(
         f"/api/v1/views/moments/{info['arrays'][0]['path']}",
         params=dict(hdu=0, line='oiii5007'))
-    assert response.status_code == 400
+    assert response.status_code == 422
     # Two near each other are one
     gas['lines'] = ['halpha', 'oii3726', 'oii3729']
     cube['spectral'] |= dict(rest='3727.09 Angstrom')
@@ -263,5 +263,5 @@ def test_a_galaxy_is_observed_paired_with_a_dataset(client, root):
         project='study', galaxy=galaxy, observation='image',
         dataset=dict(
             type='pixel_moments', moment0=dict(data='data/map.fits'))))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert 'needs pixel brightness' in response.json()['detail']

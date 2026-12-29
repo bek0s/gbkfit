@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from gbkfit_server.api.dependencies import FRAME_RESPONSES, ServerDep
 from gbkfit_server.describe import datasets
-from gbkfit_server.describe.problems import Problem
+from gbkfit_server.model import Problem
 from gbkfit_server.processes import frames
 from gbkfit_server.views.datasets import DatasetPictureInfo
 

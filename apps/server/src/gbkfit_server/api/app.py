@@ -6,26 +6,19 @@ token (see security), with the responses to its errors; and its pages
 
 import contextlib
 import functools
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from importlib.metadata import version
 from typing import Any
 
-from fastapi import Depends, FastAPI, Request, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from gbkfit.config import error_message
-from gbkfit_server.errors import (
-    Cancelled,
-    Failed,
-    Gone,
-    Invalid,
-    NotFound,
-)
 from gbkfit_server.server import Server
 
 from .contract import contract_of
+from .errors import ERRORS, answer_errors
 from .pages import installed_pages
 from .routes import router
 from .security import authorize
@@ -41,14 +34,6 @@ __all__ = [
 
 # The path of the API, of its version (that of its contract)
 API = '/api/v1'
-
-# The responses to the errors of the requests (see errors)
-_ERRORS = {
-    NotFound: status.HTTP_404_NOT_FOUND,
-    Gone: status.HTTP_410_GONE,
-    Invalid: status.HTTP_400_BAD_REQUEST,
-    Failed: status.HTTP_500_INTERNAL_SERVER_ERROR,
-    Cancelled: status.HTTP_409_CONFLICT}
 
 
 class ServerInfo(BaseModel):
@@ -105,7 +90,9 @@ def create_app(
     app.openapi = functools.partial(contract_of, app)
     app.state.server = server
     app.include_router(
-        router, prefix=API, dependencies=[Depends(authorize(token))])
+        router, prefix=API, dependencies=[Depends(authorize(token))],
+        responses=ERRORS)
+    answer_errors(app)
 
     pages = installed_pages() if pages is None else dict(pages)
 
@@ -128,26 +115,9 @@ def create_app(
     for name, folder in pages.items():
         app.mount(f'/{name}', StaticFiles(directory=folder, html=True), name)
 
-    for error, code in _ERRORS.items():
-        app.add_exception_handler(error, _responder(code, str))
-    # Any other is a mistake of the code: once it is answered, the web
-    # server logs it with its traceback
-    app.add_exception_handler(Exception, _responder(
-        status.HTTP_500_INTERNAL_SERVER_ERROR, error_message))
     return app
 
 
 def openapi() -> dict[str, Any]:
     """Return the contract of the API (openapi.json)."""
     return create_app(None, '', {}).openapi()
-
-
-def _responder(
-        code: int, message: Callable[[Exception], str]
-) -> Callable[[Request, Exception], JSONResponse]:
-    """
-    Return what answers an error, with a code and its message.
-    """
-    def respond(_: Request, error: Exception) -> JSONResponse:
-        return JSONResponse(dict(detail=message(error)), status_code=code)
-    return respond

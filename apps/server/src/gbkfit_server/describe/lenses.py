@@ -11,10 +11,10 @@ from typing import Any
 from pydantic import BaseModel
 
 from gbkfit.setup import describe_lens
+from gbkfit_server.model import Problem
 from gbkfit_server.workspace.workspace import Workspace
 
 from .parameters import ParamInfo, param_info
-from .problems import Problem
 
 
 __all__ = [

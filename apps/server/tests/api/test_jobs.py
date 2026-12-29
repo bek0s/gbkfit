@@ -57,7 +57,7 @@ def test_a_preview_of_prep_is_kept_and_its_preparation_recorded(
     assert not pathlib.Path(root, preview).exists()
     # Kept once
     assert client.post(
-        f"/api/v1/jobs/{job['id']}/keep").status_code == 400
+        f"/api/v1/jobs/{job['id']}/keep").status_code == 422
     record = client.get(
         '/api/v1/preparations/study/data/prep_image.fits').json()
     assert record['task'] == 'prep_pixel_brightness'
@@ -95,10 +95,10 @@ def test_previews_not_kept_are_removed_as_newer_ones_end(client, root):
     assert all(pathlib.Path(root, job['files']['file_d']).exists()
                for job in jobs[1:])
     assert client.post(
-        f"/api/v1/jobs/{jobs[0]['id']}/keep").status_code == 400
+        f"/api/v1/jobs/{jobs[0]['id']}/keep").status_code == 422
     assert client.post('/api/v1/jobs', json=dict(
         task='fit', preview=True,
-        options=dict(config='study/setups/disk.yaml'))).status_code == 400
+        options=dict(config='study/setups/disk.yaml'))).status_code == 422
 
 
 def test_a_job_prepares_a_cube_into_the_project(client, root):

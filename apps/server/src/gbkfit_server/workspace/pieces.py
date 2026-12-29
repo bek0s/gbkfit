@@ -13,7 +13,7 @@ import ruamel.yaml
 
 import gbkfit.project
 from gbkfit.config import config_text
-from gbkfit_server.errors import Invalid, NotFound
+from gbkfit_server.errors import Invalid, NotFound, refusal
 
 from .comparisons import comparison_links, replace_runs
 from .names import alternatives
@@ -58,7 +58,9 @@ def create_piece(
     NotFound
         If the project does not exist.
     Invalid
-        If the folder or the name is invalid, or the piece exists.
+        If the folder or the name is invalid.
+    Exists
+        If the piece does.
     """
     with workspace.writing(project):
         target = workspace.open_project(project)
@@ -73,7 +75,8 @@ def create_piece(
             write_text(path, config_text(content or {}))
             return workspace.relative(str(path))
         except (ValueError, OSError) as e:
-            raise Invalid(f"cannot create the piece '{name}': {e}") from e
+            raise refusal(
+                e, f"cannot create the piece '{name}': {e}") from e
 
 
 def references(workspace: Workspace, relative: str) -> list[dict[str, str]]:
@@ -111,9 +114,12 @@ def rename_piece(workspace: Workspace, relative: str, name: str) -> str:
     NotFound
         If the piece is not one of a project.
     Invalid
-        If the name is invalid, or a piece of it exists; or, of a
-        setup, if a run of it has not ended, or the name has runs
-        too (of a setup deleted).
+        If the name is invalid.
+    Exists
+        If a piece of the name does; or, of a setup, if the name has
+        runs too (of a setup deleted).
+    InUse
+        If a run of the setup has not ended.
     """
     with workspace.writing(relative):
         target, folder, old = _piece_of(workspace, relative)
@@ -141,7 +147,8 @@ def rename_piece(workspace: Workspace, relative: str, name: str) -> str:
             if valued:
                 target.rename_piece('params', old, name)
         except (ValueError, FileExistsError) as e:
-            raise Invalid(f"cannot rename the piece '{old}': {e}") from e
+            raise refusal(
+                e, f"cannot rename the piece '{old}': {e}") from e
         if runs:
             moved = move_runs(target, runs, name)
             replace_runs(target, dict(zip(runs, moved, strict=True)))
@@ -223,8 +230,8 @@ def delete_piece(
     ------
     NotFound
         If the piece is not one of a project.
-    Invalid
-        If a run that is to go cannot (see delete_run); nothing is
+    InUse, Invalid
+        If a run that is to go cannot (see delete_runs); nothing is
         then deleted.
     """
     with workspace.writing(relative):

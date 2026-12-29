@@ -1,27 +1,13 @@
 """The problems that the library finds in options."""
 
-from typing import Any, Literal
-
-from pydantic import BaseModel
+from typing import Any
 
 from gbkfit.config import ConfigProblem
 
 
 __all__ = [
-    'Problem',
     'option_problem'
 ]
-
-
-class Problem(BaseModel):
-    """
-    A problem of the options of a piece (see gbkfit's ConfigProblem): an
-    error or a warning, the path of the option that fixes it ([] if
-    none) and its message.
-    """
-    severity: Literal['error', 'warning']
-    path: list[str | int]
-    message: str
 
 
 def option_problem(problem: ConfigProblem) -> dict[str, Any]:

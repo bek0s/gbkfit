@@ -22,7 +22,7 @@ from gbkfit.tasks.prep import (
     read_preparation,
     write_preparation,
 )
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import InUse, Invalid
 
 from .names import temporary_beside
 from .workspace import DATA_FILES, Workspace
@@ -93,8 +93,9 @@ def delete_data(workspace: Workspace, relative: str) -> None:
     NotFound
         If the file does not exist.
     Invalid
-        If it is not a file of data of the folder data of a project,
-        or the project names it.
+        If it is not a file of data of the folder data of a project.
+    InUse
+        If the project names it.
     """
     with workspace.writing(relative):
         path = Path(workspace.file(relative))
@@ -117,7 +118,7 @@ def delete_data(workspace: Workspace, relative: str) -> None:
                 continue
             if path.name in text.read_text(
                     encoding='utf-8', errors='replace'):
-                raise Invalid(
+                raise InUse(
                     f"'{relative}' is in use: "
                     f"{text.relative_to(project).as_posix()} names it")
         if read_preparation(str(path)) is not None:

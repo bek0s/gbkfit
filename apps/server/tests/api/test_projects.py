@@ -102,7 +102,7 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
     # Its copy is a project as it was, and is never written over
     assert client.get('/api/v1/projects').json() == ['study', 'study_old']
     assert client.get('/api/v1/projects/study_old').json()['older']
-    assert migrated().status_code == 400
+    assert migrated().status_code == 422
     make_older(root)
     assert migrated().json() == 'study_old_2'
     assert files(pathlib.Path(root, 'study_old')) == before
@@ -135,7 +135,7 @@ def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
         client.post('/api/v1/jobs', json=dict(
             task='fit', options=dict(config=setup)))]
     for response in responses:
-        assert response.status_code == 400, response.url
+        assert response.json()['type'] == 'other-format', response.url
         assert 'older GBKFIT: update it first' in response.json()['detail']
     assert sorted(study.rglob('*')) == before
 
@@ -145,7 +145,7 @@ def test_a_project_that_cannot_be_updated_is_left_as_it_was(client, root):
     broken = pathlib.Path(root, 'study/setups/broken.yaml')
     broken.write_text('galaxies: [', encoding='utf-8')
     response = client.post('/api/v1/migrations', json=dict(path='study'))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert 'broken.yaml' in response.json()['detail']
     assert client.get('/api/v1/projects/study').json()['older']
     # (without a copy of it: it is as it was)
@@ -159,9 +159,11 @@ def test_projects_are_renamed_and_deleted(client, root):
     assert response.json()['pieces']['galaxies'] == ['disk']
     assert client.get('/api/v1/projects').json() == ['studies/ngc1313']
     client.post('/api/v1/projects', json=dict(path='other'))
-    for path in ('other', 'other/inner', '.', '../out'):
+    for path, refused in {
+            'other': 'exists', 'other/inner': 'invalid', '.': 'exists',
+            '../out': 'invalid'}.items():
         assert client.patch('/api/v1/projects/studies/ngc1313', json=dict(
-            path=path)).status_code == 400, path
+            path=path)).json()['type'] == refused, path
     assert client.patch('/api/v1/projects/nothing', json=dict(
         path='x')).status_code == 404
     # A workspace that is a project stays

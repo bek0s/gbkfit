@@ -16,9 +16,9 @@ from gbkfit_server.describe.observations import (
     DatasetGivesInfo,
     ObservationInfo,
 )
-from gbkfit_server.describe.problems import Problem
 from gbkfit_server.describe.setups import SetupInfo
 from gbkfit_server.describe.shared_parts import PartInfo
+from gbkfit_server.model import Problem
 from gbkfit_server.scene.sampling import SamplingInfo
 
 

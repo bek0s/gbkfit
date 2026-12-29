@@ -42,7 +42,7 @@ def test_a_setup_is_observed_at_its_starts(client, setup):
     [model] = observed['arrays']
     assert model['kind'] == 'model' and model['shape'] == [16, 12, 1]
     assert client.post('/api/v1/views/setup-observed', json=dict(
-        path=setup, setup=content, observation=1)).status_code == 400
+        path=setup, setup=content, observation=1)).status_code == 422
 
 
 def test_a_setup_is_observed_whatever_its_fitter_needs(client, setup):
@@ -138,7 +138,7 @@ def test_a_setup_of_a_cube_gives_its_rotation_and_its_model_as_fits(
     # A cube of a file has no world coordinates of an observation
     write_data(root)
     assert client.get('/api/v1/views/fits/study/data/map.fits') \
-        .status_code == 400
+        .status_code == 422
 
 
 def test_a_lensed_galaxy_has_no_rotation_along_a_line(client, setup):
@@ -186,7 +186,7 @@ def test_a_part_of_a_model_is_seen_alone(client, root):
     assert west['placement']['centre'] == [6, 0]
     assert [array['kind'] for array in west['arrays']] == ['model']
     refused = observed(part='north')
-    assert refused.status_code == 400 and 'north' in refused.text
+    assert refused.status_code == 422 and 'north' in refused.text
     fluxes = client.post(
         '/api/v1/views/setup-fluxes', json=dict(path=path)).json()
     assert [part['galaxy'] for part in fluxes['parts']] == ['east', 'west']

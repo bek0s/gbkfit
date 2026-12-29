@@ -118,7 +118,7 @@ def test_a_galaxy_of_mass_alone_is_described_and_drawn(client):
     # Its light, in 3d, is nothing to see
     response = client.post('/api/v1/views/galaxy-volume', json=dict(
         project='study', galaxy=galaxy, size=32))
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert 'no component that emits light' in response.text
 
 
@@ -279,7 +279,7 @@ def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
     assert extra_header['title'] == velocity['title']
     response = client.post('/api/v1/views/galaxy-extra', json=dict(
         project='study', galaxy=RENDERED, size=32, name='none'))
-    assert response.status_code == 400
+    assert response.status_code == 422
 
 
 def test_a_galaxy_is_rendered_face_on_and_edge_on(client):
@@ -449,7 +449,7 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     stars = dict(components=[RENDERED['components'][1]])
     response = client.post('/api/v1/views/galaxy-cube', json=dict(
         project='study', galaxy=stars))
-    assert response.status_code == 400 and 'emits lines' in response.text
+    assert response.status_code == 422 and 'emits lines' in response.text
     # A cube no longer kept is asked for again
     response = client.get(
         '/api/v1/views/spectrum/@render/999', params=dict(hdu=0))

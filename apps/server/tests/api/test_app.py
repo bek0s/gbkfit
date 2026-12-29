@@ -1,6 +1,6 @@
 """
-The app of the API: its token, its contract, its errors, its pages, and
-what works in its event loop.
+The app of the API: its token, its contract, its pages, and what works
+in its event loop.
 """
 
 import asyncio
@@ -12,8 +12,6 @@ from fastapi.testclient import TestClient
 
 from gbkfit_server.api import create_app, openapi
 from gbkfit_server.errors import Cancelled
-
-from builders import RENDERED
 
 
 CONTRACT = pathlib.Path(__file__).parents[2] / 'openapi.json'
@@ -82,25 +80,6 @@ def test_what_a_project_that_is_gone_had_is_not_found(client):
         run='gone/runs/disk/1'))
     assert response.status_code == 404
     assert 'is not a run' in response.json()['detail']
-
-
-def test_a_mistake_of_the_code_is_answered_and_raised(client, monkeypatch):
-    # It is not a mistake of the request; once it is answered, it is
-    # raised for the web server, which logs it with its traceback
-    def fail(*args):
-        raise TypeError("a mistake of the code")
-
-    monkeypatch.setattr(
-        'gbkfit_server.describe.galaxies.param_values', fail)
-    request = '/api/v1/galaxies/check-values'
-    values = dict(project='study', galaxy=RENDERED)
-    with pytest.raises(TypeError, match="a mistake of the code"):
-        client.post(request, json=values)
-    quiet = TestClient(
-        client.app, headers=client.headers, raise_server_exceptions=False)
-    response = quiet.post(request, json=values)
-    assert response.status_code == 500
-    assert "a mistake of the code" in response.json()['detail']
 
 
 def test_the_renders_are_told_and_cancelled_in_the_loop(

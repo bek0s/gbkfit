@@ -1,0 +1,114 @@
+"""
+The responses to the errors of the requests: each a problem of RFC 9457,
+of a type that programs can tell and with a message for people.
+"""
+
+from http import HTTPStatus
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from gbkfit.config import error_message
+from gbkfit_server.errors import ErrorType, ServiceError, is_unavailable
+from gbkfit_server.model import Model, Problem
+
+
+__all__ = [
+    'ERRORS',
+    'PROBLEM_JSON',
+    'ErrorInfo',
+    'answer_errors'
+]
+
+
+PROBLEM_JSON = 'application/problem+json'
+
+_STATUSES: dict[ErrorType, HTTPStatus] = {
+    'invalid': HTTPStatus.UNPROCESSABLE_ENTITY,
+    'unauthorized': HTTPStatus.UNAUTHORIZED,
+    'not-found': HTTPStatus.NOT_FOUND,
+    'gone': HTTPStatus.GONE,
+    'exists': HTTPStatus.CONFLICT,
+    'in-use': HTTPStatus.CONFLICT,
+    'other-format': HTTPStatus.CONFLICT,
+    'cancelled': HTTPStatus.CONFLICT,
+    'unavailable': HTTPStatus.SERVICE_UNAVAILABLE,
+    'failed': HTTPStatus.INTERNAL_SERVER_ERROR}
+
+
+class ErrorInfo(Model):
+    """Why a request was not done."""
+    type: ErrorType
+    title: str
+    """The type, in words."""
+    status: int
+    """That of HTTP."""
+    detail: str
+    """What happened, for people."""
+    problems: tuple[Problem, ...] = ()
+    """What is wrong with what was sent, each with its path in it."""
+
+
+# What the routes declare of their errors
+ERRORS: dict[int | str, dict[str, Any]] = {
+    'default': dict(model=ErrorInfo, description="Why it was not done")}
+
+
+def answer_errors(app: FastAPI) -> None:
+    """
+    Make an app answer the errors of its requests as problems
+    (see ErrorInfo): those of the services, those of the framework (a
+    request of the wrong form, or of no route), and any other (e.g. a
+    mistake of the code), which the web server then logs with its
+    traceback.
+    """
+    for error in (
+            ServiceError, RequestValidationError, HTTPException, Exception):
+        app.add_exception_handler(error, _respond)
+
+
+def _respond(_: Request, error: Exception) -> JSONResponse:
+    """Return the response to an error."""
+    info = _info_of(error)
+    headers = {'WWW-Authenticate': 'Bearer'} \
+        if info.type == 'unauthorized' else getattr(error, 'headers', None)
+    return JSONResponse(
+        info.model_dump(mode='json'), info.status, headers, PROBLEM_JSON)
+
+
+def _info_of(error: Exception) -> ErrorInfo:
+    """Return what the response to an error says."""
+    match error:
+        case ServiceError():
+            return _info(error.type, str(error))
+        case RequestValidationError():
+            # Each with its place in the request, after its part of it
+            # (e.g. 'body')
+            problems = tuple(
+                Problem(
+                    severity='error', path=each['loc'][1:],
+                    message=each['msg'])
+                for each in error.errors())
+            return _info(
+                'invalid', '; '.join(each.message for each in problems),
+                problems=problems)
+        case HTTPException():
+            return _info(
+                'not-found' if error.status_code == HTTPStatus.NOT_FOUND
+                else 'invalid', error.detail, status=error.status_code)
+    return _info(
+        'unavailable' if is_unavailable(error) else 'failed',
+        error_message(error))
+
+
+def _info(
+        type_: ErrorType, detail: str, status: int | None = None,
+        problems: tuple[Problem, ...] = ()
+) -> ErrorInfo:
+    """Return an error of a type, by default of the status of it."""
+    return ErrorInfo(
+        type=type_, title=type_.replace('-', ' ').capitalize(),
+        status=status or _STATUSES[type_], detail=detail, problems=problems)

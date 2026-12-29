@@ -132,10 +132,10 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
     for path in (notes, elsewhere):
         path.parent.mkdir(parents=True)
         path.write_text('mine')
-    assert delete('study/runs/disk/2').status_code == 400
+    assert delete('study/runs/disk/2').status_code == 422
     for path in ('study', 'study/runs', 'study/runs/disk', 'study/data/3',
                  'study/runs/disk/1/fit', 'study/runs/disk/9', '../out'):
-        assert delete(path).status_code in (400, 404), path
+        assert delete(path).status_code in (404, 422), path
     assert run.exists() and notes.exists() and elsewhere.exists()
     # One that failed before it wrote anything is an empty folder
     (study / 'runs/disk/3').mkdir()
@@ -143,7 +143,7 @@ def test_only_a_run_that_has_ended_is_deleted(client, root):
     # Not one that runs
     with gbkfit.outputs.create(str(study / 'runs/disk/4'), 'fit'):
         response = delete('study/runs/disk/4')
-    assert response.status_code == 400
+    assert response.status_code == 409
     assert 'disk #4 is still running' in response.json()['detail']
     assert delete('study/runs/disk/4').status_code == 204
 
@@ -181,17 +181,17 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
     # (kept from a setup deleted before)
     write_run(root, 'thick/1')
     response = client.patch(f'/api/v1/pieces/{setup}', json=dict(name='thick'))
-    assert response.status_code == 400
+    assert response.json()['type'] == 'exists'
     assert 'runs/thick' in response.json()['detail']
     path = pathlib.Path(root, 'study/runs/disk/2')
     with gbkfit.outputs.create(str(path), 'fit'):
         response = client.patch(
             f'/api/v1/pieces/{setup}', json=dict(name='thin'))
-        assert response.status_code == 400
+        assert response.json()['type'] == 'in-use'
         assert 'still running' in response.json()['detail']
         assert client.delete(
             f'/api/v1/pieces/{setup}', params=dict(runs=True)
-        ).status_code == 400
+        ).status_code == 409
     # As it was
     info = client.get('/api/v1/projects/study').json()
     assert info['pieces']['setups'] == ['disk'] and len(info['runs']) == 3

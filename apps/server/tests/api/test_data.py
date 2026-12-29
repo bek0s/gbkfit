@@ -39,7 +39,7 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     assert array['rms'] == 0.002
     assert array['problems'] == []
     assert client.get(
-        '/api/v1/describe/study/setups/disk.yaml').status_code == 400
+        '/api/v1/describe/study/setups/disk.yaml').status_code == 422
     # The header as it is in the file, of each HDU
     cards = client.get('/api/v1/header/study/data/cube.fits').json()['cards']
     assert any(card.startswith("BUNIT   = 'Jy/beam") for card in cards)
@@ -83,7 +83,7 @@ def test_a_file_of_tables_alone_is_not_one_of_data(client, root):
     fits.HDUList([fits.PrimaryHDU(), table]).writeto(
         pathlib.Path(root, 'study/data/table.fits'))
     response = client.get('/api/v1/describe/study/data/table.fits')
-    assert response.status_code == 400
+    assert response.status_code == 422
     assert response.json()['detail'] == 'no image or cube in it'
 
 
@@ -164,7 +164,7 @@ def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
         400, 404)
     assert client.get(
         '/api/v1/header/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
-    ).status_code == 400
+    ).status_code == 422
 
 
 def test_a_stated_unit_replaces_bunit_and_the_grid_its_references(
@@ -199,7 +199,7 @@ def test_files_of_data_are_deleted_unless_the_project_names_them(
         project='study', folder='datasets', name='image', content=dict(
             type='pixel_brightness', data='data/used.fits')))
     response = client.delete('/api/v1/data/study/data/used.fits')
-    assert response.status_code == 400
+    assert response.status_code == 409
     assert 'datasets/image.yaml' in response.json()['detail']
     assert client.delete(
         '/api/v1/data/study/data/free.fits').status_code == 204
@@ -208,7 +208,7 @@ def test_files_of_data_are_deleted_unless_the_project_names_them(
         '/api/v1/data/study/data/free.fits').status_code == 404
     # Only files of data of the folder data of a project
     assert client.delete(
-        '/api/v1/data/study/datasets/image.yaml').status_code == 400
+        '/api/v1/data/study/datasets/image.yaml').status_code == 422
 
 
 def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
@@ -238,7 +238,7 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
     assert uploaded('sent.fits', b'SIMPLE').json() == 'study/data/sent.fits'
     assert uploaded('sent.fits', b'SIMPLE').json() == 'study/data/sent.fits'
     assert uploaded('sent.fits', b'OTHER').json() == 'study/data/sent-2.fits'
-    assert uploaded('../sent.fits', b'').status_code == 400
+    assert uploaded('../sent.fits', b'').status_code == 422
 
 
 def test_one_map_of_an_array_of_several_is_described_and_viewed(

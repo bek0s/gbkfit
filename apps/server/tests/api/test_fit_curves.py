@@ -20,7 +20,7 @@ def test_the_curves_of_each_galaxy_of_a_run_are_given(client, root):
     east, west = (
         curves(galaxy).json()['curves']['rotation'] for galaxy in (0, 1))
     assert west[-1] == pytest.approx(2 * east[-1])
-    assert curves(2).status_code == 400
+    assert curves(2).status_code == 422
 
 
 def test_the_curves_of_a_run_have_bands_of_its_samples(client, root):
@@ -107,7 +107,7 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, root):
     assert slow['nsamples'] == 0 and slow['low'] == {}
     assert slow['masses'] and all(
         scale['below'] is None for scale in slow['masses'])
-    assert curves(100, galaxy=1).status_code == 400
+    assert curves(100, galaxy=1).status_code == 422
 
 
 def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):

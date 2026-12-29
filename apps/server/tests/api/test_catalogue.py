@@ -129,4 +129,4 @@ def test_the_lines_of_the_catalogue_are_served(client):
     assert near['halpha']['velocity'] == pytest.approx(0, abs=1e-6)
     assert near['nii6583']['velocity'] == pytest.approx(940, abs=10)
     assert client.get('/api/v1/lines', params=dict(
-        unit='km/s')).status_code == 400
+        unit='km/s')).status_code == 422

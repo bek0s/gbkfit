@@ -13,13 +13,13 @@ def test_projects_and_pieces_are_created_from_templates(client):
     assert response.status_code == 201
     assert response.json()['pieces']['setups'] == []
     assert client.post('/api/v1/projects', json=dict(
-        path='new/inner')).status_code == 400
+        path='new/inner')).status_code == 422
     path = client.post('/api/v1/pieces', json=dict(
         project='new', folder='galaxies', name='disk')).json()
     assert path == 'new/galaxies/disk.yaml'
     assert 'type: line_thin_disk' in client.get(f'/api/v1/files/{path}').text
     assert client.post('/api/v1/pieces', json=dict(
-        project='new', folder='galaxies', name='disk')).status_code == 400
+        project='new', folder='galaxies', name='disk')).status_code == 409
     assert sorted(client.get('/api/v1/projects').json()) == ['new', 'study']
 
 
@@ -66,7 +66,7 @@ def test_pieces_are_renamed_with_their_names_and_deleted(client):
         'observations'] == 'sky/image'
     assert client.patch(
         '/api/v1/pieces/study/galaxies/disk.yaml', json=dict(name='../x')
-    ).status_code == 400
+    ).status_code == 422
     assert client.patch(
         '/api/v1/pieces/study/data/disk.yaml', json=dict(name='x')
     ).status_code == 404
@@ -92,7 +92,7 @@ def test_a_galaxy_is_renamed_with_its_values(client):
         project='study', folder='params', name='thick', content={}))
     assert client.patch(
         '/api/v1/pieces/study/galaxies/thin.yaml', json=dict(name='thick')
-    ).status_code == 400
+    ).status_code == 409
     assert client.get('/api/v1/projects/study').json()['pieces'][
         'galaxies'] == ['thin']
 
@@ -153,7 +153,7 @@ def test_a_dataset_and_its_copy_do_not_lose_the_files_of_the_other(
     client.delete('/api/v1/pieces/study/datasets/map.yaml')
     data = '/api/v1/data/study/data/map.fits'
     response = client.delete(data)
-    assert response.status_code == 400
+    assert response.status_code == 409
     assert 'datasets/map_copy.yaml names it' in response.json()['detail']
     client.delete('/api/v1/pieces/study/datasets/map_copy.yaml')
     assert client.delete(data).status_code == 204
@@ -188,7 +188,7 @@ def test_comparisons_are_pieces_of_the_studio(client, root):
     assert not pathlib.Path(root, 'study/comparisons/all').exists()
     assert client.post('/api/v1/pieces', json=dict(
         project='study', folder='comparisons', name='../x')).status_code \
-        == 400
+        == 422
     assert client.delete(f'/api/v1/pieces/{path}').status_code == 204
     assert client.get('/api/v1/projects/study').json()['pieces'][
         'comparisons'] == []

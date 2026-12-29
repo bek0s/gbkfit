@@ -11,7 +11,7 @@ from fastapi import Depends, Query, Request
 
 from gbkfit.grid import DopplerConvention, Medium, SpectralKind
 from gbkfit.io import SpectralReading
-from gbkfit_server.errors import Invalid
+from gbkfit_server.errors import InUse
 from gbkfit_server.server import Server
 from gbkfit_server.views.cube import Reading
 
@@ -80,8 +80,8 @@ FRAME_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 
 def check_idle(server: Server, path: str) -> None:
-    """Raise Invalid if jobs of a folder are queued or running."""
+    """Raise InUse if jobs of a folder are queued or running."""
     if busy := server.jobs.busy(path):
-        raise Invalid(
+        raise InUse(
             f"'{path}' has {len(busy)} job(s) queued or running; stop them "
             f"first")

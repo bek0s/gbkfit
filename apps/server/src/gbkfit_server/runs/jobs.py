@@ -34,7 +34,12 @@ from gbkfit.config import (
     with_files,
 )
 from gbkfit.tasks.prep import PreparedFiles
-from gbkfit_server.errors import Invalid, NotFound
+from gbkfit_server.errors import (
+    Invalid,
+    NotFound,
+    ServiceError,
+    refusal,
+)
 from gbkfit_server.events import Events
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
@@ -315,7 +320,7 @@ class Jobs:
                 with_files(files, PreparedFiles, self._workspace.path),
                 target)
         except OSError as e:
-            raise Invalid(f"cannot keep the prepared files: {e}") from e
+            raise refusal(e, f"cannot keep the prepared files: {e}") from e
         finally:
             shutil.rmtree(folder, ignore_errors=True)
         job.preview = False
@@ -375,7 +380,7 @@ class Jobs:
         execution = self._executions[job.id]
         try:
             await self._execute(job, execution)
-        except (Invalid, OSError) as e:
+        except (ServiceError, OSError) as e:
             job.output = str(e)
             self._end(job, 'failed')
         except Exception as e:  # noqa: BLE001
@@ -452,7 +457,8 @@ class Jobs:
                     self._workspace.path(folder),
                     options.get('if_exists', 'unique'))
         except (OSError, ValueError) as e:
-            raise Invalid(f"cannot make the folder of the run: {e}") from e
+            raise refusal(
+                e, f"cannot make the folder of the run: {e}") from e
         job.run = self._workspace.relative(path)
         return options | dict(
             config=config, output_dir=path, if_exists='overwrite',
