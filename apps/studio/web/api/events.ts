@@ -5,11 +5,10 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { Connection, EventMessage } from './events.worker';
-import type { components } from './schema';
 import { loadPreferences, preferencesChanged } from './preferences';
 import { servesAnother } from './workspace';
 import { tokenUrl } from './client';
-import { keys } from './queries';
+import { keys, type RunningRun } from './queries';
 
 export function useServerEvents(): Connection | null {
   const client = useQueryClient();
@@ -29,20 +28,21 @@ export function useServerEvents(): Connection | null {
         case 'refused':
           setConnection(message.type);
           break;
-        // (a job changes state; a run appears in its project, and among
-        // the runs of its fits, which comparisons offer)
+        // (a job changes state, or a run does; it appears in its project,
+        // and among the runs of its fits, which comparisons offer)
         case 'job':
         case 'run':
-          if (message.type === 'job') refreshResumed(client, JSON.parse(message.data) as components['schemas']['JobInfo']);
+          if (message.type === 'run') refreshEnded(client, JSON.parse(message.data) as { run: string; status: string | null });
           void client.invalidateQueries({ queryKey: keys.jobs });
+          void client.invalidateQueries({ queryKey: keys.running });
           void client.invalidateQueries({ queryKey: ['project'] });
           void client.invalidateQueries({ queryKey: ['run'] });
           void client.invalidateQueries({ queryKey: ['fitted'] });
           break;
-        // (a report of the progress of a fit, kept by its job)
+        // (a report of the progress of a fit, kept by its run)
         case 'progress': {
-          const { job, report } = JSON.parse(message.data) as { job: string; report: unknown };
-          client.setQueryData(keys.progress(job), report);
+          const { run, report } = JSON.parse(message.data) as Pick<RunningRun, 'run' | 'report'>;
+          client.setQueryData<RunningRun[]>(keys.running, (runs) => runs?.map((one) => (one.run === run ? { ...one, report } : one)));
           break;
         }
         // (a render that runs long starts, reaches a stage, or ends)
@@ -60,11 +60,10 @@ export function useServerEvents(): Connection | null {
   return connection;
 }
 
-// Ask again for the files of a run resumed, and for what is made of them,
-// as its job ends: it wrote them again, and each is read once
-function refreshResumed(client: QueryClient, job: components['schemas']['JobInfo']): void {
-  const { run } = job;
-  if (job.task !== 'resume' || job.ended === null || run === null) return;
+// Ask again for the files of a run that ended, and for what is made of
+// them: one that was resumed wrote them again, and each is read once
+function refreshEnded(client: QueryClient, { run, status }: { run: string; status: string | null }): void {
+  if (status === 'running') return;
   const ofRun = (part: unknown) => typeof part === 'string' && (part === run || part.startsWith(`${run}/`));
   void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey.some(ofRun) });
 }

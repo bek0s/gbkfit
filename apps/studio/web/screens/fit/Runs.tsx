@@ -1,10 +1,11 @@
-// The runs of a fit: those of its setup (see the server's ProjectRun), and
-// its jobs that wait or run (a job that runs writes its run), oldest first;
-// of each, its state, its result in a few numbers, what changed in its
-// recipe since another, what resumes one that stopped, and what deletes it.
+// The runs of a fit: those of its setup (see the server's ProjectRun),
+// whoever started them, and its jobs that wait or run (a job that runs
+// writes its run), oldest first; of each, its state, its result in a few
+// numbers, what changed in its recipe since another, what stops it, what
+// resumes one that stopped, and what deletes it.
 import { upperFirst } from '@mantine/hooks';
-import { useMemo } from 'react';
-import { useDeleteRun, useFitterKinds, useJobs, usePiece, useProject, useRecipeChanges, useRunProductTexts, useSchema, useSubmitJob } from '../../api/queries';
+import { useEffect, useMemo } from 'react';
+import { useDeleteRun, useFitterKinds, useJobs, usePiece, useProject, useRecipeChanges, useRunningPaths, useRunProductTexts, useSchema, useStopJob, useStopRun, useSubmitJob } from '../../api/queries';
 import { useComparing } from '../../components/comparison';
 import { isObject } from '../../components/schema';
 import { Button, Named } from '../../components/ui/basics';
@@ -26,7 +27,15 @@ export interface RunEntry {
   setup: string;
   number: number | null;
   run: string | null;
+  // (the last job of the server that made it or resumed it, if one did;
+  // and whether it is running, whoever started it)
   job: Job | null;
+  isRunning: boolean;
+}
+
+// Whether a run waits, starts or is running
+export function isGoing({ job, isRunning }: RunEntry): boolean {
+  return isRunning || job?.state === 'queued' || job?.state === 'running';
 }
 
 // The result of a fit, as its run keeps it (fit/result.json), in a few
@@ -83,22 +92,24 @@ export function useResultGlances(runs: string[]): (FitResultGlance | null | unde
 export function useFitRuns(project: string, name: string, path: string): RunEntry[] {
   const runs = useProject(project).data?.runs ?? [];
   const jobs = useJobs().data ?? [];
-  return useMemo(() => runsOf(runs, jobs, name, path), [runs, jobs, name, path]);
+  const running = useRunningPaths();
+  return useMemo(() => runsOf(runs, jobs, running, name, path), [runs, jobs, running, name, path]);
 }
 
-// The same, of the runs of its project and the jobs of the server
-export function runsOf(runs: ProjectRun[], jobs: Job[], name: string, path: string): RunEntry[] {
+// The same, of the runs of its project, the jobs of the server and the
+// folders of the runs that are running
+export function runsOf(runs: ProjectRun[], jobs: Job[], running: string[], name: string, path: string): RunEntry[] {
   const mine = jobs.filter((job) => job.task === 'fit' && job.options.config === path);
   // (of a run, the last that made it or resumed it)
   const jobOf = (run: string) => jobs.findLast((job) => (job.task === 'fit' && job.run === run) || (job.task === 'resume' && job.options.output_dir === run)) ?? null;
   // (in the order of their numbers, as the server lists them)
   const entries: RunEntry[] = runs
     .filter((run) => run.setup === name)
-    .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: jobOf(run.path) }));
+    .map((run) => ({ key: run.path, title: `#${run.number}`, setup: name, number: run.number, run: run.path, job: jobOf(run.path), isRunning: running.includes(run.path) }));
   for (const job of mine) {
     if (job.run !== null && entries.some((entry) => entry.run === job.run)) continue;
     if (job.state !== 'queued' && job.state !== 'running') continue;
-    entries.push({ key: job.id, title: 'Waiting', setup: name, number: null, run: job.run, job });
+    entries.push({ key: job.id, title: 'Waiting', setup: name, number: null, run: job.run, job, isRunning: false });
   }
   return entries;
 }
@@ -127,7 +138,7 @@ export interface SharedChanges {
 // would have (null: it has no such run)
 export function useSharedChanges(project: string, path: string, entries: RunEntry[]): SharedChanges | null {
   const results = useResultGlances(entries.map((entry) => entry.run ?? ''));
-  const last = entries.findLast((entry, i) => results[i] !== null || entry.job?.state === 'queued' || entry.job?.state === 'running');
+  const last = entries.findLast((entry, i) => results[i] !== null || isGoing(entry));
   // (the pieces that it names change too)
   const version = JSON.stringify(useProject(project).data?.modified ?? {});
   const changes = useRecipeChanges(path, last?.key ?? null, version).data;
@@ -195,6 +206,22 @@ export function useCanGoOn(run: string | null, products: Products): boolean {
   const types = [fitter.type, isObject(fitter.local) ? fitter.local.type : undefined];
   const residuals = kinds.some((kind) => types.includes(kind.type) && kind.needs.includes('residuals'));
   return !residuals || of('bootstrap_log') !== undefined;
+}
+
+// What stops a run, or pauses it (null: it does not wait or run), and
+// whether it was asked to; of one that is not running yet, its job
+export function useStop(entry: RunEntry | null): { onStop: (pause?: boolean) => void; isAsked: boolean; error: Error | null } | null {
+  const run = useStopRun();
+  const job = useStopJob();
+  const isRunning = entry?.isRunning === true;
+  const { reset } = run;
+  // (once it stopped, it can go on, and be stopped again)
+  useEffect(() => {
+    if (!isRunning) reset();
+  }, [isRunning, reset]);
+  if (entry === null || !isGoing(entry)) return null;
+  const { isIdle, error } = isRunning ? run : job;
+  return { onStop: (pause = false) => (isRunning ? run.mutate({ run: entry.run!, pause }) : job.mutate(entry.job!.id)), isAsked: !isIdle && error === null, error };
 }
 
 // What resumes a run that was paused, stopped before its end or failed

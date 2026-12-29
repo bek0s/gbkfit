@@ -105,7 +105,7 @@ h2 { margin: 0; font: var(--text-heading); }
 .activity p { margin: 0; padding: 4px 9px 6px; font: var(--text-body); color: var(--fg2); }
 .activity ul { margin: 0; padding: 0; list-style: none; }
 .activity li { display: flex; align-items: center; gap: 6px; }
-.activity-job { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto 92px; align-items: baseline; gap: 10px; padding: 6px 9px; border: 0; border-radius: 5px; background: none; color: var(--fg); font: var(--text-body); text-align: left; }
+.activity-job { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(92px, auto); align-items: baseline; gap: 10px; padding: 6px 9px; border: 0; border-radius: 5px; background: none; color: var(--fg); font: var(--text-body); text-align: left; }
 .activity-job:hover:not(:disabled) { background: var(--panel2); }
 .activity-job b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-job small { grid-column: 3; font: var(--text-label); color: var(--muted); text-align: right; white-space: nowrap; }

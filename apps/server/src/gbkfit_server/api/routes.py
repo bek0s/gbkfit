@@ -57,7 +57,7 @@ from .models import (
     PieceContent, PieceFolder, PieceReference, PieceRename, PieceRequest,
     PlacementInfo, PreferencesInfo, PreparationInfo, Problem, ProfilesView,
     ProjectInfo, ProjectRename, ProjectRequest, RecipeInfo, RenderInfo,
-    RotationInfo, RunCurvesRequest, RunInfo, SamplingInfo,
+    RotationInfo, RunCurvesRequest, RunInfo, RunningInfo, SamplingInfo,
     SessionInfo, SessionRequest, SetupCurvesRequest, SetupFluxesRequest,
     SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView,
     WorkspaceInfo)
@@ -150,9 +150,13 @@ def piece(server: ServerDep, path: str) -> dict[str, Any]:
 
 @router.get('/projects/{path:path}')
 def project(server: ServerDep, path: str) -> ProjectInfo:
-    """Return a project: its pieces, setups and runs."""
-    return ProjectInfo.model_validate(
-        server.workspace.project(path), from_attributes=True)
+    """
+    Return a project: its pieces, setups and runs, which are followed
+    from then on (see events).
+    """
+    info = server.workspace.project(path)
+    server.runs.watch(path)
+    return ProjectInfo.model_validate(info, from_attributes=True)
 
 
 @router.patch('/projects/{path:path}')
@@ -160,7 +164,7 @@ def rename_project(
         server: ServerDep, path: str, request: ProjectRename) -> ProjectInfo:
     """
     Move a project to another folder of the workspace; not while jobs of
-    it are queued or running.
+    it are queued, or a run of it is running.
     """
     _idle(server, path)
     return ProjectInfo.model_validate(
@@ -172,7 +176,7 @@ def rename_project(
 def delete_project(server: ServerDep, path: str) -> None:
     """
     Delete a project and all its files (its data and runs too); not
-    while jobs of it are queued or running.
+    while jobs of it are queued, or a run of it is running.
     """
     _idle(server, path)
     server.workspace.delete_project(path)
@@ -183,7 +187,7 @@ def migrate_project(server: ServerDep, request: ProjectRequest) -> str:
     """
     Update a project made with an older GBKFIT to the current format, in
     place; return the path of a copy of it as it was, made beside it.
-    Not while jobs of it are queued or running.
+    Not while jobs of it are queued, or a run of it is running.
     """
     _idle(server, request.path)
     return server.workspace.migrate_project(request.path)
@@ -1320,21 +1324,43 @@ async def job(server: ServerDep, id_: str) -> JobInfo:
 
 
 @router.post('/jobs/{id_}/stop')
-async def stop_job(
-        server: ServerDep, id_: str, pause: bool = False) -> JobInfo:
+async def stop_job(server: ServerDep, id_: str) -> JobInfo:
     """
     Stop a job: cancel it if queued, or interrupt it if running, as
-    Ctrl-C does (e.g. a fit ends with its best so far). With pause, the
-    run of one that runs is then paused (see RunInfo), until it is
-    resumed or its pause ends (DELETE /pauses/{run}).
+    Ctrl-C does (e.g. a fit ends with its best so far).
     """
-    return JobInfo.model_validate(server.jobs.stop(id_, pause).info())
+    return JobInfo.model_validate(server.jobs.stop(id_).info())
+
+
+@router.get('/running')
+async def running(server: ServerDep) -> list[RunningInfo]:
+    """
+    List the runs that are running, the oldest first, whoever started
+    them: those of the jobs, and those of the projects asked for since
+    the server started (e.g. started from the command line).
+    """
+    return [
+        RunningInfo.model_validate(run, from_attributes=True)
+        for run in server.runs.list()]
+
+
+@router.post(
+    '/running/{path:path}/stop', status_code=status.HTTP_204_NO_CONTENT)
+async def stop_run(
+        server: ServerDep, path: str, pause: bool = False) -> None:
+    """
+    Interrupt a run that is running, whoever started it, as Ctrl-C does
+    (e.g. a fit ends with its best so far). With pause, it is then
+    paused (see RunInfo), until it is resumed or its pause ends
+    (DELETE /pauses/{run}).
+    """
+    server.runs.stop(path, pause)
 
 
 @router.delete('/pauses/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
 async def end_pause(server: ServerDep, path: str) -> None:
     """End the pause of a run: it is then stopped."""
-    server.jobs.end_pause(path)
+    server.runs.end_pause(path)
 
 
 @router.post('/jobs/{id_}/keep')
@@ -1397,9 +1423,11 @@ async def update_preferences(
 async def events(server: ServerDep) -> AsyncIterator[ServerSentEvent]:
     """
     Follow the events of the server: 'job' (a job whose state changed),
-    'run' (the run of a job, when its manifest changed), 'progress' (a
-    report of the progress of a fit) and 'preferences' (the preferences
-    of the user, all of them, as they changed).
+    'run' (a run whose manifest changed, of a job or of a project asked
+    for: its folder and its status, null of one deleted as it ran),
+    'progress' (the last report of the progress of a fit that is
+    running, and its folder) and 'preferences' (the preferences of the
+    user, all of them, as they changed).
     """
     # A comment first, which clients pass over: the response starts
     # with it, so that they know they are connected before any event

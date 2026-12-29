@@ -2,13 +2,13 @@
 // of several fits): to change it in all of them, or to save it as a new
 // one, which leaves them as they are. They are listed, with what becomes
 // of the runs of the fits.
-import { useJobs, useProject, useRunsWithResults } from '../api/queries';
+import { useJobs, useProject, useRunningPaths, useRunsWithResults } from '../api/queries';
 import { inSentence } from '../components/format';
 import { Button, Named } from '../components/ui/basics';
 import { Dialog, DialogList } from '../components/ui/overlays';
 import { countsText, kindOf } from '../shell/sections';
 import { useStudio, type Sharing } from '../studio';
-import { runsOf } from './fit/Runs';
+import { isGoing, runsOf } from './fit/Runs';
 import type { Block } from './users';
 
 export function AskShared() {
@@ -52,13 +52,14 @@ function SharedDialog({ project, sharing }: { project: string; sharing: Sharing 
 function useFitStates(project: string, users: Block[], locksRuns: boolean): (fit: string) => string {
   const info = useProject(project).data;
   const jobs = useJobs().data ?? [];
-  const fits = users.filter((user) => user.folder === 'setups').map(({ name }) => ({ name, runs: runsOf(info?.runs ?? [], jobs, name, info?.files?.setups?.[name] ?? '') }));
+  const running = useRunningPaths();
+  const fits = users.filter((user) => user.folder === 'setups').map(({ name }) => ({ name, runs: runsOf(info?.runs ?? [], jobs, running, name, info?.files?.setups?.[name] ?? '') }));
   const results = useRunsWithResults(fits.flatMap(({ runs }) => runs.flatMap(({ run }) => run ?? [])));
   return (name) => {
     const runs = fits.find((fit) => fit.name === name)?.runs ?? [];
-    const isGoing = runs.some(({ job }) => job?.state === 'queued' || job?.state === 'running');
+    const going = runs.some(isGoing);
     const known = runs.map(({ run }) => (run === null ? false : results.get(run)));
-    if (!isGoing && !known.includes(true)) return known.includes(undefined) ? '' : 'no results yet';
-    return `${isGoing ? 'running' : 'has results'}${locksRuns ? ': cannot run again' : ''}`;
+    if (!going && !known.includes(true)) return known.includes(undefined) ? '' : 'no results yet';
+    return `${going ? 'running' : 'has results'}${locksRuns ? ': cannot run again' : ''}`;
   };
 }

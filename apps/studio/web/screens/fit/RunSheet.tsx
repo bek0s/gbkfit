@@ -5,7 +5,7 @@
 // run. Nothing of a run can be changed.
 import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
-import { useCurvesOfGalaxies, useSchema, useSetupDescriptions, useSetupObserved, useStopJob } from '../../api/queries';
+import { useCurvesOfGalaxies, useSchema, useSetupDescriptions, useSetupObserved } from '../../api/queries';
 import { duration, grouped } from '../../components/format';
 import { useRemembered } from '../../components/remember';
 import type { Defs } from '../../components/schema';
@@ -19,7 +19,7 @@ import type { SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import type { FitRun } from './run';
 import { massValuesOf, useParamFacts, valuesOf, valuesSoFar, type ResultValue } from './resultValues';
-import { useResume } from './Runs';
+import { useResume, useStop } from './Runs';
 import { RunStatistics } from './RunStatistics';
 import { RunValues, type MassValues } from './RunValues';
 
@@ -100,13 +100,13 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
 }
 
 function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
-  const stop = useStopJob();
+  const stop = useStop(run.entry);
   const resume = useResume(run.run, run.state.state, run.products);
   const { state } = run;
   const progress = run.isRunning ? progressText(run.reports) : null;
-  const { config, best, result, entry } = run;
+  const { config, best, result } = run;
   const first = state.state === 'queued' ? 'Waiting for a free place' : progress ? upperFirst(progress.doing) : state.state === 'complete' ? 'Converged' : state.word;
-  const failed = (stop.error ?? resume?.error)?.message;
+  const failed = (stop?.error ?? resume?.error)?.message;
   const second = progress ? [progress.models, progress.left].filter(Boolean).join(', ') : result ? `${grouped(result.nevals)} evaluations, ${duration(result.time)}` : null;
   return (
     <>
@@ -123,8 +123,8 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
         )}
       </div>
       <span className="fit-foot-end">
-        {run.isRunning && entry.job && (
-          <Button disabled={stop.isPending} title="A fit keeps its best values so far" onClick={() => stop.mutate({ id: entry.job!.id })}>
+        {stop && (
+          <Button disabled={stop.isAsked} title="A fit keeps its best values so far" onClick={() => stop.onStop()}>
             Stop
           </Button>
         )}

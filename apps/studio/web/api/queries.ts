@@ -16,7 +16,7 @@ export const keys = {
   view: (...parts: (string | number)[]) => ['view', ...parts],
   jobs: ['jobs'],
   renders: ['renders'],
-  progress: (job: string) => ['progress', job],
+  running: ['running'] as const,
 };
 
 // The paths of the projects of the workspace
@@ -529,13 +529,49 @@ export function useJobs() {
   return useQuery({ queryKey: keys.jobs, queryFn: () => data(api.GET('/api/v1/jobs')) });
 }
 
-// Stop a job (that runs, or waits), or pause the run of one that runs,
-// which a job that resumes it goes on with
+// Stop a job (that runs, or waits)
 export function useStopJob() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, pause = false }: { id: string; pause?: boolean }) => data(api.POST('/api/v1/jobs/{id_}/stop', { params: { path: { id_: id }, query: { pause } } })),
+    mutationFn: (id: string) => data(api.POST('/api/v1/jobs/{id_}/stop', { params: { path: { id_: id } } })),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.jobs }),
+  });
+}
+
+// The runs that are running, the oldest first, whoever started them (jobs
+// of the server, the command line), each with the last report of its
+// progress (kept by the events of the server)
+export type RunningRun = Omit<components['schemas']['RunningInfo'], 'report'> & { report: FitReport | null };
+
+function runningQuery<T>(select: (runs: RunningRun[]) => T) {
+  return { queryKey: keys.running, queryFn: async () => (await data(api.GET('/api/v1/running'))) as RunningRun[], select };
+}
+
+export function useRunning(): RunningRun[] {
+  return useQuery(runningQuery((runs) => runs)).data ?? [];
+}
+
+// Their folders alone (the same ones while they report their progress)
+export function useRunningPaths(): string[] {
+  return useQuery(runningQuery(pathsOf)).data ?? NONE;
+}
+
+const NONE: string[] = [];
+const pathsOf = (runs: RunningRun[]) => runs.map(({ run }) => run);
+
+// The last report of the progress of a run that is running (null: none yet,
+// or it is not running)
+export function useRunProgress(run: string | null): FitReport | null {
+  return useQuery(runningQuery((runs) => runs.find((one) => one.run === run)?.report ?? null)).data ?? null;
+}
+
+// Stop a run that is running (its folder), or pause it, which a job that
+// resumes it goes on with
+export function useStopRun() {
+  return useMutation({
+    mutationFn: async ({ run, pause = false }: { run: string; pause?: boolean }) => {
+      checked(await api.POST('/api/v1/running/{path}/stop', { params: { path: { path: run }, query: { pause } } }));
+    },
   });
 }
 
@@ -1420,18 +1456,6 @@ export interface FitReport {
   // (the models of each of its steps, if they are known; none of a run of
   // an older version)
   step_models?: number | null;
-}
-
-// The last report of the progress of the fit of a job, as the events of
-// the server bring them (see useServerEvents); none before its first
-export function useJobProgress(job: string | null) {
-  return useQuery<FitReport | null>({
-    queryKey: keys.progress(job ?? ''),
-    enabled: false,
-    initialData: null,
-    staleTime: Infinity,
-    queryFn: () => null,
-  });
 }
 
 // A setup of a project of the given options (e.g. as it is edited), as

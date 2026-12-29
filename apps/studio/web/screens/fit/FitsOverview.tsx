@@ -16,7 +16,7 @@
 // together), as the page remembers. Each opens from its row.
 import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
-import { useBlockPath, useDevices, useFitterKinds, useFitterProblems, useJobProgress, useEndPause, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useSchema, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
+import { useBlockPath, useDevices, useFitterKinds, useFitterProblems, useEndPause, usePiece, useProject, useRecipeChangesSince, useReferences, useRun, useRunProgress, useSchema, useSetupDescription, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
 import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '../../components/icons';
 import { hasError, type Problem } from '../../components/Problems';
@@ -29,7 +29,7 @@ import { useStudio } from '../../studio';
 import { deviceRefusal } from './DeviceMenu';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';
-import { hasConverged, RunSign, runState, useCanGoOn, useChangeTexts, useFitRuns, useResultGlances, useResume, useSharedChanges, type FitResultGlance, type RunEntry } from './Runs';
+import { hasConverged, RunSign, runState, useCanGoOn, useChangeTexts, useFitRuns, useResultGlances, useResume, useSharedChanges, useStop, type FitResultGlance, type RunEntry } from './Runs';
 import { comparedRuns } from './shownRuns';
 
 // The folders of the section, a tab each
@@ -111,17 +111,17 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   // (how it ended is known once its result is read too)
   const isRead = running || latest?.run == null || (manifest !== undefined && results.at(-1) !== undefined);
   const none = <NoValue reading={setup === undefined} />;
-  const progress = useJobProgress(running ? (latest?.job?.id ?? null) : null).data;
+  const progress = useRunProgress(latest?.run ?? null);
   const ended = latest?.run && !running ? latest.run : null;
   const changes = useChangeTexts(path, ended, version);
   // (its runs share their data and their model)
   const shared = useSharedChanges(project, path, entries);
   const submit = useSubmitJob();
-  const stop = useStopJob();
+  const stop = useStop(latest);
   const endPause = useEndPause();
   // (a run that runs, if it can go on once it is paused, and one paused)
   const products = manifest?.products ?? [];
-  const canPause = useCanGoOn(running ? (latest?.run ?? null) : null, products);
+  const canPause = useCanGoOn(latest?.isRunning ? latest.run : null, products);
   const paused = state?.state === 'paused' ? (latest?.run ?? null) : null;
   const resume = useResume(paused, 'paused', products);
   const devices = useDevices().data;
@@ -146,7 +146,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
   const errors = hasError(problems);
   // (why it cannot run, e.g. no data; null if it can)
   const refusal = shared !== null && shared.changed.length > 0 ? `its data or its model changed since ${shared.since}` : (described.data?.fit_refusal ?? deviceRefusal(options, devices));
-  const failed = (submit.error ?? stop.error ?? resume?.error ?? endPause.error)?.message;
+  const failed = (submit.error ?? stop?.error ?? resume?.error ?? endPause.error)?.message;
   const number = (merit: Merit, text: (v: number) => string) => {
     const least = lowest[merit];
     if (least === null || isFinding) return <NoValue reading={isFinding} />;
@@ -164,16 +164,16 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
       actions={
         // (Stop in the second place, never where Run was pressed)
         <span className="fits-keys">
-          {running && latest?.job ? (
+          {latest && stop ? (
             <>
-              {canPause && latest.job.state === 'running' ? (
-                <ToolButton label={`Pause ${runName(latest)}`} title={failed} disabled={stop.isPending || stop.variables?.id === latest.job.id} onClick={() => stop.mutate({ id: latest.job!.id, pause: true })}>
+              {canPause ? (
+                <ToolButton label={`Pause ${runName(latest)}`} title={failed} disabled={stop.isAsked} onClick={() => stop.onStop(true)}>
                   <PauseIcon />
                 </ToolButton>
               ) : (
                 <span />
               )}
-              <ToolButton label={`Stop ${runName(latest)}`} title={failed} onClick={() => stop.mutate({ id: latest.job!.id })}>
+              <ToolButton label={`Stop ${runName(latest)}`} title={failed} onClick={() => stop.onStop()}>
                 <StopIcon />
               </ToolButton>
             </>
@@ -210,7 +210,7 @@ function FitRow({ project, name, defs, fitters, version, focus, onValues }: { pr
         {latest && state && isRead ? (
           <span className="run-state">
             <span className="fits-when">{created && when(created)}</span>
-            {state.state === 'running' ? <Progress report={progress ?? null} /> : <RunSign {...state} note={manifest && duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)} />}
+            {state.state === 'running' ? <Progress report={progress} /> : <RunSign {...state} note={manifest && duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)} />}
             {changes !== null && changes.all.length > 0 && (
               <span className="fits-changed" role="img" aria-label="Changed since" title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}>
                 <PenIcon />

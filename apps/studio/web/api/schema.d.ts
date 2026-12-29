@@ -116,7 +116,8 @@ export interface paths {
         };
         /**
          * Project
-         * @description Return a project: its pieces, setups and runs.
+         * @description Return a project: its pieces, setups and runs, which are followed
+         *     from then on (see events).
          */
         get: operations["project_api_v1_projects__path__get"];
         put?: never;
@@ -124,7 +125,7 @@ export interface paths {
         /**
          * Delete Project
          * @description Delete a project and all its files (its data and runs too); not
-         *     while jobs of it are queued or running.
+         *     while jobs of it are queued, or a run of it is running.
          */
         delete: operations["delete_project_api_v1_projects__path__delete"];
         options?: never;
@@ -132,7 +133,7 @@ export interface paths {
         /**
          * Rename Project
          * @description Move a project to another folder of the workspace; not while jobs of
-         *     it are queued or running.
+         *     it are queued, or a run of it is running.
          */
         patch: operations["rename_project_api_v1_projects__path__patch"];
         trace?: never;
@@ -150,7 +151,7 @@ export interface paths {
          * Migrate Project
          * @description Update a project made with an older GBKFIT to the current format, in
          *     place; return the path of a copy of it as it was, made beside it.
-         *     Not while jobs of it are queued or running.
+         *     Not while jobs of it are queued, or a run of it is running.
          */
         post: operations["migrate_project_api_v1_migrations_post"];
         delete?: never;
@@ -1545,11 +1546,54 @@ export interface paths {
         /**
          * Stop Job
          * @description Stop a job: cancel it if queued, or interrupt it if running, as
-         *     Ctrl-C does (e.g. a fit ends with its best so far). With pause, the
-         *     run of one that runs is then paused (see RunInfo), until it is
-         *     resumed or its pause ends (DELETE /pauses/{run}).
+         *     Ctrl-C does (e.g. a fit ends with its best so far).
          */
         post: operations["stop_job_api_v1_jobs__id___stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Running
+         * @description List the runs that are running, the oldest first, whoever started
+         *     them: those of the jobs, and those of the projects asked for since
+         *     the server started (e.g. started from the command line).
+         */
+        get: operations["running_api_v1_running_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/running/{path}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Run
+         * @description Interrupt a run that is running, whoever started it, as Ctrl-C does
+         *     (e.g. a fit ends with its best so far). With pause, it is then
+         *     paused (see RunInfo), until it is resumed or its pause ends
+         *     (DELETE /pauses/{run}).
+         */
+        post: operations["stop_run_api_v1_running__path__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1676,9 +1720,11 @@ export interface paths {
         /**
          * Events
          * @description Follow the events of the server: 'job' (a job whose state changed),
-         *     'run' (the run of a job, when its manifest changed), 'progress' (a
-         *     report of the progress of a fit) and 'preferences' (the preferences
-         *     of the user, all of them, as they changed).
+         *     'run' (a run whose manifest changed, of a job or of a project asked
+         *     for: its folder and its status, null of one deleted as it ran),
+         *     'progress' (the last report of the progress of a fit that is
+         *     running, and its folder) and 'preferences' (the preferences of the
+         *     user, all of them, as they changed).
          */
         get: operations["events_api_v1_events_get"];
         put?: never;
@@ -3603,6 +3649,21 @@ export interface components {
              * @default []
              */
             datasets: (string | null)[];
+        };
+        /**
+         * RunningInfo
+         * @description A run that is running: its folder, when it was created, and the last
+         *     report of its progress (of a fit; null before its first).
+         */
+        RunningInfo: {
+            /** Run */
+            run: string;
+            /** Created */
+            created: string;
+            /** Report */
+            report: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * SamplingInfo
@@ -6283,9 +6344,7 @@ export interface operations {
     };
     stop_job_api_v1_jobs__id___stop_post: {
         parameters: {
-            query?: {
-                pause?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 id_: string;
@@ -6302,6 +6361,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobInfo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    running_api_v1_running_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningInfo"][];
+                };
+            };
+        };
+    };
+    stop_run_api_v1_running__path__stop_post: {
+        parameters: {
+            query?: {
+                pause?: boolean;
+            };
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

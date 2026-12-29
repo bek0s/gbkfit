@@ -8,6 +8,8 @@ import asyncio
 import datetime
 import pathlib
 import signal
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -222,28 +224,58 @@ def test_data_are_prepared_beside_a_running_fit(root, setup):
     assert after == ['running', 'queued', 'stopped', 'running']
 
 
+async def until(condition, timeout=10):
+    """Wait until a condition holds."""
+    for _ in range(int(timeout / 0.05)):
+        if condition():
+            return
+        await asyncio.sleep(0.05)
+    raise TimeoutError
+
+
+def follow(server):
+    """
+    Return the events of a server from now on (a list, as they come),
+    and the task that listens to them.
+    """
+    events = []
+
+    async def listen():
+        async for event in server.events.subscribe():
+            events.append(event)
+
+    return events, asyncio.create_task(listen())
+
+
 def test_a_paused_run_goes_on_or_is_stopped(root, setup):
     async def run():
         server = Server(root, HeldExecutor())
+        server.start()
 
-        async def interrupt(job, pause):
-            """Return the status of the run of a job once interrupted."""
-            await asyncio.sleep(0.05)
-            path = str(pathlib.Path(root, job.run))
-            # (the manifest that its task would write)
-            gbkfit.outputs.create(path, 'fit', if_exists='overwrite') \
-                .close('interrupted')
-            server.jobs.stop(job.id, pause)
+        async def interrupt(job, write, pause):
+            """
+            Interrupt the run of a job, which its task writes as write
+            does; return its status.
+            """
+            await until(lambda: job.run is not None)
+            writer = write(str(pathlib.Path(root, job.run)))
+            await until(lambda: server.runs.list())
+            server.runs.stop(job.run, pause)
+            writer.close('interrupted')
             await ended(job)
+            await until(lambda: not server.runs.list())
             return server.workspace.run(job.run)['status']
 
+        def create(path):
+            return gbkfit.outputs.create(path, 'fit', if_exists='overwrite')
+
         fit = server.jobs.submit('fit', dict(config=setup))
-        statuses = [await interrupt(fit, pause=True)]
+        statuses = [await interrupt(fit, create, pause=True)]
         resume = 'resume', dict(output_dir=fit.run)
         for pause in (False, True):
-            statuses.append(
-                await interrupt(server.jobs.submit(*resume), pause))
-        server.jobs.end_pause(fit.run)
+            statuses.append(await interrupt(
+                server.jobs.submit(*resume), gbkfit.outputs.reopen, pause))
+        server.runs.end_pause(fit.run)
         statuses.append(server.workspace.run(fit.run)['status'])
         await server.close()
         return statuses
@@ -252,32 +284,112 @@ def test_a_paused_run_goes_on_or_is_stopped(root, setup):
         'paused', 'interrupted', 'paused', 'interrupted']
 
 
-def test_a_run_that_goes_on_reports_its_new_progress_only(root, setup):
+def test_a_run_that_is_not_of_a_job_is_followed(root):
+    path = pathlib.Path(root, 'study/runs/disk/1')
+
     async def run():
         server = Server(root, HeldExecutor())
-        reports = []
+        server.start()
+        server.runs.watch('study')
+        events, listening = follow(server)
+        # As the command line writes it, with a report half written
+        with gbkfit.outputs.create(str(path), 'fit') as writer:
+            await until(server.runs.list)
+            writer.record('progress.jsonl', 'progress', 'jsonl')
+            (path / 'progress.jsonl').write_text('{"done": 1}\n{"done": 2')
+            await until(lambda: server.runs.list()[0].report)
+            [running] = server.runs.list()
+            for change in (
+                    lambda: server.workspace.delete_project('study'),
+                    lambda: server.workspace.rename_project('study', 'new')):
+                with pytest.raises(Invalid, match='still running'):
+                    change()
+        await until(lambda: not server.runs.list())
+        await asyncio.sleep(0)
+        listening.cancel()
+        await server.close()
+        return running, events
 
-        async def follow():
-            async for event in server.events.subscribe():
-                if event.kind == 'progress':
-                    reports.append(event.data['report'])
-        following = asyncio.create_task(follow())
-        path = pathlib.Path(root, 'study/runs/disk/1')
+    running, events = asyncio.run(run())
+    name = 'study/runs/disk/1'
+    assert (running.run, running.report) == (name, dict(done=1))
+    assert [event.data for event in events if event.kind == 'progress'] == [
+        dict(run=name, report=dict(done=1))]
+    statuses = [event.data for event in events if event.kind == 'run']
+    assert statuses[0] == dict(run=name, status='running')
+    assert statuses[-1] == dict(run=name, status='complete')
+
+
+def test_a_run_that_is_not_of_a_job_is_paused(root):
+    # A process of its own, as of the command line, which Ctrl-C stops
+    path = pathlib.Path(root, 'study/runs/disk/1')
+    script = (
+        "import sys, time; from gbkfit import outputs\n"
+        "with outputs.create(sys.argv[1], 'fit'):\n"
+        "    time.sleep(60)")
+
+    async def run():
+        server = Server(root, HeldExecutor())
+        server.start()
+        server.runs.watch('study')
+        with subprocess.Popen(
+                [sys.executable, '-c', script, str(path)],
+                stderr=subprocess.DEVNULL) as process:
+            await until(server.runs.list)
+            server.runs.stop('study/runs/disk/1', pause=True)
+            await until(lambda: process.poll() is not None)
+        with pytest.raises(Invalid, match='is not running'):
+            server.runs.stop('study/runs/disk/1')
+        await server.close()
+        return server.workspace.run('study/runs/disk/1')['status']
+
+    assert asyncio.run(run()) == 'paused'
+
+
+def test_runs_that_ended_before_are_not_events(root):
+    path = pathlib.Path(root, 'study/runs/disk')
+
+    async def run():
+        with gbkfit.outputs.create(str(path / '1'), 'fit'):
+            pass
+        server = Server(root, HeldExecutor())
+        server.start()
+        events, listening = follow(server)
+        server.runs.watch('study')
+        with gbkfit.outputs.create(str(path / '2'), 'fit'):
+            await until(server.runs.list)
+        await until(lambda: not server.runs.list())
+        await asyncio.sleep(0)
+        listening.cancel()
+        await server.close()
+        return {event.data['run'] for event in events}
+
+    assert asyncio.run(run()) == {'study/runs/disk/2'}
+
+
+def test_a_run_that_goes_on_reports_its_new_progress_only(root):
+    path = pathlib.Path(root, 'study/runs/disk/1')
+    progress = path / 'progress.jsonl'
+
+    async def run():
         with gbkfit.outputs.create(str(path), 'fit') as writer:
             writer.record('progress.jsonl', 'progress', 'jsonl')
-            progress = path / 'progress.jsonl'
-            progress.write_text('1\n2\n3\n')
-        server.jobs.submit('resume', dict(output_dir='study/runs/disk/1'))
-        await asyncio.sleep(0.7)
-        before = list(reports)
-        # Its file is written anew
-        progress.write_text('4\n')
-        await asyncio.sleep(0.7)
-        following.cancel()
+            progress.write_text('{"done": 1}\n{"done": 2}\n')
+        server = Server(root, HeldExecutor())
+        server.start()
+        server.runs.watch('study')
+        await asyncio.sleep(0.2)
+        with gbkfit.outputs.reopen(str(path)):
+            await until(server.runs.list)
+            before = server.runs.list()[0].report
+            # Its file is written anew
+            progress.write_text('{"done": 3}\n')
+            await until(lambda: server.runs.list()[0].report)
+            after = server.runs.list()[0].report
         await server.close()
-        return before, reports
+        return before, after
 
-    assert asyncio.run(run()) == ([], [4])
+    assert asyncio.run(run()) == (None, dict(done=3))
 
 
 def test_a_job_that_waits_runs_what_it_was_submitted_with(root, setup):

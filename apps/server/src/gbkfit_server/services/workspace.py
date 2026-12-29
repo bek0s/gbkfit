@@ -327,13 +327,14 @@ class Workspace:
         NotFound
             If the project does not exist.
         Invalid
-            If it is the workspace itself, or the new folder exists, or
-            is in a project.
+            If it is the workspace itself, or a run of it is running, or
+            the new folder exists, or is in a project.
         """
         source = self._project_path(relative)
         target = self.path(to)
         if source == self._root:
             raise Invalid("the workspace itself cannot move")
+        check_ended(gbkfit.project.open(source).runs())
         if os.path.exists(target):
             raise Invalid(f"'{to}' exists")
         try:
@@ -356,11 +357,12 @@ class Workspace:
         NotFound
             If the project does not exist.
         Invalid
-            If it is the workspace itself.
+            If it is the workspace itself, or a run of it is running.
         """
         path = self._project_path(relative)
         if path == self._root:
             raise Invalid("the workspace itself cannot be deleted")
+        check_ended(gbkfit.project.open(path).runs())
         shutil.rmtree(path)
 
     def migrate_project(self, relative: str) -> str:
@@ -375,14 +377,15 @@ class Workspace:
         NotFound
             If the project does not exist.
         Invalid
-            If it is of the current version, or cannot be copied or
-            rewritten: it is then as it was, unless the error names the
-            copy.
+            If it is of the current version, or a run of it is running,
+            or it cannot be copied or rewritten: it is then as it was,
+            unless the error names the copy.
         """
         path = self._project_path(relative)
         project = gbkfit.project.open(path)
         if project.version() == FORMAT_VERSION:
             raise Invalid(f"the project '{relative}' is up to date")
+        check_ended(project.runs())
         refused = f"cannot update the project '{relative}'"
         try:
             copy = _copy_beside(path)

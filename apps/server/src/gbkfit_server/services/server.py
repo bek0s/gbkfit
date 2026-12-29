@@ -20,6 +20,7 @@ from .jobs import Jobs
 from .preferences import Preferences
 from .render_pool import RenderPool
 from .responses import Responses
+from .run_watch import RunWatch
 from .sessions import Sessions
 from .views import Views
 from .workspace import Workspace
@@ -49,6 +50,7 @@ class Server:
     workspace : Workspace
     events : Events
     jobs : Jobs
+    runs : RunWatch
     sessions : Sessions
     checks : Checks
     views : Views
@@ -71,6 +73,7 @@ class Server:
         self.workspace = Workspace(root)
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
+        self.runs = RunWatch(self.workspace, self.jobs, self.events)
         self.sessions = Sessions(self.workspace)
         self.checks = Checks(self.workspace)
         self.views = Views(self.workspace)
@@ -102,8 +105,17 @@ class Server:
             'host', 'cuda')
         return driver if known else None
 
+    def start(self) -> None:
+        """
+        Remove what a server that did not close left (see
+        Jobs.clear_previews), and start to follow the runs.
+        """
+        self.jobs.clear_previews()
+        self.runs.start()
+
     async def close(self) -> None:
         """Close the sessions, stop the jobs, and end the renders."""
         await self.sessions.close_all()
         await self.jobs.close()
+        await self.runs.close()
         await self.renders.close()

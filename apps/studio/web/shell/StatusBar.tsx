@@ -1,12 +1,13 @@
-// The bar at the foot of the Studio: at its left what the server does,
-// which opens what runs, with what stops it (the renders that run long,
-// see the server's RenderPool, and the jobs: preparations of data, fits),
-// and what ended last; at its right what is under the pointer (put there
-// by the picture it is on, see InPlace). Previews of preparations that
-// were not kept are left out.
+// The bar at the foot of the Studio: at its left what is running, which
+// opens it, with what stops it (the renders that run long, see the server's
+// RenderPool; the runs, whoever started them, see its RunWatch; and the
+// jobs without a run yet, or of none: preparations of data), and what ended
+// last; at its right what is under the pointer (put there by the picture it
+// is on, see InPlace). Previews of preparations that were not kept are left
+// out.
 import type { ReactNode } from 'react';
 import type { components } from '../api/schema';
-import { useCancelRender, useJobs, useProject, useRenders, useStopJob } from '../api/queries';
+import { useCancelRender, useJobs, useProject, useRenders, useRunning, useStopJob, useStopRun } from '../api/queries';
 import type { Connection } from '../api/events.worker';
 import { duration, when } from '../components/format';
 import { Button } from '../components/ui/basics';
@@ -22,10 +23,12 @@ const ENDED = 8;
 export function StatusBar({ connection }: { connection: Connection | null }) {
   const renders = useRenders().data ?? [];
   const jobs = (useJobs().data ?? []).filter((job) => !job.preview);
+  const runs = useRunning();
   const cancel = useCancelRender();
   const stop = useStopJob();
-  const { nameOf, openerOf } = useJobTexts();
-  const running = jobs.filter((job) => job.state === 'running');
+  const stopRun = useStopRun();
+  const { nameOf, runName, openerOf } = useJobTexts();
+  const starting = jobs.filter((job) => job.state === 'running' && !runs.some(({ run }) => run === job.run));
   const waiting = jobs.filter((job) => job.state === 'queued');
   const ended = jobs
     .filter((job) => job.ended !== null)
@@ -33,14 +36,15 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
     .slice(0, ENDED);
   const off = connection === 'disconnected' || connection === 'refused';
   // (a render that has not started waits, as a job does)
-  const active = running.length + renders.filter((render) => render.stage !== 'waiting').length;
+  const active = runs.length + starting.length + renders.filter((render) => render.stage !== 'waiting').length;
   const queued = waiting.length + renders.filter((render) => render.stage === 'waiting').length;
   const counts = [active && `${active} running`, queued && `${queued} waiting`].filter(Boolean).join(', ');
-  const text = off ? 'not connected' : active + queued === 1 && running.length === 1 ? `${nameOf(running[0])}: running` : counts || 'nothing running';
+  const [only] = [...runs.map(({ run }) => runName(run)), ...starting.map(nameOf)];
+  const text = off ? 'not connected' : active + queued === 1 && only ? `${only}: running` : counts || 'nothing running';
   return (
     <footer className="status-bar">
       <DropPanel
-        title="What the server is doing"
+        title="What is running"
         position="top-start"
         width={400}
         buttonClass="bar-button status-activity"
@@ -53,8 +57,8 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
         }
       >
         {(close) => {
-          const open = (job: Job) => {
-            const opener = openerOf(job);
+          const open = (run: string | null) => {
+            const opener = openerOf(run);
             return (
               opener &&
               (() => {
@@ -69,17 +73,20 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                 {renders.map((render) => (
                   <ActivityLine key={render.id} name={`Render of ${render.what}`} when={`${render.stage}, ${duration(render.elapsed)}`} act="Cancel" onAct={() => cancel.mutate(render.id)} />
                 ))}
-                {running.map((job) => (
-                  <ActivityLine key={job.id} name={nameOf(job)} when={`since ${when(job.started!)}`} onOpen={open(job)} act="Stop" onAct={() => stop.mutate({ id: job.id })} />
+                {runs.map(({ run, created }) => (
+                  <ActivityLine key={run} name={runName(run)} when={stopRun.error && stopRun.variables.run === run ? stopRun.error.message : `since ${when(created)}`} onOpen={open(run)} act="Stop" onAct={() => stopRun.mutate({ run })} />
+                ))}
+                {starting.map((job) => (
+                  <ActivityLine key={job.id} name={nameOf(job)} when={`since ${when(job.started!)}`} onOpen={open(runOf(job))} act="Stop" onAct={() => stop.mutate(job.id)} />
                 ))}
                 {waiting.map((job) => (
-                  <ActivityLine key={job.id} name={nameOf(job)} when="waiting" onOpen={open(job)} act="Remove" onAct={() => stop.mutate({ id: job.id })} />
+                  <ActivityLine key={job.id} name={nameOf(job)} when="waiting" onOpen={open(runOf(job))} act="Remove" onAct={() => stop.mutate(job.id)} />
                 ))}
               </ActivityList>
               {ended.length > 0 && (
                 <ActivityList title="Ended">
                   {ended.map((job) => (
-                    <ActivityLine key={job.id} name={nameOf(job)} state={job.state} when={when(job.ended!)} onOpen={open(job)} />
+                    <ActivityLine key={job.id} name={nameOf(job)} state={job.state} when={when(job.ended!)} onOpen={open(runOf(job))} />
                   ))}
                 </ActivityList>
               )}
@@ -120,28 +127,30 @@ function ActivityLine({ name, state, when, onOpen, act, onAct }: { name: string;
   );
 }
 
-// How a job is called (the run of a fit by its fit and its number, once it
-// has one; another by its task and the file it works on), and what opens it
-// (null: a job of no screen of the open project)
+// The run of a job: that it makes, or that it resumes (null: none yet)
+function runOf(job: Job): string | null {
+  return job.run ?? (job.task === 'resume' ? (job.options.output_dir as string) : null);
+}
+
+// How a run is called (by its fit and its number), and a job (by its run,
+// once it has one; else by its task and the file it works on), and what
+// opens a run (null: one of no fit of the open project)
 function useJobTexts() {
   const { project, go } = useStudio();
   const info = useProject(project).data;
-  const runs = info?.runs ?? [];
+  // (its folder: that of the runs of its project, its fit, its number)
+  const runName = (run: string) => run.replace(/^(.*\/)?runs\//, '').replace(/\/(\d+)$/, ', run $1');
   const nameOf = (job: Job): string => {
+    const run = runOf(job);
+    if (run !== null) return runName(run);
     const file = typeof job.options.config === 'string' ? job.options.config : Object.values(job.options).find((value) => typeof value === 'string');
     // (a block by its name, which can have folders; a file by its own)
     const name = typeof file === 'string' ? file.replace(/^(.*\/)?setups\//, '').replace(/\.(yaml|json)$/, '') : '';
-    const run = runOf(job);
-    if (run) return `${run.setup}, run ${run.number}`;
-    return job.task === 'fit' ? name : `${{ prep: 'Prepare', eval: 'Evaluate', resume: 'Resume' }[job.task] ?? job.task} ${name}`;
+    return job.task === 'fit' ? name : `${{ prep: 'Prepare', eval: 'Evaluate' }[job.task] ?? job.task} ${name}`;
   };
-  const runOf = (job: Job) => {
-    const path = job.run ?? (job.task === 'resume' ? job.options.output_dir : null);
-    return path === null ? undefined : runs.find((run) => run.path === path);
-  };
-  const openerOf = (job: Job): (() => void) | null => {
-    const run = runOf(job);
+  const openerOf = (path: string | null): (() => void) | null => {
+    const run = info?.runs.find((one) => one.path === path);
     return run && info?.pieces.setups?.includes(run.setup) ? () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number }) : null;
   };
-  return { nameOf, openerOf };
+  return { nameOf, runName, openerOf };
 }

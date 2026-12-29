@@ -302,7 +302,7 @@
     "/api/v1/projects/{path}": {
       "get": {
         "summary": "Project",
-        "description": "Return a project: its pieces, setups and runs.",
+        "description": "Return a project: its pieces, setups and runs, which are followed\nfrom then on (see events).",
         "operationId": "project_api_v1_projects__path__get",
         "parameters": [
           {
@@ -340,7 +340,7 @@
       },
       "patch": {
         "summary": "Rename Project",
-        "description": "Move a project to another folder of the workspace; not while jobs of\nit are queued or running.",
+        "description": "Move a project to another folder of the workspace; not while jobs of\nit are queued, or a run of it is running.",
         "operationId": "rename_project_api_v1_projects__path__patch",
         "parameters": [
           {
@@ -388,7 +388,7 @@
       },
       "delete": {
         "summary": "Delete Project",
-        "description": "Delete a project and all its files (its data and runs too); not\nwhile jobs of it are queued or running.",
+        "description": "Delete a project and all its files (its data and runs too); not\nwhile jobs of it are queued, or a run of it is running.",
         "operationId": "delete_project_api_v1_projects__path__delete",
         "parameters": [
           {
@@ -421,7 +421,7 @@
     "/api/v1/migrations": {
       "post": {
         "summary": "Migrate Project",
-        "description": "Update a project made with an older GBKFIT to the current format, in\nplace; return the path of a copy of it as it was, made beside it.\nNot while jobs of it are queued or running.",
+        "description": "Update a project made with an older GBKFIT to the current format, in\nplace; return the path of a copy of it as it was, made beside it.\nNot while jobs of it are queued, or a run of it is running.",
         "operationId": "migrate_project_api_v1_migrations_post",
         "requestBody": {
           "content": {
@@ -3822,7 +3822,7 @@
     "/api/v1/jobs/{id_}/stop": {
       "post": {
         "summary": "Stop Job",
-        "description": "Stop a job: cancel it if queued, or interrupt it if running, as\nCtrl-C does (e.g. a fit ends with its best so far). With pause, the\nrun of one that runs is then paused (see RunInfo), until it is\nresumed or its pause ends (DELETE /pauses/{run}).",
+        "description": "Stop a job: cancel it if queued, or interrupt it if running, as\nCtrl-C does (e.g. a fit ends with its best so far).",
         "operationId": "stop_job_api_v1_jobs__id___stop_post",
         "parameters": [
           {
@@ -3832,6 +3832,69 @@
             "schema": {
               "type": "string",
               "title": "Id "
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/running": {
+      "get": {
+        "summary": "Running",
+        "description": "List the runs that are running, the oldest first, whoever started\nthem: those of the jobs, and those of the projects asked for since\nthe server started (e.g. started from the command line).",
+        "operationId": "running_api_v1_running_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunningInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Running Api V1 Running Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/running/{path}/stop": {
+      "post": {
+        "summary": "Stop Run",
+        "description": "Interrupt a run that is running, whoever started it, as Ctrl-C does\n(e.g. a fit ends with its best so far). With pause, it is then\npaused (see RunInfo), until it is resumed or its pause ends\n(DELETE /pauses/{run}).",
+        "operationId": "stop_run_api_v1_running__path__stop_post",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
             }
           },
           {
@@ -3846,15 +3909,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobInfo"
-                }
-              }
-            }
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -4084,7 +4140,7 @@
     "/api/v1/events": {
       "get": {
         "summary": "Events",
-        "description": "Follow the events of the server: 'job' (a job whose state changed),\n'run' (the run of a job, when its manifest changed), 'progress' (a\nreport of the progress of a fit) and 'preferences' (the preferences\nof the user, all of them, as they changed).",
+        "description": "Follow the events of the server: 'job' (a job whose state changed),\n'run' (a run whose manifest changed, of a job or of a project asked\nfor: its folder and its status, null of one deleted as it ran),\n'progress' (the last report of the progress of a fit that is\nrunning, and its folder) and 'preferences' (the preferences of the\nuser, all of them, as they changed).",
         "operationId": "events_api_v1_events_get",
         "responses": {
           "200": {
@@ -8328,6 +8384,38 @@
         ],
         "title": "RunInfo",
         "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place). The\nstatus of an interrupted run that was paused, which is to go on, is\n'paused'."
+      },
+      "RunningInfo": {
+        "properties": {
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "created",
+          "report"
+        ],
+        "title": "RunningInfo",
+        "description": "A run that is running: its folder, when it was created, and the last\nreport of its progress (of a fit; null before its first)."
       },
       "SamplingInfo": {
         "properties": {

@@ -95,6 +95,7 @@ __all__ = [
     'RotationInfo',
     'RunCurvesRequest',
     'RunInfo',
+    'RunningInfo',
     'SamplingInfo',
     'ServerInfo',
     'SessionInfo',
@@ -1337,6 +1338,16 @@ class JobInfo(BaseModel):
     ended: str | None
     status: int | None
     output: str
+
+
+class RunningInfo(BaseModel):
+    """
+    A run that is running: its folder, when it was created, and the last
+    report of its progress (of a fit; null before its first).
+    """
+    run: str
+    created: str
+    report: dict[str, Any] | None
 
 
 class PreparationInfo(BaseModel):

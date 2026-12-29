@@ -23,6 +23,11 @@ const STRIP_GAP = 14;
 // colours the pictures beside it have too (px)
 const NAMED = 320;
 
+// The width of a digit of the numbers of the axis up, and of the space
+// beside the pictures that they are in (--pic of the styles; px)
+const NUMBER_WIDTH = 7;
+const BESIDE = 46;
+
 type Values = (number | null)[];
 
 // A model of a profile: its name, its colour and its values, and whether
@@ -101,8 +106,10 @@ export function ProfilePlot({
   const across = ticks(x0, x1, Math.max(2, Math.floor(width / 90)));
   const up = ticks(low, high, Math.max(2, Math.floor(main / 44)));
   const mark = niceBelow(most);
+  // (its numbers are in the space beside it, which long ones need more of)
+  const longest = Math.max(...up.map((value) => tickText(value, up).length)) * NUMBER_WIDTH + 6;
   return (
-    <div className="spectrum board-profile" ref={ref}>
+    <div className="spectrum board-profile" ref={ref} style={{ marginLeft: Math.max(0, longest - BESIDE) }}>
       <svg
         ref={svg}
         width={width}
