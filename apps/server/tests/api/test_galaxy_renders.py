@@ -8,6 +8,8 @@ import copy
 import numpy as np
 import pytest
 
+from gbkfit_server.api import openapi
+
 import pieces
 from answers import described, evaluated, read_arrays, rendered
 from builders import RENDERED
@@ -243,6 +245,18 @@ def test_the_curves_of_a_disk_are_along_each_direction(client):
     # And its position angle and inclination
     incl = curves['orientation', 'gas', 'incl']
     assert incl == pytest.approx([incl[0]] * len(incl))
+
+
+def test_the_contract_says_what_every_curve_is(client):
+    galaxy = RENDERED | dict(distance=dict(type='parameter'), mass=[dict(
+        type='halo', name='dark', profile=dict(
+            type='nfw', parameterisation='velocity_concentration'))])
+    _, curves = drawn_curves(
+        client, galaxy, distance=10, mass_dark_v=150, mass_dark_c=10)
+    text = openapi()['info']['description']
+    [table] = [part for part in text.split('\n\n') if '| `family`' in part]
+    assert {family for family, *_ in curves} == {
+        line.split('`')[1] for line in table.splitlines()[2:]}
 
 
 def test_a_galaxy_is_rendered_in_3d(client):

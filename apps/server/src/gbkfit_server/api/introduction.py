@@ -74,6 +74,43 @@ An answer of `application/vnd.gbkfit.arrays` has, in this order:
    axis of `shape` varies first). Those of each start `offset` bytes
    after the header.
 
+## Conventions
+
+- **Positions** are in arcsec, x to the west and y to the north, from
+  the reference pixel, which can be off the image.
+- **Pixels** and channels count from 0. A file with east to the right,
+  or whose velocities fall, is turned as it is read: they count from
+  there.
+- **Position angles** are in degrees, from north through east; that of a
+  disk is of its receding side.
+- **Velocities** are in km/s. The channels of an evaluation, of an
+  observation and of a file say what they are: their `convention`, their
+  `rest` and their `frame`. A systemic velocity is of that frame, and
+  relativistic whatever the convention.
+- **Errors of a fit** (`FitError`): of its covariance, that of
+  independent pixels (`unscaled`), times the root of the pixels of a
+  beam (`counts_beam`) and of the reduced chi-square (`is_scaled`). Of a
+  posterior or a bootstrap, as their samples scatter.
+- **Files of a dataset**: `/descriptions/dataset` says how they fit
+  together, by their headers. That one is missing or cannot be read is
+  said by `/descriptions/dataset-values`, which reads their values, and
+  by `/dataset-checks`.
+- **Curves** are of these families, at radii from the centre:
+
+| `family` | of | |
+|---|---|---|
+| `rotation` | a component | its speed of rotation |
+| `speed` | a component | its speed along a `direction` |
+| `dispersion` | a component | its velocity dispersion |
+| `density` | a component | its surface density, face-on |
+| `orientation` | a component | `posa` or `incl`, its two angles |
+| `vcirc` | the mass | its circular velocity, in its gravity |
+| `vcirc` | a component of the mass | that of it alone, in Newtonian \
+gravity; negative if it pulls outwards |
+| `vnewton` | the mass | its circular velocity in Newtonian gravity |
+| `mass` | the mass, or a component of it | how much is within |
+| `slope` | the mass, or a component of it | d ln rho / d ln r |
+
 ## What can change
 
 - There can be more in `v1`, at any time: operations, fields of answers,
