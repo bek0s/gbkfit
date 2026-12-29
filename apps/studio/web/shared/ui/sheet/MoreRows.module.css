@@ -15,10 +15,6 @@
   .head:hover {
     background: var(--panel2);
   }
-  .head:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
   .head[data-severity='error'] {
     box-shadow: inset 2px 0 0 var(--err);
   }

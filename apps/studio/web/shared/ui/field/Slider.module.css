@@ -7,6 +7,8 @@
     cursor: pointer;
     touch-action: none;
     user-select: none;
+    outline-offset: 1px;
+    border-radius: 4px;
   }
   .slider::before,
   .fill {
@@ -32,10 +34,5 @@
     margin-left: -6px;
     border-radius: 50%;
     background: var(--slider-knob, var(--accent));
-  }
-  .slider:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-    border-radius: 4px;
   }
 }

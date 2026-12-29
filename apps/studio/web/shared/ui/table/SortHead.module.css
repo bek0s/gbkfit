@@ -9,6 +9,8 @@
     font: inherit;
     color: inherit;
     cursor: pointer;
+    border-radius: 2px;
+    outline-offset: 2px;
   }
   .sort:hover,
   .sort[data-active] {

@@ -19,6 +19,8 @@
     background: none;
     color: inherit;
     font: inherit;
+    border-radius: 2px;
+    outline-offset: 2px;
   }
   .unit:is(:hover, [aria-expanded='true']) {
     color: var(--fg);

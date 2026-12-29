@@ -91,10 +91,6 @@
   .toggle:hover {
     --sign-color: var(--fg);
   }
-  .toggle:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
 
   .row[data-current] {
     background: var(--sel);

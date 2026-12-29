@@ -4,6 +4,8 @@
     width: fit-content;
     max-width: 100%;
     overflow-x: auto;
+    /* what stays covers a ring within its edge */
+    outline-offset: 0;
   }
 
   /* Its title, and what each row is of, stay as the rest scrolls sideways */

@@ -32,10 +32,10 @@
   }
   button.ramp {
     cursor: pointer;
+    outline-offset: 2px;
   }
   button.ramp:is(:hover, [aria-expanded='true']) {
     outline: 1px solid var(--line2);
-    outline-offset: 2px;
   }
 
   .unit {

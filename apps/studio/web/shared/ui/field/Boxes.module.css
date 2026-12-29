@@ -41,10 +41,6 @@
   .link:hover {
     background: var(--panel2);
   }
-  .link:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
   .link[aria-pressed='true'] {
     color: var(--accent);
   }
