@@ -39,6 +39,7 @@ import { unitText } from '@/shared/lib/units';
 import { useLast } from '@/shared/lib/useLast';
 import { settled, snap } from '@/shared/lib/values';
 import { zoomed } from '@/shared/map/SkyMarks';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput, Row, useScrub } from '@/shared/ui/field/fields';
 import { AddMenu, EyeButton, FoldAll, PieceHead, pieceColour } from '@/shared/ui/sheet/pieces';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
@@ -661,15 +662,14 @@ function SourceOption({
       }
       beside={
         own !== null && (
-          <button
-            type="button"
-            className="sh-icon"
+          <IconButton
+            size="row"
             title={`Back to that of the lens${lens === null ? '' : `, ${zText(lens)}`}`}
-            aria-label="Back to the source redshift of the lens"
+            label="Back to the source redshift of the lens"
             onClick={() => onChange(undefined)}
           >
             ↺
-          </button>
+          </IconButton>
         )
       }
     />

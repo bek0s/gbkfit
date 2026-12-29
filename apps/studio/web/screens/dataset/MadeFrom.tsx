@@ -13,7 +13,7 @@ import {
 } from '@/entities/dataset/dataset';
 import { useDeleteData, useDescriptions } from '@/shared/api/queries';
 import { whenInFull } from '@/shared/lib/format';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Dialog } from '@/shared/ui/overlay/overlays';
 import { useAxisChoices } from './Spectral';
 
@@ -62,9 +62,9 @@ export function MadeFrom({
         <p key={line}>{line}</p>
       ))}
       {present.length > 0 && (
-        <button type="button" className="ds-link ds-danger" onClick={() => setConfirming(true)}>
+        <Button kind="link" bad onClick={() => setConfirming(true)}>
           Delete {one ? 'original' : 'originals'}…
-        </button>
+        </Button>
       )}
       {remove.error && <p className="error">{remove.error.message}</p>}
       {confirming && (

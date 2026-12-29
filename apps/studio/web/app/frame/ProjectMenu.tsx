@@ -13,9 +13,11 @@ import { search } from '@/entities/project/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useDeleteProject, useProjects, useRenameProject } from '@/shared/api/queries';
 import { workspace } from '@/shared/api/workspace';
-import { Button, Named, TextField } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { TextField } from '@/shared/ui/field/TextField';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Named } from '@/shared/ui/text/Named';
 
 export function ProjectMenu() {
   const { project } = usePlace();
@@ -53,10 +55,10 @@ export function ProjectMenu() {
         returnFocus={false}
         entries={entries}
         target={
-          <button type="button" className="bar-button bar-project" title="The projects">
+          <Button kind="bare" className="bar-project" title="The projects">
             <span>{projectName(project)}</span>
             <Caret />
-          </button>
+          </Button>
         }
       />
       {dialog === 'new' && <NewProjectDialog onClose={close} />}
@@ -90,13 +92,13 @@ function RenameProjectDialog({ project, onClose }: { project: string; onClose: (
           );
         }}
       >
-        <TextField autoFocus mono value={path} label="Name" onChange={setPath} />
+        <TextField value={path} label="Name" onChange={setPath} />
         {rename.error && <p className="error">{rename.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
           <Button
             kind="primary"
-            submit
+            type="submit"
             disabled={!folder || folder === project || rename.isPending}
           >
             Rename
@@ -135,9 +137,6 @@ function DeleteProjectDialog({ project, onClose }: { project: string; onClose: (
       >
         <p>This cannot be undone.</p>
         <TextField
-          autoFocus
-          mono
-          showLabel
           value={typed}
           label={
             <>
@@ -149,7 +148,7 @@ function DeleteProjectDialog({ project, onClose }: { project: string; onClose: (
         {remove.error && <p className="error">{remove.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
-          <Button kind="danger" submit disabled={typed !== project || remove.isPending}>
+          <Button kind="danger" type="submit" disabled={typed !== project || remove.isPending}>
             Delete
           </Button>
         </div>

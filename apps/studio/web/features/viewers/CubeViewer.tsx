@@ -37,7 +37,8 @@ import { MapField, MapPanel, PictureName, SelectTools, useMapLook } from '@/shar
 import { robustRange, type Colours } from '@/shared/map/range';
 import type { Region } from '@/shared/map/useZoom';
 import { SpectrumPlot, valueRange } from '@/shared/plot/SpectrumPlot';
-import { IconButton } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput } from '@/shared/ui/field/fields';
 import { Check, NumberField, Segments } from '@/shared/ui/field/inputs';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
@@ -420,16 +421,15 @@ export function CubeViewer({
               <>
                 <MapField look={look} />
                 <DropPanel
-                  title="How the spectrum is shown"
-                  buttonClass="tool-text"
+                  label="How the spectrum is shown"
                   position="bottom-end"
                   width={310}
                   className="tool-panel"
                   target={
-                    <>
+                    <Button kind="framed" title="How the spectrum is shown">
                       Display
                       <Caret />
-                    </>
+                    </Button>
                   }
                 >
                   {() => (
@@ -596,20 +596,29 @@ export function CubeViewer({
                   .join(', ')}
               >
                 {hover === null && pixel !== null && (
-                  <IconButton label="Clear the pixel picked (Esc)" onClick={() => setPixel(null)}>
+                  <IconButton
+                    size="small"
+                    label="Clear the pixel picked (Esc)"
+                    onClick={() => setPixel(null)}
+                  >
                     <ClearIcon />
                   </IconButton>
                 )}
                 {band !== null && (
                   <>
                     <span title="The channels selected on the spectrum">{bandText(band)}</span>
-                    <IconButton label="Clear the channels (Esc)" onClick={() => onBand(null)}>
+                    <IconButton
+                      size="small"
+                      label="Clear the channels (Esc)"
+                      onClick={() => onBand(null)}
+                    >
                       <ClearIcon />
                     </IconButton>
                   </>
                 )}
                 <span className="picture-name-end">
                   <IconButton
+                    size="small"
                     label="Zoom to the selected channels (the wheel zooms about the pointer)"
                     disabled={band === null}
                     onClick={() => band && setSpectrumZoom(band)}
@@ -617,6 +626,7 @@ export function CubeViewer({
                     <ZoomSelectionIcon />
                   </IconButton>
                   <IconButton
+                    size="small"
                     label="The whole spectrum, and its values"
                     disabled={spectrumZoom === null && autoscale}
                     onClick={showWholeSpectrum}

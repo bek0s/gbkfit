@@ -3,8 +3,9 @@
 import { usePlace } from '@/entities/project/place';
 import { projectName } from '@/entities/project/projects';
 import { useMigrateProject, useProject } from '@/shared/api/queries';
-import { Button, Named } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Dialog } from '@/shared/ui/overlay/overlays';
+import { Named } from '@/shared/ui/text/Named';
 
 // What an action that writes in an older project says instead
 export const UPDATE_FIRST = 'Update the project first';

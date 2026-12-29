@@ -26,7 +26,7 @@ import { useMaps, useSpectrum, type Reading } from '@/shared/api/queries';
 import { readable, significant } from '@/shared/lib/format';
 import { extentOf } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Row } from '@/shared/ui/field/fields';
 import { Check, NumberField } from '@/shared/ui/field/inputs';
 import { ValueRange } from '@/shared/ui/field/sliders';

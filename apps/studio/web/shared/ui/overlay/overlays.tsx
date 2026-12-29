@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { searchOf } from '@/shared/lib/search';
+import { ItemRemoveButton } from '../button/RemoveButton';
 import { useEscape } from '../hooks/keys';
 
 // The most a menu that finds is tall (px), and the most items a menu (or
@@ -109,21 +110,19 @@ export function DialogList({
   );
 }
 
-// A panel that opens from a button of a bar (which has target as what it
-// holds), with more than a menu can hold (e.g. a list with buttons):
-// Escape, or a click elsewhere, closes it; content is given what closes it
+// A panel that opens from a button of a bar (its target), with more than a
+// menu can hold (e.g. a list with buttons): Escape, or a click elsewhere,
+// closes it; what it holds is given what closes it
 export function DropPanel({
   target,
-  title,
-  buttonClass,
+  label,
   position,
   width,
   className,
   children,
 }: {
-  target: ReactNode;
-  title: string;
-  buttonClass: string;
+  target: ReactElement<{ onClick?: () => void }>;
+  label: string;
   position: PopoverProps['position'];
   width: number;
   className: string;
@@ -134,12 +133,8 @@ export function DropPanel({
   useEscape(open ? close : null);
   return (
     <Popover opened={open} onChange={setOpen} position={position} offset={5} width={width}>
-      <Popover.Target>
-        <button type="button" className={buttonClass} title={title} onClick={() => setOpen(!open)}>
-          {target}
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown className={className} aria-label={title}>
+      <Popover.Target>{cloneElement(target, { onClick: () => setOpen(!open) })}</Popover.Target>
+      <Popover.Dropdown className={className} aria-label={label}>
         {children(close)}
       </Popover.Dropdown>
     </Popover>
@@ -315,36 +310,17 @@ function RemovableItem({ entry, onRemove }: { entry: Action; onRemove: () => voi
     <Menu.Item
       component="div"
       className="ui-removable"
+      data-removable
       onClick={entry.onClick}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key === 'Delete') onRemove();
         else if (event.key === 'Enter' || event.key === ' ')
           (event.currentTarget as HTMLElement).click();
       }}
-      rightSection={<RemoveButton label={entry.removeLabel ?? 'Remove'} onRemove={onRemove} />}
+      rightSection={<ItemRemoveButton label={entry.removeLabel ?? 'Remove'} onClick={onRemove} />}
     >
       {entry.label}
     </Menu.Item>
-  );
-}
-
-// The × of an item of a list (which has the class ui-removable), seen while
-// the mouse is on the item
-export function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <button
-      type="button"
-      className="ui-remove"
-      tabIndex={-1}
-      aria-label={label}
-      title={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        onRemove();
-      }}
-    >
-      ×
-    </button>
   );
 }
 

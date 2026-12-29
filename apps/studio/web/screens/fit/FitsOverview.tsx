@@ -64,9 +64,10 @@ import {
 } from '@/shared/api/queries';
 import { duration, grouped, significant, when } from '@/shared/lib/format';
 import { hasError, type Problem } from '@/shared/lib/problems';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { PauseIcon, PenIcon, PlayIcon, StopIcon } from '@/shared/ui/icons/icons';
 import { Cut } from '@/shared/ui/text/truncate';
-import { Tabs, ToolButton, ViewBar } from '@/shared/ui/view/views';
+import { Tabs, ViewBar } from '@/shared/ui/view/views';
 import { deviceRefusal } from './draft/DeviceMenu';
 import { RunSign, useCanGoOn, useResume, useStop } from './run/RunActions';
 
@@ -281,46 +282,46 @@ function FitRow({
           {latest && stop ? (
             <>
               {canPause ? (
-                <ToolButton
+                <IconButton
                   label={`Pause ${runName(latest)}`}
                   title={failed}
                   disabled={stop.isAsked}
                   onClick={() => stop.onStop(true)}
                 >
                   <PauseIcon />
-                </ToolButton>
+                </IconButton>
               ) : (
                 <span />
               )}
-              <ToolButton
+              <IconButton
                 label={`Stop ${runName(latest)}`}
                 title={failed}
                 onClick={() => stop.onStop()}
               >
                 <StopIcon />
-              </ToolButton>
+              </IconButton>
             </>
           ) : latest && paused !== null && resume ? (
             <>
-              <ToolButton
+              <IconButton
                 label={`Resume ${runName(latest)}`}
                 title={failed}
                 disabled={resume.isPending}
                 onClick={resume.onResume}
               >
                 <PlayIcon />
-              </ToolButton>
-              <ToolButton
+              </IconButton>
+              <IconButton
                 label={`Stop ${runName(latest)}`}
                 title={failed}
                 disabled={endPause.isPending}
                 onClick={() => endPause.mutate(paused)}
               >
                 <StopIcon />
-              </ToolButton>
+              </IconButton>
             </>
           ) : (
-            <ToolButton
+            <IconButton
               label={`Run ${name}`}
               title={
                 failed ??
@@ -337,7 +338,7 @@ function FitRow({
               }
             >
               <PlayIcon />
-            </ToolButton>
+            </IconButton>
           )}
         </span>
       }

@@ -1,0 +1,9 @@
+@layer parts {
+  .name {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--line);
+    font: var(--text-data);
+    overflow-wrap: anywhere;
+  }
+}

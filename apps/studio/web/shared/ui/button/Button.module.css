@@ -1,0 +1,175 @@
+@layer parts {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  .button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .button:is([data-kind='bare'], [data-kind='framed'], [data-kind='text']):focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The buttons of a screen and of a dialog. A bar has less room for them:
+     it says their height, the room about their text, and its line. */
+  .button:is(
+    [data-kind='primary'],
+    [data-kind='danger'],
+    [data-kind='plain'],
+    [data-kind='small']
+  ) {
+    height: var(--button-height, 30px);
+    padding: 0 var(--button-room, 14px);
+    gap: 10px;
+    border-radius: 4px;
+    font: var(--text-label);
+    line-height: var(--button-line, 1);
+    overflow: hidden;
+    user-select: none;
+
+    &:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    &:disabled {
+      color: var(--muted);
+    }
+  }
+
+  /* the main action */
+  .button[data-kind='primary'] {
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    font-weight: 600;
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+  }
+  .button[data-kind='danger'] {
+    background: var(--err-fill);
+    color: var(--on-err);
+    font-weight: 600;
+
+    &:hover {
+      background: var(--err-hover);
+    }
+  }
+  .button:is([data-kind='primary'], [data-kind='danger']):disabled {
+    background: var(--line);
+    color: var(--mantine-color-disabled-color);
+  }
+
+  .button[data-kind='plain'] {
+    border-color: var(--line2);
+    background: var(--field);
+
+    &:hover {
+      background: var(--panel2);
+    }
+    &:disabled {
+      border-color: var(--line);
+      background: none;
+    }
+  }
+  .button[data-kind='plain']:has(> svg:last-child) {
+    padding-right: calc(var(--button-room, 14px) / 1.5);
+  }
+  /* beside a value */
+  .button[data-kind='small'] {
+    height: 22px;
+    padding: 0 7px;
+    color: var(--accent-text);
+
+    &:hover:not(:disabled) {
+      background: var(--sel-hover);
+    }
+  }
+
+  /* The buttons of the bars, in the text of the bar: bare, or framed */
+  .button:is([data-kind='bare'], [data-kind='framed']) {
+    --icon-size: 17px;
+    flex: none;
+    height: 28px;
+    border-radius: 5px;
+
+    &:is(:hover:not(:disabled), [aria-expanded='true']) {
+      background: var(--panel2);
+    }
+    &:disabled {
+      color: var(--muted);
+      opacity: 0.6;
+    }
+  }
+  .button[data-kind='bare'] {
+    gap: 5px;
+    padding: 0 9px;
+    border: 0;
+  }
+  .button[data-kind='framed'] {
+    gap: 6px;
+    padding: 0 9px 0 10px;
+    border-color: var(--line2);
+    background: var(--field);
+  }
+
+  /* A few words in a row of a sheet: its ground, under the pointer, is
+     larger than its text, which keeps the edge of the row */
+  .button[data-kind='text'] {
+    flex: none;
+    height: 24px;
+    margin: 0 -6px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 5px;
+    color: var(--fg2);
+    font: var(--text-label);
+
+    &:is(:hover, [aria-expanded='true']) {
+      background: color-mix(in srgb, var(--fg) 13%, transparent);
+      color: var(--fg);
+    }
+  }
+
+  /* What adds one more to a list, in the place where it will be */
+  .button[data-kind='dashed'] {
+    justify-self: start;
+    margin: 2px 0 0 4px;
+    padding: 3px 8px;
+    border: 1px dashed var(--line2);
+    border-radius: 5px;
+    color: var(--muted);
+    font: var(--text-label);
+
+    &:hover {
+      border-color: var(--fg2);
+      color: var(--fg);
+    }
+  }
+
+  .button[data-kind='link'] {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    color: var(--accent-text);
+    font: var(--text-label);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  .button[data-bad] {
+    color: var(--err);
+  }
+  .button[data-bad]:is([data-kind='plain'], [data-kind='framed']) {
+    border-color: var(--err);
+  }
+}

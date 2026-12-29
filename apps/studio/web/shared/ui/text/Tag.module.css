@@ -1,0 +1,12 @@
+@layer parts {
+  .tag {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font: var(--text-data-small);
+    font-size: 10.5px;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+}

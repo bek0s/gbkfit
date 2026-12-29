@@ -31,6 +31,9 @@ button {
   color: inherit;
   cursor: pointer;
 }
+button:disabled {
+  cursor: default;
+}
 input {
   font: inherit;
   color: inherit;

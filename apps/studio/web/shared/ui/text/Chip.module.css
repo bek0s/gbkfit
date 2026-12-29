@@ -1,0 +1,25 @@
+@layer parts {
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 2px 0 7px;
+    border: 1px solid var(--muted);
+    border-radius: 4px;
+    background: var(--panel2);
+    color: var(--fg);
+    font: var(--text-data-small);
+    white-space: nowrap;
+  }
+  .text {
+    display: block;
+    line-height: 20px;
+  }
+  .remove {
+    color: var(--muted);
+  }
+  .remove:hover {
+    color: var(--fg);
+  }
+}

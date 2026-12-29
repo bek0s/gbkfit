@@ -8,6 +8,7 @@
 // fails leaves the sheet, and its edits, as they are.
 import { useState, type ReactNode } from 'react';
 import { setPreference, usePreference } from '@/shared/api/preferences';
+import { IconButton } from '../button/IconButton';
 import { PanelSign } from '../icons/signs';
 import { ErrorBoundary } from '../state/ErrorBoundary';
 import { Picture } from '../view/views';
@@ -39,16 +40,14 @@ export function SheetLayout({
   const fold = folded ? 'Show the options' : 'Hide the options';
   const beside = (
     <div className="sheet-beside">
-      <button
-        type="button"
-        className="tool-button sheet-fold"
-        title={fold}
-        aria-label={fold}
+      <IconButton
+        className="sheet-fold"
+        label={fold}
         aria-expanded={!folded}
         onClick={() => setFolded(!folded)}
       >
         <PanelSign side={side} />
-      </button>
+      </IconButton>
       <ErrorBoundary failed={(message) => <FailedPicture message={message} />}>
         {picture}
       </ErrorBoundary>

@@ -1,0 +1,19 @@
+@layer parts {
+  .item {
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .label {
+    font: var(--text-body);
+  }
+  .item[data-mono] .label {
+    font: var(--text-data);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .note {
+    font: var(--text-caption);
+    color: var(--muted);
+  }
+}

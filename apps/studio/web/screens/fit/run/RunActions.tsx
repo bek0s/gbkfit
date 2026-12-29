@@ -14,8 +14,9 @@ import {
   useStopRun,
   useSubmitJob,
 } from '@/shared/api/queries';
-import { Button, Named } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Dialog } from '@/shared/ui/overlay/overlays';
+import { Named } from '@/shared/ui/text/Named';
 
 // The sign of the state of a run, in its colour, with what it says on
 // hover: its word (or what is wrong with it) and what is said of it

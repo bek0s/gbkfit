@@ -13,7 +13,6 @@
 // (data-mantine-color-scheme), which what draws with the tokens follows
 // (see tokens.ts).
 import {
-  Button,
   Checkbox,
   createTheme,
   Slider,
@@ -76,20 +75,11 @@ export function mantineTheme({ dark, greys, shades }: Theme) {
     black: dark['on-accent'],
     defaultRadius: 'sm',
     cursorType: 'pointer',
-    // (the text on filled controls: that of the palette in the scheme in
-    // use, on-accent and on-err; Mantine's own is worked out once, from the
-    // accent by day, and so is white by night, on fills light by night;
-    // and a slider in the accent as a mark, its fill, Mantine's filled
-    // colour, being bright by day in some themes)
+    // The mark of a box that is ticked: on-accent of the scheme in use,
+    // where Mantine works its own out once, from the accent by day. And a
+    // slider in the accent as a mark: Mantine's is its fill, which is bright
+    // by day in some themes.
     components: {
-      Button: Button.extend({
-        vars: (_theme, props) => ({
-          root:
-            props.variant === 'filled'
-              ? { '--button-color': props.color === 'err' ? 'var(--on-err)' : 'var(--on-accent)' }
-              : {},
-        }),
-      }),
       Checkbox: Checkbox.extend({
         vars: () => ({ root: { '--checkbox-icon-color': 'var(--on-accent)' } }),
       }),

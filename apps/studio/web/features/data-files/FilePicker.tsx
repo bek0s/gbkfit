@@ -6,7 +6,8 @@ import { useFolder } from '@/shared/api/queries';
 import { ofWorkspace } from '@/shared/api/workspace';
 import { sizeText } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
-import { Button, NavItem } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog } from '@/shared/ui/overlay/overlays';
 
 const WORKSPACE = '.';
@@ -54,7 +55,7 @@ export function FilePicker({
             key={file.name}
             mono
             label={file.name}
-            right={<small className="picker-size">{sizeText(file.size)}</small>}
+            note={sizeText(file.size)}
             onClick={() => onChoose(joinPath(folder, file.name))}
           />
         ))}

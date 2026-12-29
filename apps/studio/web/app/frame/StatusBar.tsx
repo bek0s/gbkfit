@@ -18,7 +18,7 @@ import {
   useStopRun,
 } from '@/shared/api/queries';
 import { duration, when } from '@/shared/lib/format';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { DropPanel } from '@/shared/ui/overlay/overlays';
 import { Place } from '@/shared/ui/slots';
 import type { Connection } from '../eventMessages';
@@ -61,16 +61,15 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   return (
     <footer className="status-bar">
       <DropPanel
-        title="What is running"
+        label="What is running"
         position="top-start"
         width={400}
-        buttonClass="bar-button status-activity"
         className="activity"
         target={
-          <>
+          <Button kind="bare" className="status-activity" title="What is running">
             <span className="dot" data-state={off ? 'off' : active ? 'run' : 'ok'} />
             {text}
-          </>
+          </Button>
         }
       >
         {(close) => {

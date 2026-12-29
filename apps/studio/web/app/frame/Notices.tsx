@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { usePlace } from '@/entities/project/place';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { whenBriefly } from '@/shared/lib/format';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Place } from '@/shared/ui/slots';
 import { Notice } from '@/shared/ui/state/Notice';
 import type { Connection } from '../eventMessages';

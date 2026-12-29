@@ -16,8 +16,6 @@
 @import '@mantine/core/styles/Paper.css' layer(vendor);
 @import '@mantine/core/styles/Overlay.css' layer(vendor);
 @import '@mantine/core/styles/Popover.css' layer(vendor);
-@import '@mantine/core/styles/Loader.css' layer(vendor);
-@import '@mantine/core/styles/ActionIcon.css' layer(vendor);
 @import '@mantine/core/styles/CloseButton.css' layer(vendor);
 @import '@mantine/core/styles/ModalBase.css' layer(vendor);
 @import '@mantine/core/styles/Input.css' layer(vendor);
@@ -25,7 +23,6 @@
 @import '@mantine/core/styles/Combobox.css' layer(vendor);
 @import '@mantine/core/styles/InlineInput.css' layer(vendor);
 @import '@mantine/core/styles/Checkbox.css' layer(vendor);
-@import '@mantine/core/styles/Button.css' layer(vendor);
 @import '@mantine/core/styles/Menu.css' layer(vendor);
 @import '@mantine/core/styles/Modal.css' layer(vendor);
 @import '@mantine/core/styles/NavLink.css' layer(vendor);

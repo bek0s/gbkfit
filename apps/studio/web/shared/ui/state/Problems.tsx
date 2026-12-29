@@ -34,6 +34,7 @@ import {
   type Problem,
   type Severity,
 } from '@/shared/lib/problems';
+import { Button } from '../button/Button';
 import { useRefused } from '../field/refused';
 import { DropPanel } from '../overlay/overlays';
 import { isWithin, openFolds, useFold, type Fold } from '../sheet/fold';
@@ -364,13 +365,12 @@ export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[
   const warnings = list.length - errors;
   return (
     <DropPanel
-      title="Errors and warnings"
+      label="Errors and warnings"
       position="bottom-end"
       width={420}
-      buttonClass="bar-button problem-counter"
       className="problem-list"
       target={
-        <>
+        <Button kind="bare" className="problem-counter" title="Errors and warnings">
           <span
             data-severity="error"
             data-none={errors === 0 || undefined}
@@ -387,7 +387,7 @@ export function ProblemCounter({ warnings: ofScreen = [] }: { warnings?: string[
             <ProblemSign severity="warning" />
             {warnings}
           </span>
-        </>
+        </Button>
       }
     >
       {(close) =>

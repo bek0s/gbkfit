@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { openProject } from '@/entities/project/place';
 import { useCreateProject } from '@/shared/api/queries';
-import { Button, TextField } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { TextField } from '@/shared/ui/field/TextField';
 import { Dialog } from '@/shared/ui/overlay/overlays';
 
 // A new project: its folder in the workspace, made with the folders of its
@@ -25,11 +26,11 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
           });
         }}
       >
-        <TextField autoFocus mono value={path} placeholder="Name" label="Name" onChange={setPath} />
+        <TextField value={path} placeholder="Name" label="Name" onChange={setPath} />
         {create.error && <p className="error">{create.error.message}</p>}
         <div className="dialog-actions">
           <Button onClick={onClose}>Cancel</Button>
-          <Button kind="primary" submit disabled={!folder || create.isPending}>
+          <Button kind="primary" type="submit" disabled={!folder || create.isPending}>
             Create
           </Button>
         </div>

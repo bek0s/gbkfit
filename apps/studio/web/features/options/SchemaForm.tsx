@@ -45,7 +45,8 @@ import { useDescription, usePieceFolders } from '@/shared/api/queries';
 import { niceBelow } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
 import { rangeText } from '@/shared/lib/values';
-import { Button, Close } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ChoiceBox, ListInput, NumberInput, Row, TextBox, Track } from '@/shared/ui/field/fields';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
@@ -397,7 +398,7 @@ function ObjectRows({
             title: 'An option this type does not take: the configuration is invalid with it',
           }}
           box={<span className="error">{JSON.stringify(value[key])}</span>}
-          beside={<Close label={`Remove ${key}`} onClick={() => set(key, undefined)} />}
+          beside={<RemoveButton label={`Remove ${key}`} onClick={() => set(key, undefined)} />}
         />
       ))}
     </>
@@ -488,7 +489,7 @@ function OptionField({
             null,
             beside ??
               (!required && (
-                <Close
+                <RemoveButton
                   label={`Remove ${title.toLowerCase()}`}
                   onClick={() => onChange(undefined)}
                 />
@@ -714,7 +715,7 @@ function ListRows({
           family={family}
           title={`${title} ${i + 1}`}
           beside={
-            <Close
+            <RemoveButton
               label={`Remove ${title} ${i + 1}`}
               onClick={() => onChange(items.filter((_, j) => j !== i))}
             />
@@ -724,13 +725,12 @@ function ListRows({
           onChange={(next) => onChange(items.map((old, j) => (j === i ? next : old)))}
         />
       ))}
-      <button
-        type="button"
-        className="ob-add"
+      <Button
+        kind="dashed"
         onClick={() => onChange([...items, newMember(defs, family, firstTypes[family])])}
       >
         + Add {title}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -1106,7 +1106,9 @@ export function FileBox({
           </FileLine>
         )}
       </span>
-      {path !== null && <Close label="Remove the file" onClick={() => set(null, undefined)} />}
+      {path !== null && (
+        <RemoveButton label="Remove the file" onClick={() => set(null, undefined)} />
+      )}
       {source.status}
       {source.hidden}
     </div>
@@ -1122,7 +1124,7 @@ function Kept({ value, onChange }: { value: unknown; onChange: (value: unknown) 
       <code className="schema-kept" title={`Not edited here: ${JSON.stringify(value)}`}>
         {JSON.stringify(value)}
       </code>
-      <Close label="Remove it" onClick={() => onChange(undefined)} />
+      <RemoveButton label="Remove it" onClick={() => onChange(undefined)} />
     </>
   );
 }

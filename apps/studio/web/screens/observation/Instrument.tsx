@@ -22,7 +22,7 @@ import { pairText, type RowsContext } from '@/features/options/OptionRows';
 import { OwnRows } from '@/features/options/OwnRows';
 import { readable } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Row } from '@/shared/ui/field/fields';
 import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';

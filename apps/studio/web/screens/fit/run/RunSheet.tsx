@@ -25,7 +25,7 @@ import {
 } from '@/shared/api/queries';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Sheet } from '@/shared/ui/sheet/sheet';
 import { Tabs } from '@/shared/ui/view/views';
 import { useResume, useStop } from './RunActions';

@@ -21,6 +21,7 @@
     "@mantine/core": "9.7.3",
     "@mantine/hooks": "9.7.3",
     "@tanstack/react-query": "5.104.1",
+    "clsx": "2.1.1",
     "dockview-react": "8.9.0",
     "jspdf": "4.2.1",
     "opentype.js": "2.0.0",

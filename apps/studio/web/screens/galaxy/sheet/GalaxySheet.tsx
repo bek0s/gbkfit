@@ -85,12 +85,15 @@ import { ofWorkspace } from '@/shared/api/workspace';
 import { inSentence, significant } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
 import { lengthText } from '@/shared/map/SkyMarks';
-import { Chip, Close, Tag } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { ChoiceBox, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
 import { Chevron } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { AddButton, AddMenu, FoldAll, NameText, PieceHead } from '@/shared/ui/sheet/pieces';
 import { ProblemField } from '@/shared/ui/state/Problems';
+import { Chip } from '@/shared/ui/text/Chip';
+import { Tag } from '@/shared/ui/text/Tag';
 import type { DescribedGalaxy, GalaxyDraft } from '../useGalaxyDraft';
 import { DirectionMark } from './Marks';
 import { knownText, ParamLine, paramText, type NumbersContext } from './Numbers';
@@ -1767,9 +1770,8 @@ function TraitGroup({
                 onClick={() => ctx.set(hpath, newHeight())}
               />
             ) : (
-              <button
-                type="button"
-                className="sh-add"
+              <Button
+                kind="text"
                 onClick={() =>
                   draft.edit(({ options }) => ({
                     options: withHeightShared(options, place, !shared, newHeight()),
@@ -1777,7 +1779,7 @@ function TraitGroup({
                 }
               >
                 {shared ? 'A height for each' : 'One height for all'}
-              </button>
+              </Button>
             ))}
         </>
       }
@@ -1880,7 +1882,7 @@ function ItemLine({
             onChange={(type) => set(path, retyped(defs, family, item, type))}
           />
         }
-        beside={onRemove && <Close label="Remove it" onClick={onRemove} />}
+        beside={onRemove && <RemoveButton label="Remove it" onClick={onRemove} />}
       />
       {directions && directions.length > 0 && (
         <Row
@@ -2016,7 +2018,9 @@ function ObjectItem({
         value={isObject(value) ? value : {}}
         onChange={(next) => set(path, next)}
       />
-      {onRemove && <Close label={`Remove the ${part.title.toLowerCase()}`} onClick={onRemove} />}
+      {onRemove && (
+        <RemoveButton label={`Remove the ${part.title.toLowerCase()}`} onClick={onRemove} />
+      )}
     </div>
   );
 }
@@ -2292,7 +2296,7 @@ function RingsRows({
             }))}
           />
         }
-        beside={onRemove && <Close label={`Remove the ${unit}`} onClick={onRemove} />}
+        beside={onRemove && <RemoveButton label={`Remove the ${unit}`} onClick={onRemove} />}
       />
       {form === 'list' ? (
         <Row title="List" unit="″" box={<RadiiText radii={radii} onCommit={onChange} />} />

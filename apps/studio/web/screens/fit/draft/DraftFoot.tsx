@@ -7,7 +7,7 @@ import { datasetOf, itemsOf, type Options } from '@/entities/fit/recipe';
 import { nameOf, useFitRuns, useResultGlances, type SharedChanges } from '@/entities/fit/runs';
 import { useSetupStartChi2 } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { useProblemList } from '@/shared/ui/state/Problems';
 import { DeviceMenu } from './DeviceMenu';
 

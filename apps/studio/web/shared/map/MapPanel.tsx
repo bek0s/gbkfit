@@ -23,11 +23,11 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readable, significant } from '@/shared/lib/format';
 import { pixelRatio, skyOf, type SkyFrame } from '@/shared/lib/sky';
 import { ticks } from '@/shared/plot/ticks';
-import { IconButton } from '@/shared/ui/button/buttons';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { ClearIcon, SelectIcon, ZoomSelectionIcon } from '@/shared/ui/icons/icons';
 import { useEscape } from '@/shared/ui/hooks/keys';
 import { InPlace, useSelectionPlace } from '@/shared/ui/slots';
-import { FieldTool, ToolButton } from '@/shared/ui/view/views';
+import { FieldTool } from '@/shared/ui/view/views';
 import { ColourBar } from './ColourBar';
 import { MapView } from './MapView';
 import { rescale, useZoom, type KeptZoom, type Region } from './useZoom';
@@ -87,20 +87,20 @@ export function SelectTools({
 }) {
   return (
     <span className="tool-group">
-      <ToolButton
+      <IconButton
         label={selecting ? 'Select: on (a drag draws a box)' : 'Select a box of the map'}
         pressed={selecting}
         onClick={() => setSelecting(!selecting)}
       >
         <SelectIcon />
-      </ToolButton>
-      <ToolButton
+      </IconButton>
+      <IconButton
         label="Zoom to the selection"
         disabled={selection === null}
         onClick={() => selection && zoom.zoomTo(selection)}
       >
         <ZoomSelectionIcon />
-      </ToolButton>
+      </IconButton>
     </span>
   );
 }
@@ -294,7 +294,7 @@ export function MapPanel({
       {values && selection !== null && saysSelection && (
         <InPlace name="selection">
           <span>{selectionText(selection, readValues, nx, unit, pixels ? null : frame)}</span>
-          <IconButton label="Clear the selection (Esc)" onClick={() => select(null)}>
+          <IconButton size="small" label="Clear the selection (Esc)" onClick={() => select(null)}>
             <ClearIcon />
           </IconButton>
         </InPlace>

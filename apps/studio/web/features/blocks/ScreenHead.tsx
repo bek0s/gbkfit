@@ -6,7 +6,8 @@
 import type { ReactNode } from 'react';
 import type { Saving } from '@/features/drafts/useSaving';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
-import { BarButton, Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { useControlKeys } from '@/shared/ui/hooks/keys';
 import { RedoIcon, UndoIcon } from '@/shared/ui/icons/icons';
 import { InPlace } from '@/shared/ui/slots';
@@ -90,13 +91,14 @@ function SaveControls({ saving: s }: { saving: Saving }) {
   return (
     <>
       <UndoRedo undo={s.undo} redo={s.redo} canUndo={s.canUndo} canRedo={s.canRedo} />
-      <BarButton
+      <Button
+        kind="bare"
         disabled={!s.dirty || s.lacking > 0}
         title="Back to what is saved"
         onClick={s.revert}
       >
         Revert
-      </BarButton>
+      </Button>
       <SaveButton
         disabled={!s.dirty || older}
         saving={s.saving}
@@ -121,7 +123,7 @@ export function SaveButton({
 }) {
   return (
     <span className="bar-save">
-      <Button kind="primary" full disabled={disabled || saving} title={title} onClick={onClick}>
+      <Button kind="primary" disabled={disabled || saving} title={title} onClick={onClick}>
         {saving ? 'Saving…' : 'Save'}
       </Button>
     </span>
@@ -149,26 +151,12 @@ export function UndoRedo({
   });
   return (
     <div className="bar-history" role="group" aria-label="History">
-      <button
-        type="button"
-        className="bar-button bar-icon"
-        onClick={undo}
-        disabled={!canUndo}
-        title="Undo (Ctrl+Z)"
-        aria-label="Undo"
-      >
+      <IconButton onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" label="Undo">
         <UndoIcon />
-      </button>
-      <button
-        type="button"
-        className="bar-button bar-icon"
-        onClick={redo}
-        disabled={!canRedo}
-        title="Redo (Ctrl+Shift+Z)"
-        aria-label="Redo"
-      >
+      </IconButton>
+      <IconButton onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" label="Redo">
         <RedoIcon />
-      </button>
+      </IconButton>
     </div>
   );
 }

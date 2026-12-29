@@ -4,6 +4,8 @@
 // folds them all and what adds one; see FoldAll, AddMenu), each a line
 // that unfolds into its body (see PieceHead).
 import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { Button } from '../button/Button';
+import { IconButton } from '../button/IconButton';
 import {
   Chevron,
   DotsSign,
@@ -152,9 +154,9 @@ export function PieceHead({
             returnFocus={false}
             entries={entries}
             target={
-              <button type="button" className="sh-icon" title={menuTitle} aria-label="Its actions">
+              <IconButton size="row" title={menuTitle} label="Its actions">
                 <DotsSign />
-              </button>
+              </IconButton>
             }
           />
         </span>
@@ -179,18 +181,17 @@ export function EyeButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className="sh-icon"
+    <IconButton
+      size="row"
       title={isHidden ? 'Show in the picture' : 'Hide in the picture (not saved)'}
-      aria-label={`${isHidden ? 'Show' : 'Hide'} ${what} in the picture`}
+      label={`${isHidden ? 'Show' : 'Hide'} ${what} in the picture`}
       onClick={(event) => {
         event.stopPropagation();
         onClick();
       }}
     >
       {isHidden ? <HiddenSign /> : <ShownSign />}
-    </button>
+    </IconButton>
   );
 }
 
@@ -257,15 +258,9 @@ export function FoldAll({
   if (!canUnfold && !canFold) return null;
   const title = `${canUnfold ? 'Unfold' : 'Fold'} every ${what}`;
   return (
-    <button
-      type="button"
-      className="sh-icon"
-      title={title}
-      aria-label={title}
-      onClick={canUnfold ? onUnfold : onFold}
-    >
+    <IconButton size="row" label={title} onClick={canUnfold ? onUnfold : onFold}>
       {canUnfold ? <UnfoldAllSign /> : <FoldAllSign />}
-    </button>
+    </IconButton>
   );
 }
 
@@ -275,9 +270,9 @@ export function AddButton({
   ...rest
 }: { what?: string } & Omit<ComponentPropsWithRef<'button'>, 'type' | 'className' | 'children'>) {
   return (
-    <button {...rest} type="button" className="sh-add">
+    <Button {...rest} kind="text">
       + Add{what && ` ${what}`}
-    </button>
+    </Button>
   );
 }
 

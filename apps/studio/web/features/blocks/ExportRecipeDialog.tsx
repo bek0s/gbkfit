@@ -6,7 +6,7 @@ import { tokenUrl } from '@/shared/api/client';
 import { useRecipe } from '@/shared/api/queries';
 import { sizeText } from '@/shared/lib/format';
 import { download } from '@/shared/lib/save';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Check } from '@/shared/ui/field/inputs';
 import { Dialog, DialogList } from '@/shared/ui/overlay/overlays';
 

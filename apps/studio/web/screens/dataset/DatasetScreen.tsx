@@ -64,7 +64,7 @@ import {
 import type { Problem } from '@/shared/lib/problems';
 import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import type { Region } from '@/shared/map/useZoom';
-import { BarButton, Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Segments } from '@/shared/ui/field/inputs';
 import { Section } from '@/shared/ui/sheet/section';
@@ -159,9 +159,9 @@ export function NewDataset() {
           }
         >
           <UndoRedo {...editor.state} />
-          <BarButton title="Leaves without making it" onClick={leave}>
+          <Button kind="bare" title="Leaves without making it" onClick={leave}>
             Discard
-          </BarButton>
+          </Button>
           <SaveButton
             disabled={hasErrors(problems) || editor.reading}
             saving={commit.busy}
@@ -377,9 +377,9 @@ function EditDataset({
           menu={<HeadMenu label="The dataset" title="Copy its config" entries={copying.entries} />}
         >
           <UndoRedo {...editor.state} />
-          <BarButton title="Leaves it as it was" onClick={onDone}>
+          <Button kind="bare" title="Leaves it as it was" onClick={onDone}>
             Cancel
-          </BarButton>
+          </Button>
           <SaveButton
             disabled={hasErrors(problems) || editor.reading || !dirty}
             saving={commit.busy}

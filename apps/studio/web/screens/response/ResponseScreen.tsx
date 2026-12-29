@@ -50,6 +50,7 @@ import { UNSTRETCHED, type Stretch } from '@/shared/map/stretch';
 import { CutPlot } from '@/shared/plot/CutPlot';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
 import { ticks } from '@/shared/plot/ticks';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { ChoiceBox, Fact, NumberInput, Row } from '@/shared/ui/field/fields';
 import { splitQuantity, Segments } from '@/shared/ui/field/inputs';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
@@ -61,7 +62,7 @@ import { Section } from '@/shared/ui/sheet/section';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { InPlace } from '@/shared/ui/slots';
 import { ProblemField, ProblemsProvider } from '@/shared/ui/state/Problems';
-import { BeforeError, Picture, ToolBar, ToolButton, ToolMenu } from '@/shared/ui/view/views';
+import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
 
 type Family = 'psf' | 'lsf';
 
@@ -393,7 +394,7 @@ function DrawnOn({
         />
         {isPsf && (
           <>
-            <ToolButton
+            <IconButton
               label={
                 linked
                   ? 'x and y are one: click to let them differ'
@@ -406,7 +407,7 @@ function DrawnOn({
               }}
             >
               {linked ? <LinkIcon /> : <UnlinkIcon />}
-            </ToolButton>
+            </IconButton>
             <SizeField
               value={y}
               label={`${what}, y`}

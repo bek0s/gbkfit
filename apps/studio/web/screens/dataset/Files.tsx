@@ -50,7 +50,8 @@ import { useFileSource, type FileSource } from '@/features/data-files/FileSource
 import type { ArrayInfo } from '@/shared/api/contract';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { Button, Close } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { RemoveButton } from '@/shared/ui/button/RemoveButton';
 import { NumberField, Segments } from '@/shared/ui/field/inputs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { FoldScope } from '@/shared/ui/sheet/fold';
@@ -206,7 +207,7 @@ function MapPiece({
         summary={data.array?.name || data.file?.split('/').pop() || '–'}
         open={open}
         onFold={() => setOpen(!open)}
-        end={onRemove && <Close label={`Remove ${name.toLowerCase()}`} onClick={onRemove} />}
+        end={onRemove && <RemoveButton label={`Remove ${name.toLowerCase()}`} onClick={onRemove} />}
       />
       <div className="sh-piece-body" hidden={!open}>
         <FoldScope id={id} open={unfold}>
@@ -500,7 +501,9 @@ function Row({
       <div className="ds-row-line">
         <span className="ds-row-label">{title}</span>
         <div className="file-lines">{children(onFile ? source : null)}</div>
-        {onRemove && <Close label={`Remove ${title.toLowerCase()}`} onClick={onRemove} />}
+        {onRemove && (
+          <RemoveButton faint label={`Remove ${title.toLowerCase()}`} onClick={onRemove} />
+        )}
       </div>
       {source.status}
       {source.hidden}
@@ -829,13 +832,13 @@ function CompanionLines({
         <FileLine>
           <FilePair label="unit" marked="error">
             <span className="file-text file-unread">{found?.unit}</span>
-            <button
-              className="ds-link"
+            <Button
+              kind="link"
               onClick={onUnit}
               title={`Read them in the unit of the data, ${unit}, as their kind has it, whatever their header says`}
             >
               read as the data, {unit}
-            </button>
+            </Button>
           </FilePair>
         </FileLine>
       )}

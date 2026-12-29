@@ -7,8 +7,9 @@ import { countsText, kindOf } from '@/entities/project/blockKinds';
 import type { Reference } from '@/entities/project/links';
 import { useJobs, useProject, useRunningPaths, useRunsWithResults } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
-import { Button, Named } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Dialog, DialogList } from '@/shared/ui/overlay/overlays';
+import { Named } from '@/shared/ui/text/Named';
 import type { SharedAnswer, SharedBlock } from './questions';
 
 export function SharedBlockDialog({

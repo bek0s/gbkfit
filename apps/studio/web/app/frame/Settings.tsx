@@ -26,10 +26,10 @@ import { COLOUR_MAPS, gradientOf, setColourMap, stopsOf, useColourMap } from '@/
 import { STEPS, THEMES, type Scheme } from '@/shared/design/palette';
 import { setTheme, useTheme } from '@/shared/design/theme';
 import { useTokens } from '@/shared/design/tokens';
-import { NavItem } from '@/shared/ui/button/buttons';
 import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Check, Segments } from '@/shared/ui/field/inputs';
 import { CheckIcon } from '@/shared/ui/icons/icons';
+import { NavItem } from '@/shared/ui/list/NavItem';
 import { Dialog } from '@/shared/ui/overlay/overlays';
 import { setSheetSide, useSheetSide, type SheetSide } from '@/shared/ui/sheet/sheet';
 

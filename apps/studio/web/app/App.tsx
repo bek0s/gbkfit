@@ -14,7 +14,7 @@ import { DraftQuestions } from '@/features/drafts/DraftQuestions';
 import { Welcome } from '@/screens/home/Welcome';
 import { useProject, useProjects } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { PlacesProvider } from '@/shared/ui/slots';
 import { ErrorBoundary } from '@/shared/ui/state/ErrorBoundary';
 import { Bar } from './frame/Bar';

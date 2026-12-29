@@ -15,8 +15,8 @@ import { FitTable } from '@/screens/fit/FitsOverview';
 import { useNotes, useProject, useSaveNotes } from '@/shared/api/queries';
 import { when } from '@/shared/lib/format';
 import { useUnsaved } from '@/shared/lib/unsaved';
-import { Button } from '@/shared/ui/button/buttons';
-import { RemoveButton } from '@/shared/ui/overlay/overlays';
+import { Button } from '@/shared/ui/button/Button';
+import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/sheet';
 import { TableHeading } from '@/shared/ui/table/table';
 
@@ -98,15 +98,15 @@ function Recent() {
       <h2>Recent</h2>
       {blocks.length === 0 && <p className="note">None</p>}
       {blocks.slice(0, RECENT).map(({ screen, at }) => (
-        <div key={`${screen.folder}/${screen.name}`} className="ui-line ui-removable">
+        <div key={`${screen.folder}/${screen.name}`} className="ui-line" data-removable>
           <button type="button" onClick={() => go(screen)}>
             {BLOCK_ICONS[screen.folder]}
             <b>{screen.name}</b>
             <small>{when(at)}</small>
           </button>
-          <RemoveButton
+          <ItemRemoveButton
             label="Remove from Recent"
-            onRemove={() => changeMemory((memory) => withoutBlock(memory, project, screen))}
+            onClick={() => changeMemory((memory) => withoutBlock(memory, project, screen))}
           />
         </div>
       ))}

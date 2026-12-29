@@ -9,9 +9,9 @@ import { useState, type ReactNode } from 'react';
 import { usePVs, type PVDiagram } from '@/shared/api/queries';
 import { directionOf, skyAlong } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
+import { Button } from '@/shared/ui/button/Button';
 import { NumberInput } from '@/shared/ui/field/fields';
 import { Segments } from '@/shared/ui/field/inputs';
-import { TextTool } from '@/shared/ui/view/views';
 import { BAR, GAP, OVER, type Room } from './layout';
 import { MapBlock, useArrays, useMomentKinds } from './MapViews';
 import {
@@ -181,18 +181,20 @@ export function PVView(props: ViewProps) {
             </label>
             {axes && (
               <span className="tool-group">
-                <TextTool
+                <Button
+                  kind="framed"
                   onClick={() => setDrawn(cutThrough(shape, frame, axes.centre, axes.pa, 1 / 3))}
                 >
                   Major axis
-                </TextTool>
-                <TextTool
+                </Button>
+                <Button
+                  kind="framed"
                   onClick={() =>
                     setDrawn(cutThrough(shape, frame, axes.centre, axes.pa + 90, 1 / 3))
                   }
                 >
                   Minor axis
-                </TextTool>
+                </Button>
               </span>
             )}
           </>

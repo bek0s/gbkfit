@@ -1,0 +1,31 @@
+@layer parts {
+  .button {
+    flex: none;
+  }
+  .button[data-faint] {
+    color: var(--muted);
+  }
+
+  /* of an item of a list, seen while the pointer is on the item, which is
+     marked with data-removable */
+  .item {
+    width: 20px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--fg2);
+    font-size: 16px;
+    line-height: 20px;
+    opacity: 0;
+  }
+  [data-removable]:is(:hover, [data-hovered]) .item,
+  .item:focus-visible {
+    opacity: 1;
+  }
+  .item:hover {
+    background: var(--line);
+    color: var(--fg);
+  }
+}

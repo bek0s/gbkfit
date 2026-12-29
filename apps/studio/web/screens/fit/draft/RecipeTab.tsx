@@ -78,7 +78,7 @@ import {
 } from '@/shared/api/queries';
 import { inSentence, significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { ChoiceBox, Fact, Row } from '@/shared/ui/field/fields';
 import { Choices } from '@/shared/ui/field/inputs';
 import type { MenuEntry } from '@/shared/ui/overlay/overlays';
@@ -255,9 +255,9 @@ function Piece({
           end={
             isFixed &&
             open && (
-              <button type="button" className="sh-add" title={`Open ${piece}`} onClick={open}>
+              <Button kind="text" title={`Open ${piece}`} onClick={open}>
                 Open
-              </button>
+              </Button>
             )
           }
         />

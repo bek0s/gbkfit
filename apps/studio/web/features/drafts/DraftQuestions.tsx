@@ -2,7 +2,7 @@
 // project/place), and as they are saved (see questions.ts).
 import { leaving } from '@/entities/project/place';
 import { useStore } from '@/shared/lib/store';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Dialog } from '@/shared/ui/overlay/overlays';
 import { changedElsewhere, sharedBlock } from './questions';
 import { SharedBlockDialog } from './SharedBlockDialog';

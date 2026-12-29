@@ -45,20 +45,15 @@ import type { Scale } from '@/shared/map/scale';
 import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
 import { useZoom, type KeptZoom } from '@/shared/map/useZoom';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { ChoiceBox } from '@/shared/ui/field/fields';
 import { Segments } from '@/shared/ui/field/inputs';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Caret, MaximizeSign, RestoreSign } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { AddButton } from '@/shared/ui/sheet/pieces';
-import {
-  BeforeError,
-  Picture,
-  TextTool,
-  ToolBar,
-  ToolButton,
-  ToolMenu,
-} from '@/shared/ui/view/views';
+import { BeforeError, Picture, ToolBar, ToolMenu } from '@/shared/ui/view/views';
 import { LIGHT_SCALES } from './light';
 import { PaneScope, PaneTools, PaneToolsPlace, PaneToolsProvider } from './paneTools';
 import { Profiles, PROFILE_QUANTITIES, type ProfileQuantity } from './Profiles';
@@ -383,10 +378,10 @@ export function Views(props: ViewsProps) {
             target={<AddButton what="view" title="Add a view (drag its head to place it)" />}
           />
           {isolated !== null && (
-            <TextTool title="Show all in the views" onClick={onShowAll}>
+            <Button kind="framed" title="Show all in the views" onClick={onShowAll}>
               {isolated} alone
               <ClearIcon />
-            </TextTool>
+            </Button>
           )}
           <span className="gv-status">
             {why === 'problems' ? (
@@ -650,16 +645,16 @@ function ViewHead(props: IDockviewPanelHeaderProps<{ view: ViewKind }>) {
       )}
       <span className="gv-tools">
         <PaneToolsPlace pane={props.api.id} />
-        <ToolButton
+        <IconButton
           label={isMaximized ? 'Back to the views' : 'Maximise it'}
           pressed={isMaximized || undefined}
           onClick={() => (isMaximized ? props.api.exitMaximized() : props.api.maximize())}
         >
           {isMaximized ? <RestoreSign /> : <MaximizeSign />}
-        </ToolButton>
-        <ToolButton label="Close it" onClick={() => props.api.close()}>
+        </IconButton>
+        <IconButton label="Close it" onClick={() => props.api.close()}>
           <ClearIcon />
-        </ToolButton>
+        </IconButton>
       </span>
     </div>
   );

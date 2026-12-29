@@ -10,7 +10,7 @@ import { useChannelsOf, useProfilesOf, useSpectra } from '@/shared/api/queries';
 import { nearestIndex } from '@/shared/lib/series';
 import { unitText } from '@/shared/lib/units';
 import { PictureName } from '@/shared/map/MapPanel';
-import { IconButton } from '@/shared/ui/button/buttons';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { useEscape, useStepKeys } from '@/shared/ui/hooks/keys';
 import { ClearIcon } from '@/shared/ui/icons/icons';
 import { Stepper } from '@/shared/ui/view/views';
@@ -261,7 +261,7 @@ function Spectrum({
         }
       >
         {pixel && (
-          <IconButton label="The whole galaxy (Esc)" onClick={() => onPixel(null)}>
+          <IconButton size="small" label="The whole galaxy (Esc)" onClick={() => onPixel(null)}>
             <ClearIcon />
           </IconButton>
         )}

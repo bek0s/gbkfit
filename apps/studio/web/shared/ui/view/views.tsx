@@ -6,6 +6,8 @@
 // (see FieldTool) and what is done with the picture (see ToolMenu).
 import { useElementSize } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '../button/Button';
+import { IconButton } from '../button/IconButton';
 import { ZoomWholeIcon } from '../icons/icons';
 import { AfterSign, BeforeSign, Caret, MinusSign, PlusSign } from '../icons/signs';
 import { DropMenu, type MenuEntry } from '../overlay/overlays';
@@ -244,59 +246,6 @@ function MoreTab({ label, entries }: { label: string; entries: MenuEntry[] }) {
   );
 }
 
-// A button of the tools of an icon, pressed while what it turns on is on;
-// its label is its tooltip, unless it has another (e.g. why it is off);
-// bad: what it does failed
-export function ToolButton({
-  label,
-  title = label,
-  pressed,
-  bad,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  title?: string;
-  pressed?: boolean;
-  bad?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="tool-button"
-      title={title}
-      aria-label={label}
-      aria-pressed={pressed}
-      data-bad={bad || undefined}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-// A button of the tools of a word, framed
-export function TextTool({
-  title,
-  onClick,
-  children,
-}: {
-  title?: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button type="button" className="tool-text" title={title} onClick={onClick}>
-      {children}
-    </button>
-  );
-}
-
 // A button of the tools that opens a menu
 export function ToolMenu({
   label,
@@ -316,10 +265,10 @@ export function ToolMenu({
       width={width}
       entries={entries}
       target={
-        <button type="button" className="tool-text" title={label}>
+        <Button kind="framed" title={label}>
           {text}
           <Caret />
-        </button>
+        </Button>
       }
     />
   );
@@ -342,13 +291,13 @@ export function Stepper({
 }) {
   return (
     <span className="stepper">
-      <ToolButton label={before} disabled={!onBefore} onClick={() => onBefore?.()}>
+      <IconButton label={before} disabled={!onBefore} onClick={() => onBefore?.()}>
         <BeforeSign />
-      </ToolButton>
+      </IconButton>
       <span className="stepper-text">{text}</span>
-      <ToolButton label={after} disabled={!onAfter} onClick={() => onAfter?.()}>
+      <IconButton label={after} disabled={!onAfter} onClick={() => onAfter?.()}>
         <AfterSign />
-      </ToolButton>
+      </IconButton>
     </span>
   );
 }
@@ -372,17 +321,17 @@ export function FieldTool({
     <span className="field-tool">
       <span className="field-steps">
         <span className="field-name">Field</span>
-        <ToolButton label="Zoom out" disabled={!onWider} onClick={() => onWider?.()}>
+        <IconButton label="Zoom out" disabled={!onWider} onClick={() => onWider?.()}>
           <MinusSign />
-        </ToolButton>
+        </IconButton>
         <span className="field-text">{text}</span>
-        <ToolButton label="Zoom in" disabled={!onNarrower} onClick={() => onNarrower?.()}>
+        <IconButton label="Zoom in" disabled={!onNarrower} onClick={() => onNarrower?.()}>
           <PlusSign />
-        </ToolButton>
+        </IconButton>
       </span>
-      <ToolButton label={whole} disabled={!onWhole} onClick={() => onWhole?.()}>
+      <IconButton label={whole} disabled={!onWhole} onClick={() => onWhole?.()}>
         <ZoomWholeIcon />
-      </ToolButton>
+      </IconButton>
     </span>
   );
 }

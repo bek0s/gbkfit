@@ -24,6 +24,7 @@ import type { useZoom, ZoomView } from '@/shared/map/useZoom';
 import { Compass, SkyMarks, type Beam } from '@/shared/map/SkyMarks';
 import { HANG } from '@/shared/plot/frame';
 import { ticks, tickText } from '@/shared/plot/ticks';
+import { Button } from '@/shared/ui/button/Button';
 import { Check } from '@/shared/ui/field/inputs';
 import { handleProps } from '@/shared/ui/hooks/drag';
 import { Caret } from '@/shared/ui/icons/signs';
@@ -193,10 +194,10 @@ export function PickTool({
       label={label}
       entries={entries}
       target={
-        <button type="button" className="tool-text" title={label}>
+        <Button kind="framed" title={label}>
           {text}
           <Caret />
-        </button>
+        </Button>
       }
     />
   );

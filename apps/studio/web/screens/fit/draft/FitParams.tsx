@@ -31,7 +31,7 @@ import { useFreeOptions } from '@/features/options/fitterOptions';
 import { Finder } from '@/features/parameters/ParamList';
 import { blockPath, usePieces, useProject } from '@/shared/api/queries';
 import { searchOf } from '@/shared/lib/search';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { useRowList } from '@/shared/ui/hooks/useRowList';
 import { ProblemField } from '@/shared/ui/state/Problems';
 import { nameInPiece, pieceOf, piecesOf, useParamEdits } from './edits';

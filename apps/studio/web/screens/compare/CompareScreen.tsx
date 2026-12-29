@@ -35,6 +35,8 @@ import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
 import { blockPath, useFittedRuns, usePiece, useProject, useSchema } from '@/shared/api/queries';
 import { grouped, significant, when } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { MoreIcon } from '@/shared/ui/icons/icons';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
 import { AddMenu, EyeButton, nothingToAdd, PieceBlock, PieceHead } from '@/shared/ui/sheet/pieces';
@@ -224,9 +226,9 @@ function Dataset({
         eye={null}
         end={
           isPiece && (
-            <button type="button" className="sh-add" title={`Open ${name}`} onClick={open}>
+            <Button kind="text" title={`Open ${name}`} onClick={open}>
               Open
-            </button>
+            </Button>
           )
         }
       />
@@ -398,9 +400,9 @@ function ResultLine({
           { label: 'Remove', onClick: onRemove },
         ]}
         target={
-          <button type="button" className="sh-icon" title="Open, remove" aria-label="Its actions">
+          <IconButton size="row" title="Open, remove" label="Its actions">
             <MoreIcon />
-          </button>
+          </IconButton>
         }
       />
     </div>

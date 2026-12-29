@@ -12,6 +12,7 @@ import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { useCreateBlock, useDevices, useProject, useSchema } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
 import { createStore, useStore } from '@/shared/lib/store';
+import { Button } from '@/shared/ui/button/Button';
 import { PlusIcon } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { Dialog, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
@@ -63,11 +64,11 @@ export function NewMenu() {
       label="New"
       entries={entries}
       target={
-        <button type="button" className="bar-button bar-new" title="New">
+        <Button kind="framed" className="bar-new" title="New">
           <PlusIcon />
           <span>New</span>
           <Caret />
-        </button>
+        </Button>
       }
     />
   );

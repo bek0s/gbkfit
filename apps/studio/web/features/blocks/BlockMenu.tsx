@@ -23,9 +23,11 @@ import {
   useRenameBlock,
 } from '@/shared/api/queries';
 import { inSentence } from '@/shared/lib/format';
-import { Button, Named } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { MoreIcon } from '@/shared/ui/icons/icons';
 import { Dialog, DialogList, DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
+import { Named } from '@/shared/ui/text/Named';
 import { ExportRecipeDialog } from './ExportRecipeDialog';
 
 // A block on its screen: whether it has edits, and what writes it as shown;
@@ -148,9 +150,9 @@ export function HeadMenu({
       returnFocus={false}
       entries={entries}
       target={
-        <button type="button" className="bar-button bar-icon" title={title} aria-label={label}>
+        <IconButton title={title} label={label}>
           <MoreIcon />
-        </button>
+        </IconButton>
       }
     />
   );

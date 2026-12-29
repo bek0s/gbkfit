@@ -69,7 +69,7 @@ import { offsetText, PictureName } from '@/shared/map/MapPanel';
 import { robustRange } from '@/shared/map/range';
 import { zoomed } from '@/shared/map/SkyMarks';
 import { SpectrumPlot } from '@/shared/plot/SpectrumPlot';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Fact, NumberInput, Row, Track } from '@/shared/ui/field/fields';
 import { Check } from '@/shared/ui/field/inputs';
 import { useProblemList } from '@/shared/ui/state/Problems';

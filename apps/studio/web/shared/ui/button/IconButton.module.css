@@ -1,0 +1,85 @@
+@layer parts {
+  /* The place of a button of a bar can say its size (--button-size, and that
+     of its icon, --button-icon), its colour (--button-color), its ground
+     under the pointer (--button-hover), and how faint it is while it cannot
+     be used (--button-off). */
+  .button {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+  }
+  .button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* of a bar of tools */
+  .button[data-size='tool'] {
+    --icon-size: var(--button-icon, 17px);
+    --sign-size: var(--button-icon, 16px);
+    width: var(--button-size, 28px);
+    height: var(--button-size, 28px);
+    color: var(--button-color, var(--fg));
+
+    &:hover:not(:disabled) {
+      background: var(--button-hover, var(--panel2));
+    }
+    &[aria-pressed='true'] {
+      background: var(--sel);
+      color: var(--accent-text);
+    }
+    &:disabled {
+      color: var(--muted);
+      opacity: var(--button-off, 0.6);
+    }
+  }
+
+  /* of a row, on whose ground it has to be seen */
+  .button[data-size='row'] {
+    width: 24px;
+    height: 24px;
+    color: var(--muted);
+
+    & > svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.7;
+    }
+    &:is(:hover:not(:disabled), [aria-expanded='true']) {
+      background: color-mix(in srgb, var(--fg) 13%, transparent);
+      color: var(--fg);
+    }
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  /* beside a text */
+  .button[data-size='small'] {
+    --icon-size: 15px;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    color: var(--mantine-color-gray-light-color);
+
+    &:hover:not(:disabled) {
+      background: var(--mantine-color-gray-light-hover);
+    }
+    &:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    &:disabled {
+      color: var(--muted);
+      opacity: 0.6;
+    }
+  }
+
+  .button[data-bad] {
+    color: var(--err);
+  }
+}

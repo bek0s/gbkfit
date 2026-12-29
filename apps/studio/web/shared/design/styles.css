@@ -10,11 +10,6 @@
    var(--text-label); see fonts.ts. The only sizes written here are those
    of signs drawn as icons, e.g. a plus) */
 
-/* what cannot be used, of Mantine too */
-button:disabled {
-  cursor: default;
-}
-
 /* the frame: the bar over the rail and the stage, and the bar at the foot;
    the bars and the rail of one shade, a step from that of the window.
    Narrower windows first lose words, then room: the width of the search,
@@ -82,33 +77,12 @@ button:disabled {
 }
 .bar-actions {
   justify-content: flex-end;
+  --button-height: 28px;
+  --button-room: 10px;
+  --button-line: 1.4;
 }
-.bar-button {
+.bar-actions > * {
   flex: none;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--fg);
-  white-space: nowrap;
-  --icon-size: 17px;
-}
-.bar-button:hover:not(:disabled),
-.bar-button[aria-expanded='true'] {
-  background: var(--panel2);
-}
-.bar-button:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-}
-.bar-icon {
-  width: 28px;
-  padding: 0;
 }
 .bar-arrows,
 .bar-history {
@@ -204,22 +178,11 @@ button:disabled {
   flex: none;
   width: 74px;
   margin-left: 4px;
-}
-.bar-save .mantine-Button-inner {
-  justify-content: center;
-}
-.bar-actions .ui-button {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  font: var(--text-body);
-}
-.bar-actions .ui-button-primary {
-  font-weight: 600;
+  display: grid;
 }
 .bar-new {
-  border: 1px solid var(--line2);
-  background: var(--field);
+  gap: 5px;
+  padding: 0 9px;
 }
 .goto {
   flex: none;
@@ -638,31 +601,10 @@ button:disabled {
   color: var(--fg2);
   font-variant-numeric: tabular-nums;
 }
-.ui-remove {
-  width: 20px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--fg2);
-  font-size: 16px;
-  line-height: 20px;
-  opacity: 0;
-}
-.ui-line .ui-remove {
+.ui-line > [aria-label] {
   position: absolute;
   right: 4px;
   top: 4px;
-}
-.ui-removable:hover .ui-remove,
-.ui-removable[data-hovered] .ui-remove,
-.ui-remove:focus-visible {
-  opacity: 1;
-}
-.ui-remove:hover {
-  background: var(--line);
-  color: var(--fg);
 }
 
 /* the body of a screen that edits a block: its sheet beside its picture
@@ -728,7 +670,7 @@ button:disabled {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
-.tool-button.sheet-fold {
+.sheet-fold {
   position: absolute;
   z-index: 1;
   top: 6px;
@@ -980,68 +922,8 @@ button:disabled {
   gap: 2px;
   white-space: nowrap;
 }
-.tool-button {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--fg);
-  --icon-size: 17px;
-}
-.tool-button:hover:not(:disabled) {
-  background: var(--panel2);
-}
-.tool-button[aria-pressed='true'] {
-  background: var(--sel);
-  color: var(--accent-text);
-}
-:is(.tool-button, .fit-run)[data-bad] {
+.fit-run[data-bad] {
   color: var(--err);
-}
-.tool-button:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-}
-/* (the focus of every button: a ring within it, or, of one that is only a
-   text, about it) */
-:is(
-  .tool-button,
-  .tool-text,
-  .bar-button,
-  .sh-icon,
-  .sh-add,
-  .ui-icon-button,
-  .ui-item-menu-button
-):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-:is(.ob-add, .ds-link):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.tool-text {
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 9px 0 10px;
-  border: 1px solid var(--line2);
-  border-radius: 5px;
-  background: var(--field);
-  color: var(--fg);
-  white-space: nowrap;
-  --icon-size: 12px;
-  --icon-color: var(--muted);
-}
-.tool-text:hover,
-.tool-text[aria-expanded='true'] {
-  background: var(--panel2);
 }
 .stepper {
   margin-left: -8px;
@@ -2364,7 +2246,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .recipe .sh-piece-body {
   padding-left: calc(var(--in) + 54px);
 }
-.recipe .sh-piece-head :is(.sh-fold, .sh-icon) {
+.recipe .sh-piece-head :is(.sh-fold, button[data-size='row']) {
   margin-block: 0;
 }
 .recipe-mark {
@@ -2558,28 +2440,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   overflow: auto;
 }
 
-/* the components of Mantine, as the page shows them (see shared/ui):
-   rows of lists, a chevron, the tabs of the bar, panels, callouts */
-.ui-nav {
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-.ui-nav .mantine-NavLink-label {
-  font: var(--text-body);
-}
-.ui-nav-mono .mantine-NavLink-label {
-  font: var(--text-data);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ui-nav .mantine-NavLink-section[data-position='left'] {
-  margin-inline-end: 6px;
-}
-.ui-nav .mantine-NavLink-section[data-position='right'] small {
-  font: var(--text-caption);
-  color: var(--muted);
-}
 .ui-chevron {
   display: inline-block;
   width: 9px;
@@ -2591,24 +2451,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   transform: rotate(90deg);
 }
 
-/* controls and text */
-.ui-button {
-  font-weight: 400;
-}
-/* (one that cannot be used keeps its look, faint; the filled ones, a grey
-   ground) */
-.ui-button:is(.ui-button-plain, .ui-button-quiet, .ui-button-small):disabled {
-  border-color: var(--line);
-  background: none;
-  color: var(--muted);
-}
-.ui-button:is(.ui-button-quiet, .ui-button-small):disabled {
-  border-color: transparent;
-}
-.ui-button-primary,
-.ui-button-danger {
-  font-weight: 600;
-}
 .note {
   margin: 0;
   color: var(--muted);
@@ -2662,11 +2504,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 }
 .bar-name .problem-field .name-input {
   margin-left: 0;
-}
-/* (the device a fit runs on, if the machine has it not) */
-.bar-actions .ui-button[data-bad] {
-  color: var(--err);
-  border-color: var(--err);
 }
 /* (the name of a block, which a click renames: framed as it is hovered,
    an input laid over the name typed as it is renamed, out of the flow, so
@@ -2735,9 +2572,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
   column-gap: 4px;
   padding: 4px 0;
 }
-.form-file > .ui-close {
+.form-file > [data-part='remove'] {
   margin: 0 -3px 0 0;
-  color: var(--muted);
 }
 
 /* (the components of Mantine, as the page shows them: see shared/ui) */
@@ -2919,35 +2755,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   height: 12px;
   margin-left: 16px;
   border-radius: 2px;
-}
-.ui-icon-button[data-disabled] {
-  background: none;
-  color: var(--muted);
-  opacity: 0.6;
-}
-/* (a chip: on the panel, in the text of the page; quiet, dimmer) */
-.ui-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 22px;
-  padding: 0 2px 0 7px;
-  border: 1px solid var(--muted);
-  border-radius: 4px;
-  background: var(--panel2);
-  color: var(--fg);
-  font: var(--text-data-small);
-  white-space: nowrap;
-}
-.ui-chip-text {
-  display: block;
-  line-height: 20px;
-}
-.ui-chip-remove {
-  color: var(--muted);
-}
-.ui-chip-remove:hover {
-  color: var(--fg);
 }
 .spectrum-figure {
   flex: none;
@@ -3205,14 +3012,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .ui-removable .mantine-Menu-itemSection {
   margin-right: -4px;
 }
-/* (the name of a thing in a sentence) */
-.ui-named {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--line);
-  font: var(--text-data);
-  overflow-wrap: anywhere;
-}
 .ui-point-menu {
   position: absolute;
   width: 0;
@@ -3321,17 +3120,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .ui-filter:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-/* A tag of what a thing is, in the colour of its kind (see Tag) */
-.ui-tag {
-  flex: none;
-  padding: 0 5px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font: var(--text-data-small);
-  font-size: 10.5px;
-  line-height: 14px;
-  white-space: nowrap;
 }
 /* (a choice of a few: a track, the one chosen raised from it) */
 .ui-segments {
@@ -4275,6 +4063,8 @@ tr[data-limit] .fit-line i:not([data-start]) {
   margin-left: auto;
   opacity: 0;
   transition: opacity 0.1s;
+  --button-size: 26px;
+  --button-icon: 14px;
 }
 :is(.gv-switches, .gv-switch-menu) ~ .gv-tools {
   margin-left: 0;
@@ -4283,12 +4073,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
 .gv-tools:focus-within,
 .gv-tools:has([aria-pressed='true']) {
   opacity: 1;
-}
-.gv-tools .tool-button {
-  width: 26px;
-  height: 26px;
-  --icon-size: 14px;
-  --sign-size: 14px;
 }
 .gv-body {
   position: relative;
@@ -4505,7 +4289,7 @@ button.sh-num[aria-expanded='true'] {
   padding-top: 4px;
   border-top: 1px solid var(--line);
 }
-:is(.gm-trait, .gm-rings) .sh-control > .ui-close {
+:is(.gm-trait, .gm-rings) .sh-control > [data-part='remove'] {
   position: absolute;
   right: -18px;
   width: 18px;
@@ -4513,7 +4297,7 @@ button.sh-num[aria-expanded='true'] {
   opacity: 0;
   transition: opacity 0.1s;
 }
-:is(.gm-trait, .gm-rings):is(:hover, :focus-within) .sh-control > .ui-close {
+:is(.gm-trait, .gm-rings):is(:hover, :focus-within) .sh-control > [data-part='remove'] {
   opacity: 1;
 }
 /* (options as a form: other options of an item, or those no row takes) */
@@ -4732,9 +4516,8 @@ button.sh-num[aria-expanded='true'] {
 .ds-row-line :is(.file-none, .file-sum-name) {
   line-height: 22px;
 }
-.ds-row-line > .ui-close {
+.ds-row-line > [data-part='remove'] {
   margin: 0 -6px 0 8px;
-  color: var(--muted);
 }
 .ds-row-label {
   font: var(--text-label);
@@ -4820,17 +4603,14 @@ button.sh-num[aria-expanded='true'] {
   margin-top: 8px;
   font: var(--text-label);
   color: var(--muted);
+  --button-height: 22px;
+  --button-room: 8px;
+  --button-line: 1.4;
 }
 .ds-to {
   font: var(--text-label);
   color: var(--muted);
   text-align: center;
-}
-.ds-part > .ui-button,
-.ds-preview > .ui-button {
-  height: 22px;
-  padding: 0 8px;
-  font: var(--text-label);
 }
 .ds-screen .ui-check {
   display: flex;
@@ -4848,6 +4628,9 @@ button.sh-num[aria-expanded='true'] {
   margin-top: 10px;
   font: var(--text-label);
   color: var(--muted);
+  --button-height: 22px;
+  --button-room: 8px;
+  --button-line: 1.4;
 }
 
 /* (how a dataset of the project was made) */
@@ -4867,22 +4650,6 @@ button.sh-num[aria-expanded='true'] {
 }
 .ds-original[data-gone] {
   color: var(--muted);
-}
-.ds-link {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-text);
-  font: var(--text-label);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.ds-link:hover {
-  text-decoration-thickness: 2px;
-}
-.ds-danger {
-  color: var(--err);
 }
 
 /* what a picture says while it has nothing to show */
@@ -4907,21 +4674,6 @@ button.sh-num[aria-expanded='true'] {
   margin: 0 0 6px 6px;
   padding-left: 10px;
   border-left: 2px solid var(--line2);
-}
-.ob-add {
-  justify-self: start;
-  margin: 2px 0 0 4px;
-  padding: 3px 8px;
-  border: 1px dashed var(--line2);
-  border-radius: 5px;
-  background: none;
-  color: var(--muted);
-  font: var(--text-label);
-  cursor: pointer;
-}
-.ob-add:hover {
-  color: var(--fg);
-  border-color: var(--fg2);
 }
 /* (its kind: the first and largest choice, its title and what it is) */
 .ob-kind {
@@ -5197,57 +4949,6 @@ button.sh-num[aria-expanded='true'] {
   display: flex;
   gap: 14px;
 }
-.sh-icon {
-  width: 24px;
-  height: 24px;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-/* (its hover a tint of the text, to show on any ground: the hover and the
-   selection of the line of a piece too; so while its menu is open) */
-.sh-icon:not(:disabled):hover,
-.sh-icon[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--fg) 13%, transparent);
-  color: var(--fg);
-}
-.sh-icon:disabled {
-  color: var(--muted);
-  opacity: 0.4;
-  cursor: default;
-}
-.sh-icon svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* (what adds, in words) */
-.sh-add {
-  flex: none;
-  height: 24px;
-  padding: 0 6px;
-  margin: 0 -6px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--fg2);
-  font: var(--text-label);
-  white-space: nowrap;
-}
-.sh-add:hover,
-.sh-add[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--fg) 13%, transparent);
-  color: var(--fg);
-}
 .sh-note {
   margin: 0;
   color: var(--muted);
@@ -5367,7 +5068,7 @@ button.sh-num[aria-expanded='true'] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sh-piece-head .sh-icon {
+.sh-piece-head button[data-size='row'] {
   margin-top: -2px;
 }
 /* (the room of an eye, on a line of a piece that has none yet) */
@@ -5420,8 +5121,8 @@ button.sh-num[aria-expanded='true'] {
   > :is(
     .sh-num:not(.sh-text, .sh-choice),
     .sh-pair:not([data-count], [data-from]),
-    .sh-icon,
-    .ui-close
+    button[data-size],
+    [data-part='remove']
   ) {
   flex: none;
 }
@@ -6495,44 +6196,12 @@ button.sh-num[aria-expanded='true'] {
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
+  --button-size: 26px;
+  --button-color: var(--muted);
+  --button-off: 0.45;
 }
-.ov-acts :is(.tool-button, .ui-item-menu-button) {
-  width: 26px;
-  height: 26px;
-  color: var(--muted);
-  opacity: 1;
-}
-.ov-row:is(:hover, :focus-visible) .ov-acts :is(.tool-button, .ui-item-menu-button):not(:disabled) {
-  color: var(--fg);
-}
-.ov-acts .tool-button:disabled {
-  opacity: 0.45;
-}
-/* (the menu of an item of a list, see shared/ui/overlay/itemMenu: its
-   button shows as the pointer, or the focus, is on the item) */
-.ui-item-menu {
-  position: relative;
-}
-.ui-item-menu-button {
-  width: 26px;
-  height: 24px;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--muted);
-  vertical-align: middle;
-  opacity: 0;
-  cursor: pointer;
-}
-.ui-item-menu-button[aria-expanded='true'] {
-  opacity: 1;
-}
-.ui-item-menu-button:hover {
-  background: var(--panel);
-  color: var(--fg);
+.ov-row:is(:hover, :focus-visible) .ov-acts {
+  --button-color: var(--fg);
 }
 .name-input-row {
   position: absolute;

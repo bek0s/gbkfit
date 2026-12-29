@@ -16,6 +16,8 @@ import type { ProjectInfo } from '@/shared/api/contract';
 import { usePieceFolders, useProject, useSchema } from '@/shared/api/queries';
 import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { BackIcon, ForwardIcon, Logo } from '@/shared/ui/icons/icons';
 import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu, type MenuEntry } from '@/shared/ui/overlay/overlays';
@@ -56,26 +58,16 @@ export function Bar() {
       <div className="bar-middle">
         {project !== null && (
           <div className="bar-arrows">
-            <button
-              type="button"
-              className="bar-button bar-icon"
-              title="Back"
-              aria-label="Back"
-              disabled={!hasBefore}
-              onClick={() => window.history.back()}
-            >
+            <IconButton label="Back" disabled={!hasBefore} onClick={() => window.history.back()}>
               <BackIcon />
-            </button>
-            <button
-              type="button"
-              className="bar-button bar-icon"
-              title="Forward"
-              aria-label="Forward"
+            </IconButton>
+            <IconButton
+              label="Forward"
               disabled={!hasAfter}
               onClick={() => window.history.forward()}
             >
               <ForwardIcon />
-            </button>
+            </IconButton>
           </div>
         )}
         <GoToButton />
@@ -127,11 +119,11 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
       entries={entries}
       width={340}
       target={
-        <button type="button" className="bar-button bar-section" title={many}>
+        <Button kind="bare" className="bar-section" title={many}>
           {BLOCK_ICONS[folder]}
           <span>{many}</span>
           <Caret />
-        </button>
+        </Button>
       }
     />
   );

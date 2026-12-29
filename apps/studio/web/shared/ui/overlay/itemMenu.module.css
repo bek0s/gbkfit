@@ -1,0 +1,8 @@
+@layer parts {
+  .menu {
+    --button-hover: var(--panel);
+    --button-icon: 19px;
+    position: relative;
+    display: grid;
+  }
+}

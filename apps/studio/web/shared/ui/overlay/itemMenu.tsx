@@ -2,7 +2,9 @@
 // its button, shown as the pointer is on the item, or where the item is
 // right-clicked (or, of the menu key, under the button).
 import { useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { IconButton } from '../button/IconButton';
 import { MoreIcon } from '../icons/icons';
+import styles from './itemMenu.module.css';
 import { DropMenu, PointMenu, type MenuEntry } from './overlays';
 
 // The menu (label: its name; title: what the tooltip of its button says it
@@ -38,7 +40,7 @@ export function useItemMenu({
   };
   const menu = (
     // (a right click on the menu itself is not one on its item)
-    <div ref={box} className="ui-item-menu" onContextMenu={(event) => event.stopPropagation()}>
+    <div ref={box} className={styles.menu} onContextMenu={(event) => event.stopPropagation()}>
       <DropMenu
         label={label}
         at="end"
@@ -46,16 +48,9 @@ export function useItemMenu({
         entries={entries}
         target={
           // (not a stop of Tab: the menu key of the item opens it)
-          <button
-            ref={button}
-            type="button"
-            className="ui-item-menu-button"
-            tabIndex={-1}
-            title={title}
-            aria-label={label}
-          >
+          <IconButton ref={button} label={label} title={title} tabIndex={-1}>
             <MoreIcon />
-          </button>
+          </IconButton>
         }
       />
       {pointed && (

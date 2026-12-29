@@ -14,6 +14,7 @@ import { unitText } from '@/shared/lib/units';
 import { isValid, rangeText, settled, snap } from '@/shared/lib/values';
 import { pathThrough } from '@/shared/plot/path';
 import { ticks } from '@/shared/plot/ticks';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { NumberInput, Row, Track } from '@/shared/ui/field/fields';
 
 // (more values than this have no graph, nor points on their small curve)
@@ -140,16 +141,15 @@ export function ValuesRow({
                     onAt={(at) => setAll(valueIn(reach, at))}
                   />
                   {param.default !== null && (
-                    <button
-                      type="button"
-                      className="sh-icon"
+                    <IconButton
+                      size="row"
                       title={`Back to ${readable(param.default, 4)}`}
-                      aria-label={`${all}: back to ${readable(param.default, 4)}`}
+                      label={`${all}: back to ${readable(param.default, 4)}`}
                       disabled={atDefault}
                       onClick={() => setAll(param.default!)}
                     >
                       ↺
-                    </button>
+                    </IconButton>
                   )}
                 </>
               }

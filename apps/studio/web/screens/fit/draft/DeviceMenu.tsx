@@ -14,7 +14,7 @@ import {
 } from '@/entities/library/devices';
 import { setPreference } from '@/shared/api/preferences';
 import { useDevices } from '@/shared/api/queries';
-import { Button } from '@/shared/ui/button/buttons';
+import { Button } from '@/shared/ui/button/Button';
 import { Caret } from '@/shared/ui/icons/signs';
 import { DropMenu } from '@/shared/ui/overlay/overlays';
 
@@ -66,13 +66,9 @@ export function DeviceMenu({
         onClick: () => choose(device),
       }))}
       target={
-        <Button
-          right={<Caret />}
-          title={refusal ?? 'Where the fit runs'}
-          data-bad={refusal !== null || undefined}
-          data-device
-        >
+        <Button title={refusal ?? 'Where the fit runs'} bad={refusal !== null}>
           {chosen ? deviceName(chosen, devices) : `No card ${String(driver.device ?? 0)}`}
+          <Caret />
         </Button>
       }
     />

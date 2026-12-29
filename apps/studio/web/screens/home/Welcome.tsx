@@ -10,8 +10,9 @@ import { search } from '@/entities/project/search';
 import { NewProjectDialog } from '@/features/projects/NewProjectDialog';
 import { useProjects } from '@/shared/api/queries';
 import { when } from '@/shared/lib/format';
-import { Button, Named } from '@/shared/ui/button/buttons';
-import { RemoveButton } from '@/shared/ui/overlay/overlays';
+import { Button } from '@/shared/ui/button/Button';
+import { ItemRemoveButton } from '@/shared/ui/button/RemoveButton';
+import { Named } from '@/shared/ui/text/Named';
 
 export function Welcome() {
   const { missing } = usePlace();
@@ -37,15 +38,15 @@ export function Welcome() {
           <div className="welcome-projects">
             <h2>{recent.length > 0 ? 'Recent' : 'Projects'}</h2>
             {listed.map(({ path, at }) => (
-              <div key={path} className="ui-line ui-removable">
+              <div key={path} className="ui-line" data-removable>
                 <button type="button" onClick={() => openProject(path)}>
                   <b>{projectName(path)}</b>
                   {at && <small>{when(at)}</small>}
                 </button>
                 {at && (
-                  <RemoveButton
+                  <ItemRemoveButton
                     label="Remove from Recent"
-                    onRemove={() => changeMemory((memory) => withoutProject(memory, path))}
+                    onClick={() => changeMemory((memory) => withoutProject(memory, path))}
                   />
                 )}
               </div>

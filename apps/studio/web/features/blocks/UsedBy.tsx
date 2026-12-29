@@ -5,7 +5,7 @@
 import { kindOf } from '@/entities/project/blockKinds';
 import { openBlock } from '@/entities/project/place';
 import { useReferences } from '@/shared/api/queries';
-import { NavItem } from '@/shared/ui/button/buttons';
+import { NavItem } from '@/shared/ui/list/NavItem';
 import { Section } from '@/shared/ui/sheet/section';
 
 export function UsedBy({ path }: { path: string }) {
@@ -20,7 +20,7 @@ export function UsedBy({ path }: { path: string }) {
             key={`${r.folder}/${r.name}`}
             mono
             label={r.name}
-            right={<small>{kindOf(r.folder).one}</small>}
+            note={kindOf(r.folder).one}
             onClick={() => openBlock(r.folder, r.name)}
           />
         ))

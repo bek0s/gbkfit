@@ -35,6 +35,8 @@ import {
 } from '@/entities/library/schema';
 import { significant } from '@/shared/lib/format';
 import { unitText } from '@/shared/lib/units';
+import { Button } from '@/shared/ui/button/Button';
+import { IconButton } from '@/shared/ui/button/IconButton';
 import { ChoiceBox, ListInput, NumberInput, Row, TextBox } from '@/shared/ui/field/fields';
 import { UnitMenu, useQuantity } from '@/shared/ui/field/Quantity';
 import { Caret, LinkedSign, RemoveSign, UnlinkedSign } from '@/shared/ui/icons/signs';
@@ -663,9 +665,9 @@ export function OptionRow({
               onRemove={() => set(items.filter((_, k) => k !== i))}
             />
           ))}
-          <button type="button" className="ob-add" onClick={() => set([...items, {}])}>
+          <Button kind="dashed" onClick={() => set([...items, {}])}>
             + Add one
-          </button>
+          </Button>
         </div>
       </ProblemField>
     );
@@ -712,13 +714,12 @@ export function OptionRow({
             />
           ))}
           {types.length > 0 && (
-            <button
-              type="button"
-              className="ob-add"
+            <Button
+              kind="dashed"
               onClick={() => set([...items, retyped(defs, family, {}, types[0].value)])}
             >
               + Add one
-            </button>
+            </Button>
           )}
         </div>
       </ProblemField>
@@ -1171,14 +1172,9 @@ function ChoiceValueRow({
       width={260}
       entries={entries}
       target={
-        <button
-          type="button"
-          className="sh-icon"
-          title="A choice, or a value of its own"
-          aria-label="A choice, or a value of its own"
-        >
+        <IconButton size="row" label="A choice, or a value of its own">
           <Caret />
-        </button>
+        </IconButton>
       }
     />
   );
@@ -1266,15 +1262,14 @@ function TypedRows({
         }
         beside={
           onRemove && (
-            <button
-              type="button"
-              className="sh-icon"
+            <IconButton
+              size="row"
               title="Remove it"
-              aria-label={`Remove ${label.toLowerCase()}`}
+              label={`Remove ${label.toLowerCase()}`}
               onClick={onRemove}
             >
               <RemoveSign />
-            </button>
+            </IconButton>
           )
         }
       />
@@ -1320,15 +1315,14 @@ function RecordItem({
       <Row
         title={heading}
         beside={
-          <button
-            type="button"
-            className="sh-icon"
+          <IconButton
+            size="row"
             title="Remove it"
-            aria-label={`Remove ${label.toLowerCase()}`}
+            label={`Remove ${label.toLowerCase()}`}
             onClick={onRemove}
           >
             <RemoveSign />
-          </button>
+          </IconButton>
         }
       />
       <div className="ob-group">
