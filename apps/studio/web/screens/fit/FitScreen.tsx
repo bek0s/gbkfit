@@ -165,7 +165,11 @@ export function FitScreen({ name }: { name: string }) {
       const type = observations[i]?.type;
       return { name: item.name ?? item.piece, type: typeof type === 'string' ? type : null };
     }),
-    galaxies: galaxies.map((galaxy) => galaxy ?? {}),
+    // Each under its name in the fit, as the recipe of a run has it
+    galaxies: itemsOf(options ?? {}, 'galaxies').map(({ name }, i) => ({
+      ...galaxies[i],
+      ...(name !== null && { name }),
+    })),
     name,
     isReading: description.isPending,
     texts:
