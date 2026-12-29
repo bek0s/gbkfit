@@ -46,3 +46,12 @@ export function memoryText({ memory }: Device): string | undefined {
   const { total, free } = memory;
   return free === null ? `${size(total)} GB` : `${size(free)} of ${size(total)} GB free`;
 }
+
+// Why a recipe cannot run on the machine: a card that it has not; null: it can
+export function deviceRefusal(setup: Options, devices: Device[] | undefined): string | null {
+  const { driver } = setup;
+  if (devices === undefined || !isDriver(driver) || deviceOf(devices, driver)) return null;
+  return devices.length === 1
+    ? 'This machine has no graphics card that can be used'
+    : `This machine has no graphics card ${String(driver.device ?? 0)}`;
+}

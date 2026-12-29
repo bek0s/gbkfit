@@ -21,6 +21,7 @@ import { useFitterDescription, useSetupCheck } from '@/entities/fit/queries';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
 import { comparedRuns } from '@/entities/fit/shownRuns';
+import { deviceRefusal } from '@/entities/library/devices';
 import { useDefs, useDevices, useLibrary } from '@/entities/library/queries';
 import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
 import { usePiece, usePiecesOf } from '@/entities/piece/queries';
@@ -28,7 +29,14 @@ import { overviewOf } from '@/entities/project/navigation';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
 import { useProject, useReferences } from '@/entities/project/queries';
 import { useRunsOf, useStartRun, useStopRun } from '@/entities/run/queries';
-import { hasConverged, hasResult, nameOf, signOf, type FittedRun } from '@/entities/run/states';
+import {
+  hasConverged,
+  hasResult,
+  nameInSentence,
+  nameOf,
+  signOf,
+  type FittedRun,
+} from '@/entities/run/states';
 import {
   BlockLink,
   BlockRow,
@@ -53,7 +61,6 @@ import { Cut } from '@/shared/ui/text/Cut';
 import { ScreenFrame } from '@/shared/ui/view/ScreenFrame';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { ViewBar } from '@/shared/ui/view/ViewTabs';
-import { deviceRefusal } from './draft/DeviceMenu';
 import { RunSign, useResume, useStop } from './run/RunActions';
 
 // The folders of the section, a tab each
@@ -223,7 +230,7 @@ function FitRow({
     const note =
       last === null || least.run === last || ofLast === null
         ? ''
-        : `\nThe latest, ${runName(last)}: ${text(ofLast)}`;
+        : `\nThe latest, ${nameInSentence(last)}: ${text(ofLast)}`;
     return <span title={`${nameOf(least.run)}${note}`}>{text(least.value)}</span>;
   };
   return (
@@ -240,7 +247,7 @@ function FitRow({
             <>
               {'progress' in latest && latest.can_resume ? (
                 <IconButton
-                  label={`Pause ${runName(latest)}`}
+                  label={`Pause ${nameInSentence(latest)}`}
                   title={failed}
                   disabled={stop.isAsked}
                   onClick={() => stop.onStop(true)}
@@ -251,7 +258,7 @@ function FitRow({
                 <span />
               )}
               <IconButton
-                label={`Stop ${runName(latest)}`}
+                label={`Stop ${nameInSentence(latest)}`}
                 title={failed}
                 onClick={() => stop.onStop()}
               >
@@ -261,7 +268,7 @@ function FitRow({
           ) : latest?.state === 'paused' && resume ? (
             <>
               <IconButton
-                label={`Resume ${runName(latest)}`}
+                label={`Resume ${nameInSentence(latest)}`}
                 title={failed}
                 disabled={resume.isPending}
                 onClick={resume.onResume}
@@ -269,7 +276,7 @@ function FitRow({
                 <PlayIcon />
               </IconButton>
               <IconButton
-                label={`Stop ${runName(latest)}`}
+                label={`Stop ${nameInSentence(latest)}`}
                 title={failed}
                 disabled={endPause.isPending}
                 onClick={() => endPause.mutate({ run: latest.run })}
@@ -333,7 +340,7 @@ function FitRow({
                 className="fits-changed"
                 role="img"
                 aria-label="Changed since"
-                title={`Changed after ${runName(latest)}:\n${changes.all.join('\n')}`}
+                title={`Changed after ${nameInSentence(latest)}:\n${changes.all.join('\n')}`}
               >
                 <PenIcon />
               </span>
@@ -346,9 +353,6 @@ function FitRow({
     </BlockRow>
   );
 }
-
-// A run in a sentence
-const runName = (run: Pick<AnyRun, 'number'>) => nameOf(run).toLowerCase();
 
 type Merit = 'reduced_chi2' | 'bic';
 type Lowest = { run: FittedRun; value: number };

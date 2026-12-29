@@ -36,6 +36,9 @@ export function nameOf({ number }: Pick<AnyRun, 'number'>): string {
   return `Run ${number}`;
 }
 
+/** The same within a sentence (e.g. 'run 2'). */
+export const nameInSentence = (run: Pick<AnyRun, 'number'>) => nameOf(run).toLowerCase();
+
 // The word and the sign of each state, and how it looks (see styles.css)
 const SIGNS: Record<AnyRun['state'], [word: string, sign: string, look: string]> = {
   queued: ['Waiting', '◌', 'queued'],

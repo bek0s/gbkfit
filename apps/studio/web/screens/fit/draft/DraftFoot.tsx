@@ -1,14 +1,13 @@
 // The foot of the sheet of a new run: how many of its parameters the fit
 // frees, and the reduced χ² where it starts, beside that of the last run;
 // or, of one that cannot run, why; then where it runs, and Run.
-import { lowerFirst } from '@mantine/hooks';
 import type { SharedChanges } from '@/entities/fit/changedSince';
 import { countsText, type SetupParam } from '@/entities/fit/groups';
 import { datasetOf } from '@/entities/fit/recipe/datasets';
 import { itemsOf } from '@/entities/fit/recipe/items';
 import type { Options } from '@/entities/library/schema';
 import { useRunsOf } from '@/entities/run/queries';
-import { hasResult, nameOf } from '@/entities/run/states';
+import { hasResult, nameInSentence } from '@/entities/run/states';
 import { significant } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
 import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
@@ -116,5 +115,5 @@ function lackOf(setup: Options): string | null {
 function useLastResult(project: string, name: string): { name: string; chi2: number } | null {
   const fitted = (useRunsOf(project, name) ?? []).filter(hasResult);
   const last = fitted.findLast((run) => run.statistics.reduced_chi2 !== null);
-  return last ? { name: lowerFirst(nameOf(last)), chi2: last.statistics.reduced_chi2! } : null;
+  return last ? { name: nameInSentence(last), chi2: last.statistics.reduced_chi2! } : null;
 }

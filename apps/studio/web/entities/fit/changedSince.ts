@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useLibrary } from '@/entities/library/queries';
 import { useProject } from '@/entities/project/queries';
 import { useRecipeChanges } from '@/entities/run/queries';
-import { hasResult, isGoing, nameOf } from '@/entities/run/states';
+import { hasResult, isGoing, nameInSentence } from '@/entities/run/states';
 import type { AnyRun } from '@/shared/api/contract';
 import { changeTexts, type ChangeTexts } from './changes';
 
@@ -57,7 +57,7 @@ export function useSharedChanges(
   const last = runs.findLast((run) => hasResult(run) || isGoing(run));
   const changes = useRecipeChanges(project, setup, last?.run ?? null, useVersion(project)).data;
   const schema = useLibrary().data?.options_schema;
-  const since = last && nameOf(last).toLowerCase();
+  const since = last && nameInSentence(last);
   return useMemo(() => {
     if (since === undefined) return null;
     const shared = changes?.filter((change) => SHARED.includes(String(change.path[0]))) ?? [];

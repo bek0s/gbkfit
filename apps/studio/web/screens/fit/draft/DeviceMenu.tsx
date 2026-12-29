@@ -3,7 +3,14 @@
 // driver uses, or a graphics card, with its free memory. What is chosen is
 // kept in the recipe, and new fits start with it. A recipe that names
 // several drivers (its section drivers) says itself which piece uses which.
-import { deviceName, deviceOf, FIT_DRIVER, isDriver, memoryText } from '@/entities/library/devices';
+import {
+  deviceName,
+  deviceOf,
+  deviceRefusal,
+  FIT_DRIVER,
+  isDriver,
+  memoryText,
+} from '@/entities/library/devices';
 import { useDevices } from '@/entities/library/queries';
 import type { Options } from '@/entities/library/schema';
 import type { Device } from '@/shared/api/contract';
@@ -13,15 +20,6 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 
 const PROCESSOR: Options = { type: 'host' };
-
-// Why a recipe cannot run on the machine: a card it has not (null: it can)
-export function deviceRefusal(setup: Options, devices: Device[] | undefined): string | null {
-  const { driver } = setup;
-  if (devices === undefined || !isDriver(driver) || deviceOf(devices, driver)) return null;
-  return devices.length === 1
-    ? 'This machine has no graphics card that can be used'
-    : `This machine has no graphics card ${String(driver.device ?? 0)}`;
-}
 
 export function DeviceMenu({
   setup,
