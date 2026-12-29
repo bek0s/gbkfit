@@ -813,7 +813,7 @@
     "/events": {
       "get": {
         "summary": "Follow Events",
-        "description": "Follow the events of the server: a snapshot of all that they change\nfirst, then each change. Those of the runs are of the runs that this\nserver started, and of the projects whose runs were asked for.",
+        "description": "Follow the events of the server: a snapshot of all that they change\nfirst, then each change. Those of the runs are of the runs that this\nserver started, and of the projects whose runs were asked for.\n\nWhat happened between two connections is not told: after each\nsnapshot a client reads again what it has of projects, of runs\n(`GET /runs`, which also asks for their events) and of their\nprogress and logs. Of two answers or events of one thing, the one of\nthe higher `order` is the newer, also after the server started anew.",
         "operationId": "follow_events",
         "responses": {
           "200": {
@@ -4446,7 +4446,7 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as its state or its files change."
+            "description": "Raised as its state or its files change; it never goes back."
           },
           "state": {
             "type": "string",
@@ -10851,7 +10851,7 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as its state or its files change."
+            "description": "Raised as its state or its files change; it never goes back."
           },
           "state": {
             "type": "string",
@@ -12393,7 +12393,7 @@
           "order": {
             "type": "integer",
             "title": "Order",
-            "description": "Raised as its state or its files change."
+            "description": "Raised as its state or its files change; it never goes back."
           },
           "state": {
             "type": "string",

@@ -6,6 +6,7 @@ it tells of: server.ServerEvent names them all.
 
 import asyncio
 import contextlib
+import time
 from collections.abc import AsyncIterator, Generator
 from typing import Protocol
 
@@ -46,11 +47,13 @@ class Events[Event: Model]:
     Attributes
     ----------
     order : int
-        The last of the count of the changes (see count).
+        The last of the count of the changes (see count), which starts
+        at the time (ms): a server started anew goes on above all that
+        the one before it told.
     """
 
     def __init__(self) -> None:
-        self.order = 0
+        self.order = time.time_ns() // 1_000_000
         self._queues: set[asyncio.Queue[Event]] = set()
 
     def count(self) -> int:

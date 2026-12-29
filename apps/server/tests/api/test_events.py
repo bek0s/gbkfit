@@ -2,8 +2,10 @@
 
 import asyncio
 import json
+import time
 
 from gbkfit_server.api import create_app
+from gbkfit_server.events import Events
 from gbkfit_server.preferences import Preferences, PreferencesChanged
 
 
@@ -55,3 +57,11 @@ def test_preferences_that_cannot_be_read_leave_the_stream(
     user_home.mkdir()
     (user_home / 'preferences.json').write_text('{')
     assert server.snapshot(()).preferences is None
+
+
+def test_the_order_goes_on_as_the_server_starts_anew():
+    before = Events()
+    orders = [before.count() for _ in range(3)]
+    assert orders == sorted(set(orders))
+    time.sleep(0.01)
+    assert Events().count() > orders[-1]

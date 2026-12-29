@@ -24,6 +24,12 @@ async def follow_events(
     Follow the events of the server: a snapshot of all that they change
     first, then each change. Those of the runs are of the runs that this
     server started, and of the projects whose runs were asked for.
+
+    What happened between two connections is not told: after each
+    snapshot a client reads again what it has of projects, of runs
+    (`GET /runs`, which also asks for their events) and of their
+    progress and logs. Of two answers or events of one thing, the one of
+    the higher `order` is the newer, also after the server started anew.
     """
     with server.events.subscribed() as events:
         # Nothing is awaited before the snapshot: it misses no event,

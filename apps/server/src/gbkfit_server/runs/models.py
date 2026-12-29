@@ -65,7 +65,7 @@ class RunBase(Model):
     created: Time
     """When it started, or until then, when it was asked for."""
     order: int
-    """Raised as its state or its files change."""
+    """Raised as its state or its files change; it never goes back."""
 
 
 class WaitingRun(RunBase):
