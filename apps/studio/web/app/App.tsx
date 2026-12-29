@@ -113,7 +113,7 @@ function MissingBlock({ folder, name, names }: Block & { names: string[] }) {
   const { refetch } = useProject(project);
   const now = blockNow(memoryNow(), project, { folder, name }, names);
   useEffect(() => {
-    if (now !== null) blockMoved({ folder, name }, now);
+    if (now !== null) blockMoved(project, { folder, name }, now);
     else void refetch();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each name
   }, [now]);

@@ -204,12 +204,12 @@ export function projectMoved(path: string, to: string | null): void {
   if (place.get().project === path) openProject(to);
 }
 
-// A block of the open project was renamed (to: its new name) or deleted
-// (null): its own screen stays, as renamed, or the home shows
-export function blockMoved(block: Block, to: string | null): void {
-  const { project, screen } = place.get();
-  if (project === null) return;
+// A block of a project was renamed (to: its new name) or deleted (null): its
+// own screen stays, as renamed, or the home shows
+export function blockMoved(project: string, block: Block, to: string | null): void {
   changeMemory((memory) => withBlockMoved(memory, project, block, to));
+  const { project: open, screen } = place.get();
   const now = screenMoved(screen, block, to);
+  if (open !== project || now === screen) return;
   move(now === null ? anew(project, HOME) : { screen: now, isNew: false });
 }

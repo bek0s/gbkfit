@@ -3,7 +3,13 @@
 // is asked for again. With the keys of the cache that this is about.
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
-import type { Project, ProjectChanged, ProjectName } from '@/shared/api/contract';
+import type {
+  Piece,
+  Project,
+  ProjectChanged,
+  ProjectName,
+  RenamedPiece,
+} from '@/shared/api/contract';
 import { keys } from '@/shared/api/queries';
 import { BLOCK_FOLDERS, hasValues } from './blockKinds';
 import { changesOf } from './changes';
@@ -79,16 +85,18 @@ export const projectChanged = (client: QueryClient, project: string): Promise<vo
 // The server says that a project was written in, by whoever: its index is
 // read again, if it is known and of another revision; and the projects, if
 // they are others. Those that this tab changes are read as that ends.
-export function projectWritten(client: QueryClient, written: ProjectChanged): void {
-  const { project, revision, moved_from: before } = written;
+// Resolves once the index is read.
+export async function projectWritten(client: QueryClient, written: ProjectChanged): Promise<void> {
+  const { project, revision, moved_from: before, renamed } = written;
   if (before !== null) follow(client, before, project);
+  if (renamed !== null) followPiece(client, project, renamed);
   const projects = client.getQueryData<ProjectName[]>(projectsKey);
   const isListed = projects?.some(({ path }) => path === project) ?? false;
   if (isListed !== (revision !== null) && client.isMutating({ mutationKey: projectsKey }) === 0)
     void client.invalidateQueries({ queryKey: projectsKey });
   const known = client.getQueryData<Project>(projectKey(project));
   if (known && revision !== null && known.revision !== revision)
-    void projectChanged(client, project);
+    await projectChanged(client, project);
 }
 
 // A project was moved: what was read of it is so by its new path too, so that
@@ -100,4 +108,17 @@ function follow(client: QueryClient, before: string, project: string): void {
     for (const [[kind, , ...block], data] of client.getQueriesData({ queryKey: key(before) }))
       client.setQueryData([kind, project, ...block], data);
   void projectChanged(client, project);
+}
+
+// A piece of a project was renamed: what was read of it, and of its values,
+// is so by its new name too, until it is read again
+function followPiece(client: QueryClient, project: string, piece: RenamedPiece): void {
+  const { folder, name, before } = piece;
+  for (const each of hasValues(folder) ? [folder, 'params' as const] : [folder]) {
+    const read = client.getQueryData<Piece>(pieceKey(project, each, before));
+    client.setQueryData<Piece>(
+      pieceKey(project, each, name),
+      (now) => now ?? (read && { ...read, name }),
+    );
+  }
 }

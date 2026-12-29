@@ -260,7 +260,7 @@ function useRenaming({ project, folder, name, onDone }: RenameProps) {
           dropped.current = true;
           onDone();
           if (folder === 'setups') fitMoved(client, project, name, next);
-          blockMoved({ folder, name }, next);
+          blockMoved(project, { folder, name }, next);
         },
       },
     );
@@ -322,7 +322,7 @@ function DeleteDialog({ project, folder, name, onClose }: DialogProps) {
         onSuccess: () => {
           onClose();
           if (withRuns) fitMoved(client, project, name, null);
-          blockMoved({ folder, name }, null);
+          blockMoved(project, { folder, name }, null);
         },
       },
     );

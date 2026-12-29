@@ -3,10 +3,12 @@
 // they make old is asked for again.
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { isBlockFolder } from '@/entities/project/blockKinds';
+import { blockMoved } from '@/entities/project/place';
 import { projectWritten } from '@/entities/project/renew';
-import { runChanged, runDeleted, runProgressed } from '@/entities/run/queries';
+import { fitMoved, runChanged, runDeleted, runProgressed } from '@/entities/run/queries';
 import { tokenUrl } from '@/shared/api/client';
-import type { ServerEvent, Snapshot } from '@/shared/api/contract';
+import type { RenamedPiece, ServerEvent, Snapshot } from '@/shared/api/contract';
 import { loadPreferences, preferencesChanged } from '@/shared/api/preferences';
 import { preparationsQuery, recentRunsQuery, rendersQuery } from '@/shared/api/streamed';
 import { after, type Connection, type StreamMessage } from './snapshot';
@@ -57,10 +59,19 @@ function hear(client: QueryClient, event: ServerEvent, before: Snapshot | null):
       runProgressed(client, event);
       break;
     case 'project':
-      projectWritten(client, event);
+      void projectWritten(client, event).then(
+        () => event.renamed && pieceRenamed(client, event.project, event.renamed),
+      );
       break;
     case 'preferences':
       preferencesChanged(event.preferences);
   }
   return now;
+}
+
+/** A block was renamed, in this tab or another: its screen stays, with its edits. */
+function pieceRenamed(client: QueryClient, project: string, piece: RenamedPiece): void {
+  const { folder, name, before } = piece;
+  if (folder === 'setups') fitMoved(client, project, before, name);
+  if (isBlockFolder(folder)) blockMoved(project, { folder, name: before }, name);
 }
