@@ -24,7 +24,6 @@ from gbkfit.observation import (
 from gbkfit.outputs import Output
 from gbkfit.params import ParamValues
 from gbkfit.project import Project
-from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Point
 from gbkfit_server.scene.cube_lines import lines_in_cube
@@ -36,7 +35,7 @@ from gbkfit_server.workspace.subjects import GalaxyThrough
 
 from .context import RenderContext
 from .evaluated import Evaluated, Items, evaluated_through, items_of
-from .field import field_width, galaxy_centre
+from .field import field_width, galaxy_centre, values_of
 from .kept import LoadedModel
 from .library_warnings import Made
 from .request import key_of
@@ -227,8 +226,8 @@ def evaluate_through(
     """
     seen, galaxy = loaded.observation, loaded.galaxy
     notes: list[str] = []
+    values, value_files = values_of(context, subject, loaded.group)
     with input_errors():
-        values = param_values(loaded.group, subject.values)
         shift = _shift_into(seen, galaxy, values) \
             if subject.shift == 'into-field' else subject.shift
         values = _shifted(galaxy, values, shift)
@@ -239,7 +238,7 @@ def evaluate_through(
             f"'{loaded.group.observation_label(0)}'",
             f"'{subject.observation}'") for note in notes]
     return evaluated_through(
-        seen, items, loaded.files, notes,
+        seen, items, loaded.files + value_files, notes,
         lines=lines_in_cube(seen, galaxy, values), shift=shift,
         placement=placement_of(galaxy, values, seen))
 

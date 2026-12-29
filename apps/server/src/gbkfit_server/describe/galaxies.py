@@ -16,8 +16,9 @@ from gbkfit.model import Galaxy, LineCatalogue, MassComponent
 from gbkfit.utils.iterutils import listify
 from gbkfit_server.errors import MISTAKES
 from gbkfit_server.model import Options, Problems
+from gbkfit_server.scene.param_values import param_values
 
-from .parameters import Parameter, param_values, parameter_of
+from .parameters import Parameter, parameter_of
 from .problems import problem_of
 
 

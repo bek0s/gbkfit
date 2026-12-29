@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+import pieces
 from answers import described, read_arrays, rendered
 
 
@@ -135,9 +136,6 @@ def test_a_lens_shows_its_critical_curves_and_caustics(client):
     caustic = view['caustics'][view['critical'].index(ring)]
     assert max(math.hypot(x, y) for x, y in caustic) < 0.05
     assert view['left_out'] == []
-    response = rendered(
-        client, 'lens', LENS, values=dict(sie_theta_e=1), size=32)
-    assert response.status_code == 422
 
 
 def test_a_lens_of_maps_is_drawn_from_the_files_of_its_project(client, root):
@@ -159,3 +157,19 @@ def test_a_lens_of_maps_is_drawn_from_the_files_of_its_project(client, root):
     y, x = np.mgrid[-4:4:17j, -4:4:17j]
     np.testing.assert_allclose(deflection['alpha_x'], x / 2, atol=1e-9)
     np.testing.assert_allclose(deflection['alpha_y'], y / 2, atol=1e-9)
+
+
+def test_a_lens_by_its_name_has_the_values_it_is_saved_with(client):
+    # The ring of a lens is as large as its Einstein radius, about its
+    # centre; what it is saved without has its default
+    pieces.create(client, 'lenses', 'ring', LENS, dict(
+        sie_theta_e=2.5, sie_q=1, sie_xpos=3, sie_ypos=-1))
+
+    def ring(**values):
+        view, _ = read_arrays(rendered(
+            client, 'lens', 'ring', values=values, size=32))
+        points = np.array(max(view['critical'], key=len))
+        centre = (points.max(axis=0) + points.min(axis=0)) / 2
+        return *centre, np.hypot(*(points - centre).T).mean()
+    assert ring() == pytest.approx((3, -1, 2.5), abs=0.05)
+    assert ring(sie_theta_e=1) == pytest.approx((3, -1, 1), abs=0.05)

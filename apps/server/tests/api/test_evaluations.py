@@ -16,6 +16,7 @@ import gbkfit_server.rendering.subject_requests
 from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.rendering.evaluations import EvaluationRequest
 
+import pieces
 from answers import evaluated, viewed
 from builders import (
     RENDERED,
@@ -96,6 +97,22 @@ def test_a_galaxy_is_seen_by_an_observation_of_its_project(client):
         severity='warning', path=[], message=(
             "no light of the model falls on 'image' · check xpos and "
             "ypos"))]
+
+
+@pytest.mark.parametrize('of', [
+    dict(kind='galaxy', project='study', content='gas'),
+    through(CUBE, 'gas')])
+def test_a_galaxy_by_its_name_is_seen_at_the_values_it_is_saved_with(
+        client, of):
+    def placement():
+        return evaluated(client, of)[0]['placement']
+    pieces.create(client, 'galaxies', 'gas', GAS, dict(vsys=213, posa=226))
+    seen = placement()
+    assert seen['systemic_velocity'] == pytest.approx(213, abs=0.1)
+    assert seen['position_angle'] == 226
+    # And at others once it is saved with others
+    pieces.write(client, 'galaxies', 'gas', GAS, dict(vsys=113, posa=226))
+    assert placement()['systemic_velocity'] == pytest.approx(113, abs=0.1)
 
 
 def test_what_cannot_be_evaluated_is_refused(client, disk):

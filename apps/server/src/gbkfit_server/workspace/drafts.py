@@ -28,7 +28,10 @@ class Draft(Model):
 class GalaxyDraft(Draft):
     """A galaxy of a project."""
     values: Options = {}
-    """Those of its parameters; the defaults for the others."""
+    """
+    Those of its parameters. The others have those that it is saved
+    with, if it is asked for by its name, or else their defaults.
+    """
 
 
 class ObservationDraft(Draft):

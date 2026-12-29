@@ -6142,7 +6142,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "title": {
@@ -6300,7 +6300,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           }
         },
@@ -6378,7 +6378,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "title": {
@@ -6548,7 +6548,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "title": {
@@ -6620,7 +6620,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "title": {
@@ -6666,7 +6666,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "title": {
@@ -6798,7 +6798,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters; the defaults for the others.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "title": {
@@ -7156,7 +7156,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Options",
-            "description": "Those of its parameters, by its names, as the parameters of a setup\ngive them.",
+            "description": "Those of its parameters. The others have those that it is saved\nwith, if it is asked for by its name, or else their defaults.",
             "default": {}
           },
           "size": {

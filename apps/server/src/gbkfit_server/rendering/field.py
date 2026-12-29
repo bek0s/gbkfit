@@ -2,12 +2,15 @@
 
 from gbkfit.config import paths_relative_to
 from gbkfit.model import Galaxy, galaxy_parser
+from gbkfit.observation import ObservationGroup
 from gbkfit.params import ParamValues
 from gbkfit_server.errors import input_errors
+from gbkfit_server.scene.param_values import param_values
 from gbkfit_server.scene.placement import middle_value, placing_frame
 from gbkfit_server.scene.radius import largest_radius
-from gbkfit_server.workspace.drafts import PieceOrOptions
-from gbkfit_server.workspace.named_pieces import piece_options
+from gbkfit_server.workspace.drafts import GalaxyDraft, PieceOrOptions
+from gbkfit_server.workspace.file_states import FileStates
+from gbkfit_server.workspace.named_pieces import given_values, piece_options
 
 from .context import RenderContext
 
@@ -16,7 +19,8 @@ __all__ = [
     'field_width',
     'galaxy_centre',
     'load_galaxy',
-    'reference_pixel'
+    'reference_pixel',
+    'values_of'
 ]
 
 
@@ -45,6 +49,25 @@ def load_galaxy(
         galaxy = galaxy_parser.load(dict(
             piece_options(opened, 'galaxies', content)))
         return galaxy, largest_radius(galaxy)
+
+
+def values_of(
+        context: RenderContext, draft: GalaxyDraft,
+        made: Galaxy | ObservationGroup
+) -> tuple[ParamValues, FileStates]:
+    """
+    Return the values of the parameters of a galaxy, made (alone, or in
+    a group), and the files that have them.
+
+    Raises
+    ------
+    Invalid
+        If a value is not valid.
+    """
+    project = context.workspace.open_project(draft.project)
+    given = given_values(project, draft.content, draft.values)
+    with input_errors():
+        return param_values(made, given.properties), given.files
 
 
 def field_width(radius: float) -> float:

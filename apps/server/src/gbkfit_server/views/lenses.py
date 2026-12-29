@@ -23,12 +23,13 @@ from gbkfit.lensing import (
     critical_curves,
     quoted_factor,
 )
-from gbkfit.params import ModelEvaluationError, ParamSpace
+from gbkfit.params import ModelEvaluationError
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Options, Point
+from gbkfit_server.scene.param_values import param_values
 from gbkfit_server.workspace.drafts import Draft
-from gbkfit_server.workspace.named_pieces import piece_options
+from gbkfit_server.workspace.named_pieces import given_values, piece_options
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -61,8 +62,8 @@ class LensRequest(Draft):
     """A lens to view."""
     values: Options = {}
     """
-    Those of its parameters, by its names, as the parameters of a setup
-    give them.
+    Those of its parameters. The others have those that it is saved
+    with, if it is asked for by its name, or else their defaults.
     """
     size: int = Field(96, ge=16, le=256)
     """The points across the field."""
@@ -117,12 +118,12 @@ def view_lens(
     """
     project = workspace.open_project(request.project)
     options = piece_options(project, 'lenses', request.content)
+    given = given_values(project, request.content, request.values)
     hidden = request.hidden
     with input_errors():
         with paths_relative_to(project.path):
             made = Lens.load(dict(options))
-        values = ParamSpace.from_properties(
-            made.pdescs(), dict(request.values)).evaluate()
+        values = param_values(made, given.properties)
     values = {
         name: float(np.ravel(values[name])[0]) for name in made.pdescs()}
     # A piece hidden deflects nothing

@@ -10,7 +10,6 @@ import gbkfit.model
 import gbkfit.units
 from gbkfit.model import Component, Extras, Galaxy, orbit_weights
 from gbkfit.observation import ObservationGroup, observation_parser
-from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Point
 from gbkfit_server.scene.lines import emits_lines, moving_lines
@@ -18,7 +17,13 @@ from gbkfit_server.workspace.drafts import GalaxyDraft
 from gbkfit_server.workspace.subjects import GalaxyView
 
 from .context import RenderContext
-from .field import field_width, galaxy_centre, load_galaxy, reference_pixel
+from .field import (
+    field_width,
+    galaxy_centre,
+    load_galaxy,
+    reference_pixel,
+    values_of,
+)
 from .orientation import oriented_values
 
 
@@ -92,10 +97,9 @@ def evaluate_galaxy(
     context.tell('setting up')
     galaxy, radius = load_galaxy(context, draft.project, draft.content)
     step = (field_width(radius) if field is None else field) / size
-    # The mistakes of the options and of the values, and what the
-    # model cannot evaluate of them
+    values, _ = values_of(context, draft, galaxy)
+    # What the model cannot evaluate of the options and the values
     with input_errors():
-        values = param_values(galaxy, draft.values)
         centre = centre or galaxy_centre(galaxy, values)
         group = _stand_ins(
             galaxy, size, step, reference_pixel(size, step, centre))

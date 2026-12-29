@@ -13,8 +13,6 @@ from pydantic import Field
 from gbkfit.model import Extras, Galaxy
 from gbkfit.model.extras import Extra
 from gbkfit_server.arrays import Arrays
-from gbkfit_server.describe.parameters import param_values
-from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Point, Unit
 from gbkfit_server.scene.axes import KMS
 from gbkfit_server.scene.placement import systemic_velocity
@@ -22,7 +20,7 @@ from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
 from .context import RenderContext
 from .extra import ExtraOutput, extra_unit, outputs_of
-from .field import field_width, galaxy_centre, load_galaxy
+from .field import field_width, galaxy_centre, load_galaxy, values_of
 from .ideal import NoLight, evaluate_galaxy
 
 
@@ -128,8 +126,7 @@ def draw_maps(
 def _unlit(context: RenderContext, asked: GalaxyMapsRequest) -> GalaxyMaps:
     """Return what is said of the maps of a galaxy without light."""
     galaxy, radius = load_galaxy(context, asked.project, asked.content)
-    with input_errors():
-        values = param_values(galaxy, asked.values)
+    values, _ = values_of(context, asked, galaxy)
     return GalaxyMaps(
         maps=(), size=asked.size,
         pixel_scale=(asked.field_width or field_width(radius)) / asked.size,

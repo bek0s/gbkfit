@@ -20,7 +20,6 @@ from gbkfit.model import Extras, galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.outputs import Output
 from gbkfit.project import Project
-from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.lines import moving_lines
@@ -35,7 +34,7 @@ from gbkfit_server.workspace.subjects import GalaxyAlone
 
 from .context import RenderContext
 from .evaluated import Evaluated, evaluated_through, items_of
-from .field import field_width, galaxy_centre, reference_pixel
+from .field import field_width, galaxy_centre, reference_pixel, values_of
 from .ideal import component_names, lines_cube_options
 from .kept import LoadedModel
 from .maps import MapOf, component_maps
@@ -146,9 +145,9 @@ def evaluate_alone(
     """
     galaxy, moving, size = loaded.galaxy, loaded.moving, subject.size
     step = field_width(loaded.radius) / size
+    values, value_files = values_of(context, subject, galaxy)
     with input_errors():
-        values = oriented_values(
-            galaxy, param_values(galaxy, subject.values), subject.view)
+        values = oriented_values(galaxy, values, subject.view)
         rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
 
         def through(channels: dict[str, Any] | None) -> ObservationGroup:
@@ -178,7 +177,7 @@ def evaluate_alone(
             dict(item=item))
         for item, found in data.items()}
     return evaluated_through(
-        seen, items_of(seen, outputs), loaded.files, [],
+        seen, items_of(seen, outputs), loaded.files + value_files, [],
         lines=lines_in_cube(seen, galaxy, own),
         placement=placement_of(galaxy, own, seen),
         rotation=major_rotation(galaxy, own, seen))

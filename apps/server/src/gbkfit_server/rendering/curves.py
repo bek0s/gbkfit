@@ -13,8 +13,7 @@ import gbkfit.units
 from gbkfit.model import Galaxy, GalaxyFunctions
 from gbkfit.params import ParamValues
 from gbkfit_server.describe.estimates import FitError
-from gbkfit_server.describe.parameters import param_values
-from gbkfit_server.errors import MISTAKES, input_errors, message_of
+from gbkfit_server.errors import MISTAKES, message_of
 from gbkfit_server.model import (
     Model,
     Problem,
@@ -28,7 +27,7 @@ from gbkfit_server.scene.radius import FIELD
 from gbkfit_server.workspace.drafts import GalaxyDraft
 
 from .context import RenderContext
-from .field import load_galaxy
+from .field import load_galaxy, values_of
 
 
 __all__ = [
@@ -156,8 +155,7 @@ def draw_curves(context: RenderContext, asked: GalaxyDraft) -> GalaxyCurves:
     """
     context.tell('drawing the curves')
     galaxy, radius = load_galaxy(context, asked.project, asked.content)
-    with input_errors():
-        values = param_values(galaxy, asked.values)
+    values, _ = values_of(context, asked, galaxy)
     reach = radius if galaxy.components() else None
     drawn = curves_of(galaxy, values, reach)
     return GalaxyCurves(

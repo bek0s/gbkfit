@@ -12,17 +12,21 @@ from typing import Any
 import gbkfit.project
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import Dataset, dataset_parser
+from gbkfit.params import merge_layers
 from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.model import Options
 
 from .drafts import PieceOrOptions
-from .file_states import FileStates
+from .file_states import NO_FILES, FileStates
 from .named_files import named_files
+from .piece_files import piece_file
 
 
 __all__ = [
+    'GivenValues',
     'ReadDataset',
     'ResolvedPieces',
+    'given_values',
     'load_dataset',
     'piece_options',
     'read_dataset',
@@ -102,6 +106,48 @@ def resolve_pieces(
           for file in resolved.sources.files()),
         *(named.path
           for named in named_files(resolved.config, project.path))], since))
+
+
+@dataclasses.dataclass(frozen=True)
+class GivenValues:
+    """
+    The values that the parameters of a galaxy or a lens are given.
+
+    Attributes
+    ----------
+    properties : dict
+        The values, by the parameters or their elements.
+    files : FileStates
+        The files that have them.
+    """
+    properties: Options
+    files: FileStates
+
+
+def given_values(
+        project: gbkfit.project.Project, content: PieceOrOptions,
+        values: Options
+) -> GivenValues:
+    """
+    Return the values that the parameters of a galaxy or a lens of a
+    project are given: of a piece by its name, with those that it is
+    saved with, of the parameters that are given none.
+
+    Raises
+    ------
+    Invalid
+        If the saved ones cannot be read.
+    """
+    if not isinstance(content, str):
+        return GivenValues(values, NO_FILES)
+    with input_errors():
+        file, since = piece_file(project, 'params', content), time.time_ns()
+        saved = project.piece('params', content) if file.is_file() else {}
+        both, _ = merge_layers([
+            dict(properties=saved.get('properties') or {}),
+            dict(properties=values)])
+        return GivenValues(
+            both['properties'], FileStates.of([str(file)], since))
 
 
 @dataclasses.dataclass(frozen=True)

@@ -8,6 +8,7 @@ import copy
 import numpy as np
 import pytest
 
+import pieces
 from answers import described, evaluated, read_arrays, rendered
 from builders import RENDERED
 
@@ -358,6 +359,32 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
     for origin, away in zip(seen[0], seen[343], strict=True):
         assert np.nanmax(origin) > 0
         np.testing.assert_allclose(away, origin, rtol=2e-3, atol=2e-2)
+
+
+def test_a_galaxy_by_its_name_has_the_values_it_is_saved_with(client):
+    # Its systemic velocity is free, at the start of a fit; the position
+    # angle, from north through east, is of the side that recedes
+    disk = dict(components=[
+        {k: v for k, v in RENDERED['components'][0].items() if k != 'name'}])
+    assert pieces.create(client, 'galaxies', 'spun', disk, dict(
+        vsys=dict(value=513, min=400, max=600), posa=226, incl=60,
+        rpt_s=2, vpt_vt=100)).status_code == 201
+
+    def receding(**values):
+        # Its systemic velocity, and where on the sky its light recedes:
+        # x is to the west, y to the north
+        view, maps = drawn(client, 'spun', values=values, size=64)
+        y, x = np.mgrid[:64, :64] - 31.5
+        fast = np.nan_to_num(
+            maps['velocity'] - view['systemic_velocity']).clip(0)
+        return view['systemic_velocity'], np.degrees(np.arctan2(
+            -(fast * x).sum(), (fast * y).sum())) % 360
+    assert receding() == pytest.approx((513, 226), abs=2)
+    # Those that are given win, each for its own parameter
+    assert receding(posa=30) == pytest.approx((513, 30), abs=2)
+    # Its curves too
+    _, curves = drawn_curves(client, 'spun')
+    assert set(curves['orientation', None, 'posa']) == {226}
 
 
 def test_a_render_gives_the_systemic_velocity(client):

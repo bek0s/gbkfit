@@ -19,7 +19,7 @@ from gbkfit_server.workspace.drafts import (
     ObservationDraft,
     SetupDraft,
 )
-from gbkfit_server.workspace.named_pieces import piece_options
+from gbkfit_server.workspace.named_pieces import given_values, piece_options
 from gbkfit_server.workspace.piece_files import piece_file, setup_file
 from gbkfit_server.workspace.setup_lines import SetupLines
 from gbkfit_server.workspace.workspace import Workspace
@@ -79,9 +79,11 @@ class Descriptions:
     def galaxy_values(self, draft: GalaxyDraft) -> Problems:
         """Return the problems of the values of a galaxy."""
         project = self._workspace.open_project(draft.project)
+        options = piece_options(project, 'galaxies', draft.content)
+        given = given_values(project, draft.content, draft.values)
         return galaxy_value_problems(
-            piece_options(project, 'galaxies', draft.content), project.path,
-            self._lines.of(project), draft.values)
+            options, project.path, self._lines.of(project),
+            given.properties)
 
     def lens(self, draft: Draft) -> LensDescription:
         """Describe a lens."""
