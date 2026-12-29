@@ -129,7 +129,7 @@ def test_the_datasets_of_a_project_are_checked(client, root):
                 '/api/v1/dataset-checks', params=dict(project='study')
             ).json()
             if answer['nleft'] == 0:
-                return {check['name']: check for check in answer['checks']}
+                return {check['dataset']: check for check in answer['checks']}
     write_data(root)
     data = pathlib.Path(root, 'study/data')
     fits.HDUList([
@@ -185,7 +185,7 @@ def test_the_grid_that_a_dataset_states_is_not_missing_in_its_files(
             type='pixel_brightness', data='data/map.fits', **grid))
         checks = client.get('/api/v1/dataset-checks', params=dict(
             project='study', first=[name])).json()['checks']
-        (check,) = (check for check in checks if check['name'] == name)
+        (check,) = (check for check in checks if check['dataset'] == name)
         return check['files'][0]['array']['problems']
     assert problems('bare')
     assert not problems('stated', step=[1, 1], rpix=[0, 0], rval=[0, 0])
@@ -226,7 +226,7 @@ def test_the_files_of_a_dataset_can_be_anywhere(
     def checked():
         checks = client.get('/api/v1/dataset-checks', params=dict(
             project='study')).json()['checks']
-        return {check['name']: check['files'][0] for check in checks}
+        return {check['dataset']: check['files'][0] for check in checks}
     files = checked()
     assert files['far']['array'] == files['home']['array']
     assert files['far']['array']['shape'] == [5, 6]
@@ -254,7 +254,7 @@ def test_the_files_of_a_dataset_can_be_anywhere(
     assert client.delete(
         f'/api/v1/data-files/{outside}').status_code == 422
     assert client.post('/api/v1/data-files', json=dict(
-        project='study', path=outside)).json()['file'] \
+        project='study', file=outside)).json()['file'] \
         == 'study/data/map.fits'
 
 

@@ -123,9 +123,9 @@ def test_what_cannot_be_evaluated_is_refused(client, disk):
     assert status(through('none', 'disk')) == 404
     assert status(through('image', 'none')) == 404
     assert status(through('image', 'disk', project='none')) == 404
-    assert status(setup_of(disk, observation=1)) == 422
+    assert status(setup_of(disk, observation_index=1)) == 422
     assert status(setup_of(None, setup='none')) == 404
-    assert status(dict(kind='run', run='study/runs/disk/1')) == 404
+    assert status(dict(kind='run', run_id='study/runs/disk/1')) == 404
 
 
 def test_a_galaxy_is_seen_with_the_noise_of_its_observation(client, root):
@@ -620,7 +620,7 @@ def test_a_lensed_galaxy_has_no_rotation_along_a_line(client):
 
 def test_a_run_is_evaluated_at_its_best_fit(client, root):
     # Of two galaxies: also each part of the model alone
-    of = dict(kind='run', run=write_pair(root))
+    of = dict(kind='run', run_id=write_pair(root))
     whole, _ = evaluated(client, of)
     assert whole['parts'] == ['east', 'west']
     assert whole['placement']['centre'] == [-6, 0]
@@ -631,19 +631,19 @@ def test_a_run_is_evaluated_at_its_best_fit(client, root):
         of=of | dict(part='north')))
     assert refused.status_code == 422 and 'north' in refused.text
     # Of an older version of the format, in the current one
-    best = pathlib.Path(root, of['run'], 'fit/restart.yaml')
+    best = pathlib.Path(root, of['run_id'], 'fit/restart.yaml')
     best.write_text(best.read_text(encoding='utf-8').replace(
         f'version: {FORMAT_VERSION}', f'version: {FORMAT_VERSION - 1}', 1),
         encoding='utf-8')
     again, _ = evaluated(client, of)
-    assert again['source'] != whole['source']
+    assert again['revision'] != whole['revision']
     assert again['placement'] == whole['placement']
 
 
 def test_a_run_without_a_best_fit_is_not_evaluated(client, root):
-    run = write_run_of(root, 'disk', 1)
+    run_id = write_run_of(root, 'disk', 1)
     refused = client.post(
-        '/api/v1/evaluations', json=dict(of=dict(kind='run', run=run)))
+        '/api/v1/evaluations', json=dict(of=dict(kind='run', run_id=run_id)))
     assert refused.json()['type'] == 'wrong-state'
     assert refused.json()['detail'] == 'disk, run 1 has no best fit'
 
@@ -654,12 +654,13 @@ def test_a_run_that_goes_is_evaluated_anew_once_it_has_a_solution(
         root, write_pair(root), 'fit/restart.yaml'))
     tried = copy.deepcopy(solution)
     tried['params']['properties']['east_xpos'] = -3
-    of = dict(kind='run', run='study/runs/pair/2')
+    of = dict(kind='run', run_id='study/runs/pair/2')
 
     def centre():
         return evaluated(client, of)[0]['placement']['centre']
 
-    with gbkfit.outputs.create(str(pathlib.Path(root, of['run'])), 'fit') as (
+    folder = pathlib.Path(root, of['run_id'])
+    with gbkfit.outputs.create(str(folder), 'fit') as (
             writer):
         writer.write('fit/best.yaml', 'best_config', tried)
         # As one that is kept: its files were not written just now
@@ -793,4 +794,4 @@ def test_a_model_is_evaluated_once_for_all_its_views(
         'posa: 30', 'posa: 40'), encoding='utf-8')
     changed, _ = evaluated(client, of)
     assert changed['placement']['position_angle'] == 40
-    assert changed['source'] != info['source']
+    assert changed['revision'] != info['revision']

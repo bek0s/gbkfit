@@ -71,7 +71,7 @@ __all__ = [
 
 class WorkspaceFolder(Model):
     """The folder that the server serves."""
-    folder: str
+    path: str
     """Its path, absolute."""
     name: str
     is_project: bool
@@ -198,7 +198,7 @@ class Server:
             name='gbkfit-server', version=version('gbkfit-server'),
             instance=self._instance,
             workspace=WorkspaceFolder(
-                folder=folder, name=os.path.basename(folder) or folder,
+                path=folder, name=os.path.basename(folder) or folder,
                 is_project=self.workspace.is_project),
             pages=tuple(pages))
 

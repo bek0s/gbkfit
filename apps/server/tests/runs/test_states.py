@@ -180,7 +180,7 @@ async def state_now(server, folder):
     """The state of a run in the list of its project; 'gone' if none."""
     runs = (await server.runs.of('study')).runs
     return next(
-        (run.state for run in runs if run.run == name_of(folder)), 'gone')
+        (run.state for run in runs if run.id == name_of(folder)), 'gone')
 
 
 async def reaches(server, folder, state):
@@ -229,7 +229,7 @@ def test_what_can_be_done_with_a_run(
     expected = ends[action]
     number = 2 if come is queued else 1
     folder = pathlib.Path(root, f'study/runs/disk/{number}')
-    run = name_of(folder)
+    run_id = name_of(folder)
 
     async def main():
         fits = FitsHere()
@@ -239,10 +239,10 @@ def test_what_can_be_done_with_a_run(
             await reaches(server, folder, state)
             control = server.control
             act = [
-                lambda: control.stop(run),
-                lambda: control.stop(run, is_pause=True),
-                lambda: control.resume(run),
-                lambda: control.delete(run)][action]
+                lambda: control.stop(run_id),
+                lambda: control.stop(run_id, is_pause=True),
+                lambda: control.resume(run_id),
+                lambda: control.delete(run_id)][action]
             if expected in ('in-use', 'wrong-state'):
                 with pytest.raises(ServiceError) as error:
                     await act()

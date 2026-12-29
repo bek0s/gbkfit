@@ -142,7 +142,7 @@ class Views(Arrays):
     The views asked for, in their order; the names of the arrays of the
     first begin with `0/`.
     """
-    source: str
+    revision: str
     """
     Of what was asked for and the files read: another one than before,
     and a file has changed.

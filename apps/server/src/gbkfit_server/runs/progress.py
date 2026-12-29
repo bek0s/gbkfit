@@ -37,7 +37,7 @@ class ProgressPoint(Model):
     unit: str | None
     """What done and total count."""
     step_models: int | None
-    final: bool
+    is_final: bool
 
     @classmethod
     def of(cls, report: Mapping[str, Any] | None) -> Self | None:
@@ -49,7 +49,8 @@ class ProgressPoint(Model):
             return None
         try:
             return cls.model_validate(
-                {name: report.get(name) for name in cls.model_fields})
+                {name: report.get(name) for name in cls.model_fields}
+                | dict(is_final=report.get('final')))
         except ValidationError:
             return None
 

@@ -194,7 +194,7 @@ class LoadedSetup(LoadedModel):
         return None if self._objective is None else self._objective.value
 
     def model(
-            self, observation: int, evaluation: SetupEvaluation,
+            self, observation_index: int, evaluation: SetupEvaluation,
             notes: list[str]
     ) -> Items:
         """
@@ -203,7 +203,7 @@ class LoadedSetup(LoadedModel):
 
         Parameters
         ----------
-        observation : int
+        observation_index : int
             Its index.
         evaluation : SetupEvaluation
             The last evaluation.
@@ -211,25 +211,27 @@ class LoadedSetup(LoadedModel):
             Where the warnings of the library go.
         """
         with NotedWarnings(notes):
-            items = self._items(observation, gbkfit.setup.evaluation_outputs(
+            items = self._items(
+                observation_index, gbkfit.setup.evaluation_outputs(
                 self.plan, self._likelihoods.datasets(), self.objective,
                 evaluation.values, model=True,
                 residuals=evaluation.objective is not None))
-        if observation not in self._data:
-            self._data[observation] = Made.by(lambda: self._items(
-                observation, gbkfit.setup.data_outputs(
+        if observation_index not in self._data:
+            self._data[observation_index] = Made.by(lambda: self._items(
+                observation_index, gbkfit.setup.data_outputs(
                     self.plan, self._likelihoods.datasets())))
-        data = self._data[observation]
+        data = self._data[observation_index]
         notes += data.notes
         return {name: kinds | data.value.get(name, {})
                 for name, kinds in items.items()}
 
     def _items(
-            self, observation: int, outputs: Mapping[str, Output]) -> Items:
+            self, observation_index: int, outputs: Mapping[str, Output]
+    ) -> Items:
         """Return the arrays of an observation among some outputs."""
         return items_of(
-            self.group.observations()[observation], outputs,
-            self.group.observation_label(observation))
+            self.group.observations()[observation_index], outputs,
+            self.group.observation_label(observation_index))
 
     def _set_up(
             self, space: ParamSpace, driver: Driver, notes: list[str]
@@ -329,9 +331,9 @@ def setup_key(project: str, name: str, content: Options | None) -> str:
             if section not in ('params', *OF_THE_FIT)})
 
 
-def run_key(run: str) -> str:
+def run_key(run_id: str) -> str:
     """Return the key of a run (see LoadedRenderRequest)."""
-    return key_of('run', run=run)
+    return key_of('run', run_id=run_id)
 
 
 def load_setup(
@@ -356,7 +358,8 @@ def load_setup(
 
 
 def load_run(
-        context: RenderContext, run: str) -> tuple[LoadedSetup, SetupParams]:
+        context: RenderContext, run_id: str
+) -> tuple[LoadedSetup, SetupParams]:
     """
     Return the setup of a run at its best fit, loaded unless the worker
     keeps it; and its parameters.
@@ -369,7 +372,8 @@ def load_run(
         If it has no best fit yet, or an error.
     """
     return _loaded(
-        context, run_key(run), SetupSource.of_run(context.workspace, run))
+        context, run_key(run_id),
+        SetupSource.of_run(context.workspace, run_id))
 
 
 def _loaded(

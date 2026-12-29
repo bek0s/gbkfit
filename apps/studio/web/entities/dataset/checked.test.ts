@@ -24,7 +24,7 @@ const warning: Problem = {
   message: 'none given',
 };
 const check: DatasetCheck = {
-  name: 'maps',
+  dataset: 'maps',
   files: [found('moment0', 'data'), found('moment0', 'mask'), found('moment1', 'data')],
   problems: [warning],
 };
@@ -65,7 +65,7 @@ describe('a dataset of a list', () => {
   it('has the options of a cube as those of its one item', () => {
     const cube = draftOfDataset(KIND.cube, { data: 'cube.fits', footprint: 'seen.fits' }, 'study');
     const dataset = checkedDataset(KIND.cube, cube, {
-      name: 'cube',
+      dataset: 'cube',
       files: [
         { ...found('data'), array: array(0, 'CUBE', [6, 5, 4]) },
         { ...found('footprint'), array: array(0, 'SEEN', [6, 5]) },

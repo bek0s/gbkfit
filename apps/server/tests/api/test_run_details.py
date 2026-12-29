@@ -30,14 +30,14 @@ RUN = 'study/runs/disk/1'
 HEAD = '2026-12-28 21:21:06,615:Main(3):Thread(4):{}:gbkfit.fit:fit:50:{}\n'
 
 
-def get(client, run=RUN, what='', **query):
+def get(client, run_id=RUN, what='', **query):
     """Return an answer of the routes of a run."""
-    return client.get(f'/api/v1/runs/{run}{what}', params=query)
+    return client.get(f'/api/v1/runs/{run_id}{what}', params=query)
 
 
-def detail(client, run=RUN):
+def detail(client, run_id=RUN):
     """Return a run with its recipe and its result."""
-    answer = get(client, run)
+    answer = get(client, run_id)
     assert answer.status_code == 200, answer.json()
     return answer.json()
 
@@ -161,8 +161,8 @@ def test_a_run_that_waits_has_its_recipe(root, token):
             client.post('/api/v1/runs', json=dict(
                 request_id=name, project='study', setup='disk'))
         for number, state in ((1, 'starting'), (2, 'queued')):
-            run = f'study/runs/disk/{number}'
-            seen = detail(client, run)
+            run_id = f'study/runs/disk/{number}'
+            seen = detail(client, run_id)
             assert seen['run']['state'] == state
             assert seen['sources'] == dict(
                 galaxies=['disk'], lenses=[], observations=['image'])
@@ -173,12 +173,12 @@ def test_a_run_that_waits_has_its_recipe(root, token):
             assert (free['name'], free['title'], free['start']) == (
                 'incl', 'Inclination', 45)
             assert seen['result'] is None and seen['log_end'] is None
-            recipe = yaml.load(get(client, run, '/recipe').json()['text'])
+            recipe = yaml.load(get(client, run_id, '/recipe').json()['text'])
             assert recipe == seen['recipe']
-            assert get(client, run, '/log').json() == dict(lines=[], end=0)
-            assert get(client, run, '/progress').json() == dict(
+            assert get(client, run_id, '/log').json() == dict(lines=[], end=0)
+            assert get(client, run_id, '/progress').json() == dict(
                 points=[], best=None)
-            assert get(client, run, '/posterior').status_code == 404
+            assert get(client, run_id, '/posterior').status_code == 404
 
 
 def test_a_sampler_starts_from_no_value(client, root):
@@ -216,13 +216,13 @@ def test_the_pieces_of_a_recipe_are_told_by_name(client, root):
 
 
 def test_the_light_of_a_run_is_that_of_each_of_its_galaxies(client, root):
-    run = write_pair(root)
-    light = get(client, run, '/light').json()
+    run_id = write_pair(root)
+    light = get(client, run_id, '/light').json()
     assert [part['galaxy'] for part in light['parts']] == ['east', 'west']
     east, west = (part['flux'] for part in light['parts'])
     assert west == pytest.approx(3 * east, rel=1e-3)
     assert light['total'] == pytest.approx(east + west)
-    assert get(client, run, '/light', observation=1).status_code == 422
+    assert get(client, run_id, '/light', observation_index=1).status_code == 422
 
 
 def test_a_log_is_read_as_it_grows(client, root):
@@ -263,12 +263,16 @@ def test_the_progress_of_a_fit_is_told_since_it_started(client, root):
     first, last = (dict(
         stage='fit', nevals=nevals, elapsed=0.5, merit='chi2', chi2=None,
         best_chi2=9.0, done=None, total=None, unit=None, step_models=None,
-        final=False) for nevals in (1, 2))
+        is_final=False) for nevals in (1, 2))
+
+    def written(point, **best):
+        """A report as the library writes it."""
+        report = point | dict(final=point['is_final'], best=best)
+        del report['is_final']
+        return json.dumps(report)
     lines = [
-        json.dumps(first | dict(best=dict(incl=3.0))),
-        '{"stage": "of another version"}',
-        json.dumps(last | dict(best=dict(incl=4.0))),
-        '{"stage": "f']
+        written(first, incl=3.0), '{"stage": "of another version"}',
+        written(last, incl=4.0), '{"stage": "f']
     with gbkfit.outputs.create(str(pathlib.Path(root, RUN)), 'fit') as writer:
         pathlib.Path(writer.filename('logs/progress.jsonl')).write_text(
             '\n'.join(lines), encoding='utf-8')

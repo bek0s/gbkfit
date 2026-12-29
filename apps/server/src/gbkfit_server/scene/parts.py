@@ -41,12 +41,13 @@ class Part(NamedTuple):
     """
     A part of the model of an observation: a galaxy that it sees, or a
     component of one whose light it sees, by their indices in its group
-    (component None: the galaxy), with its name, as the option seen of a
-    group names it ('north', 'north.wind', or of one galaxy, 'wind').
+    (component_index None: the galaxy), with its name, as the option
+    seen of a group names it ('north', 'north.wind', or of one galaxy,
+    'wind').
     """
     name: str
-    galaxy: int
-    component: int | None
+    galaxy_index: int
+    component_index: int | None
 
 
 def parts_of(group: ObservationGroup, index: int) -> list[Part]:
@@ -79,11 +80,11 @@ def part_model(
     group with the light of a part of it alone, at the values of the
     parameters of the group.
     """
-    components = emitting_components(plan.group(), index)[part.galaxy] \
-        if part.component is None else (part.component,)
+    components = emitting_components(plan.group(), index)[part.galaxy_index] \
+        if part.component_index is None else (part.component_index,)
     sight = sight_of(plan, index, values)
     return SightPlan(
-        plan, index, sight.of({part.galaxy: components}), values).model()
+        plan, index, sight.of({part.galaxy_index: components}), values).model()
 
 
 def emitting_components(

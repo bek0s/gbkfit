@@ -11,10 +11,10 @@ const setup = (size: number): Subject => ({
   project: 'study',
   setup: 'disk',
   content: { size },
-  observation: 0,
+  observation_index: 0,
   part: null,
 });
-const run: Subject = { kind: 'run', run: 'study/runs/disk/1', observation: 0, part: null };
+const run: Subject = { kind: 'run', run_id: 'study/runs/disk/1', observation_index: 0, part: null };
 const through: Subject = {
   kind: 'galaxy-through',
   project: 'study',
@@ -31,13 +31,13 @@ const channel = (channel: number): RequestOf<'planes'> => ({
   channel,
 });
 
-// A server whose models are of the source given, and whose views are planes
+// A server whose models are of the revision given, and whose views are planes
 // of their channel
-let source = '';
+let revision = '';
 let refused = false;
 const asked: string[] = [];
 beforeEach(() => {
-  [source, refused] = ['a', false];
+  [revision, refused] = ['a', false];
   asked.length = 0;
   vi.mocked(call).mockImplementation(((
     _: string,
@@ -53,7 +53,7 @@ beforeEach(() => {
     const arrays = new Map(
       views.map(({ channel }, i) => [`${i}/model`, new Float32Array([channel])]),
     );
-    return Promise.resolve({ header: { source, views: answers }, arrays });
+    return Promise.resolve({ header: { revision, views: answers }, arrays });
   }) as never);
 });
 
@@ -66,7 +66,7 @@ it('has a model come with the views that are on the screen of the one before', a
   const before = await client.fetchQuery(evaluationQuery(setup(1)));
   show(client, before, channel(3));
   await vi.waitFor(() => expect(client.isFetching()).toBe(0));
-  source = 'b';
+  revision = 'b';
   const now = await client.fetchQuery(evaluationQuery(setup(2)));
   expect(asked).toEqual(['/evaluations ', '/views 3', '/evaluations 3']);
   const { queryKey } = viewQuery<'planes'>(now, channel(3));
@@ -82,11 +82,11 @@ it('forgets the views of a model that was passed by, once nothing shows them', a
   const hide = show(client, before, channel(3));
   await vi.waitFor(() => expect(client.isFetching()).toBe(0));
   const { queryKey } = viewQuery<'planes'>(before, channel(3));
-  source = 'b';
+  revision = 'b';
   await client.fetchQuery(evaluationQuery(setup(2)));
   expect(client.getQueryData(queryKey)).toBeDefined();
   hide();
-  source = 'c';
+  revision = 'c';
   await client.fetchQuery(evaluationQuery(setup(3)));
   expect(client.getQueryData(queryKey)).toBeUndefined();
 });
@@ -94,7 +94,7 @@ it('forgets the views of a model that was passed by, once nothing shows them', a
 it('evaluates a model anew once a view of it is of files that changed', async () => {
   const client = new QueryClient();
   const model = await client.fetchQuery(evaluationQuery(setup(1)));
-  source = 'b';
+  revision = 'b';
   await client.fetchQuery(viewQuery<'planes'>(model, channel(0)));
   const { queryKey } = evaluationQuery(setup(1));
   expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);

@@ -34,7 +34,7 @@ def test_the_server_says_which_it_is_and_which_folder_it_serves(
     said = client.get('/api/v1/server').json()
     assert (said['name'], said['pages']) == ('gbkfit-server', [])
     assert said['workspace'] == dict(
-        folder=root, name=pathlib.Path(root).name, is_project=False)
+        path=root, name=pathlib.Path(root).name, is_project=False)
     # The same as long as it runs, and another once it is started again
     again = Server(root, LocalExecutor(), renders=RendersHere(root))
     assert server.identity(()).instance == said['instance']

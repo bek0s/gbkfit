@@ -25,8 +25,8 @@ function endsOf(range: ValidRange | null | undefined): Ends {
   return {
     min: range?.min ?? -Infinity,
     max: range?.max ?? Infinity,
-    minExclusive: range?.min_exclusive ?? false,
-    maxExclusive: range?.max_exclusive ?? false,
+    minExclusive: range?.is_min_exclusive ?? false,
+    maxExclusive: range?.is_max_exclusive ?? false,
   };
 }
 

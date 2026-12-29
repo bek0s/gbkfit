@@ -80,7 +80,7 @@ export function RunStatistics({
     ['Fitter', fitter],
     ['Started', 'created' in run.entry ? when(run.entry.created) : null],
     ['Ended', 'updated' in run.entry ? when(run.entry.updated) : null],
-    ['Folder', run.entry.run],
+    ['Folder', run.entry.id],
   ];
   return (
     <div className={styles.statistics}>

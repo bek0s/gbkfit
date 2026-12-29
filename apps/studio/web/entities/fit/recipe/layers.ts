@@ -122,11 +122,11 @@ export function leftoverKeys(setup: Options, params: { name: string }[]): string
 // What gives a parameter its properties, for people, from the file that the server names:
 // the fit itself, the values of a piece, or null for nothing
 export function sourceOf(
-  source: string | null | undefined,
+  layer: string | null | undefined,
   setupFile: string,
 ): { label: string; own: boolean } | null {
-  if (!source) return null;
-  if (source === setupFile) return { label: 'this fit', own: true };
-  const match = /^params\/(.+)\.(yaml|json)$/.exec(source);
-  return { label: match ? match[1] : source, own: false };
+  if (!layer) return null;
+  if (layer === setupFile) return { label: 'this fit', own: true };
+  const match = /^params\/(.+)\.(yaml|json)$/.exec(layer);
+  return { label: match ? match[1] : layer, own: false };
 }

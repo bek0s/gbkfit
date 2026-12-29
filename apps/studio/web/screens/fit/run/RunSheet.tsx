@@ -72,7 +72,7 @@ export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResul
   const [query, setQuery] = useState('');
   const evaluated = useEvaluation(
     run.result && run.bestFit
-      ? { kind: 'run', run: run.entry.run, observation: 0, part: null }
+      ? { kind: 'run', run_id: run.entry.id, observation_index: 0, part: null }
       : null,
   );
   // Not of the run shown before, while this one is evaluated

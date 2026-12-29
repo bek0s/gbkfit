@@ -24,10 +24,17 @@ Every request has the token of the server in its header:
 `Authorization: Bearer <token>`. What cannot send headers (a link, an
 `EventSource`) has it in its query: `?token=<token>`.
 
-## Names in paths
+## Names
 
-- A name can have slashes: that of the galaxy `dwarfs/ddo154`, or of the
-  run `study/runs/thin/2`. Each is sent as it is or as `%2F`.
+- A run, a preparation and a render have an `id`; what is about one has
+  it as `run_id`, `preparation_id` or `render_id`. That of a run is its
+  folder, e.g. `study/runs/thin/2`.
+- A project is named by its path, a piece by its `folder` (e.g.
+  `galaxies`) and its `name`, a file by its path (`file`).
+- An observation or a galaxy that is given by its place among those of a
+  setup, from 0, is an `observation_index` or a `galaxy_index`.
+- A name in a path can have slashes: that of the galaxy `dwarfs/ddo154`,
+  or a run. Each is sent as it is or as `%2F`.
 - A workspace that is itself a project is the project `.`. It is sent as
   `%2E`: clients drop a dot from a path.
 

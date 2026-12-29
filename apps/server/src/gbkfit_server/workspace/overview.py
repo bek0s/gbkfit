@@ -18,7 +18,7 @@ from .comparisons import comparison_links
 from .file_states import file_state
 from .folders import PIECE_FOLDERS
 from .piece_files import PieceRef, piece_file, piece_names
-from .projects import ProjectName, project_name
+from .projects import ProjectSummary, project_name
 from .revisions import NOTES, data_revision, project_revision
 from .text_files import read_yaml_quietly
 from .workspace import Workspace
@@ -57,7 +57,7 @@ class Pair(Model):
     dataset: str
 
 
-class Project(ProjectName):
+class Project(ProjectSummary):
     """The index of a project."""
     revision: str
     """It changes with any file of its pieces, its notes or its data."""

@@ -41,7 +41,7 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     folder = client.get('/api/v1/folders/study/data').json()
     assert (folder['path'], folder['parent'], folder['folders']) == (
         'study/data', 'study', [])
-    assert [(f['path'], f['is_data']) for f in folder['files']] == [
+    assert [(f['file'], f['is_data']) for f in folder['files']] == [
         ('study/data/cube.fits', True), ('study/data/notes.txt', False)]
     assert client.get('/api/v1/folders/study/none').status_code == 404
     workspace = client.get('/api/v1/folders/.').json()
@@ -251,7 +251,7 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
 
     def imported(path):
         return client.post('/api/v1/data-files', json=dict(
-            project='study', path=path)).json()['file']
+            project='study', file=path)).json()['file']
 
     assert imported('survey/cube.fits') == 'study/data/cube.fits'
     assert pathlib.Path(root, 'study/data/cube.fits').read_bytes() \

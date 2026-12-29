@@ -39,7 +39,7 @@ test('a change says the revision that it is based on, or that it is of any', asy
 
 test('an answer without content is undefined', async () => {
   answering(new Response(null, { status: 204 }));
-  expect(await call('delete', '/runs/{run}', { path: { run: 'a' } })).toBeUndefined();
+  expect(await call('delete', '/runs/{run_id}', { path: { run_id: 'a' } })).toBeUndefined();
 });
 
 // An answer of arrays, as the server lays it out (see its arrays.py)
@@ -69,7 +69,7 @@ test('the arrays of an answer are named, each where its header says', async () =
 test('the arrays of an answer have the precision that its header says', async () => {
   const said = { dtype: '<f8', arrays: [{ name: 'samples', shape: [2, 1], offset: 0 }] };
   answering(answerOf(said, new Float64Array([0.1, 1 / 3])));
-  const frame = await call('get', '/runs/{run}/posterior', { path: { run: 'a' } });
+  const frame = await call('get', '/runs/{run_id}/posterior', { path: { run_id: 'a' } });
   expect(frame.arrays.get('samples')).toEqual(new Float64Array([0.1, 1 / 3]));
 });
 

@@ -123,7 +123,7 @@ class FitterKind(Model):
 
 class PieceFolderFacts(Model):
     """A folder of the pieces of a project."""
-    name: PieceFolder
+    folder: PieceFolder
     family: str | None
     """That of its pieces in the schema; null: they are of no one."""
     options: str | None
@@ -215,10 +215,10 @@ def _task_schema(task: PreparationTask) -> Options:
 def _folder_facts(folder: str) -> PieceFolderFacts:
     """Return what a folder of pieces has."""
     if folder in STUDIO_PIECES:
-        return PieceFolderFacts(name=folder, family=None, options=None)
+        return PieceFolderFacts(folder=folder, family=None, options=None)
     family = gbkfit.project.piece_family(folder)
     return PieceFolderFacts(
-        name=folder, family=family,
+        folder=folder, family=family,
         options=_OPTIONS[folder] if family is None else f'#/$defs/{family}')
 
 

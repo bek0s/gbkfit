@@ -23,7 +23,7 @@ export function LatestRunCell({
   // Whether the runs of the fit are known
   isRead: boolean;
 }) {
-  const changes = useChangeTexts(project, name, latest && 'updated' in latest ? latest.run : null);
+  const changes = useChangeTexts(project, name, latest && 'updated' in latest ? latest.id : null);
   if (latest === null)
     return (
       <td className={styles.latest}>

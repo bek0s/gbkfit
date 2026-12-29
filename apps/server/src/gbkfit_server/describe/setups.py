@@ -59,11 +59,8 @@ class SetupParameter(Parameter):
     Those that the layers of the setup give it, by key: its name, or
     that of some of its elements.
     """
-    source: str | None
-    """
-    The file of the layer that gives them, in the project; null: none
-    does.
-    """
+    layer: str | None
+    """The file that gives them, in the project; null: none does."""
     solve: Options | None
     """
     The property 'solve' that takes it from the data; null: it cannot be
@@ -182,7 +179,7 @@ def _parameters(
         parameters.append(SetupParameter(
             **dict(parameter_of(name, desc, option)), item=item,
             properties={key: properties[key] for key in keys},
-            source=next(
+            layer=next(
                 (sources[key] for key in keys if key in sources), None),
             solve=dict(cast(Options, solve_parser.dump(FLUX_SCALE_SOLVE)))
             if name in solvable else None,

@@ -22,8 +22,11 @@ export function isGoing({ state }: AnyRun): boolean {
 }
 
 /** Runs with the last report of one of them, if it still runs. */
-export function withProgress<R extends AnyRun>(runs: R[], { run, progress }: ProgressChanged): R[] {
-  return runs.map((one) => (one.run === run && 'progress' in one ? { ...one, progress } : one));
+export function withProgress<R extends AnyRun>(
+  runs: R[],
+  { run_id: runId, progress }: ProgressChanged,
+): R[] {
+  return runs.map((one) => (one.id === runId && 'progress' in one ? { ...one, progress } : one));
 }
 
 /** Whether the fit of a run converged, by its result. */

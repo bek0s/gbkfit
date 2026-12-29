@@ -313,7 +313,7 @@ function DeleteDialog({ project, folder, name, onClose }: DialogProps) {
   // (of a fit: its runs, by their folders, which it asks about)
   const isFit = folder === 'setups';
   const ofFit = useRunsOf(project, name);
-  const runs = isFit ? (ofFit ?? []).map(({ run }) => run) : [];
+  const runs = isFit ? (ofFit ?? []).map(({ id }) => id) : [];
   const comparing = useComparing(project, runs);
   const deleteIt = (withRuns: boolean) =>
     remove.mutate(

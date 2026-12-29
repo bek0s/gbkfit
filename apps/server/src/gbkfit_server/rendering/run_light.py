@@ -24,21 +24,21 @@ class RunLightRequest:
 
     Attributes
     ----------
-    run : str
+    run_id : str
         The run.
-    observation : int
+    observation_index : int
         The index of the observation.
     """
-    run: str
-    observation: int
+    run_id: str
+    observation_index: int
 
     @property
     def title(self) -> str:
-        return f"the light of {run_name_of(self.run)}"
+        return f"the light of {run_name_of(self.run_id)}"
 
     @property
     def model_key(self) -> str:
-        return run_key(self.run)
+        return run_key(self.run_id)
 
     def render(self, context: RenderContext) -> Light:
         """
@@ -51,10 +51,10 @@ class RunLightRequest:
         Invalid
             If it has no best fit yet, or no such observation.
         """
-        loaded, params = load_run(context, self.run)
-        check_observation(loaded.group, self.observation)
+        loaded, params = load_run(context, self.run_id)
+        check_observation(loaded.group, self.observation_index)
         context.tell('evaluating')
         with input_errors():
             evaluation = loaded.evaluate(params.space, context.driver, [])
             return light_of(
-                loaded.plan, self.observation, evaluation.values)
+                loaded.plan, self.observation_index, evaluation.values)

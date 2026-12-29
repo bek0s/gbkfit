@@ -114,7 +114,7 @@ class Place(NamedTuple):
     Where a run is: its folder and that of its project, in the
     workspace, its setup and its number, and its folder (absolute).
     """
-    run: str
+    run_id: str
     project: str
     setup: str
     number: int
@@ -348,10 +348,10 @@ class KnownRuns:
         runs = [
             known.told for known in self._runs.values()
             if isinstance(known.told, WaitingRun | RunningRun)]
-        ended = [self._runs[run].told for run in self._ended[-_ENDED:]]
+        ended = [self._runs[run_id].told for run_id in self._ended[-_ENDED:]]
         return (*runs, *(run for run in ended if isinstance(run, EndedRun)))
 
-    async def find(self, run: str) -> KnownRun:
+    async def find(self, run_id: str) -> KnownRun:
         """
         Return a run by its folder, as it is now; whoever calls it holds
         the lock of reading.
@@ -361,13 +361,13 @@ class KnownRuns:
         NotFound
             If there is no such run.
         """
-        known = self._runs.get(run)
+        known = self._runs.get(run_id)
         place = known.place if known is not None \
-            else await asyncio.to_thread(self._place_of, run)
+            else await asyncio.to_thread(self._place_of, run_id)
         await self._read(known or KnownRun(place))
-        if run not in self._runs:
+        if run_id not in self._runs:
             raise NotFound(f"{place.name} does not exist")
-        return self._runs[run]
+        return self._runs[run_id]
 
     def add(self, known: KnownRun) -> None:
         """
@@ -375,7 +375,7 @@ class KnownRuns:
         it is told (see tell). Any thread that has the lock of its
         project calls it (see Workspace.writing).
         """
-        self._runs[known.place.run] = known
+        self._runs[known.place.run_id] = known
 
     def tell(self, known: KnownRun) -> None:
         """
@@ -394,7 +394,7 @@ class KnownRuns:
             If it is gone, or cannot be read.
         """
         place = known.place
-        is_known = self._runs.get(place.run) is known
+        is_known = self._runs.get(place.run_id) is known
         if not is_known or known.told is None \
                 or isinstance(known.told, UnreadableRun):
             raise NotFound(f"{place.name} does not exist")
@@ -402,23 +402,23 @@ class KnownRuns:
 
     def forget(self, known: KnownRun) -> None:
         """Tell the clients that a run is gone."""
-        run = known.place.run
+        run_id = known.place.run_id
         # Its name can be that of another by now
-        if self._runs.get(run) is not known:
+        if self._runs.get(run_id) is not known:
             return
-        del self._runs[run]
-        if run in self._ended:
-            self._ended.remove(run)
+        del self._runs[run_id]
+        if run_id in self._ended:
+            self._ended.remove(run_id)
         self._events.publish(RunDeleted(
-            project=known.place.project, run=run,
+            project=known.place.project, run_id=run_id,
             order=self._events.count()))
 
-    def launch_of(self, run: str) -> Launch | None:
+    def launch_of(self, run_id: str) -> Launch | None:
         """
         Return how this server starts a new run, by its folder; None if
         the run has ended, goes on, or is not of this server.
         """
-        launch = None if (known := self._runs.get(run)) is None \
+        launch = None if (known := self._runs.get(run_id)) is None \
             else known.launch
         is_new = launch is not None and launch.is_active \
             and launch.texts is not None
@@ -431,16 +431,16 @@ class KnownRuns:
              if known.place.project == project),
             key=lambda known: (known.place.setup, known.place.number))
 
-    def _place_of(self, run: str) -> Place:
+    def _place_of(self, run_id: str) -> Place:
         """Return where a run is, by its folder; raise NotFound."""
-        path = self._workspace.path(run)
+        path = self._workspace.path(run_id)
         project = self._workspace.project_of(path)
         if project is None:
-            raise NotFound(f"{run_name_of(run)} does not exist")
+            raise NotFound(f"{run_name_of(run_id)} does not exist")
         setup, number = os.path.split(
             os.path.relpath(path, os.path.join(project.path, 'runs')))
         if not number.isdigit():
-            raise NotFound(f"{run_name_of(run)} does not exist")
+            raise NotFound(f"{run_name_of(run_id)} does not exist")
         return Place(
             self._workspace.relative(path),
             self._workspace.relative(project.path), setup, int(number), path)
@@ -482,12 +482,13 @@ class KnownRuns:
                 self.forget(known)
             raise
         self._projects.add(project)
-        there = {one.place.run for one in read}
+        there = {one.place.run_id for one in read}
         for known in self._of(project):
-            if known.place.run not in there:
+            if known.place.run_id not in there:
                 self.forget(known)
         for one in read:
-            known = self._runs.setdefault(one.place.run, KnownRun(one.place))
+            known = self._runs.setdefault(
+                one.place.run_id, KnownRun(one.place))
             is_going = one.files is not None and one.files.state == 'running'
             self._take(known, one, is_told=is_going or not is_first)
 
@@ -497,7 +498,7 @@ class KnownRuns:
         if read is None:
             self.forget(known)
             return
-        if self._runs.setdefault(known.place.run, known) is known:
+        if self._runs.setdefault(known.place.run_id, known) is known:
             self._take(known, read, is_told=True)
 
     def _read_project(self, project: str) -> list[_Read]:
@@ -506,9 +507,9 @@ class KnownRuns:
         is_older = opened.version() < FORMAT_VERSION
         read = []
         for ref in opened.runs():
-            run = self._workspace.relative(ref.path)
-            known = self._runs.get(run) or KnownRun(Place(
-                run, project, ref.setup, ref.number, ref.path))
+            run_id = self._workspace.relative(ref.path)
+            known = self._runs.get(run_id) or KnownRun(Place(
+                run_id, project, ref.setup, ref.number, ref.path))
             one = _read_run(opened, known, is_older)
             if _is_fit(one):
                 read.append(one)
@@ -535,7 +536,7 @@ class KnownRuns:
                 and known.progress != before \
                 and isinstance(known.told, RunningRun):
             self._events.publish(ProgressChanged(
-                project=known.place.project, run=known.place.run,
+                project=known.place.project, run_id=known.place.run_id,
                 order=self._events.count(), progress=known.progress))
 
     def _note(self, known: KnownRun, is_told: bool) -> None:
@@ -551,12 +552,12 @@ class KnownRuns:
         if isinstance(told, UnreadableRun) \
                 and (before is None or isinstance(before, UnreadableRun)):
             return
-        run = known.place.run
-        if isinstance(told, WaitingRun | RunningRun) and run in self._ended:
-            self._ended.remove(run)
+        run_id = known.place.run_id
+        if isinstance(told, WaitingRun | RunningRun) and run_id in self._ended:
+            self._ended.remove(run_id)
         if isinstance(told, EndedRun) \
                 and isinstance(before, WaitingRun | RunningRun):
-            self._ended.append(run)
+            self._ended.append(run_id)
         if is_told:
             self._events.publish(RunChanged(run=told))
 
@@ -604,7 +605,7 @@ def _shape_of(known: KnownRun) -> AnyRun:
     state = known.state
     if state == 'unreadable':
         return UnreadableRun(
-            run=place.run, project=place.project, setup=place.setup,
+            id=place.run_id, project=place.project, setup=place.setup,
             number=place.number, order=0,
             problem=known.unreadable or NEVER_STARTED)
     if known.files is not None:
@@ -617,7 +618,7 @@ def _shape_of(known: KnownRun) -> AnyRun:
         assert launch is not None
         created, updated = launch.asked, launch.ended or launch.asked
     base: dict[str, Any] = dict(
-        run=place.run, project=place.project, setup=place.setup,
+        id=place.run_id, project=place.project, setup=place.setup,
         number=place.number, created=created, order=0, state=state)
     if state in ('queued', 'starting'):
         return WaitingRun(**base)

@@ -54,7 +54,7 @@ def test_a_request_of_the_wrong_form_has_the_paths_of_its_problems(client):
     galaxy = dict(kind='galaxy', project='study', content='disk')
     assert paths(galaxy | dict(size='wide', more=1)) == [
         ['of', 'size'], ['of', 'more']]
-    assert paths(dict(kind='run')) == [['of', 'run']]
+    assert paths(dict(kind='run')) == [['of', 'run_id']]
     assert {*map(tuple, paths(galaxy | dict(content=3)))} == {
         ('of', 'content')}
 

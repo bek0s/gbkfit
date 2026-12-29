@@ -75,7 +75,7 @@ function ComparisonRow({
   const runs = comparedRuns(piece.data?.content);
   const known = useRuns(project);
   const found = runs.flatMap(
-    (run) => known?.find((one) => one.run === inWorkspace(run, project)) ?? [],
+    (run) => known?.find((one) => one.id === inWorkspace(run, project)) ?? [],
   );
   const datasets = datasetNames(found).join(', ');
   // (the best, if its results can be compared)

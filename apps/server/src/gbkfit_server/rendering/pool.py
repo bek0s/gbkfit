@@ -105,7 +105,7 @@ class Renderer(Protocol):
         """Return the renders that run long."""
         ...
 
-    def stop(self, id_: str) -> None:
+    def stop(self, render_id: str) -> None:
         """Stop a render, unless it has ended."""
 
     def close_models(self) -> None:
@@ -283,12 +283,12 @@ class RenderPool:
             render.known for render in self._renders.values()
             if render.known is not None)
 
-    def stop(self, id_: str) -> None:
+    def stop(self, render_id: str) -> None:
         """
         Stop a render, unless it has ended: it is then cancelled, and
         one that waits is dropped.
         """
-        if (render := self._renders.get(id_)) is not None:
+        if (render := self._renders.get(render_id)) is not None:
             self._cancel(render, stop=True)
 
     def close_models(self) -> None:

@@ -2,13 +2,13 @@
 // what a change makes old).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
-import type { ProjectName } from '@/shared/api/contract';
+import type { ProjectSummary } from '@/shared/api/contract';
 import { referencesTo, type Reference } from './links';
 import { inWorkspace } from './paths';
 import { indexOf, type PieceFolder } from './projectIndex';
 import { notesKey, projectChanged, projectQuery, projectRenamed, projectsKey } from './renew';
 
-const pathsOf = (projects: ProjectName[]) => projects.map(({ path }) => path);
+const pathsOf = (projects: ProjectSummary[]) => projects.map(({ path }) => path);
 
 // The paths of the projects of the workspace
 export function useProjects() {

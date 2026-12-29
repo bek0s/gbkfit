@@ -205,14 +205,15 @@ def test_a_file_that_changes_is_read_again(client, root):
 
     def seen():
         header, _ = read_arrays(client.post('/api/v1/views', json=asked))
-        return header['source'], header['views'][0]['spectra'][0]['values'][0]
-    source, value = seen()
-    assert value == 12 and seen() == (source, value)
+        spectrum = header['views'][0]['spectra'][0]
+        return header['revision'], spectrum['values'][0]
+    revision, value = seen()
+    assert value == 12 and seen() == (revision, value)
     fits.writeto(
         pathlib.Path(root, 'study/data/cube.fits'),
         np.full((5, 3, 4), 2, np.float32), overwrite=True)
     other, value = seen()
-    assert value == 24 and other != source
+    assert value == 24 and other != revision
 
 
 def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(

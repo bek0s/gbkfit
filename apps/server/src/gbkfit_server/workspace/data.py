@@ -62,7 +62,7 @@ class FolderEntry(Model):
 class FileEntry(Model):
     """A file in a folder."""
     name: str
-    path: str
+    file: str
     """In the workspace."""
     size: int
     """bytes"""
@@ -88,7 +88,7 @@ class Header(Model):
 class ImportRequest(Model):
     """A file of data to copy into a project."""
     project: str
-    path: str
+    file: str
 
 
 class DataFileName(Model):
@@ -124,7 +124,7 @@ def read_folder(workspace: Workspace, relative: str) -> Folder:
             for entry, path in entries if entry.is_dir()),
         files=tuple(
             FileEntry(
-                name=entry.name, path=path, size=entry.stat().st_size,
+                name=entry.name, file=path, size=entry.stat().st_size,
                 is_data=entry.name.lower().endswith(_ENDINGS))
             for entry, path in entries if entry.is_file()))
 

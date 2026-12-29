@@ -50,7 +50,7 @@ def test_a_stream_begins_with_all_that_its_events_change(
     first, second = asyncio.run(main())
     assert first['type'] == 'snapshot'
     assert first['server']['workspace'] == dict(
-        folder=root, name=root.rsplit('/', 1)[-1], is_project=False)
+        path=root, name=root.rsplit('/', 1)[-1], is_project=False)
     assert first['server']['pages'] == ['studio']
     assert first['renders'] == []
     assert first['preferences']['values'] == dict(pictures=None)

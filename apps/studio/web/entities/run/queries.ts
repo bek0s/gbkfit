@@ -60,11 +60,11 @@ export function useRunsOf(project: string, setup: string): AnyRun[] | undefined 
  */
 export function runChanged(client: QueryClient, run: AnyRun): void {
   change(client, run.project, run.order, (runs) =>
-    runs.some((one) => one.run === run.run)
-      ? runs.map((one) => (one.run === run.run ? run : one))
+    runs.some((one) => one.id === run.id)
+      ? runs.map((one) => (one.id === run.id ? run : one))
       : [...runs, run].sort(byNumber),
   );
-  if (!isGoing(run)) void client.invalidateQueries({ predicate: madeOf(run.run) });
+  if (!isGoing(run)) void client.invalidateQueries({ predicate: madeOf(run.id) });
 }
 
 /**
@@ -72,18 +72,21 @@ export function runChanged(client: QueryClient, run: AnyRun): void {
  * can have its number). The comparisons that it left were written in: the
  * project is told of too.
  */
-export function runDeleted(client: QueryClient, { project, run, order }: RunDeleted): void {
-  change(client, project, order, (runs) => runs.filter((one) => one.run !== run));
-  client.removeQueries({ queryKey: ['run', run] });
-  client.removeQueries({ predicate: madeOf(run) });
+export function runDeleted(
+  client: QueryClient,
+  { project, run_id: runId, order }: RunDeleted,
+): void {
+  change(client, project, order, (runs) => runs.filter((one) => one.id !== runId));
+  client.removeQueries({ queryKey: ['run', runId] });
+  client.removeQueries({ predicate: madeOf(runId) });
 }
 
 // Whether what was asked for is made of a run (e.g. its model), not read of it
 const madeOf =
-  (run: string) =>
+  (runId: string) =>
   ({ queryKey }: { queryKey: readonly unknown[] }) => {
     const [kind, ...of] = queryKey;
-    return isOfRun(queryKey, run) || (kind !== 'run' && of.includes(run));
+    return isOfRun(queryKey, runId) || (kind !== 'run' && of.includes(runId));
   };
 
 /**
@@ -100,8 +103,8 @@ export function fitMoved(
   const moved = (run: AnyRun): AnyRun[] => {
     if (run.setup !== from) return [run];
     if (to === null) return [];
-    const folder = run.run.slice(0, -`${from}/${run.number}`.length);
-    return [{ ...run, setup: to, run: `${folder}${to}/${run.number}` }];
+    const folder = run.id.slice(0, -`${from}/${run.number}`.length);
+    return [{ ...run, setup: to, id: `${folder}${to}/${run.number}` }];
   };
   client.setQueryData(queryKey, (list) => list && { ...list, runs: list.runs.flatMap(moved) });
   void client.invalidateQueries({ queryKey });
@@ -113,8 +116,8 @@ export function fitMoved(
  */
 export function runProgressed(client: QueryClient, event: ProgressChanged): void {
   const { queryKey } = runsQuery(event.project);
-  const known = client.getQueryData(queryKey)?.runs.find(({ run }) => run === event.run);
-  const history = { queryKey: ['run', event.run, 'progress'] };
+  const known = client.getQueryData(queryKey)?.runs.find(({ id }) => id === event.run_id);
+  const history = { queryKey: ['run', event.run_id, 'progress'] };
   if (known !== undefined && 'progress' in known && known.progress === null)
     void client.invalidateQueries(history);
   else
@@ -145,10 +148,10 @@ function change(
  * is read again (null: no run, or none that can be read, asks nothing).
  */
 const ofRun = (run: AnyRun | null, what: string) => ({
-  queryKey: ['run', run?.run ?? '', what, run && orderOf(run)] as const,
+  queryKey: ['run', run?.id ?? '', what, run && orderOf(run)] as const,
   enabled: run !== null && orderOf(run) !== null,
   placeholderData: <Read>(before?: Read, query?: { queryKey: readonly unknown[] }) =>
-    query?.queryKey[1] === run?.run ? before : undefined,
+    query?.queryKey[1] === run?.id ? before : undefined,
 });
 
 /** The order of a run (null: it cannot be read). */
@@ -157,7 +160,7 @@ const orderOf = (run: AnyRun) => (run.state === 'unreadable' ? null : run.order)
 const detailQuery = (run: AnyRun | null) =>
   queryOptions({
     ...ofRun(run, 'detail'),
-    queryFn: ({ signal }) => call('get', '/runs/{run}', { path: { run: run!.run }, signal }),
+    queryFn: ({ signal }) => call('get', '/runs/{run_id}', { path: { run_id: run!.id }, signal }),
   });
 
 /** A run with its recipe and its result. */
@@ -175,7 +178,7 @@ export function useRunProgress(run: AnyRun | null) {
   return useQuery({
     ...ofRun(run, 'progress'),
     queryFn: ({ signal }) =>
-      call('get', '/runs/{run}/progress', { path: { run: run!.run }, signal }),
+      call('get', '/runs/{run_id}/progress', { path: { run_id: run!.id }, signal }),
   });
 }
 
@@ -183,7 +186,8 @@ export function useRunProgress(run: AnyRun | null) {
 export function useRunRecipe(run: AnyRun | null) {
   return useQuery({
     ...ofRun(run, 'recipe'),
-    queryFn: ({ signal }) => call('get', '/runs/{run}/recipe', { path: { run: run!.run }, signal }),
+    queryFn: ({ signal }) =>
+      call('get', '/runs/{run_id}/recipe', { path: { run_id: run!.id }, signal }),
   });
 }
 
@@ -194,15 +198,15 @@ export function useRunRecipe(run: AnyRun | null) {
 export function useRunLight(run: AnyRun, observations: number, isReady: boolean) {
   const { queryKey, enabled, placeholderData } = ofRun(run, 'light');
   return useQueries({
-    queries: Array.from({ length: observations }, (_, observation) => ({
-      queryKey: [...queryKey, observation],
+    queries: Array.from({ length: observations }, (_, observationIndex) => ({
+      queryKey: [...queryKey, observationIndex],
       enabled: enabled && isReady,
       placeholderData,
       retry: false,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        call('get', '/runs/{run}/light', {
-          path: { run: run.run },
-          query: { observation },
+        call('get', '/runs/{run_id}/light', {
+          path: { run_id: run.id },
+          query: { observation_index: observationIndex },
           signal,
         }),
     })),
@@ -213,25 +217,29 @@ export function useRunLight(run: AnyRun, observations: number, isReady: boolean)
  * The curves of a galaxy of a run (by its index) at its best fit, with their bands,
  * and the scales of its mass (null: of no run).
  */
-const curvesQuery = (run: AnyRun | null, galaxy: number) => {
+const curvesQuery = (run: AnyRun | null, galaxyIndex: number) => {
   const { queryKey, enabled } = ofRun(run, 'curves');
   return queryOptions({
-    queryKey: [...queryKey, galaxy],
+    queryKey: [...queryKey, galaxyIndex],
     enabled,
     retry: false,
     queryFn: ({ signal }) =>
-      call('get', '/runs/{run}/curves', { path: { run: run!.run }, query: { galaxy }, signal }),
+      call('get', '/runs/{run_id}/curves', {
+        path: { run_id: run!.id },
+        query: { galaxy_index: galaxyIndex },
+        signal,
+      }),
   });
 };
 
 /** Those of a galaxy of each of several runs, in their order. */
-export const useRunCurves = (runs: AnyRun[], galaxy = 0) =>
-  useQueries({ queries: runs.map((run) => curvesQuery(run, galaxy)) });
+export const useRunCurves = (runs: AnyRun[], galaxyIndex = 0) =>
+  useQueries({ queries: runs.map((run) => curvesQuery(run, galaxyIndex)) });
 
 /** Those of each of so many galaxies of a run. */
 export const useCurvesOfGalaxies = (run: AnyRun | null, count: number) =>
   useQueries({
-    queries: Array.from({ length: count }, (_, galaxy) => curvesQuery(run, galaxy)),
+    queries: Array.from({ length: count }, (_, galaxyIndex) => curvesQuery(run, galaxyIndex)),
   });
 
 /** How often the log of a run that goes is read (ms). */
@@ -244,8 +252,8 @@ export function useRunLog(run: AnyRun) {
     refetchInterval: isGoing(run) ? LOG_EVERY : false,
     queryFn: async ({ client, queryKey, signal }): Promise<Log> => {
       const before = client.getQueryData<Log>(queryKey);
-      const next = await call('get', '/runs/{run}/log', {
-        path: { run: run.run },
+      const next = await call('get', '/runs/{run_id}/log', {
+        path: { run_id: run.id },
         query: { after: before?.end ?? 0 },
         signal,
       });
@@ -263,8 +271,8 @@ export function useRunPosterior(run: AnyRun) {
     ...ofRun(run, 'posterior'),
     structuralSharing: false,
     queryFn: async ({ signal }) => {
-      const { header, arrays } = await call('get', '/runs/{run}/posterior', {
-        path: { run: run.run },
+      const { header, arrays } = await call('get', '/runs/{run_id}/posterior', {
+        path: { run_id: run.id },
         signal,
       });
       const { names, nsamples } = header;
@@ -300,7 +308,7 @@ export function useRecipeChanges(
         : async ({ signal }) => {
             const body = {
               of: { kind: 'setup', project, setup },
-              since: { kind: 'run', run: since },
+              since: { kind: 'run', run_id: since },
             } as const;
             return (await call('post', '/recipe-changes', { signal, body })).changes;
           },
@@ -318,8 +326,11 @@ export function useStartRun(project: string) {
 /** Stop a run that waits or runs, or pause it; or end the pause of one. */
 export function useStopRun() {
   return useMutation({
-    mutationFn: async ({ run, pause = false }: { run: string; pause?: boolean }) => {
-      await call('post', '/runs/{run}/stop', { path: { run }, body: { pause } });
+    mutationFn: async ({ runId, isPause = false }: { runId: string; isPause?: boolean }) => {
+      await call('post', '/runs/{run_id}/stop', {
+        path: { run_id: runId },
+        body: { is_pause: isPause },
+      });
     },
   });
 }
@@ -327,15 +338,16 @@ export function useStopRun() {
 /** Go on with a run that ended before its fit did. */
 export function useResumeRun() {
   return useMutation({
-    mutationFn: (run: string) => call('post', '/runs/{run}/resume', { path: { run } }),
+    mutationFn: (runId: string) =>
+      call('post', '/runs/{run_id}/resume', { path: { run_id: runId } }),
   });
 }
 
 /** Delete a run that has ended, with its files. */
 export function useDeleteRun() {
   return useMutation({
-    mutationFn: async (run: string) => {
-      await call('delete', '/runs/{run}', { path: { run } });
+    mutationFn: async (runId: string) => {
+      await call('delete', '/runs/{run_id}', { path: { run_id: runId } });
     },
   });
 }

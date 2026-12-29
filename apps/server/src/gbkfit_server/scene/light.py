@@ -158,8 +158,8 @@ def _of_components(galaxy: Galaxy, components: Collection[int]) -> Galaxy:
 
 
 def _line_ratios(
-        group: ObservationGroup, observation: ObservationSky, galaxy: int,
-        component: int
+        group: ObservationGroup, observation: ObservationSky,
+        galaxy_index: int, component_index: int
 ) -> dict[str, str | None] | None:
     """
     Return the parameter of the group of the flux ratio of each line of
@@ -167,15 +167,16 @@ def _line_ratios(
     component, whose flux is that of the component), by the name of the
     line; None if it does not see several.
     """
-    own = group.galaxies()[galaxy]
-    light = own.components()[component].light()
+    own = group.galaxies()[galaxy_index]
+    light = own.components()[component_index].light()
     lines = None if light is None else light.lines()
     if lines is None or lines.items() is None:
         return None
     seen = lines.select(observation.tracer().line_names())
     if len(seen) < 2:
         return None
-    names = own.component_param_names(component, group.mappings()[galaxy])
+    names = own.component_param_names(
+        component_index, group.mappings()[galaxy_index])
     ratios = {k: lines.ratio_name(k) for k in seen}
     return {
         lines.names()[k]: None if ratio is None else names[ratio]

@@ -91,7 +91,7 @@ class SetupSource:
             if section not in OF_THE_FIT})
 
     @classmethod
-    def of_run(cls, workspace: Workspace, run: str) -> SetupSource:
+    def of_run(cls, workspace: Workspace, run_id: str) -> SetupSource:
         """
         Return that of a run at the solution of its result, or, before
         it has one, at the best point that its fitter tried.
@@ -108,15 +108,16 @@ class SetupSource:
             If its project is of an older version.
         """
         since = time.time_ns()
-        record = workspace.open_run(run)
-        workspace.check_current(run)
+        record = workspace.open_run(run_id)
+        workspace.check_current(run_id)
         if (kind := best_fit_kind(record)) is None:
             if record.state == 'running':
-                raise InUse(f"{run_name_of(run)} has no best fit yet")
-            raise WrongState(f"{run_name_of(run)} has no best fit")
+                raise InUse(f"{run_name_of(run_id)} has no best fit yet")
+            raise WrongState(f"{run_name_of(run_id)} has no best fit")
         filename = record.filename(record.product(kind))
         # Its manifest says when it has a solution
-        manifest = os.path.join(workspace.path(run), gbkfit.outputs.MANIFEST)
+        manifest = os.path.join(
+            workspace.path(run_id), gbkfit.outputs.MANIFEST)
         return cls(
             filename, gbkfit.project.find(filename),
             files=FileStates.of([manifest], since))

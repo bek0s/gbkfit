@@ -34,7 +34,7 @@ __all__ = [
 
 def evaluate_setup(
         context: RenderContext, loaded: LoadedSetup, params: SetupParams,
-        observation: int, part: str | None
+        observation_index: int, part: str | None
 ) -> Evaluated:
     """
     Evaluate a setup through one of its observations, at the starts of
@@ -53,7 +53,7 @@ def evaluate_setup(
         The setup.
     params : SetupParams
         Its parameters.
-    observation : int
+    observation_index : int
         The index of the observation.
     part : str or None
         The name of the part (see scene.parts); None: all of the model.
@@ -64,12 +64,12 @@ def evaluate_setup(
         If the setup has no such observation or part.
     """
     group = loaded.group
-    check_observation(group, observation)
+    check_observation(group, observation_index)
     notes: list[str] = []
     context.tell('evaluating')
     evaluation = loaded.evaluate(params.space, context.driver, notes)
-    seen = group.observations()[observation]
-    parts = {p.name: p for p in parts_of(group, observation)}
+    seen = group.observations()[observation_index]
+    parts = {p.name: p for p in parts_of(group, observation_index)}
     chosen = statistics = None
     if part is None:
         # Of this evaluation, the last of its objective
@@ -77,7 +77,7 @@ def evaluate_setup(
             statistics = statistics_of(
                 group, loaded.objective, evaluation.objective,
                 len(params.space.free_elements()))
-        items = loaded.model(observation, evaluation, notes)
+        items = loaded.model(observation_index, evaluation, notes)
     elif part not in parts:
         raise Invalid(f"the observation sees no part '{part}'")
     else:
@@ -87,23 +87,24 @@ def evaluate_setup(
                 item, 'model', seen.output(
                     values.data, seen.model_unit(item)[0]), dict(item=item))
             for item, values in part_model(
-                loaded.plan, observation, chosen,
+                loaded.plan, observation_index, chosen,
                 evaluation.values).items()})
     placement, rotation, lines = None, None, ()
-    if galaxies := group.seen_galaxies(observation):
+    if galaxies := group.seen_galaxies(observation_index):
         # At its values as the observation sees them
-        index = galaxies[0] if chosen is None else chosen.galaxy
-        component = None if chosen is None else chosen.component
-        galaxy = group.galaxies()[index]
+        galaxy_index = galaxies[0] if chosen is None else chosen.galaxy_index
+        component_index = None if chosen is None else chosen.component_index
+        galaxy = group.galaxies()[galaxy_index]
         values = galaxy_values(
-            group, index, group.moved(observation, evaluation.values))
-        placement = placement_of(galaxy, values, seen, component)
+            group, galaxy_index,
+            group.moved(observation_index, evaluation.values))
+        placement = placement_of(galaxy, values, seen, component_index)
         if (own := placement.velocity_parameter) is not None:
             placement = placement.model_copy(update=dict(
-                velocity_parameter=group.mappings()[index][own]))
+                velocity_parameter=group.mappings()[galaxy_index][own]))
         lines = lines_in_cube(seen, galaxy, values)
-        if component in (None, placing_component(galaxy)) \
-                and not _is_lensed(group, index):
+        if component_index in (None, placing_component(galaxy)) \
+                and not _is_lensed(group, galaxy_index):
             rotation = major_rotation(galaxy, values, seen)
     return evaluated_through(
         seen, items, params.files, notes, lines=lines, placement=placement,

@@ -48,7 +48,7 @@ export function CompareBoard({
   const gridOf = (k: Known) => k.evaluation.data!.items[0]?.shape.join();
   const drawn = ready.filter((k) => gridOf(k) === gridOf(ready[0]));
   const models = drawn.map((k): BoardModel => ({
-    key: k.result.run.run,
+    key: k.result.run.id,
     name: k.result.short,
     colour: k.result.colour,
     chi2: chi2On(k, dataset),

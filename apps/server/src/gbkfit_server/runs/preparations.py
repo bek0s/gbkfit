@@ -167,7 +167,7 @@ class Preparations:
         """Return the preparations, the oldest first."""
         return tuple(work.known for work in self._works.values())
 
-    def get(self, id_: str) -> Preparation:
+    def get(self, preparation_id: str) -> Preparation:
         """
         Return a preparation.
 
@@ -176,7 +176,7 @@ class Preparations:
         NotFound
             If there is none of the id.
         """
-        return self._work(id_).known
+        return self._work(preparation_id).known
 
     async def start(self, request: PreparationRequest) -> Preparation:
         """
@@ -228,7 +228,7 @@ class Preparations:
             self._jobs.add(work.job)
         return work
 
-    async def stop(self, id_: str) -> None:
+    async def stop(self, preparation_id: str) -> None:
         """
         Cancel a preparation, unless it has ended.
 
@@ -237,13 +237,13 @@ class Preparations:
         NotFound
             If there is none of the id.
         """
-        work = self._work(id_)
+        work = self._work(preparation_id)
         work.execution.stop()
         if work.known.state == 'queued':
             self._jobs.drop(work.job)
             self._end(work, 'cancelled')
 
-    async def keep(self, id_: str) -> Preparation:
+    async def keep(self, preparation_id: str) -> Preparation:
         """
         Keep the files of a preview in the folder data of its project
         (see keep_prepared); it is then a preparation like the others.
@@ -257,14 +257,15 @@ class Preparations:
         WrongState
             If it is not a preview whose files are there.
         """
-        work = self._work(id_)
+        work = self._work(preparation_id)
         if work.is_going:
-            raise InUse(f"the preparation {id_} is waiting or running")
+            raise InUse(
+                f"the preparation {preparation_id} is waiting or running")
         async with self._keeping:
             if not work.known.is_preview or work.written is None:
                 raise WrongState(
-                    f"the preparation {id_} is not a preview whose files are "
-                    f"there (complete, and not removed)")
+                    f"the preparation {preparation_id} is not a preview "
+                    f"whose files are there (complete, and not removed)")
             try:
                 files = await self._kept(work, work.written)
             except OSError as e:
@@ -301,15 +302,15 @@ class Preparations:
         for work in self._works.values():
             self._remove(work)
 
-    def _work(self, id_: str) -> _Work:
+    def _work(self, preparation_id: str) -> _Work:
         """Return the preparation of an id; raise NotFound."""
-        if id_ not in self._works:
-            raise NotFound(f"no preparation '{id_}'")
-        return self._works[id_]
+        if preparation_id not in self._works:
+            raise NotFound(f"no preparation '{preparation_id}'")
+        return self._works[preparation_id]
 
-    async def _run(self, id_: str) -> None:
+    async def _run(self, preparation_id: str) -> None:
         """Do a preparation to its end, whatever happens."""
-        work = self._work(id_)
+        work = self._work(preparation_id)
         self._change(work, state='running', started=now())
         ended = await work.execution.run()
         if work.execution.is_stopped:

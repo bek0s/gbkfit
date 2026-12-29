@@ -72,7 +72,7 @@ class SetupCurves(GalaxyCurves):
 
 class SetupCurvesRequest(SetupDraft):
     """A setup, and which of its galaxies to draw the curves of."""
-    galaxy: int = Field(0, ge=0)
+    galaxy_index: int = Field(0, ge=0)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -82,24 +82,24 @@ class RunCurvesRequest:
 
     Attributes
     ----------
-    run : str
+    run_id : str
         The run.
-    galaxy : int
+    galaxy_index : int
         The index of the galaxy.
     samples : int
         The most samples of its parameters that the bands are of.
     """
-    run: str
-    galaxy: int
+    run_id: str
+    galaxy_index: int
     samples: int
 
     @property
     def title(self) -> str:
-        return f"the curves of {run_name_of(self.run)}"
+        return f"the curves of {run_name_of(self.run_id)}"
 
     @property
     def model_key(self) -> str:
-        return run_key(self.run)
+        return run_key(self.run_id)
 
     def render(self, context: RenderContext) -> SetupCurves:
         """
@@ -113,12 +113,12 @@ class RunCurvesRequest:
         Invalid
             If it has no best fit yet, or no such galaxy.
         """
-        loaded, params = load_run(context, self.run)
+        loaded, params = load_run(context, self.run_id)
         with input_errors():
-            fitted = _FittedGalaxy.of(loaded, params, self.galaxy)
+            fitted = _FittedGalaxy.of(loaded, params, self.galaxy_index)
             context.tell('evaluating')
             return fitted.curves(_Samples.of(
-                context.workspace.open_run(self.run), fitted.space),
+                context.workspace.open_run(self.run_id), fitted.space),
                 self.samples)
 
 
@@ -128,7 +128,7 @@ def draw_setup_curves(
     loaded, params = load_setup(
         context, asked.project, asked.setup, asked.content)
     with input_errors():
-        fitted = _FittedGalaxy.of(loaded, params, asked.galaxy)
+        fitted = _FittedGalaxy.of(loaded, params, asked.galaxy_index)
         context.tell('evaluating')
         return fitted.curves(None, 0)
 

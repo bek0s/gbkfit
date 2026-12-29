@@ -37,7 +37,7 @@ export function RunsBar({
   const runs = entries.map((entry) => {
     const chi2 = hasResult(entry) ? entry.statistics.reduced_chi2 : null;
     return {
-      key: entry.run,
+      key: entry.id,
       entry,
       state: signOf(entry),
       created: 'created' in entry ? entry.created : null,
@@ -49,14 +49,14 @@ export function RunsBar({
   // (the last shown of those that the row leaves out)
   const [older, setOlder] = useState<string | null>(null);
   const isOlder =
-    current !== null && !shownRuns(runs, roomOf(width), null, null).shown.includes(current.run);
+    current !== null && !shownRuns(runs, roomOf(width), null, null).shown.includes(current.id);
   useEffect(() => {
-    if (isOlder) setOlder(current.run);
+    if (isOlder) setOlder(current.id);
   }, [isOlder, current]);
   const { shown, lowest, isLowestSaid } = shownRuns(
     runs,
     roomOf(width),
-    current?.run ?? null,
+    current?.id ?? null,
     older,
   );
   const textOf = (run: (typeof runs)[number]) =>
@@ -84,7 +84,7 @@ export function RunsBar({
           key={run.key}
           type="button"
           className={styles.run}
-          aria-pressed={run.key === current?.run}
+          aria-pressed={run.key === current?.id}
           title={[run.state.word, run.created && when(run.created)].filter(Boolean).join(', ')}
           onClick={() => onShow(run.entry)}
         >
@@ -116,7 +116,7 @@ export function RunsBar({
             ]
               .filter(Boolean)
               .join(', '),
-            current: run.key === current?.run,
+            current: run.key === current?.id,
             onClick: () => onShow(run.entry),
           }))}
           target={

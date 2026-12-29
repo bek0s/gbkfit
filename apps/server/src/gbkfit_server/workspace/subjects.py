@@ -62,7 +62,7 @@ class SetupModel(SetupDraft):
     parameters.
     """
     kind: Literal['setup'] = 'setup'
-    observation: int = Field(0, ge=0)
+    observation_index: int = Field(0, ge=0)
     part: str | None = None
     """The part whose light is seen alone; null: all of it."""
 
@@ -70,8 +70,8 @@ class SetupModel(SetupDraft):
 class RunModel(Model):
     """A run through one of its observations, at its best fit."""
     kind: Literal['run'] = 'run'
-    run: str
-    observation: int = Field(0, ge=0)
+    run_id: str
+    observation_index: int = Field(0, ge=0)
     part: str | None = None
     """The part whose light is seen alone; null: all of it."""
 

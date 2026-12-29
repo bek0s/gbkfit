@@ -16,7 +16,7 @@ export interface CompareResult {
   short: string;
   name: string;
   colour: string;
-  datasets: { observation: number; name: string }[];
+  datasets: { observationIndex: number; name: string }[];
   isHidden: boolean;
 }
 
@@ -39,10 +39,15 @@ export function useKnown(results: CompareResult[], dataset: string, withOthers: 
     queries: keyed(
       results.map((result, i) => {
         const own = observationOf(result, dataset);
-        const observation = own ?? result.datasets[0]?.observation ?? 0;
+        const observationIndex = own ?? result.datasets[0]?.observationIndex ?? 0;
         const hasBestFit = Boolean(details[i].data?.best_fit_recipe);
         return {
-          ...evaluationQuery({ kind: 'run', run: result.run.run, observation, part: null }),
+          ...evaluationQuery({
+            kind: 'run',
+            run_id: result.run.id,
+            observation_index: observationIndex,
+            part: null,
+          }),
           enabled: hasBestFit && (own !== undefined || withOthers),
         };
       }),
@@ -67,7 +72,7 @@ function keyed<Q extends { queryKey: readonly unknown[]; enabled?: boolean }>(qu
 
 // The observation of a dataset by a result (undefined: it did not fit it)
 export function observationOf(result: CompareResult, dataset: string): number | undefined {
-  return result.datasets.find(({ name }) => name === dataset)?.observation;
+  return result.datasets.find(({ name }) => name === dataset)?.observationIndex;
 }
 
 // The type of the observation of a dataset by any of the results (null: not

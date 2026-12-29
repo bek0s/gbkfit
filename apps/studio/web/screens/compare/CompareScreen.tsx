@@ -75,7 +75,7 @@ export function CompareScreen({ name }: { name: string }) {
   const results = runs.map((run, i): Result => ({
     run,
     colour: resultColour(i),
-    fitted: known?.find((one) => one.run === inWorkspace(run, project)) ?? null,
+    fitted: known?.find((one) => one.id === inWorkspace(run, project)) ?? null,
   }));
   const found = results.flatMap((r) => (r.fitted ? [{ ...r, fitted: r.fitted }] : []));
   const datasets = datasetNames(found.map((r) => r.fitted));
@@ -264,7 +264,7 @@ function ResultsBlock({
   const fitted = results.flatMap((r) => r.fitted ?? []);
   // (the runs that can be added, by fit: those with a result, the others greyed)
   const left = known
-    .filter((run) => !runs.includes(inProject(run.run, project)))
+    .filter((run) => !runs.includes(inProject(run.id, project)))
     .sort((a, b) => createdOf(b).localeCompare(createdOf(a)));
   const adds = [...new Set(left.map((run) => run.setup))].flatMap((setup) =>
     left
@@ -283,7 +283,7 @@ function ResultsBlock({
           .filter(Boolean)
           .join(', '),
         disabled: !hasResult(run),
-        onClick: () => onChange([...runs, inProject(run.run, project)]),
+        onClick: () => onChange([...runs, inProject(run.id, project)]),
       })),
   );
   return (

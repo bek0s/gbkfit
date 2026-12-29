@@ -92,7 +92,7 @@ def test_a_run_of_the_command_line_is_followed(root):
 
     events, _ = scenario(root, act)
     progress = [e for e in events if e.type == 'progress']
-    assert [(e.project, e.run, e.progress.done) for e in progress] == [
+    assert [(e.project, e.run_id, e.progress.done) for e in progress] == [
         ('study', RUN, 2)]
     assert isinstance(progress[0], ProgressChanged)
     orders = [
@@ -220,7 +220,8 @@ def test_a_run_removed_by_hand_is_gone(root):
     async def act(server, events):
         folder.rename(pathlib.Path(root, 'elsewhere'))
         gone = await told(events, 1)
-        assert gone == RunDeleted(project='study', run=RUN, order=gone.order)
+        assert gone == RunDeleted(
+            project='study', run_id=RUN, order=gone.order)
         assert (await server.runs.of('study')).runs == ()
     scenario(root, act)
 
@@ -236,7 +237,7 @@ def test_the_runs_of_a_project_that_moves_are_gone_from_it(root):
         with pytest.raises(NotFound):
             await server.runs.of('study')
         [run] = (await server.runs.of('new')).runs
-        assert (run.run, run.project) == ('new/runs/disk/1', 'new')
+        assert (run.id, run.project) == ('new/runs/disk/1', 'new')
     scenario(root, act)
 
 

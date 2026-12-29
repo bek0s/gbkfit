@@ -112,7 +112,14 @@ export function FitScreen({ name }: { name: string }) {
   const seen = observationShown(look, observed.length);
   const of: SetupModel | null =
     options !== undefined && params.length > 0
-      ? { kind: 'setup', project, setup: name, content: options, observation: seen, part: null }
+      ? {
+          kind: 'setup',
+          project,
+          setup: name,
+          content: options,
+          observation_index: seen,
+          part: null,
+        }
       : null;
   const evaluated = useEvaluation(run === null && !isToSolve ? of : null);
   const { data: last, error, isStale } = useLastAnswer(evaluated);

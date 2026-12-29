@@ -96,7 +96,7 @@ class RunControl:
         """
         return self._runs.told(await self._asked.work_of(request))
 
-    async def resume(self, run: str) -> Run:
+    async def resume(self, run_id: str) -> Run:
         """
         Go on with a run that ended before its fit did, as soon as there
         is room; return it, also if it waits or is going.
@@ -111,10 +111,10 @@ class RunControl:
             If it cannot go on.
         """
         async with self._runs.reading:
-            known = await self._runs.find(run)
+            known = await self._runs.find(run_id)
             if known.is_going or known.state == 'queued':
                 return self._runs.told(known)
-            self._workspace.check_current(run)
+            self._workspace.check_current(run_id)
             if (why := known.not_resumed) is not None:
                 raise WrongState(
                     f"{known.place.name} cannot go on: {why}")
@@ -122,7 +122,7 @@ class RunControl:
         self._begin(known)
         return self._runs.told(known)
 
-    async def stop(self, run: str, is_pause: bool = False) -> None:
+    async def stop(self, run_id: str, is_pause: bool = False) -> None:
         """
         Stop a run, whoever started it: it ends with its best so far. It
         is then paused if so asked: it is to go on. One that has not
@@ -139,10 +139,10 @@ class RunControl:
             If it is running on another machine.
         """
         async with self._runs.reading:
-            known = await self._runs.find(run)
+            known = await self._runs.find(run_id)
         await self._stop(known, is_pause)
 
-    async def delete(self, run: str) -> None:
+    async def delete(self, run_id: str) -> None:
         """
         Delete a run with all its files; the comparisons that name it
         lose it.
@@ -155,14 +155,14 @@ class RunControl:
             If it waits or is going.
         """
         async with self._runs.reading:
-            known = await self._runs.find(run)
+            known = await self._runs.find(run_id)
             await asyncio.to_thread(self._delete, known)
             self._runs.forget(known)
 
     def _delete(self, known: KnownRun) -> None:
         """Delete the files of a run (see delete)."""
-        with self._jobs.idle(known.place.run):
-            delete_run(self._workspace, known.place.run)
+        with self._jobs.idle(known.place.run_id):
+            delete_run(self._workspace, known.place.run_id)
 
     async def _start(self, request: StartRun) -> KnownRun:
         """Make a run (see start), and let it wait for its turn."""
@@ -217,7 +217,7 @@ class RunControl:
     def _take_up(self, known: KnownRun) -> None:
         """Let a run be one that is to go on (see resume)."""
         workspace, place = self._workspace, known.place
-        with workspace.writing(place.run):
+        with workspace.writing(place.run_id):
             if not os.path.isdir(place.path):
                 raise NotFound(f"{place.name} does not exist")
             project = workspace.open_project(place.project)
@@ -264,7 +264,7 @@ class RunControl:
             return
         known.end(ended, has_begun)
         async with self._runs.reading:
-            await self._runs.find(known.place.run)
+            await self._runs.find(known.place.run_id)
 
     async def _withdraw(self, known: KnownRun, launch: Launch) -> None:
         """
@@ -325,7 +325,7 @@ class RunControl:
             case 'paused' if not is_pause:
                 set_paused(known.place.path, False)
                 async with self._runs.reading:
-                    await self._runs.find(known.place.run)
+                    await self._runs.find(known.place.run_id)
                 return
             case _:
                 return

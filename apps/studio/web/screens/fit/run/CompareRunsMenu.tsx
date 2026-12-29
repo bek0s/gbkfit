@@ -33,11 +33,11 @@ export function CompareRunsMenu({
   const update = useUpdateBlock(project);
   const comparisons = useComparisons(project);
   const fitted = useRuns(project) ?? [];
-  const folderOf = (entry: AnyRun) => inProject(entry.run, project);
+  const folderOf = (entry: AnyRun) => inProject(entry.id, project);
   // (how many results a comparison has, and of which datasets)
   const about = (compared: string[]) => {
     const datasets = datasetNames(
-      fitted.filter((f) => compared.some((each) => f.run === inWorkspace(each, project))),
+      fitted.filter((f) => compared.some((each) => f.id === inWorkspace(each, project))),
     );
     return `${compared.length} ${compared.length === 1 ? 'result' : 'results'}${datasets.length ? ` of ${datasets.join(', ')}` : ''}`;
   };

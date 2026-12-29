@@ -30,7 +30,7 @@ SETUP = dict(kind='setup', project='study', setup='disk')
 def compared(client, of, since):
     """Ask what changed in a recipe since another, each a run or not."""
     return client.post('/api/v1/recipe-changes', json={
-        name: dict(kind='run', run=recipe)
+        name: dict(kind='run', run_id=recipe)
         if isinstance(recipe, str) else recipe
         for name, recipe in dict(of=of, since=since).items()})
 
@@ -56,12 +56,12 @@ def test_a_recipe_says_what_changed_since_a_run_that_waits(
     with TestClient(
             create_app(server, token, {}),
             headers=dict(authorization=f'Bearer {token}')) as client:
-        runs = [start(client, name).json()['run'] for name in 'ab']
+        runs = [start(client, name).json()['id'] for name in 'ab']
         assert runs_of(client)[runs[1]]['state'] == 'queued'
-        assert [changes(client, SETUP, run) for run in runs] == [[], []]
+        assert [changes(client, SETUP, run_id) for run_id in runs] == [[], []]
         turn(client, 31)
-        for run in runs:
-            [change] = changes(client, SETUP, run)
+        for run_id in runs:
+            [change] = changes(client, SETUP, run_id)
             assert (change['before'], change['after']) == (
                 dict(value=30), dict(value=31))
 
@@ -81,13 +81,13 @@ def test_a_recipe_says_what_changed_since_a_run(client, root):
 
 
 def test_a_recipe_that_cannot_be_read_is_not_compared(client, root, setup):
-    run = write_run_of(root, 'disk', 1)
+    run_id = write_run_of(root, 'disk', 1)
     for other in ('study/runs/disk/9', SETUP | dict(setup='gone')):
-        assert compared(client, run, other).status_code == 404
-        assert compared(client, other, run).status_code == 404
-    pathlib.Path(root, run, 'config.yaml').write_text(
+        assert compared(client, run_id, other).status_code == 404
+        assert compared(client, other, run_id).status_code == 404
+    pathlib.Path(root, run_id, 'config.yaml').write_text(
         'galaxies: [', encoding='utf-8')
-    refused = compared(client, SETUP, run)
+    refused = compared(client, SETUP, run_id)
     assert refused.json()['type'] == 'invalid'
     assert 'the recipe of the run' in refused.json()['detail']
     pathlib.Path(root, setup).write_text(
@@ -99,7 +99,7 @@ def runs_of(client, project='study'):
     """Return the runs of a project, by their folders."""
     answer = client.get('/api/v1/runs', params=dict(project=project))
     assert answer.status_code == 200, answer.json()
-    return {run['run']: run for run in answer.json()['runs']}
+    return {run['id']: run for run in answer.json()['runs']}
 
 
 def start(client, request_id='one', **given):
@@ -113,9 +113,9 @@ def test_a_run_has_its_name_as_it_is_asked_for(client):
     answer = start(client)
     assert answer.status_code == 201
     run = answer.json()
-    assert (run['run'], run['setup'], run['number']) == (
+    assert (run['id'], run['setup'], run['number']) == (
         'study/runs/disk/1', 'disk', 1)
-    assert start(client).json()['run'] == run['run']
+    assert start(client).json()['id'] == run['id']
     for _ in range(600):
         [now] = runs_of(client).values()
         if 'can_resume' in now and now['state'] != 'running':
@@ -166,9 +166,9 @@ def test_a_run_that_is_not_there_is_not_found(client, root):
     for method, path in (
             ('get', ''), ('delete', ''), ('post', '/stop'),
             ('post', '/resume')):
-        def ask(run, method=method, path=path):
+        def ask(run_id, method=method, path=path):
             return client.request(
-                method, f'/api/v1/runs/{run}{path}',
+                method, f'/api/v1/runs/{run_id}{path}',
                 json={} if path == '/stop' else None)
         answer = ask('study/runs/thin/disk/77')
         assert answer.status_code == 404
@@ -191,12 +191,14 @@ def test_the_list_says_what_each_run_is(client, root):
     # Of a joint fit: of an observation without data, a dataset of the
     # project, and one in place
     assert joint['datasets'] == [
-        dict(observation=1, name='map'), dict(observation=2, name=None)]
+        dict(observation_index=1, name='map'),
+        dict(observation_index=2, name=None)]
     assert first['state'] == 'complete'
-    assert first['datasets'] == [dict(observation=0, name='map')]
+    assert first['datasets'] == [
+        dict(observation_index=0, name='map')]
     assert first['statistics'] is None and first['warnings'] == []
     assert second == dict(
-        state='unreadable', run='study/runs/disk/2', project='study',
+        state='unreadable', id='study/runs/disk/2', project='study',
         setup='disk', number=2, order=second['order'],
         problem="it never started, or failed before it wrote anything")
     assert third['state'] == 'unreadable' and third['setup'] == 'thin/disk'

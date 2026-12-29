@@ -75,19 +75,19 @@ def of_setup(project, name):
     yield 'post', '/evaluations/fits', dict(of=model, item='brightness')
 
 
-def of_model(run):
+def of_model(run_id):
     """Yield the requests of a run that evaluate its model."""
-    model = dict(kind='run', run=run)
-    yield 'get', f'/runs/{quote(run, safe="")}/light', None
-    yield 'get', f'/runs/{quote(run, safe="")}/curves', None
+    model = dict(kind='run', run_id=run_id)
+    yield 'get', f'/runs/{quote(run_id, safe="")}/light', None
+    yield 'get', f'/runs/{quote(run_id, safe="")}/curves', None
     yield 'post', '/evaluations', dict(of=model)
     yield 'post', '/evaluations/fits', dict(of=model, item='brightness')
     yield 'post', '/views', dict(of=model, views=[dict(view='planes')])
 
 
-def of_run(run):
+def of_run(run_id):
     """Yield the other requests of a run."""
-    path = f'/runs/{quote(run, safe="")}'
+    path = f'/runs/{quote(run_id, safe="")}'
     for what in ('', '/progress', '/log', '/recipe', '/posterior'):
         yield 'get', path + what, None
     yield 'post', f'{path}/stop', {}
@@ -100,7 +100,7 @@ def of_file(name):
     yield 'get', f'/data-headers/{quote(name, safe="")}', None
     yield 'delete', f'/data-files/{quote(name, safe="")}', None
     yield 'post', '/descriptions/data-file', dict(file=name)
-    yield 'post', '/data-files', dict(project='study', path=name)
+    yield 'post', '/data-files', dict(project='study', file=name)
     yield 'post', '/views', dict(
         of=dict(kind='data-file', file=name), views=[dict(view='planes')])
 
@@ -172,10 +172,10 @@ def test_a_run_or_a_preparation_at_work_is_in_use(root, token, number):
                 request_id=name, project='study', options={},
                 task='prep_pixel_brightness', is_preview=True)).json()['id']
             for name in 'ab']
-        run = f'study/runs/disk/{number}'
+        run_id = f'study/runs/disk/{number}'
         check(client, [
-            *of_model(run),
-            ('delete', f'/runs/{quote(run, safe="")}', None),
+            *of_model(run_id),
+            ('delete', f'/runs/{quote(run_id, safe="")}', None),
             ('delete', '/pieces/setups/disk?project=study', None),
             ('patch', '/projects/study', dict(path='other')),
             ('delete', '/projects/study', None),

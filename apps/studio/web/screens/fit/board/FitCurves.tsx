@@ -26,14 +26,19 @@ interface CurvesProps {
 
 // The curves of a new run, at its start values
 export function DraftCurves({ setup, ...props }: CurvesProps & { setup: SetupDraft }) {
-  const galaxy = galaxyShown(props.look, props.galaxies.length);
-  return <Curves {...props} answer={useLastAnswer(useSetupCurves({ ...setup, galaxy }))} />;
+  const galaxyIndex = galaxyShown(props.look, props.galaxies.length);
+  return (
+    <Curves
+      {...props}
+      answer={useLastAnswer(useSetupCurves({ ...setup, galaxy_index: galaxyIndex }))}
+    />
+  );
 }
 
 // The curves of the best fit of a run
 export function RunCurves({ run, ...props }: CurvesProps & { run: AnyRun }) {
-  const galaxy = galaxyShown(props.look, props.galaxies.length);
-  const [{ data, error }] = useRunCurves([run], galaxy);
+  const galaxyIndex = galaxyShown(props.look, props.galaxies.length);
+  const [{ data, error }] = useRunCurves([run], galaxyIndex);
   return <Curves {...props} answer={{ data, error, isStale: error !== null }} />;
 }
 
@@ -48,9 +53,10 @@ function Curves({
   const choices = choicesOf(galaxies, useLibrary().data?.component_types);
   const label = (of: CurvesOf) => labelOf(of, galaxies);
   const chosen = choices.find(
-    ({ galaxy, component }) => galaxy === look.curves.galaxy && component === look.curves.component,
-  ) ?? { galaxy: 0, component: null };
-  const options = galaxies[chosen.galaxy];
+    ({ galaxyIndex, component }) =>
+      galaxyIndex === look.curves.galaxyIndex && component === look.curves.component,
+  ) ?? { galaxyIndex: 0, component: null };
+  const options = galaxies[chosen.galaxyIndex];
   const why = error && errorText(error, params);
   const isChosen = choices.length > 1;
   return (
@@ -87,15 +93,18 @@ function Curves({
 
 // Each galaxy, and each component of one that has several, but dust, which does not move
 const choicesOf = (galaxies: Options[], types: ComponentTypes | undefined): CurvesOf[] =>
-  galaxies.flatMap((options, galaxy) => {
+  galaxies.flatMap((options, galaxyIndex) => {
     const moving = componentsOf(options)
       .filter(({ type }) => types?.[String(type)]?.role !== 'dust')
       .map(componentName);
-    return [null, ...(moving.length > 1 ? moving : [])].map((component) => ({ galaxy, component }));
+    return [null, ...(moving.length > 1 ? moving : [])].map((component) => ({
+      galaxyIndex,
+      component,
+    }));
   });
 
-function labelOf({ galaxy, component }: CurvesOf, galaxies: Options[]): string {
-  const name = galaxies[galaxy]?.name;
+function labelOf({ galaxyIndex, component }: CurvesOf, galaxies: Options[]): string {
+  const name = galaxies[galaxyIndex]?.name;
   const ofGalaxy = typeof name === 'string' ? name : 'Whole galaxy';
   if (component === null) return ofGalaxy;
   return galaxies.length > 1 ? `${ofGalaxy}.${component}` : component;

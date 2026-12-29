@@ -101,7 +101,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const info = useProject(project).data;
   const runs = useRuns(project);
   const defs = useDefs();
-  const family = useLibrary().data?.piece_folders.find((each) => each.name === folder)?.family;
+  const family = useLibrary().data?.piece_folders.find((each) => each.folder === folder)?.family;
   const { many } = BLOCK_KINDS[folder];
   const names = info?.names[folder] ?? [];
   const entries: MenuEntry[] = [

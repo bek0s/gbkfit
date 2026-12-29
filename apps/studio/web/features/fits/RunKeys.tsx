@@ -69,7 +69,7 @@ export function RunKeys({
           label={`Stop ${nameInSentence(latest)}`}
           title={failed}
           disabled={end.isPending}
-          onClick={() => end.mutate({ run: latest.run })}
+          onClick={() => end.mutate({ runId: latest.id })}
         >
           <StopIcon />
         </IconButton>

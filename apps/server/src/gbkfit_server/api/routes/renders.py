@@ -5,10 +5,9 @@ goes away, and once they run long can be stopped by anyone.
 """
 
 import asyncio
-from typing import Annotated
 
 import numpy as np
-from fastapi import APIRouter, Path, Response, status
+from fastapi import APIRouter, Response, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
@@ -185,15 +184,14 @@ def render_dataset_thumbnail(
 
 
 @router.post(
-    '/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT,
+    '/renders/{render_id}/stop', status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response)
-async def stop_render(
-        server: ServerDep, id_: Annotated[str, Path(alias='id')]) -> None:
+async def stop_render(server: ServerDep, render_id: str) -> None:
     """
     Stop a render that runs long, whoever asked for it: its request is
     answered with 'cancelled'. One that has ended stays as it is.
     """
-    server.renders.stop(id_)
+    server.renders.stop(render_id)
 
 
 async def _arrays(

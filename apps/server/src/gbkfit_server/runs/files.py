@@ -217,7 +217,7 @@ def _facts_of(
     """Return the facts of a run that ended, in a state."""
     sources = run_sources(run)
     datasets = () if sources is None else tuple(
-        FittedDataset(observation=index, name=name)
+        FittedDataset(observation_index=index, name=name)
         for index, (source, name) in enumerate(zip(
             sources.datasets or (), run_datasets(project, sources),
             strict=True))

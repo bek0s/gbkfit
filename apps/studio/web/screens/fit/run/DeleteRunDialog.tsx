@@ -19,7 +19,7 @@ export function DeleteRunDialog({
   onDeleted: () => void;
 }) {
   const remove = useDeleteRun();
-  const comparing = useComparing(project, [entry.run]);
+  const comparing = useComparing(project, [entry.id]);
   return (
     <FormDialog
       title={
@@ -31,7 +31,7 @@ export function DeleteRunDialog({
       kind="danger"
       disabled={remove.isPending}
       error={remove.error}
-      onSubmit={() => remove.mutate(entry.run, { onSuccess: onDeleted })}
+      onSubmit={() => remove.mutate(entry.id, { onSuccess: onDeleted })}
       onClose={onClose}
     >
       {comparing.length > 0 && (

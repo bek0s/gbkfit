@@ -13,9 +13,9 @@ from gbkfit_server.rendering.setup_source import SetupSource
 from builders import write_pair
 
 
-def run_curves(client, run, **asked):
+def run_curves(client, run_id, **asked):
     """The answer of the curves of a run."""
-    return client.get(f'/api/v1/runs/{quote(run)}/curves', params=asked)
+    return client.get(f'/api/v1/runs/{quote(run_id)}/curves', params=asked)
 
 
 def the(family, curves):
@@ -27,12 +27,13 @@ def the(family, curves):
 
 
 def test_the_curves_of_each_galaxy_of_a_run_are_given(client, root):
-    run = write_pair(root)
+    run_id = write_pair(root)
     east, west = (
-        the('rotation', run_curves(client, run, galaxy=galaxy))['values']
-        for galaxy in (0, 1))
+        the('rotation', run_curves(
+            client, run_id, galaxy_index=index))['values']
+        for index in (0, 1))
     assert west[-1] == pytest.approx(2 * east[-1])
-    assert run_curves(client, run, galaxy=2).status_code == 422
+    assert run_curves(client, run_id, galaxy_index=2).status_code == 422
     assert run_curves(client, 'study/runs/pair/9').status_code == 404
 
 
@@ -109,13 +110,13 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, monkeypatch):
             spectral=dict(size=10, step=20, rval=-90, convention='radio'))],
         fitter=dict(type='no such fitter'))
 
-    def curves(speed, galaxy=0):
+    def curves(speed, galaxy_index=0):
         properties = dict(
             xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=3, vsys=0,
             vpt_rt=0.1, dpt_a=10, distance=10, mass_dark_c=10,
             mass_dark_v=100, vpt_vt=dict(value=speed, min=50, max=400))
         return client.post('/api/v1/renders/setup-curves', json=dict(
-            project='study', setup='new', galaxy=galaxy,
+            project='study', setup='new', galaxy_index=galaxy_index,
             content=dict(setup, params=dict(properties=properties))))
     slow, fast = (curves(speed) for speed in (100, 200))
     assert the('rotation', fast)['values'][-1] == pytest.approx(
@@ -123,7 +124,7 @@ def test_the_curves_of_a_setup_are_at_its_starts(client, monkeypatch):
     assert slow.json()['nsamples'] == 0
     scales = slow.json()['mass_scales']
     assert scales and all(scale['error'] is None for scale in scales)
-    assert curves(100, galaxy=1).status_code == 422
+    assert curves(100, galaxy_index=1).status_code == 422
     assert len(loaded) == 1
 
 
@@ -163,11 +164,12 @@ def test_the_scales_of_the_mass_of_a_run_have_errors(client, root):
         laplace=dict(mass_dark_v=np.append(speeds, [-20, -10])))
     given = {}
     for number, (kind, columns) in enumerate(samples.items(), 1):
-        run = f'study/runs/halo/{number}'
-        with gbkfit.outputs.create(str(pathlib.Path(root, run)), 'fit') as writer:
+        run_id = f'study/runs/halo/{number}'
+        with gbkfit.outputs.create(
+                str(pathlib.Path(root, run_id)), 'fit') as writer:
             writer.write('fit/restart.yaml', 'restart_config', config)
             writer.write(f'fit/{kind}.ecsv', kind, Table(columns))
-        masses = run_curves(client, run).json()['mass_scales']
+        masses = run_curves(client, run_id).json()['mass_scales']
         assert {scale['component'] for scale in masses} == {'dark'}
         given[kind] = {scale['name']: scale for scale in masses}
     speed = {kind: given[kind]['v200c_dark'] for kind in given}

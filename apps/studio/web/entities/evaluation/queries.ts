@@ -3,7 +3,7 @@
 // keeps the cubes of what is looked at: a view of them is cut at once.
 //
 // A model is asked for by what it is of, and evaluated anew once that changes.
-// Its views are by its source, a word that the server makes of what it is of
+// Its views are by its revision, a word that the server makes of what it is of
 // and of the files that it read: so the pictures of a model stay as long as it
 // is the same, and are never of another.
 import {
@@ -30,13 +30,13 @@ import { viewOf, type RequestOf, type View, type ViewName, type ViewRequest } fr
 export type Subject = EvaluationRequest['of'];
 type Source = ViewsRequest['of'];
 
-/** What views can be asked of: a model evaluated, or data, of no source known. */
+/** What views can be asked of: a model evaluated, or data, of no revision known. */
 export interface Viewed {
   of: Source;
-  source: string | null;
+  revision: string | null;
 }
 
-export const ofData = (of: DataFileSource | DatasetSource): Viewed => ({ of, source: null });
+export const ofData = (of: DataFileSource | DatasetSource): Viewed => ({ of, revision: null });
 
 export type Evaluated = Evaluation & { of: Subject };
 
@@ -59,7 +59,7 @@ export const isSameSubject = (a: Subject, b: Subject) => nameOf(a) === nameOf(b)
 
 const evaluationKey = (of: Subject | null) => ['evaluation', of] as const;
 const viewKey = (viewed: Viewed | null, view: ViewRequest) =>
-  ['view-of', viewed?.of, viewed?.source, view] as const;
+  ['view-of', viewed?.of, viewed?.revision, view] as const;
 
 /**
  * A model evaluated (null: none). It comes with the views that are on the
@@ -107,13 +107,13 @@ const viewsShownOf = (client: QueryClient, of: Subject): ViewRequest[] =>
     .filter((view) => !('mask_of' in view && view.mask_of));
 
 /** The views that nothing shows any more of a model as it was before. */
-const forgetViewsBefore = (client: QueryClient, { of, source }: Evaluated) =>
+const forgetViewsBefore = (client: QueryClient, { of, revision }: Evaluated) =>
   client.removeQueries({
     queryKey: ['view-of'],
     type: 'inactive',
     predicate: ({ queryKey }) => {
       const [, shown, before] = queryKey as unknown as ReturnType<typeof viewKey>;
-      return shown !== undefined && before !== source && nameOf(shown) === nameOf(of);
+      return shown !== undefined && before !== revision && nameOf(shown) === nameOf(of);
     },
   });
 
@@ -125,13 +125,13 @@ export const viewQuery = <Name extends ViewName>(viewed: Viewed | null, view: Re
       viewed === null
         ? skipToken
         : async ({ client, signal }): Promise<View<Name>> => {
-            const { of, source } = viewed;
+            const { of, revision } = viewed;
             const { header, arrays } = await call('post', '/views', {
               body: { of, views: [view] },
               signal,
             });
             // A file that the model was made of has changed since
-            if (source !== null && header.source !== source)
+            if (revision !== null && header.revision !== revision)
               void client.invalidateQueries({ queryKey: ['evaluation', of] });
             return viewOf(view.view, header.views[0], arrays);
           },
@@ -199,11 +199,11 @@ export function renewViewsOfData(client: QueryClient): void {
 
 /**
  * Whether a key is that of a run evaluated. Those of its views are not: they are
- * by its source, which is another once its files are.
+ * by its revision, which is another once its files are.
  */
-export function isOfRun(queryKey: readonly unknown[], run: string): boolean {
+export function isOfRun(queryKey: readonly unknown[], runId: string): boolean {
   const [kind, of] = queryKey as ReturnType<typeof evaluationKey>;
-  return kind === 'evaluation' && of?.kind === 'run' && of.run === run;
+  return kind === 'evaluation' && of?.kind === 'run' && of.run_id === runId;
 }
 
 // (a run has all that it is of, and a galaxy of the page its own options)

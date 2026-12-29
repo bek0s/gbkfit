@@ -29,10 +29,12 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const preparations = (useQuery(preparationsQuery).data ?? []).filter((one) => !one.is_preview);
   const runs = useQuery(recentRunsQuery).data ?? [];
   const stopRender = useMutation({
-    mutationFn: (id: string) => call('post', '/renders/{id}/stop', { path: { id } }),
+    mutationFn: (id: string) =>
+      call('post', '/renders/{render_id}/stop', { path: { render_id: id } }),
   });
   const stopPreparation = useMutation({
-    mutationFn: (id: string) => call('post', '/preparations/{id}/stop', { path: { id } }),
+    mutationFn: (id: string) =>
+      call('post', '/preparations/{preparation_id}/stop', { path: { preparation_id: id } }),
   });
   const stopRun = useStopRun();
   const openerOf = useRunOpener();
@@ -45,7 +47,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
   const ended = [
     ...runs.flatMap((run) =>
       'updated' in run
-        ? [{ key: run.run, name: nameOf(run), state: run.state, ended: run.updated, run }]
+        ? [{ key: run.id, name: nameOf(run), state: run.state, ended: run.updated, run }]
         : [],
     ),
     ...preparations.flatMap((one) =>
@@ -111,7 +113,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
           // Why one was not stopped (null: it was not asked to, or is being)
           const failed = {
             render: (id: string) => whyNot(stopRender, stopRender.variables === id),
-            run: ({ run }: Run) => whyNot(stopRun, stopRun.variables?.run === run),
+            run: ({ id }: Run) => whyNot(stopRun, stopRun.variables?.runId === id),
             preparation: (id: string) => whyNot(stopPreparation, stopPreparation.variables === id),
           };
           return (
@@ -134,12 +136,12 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                 ))}
                 {running.map((run) => (
                   <ActivityLine
-                    key={run.run}
+                    key={run.id}
                     name={nameOf(run)}
                     when={failed.run(run) ?? `since ${when(run.created)}`}
                     onOpen={open(run)}
                     act="Stop"
-                    onAct={() => stopRun.mutate({ run: run.run })}
+                    onAct={() => stopRun.mutate({ runId: run.id })}
                   />
                 ))}
                 {preparing.map((one) => (
@@ -153,12 +155,12 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                 ))}
                 {waiting.map((run) => (
                   <ActivityLine
-                    key={run.run}
+                    key={run.id}
                     name={nameOf(run)}
                     when={failed.run(run) ?? 'waiting'}
                     onOpen={open(run)}
                     act="Remove"
-                    onAct={() => stopRun.mutate({ run: run.run })}
+                    onAct={() => stopRun.mutate({ runId: run.id })}
                   />
                 ))}
                 {toPrepare.map((one) => (

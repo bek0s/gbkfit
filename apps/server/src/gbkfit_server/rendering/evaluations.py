@@ -157,7 +157,7 @@ class Evaluations:
         """
         cubes = await self._cubes(request.of, gone)
         views, arrays = await self._cut(cubes, request.views, gone)
-        return Views(source=cubes.source, views=views), arrays
+        return Views(revision=cubes.revision, views=views), arrays
 
     async def fits(self, request: FitsRequest, gone: Gone) -> bytes:
         """

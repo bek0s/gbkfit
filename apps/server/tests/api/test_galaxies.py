@@ -29,7 +29,7 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     # And its valid range, with the ends it leaves out
     rpt_s = next(p for p in info['parameters'] if p['name'] == 'rpt_s')
     assert rpt_s['valid_range'] == dict(
-        min=0, max=None, min_exclusive=True, max_exclusive=False)
+        min=0, max=None, is_min_exclusive=True, is_max_exclusive=False)
     # The length of an arcsec at a distance of no parameters: from the
     # redshift, in the default cosmology (of a galaxy drawn alone); a
     # broken galaxy keeps it

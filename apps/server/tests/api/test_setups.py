@@ -19,16 +19,17 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     info = described(client, 'setup', content, setup='disk')
     assert info['problems'] == []
     by_name = {p['name']: p for p in info['parameters']}
-    assert by_name['posa']['source'] == 'params/disk.yaml'
+    assert by_name['posa']['layer'] == 'params/disk.yaml'
     assert by_name['posa']['properties'] == dict(posa=30)
-    assert by_name['incl']['source'] == 'setups/disk.yaml'
+    assert by_name['incl']['layer'] == 'setups/disk.yaml'
     assert by_name['incl']['properties'] == dict(incl=60)
     assert by_name['incl']['item'] == '' and by_name['incl']['unit'] == 'deg'
-    assert by_name['rpt_s']['source'] == 'params/disk.yaml'
+    assert by_name['rpt_s']['layer'] == 'params/disk.yaml'
     # Each with its valid range and period, and the option of the setup
     # that makes it: the component of its galaxy
     assert by_name['incl']['valid_range'] == dict(
-        min=None, max=None, min_exclusive=False, max_exclusive=False)
+        min=None, max=None, is_min_exclusive=False,
+        is_max_exclusive=False)
     assert by_name['posa']['period'] == 360
     assert by_name['incl']['owner'] == ['galaxies', 0, 'components', 0]
     content['params'].append(dict(properties=dict(nothing=1)))

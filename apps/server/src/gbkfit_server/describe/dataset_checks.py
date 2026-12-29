@@ -67,7 +67,7 @@ class DatasetCheck(Problems):
     What a dataset is, as it is saved. Its problems are those of how its
     files fit together; those of each array are its own.
     """
-    name: str
+    dataset: str
     files: tuple[DatasetFile, ...]
     """In the order of its options."""
 
@@ -91,7 +91,7 @@ def check_dataset(
     except Invalid as e:
         problem = Problem(severity='error', path=(), message=str(e))
         return Found(
-            DatasetCheck(name=name, problems=(problem,), files=()),
+            DatasetCheck(dataset=name, problems=(problem,), files=()),
             NO_FILES, is_of_these=False)
     options = resolved.config['datasets'][0]
     named = {
@@ -102,7 +102,7 @@ def check_dataset(
     records = map(preparation_path, named.values())
     return Found(
         DatasetCheck(
-            name=name, problems=problems,
+            dataset=name, problems=problems,
             files=tuple(
                 _dataset_file(
                     workspace, workspace.relative(file), options, option)

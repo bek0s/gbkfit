@@ -195,8 +195,8 @@ export function rangeOfNumber(node: Schema): ValidRange {
   return {
     min: bound('exclusiveMinimum') ?? bound('minimum'),
     max: bound('exclusiveMaximum') ?? bound('maximum'),
-    min_exclusive: bound('exclusiveMinimum') !== null,
-    max_exclusive: bound('exclusiveMaximum') !== null,
+    is_min_exclusive: bound('exclusiveMinimum') !== null,
+    is_max_exclusive: bound('exclusiveMaximum') !== null,
   };
 }
 

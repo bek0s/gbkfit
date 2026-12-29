@@ -1,8 +1,7 @@
 """The routes of the preparations of data (see Preparations)."""
 
-from typing import Annotated
 
-from fastapi import APIRouter, Path, Response, status
+from fastapi import APIRouter, Response, status
 
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.runs.preparations import Preparation, PreparationRequest
@@ -14,8 +13,6 @@ __all__ = [
 
 
 router = APIRouter()
-
-type _Id = Annotated[str, Path(alias='id')]
 
 
 @router.post('/preparations', status_code=status.HTTP_201_CREATED)
@@ -30,21 +27,23 @@ async def start_preparation(
     return await server.preparations.start(request)
 
 
-@router.get('/preparations/{id}')
-async def read_preparation(server: ServerDep, id_: _Id) -> Preparation:
+@router.get('/preparations/{preparation_id}')
+async def read_preparation(
+        server: ServerDep, preparation_id: str) -> Preparation:
     """Return a preparation, as the events tell it when it changes."""
-    return server.preparations.get(id_)
+    return server.preparations.get(preparation_id)
 
 
-@router.post('/preparations/{id}/keep')
-async def keep_preparation(server: ServerDep, id_: _Id) -> Preparation:
+@router.post('/preparations/{preparation_id}/keep')
+async def keep_preparation(
+        server: ServerDep, preparation_id: str) -> Preparation:
     """Keep the files of a preview; return it with the files kept."""
-    return await server.preparations.keep(id_)
+    return await server.preparations.keep(preparation_id)
 
 
 @router.post(
-    '/preparations/{id}/stop', status_code=status.HTTP_204_NO_CONTENT,
-    response_class=Response)
-async def stop_preparation(server: ServerDep, id_: _Id) -> None:
+    '/preparations/{preparation_id}/stop',
+    status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+async def stop_preparation(server: ServerDep, preparation_id: str) -> None:
     """Cancel a preparation, unless it has ended."""
-    await server.preparations.stop(id_)
+    await server.preparations.stop(preparation_id)

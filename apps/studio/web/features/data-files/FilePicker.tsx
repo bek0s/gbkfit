@@ -20,7 +20,7 @@ export function FilePicker({
   onClose,
 }: {
   title: string;
-  onChoose: (path: string) => void;
+  onChoose: (file: string) => void;
   onClose: () => void;
 }) {
   const [folder, setFolder] = useRemembered(ofWorkspace('files-folder'), WORKSPACE);
@@ -38,13 +38,13 @@ export function FilePicker({
         {listing.data?.folders.map(({ name, path }) => (
           <NavItem key={path} mono label={`${name}/`} onClick={() => setFolder(path)} />
         ))}
-        {files.map((file) => (
+        {files.map(({ name, file, size }) => (
           <NavItem
-            key={file.path}
+            key={file}
             mono
-            label={file.name}
-            note={sizeText(file.size)}
-            onClick={() => onChoose(file.path)}
+            label={name}
+            note={sizeText(size)}
+            onClick={() => onChoose(file)}
           />
         ))}
         {listing.error && <Note>{listing.error.message}</Note>}

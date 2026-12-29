@@ -8,7 +8,7 @@ import type { WorkspaceFolder } from './contract';
 const read = async () => (await call('get', '/server')).workspace;
 
 // (until the server says it, or if it does not)
-let served: WorkspaceFolder = { folder: '', name: 'Workspace', is_project: false };
+let served: WorkspaceFolder = { path: '', name: 'Workspace', is_project: false };
 
 export async function loadWorkspace(): Promise<void> {
   served = await read().catch(() => served);
@@ -18,4 +18,4 @@ export const workspace = (): WorkspaceFolder => served;
 
 // The key of what the page remembers of the projects of the folder (see
 // lib/remember.ts)
-export const ofWorkspace = (key: string): string => `${served.folder}:${key}`;
+export const ofWorkspace = (key: string): string => `${served.path}:${key}`;

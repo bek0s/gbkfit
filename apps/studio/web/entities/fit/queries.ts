@@ -16,7 +16,7 @@ export const useSetupDescription = (setup: SetupDraft | null) =>
 
 /** Of a galaxy of it, at the starts of its parameters. */
 export const useSetupCurves = (asked: SetupCurvesRequest | null) =>
-  useLiveQuery(draftQuery('/renders/setup-curves', asked), asked?.galaxy);
+  useLiveQuery(draftQuery('/renders/setup-curves', asked), asked?.galaxy_index);
 
 /** What is wrong with the fits of a project, or why each cannot be run. */
 export const SETUP_CHECKS: CheckedFolder<SetupCheck> = {

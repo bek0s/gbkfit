@@ -55,7 +55,7 @@ export function useSharedChanges(
   runs: AnyRun[],
 ): SharedChanges | null {
   const last = runs.findLast((run) => hasResult(run) || isGoing(run));
-  const changes = useRecipeChanges(project, setup, last?.run ?? null, useVersion(project)).data;
+  const changes = useRecipeChanges(project, setup, last?.id ?? null, useVersion(project)).data;
   const schema = useLibrary().data?.options_schema;
   const since = last && nameInSentence(last);
   return useMemo(() => {

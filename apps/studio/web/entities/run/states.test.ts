@@ -3,7 +3,7 @@ import type { AnyRun, EndedRun } from '@/shared/api/contract';
 import { hasResult, signOf } from './states';
 
 const place = {
-  run: 'project/runs/disk/1',
+  id: 'project/runs/disk/1',
   project: 'project',
   setup: 'disk',
   number: 1,

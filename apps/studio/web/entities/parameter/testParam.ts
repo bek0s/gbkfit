@@ -3,7 +3,7 @@ import type { Path } from '@/entities/library/schema';
 import type { Param } from './param';
 
 // The range of a parameter that can have any value
-export const whole = { min: null, max: null, min_exclusive: false, max_exclusive: false };
+export const whole = { min: null, max: null, is_min_exclusive: false, is_max_exclusive: false };
 
 export const param = (name: string, owner: Path, size = 1, extra: Partial<Param> = {}): Param => ({
   name,

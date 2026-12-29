@@ -1,6 +1,6 @@
 """
 The names in the paths of the routes that can have slashes, each of a
-form of its own: so /runs/{run}/stop is not a run called 'stop'.
+form of its own: so /runs/{run_id}/stop is not a run called 'stop'.
 """
 
 from starlette.convertors import StringConvertor, register_url_convertor
@@ -17,4 +17,4 @@ class _RunConvertor(StringConvertor):
 
 
 register_url_convertor('run', _RunConvertor())
-RUN = '{run:run}'
+RUN = '{run_id:run}'

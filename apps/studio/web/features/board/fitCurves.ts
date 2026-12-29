@@ -13,7 +13,7 @@ import { changes, type CurvePlotted } from './views/CurvesView';
 
 // What curves are of: a galaxy (its index), or a component of it, by name
 export interface CurvesOf {
-  galaxy: number;
+  galaxyIndex: number;
   component: string | null;
 }
 

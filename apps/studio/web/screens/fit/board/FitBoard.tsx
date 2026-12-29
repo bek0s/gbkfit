@@ -22,8 +22,8 @@ export function FitBoard({
     shown && hasBestFit(shown.run)
       ? {
           kind: 'run',
-          run: shown.run.entry.run,
-          observation: observationShown(look, observations.length),
+          run_id: shown.run.entry.id,
+          observation_index: observationShown(look, observations.length),
           part: null,
         }
       : null;

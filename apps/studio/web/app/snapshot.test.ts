@@ -19,7 +19,7 @@ const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
     name: 'gbkfit-server',
     version: '1',
     instance: 'one',
-    workspace: { folder: '/data', name: 'data', is_project: false },
+    workspace: { path: '/data', name: 'data', is_project: false },
     pages: ['studio'],
   },
   renders: [],
@@ -30,7 +30,7 @@ const snapshot = (more: Partial<Snapshot> = {}): Snapshot => ({
 });
 
 const place = (number: number) => ({
-  run: `project/runs/disk/${number}`,
+  id: `project/runs/disk/${number}`,
   project: 'project',
   setup: 'disk',
   number,
@@ -111,12 +111,12 @@ describe('a snapshot after an event', () => {
 
   it('has no run that is deleted, or can no longer be read', () => {
     const before = snapshot({ runs: [complete(1), complete(2)] });
-    const { run, project, setup, number, order } = place(1);
+    const { id, project, setup, number, order } = place(1);
     const problem = 'its gbkfit.json cannot be read';
     expect(
-      runsAfter(before.runs, { state: 'unreadable', run, project, setup, number, order, problem }),
+      runsAfter(before.runs, { state: 'unreadable', id, project, setup, number, order, problem }),
     ).toEqual([[2, 'complete']]);
-    expect(after(before, { type: 'run-deleted', project, run, order: 9 })?.runs).toEqual([
+    expect(after(before, { type: 'run-deleted', project, run_id: id, order: 9 })?.runs).toEqual([
       complete(2),
     ]);
   });

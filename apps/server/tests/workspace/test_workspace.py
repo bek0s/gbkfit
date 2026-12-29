@@ -147,7 +147,7 @@ def test_a_link_in_the_workspace_is_followed(client, root, tmp_path_factory):
     data.rmdir()
     data.symlink_to(disk, target_is_directory=True)
     folder = client.get('/api/v1/folders/study/data').json()
-    assert [file['path'] for file in folder['files']] \
+    assert [file['file'] for file in folder['files']] \
         == ['study/data/map.fits']
     assert client.post('/api/v1/descriptions/data-file', json=dict(
         file='study/data/map.fits')).status_code == 200

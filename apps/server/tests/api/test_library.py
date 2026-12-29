@@ -137,7 +137,7 @@ def shapes(schema):
 
 def test_the_folders_of_pieces_are_served_with_their_options(client):
     library = client.get('/api/v1/library').json()
-    folders = {folder.pop('name'): folder
+    folders = {folder.pop('folder'): folder
                for folder in library['piece_folders']}
     assert folders['psfs'] == dict(family='psf', options='#/$defs/psf')
     assert folders['galaxies'] == dict(family=None, options='#/$defs/Galaxy')

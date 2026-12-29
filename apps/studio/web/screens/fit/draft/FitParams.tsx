@@ -220,7 +220,7 @@ export function FitParams({
                       takes={takes}
                       defs={defs}
                       from={
-                        p.name in own ? 'this fit' : (sourceOf(p.source, setupFile)?.label ?? null)
+                        p.name in own ? 'this fit' : (sourceOf(p.layer, setupFile)?.label ?? null)
                       }
                       takeOut={takeOutOf(p)}
                       isOpen={opened === p.name}

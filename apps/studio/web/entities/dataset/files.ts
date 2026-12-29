@@ -12,7 +12,7 @@ export function useFolder(folder: string) {
   return useQuery({
     queryKey: ['folder', folder],
     staleTime: 0,
-    queryFn: () => call('get', '/folders/{folder}', { path: { folder } }),
+    queryFn: () => call('get', '/folders/{path}', { path: { path: folder } }),
   });
 }
 
@@ -99,7 +99,7 @@ export function useCopyDataFile(project: string, onSent: (fraction: number) => v
     mutationFn: async (from: string | File) => {
       const { file } =
         typeof from === 'string'
-          ? await call('post', '/data-files', { body: { project, path: from } })
+          ? await call('post', '/data-files', { body: { project, file: from } })
           : await upload(
               '/uploads/{name}',
               { path: { name: from.name }, query: { project }, body: from },

@@ -64,9 +64,9 @@ class Recipes:
         if isinstance(recipe, SetupRecipe):
             project = self._workspace.open_current_project(recipe.project)
             return _read(setup_file(project, recipe.setup))
-        if (launch := self._runs.launch_of(recipe.run)) is not None:
+        if (launch := self._runs.launch_of(recipe.run_id)) is not None:
             return _read(launch.setup_file, launch.texts)
-        return recipe_of(self._workspace.open_run(recipe.run))
+        return recipe_of(self._workspace.open_run(recipe.run_id))
 
 
 def _read(

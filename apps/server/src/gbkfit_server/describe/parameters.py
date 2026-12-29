@@ -21,9 +21,9 @@ class ValidRange(Model):
     """null: no limit."""
     max: float | None
     """null: no limit."""
-    min_exclusive: bool
+    is_min_exclusive: bool
     """Whether it cannot have the least itself."""
-    max_exclusive: bool
+    is_max_exclusive: bool
 
 
 class Parameter(Model):
@@ -58,6 +58,6 @@ def parameter_of(
         valid_range=ValidRange(
             min=valid.min if math.isfinite(valid.min) else None,
             max=valid.max if math.isfinite(valid.max) else None,
-            min_exclusive=valid.min_exclusive,
-            max_exclusive=valid.max_exclusive),
+            is_min_exclusive=valid.min_exclusive,
+            is_max_exclusive=valid.max_exclusive),
         period=description.period(), owner=tuple(owner))

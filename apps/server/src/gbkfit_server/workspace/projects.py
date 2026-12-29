@@ -31,8 +31,8 @@ __all__ = [
     'MigrationRequest',
     'Notes',
     'NotesText',
-    'ProjectName',
     'ProjectPath',
+    'ProjectSummary',
     'create_project',
     'delete_project',
     'list_projects',
@@ -44,7 +44,7 @@ __all__ = [
 ]
 
 
-class ProjectName(Model):
+class ProjectSummary(Model):
     """A project of the workspace."""
     path: str
     """Its folder in the workspace, which names it ('.': it is that)."""
@@ -88,10 +88,10 @@ class Notes(NotesText):
     revision: str
 
 
-def list_projects(workspace: Workspace) -> tuple[ProjectName, ...]:
+def list_projects(workspace: Workspace) -> tuple[ProjectSummary, ...]:
     """Return the projects of a workspace, by their paths."""
     return tuple(
-        ProjectName(
+        ProjectSummary(
             path=path, name=project_name(workspace, path),
             problem=_problem(workspace.path(path)))
         for path in workspace.projects())

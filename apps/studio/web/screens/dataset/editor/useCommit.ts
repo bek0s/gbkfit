@@ -33,7 +33,8 @@ export function useCommit(
   actions: Actions,
 ) {
   const keep = useMutation({
-    mutationFn: (id: string) => call('post', '/preparations/{id}/keep', { path: { id } }),
+    mutationFn: (id: string) =>
+      call('post', '/preparations/{preparation_id}/keep', { path: { preparation_id: id } }),
   });
   // Of the data of the save, whatever they are now
   const preparing = usePreparing(project, null);

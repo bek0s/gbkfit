@@ -6,13 +6,13 @@ import type { AnyRun } from '@/shared/api/contract';
 // runs
 export function useStop(
   run: AnyRun | null,
-): { onStop: (pause?: boolean) => void; isAsked: boolean; error: Error | null } | null {
+): { onStop: (isPause?: boolean) => void; isAsked: boolean; error: Error | null } | null {
   const stop = useStopRun();
   if (run === null || !isGoing(run)) return null;
   // What is said of another run is not of this one
-  const isOfIt = stop.variables?.run === run.run;
+  const isOfIt = stop.variables?.runId === run.id;
   return {
-    onStop: (pause = false) => stop.mutate({ run: run.run, pause }),
+    onStop: (isPause = false) => stop.mutate({ runId: run.id, isPause }),
     isAsked: run.state === 'stopping' || (isOfIt && stop.isPending),
     error: isOfIt ? stop.error : null,
   };
@@ -26,9 +26,9 @@ export function useResume(
   const resume = useResumeRun();
   if (run === null || isGoing(run) || !('can_resume' in run) || !run.can_resume) return null;
   // As of a stop
-  const isOfIt = resume.variables === run.run;
+  const isOfIt = resume.variables === run.id;
   return {
-    onResume: () => resume.mutate(run.run),
+    onResume: () => resume.mutate(run.id),
     isPending: isOfIt && resume.isPending,
     error: isOfIt ? resume.error : null,
   };

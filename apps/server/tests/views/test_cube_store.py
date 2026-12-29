@@ -116,7 +116,7 @@ def test_cubes_are_made_again_once_their_files_change(tmp_path):
         assert await get('a') is first
         file.write_text('another')
         second = await get('a')
-        assert second is not first and second.source != first.source
+        assert second is not first and second.revision != first.revision
         file.unlink()
         assert await get('a') is not second
     asyncio.run(main())

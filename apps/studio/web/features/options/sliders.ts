@@ -31,10 +31,15 @@ const STEEP_SLOPES: SliderSpan = { min: 1.05, max: 10, step: 0.05 };
 // The slider of an option that is a number, by its range, its unit or its name:
 // null of one that has no ends of its own and is none of the above
 export function sliderOf(name: string, node: Schema, number: Schema): SliderSpan | null {
-  const { min, max, min_exclusive, max_exclusive } = rangeOfNumber(number);
+  const {
+    min,
+    max,
+    is_min_exclusive: isMinExclusive,
+    is_max_exclusive: isMaxExclusive,
+  } = rangeOfNumber(number);
   if (min !== null && max !== null) {
     const step = niceBelow((max - min) / 100);
-    return { min: min_exclusive ? min + step : min, max: max_exclusive ? max - step : max, step };
+    return { min: isMinExclusive ? min + step : min, max: isMaxExclusive ? max - step : max, step };
   }
   if (node.unit === 'deg') return ANGLES;
   if (name === 'beta') return min === 1 ? STEEP_SLOPES : SLOPES;

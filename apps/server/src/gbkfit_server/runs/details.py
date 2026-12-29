@@ -136,7 +136,7 @@ class Details:
         self._workspace = workspace
         self._runs = runs
 
-    async def of(self, run: str) -> RunDetail:
+    async def of(self, run_id: str) -> RunDetail:
         """
         Return all that is known of a run.
 
@@ -148,23 +148,23 @@ class Details:
             If its folder does not say what it is.
         """
         async with self._runs.reading:
-            known = await self._runs.find(run)
+            known = await self._runs.find(run_id)
         if isinstance(known.told, UnreadableRun):
             raise WrongState(known.told.problem)
         return await asyncio.to_thread(
             self._read, known, self._runs.told(known))
 
-    def progress(self, run: str) -> ProgressHistory:
+    def progress(self, run_id: str) -> ProgressHistory:
         """Return the reports of a run, since it started."""
-        files = self._open(run)
+        files = self._open(run_id)
         if files is None or not files.products('progress'):
             return ProgressHistory(points=(), best=None)
         with self._reading():
             return read_history(files.filename(files.product('progress')))
 
-    def log(self, run: str, after: int) -> Log:
+    def log(self, run_id: str, after: int) -> Log:
         """Return the log of a run (see read_log)."""
-        files = self._open(run)
+        files = self._open(run_id)
         if files is None or not files.products('log'):
             return Log(lines=(), end=after)
         with self._reading():
@@ -172,30 +172,30 @@ class Details:
                 files.filename(files.product('log')), after,
                 files.state == 'running')
 
-    def recipe(self, run: str) -> PieceText:
+    def recipe(self, run_id: str) -> PieceText:
         """
         Return the text of the recipe of a run, as it ran or, if it
         waits, is to run.
         """
-        files = self._open(run)
+        files = self._open(run_id)
         if files is not None and files.products('config'):
             with self._reading():
                 return PieceText(text=Path(files.filename(
                     files.product('config'))).read_text(encoding='utf-8'))
-        launch = self._runs.launch_of(run)
+        launch = self._runs.launch_of(run_id)
         if launch is None:
-            raise NotFound(f"{run_name_of(run)} has no recipe")
+            raise NotFound(f"{run_name_of(run_id)} has no recipe")
         return PieceText(text=config_text(_recipe_asked(launch).options))
 
-    def posterior(self, run: str) -> tuple[Posterior, np.ndarray]:
+    def posterior(self, run_id: str) -> tuple[Posterior, np.ndarray]:
         """Return the samples of the posterior of a run."""
-        files = self._open(run)
+        files = self._open(run_id)
         if files is not None and files.products('posterior'):
             with self._reading():
                 if (result := read_result(files)) is not None:
                     return read_posterior(
                         files, tuple(result['solutions'][0]['free']))
-        raise NotFound(f"{run_name_of(run)} has no posterior")
+        raise NotFound(f"{run_name_of(run_id)} has no posterior")
 
     @contextlib.contextmanager
     def _reading(self) -> Generator[None]:
@@ -211,13 +211,13 @@ class Details:
                     f"no file '{self._workspace.relative(e.filename)}'"
                 ) from e
 
-    def _open(self, run: str) -> gbkfit.outputs.Run | None:
+    def _open(self, run_id: str) -> gbkfit.outputs.Run | None:
         """
         Open a run; None if it has written nothing yet, or failed before
         it did.
         """
         try:
-            return self._workspace.open_run(run)
+            return self._workspace.open_run(run_id)
         except InUse:
             return None
 

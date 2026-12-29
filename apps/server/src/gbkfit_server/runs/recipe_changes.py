@@ -40,7 +40,7 @@ class SetupRecipe(Model):
 class RunRecipe(Model):
     """The recipe of a run, as it ran or, if it waits, is to run."""
     kind: Literal['run'] = 'run'
-    run: str
+    run_id: str
 
 
 type Recipe = Annotated[

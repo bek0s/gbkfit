@@ -3,7 +3,7 @@
   "info": {
     "title": "GBKFIT server",
     "version": "1",
-    "description": "What a folder of projects has, for its clients: the pieces of models,\nthe data, the setups and their runs, and pictures of all of them.\n\n## Token\n\nEvery request has the token of the server in its header:\n`Authorization: Bearer <token>`. What cannot send headers (a link, an\n`EventSource`) has it in its query: `?token=<token>`.\n\n## Names in paths\n\n- A name can have slashes: that of the galaxy `dwarfs/ddo154`, or of the\n  run `study/runs/thin/2`. Each is sent as it is or as `%2F`.\n- A workspace that is itself a project is the project `.`. It is sent as\n  `%2E`: clients drop a dot from a path.\n\n## Files\n\n- The path of a file or a folder is relative to the workspace; in the\n  options of a piece, to its project.\n- What is listed, written or deleted is in the workspace, by its path: a\n  link there is followed, and `..` out of it is refused.\n- A file of data is read wherever it is: its path can be absolute too, or\n  start with `~`.\n\n## Errors\n\nAn error is an `ErrorInfo` (`application/problem+json`, RFC 9457). Its\n`detail` is for people; programs tell errors by their `type`:\n\n| `type` | status | |\n|---|---|---|\n| `invalid` | 422 | It has a mistake, or a file that it is about has. |\n| `unauthorized` | 401 | It has no valid token. |\n| `not-found` | 404 | What it is about is not there. |\n| `method-not-allowed` | 405 | Its path has no such method; `Allow` names those that it has. |\n| `exists` | 409 | The name that it gives is taken. |\n| `in-use` | 409 | What it is about waits or runs, or something names it. |\n| `wrong-state` | 409 | What it is about is in no state for it, e.g. to go on with a run that is complete. |\n| `other-format` | 409 | Its project is of an older GBKFIT, and is migrated first (`POST /migrations`), or of a newer one. |\n| `changed` | 412 | What it changes is of another revision by now. |\n| `revision-needed` | 428 | It is a change, and does not say of which revision. |\n| `cancelled` | 409 | It was stopped before it was done. |\n| `unavailable` | 503 | The machine cannot do it now, e.g. its disk is full. |\n| `failed` | 500 | The server failed at it; its log says more. |\n\nWhat a request is about and is not there is `not-found`. What its\noptions name and is not there is `invalid`, with the path of the option\nin `problems`.\n\n## Revisions\n\n- A piece, the notes of a project and a project have a `revision`, which\n  their answers have as `ETag` too.\n- A change of a piece or of notes says which one it is of: `If-Match`,\n  with the revision, in quotes or not, or `*` for whatever is there.\n- It is `changed` if there is another by then: read it again, and make\n  the change of that.\n\n## Arrays\n\nAn answer of `application/vnd.gbkfit.arrays` has, in this order:\n\n1. 4 bytes: the length of the header (an unsigned integer,\n   little-endian);\n2. the header, as JSON: the shape that the operation names. Spaces fill\n   it, so that the values start at a multiple of 8 bytes;\n3. the values of its `arrays`, all of its `dtype`, in C order (the last\n   axis of `shape` varies first). Those of each start `offset` bytes\n   after the header.\n\n## Conventions\n\n- **Positions** are in arcsec, x to the west and y to the north, from\n  the reference pixel, which can be off the image.\n- **Pixels** and channels count from 0. A file with east to the right,\n  or whose velocities fall, is turned as it is read: they count from\n  there.\n- **Position angles** are in degrees, from north through east; that of a\n  disk is of its receding side.\n- **Velocities** are in km/s. The channels of an evaluation, of an\n  observation and of a file say what they are: their `convention`, their\n  `rest` and their `frame`. A systemic velocity is of that frame, and\n  relativistic whatever the convention.\n- **Errors of a fit** (`FitError`): of its covariance, that of\n  independent pixels (`unscaled`), times the root of the pixels of a\n  beam (`counts_beam`) and of the reduced chi-square (`is_scaled`). Of a\n  posterior or a bootstrap, as their samples scatter.\n- **Files of a dataset**: `/descriptions/dataset` says how they fit\n  together, by their headers. That one is missing or cannot be read is\n  said by `/descriptions/dataset-values`, which reads their values, and\n  by `/dataset-checks`.\n- **Curves** are of these families, at radii from the centre:\n\n| `family` | of | |\n|---|---|---|\n| `rotation` | a component | its speed of rotation |\n| `speed` | a component | its speed along a `direction` |\n| `dispersion` | a component | its velocity dispersion |\n| `density` | a component | its surface density, face-on |\n| `orientation` | a component | `posa` or `incl`, its two angles |\n| `vcirc` | the mass | its circular velocity, in its gravity |\n| `vcirc` | a component of the mass | that of it alone, in Newtonian gravity; negative if it pulls outwards |\n| `vnewton` | the mass | its circular velocity in Newtonian gravity |\n| `mass` | the mass, or a component of it | how much is within |\n| `slope` | the mass, or a component of it | d ln rho / d ln r |\n\n## What can change\n\n- There can be more in `v1`, at any time: operations, fields of answers,\n  types of events, and words where an answer has one of some (states,\n  kinds). A client passes over what it does not know.\n- What there is stays: names, types and meanings. A request that is\n  taken now is taken later.\n"
+    "description": "What a folder of projects has, for its clients: the pieces of models,\nthe data, the setups and their runs, and pictures of all of them.\n\n## Token\n\nEvery request has the token of the server in its header:\n`Authorization: Bearer <token>`. What cannot send headers (a link, an\n`EventSource`) has it in its query: `?token=<token>`.\n\n## Names\n\n- A run, a preparation and a render have an `id`; what is about one has\n  it as `run_id`, `preparation_id` or `render_id`. That of a run is its\n  folder, e.g. `study/runs/thin/2`.\n- A project is named by its path, a piece by its `folder` (e.g.\n  `galaxies`) and its `name`, a file by its path (`file`).\n- An observation or a galaxy that is given by its place among those of a\n  setup, from 0, is an `observation_index` or a `galaxy_index`.\n- A name in a path can have slashes: that of the galaxy `dwarfs/ddo154`,\n  or a run. Each is sent as it is or as `%2F`.\n- A workspace that is itself a project is the project `.`. It is sent as\n  `%2E`: clients drop a dot from a path.\n\n## Files\n\n- The path of a file or a folder is relative to the workspace; in the\n  options of a piece, to its project.\n- What is listed, written or deleted is in the workspace, by its path: a\n  link there is followed, and `..` out of it is refused.\n- A file of data is read wherever it is: its path can be absolute too, or\n  start with `~`.\n\n## Errors\n\nAn error is an `ErrorInfo` (`application/problem+json`, RFC 9457). Its\n`detail` is for people; programs tell errors by their `type`:\n\n| `type` | status | |\n|---|---|---|\n| `invalid` | 422 | It has a mistake, or a file that it is about has. |\n| `unauthorized` | 401 | It has no valid token. |\n| `not-found` | 404 | What it is about is not there. |\n| `method-not-allowed` | 405 | Its path has no such method; `Allow` names those that it has. |\n| `exists` | 409 | The name that it gives is taken. |\n| `in-use` | 409 | What it is about waits or runs, or something names it. |\n| `wrong-state` | 409 | What it is about is in no state for it, e.g. to go on with a run that is complete. |\n| `other-format` | 409 | Its project is of an older GBKFIT, and is migrated first (`POST /migrations`), or of a newer one. |\n| `changed` | 412 | What it changes is of another revision by now. |\n| `revision-needed` | 428 | It is a change, and does not say of which revision. |\n| `cancelled` | 409 | It was stopped before it was done. |\n| `unavailable` | 503 | The machine cannot do it now, e.g. its disk is full. |\n| `failed` | 500 | The server failed at it; its log says more. |\n\nWhat a request is about and is not there is `not-found`. What its\noptions name and is not there is `invalid`, with the path of the option\nin `problems`.\n\n## Revisions\n\n- A piece, the notes of a project and a project have a `revision`, which\n  their answers have as `ETag` too.\n- A change of a piece or of notes says which one it is of: `If-Match`,\n  with the revision, in quotes or not, or `*` for whatever is there.\n- It is `changed` if there is another by then: read it again, and make\n  the change of that.\n\n## Arrays\n\nAn answer of `application/vnd.gbkfit.arrays` has, in this order:\n\n1. 4 bytes: the length of the header (an unsigned integer,\n   little-endian);\n2. the header, as JSON: the shape that the operation names. Spaces fill\n   it, so that the values start at a multiple of 8 bytes;\n3. the values of its `arrays`, all of its `dtype`, in C order (the last\n   axis of `shape` varies first). Those of each start `offset` bytes\n   after the header.\n\n## Conventions\n\n- **Positions** are in arcsec, x to the west and y to the north, from\n  the reference pixel, which can be off the image.\n- **Pixels** and channels count from 0. A file with east to the right,\n  or whose velocities fall, is turned as it is read: they count from\n  there.\n- **Position angles** are in degrees, from north through east; that of a\n  disk is of its receding side.\n- **Velocities** are in km/s. The channels of an evaluation, of an\n  observation and of a file say what they are: their `convention`, their\n  `rest` and their `frame`. A systemic velocity is of that frame, and\n  relativistic whatever the convention.\n- **Errors of a fit** (`FitError`): of its covariance, that of\n  independent pixels (`unscaled`), times the root of the pixels of a\n  beam (`counts_beam`) and of the reduced chi-square (`is_scaled`). Of a\n  posterior or a bootstrap, as their samples scatter.\n- **Files of a dataset**: `/descriptions/dataset` says how they fit\n  together, by their headers. That one is missing or cannot be read is\n  said by `/descriptions/dataset-values`, which reads their values, and\n  by `/dataset-checks`.\n- **Curves** are of these families, at radii from the centre:\n\n| `family` | of | |\n|---|---|---|\n| `rotation` | a component | its speed of rotation |\n| `speed` | a component | its speed along a `direction` |\n| `dispersion` | a component | its velocity dispersion |\n| `density` | a component | its surface density, face-on |\n| `orientation` | a component | `posa` or `incl`, its two angles |\n| `vcirc` | the mass | its circular velocity, in its gravity |\n| `vcirc` | a component of the mass | that of it alone, in Newtonian gravity; negative if it pulls outwards |\n| `vnewton` | the mass | its circular velocity in Newtonian gravity |\n| `mass` | the mass, or a component of it | how much is within |\n| `slope` | the mass, or a component of it | d ln rho / d ln r |\n\n## What can change\n\n- There can be more in `v1`, at any time: operations, fields of answers,\n  types of events, and words where an answer has one of some (states,\n  kinds). A client passes over what it does not know.\n- What there is stays: names, types and meanings. A request that is\n  taken now is taken later.\n"
   },
   "paths": {
     "/data-files": {
@@ -1018,7 +1018,7 @@
         }
       }
     },
-    "/folders/{folder}": {
+    "/folders/{path}": {
       "get": {
         "tags": [
           "data"
@@ -1028,12 +1028,12 @@
         "operationId": "list_folder",
         "parameters": [
           {
-            "name": "folder",
+            "name": "path",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Folder"
+              "title": "Path"
             }
           }
         ],
@@ -2015,7 +2015,7 @@
         }
       }
     },
-    "/preparations/{id}": {
+    "/preparations/{preparation_id}": {
       "get": {
         "tags": [
           "preparations"
@@ -2025,12 +2025,12 @@
         "operationId": "read_preparation",
         "parameters": [
           {
-            "name": "id",
+            "name": "preparation_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Id"
+              "title": "Preparation Id"
             }
           }
         ],
@@ -2058,7 +2058,7 @@
         }
       }
     },
-    "/preparations/{id}/keep": {
+    "/preparations/{preparation_id}/keep": {
       "post": {
         "tags": [
           "preparations"
@@ -2068,12 +2068,12 @@
         "operationId": "keep_preparation",
         "parameters": [
           {
-            "name": "id",
+            "name": "preparation_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Id"
+              "title": "Preparation Id"
             }
           }
         ],
@@ -2101,7 +2101,7 @@
         }
       }
     },
-    "/preparations/{id}/stop": {
+    "/preparations/{preparation_id}/stop": {
       "post": {
         "tags": [
           "preparations"
@@ -2111,12 +2111,12 @@
         "operationId": "stop_preparation",
         "parameters": [
           {
-            "name": "id",
+            "name": "preparation_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Id"
+              "title": "Preparation Id"
             }
           }
         ],
@@ -2152,7 +2152,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ProjectName"
+                    "$ref": "#/components/schemas/ProjectSummary"
                   },
                   "type": "array",
                   "title": "Response List Projects"
@@ -2827,7 +2827,7 @@
         }
       }
     },
-    "/renders/{id}/stop": {
+    "/renders/{render_id}/stop": {
       "post": {
         "tags": [
           "renders"
@@ -2837,12 +2837,12 @@
         "operationId": "stop_render",
         "parameters": [
           {
-            "name": "id",
+            "name": "render_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Id"
+              "title": "Render Id"
             }
           }
         ],
@@ -2946,7 +2946,7 @@
         }
       }
     },
-    "/runs/{run}": {
+    "/runs/{run_id}": {
       "get": {
         "tags": [
           "runs"
@@ -2956,12 +2956,12 @@
         "operationId": "read_run",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -2997,12 +2997,12 @@
         "operationId": "delete_run",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -3023,7 +3023,7 @@
         }
       }
     },
-    "/runs/{run}/curves": {
+    "/runs/{run_id}/curves": {
       "get": {
         "tags": [
           "runs"
@@ -3033,23 +3033,23 @@
         "operationId": "read_run_curves",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           },
           {
-            "name": "galaxy",
+            "name": "galaxy_index",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 0,
               "default": 0,
-              "title": "Galaxy"
+              "title": "Galaxy Index"
             }
           },
           {
@@ -3089,7 +3089,7 @@
         }
       }
     },
-    "/runs/{run}/light": {
+    "/runs/{run_id}/light": {
       "get": {
         "tags": [
           "runs"
@@ -3099,23 +3099,23 @@
         "operationId": "read_run_light",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           },
           {
-            "name": "observation",
+            "name": "observation_index",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 0,
               "default": 0,
-              "title": "Observation"
+              "title": "Observation Index"
             }
           }
         ],
@@ -3143,7 +3143,7 @@
         }
       }
     },
-    "/runs/{run}/log": {
+    "/runs/{run_id}/log": {
       "get": {
         "tags": [
           "runs"
@@ -3153,12 +3153,12 @@
         "operationId": "read_run_log",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           },
           {
@@ -3197,7 +3197,7 @@
         }
       }
     },
-    "/runs/{run}/posterior": {
+    "/runs/{run_id}/posterior": {
       "get": {
         "tags": [
           "runs"
@@ -3207,12 +3207,12 @@
         "operationId": "read_run_posterior",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -3240,7 +3240,7 @@
         }
       }
     },
-    "/runs/{run}/progress": {
+    "/runs/{run_id}/progress": {
       "get": {
         "tags": [
           "runs"
@@ -3250,12 +3250,12 @@
         "operationId": "read_run_progress",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -3283,7 +3283,7 @@
         }
       }
     },
-    "/runs/{run}/recipe": {
+    "/runs/{run_id}/recipe": {
       "get": {
         "tags": [
           "runs"
@@ -3293,12 +3293,12 @@
         "operationId": "read_run_recipe",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -3326,7 +3326,7 @@
         }
       }
     },
-    "/runs/{run}/resume": {
+    "/runs/{run_id}/resume": {
       "post": {
         "tags": [
           "runs"
@@ -3336,12 +3336,12 @@
         "operationId": "resume_run",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -3369,7 +3369,7 @@
         }
       }
     },
-    "/runs/{run}/stop": {
+    "/runs/{run_id}/stop": {
       "post": {
         "tags": [
           "runs"
@@ -3379,12 +3379,12 @@
         "operationId": "stop_run",
         "parameters": [
           {
-            "name": "run",
+            "name": "run_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Run"
+              "title": "Run Id"
             }
           }
         ],
@@ -4546,9 +4546,9 @@
             "type": "array",
             "title": "Problems"
           },
-          "name": {
+          "dataset": {
             "type": "string",
-            "title": "Name"
+            "title": "Dataset"
           },
           "files": {
             "items": {
@@ -4562,7 +4562,7 @@
         "type": "object",
         "required": [
           "problems",
-          "name",
+          "dataset",
           "files"
         ],
         "title": "DatasetCheck",
@@ -4833,10 +4833,10 @@
       },
       "EndedRun": {
         "properties": {
-          "run": {
+          "id": {
             "type": "string",
-            "title": "Run",
-            "description": "Its folder in the workspace: its name everywhere."
+            "title": "Id",
+            "description": "Its folder in the workspace."
           },
           "project": {
             "type": "string",
@@ -4945,7 +4945,7 @@
         },
         "type": "object",
         "required": [
-          "run",
+          "id",
           "project",
           "setup",
           "number",
@@ -5225,9 +5225,9 @@
             "title": "Arrays",
             "default": []
           },
-          "source": {
+          "revision": {
             "type": "string",
-            "title": "Source",
+            "title": "Revision",
             "description": "Of what was asked for and the files read: another one than before,\nand a file has changed."
           },
           "views": {
@@ -5256,7 +5256,7 @@
           "problems",
           "dtype",
           "arrays",
-          "source",
+          "revision",
           "views"
         ],
         "title": "Evaluation",
@@ -5481,9 +5481,9 @@
             "type": "string",
             "title": "Name"
           },
-          "path": {
+          "file": {
             "type": "string",
-            "title": "Path",
+            "title": "File",
             "description": "In the workspace."
           },
           "size": {
@@ -5500,7 +5500,7 @@
         "type": "object",
         "required": [
           "name",
-          "path",
+          "file",
           "size",
           "is_data"
         ],
@@ -5655,9 +5655,9 @@
             ],
             "title": "Step Models"
           },
-          "final": {
+          "is_final": {
             "type": "boolean",
-            "title": "Final"
+            "title": "Is Final"
           },
           "best": {
             "anyOf": [
@@ -5687,7 +5687,7 @@
           "total",
           "unit",
           "step_models",
-          "final",
+          "is_final",
           "best"
         ],
         "title": "FitProgress",
@@ -5944,9 +5944,9 @@
       },
       "FittedDataset": {
         "properties": {
-          "observation": {
+          "observation_index": {
             "type": "integer",
-            "title": "Observation",
+            "title": "Observation Index",
             "description": "The index of its observation."
           },
           "name": {
@@ -5964,7 +5964,7 @@
         },
         "type": "object",
         "required": [
-          "observation",
+          "observation_index",
           "name"
         ],
         "title": "FittedDataset",
@@ -6990,16 +6990,16 @@
             "type": "string",
             "title": "Project"
           },
-          "path": {
+          "file": {
             "type": "string",
-            "title": "Path"
+            "title": "File"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "project",
-          "path"
+          "file"
         ],
         "title": "ImportRequest",
         "description": "A file of data to copy into a project."
@@ -8965,7 +8965,7 @@
       },
       "PieceFolderFacts": {
         "properties": {
-          "name": {
+          "folder": {
             "$ref": "#/components/schemas/PieceFolder"
           },
           "family": {
@@ -8995,7 +8995,7 @@
         },
         "type": "object",
         "required": [
-          "name",
+          "folder",
           "family",
           "options"
         ],
@@ -9933,9 +9933,9 @@
             "type": "string",
             "title": "Project"
           },
-          "run": {
+          "run_id": {
             "type": "string",
-            "title": "Run"
+            "title": "Run Id"
           },
           "order": {
             "type": "integer",
@@ -9949,7 +9949,7 @@
         "required": [
           "type",
           "project",
-          "run",
+          "run_id",
           "order",
           "progress"
         ],
@@ -10076,9 +10076,9 @@
             ],
             "title": "Step Models"
           },
-          "final": {
+          "is_final": {
             "type": "boolean",
-            "title": "Final"
+            "title": "Is Final"
           }
         },
         "type": "object",
@@ -10093,7 +10093,7 @@
           "total",
           "unit",
           "step_models",
-          "final"
+          "is_final"
         ],
         "title": "ProgressPoint",
         "description": "A report of a fit; null: not finite, or of no fixed length."
@@ -10244,7 +10244,23 @@
         "title": "ProjectChanged",
         "description": "The event of a write in a project through the server; what is\nchanged there by others (e.g. an editor) is not followed."
       },
-      "ProjectName": {
+      "ProjectPath": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Without a part that is empty, `..`, hidden, `node_modules` or\n`__pycache__`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "ProjectPath",
+        "description": "The folder of a project, in the workspace."
+      },
+      "ProjectSummary": {
         "properties": {
           "path": {
             "type": "string",
@@ -10275,24 +10291,8 @@
           "name",
           "problem"
         ],
-        "title": "ProjectName",
+        "title": "ProjectSummary",
         "description": "A project of the workspace."
-      },
-      "ProjectPath": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path",
-            "description": "Without a part that is empty, `..`, hidden, `node_modules` or\n`__pycache__`."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "path"
-        ],
-        "title": "ProjectPath",
-        "description": "The folder of a project, in the workspace."
       },
       "Quantity": {
         "properties": {
@@ -10967,9 +10967,9 @@
             "type": "string",
             "title": "Project"
           },
-          "run": {
+          "run_id": {
             "type": "string",
-            "title": "Run"
+            "title": "Run Id"
           },
           "order": {
             "type": "integer",
@@ -10980,7 +10980,7 @@
         "required": [
           "type",
           "project",
-          "run",
+          "run_id",
           "order"
         ],
         "title": "RunDeleted",
@@ -11090,14 +11090,14 @@
             "title": "Kind",
             "default": "run"
           },
-          "run": {
+          "run_id": {
             "type": "string",
-            "title": "Run"
+            "title": "Run Id"
           },
-          "observation": {
+          "observation_index": {
             "type": "integer",
             "minimum": 0.0,
-            "title": "Observation",
+            "title": "Observation Index",
             "default": 0
           },
           "part": {
@@ -11116,7 +11116,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "run"
+          "run_id"
         ],
         "title": "RunModel",
         "description": "A run through one of its observations, at its best fit."
@@ -11129,15 +11129,15 @@
             "title": "Kind",
             "default": "run"
           },
-          "run": {
+          "run_id": {
             "type": "string",
-            "title": "Run"
+            "title": "Run Id"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "run"
+          "run_id"
         ],
         "title": "RunRecipe",
         "description": "The recipe of a run, as it ran or, if it waits, is to run."
@@ -11182,9 +11182,9 @@
       },
       "RunStop": {
         "properties": {
-          "pause": {
+          "is_pause": {
             "type": "boolean",
-            "title": "Pause",
+            "title": "Is Pause",
             "description": "It is to go on later: it is then paused, not stopped.",
             "default": false
           }
@@ -11196,10 +11196,10 @@
       },
       "RunningRun": {
         "properties": {
-          "run": {
+          "id": {
             "type": "string",
-            "title": "Run",
-            "description": "Its folder in the workspace: its name everywhere."
+            "title": "Id",
+            "description": "Its folder in the workspace."
           },
           "project": {
             "type": "string",
@@ -11249,7 +11249,7 @@
         },
         "type": "object",
         "required": [
-          "run",
+          "id",
           "project",
           "setup",
           "number",
@@ -11562,10 +11562,10 @@
             ],
             "description": "null: as it is saved."
           },
-          "galaxy": {
+          "galaxy_index": {
             "type": "integer",
             "minimum": 0.0,
-            "title": "Galaxy",
+            "title": "Galaxy Index",
             "default": 0
           }
         },
@@ -11723,10 +11723,10 @@
             "title": "Kind",
             "default": "setup"
           },
-          "observation": {
+          "observation_index": {
             "type": "integer",
             "minimum": 0.0,
-            "title": "Observation",
+            "title": "Observation Index",
             "default": 0
           },
           "part": {
@@ -11827,7 +11827,7 @@
             "$ref": "#/components/schemas/Options",
             "description": "Those that the layers of the setup give it, by key: its name, or\nthat of some of its elements."
           },
-          "source": {
+          "layer": {
             "anyOf": [
               {
                 "type": "string"
@@ -11836,8 +11836,8 @@
                 "type": "null"
               }
             ],
-            "title": "Source",
-            "description": "The file of the layer that gives them, in the project; null: none\ndoes."
+            "title": "Layer",
+            "description": "The file that gives them, in the project; null: none does."
           },
           "solve": {
             "anyOf": [
@@ -11876,7 +11876,7 @@
           "owner",
           "item",
           "properties",
-          "source",
+          "layer",
           "solve",
           "step_scale"
         ],
@@ -12596,9 +12596,9 @@
             "title": "State",
             "default": "unreadable"
           },
-          "run": {
+          "id": {
             "type": "string",
-            "title": "Run"
+            "title": "Id"
           },
           "project": {
             "type": "string",
@@ -12626,7 +12626,7 @@
         "type": "object",
         "required": [
           "state",
-          "run",
+          "id",
           "project",
           "setup",
           "number",
@@ -12662,22 +12662,22 @@
             "title": "Max",
             "description": "null: no limit."
           },
-          "min_exclusive": {
+          "is_min_exclusive": {
             "type": "boolean",
-            "title": "Min Exclusive",
+            "title": "Is Min Exclusive",
             "description": "Whether it cannot have the least itself."
           },
-          "max_exclusive": {
+          "is_max_exclusive": {
             "type": "boolean",
-            "title": "Max Exclusive"
+            "title": "Is Max Exclusive"
           }
         },
         "type": "object",
         "required": [
           "min",
           "max",
-          "min_exclusive",
-          "max_exclusive"
+          "is_min_exclusive",
+          "is_max_exclusive"
         ],
         "title": "ValidRange",
         "description": "The values that a parameter can have."
@@ -12732,9 +12732,9 @@
             "title": "Arrays",
             "default": []
           },
-          "source": {
+          "revision": {
             "type": "string",
-            "title": "Source",
+            "title": "Revision",
             "description": "Of what was asked for and the files read: another one than before,\nand a file has changed."
           },
           "views": {
@@ -12749,7 +12749,7 @@
         "required": [
           "dtype",
           "arrays",
-          "source",
+          "revision",
           "views"
         ],
         "title": "Views",
@@ -12779,10 +12779,10 @@
       },
       "WaitingRun": {
         "properties": {
-          "run": {
+          "id": {
             "type": "string",
-            "title": "Run",
-            "description": "Its folder in the workspace: its name everywhere."
+            "title": "Id",
+            "description": "Its folder in the workspace."
           },
           "project": {
             "type": "string",
@@ -12816,7 +12816,7 @@
         },
         "type": "object",
         "required": [
-          "run",
+          "id",
           "project",
           "setup",
           "number",
@@ -12869,9 +12869,9 @@
       },
       "WorkspaceFolder": {
         "properties": {
-          "folder": {
+          "path": {
             "type": "string",
-            "title": "Folder",
+            "title": "Path",
             "description": "Its path, absolute."
           },
           "name": {
@@ -12886,7 +12886,7 @@
         },
         "type": "object",
         "required": [
-          "folder",
+          "path",
           "name",
           "is_project"
         ],

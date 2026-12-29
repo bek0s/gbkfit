@@ -15,8 +15,8 @@ from gbkfit_server.workspace.projects import (
     MigrationRequest,
     Notes,
     NotesText,
-    ProjectName,
     ProjectPath,
+    ProjectSummary,
 )
 
 
@@ -29,7 +29,7 @@ router = APIRouter()
 
 
 @router.get('/projects')
-def list_projects(server: ServerDep) -> tuple[ProjectName, ...]:
+def list_projects(server: ServerDep) -> tuple[ProjectSummary, ...]:
     """
     Return the projects of the workspace, by their paths. A link to one
     elsewhere is one too.

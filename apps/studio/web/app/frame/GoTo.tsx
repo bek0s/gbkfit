@@ -303,7 +303,7 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     if (tag === 'recent') return lately;
     const blocks = BLOCK_FOLDERS.flatMap((folder) => {
       const { many, section } = BLOCK_KINDS[folder];
-      const family = families?.find((each) => each.name === folder)?.family;
+      const family = families?.find((each) => each.folder === folder)?.family;
       return (info?.names[folder] ?? []).map((name) => {
         const type = info?.pieceOf(folder, name)?.type ?? undefined;
         return {

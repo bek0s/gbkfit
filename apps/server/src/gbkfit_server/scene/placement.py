@@ -51,14 +51,14 @@ class Placement(Model):
 
 def placement_of(
         galaxy: Galaxy, values: ParamValues, observation: Any,
-        component: int | None = None
+        component_index: int | None = None
 ) -> Placement:
     """
     Return where a galaxy, or a component of it of the given index, is
     for an observation, at the values of its parameters (see Placement).
     """
-    frame = placing_frame(galaxy) if component is None \
-        else galaxy.component_frame_params(component)
+    frame = placing_frame(galaxy) if component_index is None \
+        else galaxy.component_frame_params(component_index)
     x, y, vsys = (None, None, None) if frame is None else (
         middle_value(values, name)
         for name in (frame.x, frame.y, frame.vsys))

@@ -21,12 +21,12 @@ __all__ = [
 router = APIRouter()
 
 
-@router.get('/folders/{folder:path}')
-def list_folder(server: ServerDep, folder: str) -> Folder:
+@router.get('/folders/{path:path}')
+def list_folder(server: ServerDep, path: str) -> Folder:
     """
     Return a folder ('.': the workspace), to choose a file in it.
     """
-    return data.read_folder(server.workspace, folder)
+    return data.read_folder(server.workspace, path)
 
 
 @router.get('/data-headers/{file:path}')
@@ -41,13 +41,14 @@ def read_data_header(
 
 
 @router.post('/data-files', status_code=status.HTTP_201_CREATED)
-def import_data_file(server: ServerDep, request: ImportRequest) -> DataFileName:
+def import_data_file(
+        server: ServerDep, request: ImportRequest) -> DataFileName:
     """
     Copy a file of data of the workspace into a project. The same file
     is not copied again: it is the one that the project has.
     """
     return DataFileName(file=data.import_data(
-        server.workspace, request.project, request.path))
+        server.workspace, request.project, request.file))
 
 
 @router.delete(

@@ -76,11 +76,13 @@ export function runFileName(setup: string, number: number): string {
 // The datasets that a run fitted, by name (one in place, in its setup, by
 // that of the setup), each with the index of its observation (none of one
 // that has not ended)
-export function datasetsOf(run: AnyRun): { observation: number; name: string }[] {
-  return ('datasets' in run ? run.datasets : []).map(({ observation, name }) => ({
-    observation,
-    name: name ?? `the data of ${run.setup}`,
-  }));
+export function datasetsOf(run: AnyRun): { observationIndex: number; name: string }[] {
+  return ('datasets' in run ? run.datasets : []).map(
+    ({ observation_index: observationIndex, name }) => ({
+      observationIndex,
+      name: name ?? `the data of ${run.setup}`,
+    }),
+  );
 }
 
 // The dataset that a run fitted alone (null: a joint fit of several)

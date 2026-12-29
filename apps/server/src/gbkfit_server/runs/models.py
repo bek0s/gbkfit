@@ -34,7 +34,7 @@ __all__ = [
 
 class FittedDataset(Model):
     """A dataset that a run fitted."""
-    observation: int
+    observation_index: int
     """The index of its observation."""
     name: str | None
     """null: it is in place, in the setup."""
@@ -57,8 +57,8 @@ class RunStatistics(Model):
 
 class RunBase(Model):
     """A run of a setup of a project."""
-    run: str
-    """Its folder in the workspace: its name everywhere."""
+    id: str
+    """Its folder in the workspace."""
     project: str
     setup: str
     number: int
@@ -111,7 +111,7 @@ class EndedRun(RunBase):
 class UnreadableRun(Model):
     """A folder of a run that does not say what it is."""
     state: Literal['unreadable'] = 'unreadable'
-    run: str
+    id: str
     project: str
     setup: str
     number: int
@@ -148,7 +148,7 @@ class StartRun(Model):
 
 class RunStop(Model):
     """How a run is stopped."""
-    pause: bool = False
+    is_pause: bool = False
     """It is to go on later: it is then paused, not stopped."""
 
 
@@ -165,7 +165,7 @@ class RunDeleted(Model):
     """A run is gone: its name can be that of another later."""
     type: Literal['run-deleted'] = 'run-deleted'
     project: str
-    run: str
+    run_id: str
     order: int
 
 
@@ -173,6 +173,6 @@ class ProgressChanged(Model):
     """A report of a fit; it does not raise the order of its run."""
     type: Literal['progress'] = 'progress'
     project: str
-    run: str
+    run_id: str
     order: int
     progress: FitProgress

@@ -179,7 +179,7 @@ class EvaluatedCubes(Cubes):
         views, arrays = cut
         return EvaluatedViews(
             Evaluation(
-                source=self.source, views=views, **dict(self.facts)),
+                revision=self.revision, views=views, **dict(self.facts)),
             arrays, self.files)
 
 

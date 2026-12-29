@@ -22,7 +22,7 @@ describe('the reports of a run', () => {
       total: null,
       unit: null,
       step_models: null,
-      final: false,
+      is_final: false,
       best: { incl: 40 },
     };
     const { best, ...point } = told;

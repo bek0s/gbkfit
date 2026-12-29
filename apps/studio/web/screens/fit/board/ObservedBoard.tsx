@@ -130,7 +130,7 @@ export function ObservedBoard({
                     .filter(Boolean)
                     .join(', ') || undefined,
                 current: i === index,
-                onClick: () => look.onLook({ observation: i }),
+                onClick: () => look.onLook({ observationIndex: i }),
               }))}
             />
           )}
@@ -179,7 +179,7 @@ export function ObservedBoard({
 function statisticsOf(evaluated: Evaluated | undefined, model: RunModel | SetupModel) {
   const of = evaluated?.of;
   return (of?.kind === 'run' || of?.kind === 'setup') &&
-    isSameSubject({ ...of, observation: model.observation }, model)
+    isSameSubject({ ...of, observation_index: model.observation_index }, model)
     ? evaluated!.statistics
     : null;
 }

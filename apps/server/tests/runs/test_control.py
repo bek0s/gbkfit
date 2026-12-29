@@ -45,7 +45,7 @@ def asked(name, setup='disk'):
 async def states(server):
     """The states of the runs of the project, by their folders."""
     return {
-        run.run: run.state for run in (await server.runs.of('study')).runs}
+        run.id: run.state for run in (await server.runs.of('study')).runs}
 
 
 async def reach(server, expected):
@@ -63,7 +63,7 @@ def test_a_setup_is_run_into_its_runs(root):
         server = Server(root, LocalExecutor())
         async with server.running():
             run = await server.control.start(asked('one'))
-            assert (run.run, run.number) == (FIRST, 1)
+            assert (run.id, run.number) == (FIRST, 1)
             assert run.state in ('queued', 'starting')
             assert pathlib.Path(root, FIRST).is_dir()
             await until(lambda: is_idle(server))
@@ -139,7 +139,7 @@ def test_a_run_asked_for_twice_is_run_once(root, fits):
                 pathlib.Path(root, 'study/setups/disk.yaml'),
                 pathlib.Path(root, 'study/setups/new.yaml'))
             new = await server.control.start(asked('new', 'new'))
-        return one.run, again.run, other.run, new.run
+        return one.id, again.id, other.id, new.id
 
     assert asyncio.run(main()) == (
         FIRST, FIRST, SECOND, 'study/runs/new/1')
@@ -158,7 +158,7 @@ def test_a_run_that_could_not_start_can_be_asked_for_again(
                 broken.setattr('gbkfit.setup.config_texts', fails)
                 with pytest.raises(KeyError):
                     await server.control.start(asked('one'))
-            return (await server.control.start(asked('one'))).run
+            return (await server.control.start(asked('one'))).id
 
     assert asyncio.run(main()) == FIRST
 
@@ -290,7 +290,7 @@ def test_the_name_of_a_run_deleted_is_used_again(root, fits):
             return first, second
 
     first, second = asyncio.run(main())
-    assert first.run == second.run and first.order < second.order
+    assert first.id == second.id and first.order < second.order
 
 
 def test_a_deleted_setup_leaves_runs_that_go_on(root, fits):

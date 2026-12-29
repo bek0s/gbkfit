@@ -198,7 +198,7 @@ class Cubes:
         self.lines = lines
 
     @property
-    def source(self) -> str:
+    def revision(self) -> str:
         """
         A word that changes with what they are of and with its files.
         """

@@ -58,16 +58,16 @@ class SubjectRequest:
                 return f"{galaxy_title(title)} through {seen}"
             case SetupModel(setup=setup):
                 return f"{setup} at its start"
-            case RunModel(run=run):
-                return f"{run_name_of(run)}, at its best fit"
+            case RunModel(run_id=run_id):
+                return f"{run_name_of(run_id)}, at its best fit"
 
     @property
     def model_key(self) -> str:
         match self.subject:
             case SetupModel(project=project, setup=setup, content=content):
                 return setup_key(project, setup, content)
-            case RunModel(run=run):
-                return run_key(run)
+            case RunModel(run_id=run_id):
+                return run_key(run_id)
             case GalaxyThrough():
                 return through_key(self.subject)
             case GalaxyAlone():
@@ -115,9 +115,9 @@ class SubjectRequest:
                 setup, params = load_setup(
                     context, subject.project, subject.setup, subject.content)
             case RunModel() as subject:
-                setup, params = load_run(context, subject.run)
+                setup, params = load_run(context, subject.run_id)
         return self._last_of(setup, lambda: evaluate_setup(
-            context, setup, params, subject.observation, subject.part))
+            context, setup, params, subject.observation_index, subject.part))
 
     def _last_of(
             self, loaded: LoadedModel, evaluate: Callable[[], Evaluated]

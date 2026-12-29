@@ -8,7 +8,7 @@ import type {
   Piece,
   Project,
   ProjectChanged,
-  ProjectName,
+  ProjectSummary,
   RenamedPiece,
 } from '@/shared/api/contract';
 import { isOfDraft, type DraftPath } from '@/shared/api/drafts';
@@ -148,7 +148,7 @@ export async function projectWritten(client: QueryClient, written: ProjectChange
   const { project, revision, moved_from: before, renamed } = written;
   if (before !== null) projectRenamed(client, before, project);
   if (renamed !== null) pieceRenamed(client, project, renamed);
-  const projects = client.getQueryData<ProjectName[]>(projectsKey);
+  const projects = client.getQueryData<ProjectSummary[]>(projectsKey);
   const isListed = projects?.some(({ path }) => path === project) ?? false;
   if (isListed !== (revision !== null) && client.isMutating({ mutationKey: projectsKey }) === 0)
     void client.invalidateQueries({ queryKey: projectsKey });

@@ -17,7 +17,7 @@ export function BlockInput({
 }: Omit<InputProps<'block'>, 'option'>) {
   const { defs, blocks } = useOptionsScope();
   const folders = useLibrary().data?.piece_folders ?? [];
-  const folder = folders.find((each) => each.family === family)?.name;
+  const folder = folders.find((each) => each.family === family)?.folder;
   if (folder === undefined) return <KeptValue value={value} onChange={onChange} />;
   const name = String(value);
   const names = blocks[folder] ?? [];

@@ -77,7 +77,7 @@ function ResultTable({
             <th aria-label={title} />
             {results.map((result) => (
               <th
-                key={result.run.run}
+                key={result.run.id}
                 data-hidden={result.isHidden || undefined}
                 title={result.title}
               >
@@ -102,7 +102,7 @@ function ResultTable({
                     {row.title}
                   </th>
                   {row.cells.map((cell, i) => (
-                    <td key={results[i].run.run} data-hidden={results[i].isHidden || undefined}>
+                    <td key={results[i].run.id} data-hidden={results[i].isHidden || undefined}>
                       {cell}
                     </td>
                   ))}
@@ -181,7 +181,7 @@ export function MeritsTable({ known, datasets, name }: TableProps) {
           </thead>
           <tbody>
             {results.map((result, i) => (
-              <tr key={result.run.run} data-hidden={result.isHidden || undefined}>
+              <tr key={result.run.id} data-hidden={result.isHidden || undefined}>
                 <th scope="row" title={result.title}>
                   <ResultName result={result} several={several} />
                 </th>
@@ -294,7 +294,7 @@ export function ValuesTable({ known, datasets, name }: TableProps) {
     ),
     about: row.name,
     cells: known.map((k, i) => (
-      <ValueCell key={k.result.run.run} row={row} index={i} known={known} reference={reference} />
+      <ValueCell key={k.result.run.id} row={row} index={i} known={known} reference={reference} />
     )),
   }));
   const table = () =>

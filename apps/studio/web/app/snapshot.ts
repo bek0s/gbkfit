@@ -29,7 +29,7 @@ export function after(now: Snapshot | null, event: ServerEvent): Snapshot | null
     case 'run':
       return { ...now, runs: withRun(now.runs, event.run) };
     case 'run-deleted':
-      return { ...now, runs: now.runs.filter(({ run }) => run !== event.run) };
+      return { ...now, runs: now.runs.filter(({ id }) => id !== event.run_id) };
     case 'progress':
       return { ...now, runs: withProgress(now.runs, event) };
     case 'preferences':
@@ -56,8 +56,8 @@ const ENDED = 8;
 // is new, began again, or ended, of which the oldest then goes; and without
 // one that cannot be read
 function withRun(runs: Run[], run: AnyRun): Run[] {
-  if (run.state === 'unreadable') return runs.filter((one) => one.run !== run.run);
-  const before = runs.find((one) => one.run === run.run);
+  if (run.state === 'unreadable') return runs.filter((one) => one.id !== run.id);
+  const before = runs.find((one) => one.id === run.id);
   // (one of long ago, whose files changed)
   if (before === undefined && !isGoing(run)) return runs;
   if (before !== undefined && isGoing(before) === isGoing(run))

@@ -8,7 +8,7 @@ import { runChanged, runDeleted, runProgressed, runsQuery } from './queries';
 vi.mock('@/shared/api/client', () => ({ call: vi.fn() }));
 
 const place = (project: string, number: number, order: number) => ({
-  run: `${project}/runs/disk/${number}`,
+  id: `${project}/runs/disk/${number}`,
   project,
   setup: 'disk',
   number,
@@ -45,7 +45,7 @@ const progress = (done: number): FitProgress => ({
   total: 10,
   unit: 'steps',
   step_models: 1,
-  final: false,
+  is_final: false,
   best: null,
 });
 
@@ -99,7 +99,12 @@ describe('the list of the runs of a project', () => {
     server.answer();
     await list;
     runChanged(client, running(project, 1, 3));
-    runDeleted(client, { type: 'run-deleted', project, run: `${project}/runs/disk/1`, order: 2 });
+    runDeleted(client, {
+      type: 'run-deleted',
+      project,
+      run_id: `${project}/runs/disk/1`,
+      order: 2,
+    });
     expect(shown()).toEqual({ order: 5, runs: [complete(project, 1, 4)] });
   });
 
@@ -108,15 +113,20 @@ describe('the list of the runs of a project', () => {
       order: 3,
       runs: [complete(project, 1, 1), complete(project, 2, 3)],
     });
-    const run = `${project}/runs/disk/2`;
-    const evaluated = evaluationQuery({ kind: 'run', run, observation: 0, part: null }).queryKey;
+    const runId = `${project}/runs/disk/2`;
+    const evaluated = evaluationQuery({
+      kind: 'run',
+      run_id: runId,
+      observation_index: 0,
+      part: null,
+    }).queryKey;
     client.setQueryData(evaluated, {} as never);
-    runDeleted(client, { type: 'run-deleted', project, run, order: 4 });
+    runDeleted(client, { type: 'run-deleted', project, run_id: runId, order: 4 });
     expect(shown()?.runs.map(({ number }) => number)).toEqual([1]);
     expect(client.getQueryData(evaluated)).toBeUndefined();
     runChanged(client, running(project, 2, 5));
     // (the deletion, told again by a list that was slow, is of before)
-    runDeleted(client, { type: 'run-deleted', project, run, order: 4 });
+    runDeleted(client, { type: 'run-deleted', project, run_id: runId, order: 4 });
     expect(shown()).toEqual({
       order: 5,
       runs: [complete(project, 1, 1), running(project, 2, 5)],
@@ -126,7 +136,7 @@ describe('the list of the runs of a project', () => {
   it('has a new run in its place, and the progress of one that runs', () => {
     client.setQueryData(runsQuery(project).queryKey, {
       order: 2,
-      runs: [running(project, 1, 1), { ...complete(project, 1, 2), setup: 'wide', run: 'w' }],
+      runs: [running(project, 1, 1), { ...complete(project, 1, 2), setup: 'wide', id: 'w' }],
     });
     runChanged(client, running(project, 2, 3));
     expect(shown()?.runs.map(({ setup, number }) => [setup, number])).toEqual([
@@ -137,7 +147,7 @@ describe('the list of the runs of a project', () => {
     runProgressed(client, {
       type: 'progress',
       project,
-      run: `${project}/runs/disk/1`,
+      run_id: `${project}/runs/disk/1`,
       order: 4,
       progress: progress(4),
     });
@@ -146,13 +156,13 @@ describe('the list of the runs of a project', () => {
   });
 
   it('gives its reports to those read before, but the first of a run that goes on', () => {
-    const run = `${project}/runs/disk/1`;
-    const key = ['run', run, 'progress', 1];
+    const runId = `${project}/runs/disk/1`;
+    const key = ['run', runId, 'progress', 1];
     const told = (done: number) =>
       runProgressed(client, {
         type: 'progress',
         project,
-        run,
+        run_id: runId,
         order: 1 + done,
         progress: progress(done),
       });
