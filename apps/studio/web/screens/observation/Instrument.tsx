@@ -31,7 +31,7 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
-import { Row } from '@/shared/ui/sheet/Row';
+import { Row, RowActions } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { Note } from '@/shared/ui/state/Note';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
@@ -267,7 +267,7 @@ export function PartRows({
   return (
     <>
       <SharedRows defs={ctx.defs} family={part.key} name={value} options={shared} />
-      <div className="ob-part-acts">
+      <RowActions>
         {canOpen && (
           <Button kind="small" onClick={() => openBlock(folder, value)}>
             Open {value}
@@ -278,7 +278,7 @@ export function PartRows({
             Make it its own
           </Button>
         )}
-      </div>
+      </RowActions>
     </>
   );
 }

@@ -1,0 +1,79 @@
+@layer screens {
+  /* The galaxy as the observation sees it and the galaxy itself, squares of
+     one size, as large as the width and the height leave them, over their
+     colour bars; then the spectrum of a pixel and the galaxy shown, one
+     under the other where the squares are small */
+  .body {
+    container-type: size;
+    overflow: auto;
+  }
+  .pictures {
+    --side: max(150px, min(calc((100cqw - 20px) / 2), calc(100cqh - 312px)));
+    display: grid;
+    grid-template-columns: repeat(2, var(--side));
+    gap: 0 20px;
+    align-content: start;
+  }
+  .pictures figure {
+    min-width: 0;
+    margin: 0;
+  }
+  .bar {
+    min-width: 0;
+    height: 28px;
+  }
+  .bar[data-wide] {
+    grid-column: 1 / -1;
+  }
+  .spectrum,
+  .shown {
+    padding-top: 14px;
+  }
+  .spectrum {
+    grid-column: 1;
+    --plot-height: 184px;
+  }
+  .spectrum > ul {
+    padding-top: 2px;
+  }
+  .shown {
+    --control: min(210px, 60%);
+    grid-column: 2;
+    min-width: 0;
+  }
+  :is(.spectrum, .shown) figcaption {
+    height: 32px;
+  }
+  @container (max-width: 520px) {
+    .spectrum,
+    .shown {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* In the place of the picture, while there is nothing to draw: what it
+     needs */
+  .needs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .needs button {
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--err);
+    border-radius: 5px;
+    background: none;
+    color: var(--err);
+    font: var(--text-label);
+    cursor: pointer;
+  }
+  .needs button:hover {
+    background: color-mix(in srgb, var(--err) 10%, transparent);
+  }
+  .needs button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}

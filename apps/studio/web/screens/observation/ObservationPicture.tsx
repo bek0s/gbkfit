@@ -70,7 +70,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { Slider } from '@/shared/ui/field/Slider';
-import { Fact, Row } from '@/shared/ui/sheet/Row';
+import { Fact, Row, RowActions } from '@/shared/ui/sheet/Row';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Note } from '@/shared/ui/state/Note';
 import { useProblemList } from '@/shared/ui/state/ProblemsProvider';
@@ -78,6 +78,7 @@ import { BeforeError, FigureTitle, Remark } from '@/shared/ui/view/FigureTitle';
 import { Picture, PictureBody } from '@/shared/ui/view/Picture';
 import { FieldTool, ToolBar, ToolMenu } from '@/shared/ui/view/ToolBar';
 import { ViewTabs } from '@/shared/ui/view/ViewTabs';
+import styles from './ObservationPicture.module.css';
 import { mapRange, SkyPlane, type SkyMap } from './Planes';
 import { SlitPlane } from './SlitPlane';
 
@@ -473,7 +474,7 @@ export function ObservationPicture({
     return (
       <Nothing title={isReading ? 'Reading the observation…' : 'Nothing to draw yet'}>
         {needed.length > 0 ? (
-          <div className="ob-needs">
+          <div className={styles.needs}>
             {needed.map(({ label, lead }) => (
               <button key={label} type="button" onClick={lead}>
                 {label}
@@ -556,8 +557,8 @@ export function ObservationPicture({
         )}
         <LinePick lines={observed.data?.lines ?? []} chosen={line} onChoose={setLine} />
       </ToolBar>
-      <PictureBody className="ob-body">
-        <div className="ob-pictures">
+      <PictureBody className={styles.body}>
+        <div className={styles.pictures}>
           {isSlit ? (
             <div data-stale={stale || undefined}>
               <SlitPlane
@@ -615,7 +616,7 @@ export function ObservationPicture({
             />
           </figure>
           {isSlit ? (
-            <div className="ob-bar">
+            <div className={styles.bar}>
               {alongSlit && (
                 <ColourBar range={slitRange} unit={unitText(alongSlit.unit)} {...slitColours} />
               )}
@@ -632,7 +633,7 @@ export function ObservationPicture({
               stale={stale}
             />
           )}
-          <section className="ob-shown">
+          <section className={styles.shown}>
             <FigureTitle
               title="Galaxy shown"
               end={
@@ -689,11 +690,11 @@ export function ObservationPicture({
                   placement={fresh?.placement ?? null}
                   moved={shift !== null}
                 />
-                <div className="ob-part-acts">
+                <RowActions>
                   <Button kind="small" onClick={() => onOpenGalaxy(picked)}>
                     Open {picked}
                   </Button>
-                </div>
+                </RowActions>
               </>
             )}
           </section>
@@ -723,7 +724,7 @@ function Bar({
   wide?: boolean;
 }) {
   return (
-    <div className="ob-bar" data-wide={wide || undefined}>
+    <div className={styles.bar} data-wide={wide || undefined}>
       {map && range && (
         <ColourBar range={range} diverging={map.colours !== 'sequential'} unit={map.unit} />
       )}
@@ -769,7 +770,7 @@ function SpectrumFigure({
 }) {
   const curve = strip && lsf && lsf.values.length > 1 ? lsfCurve(strip, lsf) : null;
   return (
-    <figure className="ob-spectrum" data-stale={stale || undefined}>
+    <figure className={styles.spectrum} data-stale={stale || undefined}>
       <FigureTitle
         title="Spectrum"
         about={[strip?.of, unitText(unit)].filter(Boolean).join(', ')}

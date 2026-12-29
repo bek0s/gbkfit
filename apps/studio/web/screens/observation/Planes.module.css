@@ -1,0 +1,49 @@
+@layer screens {
+  /* Where it is empty, it is of the colour of the pixels without a value of
+     every map */
+  .plane {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--panel2);
+  }
+  .plane[data-picks] {
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .plane canvas,
+  .marks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* The lines of a slit or of regions, on a halo */
+  .outline,
+  .halo {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.2;
+    vector-effect: non-scaling-stroke;
+  }
+  .halo {
+    stroke: var(--bg);
+    stroke-width: 3;
+    opacity: 0.7;
+  }
+  .mark {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .centre {
+    fill: var(--bg);
+    stroke: var(--fg);
+    stroke-width: 1.8;
+    vector-effect: non-scaling-stroke;
+  }
+}

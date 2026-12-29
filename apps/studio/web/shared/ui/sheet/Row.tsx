@@ -106,6 +106,11 @@ export const RowGroup = ({ children }: { children: ReactNode }) => (
   <div className={styles.group}>{children}</div>
 );
 
+// What can be done with what some rows are of, under them: small buttons
+export const RowActions = ({ children }: { children: ReactNode }) => (
+  <div className={styles.actions}>{children}</div>
+);
+
 // What some rows are of, over them
 export const RowsCaption = ({ children }: { children: ReactNode }) => (
   <h3 className={styles.caption}>{children}</h3>

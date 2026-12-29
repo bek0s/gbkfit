@@ -17,6 +17,7 @@ import { robustRange, velocityRange, type Colours } from '@/shared/map/range';
 import { paintRaster } from '@/shared/map/paint';
 import { Compass, SkyMarks } from '@/shared/map/SkyMarks';
 import { InPlace } from '@/shared/ui/slots';
+import styles from './Planes.module.css';
 
 // A map of the sky: its values (ny rows of nx, the first row at the bottom),
 // its pixels on the sky, how its colours span its values, whether they
@@ -157,7 +158,7 @@ export function SkyPlane({
     <div
       ref={box}
       role="presentation"
-      className="ob-plane"
+      className={styles.plane}
       title={onCentre ? 'Drag to move the galaxy (only for the picture, not saved)' : undefined}
       data-picks={onPick || onCentre ? true : undefined}
       onPointerDown={
@@ -180,10 +181,15 @@ export function SkyPlane({
       }}
     >
       <canvas ref={canvas} aria-label="The map" data-drawing />
-      <svg className="ob-marks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        className={styles.marks}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         {picked && map && window && (
           <rect
-            className="ob-mark"
+            className={styles.mark}
             x={((picked[0] - window.x0) / window.across) * 100}
             y={100 - ((picked[1] + 1 - window.y0) / window.up) * 100}
             width={100 / window.across}
@@ -191,13 +197,13 @@ export function SkyPlane({
           />
         )}
         <g transform={`translate(50 50) scale(${100 / width} ${-100 / width})`}>
-          {outline && <path className="ob-outline-halo" d={outline} />}
-          {outline && <path className="ob-outline" d={outline} />}
-          {marked && <path className="ob-mark" d={marked} />}
+          {outline && <path className={styles.halo} d={outline} />}
+          {outline && <path className={styles.outline} d={outline} />}
+          {marked && <path className={styles.mark} d={marked} />}
         </g>
         {centre && (
           <circle
-            className="ob-centre"
+            className={styles.centre}
             cx={((centre[0] - origin[0]) / width + 0.5) * 100}
             cy={(0.5 - (centre[1] - origin[1]) / width) * 100}
             r={1.6}

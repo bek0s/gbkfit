@@ -49,10 +49,11 @@ import { Caret } from '@/shared/ui/icons/signs';
 import { Menu } from '@/shared/ui/overlay/Menu';
 import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
 import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
-import { Row } from '@/shared/ui/sheet/Row';
+import { Row, RowGroup } from '@/shared/ui/sheet/Row';
 import { Section } from '@/shared/ui/sheet/Section';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { PartPick, PartRows, type PartOf } from './Instrument';
+import styles from './Sheet.module.css';
 
 // ---------------------------------------------------------------------------
 // The kind
@@ -171,7 +172,7 @@ export function SamplingSections({
       target={
         <button
           type="button"
-          className="section-menu"
+          className={styles.copy}
           title="Copy the kind, sampling and beam of a dataset"
         >
           Copy from
@@ -351,7 +352,7 @@ export function LightSection({
             }
           />
           {options.noise != null && (
-            <div className="ob-group">
+            <RowGroup>
               <PartRows
                 part={NOISE}
                 path={['noise']}
@@ -359,7 +360,7 @@ export function LightSection({
                 shared={noise}
                 onChange={(next) => onChange(withKey(options, 'noise', next))}
               />
-            </div>
+            </RowGroup>
           )}
         </ProblemField>
       )}
@@ -430,7 +431,7 @@ function TracerRows({
         }
       />
       {(properties.band !== undefined || rows.length > 0) && (
-        <div className="ob-group">
+        <RowGroup>
           {properties.band && (
             <BandRows
               node={properties.band}
@@ -454,7 +455,7 @@ function TracerRows({
               onChange={(next) => set(withKey(own ?? {}, key, next))}
             />
           ))}
-        </div>
+        </RowGroup>
       )}
     </ProblemField>
   );
