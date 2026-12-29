@@ -22,7 +22,7 @@ export function comparisonOf(runs: string[]): Options {
 // The comparisons of a project, by name (nothing in one not read yet)
 export function useComparisons(project: string): { name: string; runs: string[] }[] {
   const info = useProject(project).data;
-  const names = info?.pieces.comparisons ?? [];
+  const names = info?.names.comparisons ?? [];
   const pieces = usePieces(names.map((name) => blockPath(project, info, 'comparisons', name)));
   return names.map((name, i) => ({ name, runs: comparedRuns(pieces[i]) }));
 }

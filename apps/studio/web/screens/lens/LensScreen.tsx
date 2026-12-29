@@ -355,7 +355,7 @@ function PiecesBlock({
   const defs = draft.defs;
   const types = typesOf(defs, 'lens_piece');
   const project = useProjectPath();
-  const blocks = useProject(project).data?.pieces;
+  const blocks = useProject(project).data?.names;
   // (of the rows of the options of the pieces: e.g. the galaxies of the
   // project, of the mass of one)
   const ctx: RowsContext | null =

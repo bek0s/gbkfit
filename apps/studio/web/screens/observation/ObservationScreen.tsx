@@ -240,7 +240,7 @@ export function ObservationScreen({ name }: { name: string }) {
                       onChange={set}
                       datasets={datasets.map((name) => ({
                         name,
-                        kind: title('dataset', info?.types.datasets?.[name]),
+                        kind: title('dataset', info?.pieceOf('datasets', name)?.type),
                       }))}
                       onCopy={copyDataset}
                     />

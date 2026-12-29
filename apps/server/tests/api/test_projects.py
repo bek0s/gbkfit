@@ -13,7 +13,13 @@ from gbkfit_server.workspace.projects import (
 )
 from gbkfit_server.workspace.workspace import Workspace
 
+from answers import names_in
 from builders import make_older, write_data, write_run
+
+
+def paths(client):
+    """Return the paths of the projects of the workspace."""
+    return [each['path'] for each in client.get('/api/v1/projects').json()]
 
 
 def test_a_project_gives_the_links_of_its_pieces(client):
@@ -23,7 +29,7 @@ def test_a_project_gives_the_links_of_its_pieces(client):
     def link(folder, name, missing=False):
         return dict(
             source=dict(folder='setups', name='disk'),
-            target=dict(folder=folder, name=name), missing=missing)
+            target=dict(folder=folder, name=name), is_missing=missing)
     assert client.get('/api/v1/projects/study').json()['links'] == [
         link('galaxies', 'disk'), link('observations', 'image'),
         link('params', 'disk')]
@@ -43,7 +49,7 @@ def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
         datasets=['map']))
     assert dict(
         source=dict(folder='setups', name='disk'),
-        target=dict(folder='datasets', name='map'), missing=False) \
+        target=dict(folder='datasets', name='map'), is_missing=False) \
         in client.get('/api/v1/projects/study').json()['links']
     assert client.get('/api/v1/references/study/datasets/map.yaml') \
         .json() == [dict(folder='setups', name='disk')]
@@ -87,28 +93,29 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
             project=project, galaxy=galaxy)).json()['problems']
 
     def migrated():
-        return client.post('/api/v1/migrations', json=dict(path='study'))
+        return client.post('/api/v1/migrations', json=dict(project='study'))
 
     make_older(root)
     study = pathlib.Path(root, 'study')
     write_data(root)
     before = files(study)
-    assert client.get('/api/v1/projects/study').json()['older']
+    assert client.get('/api/v1/projects/study').json()['is_older']
     assert problems('study')
-    assert migrated().json() == 'study_old'
+    assert migrated().json() == dict(project='study', backup='study_old')
     assert files(pathlib.Path(root, 'study_old')) == before
-    assert not client.get('/api/v1/projects/study').json()['older']
+    assert not client.get('/api/v1/projects/study').json()['is_older']
     assert not problems('study')
     # Its copy is a project as it was, and is never written over
-    assert client.get('/api/v1/projects').json() == ['study', 'study_old']
-    assert client.get('/api/v1/projects/study_old').json()['older']
+    assert paths(client) == ['study', 'study_old']
+    assert client.get('/api/v1/projects/study_old').json()['is_older']
     assert migrated().status_code == 422
     make_older(root)
-    assert migrated().json() == 'study_old_2'
+    assert migrated().json()['backup'] == 'study_old_2'
     assert files(pathlib.Path(root, 'study_old')) == before
     # A workspace that is a project has its copy beside it too
     make_older(root)
-    assert migrate_project(Workspace(str(study)), '.') == '../study_old_3'
+    assert migrate_project(Workspace(str(study)), '.').backup \
+        == '../study_old_3'
 
 
 def test_nothing_is_written_in_a_project_of_an_older_gbkfit(
@@ -144,10 +151,10 @@ def test_a_project_that_cannot_be_updated_is_left_as_it_was(client, root):
     make_older(root)
     broken = pathlib.Path(root, 'study/setups/broken.yaml')
     broken.write_text('galaxies: [', encoding='utf-8')
-    response = client.post('/api/v1/migrations', json=dict(path='study'))
+    response = client.post('/api/v1/migrations', json=dict(project='study'))
     assert response.status_code == 422
     assert 'broken.yaml' in response.json()['detail']
-    assert client.get('/api/v1/projects/study').json()['older']
+    assert client.get('/api/v1/projects/study').json()['is_older']
     # (without a copy of it: it is as it was)
     assert os.listdir(root) == ['study']
 
@@ -156,8 +163,8 @@ def test_projects_are_renamed_and_deleted(client, root):
     response = client.patch('/api/v1/projects/study', json=dict(
         path='studies/ngc1313'))
     assert response.status_code == 200
-    assert response.json()['pieces']['galaxies'] == ['disk']
-    assert client.get('/api/v1/projects').json() == ['studies/ngc1313']
+    assert names_in(response.json(), 'galaxies') == ['disk']
+    assert paths(client) == ['studies/ngc1313']
     client.post('/api/v1/projects', json=dict(path='other'))
     for path, refused in {
             'other': 'exists', 'other/inner': 'invalid', '.': 'exists',
@@ -174,4 +181,4 @@ def test_projects_are_renamed_and_deleted(client, root):
         rename_project(inner, '.', 'x')
     assert client.delete('/api/v1/projects/other').status_code == 204
     assert not os.path.exists(os.path.join(root, 'other'))
-    assert client.get('/api/v1/projects').json() == ['studies/ngc1313']
+    assert paths(client) == ['studies/ngc1313']

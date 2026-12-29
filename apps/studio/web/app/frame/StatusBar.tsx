@@ -252,7 +252,7 @@ function nameOf({ setup, number }: Run): string {
 // What opens a run (null: one of no fit of the open project)
 function useRunOpener(): (run: Run) => (() => void) | null {
   const { project } = usePlace();
-  const setups = useProject(project).data?.pieces.setups;
+  const setups = useProject(project).data?.names.setups;
   return (run) =>
     run.project === project && setups?.includes(run.setup)
       ? () => go({ kind: 'block', folder: 'setups', name: run.setup, run: run.number })

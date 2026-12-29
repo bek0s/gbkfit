@@ -88,13 +88,13 @@ export function ObservationsOverview() {
   const project = useProjectPath();
   const { screen } = usePlace();
   const info = useProject(project).data;
-  const pieces = info?.pieces ?? {};
+  const pieces = info?.names ?? {};
   const defs = useDefs();
   const tab =
     TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   const folder = tab.key;
   const names = pieces[folder] ?? [];
-  const modified = info?.modified[folder] ?? {};
+  const modifiedOf = (name: string) => info?.pieceOf(folder, name)?.modified ?? null;
   return (
     <section className="screen">
       <ViewBar>
@@ -122,7 +122,7 @@ export function ObservationsOverview() {
               project={project}
               pieces={pieces}
               defs={defs}
-              modified={modified[row.name] ?? null}
+              modified={modifiedOf(row.name)}
               {...row}
             />
           )}
@@ -141,7 +141,7 @@ export function ObservationsOverview() {
               project={project}
               folder={folder}
               defs={defs}
-              modified={modified[row.name] ?? null}
+              modified={modifiedOf(row.name)}
               {...row}
             />
           )}

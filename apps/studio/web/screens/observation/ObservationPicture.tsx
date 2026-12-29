@@ -242,7 +242,7 @@ export function ObservationPicture({
   // and its parameters as its params block gives them
   const lines = seesLines(options);
   const info = useProject(project);
-  const paramsNames = info.data?.pieces.params;
+  const paramsNames = info.data?.names.params;
   const piece = usePiece(picked ? blockPath(project, info.data, 'galaxies', picked) : null);
   const params = useOptionalPiece(
     blockPath(project, info.data, 'params', picked ?? ''),

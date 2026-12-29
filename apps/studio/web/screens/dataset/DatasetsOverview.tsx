@@ -67,13 +67,13 @@ export function DatasetsOverview() {
       <BlockTable
         id="datasets"
         columns={COLUMNS}
-        names={info?.pieces.datasets ?? []}
+        names={info?.names.datasets ?? []}
         none="No datasets yet"
       >
         {(row) => (
           <DatasetRow
             project={project}
-            modified={info?.modified.datasets?.[row.name] ?? null}
+            modified={info?.pieceOf('datasets', row.name)?.modified ?? null}
             {...row}
           />
         )}

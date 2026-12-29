@@ -41,6 +41,6 @@ export function useEditedBlock(project: string, folder: BlockFolder, name: strin
     edit: draft.edit,
     fill: draft.fill,
     defs,
-    blocks: useProject(project).data?.pieces ?? {},
+    blocks: useProject(project).data?.names ?? {},
   };
 }

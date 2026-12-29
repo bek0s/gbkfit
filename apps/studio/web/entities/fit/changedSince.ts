@@ -15,7 +15,7 @@ export function useChangeTexts(
   setup: string,
   since: string | null,
 ): ChangeTexts | null {
-  const changes = useRecipeChanges(project, setup, since, usePieceTimes(project)).data;
+  const changes = useRecipeChanges(project, setup, since, useVersion(project)).data;
   const schema = useLibrary().data?.options_schema;
   return useMemo(
     () => (changes && schema ? changeTexts(changes, schema) : null),
@@ -23,11 +23,9 @@ export function useChangeTexts(
   );
 }
 
-// When the pieces of a project last changed: with those that a setup names,
-// its recipe does
-function usePieceTimes(project: string): string {
-  return JSON.stringify(useProject(project).data?.modified ?? {});
-}
+// The version of the pieces of a project: with those that a setup names, its
+// recipe changes
+const useVersion = (project: string): string => useProject(project).data?.revision ?? '';
 
 // What the runs of a fit share is its data and its model: these sections of
 // its recipe (the others can differ)
@@ -57,7 +55,7 @@ export function useSharedChanges(
   runs: AnyRun[],
 ): SharedChanges | null {
   const last = runs.findLast((run) => hasResult(run) || isGoing(run));
-  const changes = useRecipeChanges(project, setup, last?.run ?? null, usePieceTimes(project)).data;
+  const changes = useRecipeChanges(project, setup, last?.run ?? null, useVersion(project)).data;
   const schema = useLibrary().data?.options_schema;
   const since = last && nameOf(last).toLowerCase();
   return useMemo(() => {

@@ -8,6 +8,7 @@ import { useDefs, useLibrary } from '@/entities/library/queries';
 import { titleOf, type Defs } from '@/entities/library/schema';
 import { BLOCK_KINDS, foldersOf, type BlockFolder } from '@/entities/project/blockKinds';
 import { overviewOf, sectionOf } from '@/entities/project/navigation';
+import type { ProjectIndex } from '@/entities/project/projectIndex';
 import { useProject } from '@/entities/project/queries';
 import { SECTIONS } from '@/entities/project/sections';
 import { go, usePlace, useProjectPath } from '@/entities/project/place';
@@ -15,7 +16,7 @@ import { useRuns } from '@/entities/run/queries';
 import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { NewMenu } from '@/features/blocks/NewBlock';
 import { Slash } from '@/features/blocks/ScreenHead';
-import type { AnyRun, ProjectInfo } from '@/shared/api/contract';
+import type { AnyRun } from '@/shared/api/contract';
 import { useEntries } from '@/shared/lib/entries';
 import { inSentence } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button/Button';
@@ -102,7 +103,7 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
   const defs = useDefs();
   const family = useLibrary().data?.piece_folders.find((each) => each.name === folder)?.family;
   const { many } = BLOCK_KINDS[folder];
-  const names = info?.pieces[folder] ?? [];
+  const names = info?.names[folder] ?? [];
   const entries: MenuEntry[] = [
     {
       label: `All ${inSentence(many)}`,
@@ -139,12 +140,12 @@ function SiblingMenu({ folder, name }: { folder: BlockFolder; name?: string }) {
 function detailOf(
   folder: BlockFolder,
   name: string,
-  info: ProjectInfo,
+  info: ProjectIndex,
   defs: Defs | undefined,
   family: string | null | undefined,
   runs: AnyRun[] | undefined,
 ): ReactNode {
-  const type = info.types?.[folder]?.[name];
+  const type = info.pieceOf(folder, name)?.type;
   if (family) return detail(type ? titleOf(defs, family, type) : null);
   if (folder === 'setups') {
     const latest = runs?.findLast(({ setup, state }) => setup === name && state in LATEST);

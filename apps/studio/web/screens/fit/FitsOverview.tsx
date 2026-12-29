@@ -66,7 +66,7 @@ export function FitsOverview() {
   const project = useProjectPath();
   const { screen } = usePlace();
   const info = useProject(project).data;
-  const pieces = info?.pieces ?? {};
+  const names = info?.names ?? {};
   const tab =
     TABS.find((each) => screen.kind === 'section' && each.key === screen.folder) ?? TABS[0];
   return (
@@ -77,20 +77,16 @@ export function FitsOverview() {
           items={TABS.map(({ key, title }) => ({
             value: key,
             label: title,
-            count: (pieces[key] ?? []).length,
+            count: (names[key] ?? []).length,
           }))}
           value={tab.key}
           onChange={(folder) => go(overviewOf(folder))}
         />
       </ViewBar>
       {tab.key === 'setups' ? (
-        <FitTable project={project} fits={pieces.setups ?? []} />
+        <FitTable project={project} fits={names.setups ?? []} />
       ) : (
-        <FitterTable
-          project={project}
-          names={pieces.fitters ?? []}
-          modified={info?.modified.fitters ?? {}}
-        />
+        <FitterTable project={project} names={names.fitters ?? []} />
       )}
     </section>
   );
@@ -116,7 +112,7 @@ export function FitTable({ project, fits }: { project: string; fits: string[] })
   return (
     <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
       {(row) => (
-        <FitRow project={project} defs={defs} fitters={info?.pieces.fitters ?? []} {...row} />
+        <FitRow project={project} defs={defs} fitters={info?.names.fitters ?? []} {...row} />
       )}
     </BlockTable>
   );
@@ -404,15 +400,8 @@ const FITTER_COLUMNS: Column[] = [
   { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
 ];
 
-function FitterTable({
-  project,
-  names,
-  modified,
-}: {
-  project: string;
-  names: string[];
-  modified: Record<string, string>;
-}) {
+function FitterTable({ project, names }: { project: string; names: string[] }) {
+  const info = useProject(project).data;
   const defs = useDefs();
   const kinds = useLibrary().data?.fitter_kinds ?? [];
   return (
@@ -422,7 +411,7 @@ function FitterTable({
           project={project}
           defs={defs}
           kindOf={(type) => kinds.find((k) => k.type === type)?.family_title ?? null}
-          modified={modified[row.name] ?? null}
+          modified={info?.pieceOf('fitters', row.name)?.modified ?? null}
           {...row}
         />
       )}

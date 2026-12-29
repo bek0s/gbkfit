@@ -363,7 +363,7 @@ function DrawnOn({
 }) {
   // (x and y kept one, but where those chosen differ)
   const [linked, setLinked] = useState(true);
-  const pieces = useProject(project).data?.pieces;
+  const pieces = useProject(project).data?.names;
   const references = useReferences(path).data ?? [];
   const users = new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
   const observations = pieces?.observations ?? [];
@@ -1142,7 +1142,7 @@ function InVelocity({
     setTypedRest,
     units.rest ? [units.rest.unit] : [],
   );
-  const pieces = useProject(project).data?.pieces;
+  const pieces = useProject(project).data?.names;
   const references = useReferences(path).data ?? [];
   const users = new Set(references.filter((r) => r.folder === 'observations').map((r) => r.name));
   const observations = pieces?.observations ?? [];

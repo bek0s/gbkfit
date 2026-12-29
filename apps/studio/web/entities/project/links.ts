@@ -11,7 +11,7 @@ export interface Reference {
 const isSame = (a: Reference, b: Reference) => a.folder === b.folder && a.name === b.name;
 
 // What uses any of some blocks (e.g. a galaxy and its params block), once
-// each, by the links of the project (see the server's ProjectInfo): the
+// each, by the links of the project (see the server's Project): the
 // nearest first
 export function usersOf(
   blocks: Reference[],

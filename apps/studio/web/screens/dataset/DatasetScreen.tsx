@@ -104,7 +104,7 @@ const NOTHING: Draft = { items: {}, spectral: NO_SPECTRAL, edits: NO_EDITS };
 
 export function NewDataset() {
   const project = useProjectPath();
-  const taken = useProject(project).data?.pieces.datasets ?? [];
+  const taken = useProject(project).data?.names.datasets ?? [];
   const older = useOlder();
   const editor = useEditor(project, 'cube', newDraft('cube'));
   const create = useCreateBlock(project);

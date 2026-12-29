@@ -1,107 +1,75 @@
 """
-What a project has: its pieces and setups, and how they name each other
-(see ProjectOverview).
+What a project has: its pieces, and how they name each other (see
+Project).
 """
 
-import dataclasses
 import datetime
 import itertools
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from pydantic import BaseModel
-
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.model import Model, Time
 
 from .comparisons import comparison_links
-from .piece_files import STUDIO_PIECES, PieceReference, piece_names, piece_path
+from .folders import PIECE_FOLDERS
+from .piece_files import PieceRef, piece_names, piece_path
+from .projects import ProjectName, project_name
+from .revisions import NOTES, project_revision
 from .text_files import read_yaml_quietly
 from .workspace import Workspace
 
 
 __all__ = [
+    'Link',
     'Overviews',
-    'PieceLink',
-    'ProjectInfo',
-    'ProjectOverview',
-    'SetupPair'
+    'Pair',
+    'PieceSummary',
+    'Project'
 ]
 
 
-class PieceLink(BaseModel):
-    """
-    A piece (or a setup) that names a piece (source), the piece it names
-    (target), and whether that piece is missing (named, but not in the
-    project: e.g. deleted).
-    """
-    source: PieceReference
-    target: PieceReference
-    missing: bool
+class PieceSummary(PieceRef):
+    """A piece (or a setup) of a project, but for its options."""
+    file: str
+    """Its file, in the workspace."""
+    type: str | None
+    """Its option 'type'; null if it has none."""
+    modified: Time
 
 
-class SetupPair(BaseModel):
-    """
-    An observation that a setup pairs with a dataset, all by name.
-    """
+class Link(Model):
+    """A piece (or a setup) that names another, and that one."""
+    source: PieceRef
+    target: PieceRef
+    is_missing: bool
+    """Whether the target is not in the project (e.g. deleted)."""
+
+
+class Pair(Model):
+    """An observation that a setup pairs with a dataset, all by name."""
     setup: str
     observation: str
     dataset: str
 
 
-class ProjectInfo(BaseModel):
+class Project(ProjectName):
+    """The index of a project."""
+    revision: str
+    """It changes with any file of its pieces, its notes or its data."""
+    is_older: bool
     """
-    A project: its path, the names of its pieces and setups by folder
-    (e.g. 'galaxies'), and its links: each piece or setup that names a
-    piece, with the piece it names (see PieceLink). Also whether it has
-    notes (its README.md), the file of each piece (YAML or JSON;
-    relative to the workspace), the type of each piece that has one (its
-    option 'type'), and when the file of each piece last changed (ISO
-    8601, UTC), by folder and name, the observations paired with a
-    dataset in a setup (see SetupPair), and whether it was made with an
-    older GBKFIT: nothing is written in it before it is migrated.
+    Whether it was made with an older GBKFIT: nothing is written in it
+    before it is migrated.
     """
-    path: str
-    pieces: dict[str, list[str]]
-    links: list[PieceLink]
-    notes: bool = False
-    files: dict[str, dict[str, str]] = {}
-    types: dict[str, dict[str, str]] = {}
-    modified: dict[str, dict[str, str]] = {}
-    pairs: list[SetupPair] = []
-    older: bool = False
-
-
-@dataclasses.dataclass
-class ProjectOverview:
-    """
-    A project: its path, the names of its pieces and setups by folder
-    (and of the pieces of the Studio, e.g. its comparisons), and its
-    links: each piece or setup that names a piece, with the piece it
-    names and whether that piece is missing ({source: {folder, name},
-    target: {folder, name}, missing}; see gbkfit.project.Project.links).
-    Also: whether it has notes (its README.md), the file of each piece
-    (YAML or JSON; relative to the workspace), the type of each piece
-    that has one (its option 'type'), and when the file of each piece
-    last changed (ISO 8601, UTC), by folder and name; the observations
-    paired with a dataset in a setup, both by name ({setup, observation,
-    dataset}; see _pairs_of); and whether it is of an older version of
-    the format: nothing is written in it before it is migrated (see
-    migrate_project).
-    """
-    path: str
-    pieces: dict[str, list[str]]
-    links: list[dict[str, Any]] = dataclasses.field(default_factory=list)
-    notes: bool = False
-    files: dict[str, dict[str, str]] = dataclasses.field(
-        default_factory=dict)
-    types: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
-    modified: dict[str, dict[str, str]] = dataclasses.field(
-        default_factory=dict)
-    pairs: list[dict[str, str]] = dataclasses.field(default_factory=list)
-    older: bool = False
+    has_notes: bool
+    pieces: tuple[PieceSummary, ...]
+    """In the order of their folders, then of their names."""
+    links: tuple[Link, ...]
+    pairs: tuple[Pair, ...]
 
 
 class _Facts(NamedTuple):
@@ -133,7 +101,7 @@ class Overviews:
         # Of each project (its folder), by the pieces
         self._facts: dict[str, dict[gbkfit.project.PieceRef, _Facts]] = {}
 
-    def read(self, relative: str) -> ProjectOverview:
+    def read(self, relative: str) -> Project:
         """
         Return a project.
 
@@ -142,46 +110,43 @@ class Overviews:
         NotFound
             If the folder is not a project.
         """
-        target = self._workspace.open_project(relative)
-        pieces = {
-            folder: piece_names(target, folder)
-            for folder in (*gbkfit.project.FOLDERS, *STUDIO_PIECES)}
+        workspace = self._workspace
+        target = workspace.open_project(relative)
+        # Before its files, so that one that changes meanwhile is of
+        # another revision
+        revision = project_revision(target.path) or ''
+        # Of a piece of two files, that of YAML
         files = {
-            folder: {
-                name: file for name in names
-                if (file := piece_path(target, folder, name)) is not None}
-            for folder, names in pieces.items()}
-        facts = self._read_facts(target, {
-            gbkfit.project.PieceRef(folder, name): file
-            for folder, paths in files.items()
-            for name, file in paths.items()})
-        types: dict[str, dict[str, str]] = {}
-        for (folder, name), fact in facts.items():
-            if fact.type is not None:
-                types.setdefault(folder, {})[name] = fact.type
-        named = [
-            (source, piece)
+            gbkfit.project.PieceRef(folder, name):
+                piece_path(target, folder, name)
+                or Path(target.path, folder, f'{name}.yaml')
+            for folder in PIECE_FOLDERS
+            for name in piece_names(target, folder)}
+        facts = self._read_facts(target, files)
+        links = [
+            gbkfit.project.Link(source, piece)
             for source, fact in facts.items() for piece in fact.links]
-        return ProjectOverview(
-            self._workspace.relative(target.path), pieces,
-            [dict(source=dict(folder=source[0], name=source[1]),
-                  target=dict(folder=folder, name=name),
-                  missing=name not in pieces.get(folder, ()))
-             for source, (folder, name)
-             in itertools.chain(named, comparison_links(target))],
-            notes=Path(target.path, 'README.md').is_file(),
-            files={
-                folder: {
-                    name: self._workspace.relative(str(file))
-                    for name, file in paths.items()}
-                for folder, paths in files.items()},
-            types=types,
-            modified=_modified(files),
-            pairs=[
-                dict(setup=setup, observation=observation, dataset=dataset)
+        path = workspace.relative(target.path)
+        return Project(
+            path=path,
+            name=project_name(workspace, path),
+            revision=revision,
+            is_older=target.version() < FORMAT_VERSION,
+            has_notes=os.path.isfile(os.path.join(target.path, NOTES)),
+            pieces=tuple(
+                PieceSummary(
+                    folder=piece.folder, name=piece.name,
+                    file=workspace.relative(str(files[piece])),
+                    type=fact.type, modified=_time(fact.written[0]))
+                for piece, fact in facts.items()),
+            links=tuple(
+                Link(source=_ref(link.source), target=_ref(link.target),
+                     is_missing=link.target not in files)
+                for link in [*links, *comparison_links(target)]),
+            pairs=tuple(
+                Pair(setup=setup, observation=observation, dataset=dataset)
                 for (_, setup), fact in facts.items()
-                for observation, dataset in fact.pairs],
-            older=target.version() < FORMAT_VERSION)
+                for observation, dataset in fact.pairs))
 
     def _read_facts(
             self, project: gbkfit.project.Project,
@@ -189,51 +154,62 @@ class Overviews:
     ) -> dict[gbkfit.project.PieceRef, _Facts]:
         """
         Return what the pieces of a project say, of their files, in
-        their order; those not written since they were read are not read
-        again.
+        their order, but those deleted meanwhile; those not written
+        since they were read are not read again.
         """
         before = self._facts.get(project.path, {})
-        facts = {}
-        written = {piece: _written(file) for piece, file in files.items()}
+        written = {
+            piece: at for piece, file in files.items()
+            if (at := _written(file)) is not None}
         changed = {
-            piece for piece, at in written.items()
-            if piece not in before or before[piece].written != at}
-        links = _links_of(project, files, changed)
-        for piece, file in files.items():
-            if piece not in changed:
-                facts[piece] = before[piece]
-                continue
-            options = read_yaml_quietly(file)
-            facts[piece] = _Facts(
-                written[piece], _type_of(options), links.get(piece, ()),
-                _pairs_of(options) if piece.folder == 'setups' else ())
+            piece: file for piece, file in files.items()
+            if piece in written
+            and (piece not in before
+                 or before[piece].written != written[piece])}
+        unchanged = [file for piece, file in files.items()
+                     if piece not in changed]
+        links = _links_of(project, unchanged) if changed else {}
+        read = {
+            piece: _facts_of(
+                piece.folder, read_yaml_quietly(file), written[piece],
+                links.get(piece, ()))
+            for piece, file in changed.items()}
+        facts = {piece: read.get(piece) or before[piece] for piece in written}
         self._facts[project.path] = facts
         return facts
 
 
-def _written(file: Path) -> tuple[int, int]:
-    """Return when a file was last written (ns) and its size (bytes)."""
-    stat = os.stat(file)
+def _ref(piece: gbkfit.project.PieceRef) -> PieceRef:
+    """Return a piece of the library as the contract names it."""
+    return PieceRef(folder=piece.folder, name=piece.name)
+
+
+def _written(file: Path) -> tuple[int, int] | None:
+    """
+    Return when a file was last written (ns) and its size (bytes); None
+    if it is gone.
+    """
+    try:
+        stat = os.stat(file)
+    except FileNotFoundError:
+        return None
     return stat.st_mtime_ns, stat.st_size
 
 
+def _time(ns: int) -> datetime.datetime:
+    """Return a time in the time of the world, of its ns since 1970."""
+    return datetime.datetime.fromtimestamp(ns / 1e9, datetime.UTC)
+
+
 def _links_of(
-        project: gbkfit.project.Project,
-        files: Mapping[gbkfit.project.PieceRef, Path],
-        pieces: Iterable[gbkfit.project.PieceRef]
-) -> dict[
-        gbkfit.project.PieceRef, tuple[gbkfit.project.PieceRef, ...]]:
+        project: gbkfit.project.Project, others: Sequence[Path]
+) -> dict[gbkfit.project.PieceRef, tuple[gbkfit.project.PieceRef, ...]]:
     """
-    Return what some of the pieces of a project name, by the pieces, of
-    the files of all: the others are given to the library as empty,
-    which takes no time.
+    Return the pieces that each piece of a project names, but the pieces
+    of some files: the library is given these as empty, which takes no
+    time.
     """
-    pieces = set(pieces)
-    if not pieces:
-        return {}
-    empty = {
-        str(file): '{}' for piece, file in files.items()
-        if piece not in pieces}
+    empty = {str(file): '{}' for file in others}
     links = gbkfit.project.Project(project.path, empty).links()
     return {
         source: tuple(link.target for link in of_source)
@@ -241,13 +217,23 @@ def _links_of(
         in itertools.groupby(links, key=lambda link: link.source)}
 
 
-def _type_of(options: Any) -> str | None:
-    """Return the type of a piece (its option 'type'), if it has one."""
-    kind = options.get('type') if isinstance(options, dict) else None
-    return kind if isinstance(kind, str) else None
+def _facts_of(
+        folder: str, options: Any, written: tuple[int, int],
+        links: tuple[gbkfit.project.PieceRef, ...]
+) -> _Facts:
+    """
+    Return what a piece of a folder says, of its options (whatever its
+    file has).
+    """
+    if not isinstance(options, dict):
+        return _Facts(written, None, links, ())
+    kind = options.get('type')
+    return _Facts(
+        written, kind if isinstance(kind, str) else None, links,
+        _pairs_of(options) if folder == 'setups' else ())
 
 
-def _pairs_of(setup: Any) -> tuple[tuple[str, str], ...]:
+def _pairs_of(setup: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
     """
     Return the observations that a setup (its options) pairs with a
     dataset, as it pairs them (by position): the names of the pieces of
@@ -261,24 +247,9 @@ def _pairs_of(setup: Any) -> tuple[tuple[str, str], ...]:
             for item in (items if isinstance(items, list) else [items])]
         return [name if isinstance(name, str) else None for name in names]
 
-    if not isinstance(setup, dict):
-        return ()
     return tuple(
         (observation, dataset) for observation, dataset in zip(
             pieces('observations'), pieces('datasets'), strict=False)
         if observation is not None and dataset is not None)
 
 
-def _modified(
-        files: dict[str, dict[str, Path]]
-) -> dict[str, dict[str, str]]:
-    """
-    Return when the file of each piece of a project last changed (ISO
-    8601, UTC), by folder and name, of their files.
-    """
-    return {
-        folder: {
-            name: datetime.datetime.fromtimestamp(
-                path.stat().st_mtime, datetime.UTC).isoformat()
-            for name, path in paths.items()}
-        for folder, paths in files.items() if paths}

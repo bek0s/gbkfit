@@ -24,7 +24,7 @@ import { TableHeading } from '@/shared/ui/table/Table';
 export function Home() {
   const project = useProjectPath();
   const info = useProject(project).data;
-  const fits = info?.pieces.setups ?? [];
+  const fits = info?.names.setups ?? [];
   return (
     <section className="screen">
       <SheetLayout
@@ -58,7 +58,7 @@ export function Home() {
 function Steps() {
   const start = useStart();
   const info = useProject(useProjectPath()).data;
-  const has = (folder: BlockFolder) => (info?.pieces[folder] ?? []).length > 0;
+  const has = (folder: BlockFolder) => (info?.names[folder] ?? []).length > 0;
   const steps: { title: string; act: string; folder: BlockFolder; done: boolean }[] = [
     { title: 'Data', act: 'New dataset', folder: 'datasets', done: has('datasets') },
     {
@@ -126,7 +126,7 @@ function Recent() {
 
 function Notes({ project }: { project: string }) {
   // (asked for only of a project that has them)
-  const notes = useNotes(useProject(project).data?.notes ? project : null);
+  const notes = useNotes(useProject(project).data?.has_notes ? project : null);
   const save = useSaveNotes(project);
   const older = useOlder();
   // (the text as edited; null: as saved)

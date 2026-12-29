@@ -15,7 +15,8 @@ export function useDatasetPicture(
   size = 48,
 ) {
   const saved =
-    useProject(project).data?.modified.datasets?.[typeof dataset === 'string' ? dataset : ''] ?? '';
+    useProject(project).data?.pieceOf('datasets', typeof dataset === 'string' ? dataset : '')
+      ?.modified ?? '';
   return useQuery({
     queryKey: keys.view('dataset-picture', project, JSON.stringify(dataset), size, saved),
     enabled: dataset !== null,
@@ -54,7 +55,7 @@ export function useDatasetGives() {
 // The same, as a dataset is (read anew as it is saved, by its time, as its
 // project gives it; none: nothing)
 export function useGivenByDataset(project: string, dataset: string | null, type: string) {
-  const saved = useProject(project).data?.modified.datasets?.[dataset ?? ''] ?? '';
+  const saved = useProject(project).data?.pieceOf('datasets', dataset ?? '')?.modified ?? '';
   return useQuery({
     queryKey: keys.view('dataset-gives', project, dataset ?? '', type, saved),
     enabled: dataset !== null,

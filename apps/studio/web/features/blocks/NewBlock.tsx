@@ -90,7 +90,7 @@ const newBlock = createStore<{ folder: BlockFolder; failed?: string } | null>(nu
 export function useMake() {
   // (none while Go to finds a project to open)
   const { project } = usePlace();
-  const pieces = useProject(project).data?.pieces;
+  const names = useProject(project).data?.names;
   const { mutateAsync: create } = useCreateBlock(project ?? '');
   const devices = useDevices().data ?? [];
   const last = useLastFitDriver();
@@ -104,7 +104,7 @@ export function useMake() {
       takesEdits = false,
     ) => {
       const make = async () => {
-        const name = freeName(like, pieces?.[folder] ?? []);
+        const name = freeName(like, names?.[folder] ?? []);
         try {
           await create({ folder, name, content: options ?? STARTS[folder](defs, driver) });
         } catch (error) {
@@ -115,7 +115,7 @@ export function useMake() {
       };
       leaveThen(() => void make(), takesEdits);
     },
-    [pieces, create, driver, defs],
+    [names, create, driver, defs],
   );
 }
 

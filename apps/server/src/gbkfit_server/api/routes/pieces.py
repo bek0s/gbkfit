@@ -9,7 +9,7 @@ from pydantic import BaseModel
 import gbkfit.config
 from gbkfit_server.api.dependencies import ServerDep, idle
 from gbkfit_server.workspace import pieces
-from gbkfit_server.workspace.piece_files import PieceReference
+from gbkfit_server.workspace.piece_files import PieceRef
 
 
 __all__ = [
@@ -77,14 +77,14 @@ def rename_piece(server: ServerDep, path: str, request: PieceRename) -> str:
 
 
 @router.post('/copies', status_code=status.HTTP_201_CREATED)
-def copy_piece(server: ServerDep, request: CopyRequest) -> PieceReference:
+def copy_piece(server: ServerDep, request: CopyRequest) -> PieceRef:
     """
     Copy a piece (or a setup) of a project under a new name (e.g.
     disk_copy), with the values of the parameters of a galaxy or a lens,
     and without the runs of a setup; return the copy.
     """
     folder, name = pieces.copy_piece(server.workspace, request.path)
-    return PieceReference(folder=folder, name=name)
+    return PieceRef(folder=folder, name=name)
 
 
 @router.put('/pieces/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
@@ -113,13 +113,13 @@ def delete_piece(server: ServerDep, path: str, runs: bool = False) -> None:
 
 
 @router.get('/references/{path:path}')
-def references(server: ServerDep, path: str) -> list[PieceReference]:
+def references(server: ServerDep, path: str) -> list[PieceRef]:
     """
     Return the pieces and setups of a project that name one of its
     pieces.
     """
     return [
-        PieceReference.model_validate(reference)
+        PieceRef.model_validate(reference)
         for reference in pieces.references(server.workspace, path)]
 
 

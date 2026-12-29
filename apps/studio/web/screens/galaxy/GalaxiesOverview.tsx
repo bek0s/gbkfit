@@ -58,15 +58,15 @@ export function GalaxiesOverview() {
       <BlockTable
         id="galaxies"
         columns={COLUMNS}
-        names={info?.pieces.galaxies ?? []}
+        names={info?.names.galaxies ?? []}
         none="No galaxies yet"
       >
         {(row) => (
           <GalaxyRow
             project={project}
-            hasParams={info?.pieces.params?.includes(row.name) ?? false}
+            hasParams={info?.names.params.includes(row.name) ?? false}
             defs={defs}
-            modified={info?.modified.galaxies?.[row.name] ?? null}
+            modified={info?.pieceOf('galaxies', row.name)?.modified ?? null}
             {...row}
           />
         )}

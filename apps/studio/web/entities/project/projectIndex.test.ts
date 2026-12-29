@@ -1,0 +1,33 @@
+import { expect, test } from 'vitest';
+import type { PieceSummary, Project } from '@/shared/api/contract';
+import { indexOf } from './projectIndex';
+
+const piece = (folder: PieceSummary['folder'], name: string): PieceSummary => ({
+  folder,
+  name,
+  file: `study/${folder}/${name}.yaml`,
+  type: null,
+  modified: '2026-12-29T00:00:00Z',
+});
+
+const project: Project = {
+  path: 'study',
+  name: 'study',
+  problem: null,
+  revision: 'a',
+  is_older: false,
+  has_notes: false,
+  pieces: [piece('galaxies', '10'), piece('galaxies', '9'), piece('params', '9')],
+  links: [],
+  pairs: [],
+};
+
+test('the blocks of a project are found by their folder and name', () => {
+  const index = indexOf(project);
+  // (in the order of the server, also of names that are numbers)
+  expect(index.names.galaxies).toEqual(['10', '9']);
+  expect(index.names.setups).toEqual([]);
+  expect(index.pieceOf('params', '9')?.file).toBe('study/params/9.yaml');
+  expect(index.pieceOf('params', '10')).toBeUndefined();
+  expect(index.revision).toBe('a');
+});

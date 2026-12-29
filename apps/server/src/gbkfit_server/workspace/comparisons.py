@@ -24,8 +24,7 @@ __all__ = [
 
 
 def comparison_links(
-        project: gbkfit.project.Project
-) -> list[tuple[tuple[str, str], tuple[str, str]]]:
+        project: gbkfit.project.Project) -> list[gbkfit.project.Link]:
     """
     Return the links of the comparisons of a project
     (see gbkfit.project.Project.links): each with the datasets of the
@@ -33,12 +32,14 @@ def comparison_links(
     has none.
     """
     datasets = set(project.names('datasets'))
-    found: dict[tuple[tuple[str, str], tuple[str, str]], None] = {}
+    found: dict[gbkfit.project.Link, None] = {}
     for name, path in studio_pieces_of(project.path, 'comparisons'):
         for run in _compared_runs(read_yaml_quietly(path)):
             for dataset in _fitted_datasets(project, run):
                 if dataset in datasets:
-                    found[('comparisons', name), ('datasets', dataset)] = None
+                    found[gbkfit.project.Link(
+                        gbkfit.project.PieceRef('comparisons', name),
+                        gbkfit.project.PieceRef('datasets', dataset))] = None
     return list(found)
 
 

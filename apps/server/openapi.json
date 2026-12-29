@@ -26,7 +26,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PieceReference"
+                  "$ref": "#/components/schemas/PieceRef"
                 }
               }
             }
@@ -1117,13 +1117,13 @@
     "/migrations": {
       "post": {
         "summary": "Migrate Project",
-        "description": "Update a project made with an older GBKFIT to the current format, in\nplace; return the path of a copy of it as it was, made beside it.\nNot while a run or a preparation of it waits or is running.",
+        "description": "Bring a project made with an older GBKFIT to the current format, in\nplace, beside a copy of it as it was. Not while a run or a\npreparation of it waits or is running.",
         "operationId": "migrate_project",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectRequest"
+                "$ref": "#/components/schemas/MigrationRequest"
               }
             }
           },
@@ -1135,8 +1135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "string",
-                  "title": "Response Migrate Project"
+                  "$ref": "#/components/schemas/Migration"
                 }
               }
             }
@@ -1832,7 +1831,7 @@
     "/projects": {
       "get": {
         "summary": "Projects",
-        "description": "List the paths of the projects of the workspace.",
+        "description": "Return the projects of the workspace, by their paths.",
         "operationId": "projects",
         "responses": {
           "200": {
@@ -1841,7 +1840,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "type": "string"
+                    "$ref": "#/components/schemas/ProjectName"
                   },
                   "type": "array",
                   "title": "Response Projects"
@@ -1869,7 +1868,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectRequest"
+                "$ref": "#/components/schemas/ProjectPath"
               }
             }
           },
@@ -1881,7 +1880,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectInfo"
+                  "$ref": "#/components/schemas/Project"
                 }
               }
             }
@@ -1899,19 +1898,19 @@
         }
       }
     },
-    "/projects/{path}": {
+    "/projects/{project}": {
       "get": {
         "summary": "Project",
-        "description": "Return a project: its pieces and setups.",
+        "description": "Return the index of a project: its pieces, and how they name each\nother.",
         "operationId": "project",
         "parameters": [
           {
-            "name": "path",
+            "name": "project",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "Project"
             }
           }
         ],
@@ -1921,7 +1920,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectInfo"
+                  "$ref": "#/components/schemas/Project"
                 }
               }
             }
@@ -1944,12 +1943,12 @@
         "operationId": "rename_project",
         "parameters": [
           {
-            "name": "path",
+            "name": "project",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "Project"
             }
           }
         ],
@@ -1958,7 +1957,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectRename"
+                "$ref": "#/components/schemas/ProjectPath"
               }
             }
           }
@@ -1969,7 +1968,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectInfo"
+                  "$ref": "#/components/schemas/Project"
                 }
               }
             }
@@ -1992,12 +1991,12 @@
         "operationId": "delete_project",
         "parameters": [
           {
-            "name": "path",
+            "name": "project",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Path"
+              "title": "Project"
             }
           }
         ],
@@ -2081,7 +2080,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PieceReference"
+                    "$ref": "#/components/schemas/PieceRef"
                   },
                   "title": "Response References"
                 }
@@ -6967,6 +6966,30 @@
         "title": "LineRest",
         "description": "The rest of an emission line of the catalogue of the library."
       },
+      "Link": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/PieceRef"
+          },
+          "target": {
+            "$ref": "#/components/schemas/PieceRef"
+          },
+          "is_missing": {
+            "type": "boolean",
+            "title": "Is Missing",
+            "description": "Whether the target is not in the project (e.g. deleted)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "is_missing"
+        ],
+        "title": "Link",
+        "description": "A piece (or a setup) that names another, and that one."
+      },
       "MassScaleInfo": {
         "properties": {
           "component": {
@@ -7104,6 +7127,42 @@
         ],
         "title": "MeritsInfo",
         "description": "The merits of a setup evaluated (see Merits): the reduced chi-square\nof the data of its observations with data, as a fit counts it (null\nwhere not defined), and those of each of its observations, in their\norder."
+      },
+      "Migration": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "backup": {
+            "type": "string",
+            "title": "Backup",
+            "description": "The folder of a copy of it as it was, in the workspace."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "backup"
+        ],
+        "title": "Migration",
+        "description": "A project brought to the current version of the format."
+      },
+      "MigrationRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "title": "MigrationRequest",
+        "description": "A project, to bring to the current version of the format."
       },
       "MomentsView": {
         "properties": {
@@ -7739,6 +7798,31 @@
         "title": "PVView",
         "description": "A position-velocity diagram: the array 'pv' (channels, positions)."
       },
+      "Pair": {
+        "properties": {
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "observation": {
+            "type": "string",
+            "title": "Observation"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "setup",
+          "observation",
+          "dataset"
+        ],
+        "title": "Pair",
+        "description": "An observation that a setup pairs with a dataset, all by name."
+      },
       "ParamInfo": {
         "properties": {
           "name": {
@@ -8019,46 +8103,25 @@
         "title": "PieceFolderFacts",
         "description": "A folder of the pieces of a project."
       },
-      "PieceLink": {
-        "properties": {
-          "source": {
-            "$ref": "#/components/schemas/PieceReference"
-          },
-          "target": {
-            "$ref": "#/components/schemas/PieceReference"
-          },
-          "missing": {
-            "type": "boolean",
-            "title": "Missing"
-          }
-        },
-        "type": "object",
-        "required": [
-          "source",
-          "target",
-          "missing"
-        ],
-        "title": "PieceLink",
-        "description": "A piece (or a setup) that names a piece (source), the piece it names\n(target), and whether that piece is missing (named, but not in the\nproject: e.g. deleted)."
-      },
-      "PieceReference": {
+      "PieceRef": {
         "properties": {
           "folder": {
-            "type": "string",
-            "title": "Folder"
+            "$ref": "#/components/schemas/PieceFolder"
           },
           "name": {
             "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "folder",
           "name"
         ],
-        "title": "PieceReference",
-        "description": "A piece (or a setup) of a project: its folder and name."
+        "title": "PieceRef",
+        "description": "A piece (or a setup) of a project: its folder and its name."
       },
       "PieceRename": {
         "properties": {
@@ -8109,6 +8172,49 @@
         ],
         "title": "PieceRequest",
         "description": "A piece (or a setup) to create: its project, its folder\n(e.g. galaxies, psfs or setups), its name (its path in the folder,\nwithout .yaml), and its content (its options); by default, that of\nthe template of its folder."
+      },
+      "PieceSummary": {
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
+          },
+          "file": {
+            "type": "string",
+            "title": "File",
+            "description": "Its file, in the workspace."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "Its option 'type'; null if it has none."
+          },
+          "modified": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder",
+          "name",
+          "file",
+          "type",
+          "modified"
+        ],
+        "title": "PieceSummary",
+        "description": "A piece (or a setup) of a project, but for its options."
       },
       "PlacementInfo": {
         "properties": {
@@ -8707,117 +8813,132 @@
         "title": "ProgressChanged",
         "description": "A report of a fit; it raises no order."
       },
-      "ProjectInfo": {
+      "Project": {
         "properties": {
           "path": {
             "type": "string",
-            "title": "Path"
+            "title": "Path",
+            "description": "Its folder in the workspace, which names it ('.': it is that)."
           },
-          "pieces": {
-            "additionalProperties": {
-              "items": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "For people."
+          },
+          "problem": {
+            "anyOf": [
+              {
                 "type": "string"
               },
-              "type": "array"
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it cannot be opened (e.g. a newer GBKFIT made it)."
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision",
+            "description": "It changes with any file of its pieces, its notes or its data."
+          },
+          "is_older": {
+            "type": "boolean",
+            "title": "Is Older",
+            "description": "Whether it was made with an older GBKFIT: nothing is written in it\nbefore it is migrated."
+          },
+          "has_notes": {
+            "type": "boolean",
+            "title": "Has Notes"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceSummary"
             },
-            "type": "object",
-            "title": "Pieces"
+            "type": "array",
+            "title": "Pieces",
+            "description": "In the order of their folders, then of their names."
           },
           "links": {
             "items": {
-              "$ref": "#/components/schemas/PieceLink"
+              "$ref": "#/components/schemas/Link"
             },
             "type": "array",
             "title": "Links"
           },
-          "notes": {
-            "type": "boolean",
-            "title": "Notes",
-            "default": false
-          },
-          "files": {
-            "additionalProperties": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Files",
-            "default": {}
-          },
-          "types": {
-            "additionalProperties": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Types",
-            "default": {}
-          },
-          "modified": {
-            "additionalProperties": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "type": "object",
-            "title": "Modified",
-            "default": {}
-          },
           "pairs": {
             "items": {
-              "$ref": "#/components/schemas/SetupPair"
+              "$ref": "#/components/schemas/Pair"
             },
             "type": "array",
-            "title": "Pairs",
-            "default": []
-          },
-          "older": {
-            "type": "boolean",
-            "title": "Older",
-            "default": false
+            "title": "Pairs"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "path",
+          "name",
+          "problem",
+          "revision",
+          "is_older",
+          "has_notes",
           "pieces",
-          "links"
+          "links",
+          "pairs"
         ],
-        "title": "ProjectInfo",
-        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), and its links: each piece or setup that names a\npiece, with the piece it names (see PieceLink). Also whether it has\nnotes (its README.md), the file of each piece (YAML or JSON;\nrelative to the workspace), the type of each piece that has one (its\noption 'type'), and when the file of each piece last changed (ISO\n8601, UTC), by folder and name, the observations paired with a\ndataset in a setup (see SetupPair), and whether it was made with an\nolder GBKFIT: nothing is written in it before it is migrated."
+        "title": "Project",
+        "description": "The index of a project."
       },
-      "ProjectRename": {
+      "ProjectName": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Its folder in the workspace, which names it ('.': it is that)."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "For people."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it cannot be opened (e.g. a newer GBKFIT made it)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "problem"
+        ],
+        "title": "ProjectName",
+        "description": "A project of the workspace."
+      },
+      "ProjectPath": {
         "properties": {
           "path": {
             "type": "string",
             "title": "Path"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "path"
         ],
-        "title": "ProjectRename",
-        "description": "The new folder of a project, in the workspace."
-      },
-      "ProjectRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          }
-        },
-        "type": "object",
-        "required": [
-          "path"
-        ],
-        "title": "ProjectRequest",
-        "description": "A project to create or to migrate: its folder (its path)."
+        "title": "ProjectPath",
+        "description": "The folder of a project, in the workspace."
       },
       "Quantity": {
         "properties": {
@@ -9790,30 +9911,6 @@
         ],
         "title": "SetupObservedRequest",
         "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed), with the part of its model whose light\nto see alone, by name (one of those of ObservedInfo; null: all of\nit)."
-      },
-      "SetupPair": {
-        "properties": {
-          "setup": {
-            "type": "string",
-            "title": "Setup"
-          },
-          "observation": {
-            "type": "string",
-            "title": "Observation"
-          },
-          "dataset": {
-            "type": "string",
-            "title": "Dataset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "setup",
-          "observation",
-          "dataset"
-        ],
-        "title": "SetupPair",
-        "description": "An observation that a setup pairs with a dataset, all by name."
       },
       "SetupParamInfo": {
         "properties": {

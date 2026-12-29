@@ -1,4 +1,7 @@
-"""The answers of arrays, read as a client reads them."""
+"""
+What the answers of the API say: their arrays, read as a client reads
+them, and the names of the pieces of a project.
+"""
 
 import json
 
@@ -18,3 +21,10 @@ def read_arrays(response):
             response.content, header['dtype'],
             int(np.prod(entry['shape'])), start + entry['offset']
         ).reshape(entry['shape']) for entry in header['arrays']}
+
+
+def names_in(project, folder):
+    """Return the names of the pieces of a folder, of a project."""
+    return [
+        piece['name'] for piece in project['pieces']
+        if piece['folder'] == folder]

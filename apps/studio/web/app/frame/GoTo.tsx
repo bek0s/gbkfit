@@ -264,8 +264,8 @@ function useFound(tag: Searched, onSettings: () => void): Found[] {
     const blocks = BLOCK_FOLDERS.flatMap((folder) => {
       const { many, section } = BLOCK_KINDS[folder];
       const family = families?.find((each) => each.name === folder)?.family;
-      return (info?.pieces[folder] ?? []).map((name) => {
-        const type = info?.types?.[folder]?.[name] ?? undefined;
+      return (info?.names[folder] ?? []).map((name) => {
+        const type = info?.pieceOf(folder, name)?.type ?? undefined;
         return {
           key: `${folder}/${name}`,
           group: many,

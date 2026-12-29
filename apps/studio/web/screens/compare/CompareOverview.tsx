@@ -51,13 +51,13 @@ export function CompareOverview() {
       <BlockTable
         id="comparisons"
         columns={COLUMNS}
-        names={info?.pieces.comparisons ?? []}
+        names={info?.names.comparisons ?? []}
         none="No comparisons yet"
       >
         {(row) => (
           <ComparisonRow
             project={project}
-            modified={info?.modified.comparisons?.[row.name] ?? null}
+            modified={info?.pieceOf('comparisons', row.name)?.modified ?? null}
             {...row}
           />
         )}

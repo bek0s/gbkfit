@@ -97,7 +97,7 @@ function ScreenView({ screen }: { screen: Screen }) {
 // The screen of a block, or that the project has none of its name (e.g.
 // from the address of one since deleted)
 function BlockView({ folder, name }: Block) {
-  const names = useProject(useProjectPath()).data?.pieces[folder];
+  const names = useProject(useProjectPath()).data?.names[folder];
   // (found once, its screen stays, also while the block is renamed on it)
   const found = useRef(false);
   if (names?.includes(name)) found.current = true;

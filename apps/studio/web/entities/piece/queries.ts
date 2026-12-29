@@ -7,9 +7,10 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { indexOf } from '@/entities/project/projectIndex';
 import { blockPath, projectQuery } from '@/entities/project/queries';
 import { call } from '@/shared/api/client';
-import type { ProjectInfo } from '@/shared/api/contract';
+import type { Project } from '@/shared/api/contract';
 import { keyed, keys } from '@/shared/api/queries';
 
 // A block of a project (a piece): its options
@@ -49,11 +50,11 @@ function pieceQuery(path: string | null) {
 export function useReadBlocks(project: string) {
   const client = useQueryClient();
   return async (blocks: { folder: string; name: string }[]) => {
-    const info = await client.fetchQuery({ ...projectQuery(project), staleTime: 0 });
+    const info = indexOf(await client.fetchQuery({ ...projectQuery(project), staleTime: 0 }));
     return Promise.all(
       blocks.map(async ({ folder, name }) => {
         const path = blockPath(project, info, folder, name);
-        const there = info.pieces[folder]?.includes(name);
+        const there = info.names[folder].includes(name);
         return {
           path,
           content: there
@@ -151,9 +152,10 @@ export function useRenameBlock(project: string) {
       // while the project is read again: what shows it neither shows its
       // old name again nor reads it again; so is the params block of a
       // galaxy or a lens, which the server renames with it)
-      const info = client.getQueryData<ProjectInfo>(keys.project(project));
+      const read = client.getQueryData<Project>(keys.project(project));
+      const info = read && indexOf(read);
       const oldParams =
-        info && VALUED.includes(folder) && info.pieces.params?.includes(from)
+        info && VALUED.includes(folder) && info.names.params.includes(from)
           ? blockPath(project, info, 'params', from)
           : null;
       const newParams = oldParams && renamedFile(oldParams, from, to);
@@ -163,8 +165,8 @@ export function useRenameBlock(project: string) {
       };
       moved(path, renamed);
       if (oldParams && newParams) moved(oldParams, newParams);
-      client.setQueryData<ProjectInfo>(keys.project(project), (info) => {
-        const named = info && withRenamed(info, folder, from, to, renamed);
+      client.setQueryData<Project>(keys.project(project), (project) => {
+        const named = project && withRenamed(project, folder, from, to, renamed);
         return named && newParams ? withRenamed(named, 'params', from, to, newParams) : named;
       });
       client.invalidateQueries({ queryKey: keys.project(project) });
@@ -193,29 +195,19 @@ function renamedFile(file: string, from: string, to: string): string {
 }
 
 // A project as it is once a block of a folder of it is renamed, as far as
-// its lists say (its blocks, their files, types and times; the rest is as it
-// is read again)
+// its lists say (the block and its file; the rest is as it is read again)
 function withRenamed(
-  info: ProjectInfo,
+  project: Project,
   folder: string,
   from: string,
   to: string,
   file: string,
-): ProjectInfo {
-  // (what a list of the folder, by name, says of the block, by its new name)
-  const renamed = (byFolder: Record<string, Record<string, string>>) => {
-    const { [from]: value, ...others } = byFolder[folder] ?? {};
-    return value === undefined ? byFolder : { ...byFolder, [folder]: { ...others, [to]: value } };
-  };
+): Project {
   return {
-    ...info,
-    pieces: {
-      ...info.pieces,
-      [folder]: (info.pieces[folder] ?? []).map((name) => (name === from ? to : name)),
-    },
-    files: renamed({ ...info.files, [folder]: { ...info.files?.[folder], [from]: file } }),
-    types: renamed(info.types),
-    modified: renamed(info.modified),
+    ...project,
+    pieces: project.pieces.map((piece) =>
+      piece.folder === folder && piece.name === from ? { ...piece, name: to, file } : piece,
+    ),
   };
 }
 

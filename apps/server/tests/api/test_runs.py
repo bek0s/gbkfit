@@ -14,6 +14,7 @@ from gbkfit_server.api.dependencies import idle
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.pieces import rename_piece
 
+from answers import names_in
 from builders import write_data, write_run, write_run_of
 from stand_ins import HeldExecutor, RendersHere, write_fit
 
@@ -287,7 +288,7 @@ def test_a_setup_is_not_renamed_while_it_runs_nor_onto_other_runs(
         ).status_code == 409
     # As it was
     info = client.get('/api/v1/projects/study').json()
-    assert info['pieces']['setups'] == ['disk'] and len(runs_of(client)) == 3
+    assert names_in(info, 'setups') == ['disk'] and len(runs_of(client)) == 3
 
 
 def test_no_run_starts_in_what_is_renamed(client, server, root, setup):
@@ -319,4 +320,4 @@ def test_the_runs_of_a_setup_deleted_stay_or_go_with_it(client, root, setup):
     assert client.delete(
         f'/api/v1/pieces/{setup}', params=dict(runs=True)).status_code == 204
     info = client.get('/api/v1/projects/study').json()
-    assert info['pieces']['setups'] == [] and runs_of(client) == {}
+    assert names_in(info, 'setups') == [] and runs_of(client) == {}

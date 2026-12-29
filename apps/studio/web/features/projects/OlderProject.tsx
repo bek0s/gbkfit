@@ -11,7 +11,7 @@ export const UPDATE_FIRST = 'Update the project first';
 
 // Whether the open project was made with an older GBKFIT
 export function useOlder(): boolean {
-  return useProject(usePlace().project).data?.older ?? false;
+  return useProject(usePlace().project).data?.is_older ?? false;
 }
 
 // What updates a project made with an older GBKFIT, once it is confirmed

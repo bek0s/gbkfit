@@ -51,7 +51,7 @@ function GalaxyPage({ name }: { name: string }) {
     ofWorkspace(`seen-by:${project}/${name}`),
     null,
   );
-  const observations = useProject(project).data?.pieces.observations ?? [];
+  const observations = useProject(project).data?.names.observations ?? [];
   const draft = useGalaxyDraft(project, name);
   const head = useBlockHead(project, 'galaxies', name);
   // (the pieces of the sheet unfolded, by their keys (see Model), in the

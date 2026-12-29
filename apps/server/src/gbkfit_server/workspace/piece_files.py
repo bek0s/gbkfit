@@ -7,15 +7,15 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
-from pydantic import BaseModel
-
 import gbkfit.project
 from gbkfit_server.errors import NotFound, input_errors
+from gbkfit_server.model import Model
+
+from .folders import STUDIO_PIECES, PieceFolder
 
 
 __all__ = [
-    'STUDIO_PIECES',
-    'PieceReference',
+    'PieceRef',
     'piece_names',
     'piece_path',
     'setup_file',
@@ -24,18 +24,11 @@ __all__ = [
 ]
 
 
-# The folders of the pieces of the Studio, which the library does not
-# know and the workspace writes itself: comparisons, of the results of
-# fits side by side (their options a dictionary: 'runs', the runs whose
-# best fits they compare, by their folders relative to the project,
-# e.g. 'runs/disk/2')
-STUDIO_PIECES = ('comparisons',)
-
-
-class PieceReference(BaseModel):
-    """A piece (or a setup) of a project: its folder and name."""
-    folder: str
+class PieceRef(Model):
+    """A piece (or a setup) of a project: its folder and its name."""
+    folder: PieceFolder
     name: str
+    """Its path in the folder, without .yaml."""
 
 
 def studio_file(project: str, folder: str, name: str) -> Path:

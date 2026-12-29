@@ -16,8 +16,9 @@ from gbkfit.config import config_text
 from gbkfit_server.errors import Invalid, NotFound, refusal
 
 from .comparisons import comparison_links, replace_runs
+from .folders import STUDIO_PIECES
 from .names import alternatives
-from .piece_files import STUDIO_PIECES, piece_names, piece_path, studio_file
+from .piece_files import piece_names, piece_path, studio_file
 from .run_folders import check_ended, delete_runs, move_runs
 from .text_files import copy_text, write_text
 from .workspace import Workspace

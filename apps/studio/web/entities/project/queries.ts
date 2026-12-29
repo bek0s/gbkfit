@@ -2,25 +2,32 @@
 // cache.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, call } from '@/shared/api/client';
-import type { ProjectInfo } from '@/shared/api/contract';
+import type { ProjectName } from '@/shared/api/contract';
 import { keys, readText } from '@/shared/api/queries';
+import { indexOf, type ProjectIndex } from './projectIndex';
+
+const pathsOf = (projects: ProjectName[]) => projects.map(({ path }) => path);
 
 // The paths of the projects of the workspace
 export function useProjects() {
-  return useQuery({ queryKey: keys.projects, queryFn: () => call('get', '/projects') });
+  return useQuery({
+    queryKey: keys.projects,
+    select: pathsOf,
+    queryFn: () => call('get', '/projects'),
+  });
 }
 
-// A project: its blocks by folder (their names)
+// The index of a project (none: of no path)
 export function useProject(path: string | null) {
-  return useQuery(projectQuery(path));
+  return useQuery({ ...projectQuery(path), select: indexOf });
 }
 
-// The query of a project (none: of no path)
+// The query of a project, as the server says it (none: of no path)
 export function projectQuery(path: string | null) {
   return {
     queryKey: keys.project(path ?? ''),
     enabled: path !== null,
-    queryFn: () => call('get', '/projects/{path}', { path: { path: path ?? '' } }),
+    queryFn: () => call('get', '/projects/{project}', { path: { project: path ?? '' } }),
   };
 }
 
@@ -29,12 +36,12 @@ export function projectQuery(path: string | null) {
 // joinPath, which this module cannot import: it imports this module)
 export function blockPath(
   project: string,
-  info: ProjectInfo | undefined,
+  info: ProjectIndex | undefined,
   folder: string,
   name: string,
 ): string {
   const file = `${folder}/${name}.yaml`;
-  return info?.files?.[folder]?.[name] ?? (project === '.' ? file : `${project}/${file}`);
+  return info?.pieceOf(folder, name)?.file ?? (project === '.' ? file : `${project}/${file}`);
 }
 
 // The file of a block of a project (see blockPath), as the project is read
@@ -56,7 +63,7 @@ export function useRenameProject() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ path, to }: { path: string; to: string }) =>
-      call('patch', '/projects/{path}', { path: { path }, body: { path: to } }),
+      call('patch', '/projects/{project}', { path: { project: path }, body: { path: to } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
   });
 }
@@ -66,7 +73,7 @@ export function useRenameProject() {
 export function useMigrateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (path: string) => call('post', '/migrations', { body: { path } }),
+    mutationFn: (project: string) => call('post', '/migrations', { body: { project } }),
     onSuccess: () => client.invalidateQueries(),
   });
 }
@@ -76,7 +83,7 @@ export function useDeleteProject() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string) => {
-      await call('delete', '/projects/{path}', { path: { path } });
+      await call('delete', '/projects/{project}', { path: { project: path } });
     },
     onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
   });

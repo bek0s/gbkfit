@@ -73,8 +73,9 @@ def test_the_workspace_has_projects_and_stays_in_its_folder(root):
     server = Server(root, LocalExecutor())
     assert server.workspace.projects() == ['study']
     project = server.overviews.read('study')
-    assert project.pieces['setups'] == ['disk']
-    assert project.pieces['observations'] == ['image']
+    assert [(piece.folder, piece.name) for piece in project.pieces] == [
+        ('galaxies', 'disk'), ('observations', 'image'), ('params', 'disk'),
+        ('setups', 'disk')]
     with pytest.raises(Invalid, match="out of the workspace"):
         server.workspace.read_text('../elsewhere.yaml')
 

@@ -18,7 +18,7 @@ interface Band {
 // The bands of the images of a project, each name once
 export function useProjectBands(project: string): Band[] {
   const info = useProject(project).data;
-  const names = info?.pieces.observations ?? [];
+  const names = info?.names.observations ?? [];
   const pieces = usePieces(names.map((name) => blockPath(project, info, 'observations', name)));
   const bands = new Map<string, Band>();
   for (const piece of pieces) {

@@ -2,6 +2,7 @@
 Tests for the command gbkfit-server: how it starts, or why it cannot.
 """
 
+import json
 import re
 import signal
 import socket
@@ -27,7 +28,8 @@ def test_it_serves_at_the_link_it_prints_until_stopped(root):
             with urllib.request.urlopen(
                     f'{link[1]}/api/v1/projects{link[2]}', timeout=60) \
                     as response:
-                assert response.read() == b'["study"]'
+                [project] = json.load(response)
+                assert project['path'] == 'study'
             # It stops also while a page follows its events
             with urllib.request.urlopen(
                     f'{link[1]}/api/v1/events{link[2]}', timeout=60) \

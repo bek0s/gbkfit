@@ -46,14 +46,14 @@ export function LensesOverview() {
       <BlockTable
         id="lenses"
         columns={COLUMNS}
-        names={info?.pieces.lenses ?? []}
+        names={info?.names.lenses ?? []}
         none="No lenses yet"
       >
         {(row) => (
           <LensRow
             project={project}
             defs={defs}
-            modified={info?.modified.lenses?.[row.name] ?? null}
+            modified={info?.pieceOf('lenses', row.name)?.modified ?? null}
             {...row}
           />
         )}

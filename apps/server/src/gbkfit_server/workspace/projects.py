@@ -11,6 +11,7 @@ import gbkfit.project
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.tasks.migrate import migrate
 from gbkfit_server.errors import Exists, Invalid, refusal
+from gbkfit_server.model import Model
 
 from .names import alternatives, temporary_beside
 from .run_folders import check_ended
@@ -18,11 +19,71 @@ from .workspace import Workspace
 
 
 __all__ = [
+    'Migration',
+    'MigrationRequest',
+    'ProjectName',
+    'ProjectPath',
     'create_project',
     'delete_project',
+    'list_projects',
     'migrate_project',
+    'project_name',
     'rename_project'
 ]
+
+
+class ProjectName(Model):
+    """A project of the workspace."""
+    path: str
+    """Its folder in the workspace, which names it ('.': it is that)."""
+    name: str
+    """For people."""
+    problem: str | None = None
+    """Why it cannot be opened (e.g. a newer GBKFIT made it)."""
+
+
+class ProjectPath(Model):
+    """The folder of a project, in the workspace."""
+    path: str
+
+
+class MigrationRequest(Model):
+    """A project, to bring to the current version of the format."""
+    project: str
+
+
+class Migration(Model):
+    """A project brought to the current version of the format."""
+    project: str
+    backup: str
+    """The folder of a copy of it as it was, in the workspace."""
+
+
+def list_projects(workspace: Workspace) -> tuple[ProjectName, ...]:
+    """Return the projects of a workspace, by their paths."""
+    return tuple(
+        ProjectName(
+            path=path, name=project_name(workspace, path),
+            problem=_problem(workspace.path(path)))
+        for path in workspace.projects())
+
+
+def _problem(folder: str) -> str | None:
+    """Return why the project of a folder cannot be opened, if so."""
+    try:
+        gbkfit.project.open(folder)
+    except ValueError as e:
+        return str(e)
+    return None
+
+
+def project_name(workspace: Workspace, relative: str) -> str:
+    """
+    Return the name of a project for people, of its path: that, or the
+    name of the workspace if this is the project ('.').
+    """
+    return relative if relative != '.' \
+        else os.path.basename(workspace.root) or workspace.root
 
 
 def create_project(workspace: Workspace, relative: str) -> None:
@@ -108,12 +169,11 @@ def delete_project(workspace: Workspace, relative: str) -> None:
         shutil.rmtree(project.path)
 
 
-def migrate_project(workspace: Workspace, relative: str) -> str:
+def migrate_project(workspace: Workspace, relative: str) -> Migration:
     """
     Rewrite a project of an older version of the format in the
     current one, in place (see gbkfit.tasks.migrate), once a copy of
-    all of it is beside it (e.g. lecture_old), and return the path
-    of the copy.
+    all of it is beside it (e.g. lecture_old).
 
     Raises
     ------
@@ -148,7 +208,9 @@ def migrate_project(workspace: Workspace, relative: str) -> str:
             raise refusal(
                 e, f"{refused}: {e}; it is as it was in "
                 f"'{workspace.relative(copy)}'") from e
-        return workspace.relative(copy)
+        return Migration(
+            project=workspace.relative(project.path),
+            backup=workspace.relative(copy))
 
 
 def _copy_beside(folder: str) -> str:

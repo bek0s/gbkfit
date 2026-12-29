@@ -82,7 +82,7 @@ export function useSaveBlocks(project: string, blocks: SavedBlocks, edited: bool
   const saveAsNew = async (contents: (Options | undefined)[]) => {
     const free = freeName(
       name,
-      blocks.flatMap((block) => info?.pieces[block.folder] ?? []),
+      blocks.flatMap((block) => info?.names[block.folder] ?? []),
     );
     for (const [i, content] of contents.entries())
       if (content !== undefined)

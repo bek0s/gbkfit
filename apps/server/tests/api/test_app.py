@@ -22,7 +22,8 @@ CONTRACT = pathlib.Path(__file__).parents[2] / 'openapi.json'
 
 
 def test_the_api_needs_the_token(client, token):
-    assert client.get('/api/v1/projects').json() == ['study']
+    assert client.get('/api/v1/projects').json() == [
+        dict(path='study', name='study', problem=None)]
     assert client.get(
         '/api/v1/projects', headers=dict(authorization='Bearer wrong')
     ).status_code == 401

@@ -5,13 +5,14 @@ import pathlib
 
 from gbkfit.config import config_text
 
+from answers import names_in
 from builders import write_data, write_run
 
 
 def test_projects_and_pieces_are_created_from_templates(client):
     response = client.post('/api/v1/projects', json=dict(path='new'))
     assert response.status_code == 201
-    assert response.json()['pieces']['setups'] == []
+    assert response.json()['pieces'] == []
     assert client.post('/api/v1/projects', json=dict(
         path='new/inner')).status_code == 422
     path = client.post('/api/v1/pieces', json=dict(
@@ -20,7 +21,8 @@ def test_projects_and_pieces_are_created_from_templates(client):
     assert 'type: line_thin_disk' in client.get(f'/api/v1/files/{path}').text
     assert client.post('/api/v1/pieces', json=dict(
         project='new', folder='galaxies', name='disk')).status_code == 409
-    assert sorted(client.get('/api/v1/projects').json()) == ['new', 'study']
+    assert [each['path'] for each in client.get('/api/v1/projects').json()] \
+        == ['new', 'study']
 
 
 def test_pieces_are_created_with_their_content_and_read(client):
@@ -39,10 +41,10 @@ def test_json_pieces_are_pieces_too(client, root):
     (pathlib.Path(root) / 'study/psfs').mkdir(exist_ok=True)
     (pathlib.Path(root) / 'study/psfs/wide.json').write_text(json.dumps(psf))
     info = client.get('/api/v1/projects/study').json()
-    assert 'wide' in info['pieces']['psfs']
-    assert info['types']['psfs']['wide'] == 'gauss'
-    assert info['files']['psfs']['wide'] == 'study/psfs/wide.json'
     path = 'study/psfs/wide.json'
+    [wide] = [each for each in info['pieces'] if each['folder'] == 'psfs']
+    assert (wide['name'], wide['type'], wide['file']) == (
+        'wide', 'gauss', path)
     assert client.get(f'/api/v1/pieces/{path}').json() == psf
     assert client.put(
         f'/api/v1/pieces/{path}', json=dict(psf, sigma=2.0)).status_code \
@@ -72,8 +74,8 @@ def test_pieces_are_renamed_with_their_names_and_deleted(client):
     ).status_code == 404
     assert client.delete(
         '/api/v1/pieces/study/observations/sky/image.yaml').status_code == 204
-    assert client.get('/api/v1/projects/study').json()['pieces'][
-        'observations'] == []
+    assert names_in(
+        client.get('/api/v1/projects/study').json(), 'observations') == []
     assert client.delete(
         '/api/v1/pieces/study/observations/sky/image.yaml').status_code == 404
 
@@ -84,8 +86,9 @@ def test_a_galaxy_is_renamed_with_its_values(client):
     response = client.patch(
         '/api/v1/pieces/study/galaxies/disk.yaml', json=dict(name='thin'))
     assert response.json() == 'study/galaxies/thin.yaml'
-    pieces = client.get('/api/v1/projects/study').json()['pieces']
-    assert pieces['galaxies'] == ['thin'] and pieces['params'] == ['thin']
+    project = client.get('/api/v1/projects/study').json()
+    assert names_in(project, 'galaxies') == ['thin']
+    assert names_in(project, 'params') == ['thin']
     setup = client.get('/api/v1/pieces/study/setups/disk.yaml').json()
     assert (setup['galaxies'], setup['params']) == (['thin'], ['thin'])
     client.post('/api/v1/pieces', json=dict(
@@ -93,8 +96,8 @@ def test_a_galaxy_is_renamed_with_its_values(client):
     assert client.patch(
         '/api/v1/pieces/study/galaxies/thin.yaml', json=dict(name='thick')
     ).status_code == 409
-    assert client.get('/api/v1/projects/study').json()['pieces'][
-        'galaxies'] == ['thin']
+    assert names_in(
+        client.get('/api/v1/projects/study').json(), 'galaxies') == ['thin']
 
 
 def test_a_galaxy_is_deleted_with_its_values(client):
@@ -102,8 +105,8 @@ def test_a_galaxy_is_deleted_with_its_values(client):
     # name does not take the values of the one deleted
     assert client.delete(
         '/api/v1/pieces/study/galaxies/disk.yaml').status_code == 204
-    pieces = client.get('/api/v1/projects/study').json()['pieces']
-    assert pieces['galaxies'] == [] and pieces['params'] == []
+    project = client.get('/api/v1/projects/study').json()
+    assert names_in(project, 'galaxies') == names_in(project, 'params') == []
 
 
 def copied(client, path):
@@ -171,13 +174,13 @@ def test_comparisons_are_pieces_of_the_studio(client, root):
         content=content)).json()
     assert path == 'study/comparisons/all/first.yaml'
     assert client.get(f'/api/v1/pieces/{path}').json() == content
-    assert client.get('/api/v1/projects/study').json()['pieces'][
-        'comparisons'] == ['all/first']
-    links = client.get('/api/v1/projects/study').json()['links']
+    project = client.get('/api/v1/projects/study').json()
+    assert names_in(project, 'comparisons') == ['all/first']
+    links = project['links']
     assert [link for link in links
             if link['source']['folder'] == 'comparisons'] == [dict(
                 source=dict(folder='comparisons', name='all/first'),
-                target=dict(folder='datasets', name='map'), missing=False)]
+                target=dict(folder='datasets', name='map'), is_missing=False)]
     assert dict(folder='comparisons', name='all/first') in client.get(
         '/api/v1/references/study/datasets/map.yaml').json()
     client.put(f'/api/v1/pieces/{path}', json=dict(runs=[]))
@@ -190,8 +193,8 @@ def test_comparisons_are_pieces_of_the_studio(client, root):
         project='study', folder='comparisons', name='../x')).status_code \
         == 422
     assert client.delete(f'/api/v1/pieces/{path}').status_code == 204
-    assert client.get('/api/v1/projects/study').json()['pieces'][
-        'comparisons'] == []
+    assert names_in(
+        client.get('/api/v1/projects/study').json(), 'comparisons') == []
 
 
 def test_pieces_are_updated_and_their_comments_stay(client):

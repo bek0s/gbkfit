@@ -43,7 +43,7 @@ export function useDraft<T>(
 ): Draft<T> {
   const block = usePiece(useBlockPath(project, folder, name));
   // (its params block, if the project has one; made as it is saved)
-  const named = useProject(project).data?.pieces.params;
+  const named = useProject(project).data?.names.params;
   const params = useOptionalPiece(
     useBlockPath(project, 'params', name),
     form.hasValues ? named?.includes(name) : false,
