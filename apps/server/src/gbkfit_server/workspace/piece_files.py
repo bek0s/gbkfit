@@ -4,7 +4,6 @@ that the library knows (see gbkfit.project), and those of the Studio
 (see STUDIO_PIECES), which are found and changed here in the same way.
 """
 
-import os
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -15,6 +14,7 @@ from gbkfit_server.errors import NotFound, input_errors
 from gbkfit_server.model import Model
 
 from .folders import STUDIO_PIECES, PieceFolder
+from .names import check_name
 from .text_files import write_text
 
 
@@ -69,18 +69,12 @@ def piece_file(
     Raises
     ------
     ValueError
-        If the name is not a path in the folder, or the piece has two
-        files.
+        If it is no name (see check_name), or the piece has two files.
     """
+    check_name(name)
     if folder not in STUDIO_PIECES:
         return Path(project.piece_file(folder, name))
-    base = Path(project.path, folder)
-    path = Path(os.path.normpath(base / f'{name}.yaml'))
-    if os.path.isabs(name) or not path.is_relative_to(base):
-        raise ValueError(
-            f"the name of a piece must be a path in {folder}/; it is "
-            f"'{name}'")
-    return path
+    return Path(project.path, folder, f'{name}.yaml')
 
 
 def create_file(

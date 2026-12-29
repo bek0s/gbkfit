@@ -98,8 +98,9 @@ def test_pieces_are_renamed_with_their_names_and_deleted(client):
     assert renamed.json()['file'] == 'study/observations/sky/image.yaml'
     assert pieces.read(client, 'setups', 'disk').json()['content'][
         'observations'] == 'sky/image'
-    assert pieces.rename(client, 'galaxies', 'disk', '../x').status_code \
-        == 422
+    for name in ('../x', 'a/../b', './b', 'a//b', ''):
+        assert pieces.rename(client, 'galaxies', 'disk', name).status_code \
+            == 422, name
     assert pieces.delete(client, 'observations', 'sky/image').status_code \
         == 204
     assert names_in(project_of(client), 'observations') == []
@@ -232,7 +233,7 @@ def test_a_galaxy_is_copied_with_its_values(client, root):
     # Under a name given, if it is free
     new = dict(kind='copy', project='study', folder='psfs', source='beam')
     pieces.create(client, 'psfs', 'beam')
-    for name, status in {'sky/wide': 201, 'beam': 409, '../x': 422}.items():
+    for name, status in {'sky/wide': 201, 'beam': 409, '../x': 422, 'a/./b': 422}.items():
         assert client.post('/api/v1/pieces', json=dict(
             new, name=name)).status_code == status, name
 
@@ -281,7 +282,8 @@ def test_comparisons_are_pieces_of_the_studio(client, root):
     renamed = pieces.rename(client, 'comparisons', 'all/first', 'second')
     assert renamed.json()['file'] == 'study/comparisons/second.yaml'
     assert not pathlib.Path(root, 'study/comparisons/all').exists()
-    assert pieces.create(client, 'comparisons', '../x').status_code == 422
+    for name in ('../x', 'a//b'):
+        assert pieces.create(client, 'comparisons', name).status_code == 422
     assert pieces.create(client, 'comparisons', 'second').status_code == 409
     assert pieces.delete(client, 'comparisons', 'second').status_code == 204
     assert names_in(project_of(client), 'comparisons') == []

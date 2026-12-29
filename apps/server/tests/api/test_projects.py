@@ -178,8 +178,14 @@ def test_projects_are_renamed_and_deleted(client, root):
     assert names_in(response.json(), 'galaxies') == ['disk']
     assert paths(client) == ['studies/ngc1313']
     client.post('/api/v1/projects', json=dict(path='other'))
+    # The workspace is no project by a path that is none
+    for path in ('', '.', 'a/', 'other/..'):
+        assert client.post('/api/v1/projects', json=dict(
+            path=path)).status_code == 422, path
+    assert paths(client) == ['other', 'studies/ngc1313']
     for path, refused in {
-            'other': 'exists', 'other/inner': 'invalid', '.': 'exists',
+            'other': 'exists', 'other/inner': 'invalid', '.': 'invalid',
+            '': 'invalid', 'a//b': 'invalid', 'a/../b': 'invalid',
             '../out': 'invalid'}.items():
         assert client.patch('/api/v1/projects/studies/ngc1313', json=dict(
             path=path)).json()['type'] == refused, path

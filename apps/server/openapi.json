@@ -9899,7 +9899,8 @@
         "properties": {
           "path": {
             "type": "string",
-            "title": "Path"
+            "title": "Path",
+            "description": "Without a part that is empty, `.` or `..`."
           }
         },
         "additionalProperties": false,

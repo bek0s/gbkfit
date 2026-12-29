@@ -10,10 +10,10 @@ from pathlib import Path
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.tasks.migrate import migrate
-from gbkfit_server.errors import Exists, Invalid, refusal
+from gbkfit_server.errors import Exists, Invalid, input_errors, refusal
 from gbkfit_server.model import Model
 
-from .names import alternatives, temporary_beside
+from .names import alternatives, check_name, temporary_beside
 from .revisions import NOTES, check_revision, revision_of
 from .run_folders import check_ended
 from .text_files import write_text
@@ -51,6 +51,7 @@ class ProjectName(Model):
 class ProjectPath(Model):
     """The folder of a project, in the workspace."""
     path: str
+    """Without a part that is empty, `.` or `..`."""
 
 
 class MigrationRequest(Model):
@@ -111,10 +112,12 @@ def create_project(workspace: Workspace, relative: str) -> None:
     Exists
         If the folder is a project.
     Invalid
-        If it is in one, or cannot be made.
+        If it is no name (see check_name) or in a project, or cannot be
+        made.
     """
-    path = workspace.path(relative)
     try:
+        check_name(relative)
+        path = workspace.path(relative)
         if (outer := gbkfit.project.find(path)) is not None:
             kind = Exists if outer.path == path else Invalid
             raise kind(
@@ -137,8 +140,8 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
     NotFound
         If the project does not exist.
     Invalid
-        If it is the workspace itself, or the new folder is in a
-        project.
+        If it is the workspace itself, or the new folder is no name
+        (see check_name) or in a project.
     InUse
         If a run of it is running.
     Exists
@@ -146,6 +149,8 @@ def rename_project(workspace: Workspace, relative: str, to: str) -> str:
     """
     with workspace.writing(relative, older=True):
         project = workspace.open_project(relative)
+        with input_errors():
+            check_name(to)
         target = workspace.path(to)
         if project.path == workspace.root:
             raise Invalid("the workspace itself cannot move")
