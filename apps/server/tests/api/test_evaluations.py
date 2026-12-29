@@ -1,0 +1,535 @@
+"""The routes that evaluate galaxies, setups and runs."""
+
+import copy
+import io
+import os
+import pathlib
+
+import numpy as np
+import pytest
+import ruamel.yaml
+from astropy.io import fits
+
+import gbkfit.outputs
+from gbkfit.config import FORMAT_VERSION
+
+from answers import evaluated, viewed
+from builders import RENDERED, write_cube, write_data, write_pair
+
+
+yaml = ruamel.yaml.YAML(typ='safe')
+
+# A disk of gas alone, and a cube that sees it
+GAS = dict(components=[
+    {k: v for k, v in RENDERED['components'][0].items() if k != 'name'}])
+CUBE = dict(
+    type='pixel_spectra', size=[20, 10], step=2,
+    spectral=dict(size=30, step=20, convention='radio'))
+
+
+def through(observation, galaxy=RENDERED, **options):
+    """A galaxy through an observation of the project."""
+    return dict(
+        kind='galaxy-through', project='study', content=galaxy,
+        observation=observation) | options
+
+
+def setup_of(content, **options):
+    """A setup of the project, of some content."""
+    return dict(
+        kind='setup', project='study', name='disk',
+        content=content) | options
+
+
+@pytest.fixture
+def disk(root):
+    """The options of the setup of the project."""
+    path = pathlib.Path(root, 'study/setups/disk.yaml')
+    return yaml.load(path.read_text(encoding='utf-8'))
+
+
+def kinds_of(evaluation):
+    """The kinds of the arrays of the only item of an evaluation."""
+    [item] = evaluation['items']
+    return list(item['kinds'])
+
+
+def test_a_galaxy_is_seen_by_an_observation_of_its_project(client):
+    # Both by their names
+    info, arrays = evaluated(
+        client, through('image', 'disk', values=dict(rpt_s=2)),
+        dict(view='planes', kinds=['model']))
+    assert info['observation_type'] == 'pixel_brightness'
+    assert info['items'] == [dict(
+        name='brightness', unit=None, axes=['y', 'x'], shape=[12, 16],
+        kinds=['model'])]
+    # Its pixels on the sky: of 1 arcsec, measured from the middle
+    assert info['sky'] == dict(
+        reference_pixel=[7.5, 5.5], pixel_scale=[1, 1], rotation=0)
+    assert arrays['0/model'].max() > 0
+    assert info['problems'] == []
+    assert info['statistics'] is None
+    # Out of its field: said, by the name of the observation
+    info, _ = evaluated(
+        client, through('image', 'disk', values=dict(xpos=500)))
+    assert info['problems'] == [dict(
+        severity='warning', path=[], message=(
+            "no light of the model falls on 'image' · check xpos and "
+            "ypos"))]
+
+
+def test_what_cannot_be_evaluated_is_refused(client, disk):
+    def status(of):
+        return client.post(
+            '/api/v1/evaluations', json=dict(of=of)).status_code
+    assert status(through('none', 'disk')) == 422
+    assert status(through('image', 'none')) == 422
+    assert status(through('image', 'disk', project='none')) == 404
+    assert status(setup_of(disk, observation=1)) == 422
+    assert status(setup_of(None, name='none')) == 404
+    assert status(dict(kind='run', run='study/runs/disk/1')) == 404
+
+
+def test_a_galaxy_is_seen_with_the_noise_of_its_observation(client, root):
+    image = yaml.load(pathlib.Path(
+        root, 'study/observations/image.yaml').read_text(encoding='utf-8'))
+
+    def seen(**options):
+        info, arrays = evaluated(
+            client, through(
+                image | options, 'disk', values=dict(rpt_s=2),
+                with_mock=True),
+            dict(view='planes', kinds=['model', 'mock']))
+        return {
+            plane['kind']: arrays[plane['array']]
+            for plane in info['views'][0]['planes']}
+    noise = dict(type='gauss', rms=0.01)
+    arrays = seen(noise=noise)
+    assert np.std(arrays['mock'] - arrays['model']) == pytest.approx(
+        0.01, rel=0.2)
+    # The same draw each time, so that a picture changes with its edits
+    np.testing.assert_array_equal(
+        seen(noise=noise, name='other')['mock'], arrays['mock'])
+    # Without one, there is nothing to draw
+    assert set(seen()) == {'model'}
+
+
+def test_a_galaxy_is_seen_in_regions(client):
+    circles = [dict(type='circle', x=x, y=0, radius=2) for x in (-3, 0, 3)]
+    info, arrays = evaluated(client, through(
+        dict(type='region_moments', size=[16, 12], step=[1, 1], orders=[0],
+             regions=dict(type='apertures', apertures=circles),
+             spectral=dict(size=41, step=10, convention='optical'),
+             noise=dict(type='gauss', rms=1e-6)),
+        GAS, values=dict(vpt_vt=100), with_mock=True),
+        dict(view='planes', kinds=['model']))
+    # A value of each region, with the noise and without it
+    [item] = info['items']
+    assert (item['name'], item['axes'], item['shape'], item['kinds']) == (
+        'moment0', ['region'], [3], ['model', 'mock'])
+    west, middle, east = arrays['0/model'].ravel()
+    assert middle > west > 0 and middle > east > 0
+
+
+def test_a_galaxy_is_placed_in_the_field_and_the_channels(client):
+    # The field is away from the origin of the model: its centre is x
+    # (9.5 + 10) * 2 from the reference pixel, y (4.5 - 30) * 2
+    cube = CUBE | dict(rpix=[-10, 30], spectral=dict(
+        size=30, step=10, rval=300, convention='radio'))
+
+    def placement(values, **options):
+        info, _ = evaluated(
+            client, through(cube, GAS, values=values, **options))
+        return info['placement'], info['shift']
+    placed, shift = placement(
+        dict(xpos=39, ypos=-51, vsys=300, vpt_vt=100))
+    assert placed['centre'] == pytest.approx([39, -51])
+    assert placed['systemic_velocity'] == pytest.approx(300, abs=1)
+    assert placed['velocity_parameter'] == 'vsys'
+    assert placed['is_in_field'] and placed['is_in_channels']
+    assert shift == [0, 0]
+    # At the origin and at 30 km/s, out of both
+    placed, _ = placement(dict(vsys=30))
+    assert placed['is_in_field'] is False
+    assert placed['is_in_channels'] is False
+    # At the origin, moved into the field, as it is asked to
+    placed, _ = placement(dict(vsys=300), shift=[39, -51])
+    assert placed['centre'] == pytest.approx([39, -51])
+    placed, shift = placement(dict(vsys=300), shift='into-field')
+    assert placed['centre'] == pytest.approx([39, -51])
+    assert shift == pytest.approx([39, -51])
+    # One that is in it stays
+    placed, shift = placement(dict(xpos=30, ypos=-50), shift='into-field')
+    assert (placed['centre'], shift) == ([30, -50], [0, 0])
+
+
+def test_a_systemic_velocity_is_as_the_channels_measure_it(client):
+    # Relativistic, on an axis of radio velocities: c (1 - 1 / D), D its
+    # Doppler factor
+    info, _ = evaluated(client, through(
+        CUBE | dict(spectral=dict(
+            size=30, step=10, rval=4900, convention='radio')),
+        GAS, values=dict(vsys=5000)))
+    light, beta = 299792.458, 5000 / 299792.458
+    assert info['placement']['systemic_velocity'] == pytest.approx(
+        light * (1 - ((1 - beta) / (1 + beta)) ** 0.5))
+    assert info['placement']['is_in_channels'] is True
+
+
+def test_an_observation_gives_its_psf_and_its_rotation(client):
+    stars = dict(components=RENDERED['components'][1:])
+    beam = dict(type='gauss', bmaj=6, bmin=3, bpa=30)
+    for instrument, width in (
+            (dict(psf=beam), dict(
+                fwhm_major=pytest.approx(6, rel=0.01),
+                fwhm_minor=pytest.approx(3, rel=0.01),
+                position_angle=pytest.approx(30, rel=0.01))),
+            ({}, None)):
+        info, _ = evaluated(client, through(dict(
+            type='pixel_brightness', size=[16, 16], step=2, rota=20,
+            instrument=instrument), stars))
+        assert info['psf'] == width
+        assert info['sky']['rotation'] == 20
+
+
+def test_a_slit_gives_the_positions_along_it(client):
+    info, _ = evaluated(client, through(dict(
+        type='slit_spectra', size=8, step=2, rpix=3, slit_pa=0,
+        slit_width=1, spectral=dict(
+            size=30, step=20, convention='radio')), GAS))
+    assert info['sky'] is None
+    assert info['slit_positions'] == list(range(-6, 10, 2))
+    assert (info['items'][0]['axes'], info['items'][0]['shape']) == (
+        ['spectral', 'position'], [30, 8])
+
+
+def test_moment_maps_have_the_units_of_their_items(client, root):
+    # That of the intensity map as its data give it: they are integrated
+    # over the velocities already
+    write_data(root)
+    info, _ = evaluated(client, through(
+        dict(type='pixel_moments', spectral=dict(
+            size=40, step=20, convention='radio')),
+        dataset=dict(
+            type='pixel_moments',
+            moment0=dict(data='data/map.fits', unit='Jy km / s', error=0.1),
+            moment1=dict(data='data/map.fits', unit='km/s', error=1)),
+        values=dict(gas_vpt_vt=200)))
+    assert {item['name']: item['unit'] for item in info['items']} == dict(
+        moment0='Jy km s-1', moment1='km s-1')
+    assert set(info['items'][0]['kinds']) == {'model', 'data', 'error'}
+
+
+def test_an_observation_with_offsets_is_seen_without_them(client):
+    # They place it among the others of a fit: alone, its frame places
+    # the galaxy
+    spectra = [
+        evaluated(client, through(
+            CUBE | more, values=dict(gas_vpt_vt=200)),
+            dict(view='spectra', kinds=['model'], region=dict(kind='field'))
+        )[0]['views'][0]['spectra'][0]['values']
+        for more in ({}, dict(offsets=dict(position=True, velocity=True)))]
+    assert max(spectra[0]) > 0
+    assert spectra[0] == spectra[1]
+
+
+def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
+    # [NII] 6583 is 942 km/s from Halpha: about either, the velocity in
+    # the middle is the systemic one
+    galaxy = dict(copy.deepcopy(GAS), redshift=0)
+    gas = galaxy['components'][0]
+    gas['lines'] = ['halpha', 'nii6583']
+    cube = dict(
+        type='pixel_spectra', size=[9, 9], step=2, spectral=dict(
+            size=100, step=20, rval=400, rest='6564.61 Angstrom',
+            convention='optical'))
+    of = through(cube, galaxy, values=dict(vsys=30))
+    about = dict(view='moments', maps=['moment1'], kinds=['model'])
+    info, arrays = evaluated(
+        client, of, about, *(
+            about | dict(line=line)
+            for line in ('halpha', 'nii6583', 'oiii5007')))
+    assert info['lines'] == ['halpha', 'nii6583']
+    assert arrays['0/model/moment1'][4, 4] > 200
+    for i in (1, 2):
+        assert arrays[f'{i}/model/moment1'][4, 4] == pytest.approx(
+            30, abs=10)
+    assert info['views'][3]['problem'] == "no line 'oiii5007' here"
+    # Two near each other are one
+    gas['lines'] = ['halpha', 'oii3726', 'oii3729']
+    cube['spectral'] |= dict(rest='3727.09 Angstrom')
+    info, _ = evaluated(client, of)
+    assert info['lines'] == ['oii3726 + oii3729']
+
+
+def test_the_ideal_cube_of_a_galaxy_is_about_it(client):
+    of = dict(
+        kind='galaxy', project='study', content=GAS, size=32,
+        values=dict(xpos=3, ypos=-2, vsys=100, vpt_vt=200, posa=30))
+    info, arrays = evaluated(
+        client, of, dict(view='pv', kinds=['model'], position_angle=30))
+    [item] = info['items']
+    assert (item['axes'], item['shape'][1:]) == (
+        ['spectral', 'y', 'x'], [32, 32])
+    # Its middle is that of the galaxy
+    x, y = info['sky']['reference_pixel']
+    scale = info['sky']['pixel_scale'][0]
+    assert ((15.5 - x) * scale, (15.5 - y) * scale) == pytest.approx((3, -2))
+    assert info['placement']['centre'] == [3, -2]
+    assert info['placement']['position_angle'] == 30
+    rotation = info['rotation']
+    assert np.mean(rotation['velocities']) == pytest.approx(100, abs=0.1)
+    assert info['views'][0]['pixel_scale'] == scale
+    assert arrays['0/model'].shape[0] == item['shape'][0]
+    # Stars alone emit no line
+    response = client.post('/api/v1/evaluations', json=dict(
+        of=of | dict(content='disk', values={})))
+    assert response.status_code == 422
+    assert 'no component that emits lines' in response.json()['detail']
+
+
+@pytest.mark.parametrize('posa, middle, ends', [
+    # The first ring of a fit of NGC 3198, of next to no light, is 11
+    # deg off the others: the cut along it missed the galaxy
+    ([203.9, 214.7, 217.5], 214.7, [203.9, 217.5]),
+    ([359, 1, 3], 361, [359, 363]),
+    ([40, 40, 40], 40, None)])
+def test_a_warp_is_cut_along_the_middle_of_its_rings(
+        client, posa, middle, ends):
+    disk = dict(
+        GAS['components'][0], rnodes=[0, 5, 10], loose=True, tilted=True)
+    info, _ = evaluated(client, dict(
+        kind='galaxy', project='study', content=dict(components=[disk]),
+        size=32, values=dict(posa=posa, incl=[60, 60, 60])))
+    assert info['placement']['position_angle'] == pytest.approx(middle)
+    assert info['placement']['position_angle_range'] == (
+        None if ends is None else pytest.approx(ends))
+
+
+def test_a_setup_is_evaluated_at_its_starts(client, disk):
+    # As it is saved, and as it is edited
+    for of in (setup_of(None), setup_of(disk)):
+        info, _ = evaluated(client, of)
+        assert kinds_of(info) == ['model']
+        assert info['items'][0]['shape'] == [12, 16]
+
+
+def test_a_setup_gives_the_warnings_of_its_evaluation(client, root, disk):
+    # Those of the setup itself (of data without errors) are its own
+    # problems; that the galaxy is out of the field is one of these
+    write_data(root)
+    disk['datasets'] = [dict(
+        type='pixel_brightness', data='data/map.fits', unit='Jy/beam')]
+    info, _ = evaluated(client, setup_of(disk))
+    assert info['problems'] == []
+    disk['params'] = ['disk', dict(properties=dict(xpos=500))]
+    info, _ = evaluated(client, setup_of(disk))
+    [problem] = info['problems']
+    assert problem['message'].startswith('no light of the model falls on')
+
+
+def test_a_setup_is_evaluated_whatever_its_fitter_needs(client, disk):
+    # A fitter that needs both limits, of which a parameter has one
+    disk['fitter'] = dict(type='cmaes')
+    disk['params'] += [dict(properties=dict(rpt_s=dict(value=2, min=1)))]
+    info, _ = evaluated(client, setup_of(disk))
+    assert kinds_of(info) == ['model']
+
+
+def test_a_setup_with_data_is_evaluated_as_a_fit_does(client, root, disk):
+    # The data win: their grid replaces that of the observation; they
+    # come with their errors and the residuals, and the statistics of
+    # all the observations and of each
+    write_data(root)
+    disk['datasets'] = ['map']
+    info, arrays = evaluated(client, setup_of(disk), dict(
+        view='planes', kinds=['data', 'model', 'residual', 'wresidual']))
+    assert info['items'][0]['shape'] == [5, 6]
+    assert set(kinds_of(info)) == {
+        'model', 'data', 'error', 'residual', 'wresidual'}
+    data, model, residual, weighted = (
+        arrays[f'0/{kind}']
+        for kind in ('data', 'model', 'residual', 'wresidual'))
+    np.testing.assert_allclose(residual, data - model, atol=1e-6)
+    np.testing.assert_allclose(weighted, residual / 0.1, rtol=1e-5)
+    units = {x['kind']: x['unit'] for x in info['views'][0]['planes']}
+    assert units['wresidual'] == '' and units['residual'] == units['data']
+    statistics = info['statistics']
+    assert statistics['reduced_chi2'] > 0
+    [first] = statistics['observations']
+    assert first['label'] == 'observation0'
+    assert first['chi2_per_point'] == pytest.approx(np.mean(weighted ** 2))
+    assert info['placement']['position_angle'] == 30
+
+
+def test_the_model_of_a_cube_is_given_as_fits_with_its_rotation(client):
+    # A disk rotating at 100 km/s, seen at 30 degrees: its rotation
+    # along its major axis, positive towards its position angle, is at
+    # 0 +/- about 50 km/s far out
+    content = dict(
+        driver=dict(type='host'),
+        galaxies=[dict(components=[dict(
+            type='line_thin_disk', loose=False, tilted=False,
+            rnodes=list(range(8)), rptraits=dict(type='exponential'),
+            vptraits=dict(type='arctan', direction='tan'),
+            dptraits=dict(type='uniform'))])],
+        observations=[dict(
+            type='pixel_spectra', size=[16, 12],
+            spectral=dict(size=24, step=10, rval=-115, convention='radio'))],
+        params=dict(properties=dict(
+            xpos=0, ypos=0, posa=30, incl=30, rpt_a=1, rpt_s=3, vsys=0,
+            vpt_rt=0.1, vpt_vt=100, dpt_a=10)))
+    of = setup_of(content)
+    info, _ = evaluated(client, of)
+    positions, velocities = info['rotation'].values()
+    assert positions[0] == -positions[-1] == -7
+    assert np.all(np.diff(velocities) > 0)
+    assert velocities[-1] == pytest.approx(
+        100 * 2 / np.pi * np.arctan(70) / 2, abs=0.1)
+    response = client.post('/api/v1/evaluations/fits', json=dict(
+        of=of, item='spectra', kind='model'))
+    assert response.headers['content-type'] == 'application/fits'
+    with fits.open(io.BytesIO(response.content)) as hdus:
+        header = hdus[0].header
+        assert hdus[0].data.shape == (24, 12, 16)
+        assert header['CTYPE3'].startswith('V')
+        assert header['GBKFKIND'] == 'model'
+        assert header['GBKFOF'] == 'disk at its start'
+    assert client.post('/api/v1/evaluations/fits', json=dict(
+        of=of, item='spectra', kind='data')).status_code == 422
+
+
+def test_a_lensed_galaxy_has_no_rotation_along_a_line(client):
+    # Its major axis is no line on the sky behind a lens; in front of
+    # it, it is
+    def rotation(redshift):
+        info, _ = evaluated(client, setup_of(dict(
+            driver=dict(type='host'),
+            galaxies=[dict(redshift=redshift, components=[dict(
+                type='line_thin_disk', loose=False, tilted=False,
+                rnodes=list(range(8)), rptraits=dict(type='exponential'),
+                vptraits=dict(type='arctan', direction='tan'),
+                dptraits=dict(type='uniform'))])],
+            lenses=[dict(
+                name='lens', redshift=0.5, source_redshift=1.5,
+                pieces=[dict(type='sie')])],
+            observations=[dict(
+                type='pixel_spectra', size=[16, 12],
+                spectral=dict(
+                    size=24, step=10, rval=-115, convention='radio'))],
+            params=dict(properties=dict(
+                xpos=0, ypos=0, posa=30, incl=30, rpt_a=1, rpt_s=3, vsys=0,
+                vpt_rt=0.1, vpt_vt=100, dpt_a=10,
+                lens_sie_theta_e=2, lens_sie_q=0.8, lens_sie_posa=0,
+                lens_sie_xpos=0, lens_sie_ypos=0)))))
+        return info['rotation']
+    assert rotation(1.5) is None
+    assert rotation(0.2) is not None
+
+
+def test_a_run_is_evaluated_at_its_best_fit(client, root):
+    # Of two galaxies: also each part of the model alone
+    of = dict(kind='run', run=write_pair(root))
+    whole, _ = evaluated(client, of)
+    assert whole['parts'] == ['east', 'west']
+    assert whole['placement']['centre'] == [-6, 0]
+    west, _ = evaluated(client, of | dict(part='west'))
+    assert west['placement']['centre'] == [6, 0]
+    assert kinds_of(west) == ['model']
+    refused = client.post('/api/v1/evaluations', json=dict(
+        of=of | dict(part='north')))
+    assert refused.status_code == 422 and 'north' in refused.text
+    # Of an older version of the format, in the current one
+    best = pathlib.Path(root, of['run'], 'fit/restart.yaml')
+    best.write_text(best.read_text(encoding='utf-8').replace(
+        f'version: {FORMAT_VERSION}', f'version: {FORMAT_VERSION - 1}', 1),
+        encoding='utf-8')
+    again, _ = evaluated(client, of)
+    assert again['source'] != whole['source']
+    assert again['placement'] == whole['placement']
+
+
+def test_a_run_that_goes_is_evaluated_anew_once_it_has_a_solution(
+        client, root):
+    solution = yaml.load(pathlib.Path(
+        root, write_pair(root), 'fit/restart.yaml'))
+    tried = copy.deepcopy(solution)
+    tried['params']['properties']['east_xpos'] = -3
+    of = dict(kind='run', run='study/runs/pair/2')
+
+    def centre():
+        return evaluated(client, of)[0]['placement']['centre']
+
+    with gbkfit.outputs.create(str(pathlib.Path(root, of['run'])), 'fit') as (
+            writer):
+        writer.write('fit/best.yaml', 'best_config', tried)
+        # As one that is kept: its files were not written just now
+        for file in ('fit/best.yaml', gbkfit.outputs.MANIFEST):
+            os.utime(writer.filename(file), (1, 1))
+        assert centre() == [-3, 0]
+        writer.write('fit/restart.yaml', 'restart_config', solution)
+        assert centre() == [-6, 0]
+
+
+def test_the_moments_of_a_part_are_where_the_data_have_signal(client, root):
+    # A line of 20 in the first row of 5, over noise of 1; a model in
+    # its middle
+    values = np.random.default_rng(3).normal(0, 1, (11, 5, 9))
+    values[4:7, 0] += 20
+    write_cube(
+        root, 'cube.fits', values, CTYPE3='VRAD', CRVAL3=0, CRPIX3=1,
+        CDELT3=10, CUNIT3='km/s')
+    components = [
+        dict(name=name, type='line_point', kinematics=dict(type='gauss'))
+        for name in ('one', 'two')]
+    of = setup_of(dict(
+        driver=dict(type='host'), galaxies=[dict(components=components)],
+        observations=[dict(type='pixel_spectra', instrument=None)],
+        datasets=[dict(
+            type='pixel_spectra', data='data/cube.fits', error=1.0)],
+        params=dict(properties={
+            f'{name}_{key}': value for name in ('one', 'two')
+            for key, value in dict(
+                xpos=0, ypos=-2, vsys=50, disp=8, flux=1000).items()})))
+    part = of | dict(part='two')
+    asked = dict(view='moments', maps=['moment0'], kinds=['model'])
+    (alone, masked), arrays = viewed(
+        client, part, asked, asked | dict(mask_of=of))
+    assert (alone['mask'], masked['mask'], masked['noise']) == (
+        'data', 'signal', 'given')
+    assert np.isfinite(arrays['0/model/moment0']).all()
+    signal = np.zeros((5, 9), bool)
+    signal[0] = True
+    np.testing.assert_array_equal(
+        np.isfinite(arrays['1/model/moment0'])[1:], signal[1:])
+    [profiles], _ = viewed(client, part, dict(
+        view='profiles', kinds=['model'], mask_of=of))
+    assert profiles['npixels'] == 9
+
+
+def test_a_model_is_evaluated_once_for_all_its_views(
+        client, server, disk, monkeypatch):
+    rendered, render = [], server.renders.render
+
+    async def counted(request, gone=None):
+        rendered.append(request.title)
+        return await render(request, gone)
+    monkeypatch.setattr(server.renders, 'render', counted)
+    of = setup_of(disk)
+    info, _ = evaluated(client, of)
+    (plane,), _ = viewed(client, of, dict(view='planes', kinds=['model']))
+    assert plane['view'] == 'planes'
+    again, _ = evaluated(client, of)
+    assert again == info
+    assert rendered == ['disk at its start']
+    # What a galaxy is called changes nothing of it
+    for title in ('one', 'another'):
+        evaluated(client, through('image', 'disk', title=title))
+    assert rendered[1:] == ['galaxy one through image']
+    # A piece that it names changes
+    path = pathlib.Path(server.workspace.root, 'study/params/disk.yaml')
+    path.write_text(path.read_text(encoding='utf-8').replace(
+        'posa: 30', 'posa: 40'), encoding='utf-8')
+    changed, _ = evaluated(client, of)
+    assert changed['placement']['position_angle'] == 40
+    assert changed['source'] != info['source']

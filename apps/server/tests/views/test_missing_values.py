@@ -57,19 +57,19 @@ def test_a_channel_without_values_adds_nothing_to_the_moments(
 
 
 def test_a_channel_without_values_has_no_profile(pictures, root):
-    data = write_ones(root, 'channel.fits', CHANNEL)
-    model = write_ones(root, 'model.fits')
-    error = write_cube(root, 'error.fits', np.full((7, 5, 3), 0.1), **AXIS)
-    sums, of_model, _ = pictures.profiles(data, model, error)
-    np.testing.assert_array_equal(of_model, 15)
+    sums, errors = pictures.profiles(dict(
+        type='pixel_spectra', error=0.1,
+        data=write_ones(root, 'channel.fits', CHANNEL)))
     np.testing.assert_array_equal(
         sums, [15, 15, 15, np.nan, 15, 15, 15])
+    np.testing.assert_array_equal(np.isnan(errors), np.isnan(sums))
 
 
 def test_data_without_signal_have_no_profile(pictures, root):
     # Of 1 with errors of 1: no pixel to sum over, which is not 0
-    cube = write_ones(root, 'faint.fits')
-    for sums in pictures.profiles(cube, cube, cube)[:2]:
+    for sums in pictures.profiles(dict(
+            type='pixel_spectra', error=1.0,
+            data=write_ones(root, 'faint.fits'))):
         assert np.isnan(sums).all()
 
 

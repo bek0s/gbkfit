@@ -1,0 +1,317 @@
+"""
+A model evaluated through an observation (see Evaluated): its arrays,
+with those of the data, and what is known of it.
+"""
+
+import dataclasses
+from collections.abc import Mapping
+from typing import Any, Literal, cast, get_args
+
+import numpy as np
+
+from gbkfit.grid import GridData, SpectraData
+from gbkfit.observation import (
+    ObservationSky,
+    ObservationSlitSpectra,
+    ObservationVisibilities,
+)
+from gbkfit.outputs import Output
+from gbkfit.units import format_unit
+from gbkfit_server.model import Model, Point, Problem, Unit
+from gbkfit_server.scene.axes import (
+    KMS,
+    PSFWidth,
+    SkyFrame,
+    SpectralAxis,
+    velocity_axis,
+)
+from gbkfit_server.scene.lines import CubeLine
+from gbkfit_server.scene.placement import Placement
+from gbkfit_server.scene.rotation import Rotation
+from gbkfit_server.scene.sampling import channel_velocities, field_of
+from gbkfit_server.views.cubes import ArrayKind, Cube
+from gbkfit_server.views.instruments import psf_axes
+from gbkfit_server.workspace.file_states import FileStates
+
+
+__all__ = [
+    'AxisName',
+    'Evaluated',
+    'EvaluatedItem',
+    'EvaluationFacts',
+    'EvaluationStatistics',
+    'Items',
+    'ObservationStatistics',
+    'evaluated_through',
+    'items_of'
+]
+
+
+type AxisName = Literal[
+    'spectral', 'y', 'x', 'position', 'region', 'visibility']
+
+# The arrays of an evaluation, by their items and kinds
+type Items = dict[str, dict[ArrayKind, Cube]]
+
+
+class EvaluatedItem(Model):
+    """The arrays of an item of data, all of one shape."""
+    name: str
+    """E.g. 'spectra', 'moment1'."""
+    unit: Unit
+    """That of all but `wresidual`, which has none."""
+    axes: tuple[AxisName, ...]
+    shape: tuple[int, ...]
+    kinds: tuple[ArrayKind, ...]
+
+
+class ObservationStatistics(Model):
+    label: str
+    chi2_per_point: float | None
+    """It counts no free parameter; null: no data."""
+
+
+class EvaluationStatistics(Model):
+    reduced_chi2: float | None
+    """As a fit counts it; null: undefined."""
+    observations: tuple[ObservationStatistics, ...]
+
+
+class EvaluationFacts(Model):
+    """What is known of a model evaluated through an observation."""
+    observation_type: str
+    """E.g. 'pixel_spectra'."""
+    items: tuple[EvaluatedItem, ...]
+    sky: SkyFrame | None
+    """null: no pixels on the sky."""
+    slit_positions: tuple[float, ...] | None
+    """Along the slit, from its reference; arcsec, null: no slit."""
+    spectral_axis: SpectralAxis | None
+    """null: no channels."""
+    central_channel: int | None
+    """Of the light of the data; null: they have no cube with light."""
+    psf: PSFWidth | None
+    """null: none, or one of no width."""
+    lines: tuple[str, ...]
+    """Those in the cube, which its moments can be about."""
+    shift: Point
+    """What the galaxy was moved by; arcsec."""
+    placement: Placement | None
+    """Of the first galaxy; null: the observation sees none."""
+    rotation: Rotation | None
+    """null: that galaxy has none, or is lensed."""
+    statistics: EvaluationStatistics | None
+    """null: no data."""
+    parts: tuple[str, ...]
+    """Those of the model whose light can be seen alone."""
+    problems: tuple[Problem, ...]
+    """The warnings of the library as it set the model up."""
+
+
+@dataclasses.dataclass
+class Evaluated:
+    """
+    A model evaluated through an observation.
+
+    Attributes
+    ----------
+    facts : EvaluationFacts
+        What is known of it.
+    items : dict
+        Its arrays and those of the data, by their items and kinds.
+    lines : tuple of CubeLine
+        The lines in its cube.
+    files : FileStates
+        The files that it was made of.
+    """
+    facts: EvaluationFacts
+    items: Items
+    lines: tuple[CubeLine, ...]
+    files: FileStates
+
+
+def evaluated_through(
+        observation: Any,
+        items: Items,
+        files: FileStates,
+        notes: list[str],
+        *,
+        lines: tuple[CubeLine, ...] = (),
+        shift: Point = (0, 0),
+        placement: Placement | None = None,
+        rotation: Rotation | None = None,
+        statistics: EvaluationStatistics | None = None,
+        parts: tuple[str, ...] = ()
+) -> Evaluated:
+    """
+    Return a model evaluated through an observation, with what is known
+    of the observation.
+
+    Parameters
+    ----------
+    observation : Observation
+        The observation.
+    items : dict
+        The arrays (see items_of).
+    files : FileStates
+        The files that they were made of.
+    notes : list of str
+        The warnings of the library.
+    lines, shift, placement, rotation, statistics, parts : optional
+        See Evaluated and EvaluationFacts.
+    """
+    cube = next((
+        kinds for kinds in items.values()
+        if 'data' in kinds and kinds['data'].array.ndim == 3), None)
+    facts = EvaluationFacts(
+        observation_type=observation.type(),
+        items=tuple(
+            _described(observation, name, kinds)
+            for name, kinds in items.items()),
+        sky=_sky_of(observation),
+        slit_positions=_slit_positions_of(observation),
+        spectral_axis=_spectral_axis_of(observation),
+        central_channel=None if cube is None else _central_channel(
+            cube['data'].array,
+            cube['error'].array if 'error' in cube else None),
+        psf=_psf_of(observation), lines=tuple(line.name for line in lines),
+        shift=shift, placement=placement, rotation=rotation,
+        statistics=statistics, parts=parts,
+        problems=tuple(
+            Problem(severity='warning', path=(), message=note)
+            for note in notes))
+    return Evaluated(facts, items, lines, files)
+
+
+def items_of(
+        observation: Any, outputs: Mapping[str, Output],
+        label: str | None = None
+) -> Items:
+    """
+    Return the arrays of an evaluation to look at: those of the models,
+    the data, the errors and the residuals.
+
+    Parameters
+    ----------
+    observation : Observation
+        The observation.
+    outputs : Mapping
+        The outputs of the evaluation (see gbkfit.setup).
+    label : str, optional
+        The label of the observation, if they have those of others too.
+    """
+    axis = _spectral_axis_of(observation)
+    items: Items = {}
+    for output in outputs.values():
+        name = output.ids.get('item')
+        if name is None or output.kind not in get_args(
+                ArrayKind.__value__) \
+                or label not in (None, output.ids.get('observation')):
+            continue
+        record = output.value \
+            if isinstance(output.value, (GridData, SpectraData)) else None
+        values = output.value if record is None else record.data
+        if not isinstance(values, np.ndarray) or np.iscomplexobj(values) \
+                or not 1 <= values.ndim <= 3:
+            continue
+        kind = cast(ArrayKind, output.kind)
+        values = np.asarray(values, dtype=np.float32)
+        items.setdefault(name, {})[kind] = Cube(
+            values,
+            '' if kind == 'wresidual' else _item_unit(observation, name),
+            axis if values.ndim == 3 else None,
+            'sigma' if kind == 'error' else None,
+            # Of the same values, which are then not kept twice
+            None if record is None else record._replace(data=values))
+    return items
+
+
+def _item_unit(observation: Any, item: str) -> Unit:
+    """Return the unit of the values of an item of an observation."""
+    if item in ('moment1', 'moment2'):
+        return KMS
+    light = observation.data_unit()
+    unit = getattr(light, 'unit', light)
+    return None if unit is None else format_unit(unit)
+
+
+def _described(
+        observation: Any, name: str, kinds: dict[ArrayKind, Cube]
+) -> EvaluatedItem:
+    """Return what the arrays of an item are."""
+    cube = next(iter(kinds.values()))
+    return EvaluatedItem(
+        name=name,
+        unit=next(
+            (cube.unit for kind, cube in kinds.items()
+             if kind != 'wresidual'), None),
+        axes=_axes_of(observation, cube), shape=cube.array.shape,
+        kinds=tuple(kinds))
+
+
+def _axes_of(observation: Any, cube: Cube) -> tuple[AxisName, ...]:
+    """Return the axes of an array of an observation (numpy order)."""
+    match cube.record:
+        case GridData(spectral_axis=None):
+            return ('y', 'x') if cube.array.ndim == 2 else ('position',)
+        case GridData():
+            return ('spectral', 'y', 'x') if cube.array.ndim == 3 \
+                else ('spectral', 'position')
+    # In no pixels: of a region or of a visibility each
+    one: AxisName = 'visibility' \
+        if isinstance(observation, ObservationVisibilities) else 'region'
+    return (one,) if cube.array.ndim == 1 else ('spectral', one)
+
+
+def _sky_of(observation: Any) -> SkyFrame | None:
+    """Return the pixels on the sky of an observation, if it has any."""
+    if field_of(observation) is None:
+        return None
+    (dx, dy, *_), (x, y, *_) = observation.step(), observation.rpix()
+    return SkyFrame(
+        reference_pixel=(float(x), float(y)),
+        pixel_scale=(float(dx), float(dy)),
+        rotation=float(observation.rota()))
+
+
+def _slit_positions_of(observation: Any) -> tuple[float, ...] | None:
+    """Return the positions along the slit of an observation, if any."""
+    if not isinstance(observation, ObservationSlitSpectra):
+        return None
+    return tuple(observation.grid().spatial().centres(0).tolist())
+
+
+def _spectral_axis_of(observation: Any) -> SpectralAxis | None:
+    """Return the spectral axis of an observation, if it has one."""
+    if not isinstance(observation, ObservationSky):
+        return None
+    axis = observation.spectral()
+    velocities = None if axis is None else channel_velocities(axis)
+    return None if velocities is None else velocity_axis(velocities)
+
+
+def _psf_of(observation: Any) -> PSFWidth | None:
+    """Return the width of the PSF of an observation, if it has one."""
+    psf = observation.instrument().psf() \
+        if isinstance(observation, ObservationSky) else None
+    axes = None if psf is None else psf_axes(psf)
+    if axes is None:
+        return None
+    major, minor, angle = axes
+    return PSFWidth(
+        fwhm_major=major, fwhm_minor=minor, position_angle=angle)
+
+
+def _central_channel(
+        data: np.ndarray, errors: np.ndarray | None) -> int | None:
+    """
+    Return the channel with half of the light of a cube of data on each
+    side, that of the voxels brighter than 3 times their errors, if
+    given, or than 0; None without light.
+    """
+    light = np.sum(
+        data, axis=(1, 2), dtype=float,
+        where=data > (0 if errors is None else 3 * errors))
+    if not light.sum() > 0:
+        return None
+    return int(np.searchsorted(np.cumsum(light), light.sum() / 2))

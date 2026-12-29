@@ -16,8 +16,10 @@ from pydantic import BaseModel
 from gbkfit.grid import VelocityConvention, doppler
 from gbkfit.model import Extras
 from gbkfit.observation import ObservationGroup, observation_parser
+from gbkfit.outputs import Output
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import Invalid, input_errors
+from gbkfit_server.scene.cube_lines import lines_in_cube
 from gbkfit_server.scene.lines import moving_lines
 from gbkfit_server.scene.placement import (
     Placement,
@@ -27,8 +29,11 @@ from gbkfit_server.scene.placement import (
 )
 from gbkfit_server.scene.rotation import Rotation, RotationInfo, major_rotation
 from gbkfit_server.views.cube import Cube
+from gbkfit_server.workspace.reader import resolve_pieces
+from gbkfit_server.workspace.subjects import GalaxyAlone
 
 from .context import RenderContext
+from .evaluated import Evaluated, evaluated_through, items_of
 from .field import galaxy_centre, load_galaxy, reference_pixel
 from .ideal import component_names, lines_cube_options
 from .maps import GalaxyRenderRequest, component_maps
@@ -40,7 +45,8 @@ __all__ = [
     'CubeAxis',
     'CubeRenderInfo',
     'GalaxyCube',
-    'GalaxyCubeRequest'
+    'GalaxyCubeRequest',
+    'evaluate_alone'
 ]
 
 
@@ -96,57 +102,88 @@ class GalaxyCubeRequest:
         return f"{galaxy_title(self.galaxy.label)}, cube {self.galaxy.view}"
 
     def render(self, context: RenderContext) -> GalaxyCube:
-        """
-        Render the cube of the components of the galaxy that emit lines,
-        through an ideal cube of the pixels of its maps, about it, whose
-        channels of velocities (km/s; of the rest of the first line
-        named, if any) hold their light: the velocities of its maps,
-        each within _SIGMAS times its dispersion, of each line, at its
-        redshift (see _cube_axis; at most _NCHANNELS channels, of a
-        round width).
-        """
-        asked, size = self.galaxy, self.galaxy.size
-        context.tell('setting up')
-        galaxy, _, step = load_galaxy(
-            context, asked.project, asked.galaxy, size)
-        with input_errors():
-            seen = moving_lines(galaxy)
-            if not seen:
-                raise Invalid(
-                    "the galaxy has no component that emits lines and "
-                    "moves: a cube sees lines at their velocities")
-            values = oriented_values(
-                galaxy, param_values(galaxy, asked.properties), asked.view)
-            rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
-
-            def through(channels: dict[str, Any] | None) -> ObservationGroup:
-                # The galaxy through an ideal cube of some channels
-                return ObservationGroup(
-                    [galaxy], observation_parser.load([
-                        lines_cube_options(seen, size, step, rpix, channels)]),
-                    seen=[component_names(galaxy, seen)])
-            extras = Extras()
-            context.tell('evaluating the maps')
-            through(None).plan(context.driver).model_h(values, extras)
-            axis = _cube_axis(galaxy.redshift(), seen)
-            low, high = map(float, axis.on_channels(
-                _velocity_range(component_maps(galaxy, extras))))
-            offsets = _line_offsets(seen)
-            low, high = low + min(offsets), high + max(offsets)
-            width = _round_width((high - low) / (_NCHANNELS - 1))
-            low = math.floor(low / width) * width
-            nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
-            group = through(
-                dict(size=nchannels, step=width, rpix=0, rval=low))
-            context.tell('evaluating the cube')
-            data = group.plan(context.driver).model_h(values)[0]
-        cube_values = np.array(data['spectra'].data, dtype=np.float32)
-        velocities = low + width * np.arange(nchannels)
-        own = galaxy_values(group, 0, values)
+        """Render the cube (see evaluate_alone)."""
+        asked = self.galaxy
+        evaluated = evaluate_alone(context, GalaxyAlone(
+            project=asked.project, content=asked.galaxy,
+            values=asked.properties, view=asked.view, size=asked.size))
+        facts = evaluated.facts
+        assert facts.sky is not None and facts.spectral_axis is not None
+        assert facts.placement is not None
         return GalaxyCube(
-            Cube.of(cube_values, velocities, 'km/s', step),
-            placement_of(galaxy, own, group.observations()[0]),
-            major_rotation(galaxy, own, group.observations()[0]))
+            Cube.of(
+                evaluated.items['spectra']['model'].array,
+                np.array(facts.spectral_axis.values), 'km/s',
+                facts.sky.pixel_scale[0]),
+            facts.placement, facts.rotation)
+
+
+def evaluate_alone(context: RenderContext, subject: GalaxyAlone) -> Evaluated:
+    """
+    Evaluate the components of a galaxy that emit lines through an ideal
+    cube of the pixels of its maps, about it, whose channels of
+    velocities (km/s; of the rest of the first line named, if any) hold
+    their light: the velocities of its maps, each within _SIGMAS times
+    its dispersion, of each line, at its redshift (see _cube_axis; at
+    most _NCHANNELS channels, of a round width).
+
+    Raises
+    ------
+    NotFound
+        If the project does not exist.
+    Invalid
+        If the galaxy is not valid, or has no component that emits lines
+        and moves.
+    """
+    size = subject.size
+    context.tell('setting up')
+    project = context.workspace.open_project(subject.project)
+    with input_errors():
+        resolved = resolve_pieces(
+            project, dict(galaxies=[subject.content]))
+    galaxy, _, step = load_galaxy(
+        context, subject.project, resolved.config['galaxies'][0], size)
+    with input_errors():
+        moving = moving_lines(galaxy)
+        if not moving:
+            raise Invalid(
+                "the galaxy has no component that emits lines and "
+                "moves: a cube sees lines at their velocities")
+        values = oriented_values(
+            galaxy, param_values(galaxy, subject.values), subject.view)
+        rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
+
+        def through(channels: dict[str, Any] | None) -> ObservationGroup:
+            # The galaxy through an ideal cube of some channels
+            return ObservationGroup(
+                [galaxy], observation_parser.load([
+                    lines_cube_options(moving, size, step, rpix, channels)]),
+                seen=[component_names(galaxy, moving)])
+        extras = Extras()
+        context.tell('evaluating the maps')
+        through(None).plan(context.driver).model_h(values, extras)
+        axis = _cube_axis(galaxy.redshift(), moving)
+        low, high = map(float, axis.on_channels(
+            _velocity_range(component_maps(galaxy, extras))))
+        offsets = _line_offsets(moving)
+        low, high = low + min(offsets), high + max(offsets)
+        width = _round_width((high - low) / (_NCHANNELS - 1))
+        low = math.floor(low / width) * width
+        nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
+        group = through(dict(size=nchannels, step=width, rpix=0, rval=low))
+        context.tell('evaluating the cube')
+        data = group.plan(context.driver).model_h(values)[0]
+    seen, own = group.observations()[0], galaxy_values(group, 0, values)
+    outputs = {
+        item: Output(
+            item, 'model', seen.output(np.array(found.data)),
+            dict(item=item))
+        for item, found in data.items()}
+    return evaluated_through(
+        seen, items_of(seen, outputs), resolved.files, [],
+        lines=lines_in_cube(seen, galaxy, own),
+        placement=placement_of(galaxy, own, seen),
+        rotation=major_rotation(galaxy, own, seen))
 
 
 def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:

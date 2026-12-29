@@ -450,6 +450,85 @@
         }
       }
     },
+    "/evaluations": {
+      "post": {
+        "summary": "Evaluate",
+        "description": "Evaluate a galaxy, a setup or a run through an observation, and\nreturn what is known of it, with views of it and of its data. A\nmodel evaluated is kept for a while: the next views of it are cut\nat once.",
+        "operationId": "evaluate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evaluations/fits": {
+      "post": {
+        "summary": "Evaluation Fits",
+        "description": "Return an array of an evaluation as a FITS file, with its world\ncoordinates and what it is of.",
+        "operationId": "evaluation_fits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/fits": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/events": {
       "get": {
         "summary": "Follow Events",
@@ -2744,6 +2823,45 @@
         }
       }
     },
+    "/views": {
+      "post": {
+        "summary": "View",
+        "description": "Return views of a model, of a file of data or of a dataset, in the\norder asked for. One that cannot be made says why, and the others\nare made.",
+        "operationId": "view",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/Views"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why it was not done",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/views/channel/{path}": {
       "get": {
         "summary": "View Channel",
@@ -3443,7 +3561,7 @@
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
-                  "$ref": "#/components/schemas/MomentsView"
+                  "$ref": "#/components/schemas/gbkfit_server__views__measures__MomentsView"
                 }
               }
             }
@@ -3557,7 +3675,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfilesView"
+                  "$ref": "#/components/schemas/gbkfit_server__views__measures__ProfilesView"
                 }
               }
             }
@@ -3809,7 +3927,7 @@
             "content": {
               "application/vnd.gbkfit.arrays": {
                 "schema": {
-                  "$ref": "#/components/schemas/PVView"
+                  "$ref": "#/components/schemas/gbkfit_server__views__measures__PVView"
                 }
               }
             }
@@ -4303,6 +4421,35 @@
           }
         }
       },
+      "AnyView": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlanesRequest"
+          },
+          {
+            "$ref": "#/components/schemas/SpectraRequest"
+          },
+          {
+            "$ref": "#/components/schemas/MomentsRequest"
+          },
+          {
+            "$ref": "#/components/schemas/ProfilesRequest"
+          },
+          {
+            "$ref": "#/components/schemas/PVRequest"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "view",
+          "mapping": {
+            "moments": "#/components/schemas/MomentsRequest",
+            "planes": "#/components/schemas/PlanesRequest",
+            "profiles": "#/components/schemas/ProfilesRequest",
+            "pv": "#/components/schemas/PVRequest",
+            "spectra": "#/components/schemas/SpectraRequest"
+          }
+        }
+      },
       "ArrayEntry": {
         "properties": {
           "name": {
@@ -4572,6 +4719,17 @@
         "title": "ArrayInfo",
         "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), or what\nthose other than 0 mark as a mask ('valid' or 'invalid' values;\nsee its mask_kind), and the rest of its spectral axis\n(e.g. '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that\ngiven; none if none, or while the axis cannot be read), and what the\nvalues of its spectral axis are, as GBKFIT reads them, the medium of\nits wavelengths (see gbkfit's spectral_quantity; none without one),\nthe velocities of its channels (none while the axis cannot be read),\nthe first and the last value of its spectral axis as its header\nwrites them (see gbkfit's HDUDescription.spectral_values), and the\nnames of its images, of an array of several of which a\ndataset takes one ('' for one without; none of an array of one, or\nof a cube; see gbkfit's HDUDescription.planes)."
       },
+      "ArrayKind": {
+        "type": "string",
+        "enum": [
+          "data",
+          "error",
+          "model",
+          "mock",
+          "residual",
+          "wresidual"
+        ]
+      },
       "ArrayProblem": {
         "properties": {
           "severity": {
@@ -4600,6 +4758,53 @@
         ],
         "title": "ArrayProblem",
         "description": "A problem of an array of a file (see gbkfit's describe_fits): an\nerror (a dataset of it refuses it) or a warning (it is read as FITS\nsays, but may not be meant), the option of a dataset of it that\nfixes it (e.g. ['spectral', 'unit']; [] if none) and its message\n(e.g. \"CUNIT3 'KMS' invalid\")."
+      },
+      "AxisName": {
+        "type": "string",
+        "enum": [
+          "spectral",
+          "y",
+          "x",
+          "position",
+          "region",
+          "visibility"
+        ]
+      },
+      "Box": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "box",
+            "title": "Kind",
+            "default": "box"
+          },
+          "x0": {
+            "type": "integer",
+            "title": "X0"
+          },
+          "x1": {
+            "type": "integer",
+            "title": "X1"
+          },
+          "y0": {
+            "type": "integer",
+            "title": "Y0"
+          },
+          "y1": {
+            "type": "integer",
+            "title": "Y1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x0",
+          "x1",
+          "y0",
+          "y1"
+        ],
+        "title": "Box",
+        "description": "The pixels between two corners, both in it."
       },
       "ChannelVelocities": {
         "properties": {
@@ -4942,6 +5147,58 @@
         ],
         "title": "DataErrorsInfo",
         "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), whether it has errors, and whether its values count\nwith a noise of 1 in its unit."
+      },
+      "DataFileSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "data-file",
+            "title": "Kind",
+            "default": "data-file"
+          },
+          "file": {
+            "type": "string",
+            "title": "File",
+            "description": "In the workspace."
+          },
+          "array": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Array",
+            "description": "Its index in the file (that of its HDU).",
+            "default": 0
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Reading",
+            "default": {
+              "spectral": {}
+            }
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sigma",
+                  "variance",
+                  "inverse_variance"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Kind",
+            "description": "Of errors, what they are; the sum of its pixels is then the error of\ntheir sum."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "DataFileSource",
+        "description": "An array of a file of data."
       },
       "DatasetGivesInfo": {
         "properties": {
@@ -5291,6 +5548,31 @@
         "title": "DatasetRequest",
         "description": "A dataset to check: the project of its piece, and its options (its\nfiles relative to the project)."
       },
+      "DatasetSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "dataset",
+            "title": "Kind",
+            "default": "dataset"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "dataset"
+        ],
+        "title": "DatasetSource",
+        "description": "A dataset as a fit has it: masked, in its units."
+      },
       "Device": {
         "properties": {
           "name": {
@@ -5527,6 +5809,291 @@
           "unavailable",
           "failed"
         ]
+      },
+      "EvaluatedItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "E.g. 'spectra', 'moment1'."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "That of all but `wresidual`, which has none."
+          },
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/AxisName"
+            },
+            "type": "array",
+            "title": "Axes"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Shape"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayKind"
+            },
+            "type": "array",
+            "title": "Kinds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "unit",
+          "axes",
+          "shape",
+          "kinds"
+        ],
+        "title": "EvaluatedItem",
+        "description": "The arrays of an item of data, all of one shape."
+      },
+      "Evaluation": {
+        "properties": {
+          "observation_type": {
+            "type": "string",
+            "title": "Observation Type",
+            "description": "E.g. 'pixel_spectra'."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluatedItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "sky": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkyFrame"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no pixels on the sky."
+          },
+          "slit_positions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slit Positions",
+            "description": "Along the slit, from its reference; arcsec, null: no slit."
+          },
+          "spectral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralAxis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no channels."
+          },
+          "central_channel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central Channel",
+            "description": "Of the light of the data; null: they have no cube with light."
+          },
+          "psf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PSFWidth"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: none, or one of no width."
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Those in the cube, which its moments can be about."
+          },
+          "shift": {
+            "$ref": "#/components/schemas/Point",
+            "description": "What the galaxy was moved by; arcsec."
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Placement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the first galaxy; null: the observation sees none."
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rotation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: that galaxy has none, or is lensed."
+          },
+          "statistics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationStatistics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no data."
+          },
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parts",
+            "description": "Those of the model whose light can be seen alone."
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "The warnings of the library as it set the model up."
+          },
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Of what was asked for and the files read: another one than before,\nand a file has changed."
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/ViewAnswer"
+            },
+            "type": "array",
+            "title": "Views"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "observation_type",
+          "items",
+          "sky",
+          "slit_positions",
+          "spectral_axis",
+          "central_channel",
+          "psf",
+          "lines",
+          "shift",
+          "placement",
+          "rotation",
+          "statistics",
+          "parts",
+          "problems",
+          "dtype",
+          "arrays",
+          "source",
+          "views"
+        ],
+        "title": "Evaluation",
+        "description": "A model evaluated through an observation, with the views asked for."
+      },
+      "EvaluationRequest": {
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/Subject"
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/AnyView"
+            },
+            "type": "array",
+            "title": "Views",
+            "description": "Those to answer with it: e.g. those on the screen.",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "of"
+        ],
+        "title": "EvaluationRequest"
+      },
+      "EvaluationStatistics": {
+        "properties": {
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2",
+            "description": "As a fit counts it; null: undefined."
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ObservationStatistics"
+            },
+            "type": "array",
+            "title": "Observations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reduced_chi2",
+          "observations"
+        ],
+        "title": "EvaluationStatistics"
       },
       "Export": {
         "properties": {
@@ -5961,6 +6528,29 @@
         "title": "FitWarning",
         "description": "What is wrong with a result, though its fit ended."
       },
+      "FitsRequest": {
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/Subject"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ArrayKind",
+            "default": "model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "of",
+          "item"
+        ],
+        "title": "FitsRequest",
+        "description": "An array of an evaluation, as a FITS file."
+      },
       "FittedDataset": {
         "properties": {
           "observation": {
@@ -6147,6 +6737,60 @@
         ],
         "title": "FolderInfo",
         "description": "A folder: its path, and its folders and files (but the hidden ones),\nby name."
+      },
+      "GalaxyAlone": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
+            "default": {}
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "What it is called while it is evaluated, if that takes long."
+          },
+          "kind": {
+            "type": "string",
+            "const": "galaxy",
+            "title": "Kind",
+            "default": "galaxy"
+          },
+          "view": {
+            "$ref": "#/components/schemas/GalaxyView",
+            "default": "sky"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 512.0,
+            "minimum": 16.0,
+            "title": "Size",
+            "description": "The pixels across.",
+            "default": 160
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content"
+        ],
+        "title": "GalaxyAlone",
+        "description": "The ideal cube of the lines of a galaxy, about it."
       },
       "GalaxyExtraInfo": {
         "properties": {
@@ -6543,6 +7187,86 @@
         "title": "GalaxyRequest",
         "description": "A galaxy to describe: the project of its piece, and its options (its\nfiles relative to the project)."
       },
+      "GalaxyThrough": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Options",
+            "description": "Those of its parameters; the defaults for the others.",
+            "default": {}
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "What it is called while it is evaluated, if that takes long."
+          },
+          "kind": {
+            "type": "string",
+            "const": "galaxy-through",
+            "title": "Kind",
+            "default": "galaxy-through"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/PieceOrOptions"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PieceOrOptions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is paired with, whose sampling wins; null: no data."
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "string",
+                "const": "into-field"
+              }
+            ],
+            "title": "Shift",
+            "description": "What it is moved by on the sky, arcsec; into-field: to the middle of\nthe field, if it is all out of it.",
+            "default": [
+              0,
+              0
+            ]
+          },
+          "with_mock": {
+            "type": "boolean",
+            "title": "With Mock",
+            "description": "Whether the model comes with the noise of the observation too.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "content",
+          "observation"
+        ],
+        "title": "GalaxyThrough",
+        "description": "A galaxy as an observation of the project would see it."
+      },
       "GalaxyValuesRequest": {
         "properties": {
           "project": {
@@ -6568,6 +7292,14 @@
         ],
         "title": "GalaxyValuesRequest",
         "description": "A galaxy to check at the values of its parameters (numbers, or lists\nof them for vectors; the defaults for those not given)."
+      },
+      "GalaxyView": {
+        "type": "string",
+        "enum": [
+          "sky",
+          "face-on",
+          "edge-on"
+        ]
       },
       "GalaxyVolumeInfo": {
         "properties": {
@@ -7161,6 +7893,14 @@
         "title": "Library",
         "description": "What the library has to choose from: it changes with it only."
       },
+      "LightKind": {
+        "type": "string",
+        "enum": [
+          "data",
+          "model",
+          "mock"
+        ]
+      },
       "LineRest": {
         "properties": {
           "name": {
@@ -7408,42 +8148,145 @@
         "title": "MigrationRequest",
         "description": "A project, to bring to the current version of the format."
       },
-      "MomentsView": {
+      "MomentMap": {
         "properties": {
-          "dtype": {
+          "kind": {
+            "$ref": "#/components/schemas/LightKind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/MomentName"
+          },
+          "array": {
             "type": "string",
-            "const": "<f4",
-            "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
-            "default": "<f4"
+            "title": "Array",
+            "description": "Its name among the arrays; (ny, nx)."
           },
-          "arrays": {
-            "items": {
-              "$ref": "#/components/schemas/ArrayEntry"
-            },
-            "type": "array",
-            "title": "Arrays",
-            "default": []
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "hdu": {
-            "type": "integer",
-            "title": "Hdu"
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "dtype",
-          "arrays",
-          "path",
-          "hdu"
+          "kind",
+          "name",
+          "array",
+          "unit"
         ],
-        "title": "MomentsView",
-        "description": "The quick moment maps of a cube, by their names (ny, nx)."
+        "title": "MomentMap"
+      },
+      "MomentName": {
+        "type": "string",
+        "enum": [
+          "moment0",
+          "moment1",
+          "moment2",
+          "skewness",
+          "excess_kurtosis",
+          "h3",
+          "h4"
+        ]
+      },
+      "MomentsRequest": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item",
+            "description": "E.g. 'moment1'; null: the first."
+          },
+          "view": {
+            "type": "string",
+            "const": "moments",
+            "title": "View",
+            "default": "moments"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/LightKind"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "Those that are not there are left out.",
+            "default": [
+              "data"
+            ]
+          },
+          "maps": {
+            "items": {
+              "$ref": "#/components/schemas/MomentName"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Maps",
+            "description": "`h3` and `h4` need a fit of every spectrum."
+          },
+          "seed_snr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Seed Snr",
+            "description": "That of the seeds of the mask of the signal; 0: every voxel.",
+            "default": 5
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "That they are about; null: all the channels are of one."
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels",
+            "description": "The first and the last; null: all, or those of the line."
+          },
+          "mask_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Subject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What has the data whose signal is the mask; null: this. Without\ndata, a model is masked by its own signal."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "maps"
+        ],
+        "title": "MomentsRequest",
+        "description": "The moment maps of cubes of velocities, measured quickly."
       },
       "NewFromContent": {
         "properties": {
@@ -7689,6 +8532,33 @@
         ],
         "title": "ObservationRequest",
         "description": "An observation to describe, alone (without data): its project, and\nthe observation (a piece of the project by name, or its options: the\npieces it names, of the project; its files relative to it)."
+      },
+      "ObservationStatistics": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "chi2_per_point": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chi2 Per Point",
+            "description": "It counts no free parameter; null: no data."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "chi2_per_point"
+        ],
+        "title": "ObservationStatistics"
       },
       "ObservedArrayInfo": {
         "properties": {
@@ -8134,44 +9004,19 @@
         "title": "PSFViewInfo",
         "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
       },
-      "PVView": {
+      "PSFWidth": {
         "properties": {
-          "dtype": {
-            "type": "string",
-            "const": "<f4",
-            "title": "Dtype",
-            "description": "The type of all their values, as numpy names it.",
-            "default": "<f4"
+          "fwhm_major": {
+            "type": "number",
+            "title": "Fwhm Major",
+            "description": "arcsec"
           },
-          "arrays": {
-            "items": {
-              "$ref": "#/components/schemas/ArrayEntry"
-            },
-            "type": "array",
-            "title": "Arrays",
-            "default": []
+          "fwhm_minor": {
+            "type": "number",
+            "title": "Fwhm Minor",
+            "description": "arcsec"
           },
-          "positions": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Positions",
-            "description": "Pixels from the centre, positive towards the angle."
-          },
-          "spectral": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "title": "Spectral",
-            "description": "The coordinates of the channels."
-          },
-          "unit": {
-            "$ref": "#/components/schemas/Unit",
-            "description": "That of the channels; null without coordinates."
-          },
-          "step": {
+          "position_angle": {
             "anyOf": [
               {
                 "type": "number"
@@ -8180,22 +9025,105 @@
                 "type": "null"
               }
             ],
-            "title": "Step",
-            "description": "The size of the pixels of the cube; arcsec, null: not known."
+            "title": "Position Angle",
+            "description": "Of the major axis, degrees; null: round."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "dtype",
-          "arrays",
-          "positions",
-          "spectral",
-          "unit",
-          "step"
+          "fwhm_major",
+          "fwhm_minor",
+          "position_angle"
         ],
-        "title": "PVView",
-        "description": "A position-velocity diagram: the array 'pv' (channels, positions)."
+        "title": "PSFWidth",
+        "description": "The full widths at half maximum of a PSF."
+      },
+      "PV": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ArrayKind"
+          },
+          "array": {
+            "type": "string",
+            "title": "Array",
+            "description": "Its name among the arrays; (channels, positions)."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "array",
+          "unit"
+        ],
+        "title": "PV"
+      },
+      "PVRequest": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item",
+            "description": "E.g. 'moment1'; null: the first."
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayKind"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "default": [
+              "data"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "const": "pv",
+            "title": "View",
+            "default": "pv"
+          },
+          "position_angle": {
+            "type": "number",
+            "title": "Position Angle",
+            "description": "Degrees."
+          },
+          "centre_pixel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the middle of the cube."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Width",
+            "description": "Pixels.",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position_angle"
+        ],
+        "title": "PVRequest",
+        "description": "A position-velocity diagram, along a slit."
       },
       "Pair": {
         "properties": {
@@ -8584,6 +9512,16 @@
         "title": "PieceName",
         "description": "A name for a piece: its path in its folder, without .yaml."
       },
+      "PieceOrOptions": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/Options"
+          }
+        ]
+      },
       "PieceRef": {
         "properties": {
           "folder": {
@@ -8661,6 +9599,139 @@
         ],
         "title": "PieceText",
         "description": "The text of a piece, as a project writes it (YAML)."
+      },
+      "Pixel": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "pixel",
+            "title": "Kind",
+            "default": "pixel"
+          },
+          "x": {
+            "type": "integer",
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "title": "Y"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "Pixel"
+      },
+      "Placement": {
+        "properties": {
+          "centre": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "arcsec"
+          },
+          "position_angle": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Angle",
+            "description": "Degrees; the middle one, of rings."
+          },
+          "position_angle_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Angle Range",
+            "description": "The least and the greatest of its rings; null: they have one."
+          },
+          "systemic_velocity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Systemic Velocity",
+            "description": "km/s, as the spectral axis of the observation measures it."
+          },
+          "velocity_parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Velocity Parameter",
+            "description": "The name of its parameter."
+          },
+          "is_in_field": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is In Field"
+          },
+          "is_in_channels": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is In Channels"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "centre",
+          "position_angle",
+          "position_angle_range",
+          "systemic_velocity",
+          "velocity_parameter",
+          "is_in_field",
+          "is_in_channels"
+        ],
+        "title": "Placement",
+        "description": "Where a galaxy is for an observation, by its first component with an\norientation, or its first; null: one of them has none."
       },
       "PlacementInfo": {
         "properties": {
@@ -8774,6 +9845,164 @@
         ],
         "title": "PlacementInfo",
         "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), the least and the greatest\nof those of its rings (null if they have one), its systemic velocity\nas the channels measure it (km/s) and the name of its parameter, and\nwhether they are in the field and in the channels of the observation\n(null for what it or the galaxy has not)."
+      },
+      "Plane": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ArrayKind"
+          },
+          "array": {
+            "type": "string",
+            "title": "Array",
+            "description": "Its name among the arrays; (ny, nx)."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "display_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Range",
+            "description": "For the colours of the whole cube; null: none for its kind."
+          },
+          "data_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Range",
+            "description": "The least and the greatest of the cube; null: it has no value."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "array",
+          "unit",
+          "display_range",
+          "data_range"
+        ],
+        "title": "Plane"
+      },
+      "PlanesRequest": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item",
+            "description": "E.g. 'moment1'; null: the first."
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayKind"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "default": [
+              "data"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "const": "planes",
+            "title": "View",
+            "default": "planes"
+          },
+          "channel": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Channel",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PlanesRequest",
+        "description": "A channel of a cube, or a map."
+      },
+      "PlanesView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "planes",
+            "title": "View",
+            "default": "planes"
+          },
+          "channel": {
+            "type": "integer",
+            "title": "Channel"
+          },
+          "nchannels": {
+            "type": "integer",
+            "title": "Nchannels"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the channel, along the spectral axis; null: not known."
+          },
+          "planes": {
+            "items": {
+              "$ref": "#/components/schemas/Plane"
+            },
+            "type": "array",
+            "title": "Planes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "channel",
+          "nchannels",
+          "position",
+          "planes"
+        ],
+        "title": "PlanesView"
       },
       "Point": {
         "prefixItems": [
@@ -9135,76 +10364,9 @@
         "title": "Problem",
         "description": "What is wrong with options, as the library says it."
       },
-      "ProfilesView": {
+      "ProfilesRequest": {
         "properties": {
-          "data": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Data"
-          },
-          "model": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Model"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "npixels": {
-            "type": "integer",
-            "title": "Npixels"
-          },
-          "spectral": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spectral"
-          },
-          "unit": {
+          "item": {
             "anyOf": [
               {
                 "type": "string"
@@ -9213,20 +10375,49 @@
                 "type": "null"
               }
             ],
-            "title": "Unit"
+            "title": "Item",
+            "description": "E.g. 'moment1'; null: the first."
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayKind"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "default": [
+              "data"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "const": "profiles",
+            "title": "View",
+            "default": "profiles"
+          },
+          "seed_snr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Seed Snr",
+            "description": "That of the seeds of the mask of the signal; 0: every voxel.",
+            "default": 5
+          },
+          "mask_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Subject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What has the data whose signal is the mask; null: this."
           }
         },
+        "additionalProperties": false,
         "type": "object",
-        "required": [
-          "data",
-          "model",
-          "error",
-          "npixels",
-          "spectral",
-          "unit"
-        ],
-        "title": "ProfilesView",
-        "description": "The global profiles of the data of an observation and its model\n(see Profiles): the sum of each in each channel over the npixels\npixels of the footprint of the signal of the data (none where it has\nnone), and the error of that of the data (none without errors); and\nthe coordinates of the channels and their unit (as SpectrumView)."
+        "title": "ProfilesRequest",
+        "description": "The sums over the pixels where the data have signal."
       },
       "ProgressChanged": {
         "properties": {
@@ -9497,6 +10688,42 @@
         "title": "RangeInfo",
         "description": "The valid range of a parameter (see gbkfit's ValidRange): its ends\n(none where it has none) and whether each is out of it (exclusive)."
       },
+      "Reading": {
+        "properties": {
+          "spectral": {
+            "$ref": "#/components/schemas/SpectralReading",
+            "default": {}
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Of its values."
+          },
+          "plane": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plane",
+            "description": "Of an array of several images, from 0."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Reading",
+        "description": "How a dataset reads a file; null: as its header says."
+      },
       "Recipe": {
         "oneOf": [
           {
@@ -9605,6 +10832,28 @@
         "title": "RecipeChangesRequest",
         "description": "A recipe, and the one before it that it is compared with."
       },
+      "RefusedView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "refused",
+            "title": "View",
+            "default": "refused"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "problem"
+        ],
+        "title": "RefusedView",
+        "description": "A view that cannot be made: the others of its call are."
+      },
       "RegionMapInfo": {
         "properties": {
           "pixels": {
@@ -9706,6 +10955,34 @@
         ],
         "title": "RenderChanged",
         "description": "A render began to run long, reached a stage, or ended."
+      },
+      "Rotation": {
+        "properties": {
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions",
+            "description": "arcsec from its centre, positive towards its position angle."
+          },
+          "velocities": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Velocities",
+            "description": "km/s, as the spectral axis of the observation measures them: the\nsystemic velocity and v(R) sin i, minus on the other side."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "positions",
+          "velocities"
+        ],
+        "title": "Rotation",
+        "description": "The rotation of a galaxy along its major axis, on the line of sight,\nas an observation sees it."
       },
       "RotationInfo": {
         "properties": {
@@ -9906,6 +11183,45 @@
         ],
         "title": "RunInfo",
         "description": "A run: its manifest (see gbkfit.outputs), and if it is a run of a\nsetup of a project, the dataset of each observation it fitted, by\nname (None: an observation without data, or with data in place). The\nstatus of an interrupted run that was paused, which is to go on, is\n'paused'."
+      },
+      "RunModel": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "run",
+            "title": "Kind",
+            "default": "run"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "observation": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Observation",
+            "default": 0
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "The part whose light is seen alone; null: all of it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run"
+        ],
+        "title": "RunModel",
+        "description": "A run through one of its observations, at its best fit."
       },
       "RunRecipe": {
         "properties": {
@@ -10368,6 +11684,62 @@
         "title": "SetupInfo",
         "description": "A setup as the library describes it (see Setups.describe): its\nparameters, in the order of the library, its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data); and the\nexpressions of its derived values, by name, and the options of its\npriors on several parameters."
       },
+      "SetupModel": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its place among the setups, whether it is saved or not."
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Options"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: as it is saved."
+          },
+          "kind": {
+            "type": "string",
+            "const": "setup",
+            "title": "Kind",
+            "default": "setup"
+          },
+          "observation": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Observation",
+            "default": 0
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "The part whose light is seen alone; null: all of it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project",
+          "name"
+        ],
+        "title": "SetupModel",
+        "description": "A setup through one of its observations, at the starts of its\nparameters."
+      },
       "SetupObservedRequest": {
         "properties": {
           "path": {
@@ -10602,6 +11974,32 @@
         "title": "SetupRequest",
         "description": "A setup to describe: its path (of a project, relative to the\nworkspace) and its options (e.g. as it is edited, not saved yet)."
       },
+      "SkyFrame": {
+        "properties": {
+          "reference_pixel": {
+            "$ref": "#/components/schemas/Point",
+            "description": "The pixel at that point, from 0."
+          },
+          "pixel_scale": {
+            "$ref": "#/components/schemas/Point",
+            "description": "The size of the pixels; arcsec."
+          },
+          "rotation": {
+            "type": "number",
+            "title": "Rotation",
+            "description": "The position angle of the +y axis; degrees."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference_pixel",
+          "pixel_scale",
+          "rotation"
+        ],
+        "title": "SkyFrame",
+        "description": "Where pixels are on the sky, about the point that a model measures\npositions from."
+      },
       "SlitInfo": {
         "properties": {
           "centre": {
@@ -10699,6 +12097,185 @@
         "title": "Snapshot",
         "description": "The first event of a connection: all that the others change."
       },
+      "Source": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/GalaxyAlone"
+          },
+          {
+            "$ref": "#/components/schemas/GalaxyThrough"
+          },
+          {
+            "$ref": "#/components/schemas/SetupModel"
+          },
+          {
+            "$ref": "#/components/schemas/RunModel"
+          },
+          {
+            "$ref": "#/components/schemas/DataFileSource"
+          },
+          {
+            "$ref": "#/components/schemas/DatasetSource"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "data-file": "#/components/schemas/DataFileSource",
+            "dataset": "#/components/schemas/DatasetSource",
+            "galaxy": "#/components/schemas/GalaxyAlone",
+            "galaxy-through": "#/components/schemas/GalaxyThrough",
+            "run": "#/components/schemas/RunModel",
+            "setup": "#/components/schemas/SetupModel"
+          }
+        }
+      },
+      "SpectraRequest": {
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item",
+            "description": "E.g. 'moment1'; null: the first."
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayKind"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "Those that are not there are left out; a file of data has `data`\nalone.",
+            "default": [
+              "data"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "const": "spectra",
+            "title": "View",
+            "default": "spectra"
+          },
+          "region": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Pixel"
+              },
+              {
+                "$ref": "#/components/schemas/Box"
+              },
+              {
+                "$ref": "#/components/schemas/WholeField"
+              }
+            ],
+            "title": "Region",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "box": "#/components/schemas/Box",
+                "field": "#/components/schemas/WholeField",
+                "pixel": "#/components/schemas/Pixel"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "title": "SpectraRequest",
+        "description": "The spectrum of a pixel, or the sum over a region."
+      },
+      "SpectraView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "spectra",
+            "title": "View",
+            "default": "spectra"
+          },
+          "spectral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralAxis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "reduction": {
+            "type": "string",
+            "enum": [
+              "pixel",
+              "sum"
+            ],
+            "title": "Reduction"
+          },
+          "npixels": {
+            "type": "integer",
+            "title": "Npixels",
+            "description": "That a sum is over; its unit is that of a pixel."
+          },
+          "spectra": {
+            "items": {
+              "$ref": "#/components/schemas/Spectrum"
+            },
+            "type": "array",
+            "title": "Spectra"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "spectral_axis",
+          "reduction",
+          "npixels",
+          "spectra"
+        ],
+        "title": "SpectraView"
+      },
+      "SpectralAxis": {
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "enum": [
+              "velocity",
+              "frequency",
+              "wavelength"
+            ],
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity",
+          "unit",
+          "values"
+        ],
+        "title": "SpectralAxis",
+        "description": "The coordinate of every channel."
+      },
       "SpectralKind": {
         "type": "string",
         "enum": [
@@ -10712,6 +12289,87 @@
         ],
         "title": "SpectralKind",
         "description": "The kinds of the spectral axes of data: what their values are."
+      },
+      "SpectralReading": {
+        "properties": {
+          "rest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest"
+          },
+          "convention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DopplerConvention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Medium"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpectralReading",
+        "description": "What the spectral axis of a file is, where its header does not say:\nthe option `spectral` of a dataset. null: as its header says."
+      },
+      "Spectrum": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ArrayKind"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "unit",
+          "values"
+        ],
+        "title": "Spectrum"
       },
       "SpectrumView": {
         "properties": {
@@ -10789,6 +12447,31 @@
         ],
         "title": "StartRun",
         "description": "A setup to fit, as it is saved now, whatever changes later."
+      },
+      "Subject": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/GalaxyAlone"
+          },
+          {
+            "$ref": "#/components/schemas/GalaxyThrough"
+          },
+          {
+            "$ref": "#/components/schemas/SetupModel"
+          },
+          {
+            "$ref": "#/components/schemas/RunModel"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "galaxy": "#/components/schemas/GalaxyAlone",
+            "galaxy-through": "#/components/schemas/GalaxyThrough",
+            "run": "#/components/schemas/RunModel",
+            "setup": "#/components/schemas/SetupModel"
+          }
+        }
       },
       "Time": {
         "type": "string",
@@ -10880,6 +12563,102 @@
         "title": "UnreadableRun",
         "description": "A folder of a run that does not say what it is."
       },
+      "ViewAnswer": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlanesView"
+          },
+          {
+            "$ref": "#/components/schemas/SpectraView"
+          },
+          {
+            "$ref": "#/components/schemas/gbkfit_server__views__answers__ProfilesView"
+          },
+          {
+            "$ref": "#/components/schemas/gbkfit_server__views__answers__MomentsView"
+          },
+          {
+            "$ref": "#/components/schemas/gbkfit_server__views__answers__PVView"
+          },
+          {
+            "$ref": "#/components/schemas/RefusedView"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "view",
+          "mapping": {
+            "moments": "#/components/schemas/gbkfit_server__views__answers__MomentsView",
+            "planes": "#/components/schemas/PlanesView",
+            "profiles": "#/components/schemas/gbkfit_server__views__answers__ProfilesView",
+            "pv": "#/components/schemas/gbkfit_server__views__answers__PVView",
+            "refused": "#/components/schemas/RefusedView",
+            "spectra": "#/components/schemas/SpectraView"
+          }
+        }
+      },
+      "Views": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Of what was asked for and the files read: another one than before,\nand a file has changed."
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/ViewAnswer"
+            },
+            "type": "array",
+            "title": "Views"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "source",
+          "views"
+        ],
+        "title": "Views",
+        "description": "The views asked for, in their order; the names of the arrays of the\nfirst begin with `0/`."
+      },
+      "ViewsRequest": {
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/AnyView"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Views"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "of",
+          "views"
+        ],
+        "title": "ViewsRequest"
+      },
       "WaitingRun": {
         "properties": {
           "run": {
@@ -10930,6 +12709,19 @@
         ],
         "title": "WaitingRun",
         "description": "A run that waits for others, or whose process starts: its recipe is\nthat of the moment it was asked for."
+      },
+      "WholeField": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "field",
+            "title": "Kind",
+            "default": "field"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WholeField"
       },
       "WidthInfo": {
         "properties": {
@@ -10983,6 +12775,390 @@
         ],
         "title": "WorkspaceFolder",
         "description": "The folder that the server serves."
+      },
+      "gbkfit_server__views__answers__MomentsView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "moments",
+            "title": "View",
+            "default": "moments"
+          },
+          "maps": {
+            "items": {
+              "$ref": "#/components/schemas/MomentMap"
+            },
+            "type": "array",
+            "title": "Maps"
+          },
+          "mask": {
+            "type": "string",
+            "enum": [
+              "signal",
+              "data",
+              "none"
+            ],
+            "title": "Mask",
+            "description": "The voxels they are of: grown from seeds of signal; all those with a\nvalue in the data, which are their signal alone; or all."
+          },
+          "seed_snr": {
+            "type": "number",
+            "title": "Seed Snr"
+          },
+          "grown_to_snr": {
+            "type": "number",
+            "title": "Grown To Snr"
+          },
+          "noise": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "given",
+                  "measured"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noise",
+            "description": "How that of the data is known; null: it was not needed."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "channels": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Channels",
+            "description": "The first and the last."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "maps",
+          "mask",
+          "seed_snr",
+          "grown_to_snr",
+          "noise",
+          "line",
+          "channels"
+        ],
+        "title": "MomentsView",
+        "description": "Moment maps, and all that made them so."
+      },
+      "gbkfit_server__views__answers__PVView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "pv",
+            "title": "View",
+            "default": "pv"
+          },
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions",
+            "description": "Pixels from the centre, positive towards the angle."
+          },
+          "pixel_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixel Scale",
+            "description": "arcsec; null: not known."
+          },
+          "spectral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralAxis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "diagrams": {
+            "items": {
+              "$ref": "#/components/schemas/PV"
+            },
+            "type": "array",
+            "title": "Diagrams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "positions",
+          "pixel_scale",
+          "spectral_axis",
+          "diagrams"
+        ],
+        "title": "PVView"
+      },
+      "gbkfit_server__views__answers__ProfilesView": {
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "profiles",
+            "title": "View",
+            "default": "profiles"
+          },
+          "spectral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpectralAxis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known."
+          },
+          "npixels": {
+            "type": "integer",
+            "title": "Npixels",
+            "description": "That the sums are over; their unit is that of a pixel."
+          },
+          "spectra": {
+            "items": {
+              "$ref": "#/components/schemas/Spectrum"
+            },
+            "type": "array",
+            "title": "Spectra"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "view",
+          "spectral_axis",
+          "npixels",
+          "spectra"
+        ],
+        "title": "ProfilesView"
+      },
+      "gbkfit_server__views__measures__MomentsView": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "hdu": {
+            "type": "integer",
+            "title": "Hdu"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "path",
+          "hdu"
+        ],
+        "title": "MomentsView",
+        "description": "The quick moment maps of a cube, by their names (ny, nx)."
+      },
+      "gbkfit_server__views__measures__PVView": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions",
+            "description": "Pixels from the centre, positive towards the angle."
+          },
+          "spectral": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Spectral",
+            "description": "The coordinates of the channels."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "That of the channels; null without coordinates."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "The size of the pixels of the cube; arcsec, null: not known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "positions",
+          "spectral",
+          "unit",
+          "step"
+        ],
+        "title": "PVView",
+        "description": "A position-velocity diagram: the array 'pv' (channels, positions)."
+      },
+      "gbkfit_server__views__measures__ProfilesView": {
+        "properties": {
+          "data": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "model": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Model"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "npixels": {
+            "type": "integer",
+            "title": "Npixels"
+          },
+          "spectral": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "model",
+          "error",
+          "npixels",
+          "spectral",
+          "unit"
+        ],
+        "title": "ProfilesView",
+        "description": "The global profiles of the data of an observation and its model\n(see Profiles): the sum of each in each channel over the npixels\npixels of the footprint of the signal of the data (none where it has\nnone), and the error of that of the data (none without errors); and\nthe coordinates of the channels and their unit (as SpectrumView)."
       }
     }
   },

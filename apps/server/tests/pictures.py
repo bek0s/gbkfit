@@ -6,6 +6,7 @@ seen at 20 km/s) ask here: how the server is asked is written once, and
 can change without what is true.
 """
 
+import asyncio
 import dataclasses
 import io
 from typing import Any
@@ -14,18 +15,19 @@ import numpy as np
 from astropy.io import fits
 
 from gbkfit_server.describe.data_files import describe_data
-from gbkfit_server.rendering.setup import (
-    SetupFluxesRequest,
-    SetupObservedRequest,
+from gbkfit_server.rendering.evaluations import (
+    EvaluationRequest,
+    Evaluations,
+    FitsRequest,
+    ViewsRequest,
 )
-from gbkfit_server.views.datasets import Datasets
-from gbkfit_server.views.store import Views
+from gbkfit_server.rendering.setup import SetupFluxesRequest
 from gbkfit_server.workspace.workspace import Workspace
 
-from stand_ins import render_context
+from stand_ins import RendersHere
 
 
-# The room for the cubes that the views keep (bytes)
+# The room for what is kept for views (bytes)
 _ROOM = 2 ** 28
 
 
@@ -45,27 +47,29 @@ class Evaluated:
     """
     The model of a setup as its first observation sees it: its arrays by
     their kind and item (e.g. 'model', 'spectra'), with their units and
-    the paths of their pictures; where the galaxy is; and its rotation
-    along its major axis (its positions, and its velocities there).
+    what their pictures are asked for by; where the galaxy is; and its
+    rotation along its major axis (its positions, and its velocities
+    there).
     """
     arrays: dict[tuple[str, str], np.ndarray]
     units: dict[tuple[str, str], str]
-    paths: dict[tuple[str, str], str]
+    paths: dict[tuple[str, str], dict[str, Any]]
     placement: Any
     rotation: tuple[np.ndarray, np.ndarray] | None
 
 
 class Pictures:
     """
-    The pictures of a workspace with the project 'study'. The path of a
-    picture is that of a file of the project (e.g. 'data/cube.fits'), or
-    of an array of a model evaluated.
+    The pictures of a workspace with the project 'study'. A picture is
+    asked for by the path of a file of the project (e.g.
+    'data/cube.fits'), or by that of an array of a model evaluated.
     """
 
     def __init__(self, root):
         self._workspace = Workspace(root)
-        self._views = Views(self._workspace, _ROOM)
-        self._datasets = Datasets(self._workspace)
+        self._renders = RendersHere(root)
+        self._evaluations = Evaluations(
+            self._workspace, self._renders, _ROOM)
 
     def axes(self, path):
         """The number of pixels along each axis of a file, by CTYPE."""
@@ -82,86 +86,136 @@ class Pictures:
 
     def plane(self, path, channel):
         """A channel of a cube."""
-        return self._views.channel(_in_study(path), 0, channel)
+        view, arrays = self._view(path, view='planes', channel=channel)
+        return arrays[view.planes[0].array]
 
-    def spectrum(self, path, pixel=(None, None), box=None):
+    def spectrum(self, path, pixel=None, box=None):
         """
         The spectrum of a pixel (x, y), or the sum of those of a box
         (x0, x1, y0, y1, inclusive) or of all the pixels.
         """
-        path = _in_study(path)
-        cube = self._views.cube(path, 0)
+        region = dict(kind='field')
+        if pixel is not None:
+            region = dict(kind='pixel', x=pixel[0], y=pixel[1])
+        elif box is not None:
+            region = dict(
+                kind='box', x0=box[0], x1=box[1], y0=box[2], y1=box[3])
+        view, _ = self._view(path, view='spectra', region=region)
         return Spectrum(
-            self._views.spectrum(path, 0, *pixel, region=box),
-            cube.spectral, cube.unit)
+            _row(view.spectra[0].values),
+            np.array(view.spectral_axis.values), view.spectral_axis.unit)
 
     def moments(self, path, seed_snr=0):
         """
         The moment maps of a cube, by name (e.g. moment0): of all its
         voxels, or of those of its signal.
         """
-        return self._views.moments(_in_study(path), 0, seed_snr)
+        view, arrays = self._view(
+            path, view='moments', seed_snr=seed_snr, maps=[
+                'moment0', 'moment1', 'moment2', 'skewness',
+                'excess_kurtosis'])
+        return {map_.name: arrays[map_.array] for map_ in view.maps}
 
     def pv(self, path, position_angle):
         """
         The cut through the middle of a cube at a position angle: its
         positions (pixels), and its values (channels, positions).
         """
-        cut = self._views.pv(_in_study(path), 0, position_angle)
-        return cut.positions, cut.data
+        view, arrays = self._view(
+            path, view='pv', position_angle=position_angle)
+        return np.array(view.positions), arrays[view.diagrams[0].array]
 
-    def profiles(self, data, model, error):
+    def profiles(self, dataset):
         """
-        The sums of data, of a model and of errors in each channel, over
-        the pixels where the data have signal.
+        The sums of a dataset in each channel, and their errors, over
+        the pixels where it has signal.
         """
-        found = self._views.profiles(
-            *map(_in_study, (data, model, error)), snr=5)
-        return found.data, found.model, found.error
+        view, _ = self._view(
+            _of_dataset(dataset), view='profiles', kinds=['data', 'error'])
+        return tuple(_row(spectrum.values) for spectrum in view.spectra)
 
     def dataset_map(self, dataset, item):
         """A map of a dataset, as a fit has it."""
-        return self._datasets.map('study', dataset, item)[0]
+        view, arrays = self._view(
+            _of_dataset(dataset), view='planes', item=item)
+        return arrays[view.planes[0].array]
 
     def dataset_moments(self, dataset):
         """The moment maps of all the voxels of a dataset of a cube."""
-        return self._datasets.moments('study', dataset, snr=0).maps
+        return self.moments(_of_dataset(dataset))
 
     def evaluated(self, **setup):
         """The model of a setup of the project, at its starts."""
-        observed = self._render(SetupObservedRequest(
-            path='study/setups/tried.yaml', setup=setup))
-        arrays = {(a.kind, a.item): a for a in observed.arrays}
-        rotation = observed.rotation
+        of = dict(kind='setup', project='study', name='tried', content=setup)
+        evaluation, _ = asyncio.run(self._evaluations.evaluation(
+            EvaluationRequest(of=of), _stays))
+        arrays, units, paths = {}, {}, {}
+        for item in evaluation.items:
+            nchannels = item.shape[0] if len(item.shape) == 3 else 1
+            for kind in item.kinds:
+                key = kind, item.name
+                paths[key] = dict(of, item=item.name, array_kind=kind)
+                arrays[key] = np.stack([
+                    self.plane(paths[key], channel)
+                    for channel in range(nchannels)])
+                units[key] = item.unit
+        rotation = evaluation.rotation
         return Evaluated(
-            {key: a.cube.values for key, a in arrays.items()},
-            {key: a.unit for key, a in arrays.items()},
-            {key: self._views.put(a.cube) for key, a in arrays.items()},
-            observed.placement,
+            arrays, units, paths, evaluation.placement,
             None if rotation is None else (
                 np.array(rotation.positions), np.array(rotation.velocities)))
 
     def flux(self, **setup):
         """The flux of the model of a setup, and its unit."""
-        light = self._render(SetupFluxesRequest(
-            path='study/setups/tried.yaml', setup=setup))
+        light = asyncio.run(self._renders.render(SetupFluxesRequest(
+            path='study/setups/tried.yaml', setup=setup)))
         return light.total, light.unit
 
     def header(self, path):
-        """The header of the FITS file of the model of a setup."""
-        with fits.open(io.BytesIO(self._views.fits(path, 'model'))) as hdus:
+        """The header of the FITS file of an array of a model."""
+        of, array = _asked(path)
+        file = asyncio.run(self._evaluations.fits(FitsRequest(
+            of=of, item=array['item'], kind=array['kinds'][0]), _stays))
+        with fits.open(io.BytesIO(file)) as hdus:
             return hdus[0].header.copy()
 
     def _described(self, path):
         """What the headers of a file of one array say of it."""
-        (array,) = describe_data(self._workspace, _in_study(path))
+        (array,) = describe_data(self._workspace, f'study/{path}')
         return array
 
-    def _render(self, request):
-        with render_context(self._workspace, dict(type='host')) as context:
-            return request.render(context)
+    def _view(self, path, **view):
+        """A view, and its arrays; one that is refused is a mistake."""
+        of, array = _asked(path)
+        answer, arrays = asyncio.run(self._evaluations.views(
+            ViewsRequest(of=of, views=[array | view]), _stays))
+        (found,) = answer.views
+        assert found.view == view['view'], found
+        return found, arrays
 
 
-def _in_study(path):
-    """The path of a file of the project; of a model, as it is."""
-    return path if path.startswith('@') else f'study/{path}'
+async def _stays():
+    """The client of a picture does not go away."""
+    await asyncio.Event().wait()
+
+
+def _of_dataset(dataset):
+    """What the pictures of a dataset are asked for by."""
+    return dict(kind='dataset', project='study', dataset=dataset)
+
+
+def _asked(path):
+    """
+    What a picture is of, by the path of a file of the project or that
+    of an array of a model; and what of it.
+    """
+    if isinstance(path, str):
+        return dict(kind='data-file', file=f'study/{path}'), {}
+    of = dict(path)
+    item, kind = of.pop('item', None), of.pop('array_kind', None)
+    return of, {} if kind is None else dict(item=item, kinds=[kind])
+
+
+def _row(values):
+    """The values of a series, NaN where there is none."""
+    return np.array(values, dtype=float)

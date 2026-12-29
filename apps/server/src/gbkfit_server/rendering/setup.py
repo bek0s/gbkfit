@@ -4,7 +4,6 @@ it: as one of its observations sees it, and the fluxes of its light.
 """
 
 import contextlib
-import os
 from collections.abc import Generator, Mapping
 from typing import Any
 
@@ -15,7 +14,7 @@ from pydantic import BaseModel
 import gbkfit.migration
 import gbkfit.outputs
 import gbkfit.setup
-from gbkfit.config import FORMAT_VERSION, config_text, paths_relative_to
+from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit.observation import ObservationGroup
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.scene.cube_lines import lines_in_cube
@@ -29,7 +28,7 @@ from gbkfit_server.scene.placement import (
 from gbkfit_server.scene.rotation import major_rotation
 
 from .context import RenderContext
-from .notes import NotedWarnings
+from .fitted import evaluated_setup
 from .observed import Merits, Observed, collect_observed
 from .request import file_title
 
@@ -73,30 +72,14 @@ class _SetupAsked(BaseModel):
         Invalid
             If the setup has an error, or no observation of the index.
         """
-        context.tell('setting up')
         filename = context.workspace.path(self.path)
         with input_errors():
             texts = current_texts(filename) if self.setup is None \
                 else setup_texts(filename, self.setup)
-            description = gbkfit.setup.describe(filename, texts)
-            errors = [
-                p for p in description.problems if p.severity == 'error']
-            if errors:
-                raise Invalid(str(errors[0]))
-            group, space = description.group, description.params
-            if group is None or space is None:
-                raise Invalid("the setup has no galaxies and observations")
-            if not 0 <= self.observation < group.nobservations():
-                raise Invalid(
-                    f"the setup has no observation {self.observation}")
-            with NotedWarnings(notes):
-                with paths_relative_to(description.root or os.getcwd()):
-                    loaded = gbkfit.setup.Setup(
-                        group, space, description.likelihoods,
-                        driver=context.driver)
-                with loaded:
-                    context.tell('evaluating')
-                    yield loaded, loaded.evaluate(space.free_reference())
+        with evaluated_setup(
+                context, filename, texts, self.observation, notes) as (
+                _, loaded, evaluation):
+            yield loaded, evaluation
 
 
 class SetupFluxesRequest(_SetupAsked):

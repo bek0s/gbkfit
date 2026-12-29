@@ -28,3 +28,22 @@ def names_in(project, folder):
     return [
         piece['name'] for piece in project['pieces']
         if piece['folder'] == folder]
+
+
+def evaluated(client, of, *views):
+    """
+    Return the evaluation of a subject by a client of the API, with its
+    views, and their arrays.
+    """
+    return read_arrays(client.post(
+        '/api/v1/evaluations', json=dict(of=of, views=views)))
+
+
+def viewed(client, of, *views):
+    """
+    Return views of a model or of data by a client of the API, and their
+    arrays.
+    """
+    header, arrays = read_arrays(client.post(
+        '/api/v1/views', json=dict(of=of, views=views)))
+    return header['views'], arrays

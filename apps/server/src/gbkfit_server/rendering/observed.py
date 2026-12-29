@@ -17,7 +17,7 @@ import gbkfit.setup
 from gbkfit.config import paths_relative_to
 from gbkfit.dataset import dataset_parser
 from gbkfit.grid import GridData, SpectraData
-from gbkfit.model import Galaxy, galaxy_parser
+from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, draw_mocks, observation_parser
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
@@ -35,6 +35,7 @@ from gbkfit_server.views.instruments import psf_axes
 from .context import RenderContext
 from .notes import NotedWarnings
 from .request import galaxy_title
+from .through import shifted
 
 
 __all__ = [
@@ -281,8 +282,9 @@ class ObservedRequest(BaseModel):
                 with paths_relative_to(root):
                     galaxy = galaxy_parser.load(self.galaxy)
                 group = ObservationGroup([galaxy], [seen])
-                values = _shifted(
-                    galaxy, param_values(group, self.properties), self.shift)
+                values = shifted(
+                    galaxy, param_values(group, self.properties),
+                    self.shift or (0, 0))
                 plan = group.plan(context.driver)
                 mock = None
                 if self.noise and seen.noise() is not None:
@@ -399,28 +401,3 @@ def _middle_channel(
     if not light.sum() > 0:
         return None
     return int(np.searchsorted(np.cumsum(light), light.sum() / 2))
-
-
-def _shifted(
-        galaxy: Galaxy, values: Mapping[str, Any],
-        shift: tuple[float, float] | None
-) -> dict[str, Any]:
-    """
-    Return the values of the parameters of a galaxy moved on the sky by
-    a shift (x, y; arcsec), if given: the centre of each of its
-    components (of every ring, of a vector) moved by it, once for a
-    centre that several share.
-    """
-    moved = dict(values)
-    if shift is None:
-        return moved
-    names = set()
-    for index in range(len(galaxy.components())):
-        frame = galaxy.component_frame_params(index)
-        for name, delta in ((frame.x, shift[0]), (frame.y, shift[1])):
-            if name is None or name in names:
-                continue
-            names.add(name)
-            value = np.asarray(moved[name], dtype=float) + delta
-            moved[name] = float(value) if value.ndim == 0 else value
-    return moved

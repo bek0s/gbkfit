@@ -28,6 +28,7 @@ from gbkfit_server.preferences import (
     PreferencesFile,
 )
 from gbkfit_server.processes.memory import return_memory
+from gbkfit_server.rendering.evaluations import Evaluations
 from gbkfit_server.rendering.pool import (
     Render,
     RenderChanged,
@@ -148,6 +149,7 @@ class Server:
     recipes : Recipes
     exports : Exports
     renders : Renderer
+    evaluations : Evaluations
     preferences : PreferencesFile
     """
 
@@ -184,6 +186,8 @@ class Server:
             else RenderPool(
                 self.workspace, self.events, self._pictures_driver,
                 limits.renders, limits.quick)
+        self.evaluations = Evaluations(
+            self.workspace, self.renders, limits.cube_bytes)
 
     def identity(self, pages: Iterable[str]) -> ServerIdentity:
         """
@@ -261,5 +265,6 @@ class Server:
     async def _release(self) -> None:
         """Release what nothing uses."""
         self.views.release(self._limits.unused)
+        self.evaluations.release(self._limits.unused)
         await self.renders.release(self._limits.unused)
         return_memory()

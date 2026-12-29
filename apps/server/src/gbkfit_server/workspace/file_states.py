@@ -60,6 +60,10 @@ class FileStates:
 
         return cls(tuple((path, read(path)) for path in sorted(set(paths))))
 
+    def __add__(self, other: Self) -> Self:
+        """Return these files and others."""
+        return type(self)(self.states + other.states)
+
     def are_current(self) -> bool:
         """Check whether every file is as it was read."""
         return all(_state(path) == state for path, state in self.states)

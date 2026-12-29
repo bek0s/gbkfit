@@ -17,6 +17,7 @@ from .context import RenderContext
 
 
 __all__ = [
+    'field_width',
     'galaxy_centre',
     'load_galaxy',
     'reference_pixel'
@@ -56,7 +57,15 @@ def load_galaxy(
     with input_errors(), paths_relative_to(root):
         galaxy = galaxy_parser.load(dict(options))
         radius = largest_radius(galaxy)
-    return galaxy, radius, 2 * _MARGIN * radius / size
+    return galaxy, radius, field_width(radius) / size
+
+
+def field_width(radius: float) -> float:
+    """
+    Return the width of the field of a render of a galaxy of the given
+    largest radius (arcsec).
+    """
+    return 2 * _MARGIN * radius
 
 
 def reference_pixel(
