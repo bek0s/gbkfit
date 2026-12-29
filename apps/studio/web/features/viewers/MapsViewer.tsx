@@ -8,7 +8,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { beamAt } from '@/entities/dataset/arrays';
 import type { ArrayInfo } from '@/shared/api/contract';
-import { useDatasetMap, useMap, type DatasetOf } from '@/shared/api/queries';
+import type { DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { MapField, MapPanel, SelectTools, useMapLook } from '@/shared/map/MapPanel';
@@ -19,7 +19,8 @@ import { Failure } from '@/shared/ui/state/Note';
 import { PictureBody } from '@/shared/ui/view/Picture';
 import { ToolBar } from '@/shared/ui/view/ToolBar';
 import { type PictureText, ViewTabs } from '@/shared/ui/view/ViewTabs';
-import type { Layer } from './CubeViewer';
+import type { Layer } from './layers';
+import { useMapLayer } from './reads';
 
 // (the most maps with a tab of their own)
 const TABS = 4;
@@ -79,29 +80,23 @@ export function MapsViewer({
   // (a map gone, the first; a layer it has not, its data)
   const map = maps.find((m) => m.key === mapKey) ?? maps[0];
   const layer = map.layers.find((l) => l.key === layerKey) ?? map.layers[0];
-  const plane = useMap(layer);
   const isData = layer.key === 'data';
-  const fitted = useDatasetMap(isData ? dataset : null, map.key).data;
-  const isFitted = isData && dataset !== null && fitted !== undefined;
-  const values = isFitted ? fitted.values : plane.data?.values;
-  const counted = isFitted
-    ? fitted.values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0)
-    : null;
-  // (the mask, 0 to 1; the data and the errors over the range of their
-  // values, as the map's colours run)
-  const colours = layer.key === 'data' ? map.colours : 'sequential';
-  const range: [number, number] = values
-    ? layer.key === 'mask'
-      ? [0, 1]
-      : robustRange(values, colours)
-    : [0, 1];
+  const { values, unit, isFitted, error } = useMapLayer(map.key, layer, dataset);
+  // (how many of its pixels are fitted, told if not all are)
+  const counted =
+    values && isFitted
+      ? values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0)
+      : undefined;
+  const colours = isData ? map.colours : 'sequential';
+  // (the mask, 0 to 1)
+  const range: [number, number] =
+    values && layer.key !== 'mask' ? robustRange(values, colours) : [0, 1];
   const look = useMapLook([ny, nx], frame, { selection, onSelection });
   const shownText = texts?.find(({ key }) => key === text);
   const [items, more] = useMemo(() => {
     const tabs = maps.map((m) => ({ value: m.key, label: m.title }));
     return tabs.length > TABS ? [tabs.slice(0, TABS - 1), tabs.slice(TABS - 1)] : [tabs, []];
   }, [maps]);
-  const unit = unitText(isFitted ? fitted.unit : layer.unit);
   return (
     <>
       <ViewTabs
@@ -138,14 +133,14 @@ export function MapsViewer({
               look={look}
               title={isData ? map.title : `${map.title}, ${layer.title.toLowerCase()}`}
               about={
-                counted !== null && values && counted < values.length
+                counted !== undefined && values && counted < values.length
                   ? `${counted} of ${values.length} pixels are fitted`
                   : undefined
               }
               values={values ?? null}
               range={range}
               diverging={colours !== 'sequential'}
-              unit={unit}
+              unit={unitText(unit)}
               stretchKey={`${map.key}/${layer.key}`}
               beam={beamAt(beam, null)}
               out={isData ? out : null}
@@ -153,7 +148,7 @@ export function MapsViewer({
               onOutline={onCrop}
               numbers={onCrop !== undefined}
               label={`The ${layer.title.toLowerCase()} of ${map.title}`}
-              note={plane.error ? <Failure>{plane.error.message}</Failure> : null}
+              note={error ? <Failure>{error.message}</Failure> : null}
             />
           </PictureBody>
         </>

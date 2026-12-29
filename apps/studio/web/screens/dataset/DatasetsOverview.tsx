@@ -30,7 +30,7 @@ import {
   type RowValues,
   type TableRow,
 } from '@/features/blocks/BlockTable';
-import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
+import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import type { ArrayInfo } from '@/shared/api/contract';
 import { useBlockPath, usePiece, usePreparation, useProject } from '@/shared/api/queries';
 import { significant } from '@/shared/lib/format';

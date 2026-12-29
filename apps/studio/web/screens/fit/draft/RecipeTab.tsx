@@ -65,7 +65,7 @@ import {
   useFitterOptions,
 } from '@/features/options/fitterOptions';
 import { OptionRows, type RowsContext } from '@/features/options/OptionRows';
-import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
+import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { call } from '@/shared/api/client';
 import {
   blockPath,

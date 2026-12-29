@@ -91,3 +91,11 @@ export function unitOfMoment(key: MomentKey, unit: string | null): string {
 // The signal-to-noise ratio from which the moments of data are measured, at
 // first (see the views of the server)
 export const MOMENTS_SNR = 5;
+
+// The line of a cube that its moments are about: that chosen, if it is one of
+// them, or else the first (null: a cube of one line, or of lines not known,
+// whose moments are of all its channels)
+export function lineShown(lines: string[], chosen: string | null): string | null {
+  if (lines.length < 2) return null;
+  return chosen !== null && lines.includes(chosen) ? chosen : lines[0];
+}

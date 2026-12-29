@@ -1,7 +1,12 @@
 // What the views of a board ask the server for, each as what it compares (see
 // Compared). The pictures and the plots take these and ask for nothing.
-import { FIRST_MOMENTS, momentOfItem, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
-import { lineShown } from '@/features/viewers/LinePick';
+import {
+  FIRST_MOMENTS,
+  lineShown,
+  momentOfItem,
+  MOMENTS_SNR,
+  unitOfMoment,
+} from '@/entities/dataset/moments';
 import {
   useChannelsOf,
   useMaps,

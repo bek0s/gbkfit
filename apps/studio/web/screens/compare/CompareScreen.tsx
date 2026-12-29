@@ -32,7 +32,7 @@ import { useBlockHead } from '@/features/blocks/BlockMenu';
 import { ScreenHead } from '@/features/blocks/ScreenHead';
 import { joinPath } from '@/features/data-files/FilePicker';
 import { useEditedBlock } from '@/features/drafts/useEditedBlock';
-import { DatasetThumbnail } from '@/features/viewers/Thumbnail';
+import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
 import { blockPath, useFittedRuns, usePiece, useProject } from '@/shared/api/queries';
 import { grouped, significant, when } from '@/shared/lib/format';
 import type { Problem } from '@/shared/lib/problems';

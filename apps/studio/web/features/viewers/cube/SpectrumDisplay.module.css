@@ -1,9 +1,9 @@
 @layer screens {
-  .display {
+  .panel {
     padding: 6px 12px 12px;
     font: var(--text-body);
   }
-  .display h3 {
+  .panel h3 {
     margin: 0;
     padding: 4px 0 6px;
     font: var(--text-label);

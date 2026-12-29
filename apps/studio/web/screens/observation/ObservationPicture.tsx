@@ -21,7 +21,7 @@
 // Of a kind it does not draw, it is a note alone.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
+import { lineShown, MOMENTS_SNR, unitOfMoment } from '@/entities/dataset/moments';
 import { isObject, type Options } from '@/entities/library/schema';
 import type { Ellipse } from '@/entities/observation/observationOptions';
 import {
@@ -45,7 +45,7 @@ import {
   type TestKnobs,
 } from '@/entities/observation/testGalaxy';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
-import { LinePick, lineShown } from '@/features/viewers/LinePick';
+import { LinePick } from '@/features/viewers/LinePick';
 import {
   blockPath,
   useGalaxyRender,

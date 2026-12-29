@@ -6,7 +6,6 @@
 // the colour of the page. In a square, it keeps its shape on the sky (its
 // pixels of a ratio of their height to their width), its pixels sharp.
 import { useEffect, useRef } from 'react';
-import { useDatasetPicture } from '@/shared/api/queries';
 import { useRamp } from '@/shared/design/ramp';
 import { paintRaster } from '@/shared/map/paint';
 import { robustRange } from '@/shared/map/range';
@@ -40,32 +39,5 @@ export function Thumbnail({
     <span className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }}>
       <canvas ref={canvas} style={{ width: width * scale, height: height * ratio * scale }} />
     </span>
-  );
-}
-
-// A dataset of a project drawn small (see useDatasetPicture): of a cube,
-// its light; of maps, its velocities, if it has them
-export function DatasetThumbnail({
-  project,
-  dataset,
-  label,
-  size,
-}: {
-  project: string;
-  dataset: string | Record<string, unknown> | null;
-  label: string;
-  size?: number;
-}) {
-  const picture = useDatasetPicture(project, dataset).data;
-  return (
-    <Thumbnail
-      values={picture?.values ?? null}
-      width={picture?.width ?? 0}
-      height={picture?.height ?? 0}
-      diverging={picture?.kind === 'velocity'}
-      ratio={picture?.pixel_ratio}
-      size={size}
-      label={`The dataset ${label}`}
-    />
   );
 }

@@ -1,16 +1,8 @@
+// The line that moment maps are about, chosen among those of their cube, if
+// there are several: the moments of several at once would mix them.
+import { lineShown } from '@/entities/dataset/moments';
 import { Select } from '@/shared/ui/field/Select';
-// The line that moment maps are about, chosen among those of their cube:
-// the moments of several at once would mix them.
 
-// The line shown of those of a cube: that chosen, if it is one of them, or
-// else the first (null: a cube of one line, or of lines not known, whose
-// moments are of all its channels)
-export function lineShown(lines: string[], chosen: string | null): string | null {
-  if (lines.length < 2) return null;
-  return chosen !== null && lines.includes(chosen) ? chosen : lines[0];
-}
-
-// The menu of the lines of a cube (nothing, if there are not several)
 export function LinePick({
   lines,
   chosen,

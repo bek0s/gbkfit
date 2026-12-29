@@ -23,7 +23,8 @@ import {
   type Item,
   type Resolved,
 } from '@/entities/dataset/dataset';
-import { CubeViewer, type Layer } from '@/features/viewers/CubeViewer';
+import { CubeViewer } from '@/features/viewers/CubeViewer';
+import type { Layer } from '@/features/viewers/layers';
 import { MapsViewer, type MapItem } from '@/features/viewers/MapsViewer';
 import { useMaps, type DatasetOf } from '@/shared/api/queries';
 import { frameOf } from '@/shared/lib/sky';
