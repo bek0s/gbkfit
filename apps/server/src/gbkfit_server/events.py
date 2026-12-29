@@ -1,6 +1,7 @@
 """
-The events of the server, which its clients follow, each a shape of the
-contract (see ServerEvent); and the one count of what changes in it.
+The events of the server, which its clients follow; and the one count of
+what changes in it. Each event is a shape of the contract, beside what
+it tells of: server.ServerEvent names them all.
 """
 
 import asyncio

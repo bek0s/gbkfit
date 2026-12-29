@@ -3,16 +3,20 @@ gbkfit-server
 
 The server of GBKFIT: it serves the projects of a folder (see
 ``gbkfit.project``) over HTTP, to the Studio and other clients: their
-files, their fits and preparations of data (run by ``python -m
-gbkfit.tasks``), and their events.
+files, pictures of their data and models, their fits and preparations of
+data (run by ``python -m gbkfit.tasks``), and their events.
 
 Run it with ``gbkfit-server [FOLDER]``; it prints the link to connect
 with. Its API is versioned (``/api/v1``), and its contract is
-``openapi.json`` (``python -m gbkfit_server.api > openapi.json``). A change
-of a piece or of the notes names the revision it is based on (``If-Match``),
-and is refused if there is another by now.
+``openapi.json``. A change of a piece or of the notes names the revision
+it is based on (``If-Match``), and is refused if there is another by now.
 
-The code is in layers, each over those after it:
+Install it from this directory with ``pip install .`` (it needs gbkfit).
+
+The code
+--------
+
+It is in layers, each over those after it:
 
 - ``api``: the routes (FastAPI), thin over the rest, which is plain Python
   without the web framework;
@@ -24,11 +28,46 @@ The code is in layers, each over those after it:
 - ``scene`` (where the light of a model is for an observation) and
   ``preferences`` (of the user of the pages);
 - ``workspace``: the projects of the folder, with their files;
-- ``processes``: the workers, what is said to them, and the answers of
-  arrays;
+- ``processes`` (the workers, what is said to them, and the answers of
+  arrays) and ``shared_work`` (what several clients ask for at once);
 - ``errors``, ``events``, ``background`` and ``settings``;
 - ``model``: the base of the shapes of the contract, and those shared.
 
-``lint-imports`` checks them (see ``pyproject.toml``).
+The docstring of each package says what its modules are for.
 
-Install it from this directory with ``pip install .`` (it needs gbkfit).
+Add to it
+---------
+
+A view of cubes (e.g. their moments)
+    What is asked for in ``views/requests.py``, and in ``AnyView``; what is
+    answered in ``views/answers.py``, and in ``ViewAnswer``; and a function
+    in ``views/cut.py``, which ``cut`` calls. ``/views`` and
+    ``/evaluations`` then take it.
+A render (e.g. of a galaxy in 3d)
+    In ``rendering``, what has a ``title`` and a method ``render``, which a
+    worker calls (see ``RenderRequest``); and a route that gives it to
+    ``server.renders.render``. If it has a ``model_key``, the worker keeps
+    what it loads (see ``RenderContext.loaded``).
+An event (e.g. of a run that changed)
+    A shape whose ``type`` is its name, beside what it tells of; in
+    ``ServerEvent`` of ``server.py``, and what it changes in ``Snapshot``.
+    ``Events.publish`` tells it.
+A route
+    In the module of its subject in ``api/routes``. What it takes and
+    answers are shapes (see ``model.Model``) of the package that does the
+    work.
+
+Then write the contract again (``python -m gbkfit_server.api >
+openapi.json``), and the types of the page (``npm run api``, see
+``../studio``).
+
+Check it
+--------
+
+With ``pip install --group check``: ``ruff check``, ``lint-imports`` (the
+layers), ``pyright`` and ``pytest``. The tests of a module alone are in
+the folder of its package in ``tests``. What clients are told is tested in
+``tests/api``, by subject: most of ``describe``, ``scene`` and
+``rendering`` is tested there. The modules beside these folders are what
+tests share, e.g. projects (``builders.py``) and what stands in for the
+workers (``stand_ins.py``).
