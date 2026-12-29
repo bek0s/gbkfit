@@ -1,7 +1,6 @@
 // The home of the project: what was opened last and its notes (its
-// README.md), beside the table of its fits. Until a fit has run, it leads
-// to the first one in four steps: above the fits, or alone, while the
-// project has nothing yet.
+// README.md), beside the table of its fits; while it has none, what leads
+// to the first one, in four steps.
 import { useState } from 'react';
 import { useNotes, useProject, useSaveNotes } from '../api/queries';
 import { when } from '../components/format';
@@ -33,12 +32,13 @@ export function Home() {
         }
         picture={
           <div className="home-fits">
-            {info?.runs.length === 0 && <Steps />}
-            {fits.length > 0 && (
+            {fits.length > 0 ? (
               <>
                 <TableHeading title="Fits" count={fits.length} />
                 <FitTable project={project} fits={fits} />
               </>
+            ) : (
+              info && <Steps />
             )}
           </div>
         }
@@ -50,18 +50,14 @@ export function Home() {
 // The four steps to a first fit, each with whether it is done and what
 // makes it: the first not done stands out
 function Steps() {
-  const { project, go } = useStudio();
   const start = useStart();
-  const info = useProject(project).data;
+  const info = useProject(useStudio().project).data;
   const has = (folder: string) => (info?.pieces[folder] ?? []).length > 0;
-  // (the fit made last: to run)
-  const times = Object.entries(info?.modified.setups ?? {}).sort(([, a], [, b]) => a.localeCompare(b));
-  const fit = times.at(-1)?.[0];
   const steps = [
-    { title: 'Data', act: 'New dataset', run: () => start('datasets'), done: has('datasets') },
-    { title: 'How it was observed', act: 'New observation', run: () => start('observations'), done: has('observations') },
-    { title: 'A model', act: 'New galaxy', run: () => start('galaxies'), done: has('galaxies') },
-    { title: 'The fit', ...(fit === undefined ? { act: 'New fit', run: () => start('setups') } : { act: 'Open fit', run: () => go({ kind: 'block', folder: 'setups', name: fit }) }), done: false },
+    { title: 'Data', act: 'New dataset', folder: 'datasets', done: has('datasets') },
+    { title: 'How it was observed', act: 'New observation', folder: 'observations', done: has('observations') },
+    { title: 'A model', act: 'New galaxy', folder: 'galaxies', done: has('galaxies') },
+    { title: 'The fit', act: 'New fit', folder: 'setups', done: false },
   ];
   const next = steps.findIndex((step) => !step.done);
   return (
@@ -72,7 +68,7 @@ function Steps() {
           <li key={step.title} data-done={step.done || undefined}>
             <span>{step.done ? '✓' : i + 1}</span>
             <b>{step.title}</b>
-            <Button kind={i === next ? 'primary' : undefined} onClick={step.run}>
+            <Button kind={i === next ? 'primary' : undefined} onClick={() => start(step.folder)}>
               {step.act}
             </Button>
           </li>
