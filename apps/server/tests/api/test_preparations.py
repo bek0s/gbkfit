@@ -274,7 +274,7 @@ def test_what_is_wrong_with_a_preparation_is_said(client, folder, prepare):
             | given)
         assert response.status_code == 422
         return response.json()['detail']
-    assert 'out of the workspace' in refused(
+    assert "no file '../out.fits'" in refused(
         options=dict(file_d='../out.fits'))
     # Of moment maps, a list
     assert refused(

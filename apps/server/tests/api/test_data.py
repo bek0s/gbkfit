@@ -189,9 +189,11 @@ def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
     assert cards(array='ERR').status_code == 404
     assert client.get('/api/v1/data-headers/../outside.fits').status_code in (
         400, 404)
-    assert client.get(
-        '/api/v1/data-headers/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
-    ).status_code == 422
+    # A header is read wherever its file is, but only what is in the
+    # workspace is deleted
+    out = '/api/v1/data-{}/study/data/%2E%2E/%2E%2E/%2E%2E/x.fits'
+    assert client.get(out.format('headers')).status_code == 404
+    assert client.delete(out.format('files')).status_code == 422
 
 
 def test_a_stated_unit_replaces_bunit_and_the_grid_its_references(

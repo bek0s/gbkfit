@@ -137,7 +137,7 @@ def test_a_project_of_an_older_gbkfit_is_updated_beside_a_copy(client, root):
     # A workspace that is a project has its copy beside it too
     make_older(root)
     assert migrate_project(Workspace(str(study)), '.').backup \
-        == '../study_old_3'
+        == str(study.with_name('study_old_3'))
 
 
 def test_nothing_is_written_in_a_project_of_an_older_gbkfit(

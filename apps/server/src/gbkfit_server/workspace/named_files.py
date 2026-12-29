@@ -15,7 +15,8 @@ from gbkfit_server.model import OptionPath
 
 __all__ = [
     'NamedFile',
-    'named_files'
+    'named_files',
+    'named_path'
 ]
 
 
@@ -54,6 +55,14 @@ def named_files(
     """
     for leaf in setup_leaves(config):
         if leaf.kind == 'file':
-            with paths_relative_to(root):
-                path = os.path.abspath(resolve_path(leaf.value))
-            yield NamedFile(leaf.path, leaf.value, path)
+            yield NamedFile(
+                leaf.path, leaf.value, named_path(leaf.value, root))
+
+
+def named_path(given: str, root: str) -> str:
+    """
+    Return the absolute path of a file that an option gives, relative to
+    a folder.
+    """
+    with paths_relative_to(root):
+        return os.path.abspath(resolve_path(given))

@@ -3,7 +3,6 @@ What a dataset of a project is, by the headers of its files, and what is
 wrong with it, for a list of them.
 """
 
-import os
 import time
 from collections.abc import Iterator, Mapping
 from typing import Any
@@ -24,6 +23,7 @@ from gbkfit_server.model import (
 )
 from gbkfit_server.workspace.drafts import Draft
 from gbkfit_server.workspace.file_states import NO_FILES, FileStates
+from gbkfit_server.workspace.named_files import named_path
 from gbkfit_server.workspace.named_pieces import resolve_pieces
 from gbkfit_server.workspace.reading import Reading, SpectralReading
 from gbkfit_server.workspace.workspace import Workspace
@@ -94,23 +94,18 @@ def check_dataset(
             DatasetCheck(name=name, problems=(problem,), files=()),
             NO_FILES, is_of_these=False)
     options = resolved.config['datasets'][0]
-    named = dict(_named_arrays(options))
-    folder = workspace.relative(project.path)
-    try:
-        problems = dataset_problems(
-            workspace, Draft(project=folder, content=options)).problems
-    except Invalid:
-        # A file is out of the workspace, as its own problem says
-        problems = ()
-    records = [
-        preparation_path(os.path.join(project.path, file))
-        for file in named.values()]
+    named = {
+        option: named_path(file, project.path)
+        for option, file in _named_arrays(options)}
+    problems = dataset_problems(workspace, Draft(
+        project=workspace.relative(project.path), content=options)).problems
+    records = map(preparation_path, named.values())
     return Found(
         DatasetCheck(
             name=name, problems=problems,
             files=tuple(
                 _dataset_file(
-                    workspace, os.path.join(folder, file), options, option)
+                    workspace, workspace.relative(file), options, option)
                 for option, file in named.items())),
         resolved.files + FileStates.of(records, since),
         is_of_these=True)
@@ -131,8 +126,8 @@ def _dataset_file(
         workspace: Workspace, file: str, options: Options, option: OptionPath
 ) -> DatasetFile:
     """
-    Return what the file of an option of a dataset has (the file in the
-    workspace).
+    Return what the file of an option of a dataset has (the file as
+    clients call it).
     """
     array, problem, is_prepared = None, None, False
     try:

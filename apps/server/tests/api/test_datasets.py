@@ -205,11 +205,83 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
     assert [p for p in problems if p['severity'] == 'error'] == [dict(
         severity='error', path=['error'],
         message='errors 6×5 · must match the data, 5×4')]
-    # None out of the workspace
-    dataset['error'] = '../../outside.fits'
-    response = client.post('/api/v1/descriptions/dataset', json=dict(
-        project='study', content=dataset))
-    assert response.status_code == 422
+
+
+def test_the_files_of_a_dataset_can_be_anywhere(
+        client, root, tmp_path_factory, monkeypatch):
+    # As on the command line: on another disk, or in the home folder
+    disk = tmp_path_factory.mktemp('disk')
+    monkeypatch.setenv('HOME', str(disk))
+    write_data(root)
+    pathlib.Path(root, 'study/data/map.fits').rename(disk / 'map.fits')
+    outside = str(disk / 'map.fits')
+    for name, file in dict(far=outside, home='~/map.fits').items():
+        pieces.create(client, 'datasets', name, dict(
+            type='pixel_brightness', data=file, error=0.1))
+        assert [problem['message'] for problem in described(
+            client, 'dataset', pieces.read(
+                client, 'datasets', name).json()['content'])['problems']
+        ] == ['BUNIT missing']
+
+    def checked():
+        checks = client.get('/api/v1/dataset-checks', params=dict(
+            project='study')).json()['checks']
+        return {check['name']: check['files'][0] for check in checks}
+    files = checked()
+    assert files['far']['array'] == files['home']['array']
+    assert files['far']['array']['shape'] == [5, 6]
+
+    def light():
+        _, arrays = read_arrays(client.post(
+            '/api/v1/renders/dataset-thumbnail', json=dict(
+                project='study', dataset='far')))
+        return arrays['values'].mean()
+    assert light() == 1
+    # What reads the file by its path does too
+    assert client.post('/api/v1/descriptions/data-file', json=dict(
+        file=outside)).json()['file'] == outside
+    header = client.get(f'/api/v1/data-headers/{outside}').json()['cards']
+    assert any('RA---TAN' in card for card in header)
+    source = dict(kind='data-file', file=outside, array=0)
+    assert client.post('/api/v1/views', json=dict(
+        of=source, views=[dict(view='planes', kinds=['data'])])
+    ).status_code == 200
+    # A change of it is seen
+    fits.writeto(outside, np.full((4, 4), 2.0), overwrite=True)
+    assert light() == 2
+    assert checked()['far']['array']['shape'] == [4, 4]
+    # It is not of the workspace: only a copy of it is
+    assert client.delete(
+        f'/api/v1/data-files/{outside}').status_code == 422
+    assert client.post('/api/v1/data-files', json=dict(
+        project='study', path=outside)).json()['file'] \
+        == 'study/data/map.fits'
+
+
+@pytest.mark.parametrize('name', ['notes.fits', 'notes.fits.gz', 'notes.txt'])
+def test_what_is_no_file_of_data_says_nothing_of_its_content(
+        client, tmp_path_factory, name):
+    file = tmp_path_factory.mktemp('home') / name
+    file.write_text('SECRET = 1234\n' * 400, encoding='utf-8')
+    dataset = dict(type='pixel_brightness', data=str(file))
+    for path, body in {
+            'descriptions/data-file': dict(file=str(file)),
+            'views': dict(
+                of=dict(kind='data-file', file=str(file), array=0),
+                views=[dict(view='planes', kinds=['data'])]),
+            'descriptions/dataset': dict(project='study', content=dataset),
+            'descriptions/dataset-values': dict(
+                project='study', content=dataset),
+            'renders/dataset-thumbnail': dict(
+                project='study', dataset=dataset),
+            f'data-headers/{file}': None}.items():
+        method = 'GET' if body is None else 'POST'
+        answer = client.request(method, f'/api/v1/{path}', json=body)
+        assert answer.status_code in (200, 422), path
+        assert '1234' not in answer.text and 'SECRET' not in answer.text
+        assert client.request(
+            method, f'/api/v1/{path}', json=body,
+            headers=dict(authorization='')).status_code == 401
 
 
 def test_the_values_of_a_dataset_are_checked(client, root):

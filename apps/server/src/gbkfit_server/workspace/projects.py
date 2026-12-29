@@ -66,7 +66,10 @@ class Migration(Model):
     """A project brought to the current version of the format."""
     project: str
     backup: str
-    """The folder of a copy of it as it was, in the workspace."""
+    """
+    The folder of a copy of it as it was, beside it: in the workspace,
+    or absolute, if the project is the workspace.
+    """
 
 
 class NotesText(Model):

@@ -204,7 +204,7 @@ class Preparations:
             project = workspace.open_project(request.project)
             options = _checked(workspace, request.task, request.options)
             folder = preparation_folder(project.path, id_)
-            files = map(workspace.path, _files_of(request))
+            files = map(workspace.path_to_read, _files_of(request))
             make_folder(folder)
             work = _Work(
                 Preparation(
@@ -404,15 +404,14 @@ def _checked(
     """
     Return the options of a task as it takes them, each checked against
     the annotation of its option (the task fails otherwise only where it
-    uses it): the files of data that they name (in the workspace, or a
-    path and where the data are in it, {file, hdu}; see DataFile)
-    absolute.
+    uses it): the files of data that they name (a path, or that and
+    where the data are in it, {file, hdu}; see DataFile) absolute.
 
     Raises
     ------
     Invalid
         If an option is not of its type, or names a file that does not
-        exist or is out of the workspace.
+        exist.
     """
     types = option_types(gbkfit.tasks.task_function(task))
     # An option that the task does not take is the error of the task
@@ -431,9 +430,10 @@ def _checked_option(
             if leaf.kind == 'file']
         if files:
             value = from_config(
-                with_files(value, type_, workspace.path), type_)
+                with_files(value, type_, workspace.path_to_read), type_)
         missing = [
-            file for file in files if not os.path.exists(workspace.path(file))]
+            file for file in files
+            if not os.path.exists(workspace.path_to_read(file))]
         problem = f"no file '{missing[0]}'" if missing \
             else type_problem(value, type_)
     except ConfigError as e:
@@ -445,7 +445,7 @@ def _checked_option(
 
 
 def _files_of(request: PreparationRequest) -> list[str]:
-    """Return the files of the workspace that the options name."""
+    """Return the files that the options name."""
     types = option_types(gbkfit.tasks.task_function(request.task))
     return [
         leaf.value for key, value in request.options.items()

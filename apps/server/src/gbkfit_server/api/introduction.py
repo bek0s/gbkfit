@@ -31,6 +31,15 @@ Every request has the token of the server in its header:
 - A workspace that is itself a project is the project `.`. It is sent as
   `%2E`: clients drop a dot from a path.
 
+## Files
+
+- The path of a file or a folder is relative to the workspace; in the
+  options of a piece, to its project.
+- What is listed, written or deleted is in the workspace, by its path: a
+  link there is followed, and `..` out of it is refused.
+- A file of data is read wherever it is: its path can be absolute too, or
+  start with `~`.
+
 ## Errors
 
 An error is an `ErrorInfo` (`application/problem+json`, RFC 9457). Its

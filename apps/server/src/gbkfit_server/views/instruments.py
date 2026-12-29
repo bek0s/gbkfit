@@ -4,14 +4,13 @@ an LSF on channels, of their options as a piece of a project gives them.
 """
 
 import math
-import os
 from typing import Any
 
 import numpy as np
 
-from gbkfit.config import TypedParser, config_leaves, paths_relative_to
-from gbkfit.instrument.lsfs import LSF, lsf_parser
-from gbkfit.instrument.psfs import PSF, psf_parser
+from gbkfit.config import TypedParser, paths_relative_to
+from gbkfit.instrument.lsfs import lsf_parser
+from gbkfit.instrument.psfs import psf_parser
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Point
@@ -103,7 +102,7 @@ def view_psf(
     Invalid
         If it is not a PSF, or it cannot be drawn.
     """
-    psf = _read(workspace, request, 'psfs', psf_parser, PSF)
+    psf = _read(workspace, request, 'psfs', psf_parser)
     drawing = draw_psf(psf, request.pixel_scale)
     try:
         area = psf.beam_area()
@@ -129,7 +128,7 @@ def view_lsf(workspace: Workspace, request: LSFRequest) -> LSFView:
         If it is not an LSF, or it cannot be drawn (see draw_lsf).
     """
     drawing = draw_lsf(
-        _read(workspace, request, 'lsfs', lsf_parser, LSF), LSFChannels(
+        _read(workspace, request, 'lsfs', lsf_parser), LSFChannels(
             request.channel_width, request.rest, request.unit,
             request.data_channel_width))
     return LSFView(
@@ -139,24 +138,20 @@ def view_lsf(workspace: Workspace, request: LSFRequest) -> LSFView:
 
 
 def _read(
-        workspace: Workspace, draft: Draft, folder: str, parser: TypedParser,
-        base: type
+        workspace: Workspace, draft: Draft, folder: str, parser: TypedParser
 ) -> Any:
     """
-    Return a response, a piece of a folder, of a family (its parser and
-    its class), its files relative to its project.
+    Return a response, a piece of a folder, of a family (its parser),
+    its files relative to its project.
 
     Raises
     ------
     NotFound
         If the project or the piece does not exist.
     Invalid
-        If its options are not valid, or a file is out of the workspace.
+        If its options are not valid.
     """
     project = workspace.open_project(draft.project)
     options = piece_options(project, folder, draft.content)
-    for leaf in config_leaves(options, base):
-        if leaf.kind == 'file':
-            workspace.path(os.path.join(draft.project, leaf.value))
     with input_errors(str), paths_relative_to(project.path):
         return parser.load(dict(options))

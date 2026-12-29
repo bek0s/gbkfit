@@ -41,6 +41,8 @@ from gbkfit_server.workspace.projects import (
 from gbkfit_server.workspace.revisions import ANY
 from gbkfit_server.workspace.workspace import Workspace
 
+from builders import write_data
+
 
 def test_texts_are_written_in_utf_8(root, monkeypatch):
     # Where the encoding of texts is another by default, as on Windows
@@ -131,6 +133,26 @@ def test_the_workspace_has_projects_and_stays_in_its_folder(root):
         ('setups', 'disk')]
     with pytest.raises(Invalid, match="out of the workspace"):
         server.workspace.read_text('../elsewhere.yaml')
+
+
+def test_a_link_in_the_workspace_is_followed(client, root, tmp_path_factory):
+    # The data of a project on another disk: what they are named by is
+    # in the workspace; but not a path that leads out of it by its name
+    disk = tmp_path_factory.mktemp('disk')
+    write_data(root)
+    data = pathlib.Path(root, 'study/data')
+    (data / 'map.fits').rename(disk / 'map.fits')
+    data.rmdir()
+    data.symlink_to(disk, target_is_directory=True)
+    folder = client.get('/api/v1/folders/study/data').json()
+    assert [file['path'] for file in folder['files']] \
+        == ['study/data/map.fits']
+    assert client.post('/api/v1/descriptions/data-file', json=dict(
+        file='study/data/map.fits')).status_code == 200
+    workspace = Workspace(root)
+    for path in (str(disk), '../elsewhere', 'study/data/../../../x'):
+        with pytest.raises(Invalid, match="out of the workspace"):
+            workspace.path(path)
 
 
 def test_a_folder_in_a_project_stands_for_the_project(root):

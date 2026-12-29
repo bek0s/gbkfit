@@ -26,6 +26,7 @@ from gbkfit.units import AnyUnit, format_unit
 from gbkfit_server.errors import Invalid, refusal
 from gbkfit_server.model import Model, Unit
 from gbkfit_server.scene.axes import KMS, SpectralAxis, velocity_axis
+from gbkfit_server.workspace.data import data_file
 from gbkfit_server.workspace.drafts import PieceOrOptions
 from gbkfit_server.workspace.file_states import FileStates
 from gbkfit_server.workspace.named_pieces import read_dataset
@@ -78,7 +79,7 @@ class DataFileSource(Model):
             If the array cannot be read so, or is neither a cube nor a
             map.
         """
-        path = workspace.file(self.file)
+        path = data_file(workspace, self.file)
         since, reading = time.time_ns(), self.reading
         at = (path, self.array) if reading.plane is None \
             else (path, self.array, reading.plane)

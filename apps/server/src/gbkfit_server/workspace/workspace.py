@@ -75,20 +75,36 @@ class Workspace:
 
     def path(self, relative: str) -> str:
         """
-        Return the absolute path of a path relative to the workspace.
+        Return the absolute path of a path relative to the workspace,
+        to list, write or delete what is there. It is in the workspace
+        by its name: a link there is followed, wherever it leads.
 
         Raises
         ------
         Invalid
             If the path is out of the workspace.
         """
-        path = os.path.realpath(os.path.join(self._root, relative))
-        if path != self._root and not path.startswith(self._root + os.sep):
+        path = os.path.normpath(os.path.join(self._root, relative))
+        if not Path(path).is_relative_to(self._root):
             raise Invalid(f"the path '{relative}' is out of the workspace")
         return path
 
+    def path_to_read(self, given: str) -> str:
+        """
+        Return the absolute path of a file of data to read, wherever it
+        is, as the options of the pieces name theirs: relative to the
+        workspace, absolute, or in the home folder (~).
+        """
+        return os.path.normpath(
+            os.path.join(self._root, os.path.expanduser(given)))
+
     def relative(self, path: str) -> str:
-        """Return a path in the workspace relative to it (with '/')."""
+        """
+        Return what clients call a path (absolute): relative to the
+        workspace, with '/'; as it is, out of it.
+        """
+        if not Path(path).is_relative_to(self._root):
+            return path
         return Path(os.path.relpath(path, self._root)).as_posix()
 
     def projects(self) -> list[str]:

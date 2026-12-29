@@ -86,7 +86,7 @@ class Header(Model):
 
 
 class ImportRequest(Model):
-    """A file of data of the workspace to copy into a project."""
+    """A file of data to copy into a project."""
     project: str
     path: str
 
@@ -129,9 +129,10 @@ def read_folder(workspace: Workspace, relative: str) -> Folder:
             for entry, path in entries if entry.is_file()))
 
 
-def data_file(workspace: Workspace, relative: str) -> str:
+def data_file(workspace: Workspace, given: str) -> str:
     """
-    Return the absolute path of a file of data.
+    Return the absolute path of a file of data to read, wherever it is
+    (see Workspace.path_to_read).
 
     Raises
     ------
@@ -140,11 +141,13 @@ def data_file(workspace: Workspace, relative: str) -> str:
     Invalid
         If it is not one that GBKFIT reads, by its name.
     """
-    path = workspace.file(relative)
+    path = workspace.path_to_read(given)
     if not path.lower().endswith(_ENDINGS):
         raise Invalid(
-            f"'{relative}' is not a file of data that GBKFIT reads: "
+            f"'{given}' is not a file of data that GBKFIT reads: "
             f"FITS ({', '.join(_ENDINGS)})")
+    if not os.path.isfile(path):
+        raise NotFound(f"no file '{given}'")
     return path
 
 
@@ -242,9 +245,9 @@ def delete_data(workspace: Workspace, relative: str) -> None:
         path.unlink()
 
 
-def import_data(workspace: Workspace, project: str, relative: str) -> str:
+def import_data(workspace: Workspace, project: str, given: str) -> str:
     """
-    Copy a file of data of the workspace into a project (its folder
+    Copy a file of data, wherever it is, into a project (its folder
     data), and return the path of the copy (see _keep); a file of
     that folder is not copied.
 
@@ -256,8 +259,8 @@ def import_data(workspace: Workspace, project: str, relative: str) -> str:
         If it is not a file of data that GBKFIT reads.
     """
     workspace.check_current(project)
-    source = Path(workspace.file(relative))
     folder = _data_folder(workspace, project)
+    source = Path(data_file(workspace, given))
     if source.is_relative_to(folder):
         return workspace.relative(str(source))
     temporary = _temporary_data(folder, source.name)
