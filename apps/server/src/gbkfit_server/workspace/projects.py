@@ -13,7 +13,6 @@ from gbkfit.tasks.migrate import migrate
 from gbkfit_server.errors import Exists, Invalid, refusal
 
 from .names import alternatives, temporary_beside
-from .overview import ProjectOverview, project_overview
 from .run_folders import check_ended
 from .workspace import Workspace
 
@@ -26,7 +25,7 @@ __all__ = [
 ]
 
 
-def create_project(workspace: Workspace, relative: str) -> ProjectOverview:
+def create_project(workspace: Workspace, relative: str) -> None:
     """
     Create a project (see gbkfit.project.create).
 
@@ -48,14 +47,13 @@ def create_project(workspace: Workspace, relative: str) -> ProjectOverview:
     except (OSError, ValueError) as e:
         raise refusal(
             e, f"cannot create the project '{relative}': {e}") from e
-    return project_overview(workspace, relative)
 
 
-def rename_project(
-        workspace: Workspace, relative: str, to: str) -> ProjectOverview:
+def rename_project(workspace: Workspace, relative: str, to: str) -> str:
     """
     Move a project to another folder of the workspace (its pieces
-    and setups name their files relative to it, so they follow).
+    and setups name their files relative to it, so they follow), and
+    return its path there.
 
     Raises
     ------
@@ -86,7 +84,7 @@ def rename_project(
                 f"'{to}' is in the project '{workspace.relative(outer.path)}'")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         os.rename(project.path, target)
-        return project_overview(workspace, workspace.relative(target))
+        return workspace.relative(target)
 
 
 def delete_project(workspace: Workspace, relative: str) -> None:

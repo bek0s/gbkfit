@@ -57,7 +57,7 @@ def read_yaml_quietly(path: Path) -> Any:
 def _options_of(text: str) -> Any:
     """
     Return the options of a text of YAML, kept, and so never to be
-    changed: a project is read at each event of its runs, and the texts
-    of its pieces take most of that time.
+    changed: many pieces of a project are alike (e.g. the galaxies of a
+    survey), and each text is read once.
     """
     return ruamel.yaml.YAML(typ='safe').load(text)

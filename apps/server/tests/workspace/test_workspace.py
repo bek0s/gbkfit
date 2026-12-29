@@ -14,7 +14,6 @@ from gbkfit_server.errors import Invalid, NotFound
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.data import import_data
-from gbkfit_server.workspace.overview import project_overview
 from gbkfit_server.workspace.pieces import (
     copy_piece,
     create_piece,
@@ -73,7 +72,7 @@ def test_a_write_that_fails_leaves_the_files_as_they_were(
 def test_the_workspace_has_projects_and_stays_in_its_folder(root):
     server = Server(root, LocalExecutor())
     assert server.workspace.projects() == ['study']
-    project = project_overview(server.workspace, 'study')
+    project = server.overviews.read('study')
     assert project.pieces['setups'] == ['disk']
     assert project.pieces['observations'] == ['image']
     with pytest.raises(Invalid, match="out of the workspace"):

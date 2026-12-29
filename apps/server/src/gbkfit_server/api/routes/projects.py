@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from gbkfit_server.api.dependencies import ServerDep, idle
 from gbkfit_server.workspace import projects as project_folders
-from gbkfit_server.workspace.overview import ProjectInfo, project_overview
+from gbkfit_server.workspace.overview import ProjectInfo
 from gbkfit_server.workspace.workspace import FolderInfo
 
 
@@ -42,16 +42,16 @@ def projects(server: ServerDep) -> list[str]:
 @router.post('/projects', status_code=status.HTTP_201_CREATED)
 def create_project(server: ServerDep, request: ProjectRequest) -> ProjectInfo:
     """Create a project, with the folders of its pieces."""
+    project_folders.create_project(server.workspace, request.path)
     return ProjectInfo.model_validate(
-        project_folders.create_project(server.workspace, request.path),
-        from_attributes=True)
+        server.overviews.read(request.path), from_attributes=True)
 
 
 @router.get('/projects/{path:path}')
 def project(server: ServerDep, path: str) -> ProjectInfo:
     """Return a project: its pieces and setups."""
     return ProjectInfo.model_validate(
-        project_overview(server.workspace, path), from_attributes=True)
+        server.overviews.read(path), from_attributes=True)
 
 
 @router.patch('/projects/{path:path}')
@@ -64,7 +64,8 @@ def rename_project(
     with idle(server, path):
         renamed = project_folders.rename_project(
             server.workspace, path, request.path)
-    return ProjectInfo.model_validate(renamed, from_attributes=True)
+    return ProjectInfo.model_validate(
+        server.overviews.read(renamed), from_attributes=True)
 
 
 @router.delete('/projects/{path:path}', status_code=status.HTTP_204_NO_CONTENT)

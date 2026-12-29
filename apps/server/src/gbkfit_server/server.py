@@ -53,6 +53,7 @@ from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
 from gbkfit_server.views.store import Views
+from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -130,6 +131,7 @@ class Server:
     Attributes
     ----------
     workspace : Workspace
+    overviews : Overviews
     events : Events
     preparations : Preparations
     runs : KnownRuns
@@ -157,6 +159,7 @@ class Server:
         self._limits = limits
         self._instance = uuid.uuid4().hex
         self.workspace = Workspace(root)
+        self.overviews = Overviews(self.workspace)
         self.events = Events()
         self.preparations = Preparations(
             self.workspace, executor, self.events)
