@@ -36,7 +36,8 @@ export async function pageFonts(view: HTMLElement): Promise<PageFonts> {
   const collect = (element: Element) => {
     if (isLeftOut(element)) return;
     const style = getComputedStyle(element);
-    if (style.display === 'none') return;
+    // What is of the figure alone is not on the page yet
+    if (style.display === 'none' && !element.matches('[data-export="only"]')) return;
     for (const node of element.childNodes) {
       if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
         usedBy(style, node.textContent + 'x');
