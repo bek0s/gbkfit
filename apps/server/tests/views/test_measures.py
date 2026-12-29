@@ -24,9 +24,9 @@ def test_the_maps_of_a_wrong_model_do_not_look_like_the_data(errors):
     signal[1:4, 0, :3] = True
     maps = model_moments_of(model, velocities, signal, noise)
     np.testing.assert_allclose(
-        maps['velocity'][0, :3], [20, 70, np.nan], atol=0.1)
+        maps['moment1'][0, :3], [20, 70, np.nan], atol=0.1)
     np.testing.assert_allclose(
-        maps['dispersion'][0, :2], [8.2, 8.2], atol=0.1)
+        maps['moment2'][0, :2], [8.2, 8.2], atol=0.1)
     # Its flux says how faint it is; off the pixels of the data, nothing
-    assert maps['flux'][0, 2] < 0.1
-    assert np.isnan(maps['flux'][1:]).all()
+    assert maps['moment0'][0, 2] < 0.1
+    assert np.isnan(maps['moment0'][1:]).all()

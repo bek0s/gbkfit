@@ -16,6 +16,8 @@ from gbkfit_server.views.datasets import (
     DatasetPictureInfo,
 )
 
+from .cubes import MOMENT_NAMES
+
 
 __all__ = [
     'router'
@@ -141,5 +143,6 @@ def dataset_moments(
         request.project, request.dataset, request.snr, request.method,
         request.channels)
     return ArraysResponse(encode_arrays(
-        DatasetMomentsInfo(is_signal_alone=moments.is_signal_alone),
-        moments.maps))
+        DatasetMomentsInfo(is_signal_alone=moments.is_signal_alone), {
+            MOMENT_NAMES.get(name, name): map_
+            for name, map_ in moments.maps.items()}))

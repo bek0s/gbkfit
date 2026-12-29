@@ -8,7 +8,6 @@ velocities, with a rest.
 
 import contextlib
 import dataclasses
-import warnings
 from typing import Any
 
 import astropy.units as u
@@ -25,12 +24,12 @@ from gbkfit.io import (
 from gbkfit_server.errors import Invalid, refusal
 from gbkfit_server.scene.lines import CubeLine
 
+from .measures import cube_extent, cube_range
+
 
 __all__ = [
     'Cube',
     'Reading',
-    'cube_extent',
-    'cube_range',
     'read_cube'
 ]
 
@@ -45,12 +44,6 @@ _SPECTRAL_UNITS = dict(
     FREQ='GHz',
     WAVE='micron',
     AWAV='micron')
-
-# The values sampled for the range of the colours of a cube, and the
-# percentiles of the range: from the median (of the noise, in a cube of
-# lines; below it, the colour of the background), up to its brightest
-_SAMPLES = 1_000_000
-_PERCENTILES = (50, 99.9)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -108,8 +101,8 @@ class Cube:
         observation, the value it gives of it and the lines in it).
         """
         return cls(
-            values, spectral, unit, cube_range(values), cube_extent(values),
-            step, record, lines)
+            values, spectral, unit, cube_range(values) or (0.0, 1.0),
+            cube_extent(values), step, record, lines)
 
     def velocities(self) -> np.ndarray | None:
         """Return the velocities of its channels (km/s), if they are."""
@@ -179,34 +172,3 @@ def _spectral(
         return points.to(unit).value, unit
     except (ValueError, u.UnitsError):
         return None, None
-
-
-def cube_range(values: np.ndarray) -> tuple[float, float]:
-    """
-    Return the range of the values of a cube for colours: percentiles of
-    a sample of its finite values ((0, 1) if it has none).
-    """
-    sample = values.ravel()[::max(1, values.size // _SAMPLES)]
-    sample = sample[np.isfinite(sample)]
-    if sample.size == 0:
-        return 0.0, 1.0
-    low, high = np.percentile(sample, _PERCENTILES)
-    return float(low), float(high)
-
-
-def cube_extent(values: np.ndarray) -> tuple[float, float] | None:
-    """
-    Return the least and the greatest of the finite values of a cube
-    (None if it has none).
-    """
-    with warnings.catch_warnings():
-        # Of no values: NaN
-        warnings.simplefilter('ignore', RuntimeWarning)
-        low, high = np.nanmin(values), np.nanmax(values)
-    if not (np.isfinite(low) and np.isfinite(high)):
-        # No values, or infinities among them: of the finite ones
-        finite = values[np.isfinite(values)]
-        if finite.size == 0:
-            return None
-        low, high = finite.min(), finite.max()
-    return float(low), float(high)

@@ -28,9 +28,6 @@ from stand_ins import render_context
 # The room for the cubes that the views keep (bytes)
 _ROOM = 2 ** 28
 
-# The moment maps, by the names the server gives them
-_MOMENTS = dict(flux='moment0', velocity='moment1', dispersion='moment2')
-
 
 @dataclasses.dataclass
 class Spectrum:
@@ -100,10 +97,10 @@ class Pictures:
 
     def moments(self, path, seed_snr=0):
         """
-        The moment maps of a cube, by name (moment0 to moment2): of all
-        its voxels, or of those of its signal.
+        The moment maps of a cube, by name (e.g. moment0): of all its
+        voxels, or of those of its signal.
         """
-        return _moments(self._views.moments(_in_study(path), 0, seed_snr))
+        return self._views.moments(_in_study(path), 0, seed_snr)
 
     def pv(self, path, position_angle):
         """
@@ -128,8 +125,7 @@ class Pictures:
 
     def dataset_moments(self, dataset):
         """The moment maps of all the voxels of a dataset of a cube."""
-        return _moments(
-            self._datasets.moments('study', dataset, snr=0).maps)
+        return self._datasets.moments('study', dataset, snr=0).maps
 
     def evaluated(self, **setup):
         """The model of a setup of the project, at its starts."""
@@ -169,8 +165,3 @@ class Pictures:
 def _in_study(path):
     """The path of a file of the project; of a model, as it is."""
     return path if path.startswith('@') else f'study/{path}'
-
-
-def _moments(maps):
-    """The moment maps, by the names of FITS and of the library."""
-    return {name: maps[own] for own, name in _MOMENTS.items()}

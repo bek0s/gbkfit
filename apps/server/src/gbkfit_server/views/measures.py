@@ -5,6 +5,7 @@ moment maps, and their global profiles.
 """
 
 import dataclasses
+import warnings
 from typing import Literal
 
 import numpy as np
@@ -18,6 +19,7 @@ from gbkfit_server.processes.arrays import Arrays
 
 
 __all__ = [
+    'GROW',
     'ChannelView',
     'MomentsView',
     'PVView',
@@ -25,6 +27,8 @@ __all__ = [
     'ProfilesView',
     'SpectrumView',
     'channel_range',
+    'cube_extent',
+    'cube_range',
     'error_of_sum',
     'is_signal_alone',
     'model_moments_of',
@@ -37,7 +41,7 @@ __all__ = [
 # The signal-to-noise ratio to which the mask of the moments grows from
 # its seeds, as a fraction of that of the seeds, and the smallest region
 # of the mask kept, as a fraction of the largest (see prep.signal_mask)
-_GROW = 0.5
+GROW = 0.5
 _REGIONS = 0.1
 
 # The most of the voxels of the pixels and channels of data that a mask
@@ -45,6 +49,12 @@ _REGIONS = 0.1
 # leaves more (e.g. of bad pixels, or without outliers) is not one
 # (see is_signal_alone)
 _LIGHT_FRACTION = 0.5
+
+# The values sampled for the range of the colours of a cube, and the
+# percentiles of the range: from the median (of the noise, in a cube of
+# lines; below it, the colour of the background), up to its brightest
+_SAMPLES = 1_000_000
+_PERCENTILES = (50, 99.9)
 
 
 class ChannelView(Arrays):
@@ -168,7 +178,7 @@ def signal_of(
     """
     if is_signal_alone(values, errors):
         return np.isfinite(values)
-    return prep.signal_mask(values, snr, _GROW * snr, _REGIONS, errors)
+    return prep.signal_mask(values, snr, GROW * snr, _REGIONS, errors)
 
 
 def is_signal_alone(
@@ -199,10 +209,10 @@ def moments_of(
     """
     Return the moment maps of a cube of values at velocities (km/s), by
     name, of the voxels of a mask that have a value: measured as
-    moments, its flux, velocity, dispersion, skewness and kurtosis; or
-    of a Gauss-Hermite series fitted to each spectrum (slower), its h3
-    and h4 (see gbkfit.moments.moment_maps); NaN in the pixels with no
-    such voxel.
+    moments, moment0 to moment2, skewness and excess_kurtosis; or of a
+    Gauss-Hermite series fitted to each spectrum (slower), h3 and h4
+    (see gbkfit.moments.moment_maps); NaN in the pixels with no such
+    voxel.
     """
     signal = signal & np.isfinite(values)
     # A voxel left out has no flux: a missing value (NaN) would mask the
@@ -210,11 +220,10 @@ def moments_of(
     maps = gbkfit.moments.moment_maps(
         np.where(signal, values, 0), velocities, orders=(0, 1, 2, 3, 4),
         method=method)
-    result = dict(
-        flux=maps.data['moment0'], velocity=maps.data['moment1'],
-        dispersion=maps.data['moment2'], skewness=maps.skewness(),
-        kurtosis=maps.kurtosis()) if method == 'moments' \
-        else dict(h3=maps.data['h3'], h4=maps.data['h4'])
+    names, others = (('h3', 'h4'), {}) if method == 'gauss_hermite' else (
+        ('moment0', 'moment1', 'moment2'),
+        dict(skewness=maps.skewness(), excess_kurtosis=maps.kurtosis()))
+    result = {name: maps.data[name] for name in names} | others
     blank = ~signal.any(axis=0)
     return {
         name: np.where(blank, np.nan, map_) for name, map_ in result.items()}
@@ -235,7 +244,7 @@ def model_moments_of(
     is not known). In the mask of the data alone, the light of a wrong
     model would be cut to where that of the data is, and look like it.
     Where the model has less light than the noise of these voxels, its
-    maps other than its flux are NaN: they would be those of the mask.
+    maps other than moment0 are NaN: they would be those of the mask.
     """
     known = noise[np.isfinite(noise)]
     if known.size:
@@ -246,7 +255,7 @@ def model_moments_of(
     light = np.sum(values, axis=0, where=seen)
     faint = light < np.sqrt(np.sum(np.square(noise), axis=0, where=seen))
     return {
-        name: map_ if name == 'flux' else np.where(faint, np.nan, map_)
+        name: map_ if name == 'moment0' else np.where(faint, np.nan, map_)
         for name, map_ in maps.items()}
 
 
@@ -267,3 +276,34 @@ def channel_range(
         raise Invalid(
             f"the cube has {nchannels} channels; not {first} to {last}")
     return slice(first, last + 1)
+
+
+def cube_range(values: np.ndarray) -> tuple[float, float] | None:
+    """
+    Return the range of the values of a cube for colours: percentiles of
+    a sample of its finite values (None if it has none).
+    """
+    sample = values.ravel()[::max(1, values.size // _SAMPLES)]
+    sample = sample[np.isfinite(sample)]
+    if sample.size == 0:
+        return None
+    low, high = np.percentile(sample, _PERCENTILES)
+    return float(low), float(high)
+
+
+def cube_extent(values: np.ndarray) -> tuple[float, float] | None:
+    """
+    Return the least and the greatest of the finite values of a cube
+    (None if it has none).
+    """
+    with warnings.catch_warnings():
+        # Of no values: NaN
+        warnings.simplefilter('ignore', RuntimeWarning)
+        low, high = np.nanmin(values), np.nanmax(values)
+    if not (np.isfinite(low) and np.isfinite(high)):
+        # No values, or infinities among them: of the finite ones
+        finite = values[np.isfinite(values)]
+        if finite.size == 0:
+            return None
+        low, high = finite.min(), finite.max()
+    return float(low), float(high)
