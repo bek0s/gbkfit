@@ -5400,13 +5400,24 @@
             "type": "string",
             "title": "Description"
           },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: something else (e.g. the kernel of a PSF)."
+          },
           "unit": {
             "$ref": "#/components/schemas/Unit"
           },
           "ndim": {
             "type": "integer",
             "title": "Ndim",
-            "description": "The number of its dimensions."
+            "description": "1: a value for each of its elements; 2: a map (ny, nx)."
           }
         },
         "type": "object",
@@ -5415,11 +5426,21 @@
           "ids",
           "title",
           "description",
+          "quantity",
           "unit",
           "ndim"
         ],
         "title": "ExtraOutput",
         "description": "An extra output of the evaluation of a galaxy."
+      },
+      "ExtraQuantity": {
+        "type": "string",
+        "enum": [
+          "light",
+          "optical_depth",
+          "velocity",
+          "dispersion"
+        ]
       },
       "FileAxis": {
         "properties": {
@@ -6453,18 +6474,6 @@
             "title": "Pixel Scale",
             "description": "arcsec"
           },
-          "depth_scale": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Depth Scale",
-            "description": "The size of the pixels along the depth, arcsec; null: a map."
-          },
           "centre": {
             "$ref": "#/components/schemas/Point",
             "description": "That of its maps, arcsec."
@@ -6476,11 +6485,10 @@
           "arrays",
           "output",
           "pixel_scale",
-          "depth_scale",
           "centre"
         ],
         "title": "GalaxyExtra",
-        "description": "An extra output of a galaxy: the array 'values', e.g. a map (ny, nx)\nor a cube of depth (nz, ny, nx)."
+        "description": "An extra output of a galaxy: the array 'values'. One of a component\nwith depth is projected along the line of sight, as the maps of the\ngalaxy are: velocities and dispersions are means weighted by the\nlight, NaN where there is none; anything else is summed."
       },
       "GalaxyExtraRequest": {
         "properties": {

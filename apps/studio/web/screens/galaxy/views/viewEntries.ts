@@ -23,7 +23,7 @@ export function viewEntries(
       onClick: () => isCurrent || choose(content),
     };
   };
-  const extras = (whole?.extras ?? []).filter(({ ndim }) => ndim >= 1 && ndim <= 3);
+  const extras = whole?.extras ?? [];
   return [
     { section: seenBy ? `Through ${seenBy}` : 'Through an observation' },
     entry(

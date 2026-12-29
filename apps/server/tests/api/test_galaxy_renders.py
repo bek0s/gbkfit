@@ -305,10 +305,55 @@ def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
         client, 'galaxy-extra', RENDERED, values=dict(gas_vpt_vt=200),
         size=32, name='vdata', ids=velocity['ids']))
     assert arrays['values'].shape == (32, 32)
-    assert extra['output'] == velocity and extra['depth_scale'] is None
+    assert extra['output'] == velocity
+    assert velocity['quantity'] == 'velocity'
     response = rendered(
         client, 'galaxy-extra', RENDERED, size=32, name='none')
     assert response.status_code == 422
+
+
+def test_an_extra_output_with_depth_is_projected_as_the_maps_are(client):
+    # Of two disks of gas that dust dims: light is summed along the line
+    # of sight, and velocities and dispersions are means
+    thick = dict(rhtraits=dict(type='sech2', zmax=4))
+    gas = RENDERED['components'][0] | thick | dict(
+        type='line_thick_disk', lines=['halpha'])
+    galaxy = dict(components=[gas, gas | dict(name='outer'), dict(
+        type='dust_thick_disk', name='dust', law=dict(type='ccm'),
+        loose=False, tilted=False, rnodes=[0, 2, 4, 6, 8],
+        rptraits=dict(type='exponential')) | thick])
+    of = dict(size=32, values=dict(
+        gas_vpt_vt=200, outer_vpt_vt=100, outer_rpt_s=4, dust_xpos=0,
+        dust_ypos=0, dust_posa=0, dust_incl=60, dust_rpt_a=1, dust_rpt_s=2,
+        dust_rht_s=0.3))
+    header, maps = drawn(client, galaxy, **of)
+    outputs = {
+        (output['ids'].get('component'), output['name']): output
+        for output in header['extras']}
+    assert {output['ndim'] for output in outputs.values()} == {2}
+
+    def extra(component, name):
+        output = outputs[component, name]
+        answer, arrays = read_arrays(rendered(
+            client, 'galaxy-extra', galaxy, **of, name=name,
+            ids=output['ids']))
+        assert answer['output'] == output
+        return output['quantity'], arrays['values']
+    for (component, name), (quantity, map_) in {
+            ('gas', 'obdata'): ('light', 'gas/surface_brightness'),
+            ('gas', 'vdata'): ('velocity', 'gas/velocity'),
+            ('outer', 'vxdata'): ('velocity', 'outer/velocity_x'),
+            ('gas', 'ddata'): ('dispersion', 'gas/dispersion'),
+            (None, 'total_obdata'): ('light', 'surface_brightness'),
+            (None, 'total_vydata'): ('velocity', 'velocity_y')}.items():
+        told, values = extra(component, name)
+        assert told == quantity
+        np.testing.assert_allclose(
+            values, maps[map_], rtol=1e-2, atol=1e-2, err_msg=name)
+    assert np.nanmax(maps['gas/velocity']) > 50
+    told, depth = extra('dust', 'odata')
+    assert told == 'optical_depth' and depth.shape == (32, 32)
+    assert depth.max() > 0
 
 
 def test_a_galaxy_is_rendered_face_on_and_edge_on(client):

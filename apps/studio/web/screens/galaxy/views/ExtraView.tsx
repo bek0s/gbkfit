@@ -4,6 +4,7 @@ import { extentOf } from '@/shared/lib/series';
 import { frameAbout } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
 import { useLastAnswer } from '@/shared/lib/useLast';
+import { velocityRange } from '@/shared/map/range';
 import { useMapLook } from '@/shared/map/useMapLook';
 import { CurvePlot } from '@/shared/plot/CurvePlot';
 import type { ExtraContent } from './content';
@@ -18,11 +19,7 @@ export function ExtraView({ of: { name, ids } }: { of: ExtraContent }) {
   return (
     <KeptView answer={output}>
       {(extra) =>
-        extra.shape.length === 1 ? (
-          <ExtraCurve extra={extra} />
-        ) : (
-          <ExtraMap extra={extra} name={name} />
-        )
+        extra.shape.length === 1 ? <ExtraCurve extra={extra} /> : <ExtraMap extra={extra} />
       }
     </KeptView>
   );
@@ -45,15 +42,16 @@ function ExtraCurve({ extra: { output, values } }: { extra: GalaxyExtra }) {
   );
 }
 
-function ExtraMap({ extra, name }: { extra: GalaxyExtra; name: string }) {
+function ExtraMap({ extra }: { extra: GalaxyExtra }) {
   const { zoomOf, kpcPerArcsec } = useViews();
-  const [ny, nx] = extra.shape.slice(-2);
-  const unit = unitText(extra.output.unit);
-  const map = useMemo(() => {
-    const values = asSeen(extra);
+  const { output, values } = extra;
+  const [ny, nx] = extra.shape;
+  const { quantity } = output;
+  const range = useMemo((): [number, number] => {
     const [low, high] = extentOf(values) ?? [0, 1];
-    return { values, range: [low, high === low ? low + 1 : high] as [number, number] };
-  }, [extra]);
+    if (quantity === 'velocity' || quantity === 'dispersion') return velocityRange([low, high]);
+    return [low, high === low ? low + 1 : high];
+  }, [values, quantity]);
   const frame = useMemo(
     () => frameAbout(extra.centre, extra.pixel_scale, [nx, ny]),
     [extra, nx, ny],
@@ -62,26 +60,15 @@ function ExtraMap({ extra, name }: { extra: GalaxyExtra; name: string }) {
   return (
     <ViewMap
       look={look}
-      map={{ values: map.values, unit }}
+      map={{ values, unit: unitText(output.unit) }}
       colours={{
-        range: map.range,
-        diverging: unit === 'km/s' && name.startsWith('v'),
-        stretchKey: `extra/${name}`,
+        range,
+        diverging: quantity === 'velocity',
+        stretchKey: `extra/${output.name}`,
       }}
       isRender
-      label={extra.output.title}
+      label={output.title}
       kpcPerArcsec={kpcPerArcsec}
     />
   );
-}
-
-// The values of an image, or those of a cube summed along its depth
-function asSeen({ shape, values }: GalaxyExtra): Float32Array {
-  if (shape.length === 2) return values;
-  const [, ny, nx] = shape;
-  const sum = new Float32Array(nx * ny);
-  values.forEach((value, i) => {
-    if (Number.isFinite(value)) sum[i % sum.length] += value;
-  });
-  return sum;
 }

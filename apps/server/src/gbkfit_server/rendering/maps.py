@@ -19,9 +19,10 @@ from gbkfit_server.scene.placement import systemic_velocity
 from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
 from .context import RenderContext
-from .extra import ExtraOutput, extra_unit, outputs_of
+from .extra import LIGHT, ExtraOutput, extra_unit, outputs_of
 from .field import field_width, galaxy_centre, load_galaxy, values_of
 from .ideal import NoLight, evaluate_galaxy
+from .projection import project
 
 
 __all__ = [
@@ -39,11 +40,11 @@ type GalaxyQuantity = Literal[
     'dispersion']
 
 # The maps of each component, by the names of the extra outputs of its
-# plan (see Extras; the first of them it has): its light, after the
-# opacity that dims it, if any, its velocity on the line of sight and in
-# the plane of the sky (x, y), and its dispersion
+# plan (see Extras; the first of them it has): its light, its velocity
+# on the line of sight and in the plane of the sky (x, y), and its
+# dispersion
 _MAPS: Mapping[GalaxyQuantity, tuple[str, ...]] = {
-    'surface_brightness': ('obdata', 'bdata'),
+    'surface_brightness': LIGHT,
     'velocity': ('vdata',),
     'velocity_x': ('vxdata',),
     'velocity_y': ('vydata',),
@@ -154,28 +155,25 @@ def component_maps(
             quantity: np.asarray(extra.value.data)
             for quantity in _MAPS
             if (extra := _found(extras, quantity, name)) is not None}
-        if 'surface_brightness' not in found:
+        light = found.pop('surface_brightness', None)
+        if light is None:
             continue
         own: dict[GalaxyQuantity, np.ndarray]
-        if found['surface_brightness'].ndim == 3:
-            own = _projected(found)
+        if light.ndim == 3:
+            light, own = project(light, found)
         else:
+            light = light.astype(float)
             own = {
                 quantity: value.astype(float)
                 for quantity, value in found.items()}
-        light = own['surface_brightness']
         total = light if total is None else total + light
-        dark = ~(np.abs(light) > 0)
+        maps[MapOf(name, 'surface_brightness')] = light
+        weight = np.abs(light)
         for quantity, value in own.items():
-            maps[MapOf(name, quantity)] = value \
-                if quantity == 'surface_brightness' \
-                else np.where(dark, np.nan, value)
+            maps[MapOf(name, quantity)] = np.where(weight > 0, value, np.nan)
         if 'velocity' in own:
-            weight = np.abs(light)
             weights = weight if weights is None else weights + weight
             for quantity, value in own.items():
-                if quantity == 'surface_brightness':
-                    continue
                 weighted = np.nan_to_num(value) * weight
                 sums[quantity] = weighted if quantity not in sums \
                     else sums[quantity] + weighted
@@ -215,35 +213,3 @@ def _found(
         extra for name in _MAPS[quantity] for extra in extras
         if extra.name == name and extra.ids.get('component') == component),
         None)
-
-
-def _projected(
-        cubes: Mapping[GalaxyQuantity, np.ndarray]
-) -> dict[GalaxyQuantity, np.ndarray]:
-    """
-    Return the maps of a component on a 3d grid (z, y, x), projected
-    along the line of sight: the sum of its light, and the means of the
-    rest, weighted by the light of each voxel; NaN where there is none.
-    A plane at a time: copies of whole cubes in double precision, which
-    the sums need, take longer than the evaluation.
-    """
-    lights = cubes['surface_brightness']
-    shape = lights.shape[1:]
-    brightness, weights = np.zeros(shape), np.zeros(shape)
-    sums: dict[GalaxyQuantity, np.ndarray] = {
-        quantity: np.zeros(shape)
-        for quantity in cubes if quantity != 'surface_brightness'}
-    for z, light in enumerate(lights):
-        weight = np.abs(light.astype(float))
-        brightness += light
-        weights += weight
-        for quantity in sums:
-            sums[quantity] += \
-                np.nan_to_num(cubes[quantity][z].astype(float)) * weight
-    dark = ~(weights > 0)
-    maps: dict[GalaxyQuantity, np.ndarray] = {
-        'surface_brightness': brightness}
-    for quantity, total in sums.items():
-        maps[quantity] = np.where(
-            dark, np.nan, total / np.where(dark, 1, weights))
-    return maps
