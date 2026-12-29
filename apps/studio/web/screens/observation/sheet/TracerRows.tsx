@@ -1,0 +1,100 @@
+import { useLines } from '@/entities/library/queries';
+import {
+  formsOf,
+  isObject,
+  optionAbout,
+  propertiesOf,
+  typesOf,
+  withKey,
+  type Options,
+  type Schema,
+} from '@/entities/library/schema';
+import { familyTypesOf } from '@/entities/observation/observationOptions';
+import { BandRows } from '@/features/options/Bands';
+import { useOptionsScope } from '@/features/options/context';
+import { OptionRow } from '@/features/options/OptionRow';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { Row, RowGroup } from '@/shared/ui/sheet/Row';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+
+// What the data of an observation trace of the light of the components: its tracer,
+// e.g. lines, a continuum in a band or the velocities of stars, with the options of
+// its type. By default it is the first that the kind takes, whose band, of an image,
+// can still be set.
+export function TracerRows({
+  options,
+  member,
+  onChange,
+}: {
+  options: Options;
+  // The schema of its kind
+  member: Schema;
+  onChange: (options: Options) => void;
+}) {
+  const { defs } = useOptionsScope();
+  const catalogue = useLines().data ?? [];
+  const { tracer } = options;
+  const own = isObject(tracer) ? tracer : null;
+  const set = (next: unknown) => onChange(withKey(options, 'tracer', next));
+  const taken = familyTypesOf(member, 'tracer', defs);
+  const types = typesOf(defs, 'tracer', taken);
+  const used: Options = own ?? { type: taken?.[0] };
+  const properties = propertiesOf(formsOf(defs, 'tracer', used).form);
+  const keys = own ? Object.keys(properties).filter((key) => key !== 'type' && key !== 'band') : [];
+  return (
+    <ProblemField path={['tracer']} label="Tracer">
+      <Row
+        label="Tracer"
+        about={optionAbout(propertiesOf(member).tracer, 'tracer')}
+        control={
+          <ChoiceBox
+            label="What its data trace of the light"
+            text={
+              own ? (
+                (types.find((type) => type.value === own.type)?.label ?? String(own.type))
+              ) : (
+                <span data-default>By default</span>
+              )
+            }
+            entries={[
+              { label: 'By default', current: tracer == null, onClick: () => set(undefined) },
+              ...types.map((type) => ({
+                label: type.label,
+                description: type.description,
+                current: own?.type === type.value,
+                onClick: () => set({ type: type.value }),
+              })),
+            ]}
+          />
+        }
+      />
+      {(properties.band !== undefined || keys.length > 0) && (
+        <RowGroup>
+          {properties.band && (
+            <BandRows
+              node={properties.band}
+              value={used.band}
+              path={['tracer', 'band']}
+              onChange={(next) => set(withKey(used, 'band', next))}
+            />
+          )}
+          {keys.map((key) => (
+            <OptionRow
+              key={key}
+              name={key}
+              node={properties[key]}
+              value={own?.[key]}
+              path={['tracer', key]}
+              names={
+                key === 'lines'
+                  ? { none: 'all', known: catalogue.map((line) => line.name) }
+                  : { none: 'none' }
+              }
+              onChange={(next) => set(withKey(own ?? {}, key, next))}
+            />
+          ))}
+        </RowGroup>
+      )}
+    </ProblemField>
+  );
+}

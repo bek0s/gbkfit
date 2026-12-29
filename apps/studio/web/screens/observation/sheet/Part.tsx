@@ -1,0 +1,184 @@
+// A part of an observation that can be a block of the project, shared by name: those
+// of its instrument, and its noise. A part is none, or its own, of a type and of a
+// form of it, with a row for each of its options, or a shared one, whose options are
+// shown as they are there: it is opened, or made its own, to change them.
+import {
+  formsOf,
+  isObject,
+  optionTitle,
+  propertiesOf,
+  retyped,
+  typesOf,
+  type Options,
+} from '@/entities/library/schema';
+import { openBlock } from '@/entities/project/place';
+import { useOptionsScope } from '@/features/options/context';
+import { MemberOptions } from '@/features/options/OptionRow';
+import { axesText, readable } from '@/shared/lib/format';
+import { unitText } from '@/shared/lib/units';
+import { Button } from '@/shared/ui/button/Button';
+import { ChoiceButton, ReadBox } from '@/shared/ui/field/Box';
+import { Caret } from '@/shared/ui/icons/signs';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Menu } from '@/shared/ui/overlay/Menu';
+import { Row, RowActions } from '@/shared/ui/sheet/Row';
+import { Note } from '@/shared/ui/state/Note';
+
+export interface PartKind {
+  // Its option, and the family of its options in the library's schema
+  key: string;
+  title: string;
+  // What it is in a sentence
+  what: string;
+  // The folder of the shared ones; null: they are not shared
+  folder: string | null;
+  // What an observation without it has
+  none: string;
+  // Whether it is to be said that there is none
+  isNeeded?: boolean;
+}
+
+// What a part is, a menu: none, its own of a type, a shared one, or the beam of a
+// dataset, for a PSF
+export function PartPick({
+  part,
+  value,
+  beams = [],
+  onChange,
+}: {
+  part: PartKind;
+  value: unknown;
+  beams?: MenuEntry[];
+  onChange: (value: unknown) => void;
+}) {
+  const { defs, blocks } = useOptionsScope();
+  const shared = typeof value === 'string' ? value : null;
+  const own = isObject(value) ? value : null;
+  const types = typesOf(defs, part.key);
+  const names = part.folder ? (blocks[part.folder] ?? []) : [];
+  const isUnsaid = value === undefined && part.isNeeded === true;
+  const text = shared
+    ? `${shared} · shared`
+    : own
+      ? (types.find((type) => type.value === own.type)?.label ?? String(own.type))
+      : isUnsaid
+        ? 'Not given'
+        : 'None';
+  return (
+    <Menu
+      label={`The ${part.what}`}
+      width={300}
+      search="by-section"
+      entries={[
+        {
+          label: 'None',
+          description: part.none,
+          current: value == null && !isUnsaid,
+          onClick: () => onChange(part.isNeeded ? null : undefined),
+        },
+        { section: 'Of its own' },
+        ...types.map((type) => ({
+          label: type.label,
+          description: type.description,
+          current: own?.type === type.value,
+          onClick: () => onChange(retyped(defs, part.key, own ?? {}, type.value)),
+        })),
+        ...(names.length > 0 ? [{ section: 'Shared' }] : []),
+        ...names.map((name) => ({
+          label: name,
+          current: name === shared,
+          onClick: () => onChange(name),
+        })),
+        ...(beams.length > 0 ? [{ section: 'Beam of a dataset' }, ...beams] : []),
+      ]}
+      target={
+        <ChoiceButton title={text} faint={value == null} end={<Caret />}>
+          {text}
+        </ChoiceButton>
+      }
+    />
+  );
+}
+
+// The options of a part: its own, or those of the shared one, with what opens it and
+// what makes it its own
+export function PartRows({
+  part,
+  path,
+  value,
+  shared,
+  onChange,
+}: {
+  part: PartKind;
+  path: (string | number)[];
+  value: unknown;
+  // Those of the shared one; undefined while they are read, null if they cannot be
+  shared: Options | null | undefined;
+  onChange: (value: unknown) => void;
+}) {
+  const { blocks } = useOptionsScope();
+  if (isObject(value))
+    return <MemberOptions family={part.key} path={path} value={value} onChange={onChange} />;
+  if (typeof value !== 'string') return null;
+  const { folder } = part;
+  const canOpen = folder !== null && (blocks[folder] ?? []).includes(value);
+  return (
+    <>
+      <SharedRows family={part.key} name={value} options={shared} />
+      <RowActions>
+        {canOpen && (
+          <Button kind="small" onClick={() => openBlock(folder, value)}>
+            Open {value}
+          </Button>
+        )}
+        {shared && (
+          <Button kind="small" onClick={() => onChange({ ...shared })}>
+            Make it its own
+          </Button>
+        )}
+      </RowActions>
+    </>
+  );
+}
+
+// The options of a shared part as they are there, only read. Why they cannot be read
+// is a problem of the part, not said here.
+function SharedRows({
+  family,
+  name,
+  options,
+}: {
+  family: string;
+  name: string;
+  options: Options | null | undefined;
+}) {
+  const { defs } = useOptionsScope();
+  if (options === undefined) return <Note small>Reading {name}…</Note>;
+  if (options === null) return null;
+  const properties = propertiesOf(formsOf(defs, family, options).form);
+  return Object.entries(options)
+    .filter(([key]) => key !== 'type')
+    .map(([key, value]) => {
+      const unit = properties[key]?.unit;
+      return (
+        <Row
+          key={key}
+          label={optionTitle(properties[key], key)}
+          about={`Set in ${name}`}
+          unit={typeof unit === 'string' ? unitText(unit) : ''}
+          control={
+            <ReadBox kind={typeof value === 'number' ? 'number' : 'text'}>
+              {valueText(value)}
+            </ReadBox>
+          }
+        />
+      );
+    });
+}
+
+function valueText(value: unknown): string {
+  if (typeof value === 'number') return readable(value, 4);
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value) && value.every((v) => typeof v === 'number')) return axesText(value);
+  return '…';
+}

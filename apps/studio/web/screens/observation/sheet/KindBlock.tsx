@@ -1,0 +1,54 @@
+import { memberOf, type Options, type Schema } from '@/entities/library/schema';
+import { kindsOf, retypedObservation } from '@/entities/observation/observationOptions';
+import { useOptionsScope } from '@/features/options/context';
+import { Select } from '@/shared/ui/field/Select';
+import { Row } from '@/shared/ui/sheet/Row';
+import { SheetBlock } from '@/shared/ui/sheet/SheetBlock';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+
+// The kind of an observation, a menu of all with what each is in a line, which
+// decides the options it has
+export function KindBlock({
+  options,
+  member,
+  onChange,
+}: {
+  options: Options;
+  member: Schema | undefined;
+  onChange: (options: Options) => void;
+}) {
+  const { defs } = useOptionsScope();
+  const kinds = kindsOf(defs);
+  const current = kinds.find((k) => k.type === options.type);
+  return (
+    <SheetBlock id="ob-kind">
+      <ProblemField path={[]} label="The observation">
+        <Row
+          heading
+          label="Kind"
+          note={current?.line ?? ' '}
+          control={
+            <Select
+              label="Its kind"
+              title={typeof member?.description === 'string' ? member.description : undefined}
+              width={320}
+              value={typeof options.type === 'string' ? options.type : null}
+              options={kinds.map((k) => ({ value: k.type, label: k.title, description: k.line }))}
+              onChange={(type) =>
+                onChange(
+                  retypedObservation(
+                    options,
+                    member,
+                    memberOf(defs, 'observation', type),
+                    type,
+                    defs,
+                  ),
+                )
+              }
+            />
+          }
+        />
+      </ProblemField>
+    </SheetBlock>
+  );
+}

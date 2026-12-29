@@ -1,0 +1,82 @@
+import { propertiesOf, withKey, type Options, type Schema } from '@/entities/library/schema';
+import {
+  givenCount,
+  MATCHING_KEYS,
+  objectAt,
+  withPath,
+} from '@/entities/observation/observationOptions';
+import { OptionRow } from '@/features/options/OptionRow';
+import { unitText } from '@/shared/lib/units';
+import { countText, MoreRows } from '@/shared/ui/sheet/MoreRows';
+import { ProblemField } from '@/shared/ui/state/ProblemField';
+
+// The offsets of its frame that a fit can fit, an option of two switches
+const OFFSETS = [
+  {
+    key: 'position',
+    title: 'Fit a position offset',
+    description: 'A shift of its frame on the sky, fitted ({name}_dx, {name}_dy).',
+  },
+  {
+    key: 'velocity',
+    title: 'Fit a velocity offset',
+    description: 'A shift of its velocities, fitted ({name}_dv).',
+  },
+];
+
+// How the model of an observation is matched to the data that a fit pairs it with. Its
+// unit is said while the rows are folded.
+export function MatchingRows({
+  options,
+  member,
+  onChange,
+}: {
+  options: Options;
+  // The schema of its kind
+  member: Schema;
+  onChange: (options: Options) => void;
+}) {
+  const properties = propertiesOf(member);
+  const keys = MATCHING_KEYS.filter((key) => key in properties);
+  if (keys.length === 0) return null;
+  const others = givenCount(
+    options,
+    keys.filter((key) => key !== 'unit'),
+  );
+  const parts = [
+    typeof options.unit === 'string' && `unit ${unitText(options.unit)}`,
+    (others > 0 || typeof options.unit !== 'string') && countText(others),
+  ];
+  const offsets = objectAt(options, 'offsets');
+  const canOffset = (key: string) => key !== 'velocity' || 'spectral' in properties;
+  return (
+    <MoreRows id="ob-matching" title="Matching the data" summary={parts.filter(Boolean).join(', ')}>
+      {keys.map((key) =>
+        key === 'offsets' ? (
+          <ProblemField key={key} path={['offsets']} label="Offsets">
+            {OFFSETS.filter((offset) => canOffset(offset.key)).map((offset) => (
+              <OptionRow
+                key={offset.key}
+                name={offset.key}
+                title={offset.title}
+                node={{ type: 'boolean', default: false, description: offset.description }}
+                value={offsets[offset.key]}
+                path={['offsets', offset.key]}
+                onChange={(value) => onChange(withPath(options, ['offsets', offset.key], value))}
+              />
+            ))}
+          </ProblemField>
+        ) : (
+          <OptionRow
+            key={key}
+            name={key}
+            node={properties[key]}
+            value={options[key]}
+            path={[key]}
+            onChange={(value) => onChange(withKey(options, key, value))}
+          />
+        ),
+      )}
+    </MoreRows>
+  );
+}

@@ -47,9 +47,12 @@ import { hasError, type Problem } from '@/shared/lib/problems';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';
 import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
-import { InstrumentSections, lsfText, psfText } from './Instrument';
 import { ObservationPicture } from './picture/ObservationPicture';
-import { KindBlock, LightSection, SamplingSections } from './Sheet';
+import { InstrumentSections } from './sheet/InstrumentSections';
+import { KindBlock } from './sheet/KindBlock';
+import { LightSection } from './sheet/LightSection';
+import { SamplingSections } from './sheet/SamplingSections';
+import { lsfText, psfText } from './sheet/widthText';
 
 // A piece of the project that an observation names, as read: its options;
 // undefined while it is read, null if it cannot be (not in the project,
