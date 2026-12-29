@@ -123,8 +123,7 @@ async def view_galaxy_cube(
     return CubeRenderInfo(
         path=server.views.put(cube), shape=[nx, ny, nchannels],
         unit=cube.unit or '', step=cube.step,
-        placement=PlacementInfo.model_validate(
-            rendered.placement, from_attributes=True),
+        placement=PlacementInfo.of(rendered.placement),
         rotation=rotation)
 
 
@@ -218,8 +217,7 @@ def _observed_info(server: Server, observed: Observed) -> ObservedInfo:
             shape=[nx, ny, nchannels], unit=array.unit,
             step=list(observed.step), rpix=list(observed.rpix)))
     placement = None if observed.placement is None \
-        else PlacementInfo.model_validate(
-            observed.placement, from_attributes=True)
+        else PlacementInfo.of(observed.placement)
     merits = None if observed.merits is None else MeritsInfo(
         reduced_chi2=_finite(observed.merits.reduced_chi2),
         observations=[

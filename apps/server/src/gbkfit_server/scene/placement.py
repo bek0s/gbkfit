@@ -4,7 +4,6 @@ the fields, and their lines on the spectral axes (see Placement), and
 those that are off them (see off_observations).
 """
 
-import dataclasses
 from typing import Any
 
 import numpy as np
@@ -14,6 +13,7 @@ from gbkfit.grid import sky_to_pixel
 from gbkfit.model import Galaxy
 from gbkfit.observation import ObservationGroup
 from gbkfit.params import ParamValues
+from gbkfit_server.model import Model, Point
 
 from .lines import axis_line, moving_lines
 from .sampling import channels_of, field_of
@@ -49,29 +49,35 @@ class PlacementInfo(BaseModel):
     in_field: bool | None
     in_channels: bool | None
 
+    @classmethod
+    def of(cls, placement: Placement) -> PlacementInfo:
+        """Return it of a placement."""
+        return cls(
+            centre=placement.centre, posa=placement.position_angle,
+            posa_range=placement.position_angle_range,
+            velocity=placement.systemic_velocity,
+            vsys=placement.velocity_parameter,
+            in_field=placement.is_in_field,
+            in_channels=placement.is_in_channels)
 
-@dataclasses.dataclass
-class Placement:
+
+class Placement(Model):
     """
-    Where a galaxy is for an observation: its centre (x, y; arcsec, as
-    the model measures positions), its position angle (degrees, as the
-    posa of the models) and its systemic velocity as the spectral axis
-    of the observation measures it (km/s; see AxisLine), with the name
-    of its parameter, those of its first component with an orientation
-    (its components share one), or of its first component (None for what
-    it has not, e.g. no lines), of values for each ring the middle one
-    (see middle_value); the least and the greatest position angle of its
-    rings (None if they have one); and whether they are in the field and
-    in the channels of the observation (None for what it or the galaxy
-    has not).
+    Where a galaxy is for an observation, by its first component with an
+    orientation, or its first; null: one of them has none.
     """
-    centre: tuple[float, float] | None
-    posa: float | None
-    posa_range: tuple[float, float] | None
-    velocity: float | None
-    vsys: str | None
-    in_field: bool | None
-    in_channels: bool | None
+    centre: Point | None
+    """arcsec"""
+    position_angle: float | None
+    """Degrees; the middle one, of rings."""
+    position_angle_range: tuple[float, float] | None
+    """The least and the greatest of its rings; null: they have one."""
+    systemic_velocity: float | None
+    """km/s, as the spectral axis of the observation measures it."""
+    velocity_parameter: str | None
+    """The name of its parameter."""
+    is_in_field: bool | None
+    is_in_channels: bool | None
 
 
 def placement_of(
@@ -113,8 +119,10 @@ def placement_of(
         half = abs(channels.step) / 2
         in_channels = low - half <= velocity <= high + half
     return Placement(
-        centre, posa, posa_range, velocity,
-        None if frame is None else frame.vsys, in_field, in_channels)
+        centre=centre, position_angle=posa, position_angle_range=posa_range,
+        systemic_velocity=velocity,
+        velocity_parameter=None if frame is None else frame.vsys,
+        is_in_field=in_field, is_in_channels=in_channels)
 
 
 def off_observations(
@@ -132,18 +140,19 @@ def off_observations(
             galaxy, names = group.galaxies()[index], group.mappings()[index]
             placement = placement_of(
                 galaxy, galaxy_values(group, index, moved), observation)
-            if placement.in_field is False:
+            if placement.is_in_field is False:
                 found.append((
                     names[placing_frame(galaxy).x],
                     f"the centre of the galaxy is outside the field of "
                     f"'{label}'"))
-            channels, vsys = channels_of(observation), placement.vsys
-            if placement.in_channels is False \
+            channels = channels_of(observation)
+            vsys = placement.velocity_parameter
+            if placement.is_in_channels is False \
                     and channels is not None and vsys is not None:
                 low, high = sorted((channels.first, channels.last))
                 found.append((
                     names[vsys],
-                    f"the galaxy is at {placement.velocity:.5g} km/s, "
+                    f"the galaxy is at {placement.systemic_velocity:.5g} km/s, "
                     f"outside the channels of '{label}' ({low:.5g} to "
                     f"{high:.5g} km/s)"))
     return found

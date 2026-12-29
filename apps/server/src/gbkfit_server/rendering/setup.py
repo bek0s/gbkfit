@@ -4,7 +4,6 @@ it: as one of its observations sees it, and the fluxes of its light.
 """
 
 import contextlib
-import dataclasses
 import os
 from collections.abc import Generator, Mapping
 from typing import Any
@@ -184,10 +183,9 @@ class SetupObservedRequest(_SetupAsked):
             values = galaxy_values(
                 group, index, group.moved(observation, evaluation.values))
             placement = placement_of(galaxy, values, seen, component)
-            placement = dataclasses.replace(
-                placement,
-                vsys=None if placement.vsys is None
-                else group.mappings()[index][placement.vsys])
+            if (own := placement.velocity_parameter) is not None:
+                placement = placement.model_copy(update=dict(
+                    velocity_parameter=group.mappings()[index][own]))
             lines = lines_in_cube(seen, galaxy, values)
             if component in (None, placing_component(galaxy)) \
                     and not _is_lensed(group, index):

@@ -1,6 +1,5 @@
 """The rotation of a galaxy along its major axis (see Rotation)."""
 
-import dataclasses
 from typing import Any
 
 import numpy as np
@@ -9,6 +8,7 @@ from pydantic import BaseModel
 from gbkfit.model import Galaxy
 from gbkfit.params import ParamValues
 from gbkfit_server.errors import MISTAKES
+from gbkfit_server.model import Model
 
 from .lines import axis_line, moving_lines
 from .placement import middle_value, placing_component
@@ -38,19 +38,18 @@ class RotationInfo(BaseModel):
     velocities: list[float]
 
 
-@dataclasses.dataclass
-class Rotation:
+class Rotation(Model):
     """
-    The rotation of a galaxy along its major axis, as an observation
-    sees it (see major_rotation): at positions along the axis (arcsec
-    from its centre, positive towards its position angle, its receding
-    side), its systemic velocity and its rotation projected on the line
-    of sight, v_sys + v(R) sin i (minus on the other side), as the
-    spectral axis of the observation measures them (km/s;
-    see AxisLine).
+    The rotation of a galaxy along its major axis, on the line of sight,
+    as an observation sees it.
     """
-    positions: list[float]
-    velocities: list[float]
+    positions: tuple[float, ...]
+    """arcsec from its centre, positive towards its position angle."""
+    velocities: tuple[float, ...]
+    """
+    km/s, as the spectral axis of the observation measures them: the
+    systemic velocity and v(R) sin i, minus on the other side.
+    """
 
 
 def major_rotation(
@@ -98,4 +97,5 @@ def major_rotation(
         [vsys - projected[::-1], vsys + projected])
     kept = np.isfinite(velocities)
     return Rotation(
-        positions[kept].tolist(), line.on_axis(velocities[kept]).tolist())
+        positions=tuple(positions[kept].tolist()),
+        velocities=tuple(line.on_axis(velocities[kept]).tolist()))
