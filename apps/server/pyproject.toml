@@ -19,7 +19,14 @@ classifiers = [
     'Programming Language :: Python :: 3.14',
     'Topic :: Scientific/Engineering :: Astronomy'
 ]
-dependencies = ['gbkfit', 'fastapi>=0.135', 'uvicorn[standard]']
+dependencies = [
+    'gbkfit',
+    'fastapi>=0.135',
+    'uvicorn',
+    # What uvicorn serves faster with, if they are there
+    'httptools',
+    'uvloop; sys_platform != "win32"'
+]
 
 [project.urls]
 Homepage = 'https://github.com/bek0s/gbkfit'
