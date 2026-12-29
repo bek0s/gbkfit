@@ -57,6 +57,12 @@ def test_a_request_of_no_route_is_answered_as_the_others(client):
     assert (response.status_code, response.json()['type']) \
         == (405, 'invalid')
     assert 'GET' in response.headers['allow'].split(', ')
+    # All those of the path, which are of several routes
+    response = client.post('/api/v1/pieces/galaxies/disk')
+    assert response.status_code == 405
+    assert {'DELETE', 'GET', 'PATCH', 'PUT'} <= set(
+        response.headers['allow'].split(', '))
+    assert 'POST' not in response.headers['allow']
 
 
 def test_a_project_of_a_newer_gbkfit_is_of_another_format(client, root):

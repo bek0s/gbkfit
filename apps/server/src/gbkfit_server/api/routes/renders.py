@@ -8,7 +8,7 @@ import asyncio
 from typing import Annotated
 
 import numpy as np
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Response, status
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
 from gbkfit_server.api.dependencies import GoneDep, ServerDep
@@ -184,7 +184,9 @@ def render_dataset_thumbnail(
     return ArraysResponse(encode_arrays(*server.thumbnails.of(body)))
 
 
-@router.post('/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    '/renders/{id}/stop', status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response)
 async def stop_render(
         server: ServerDep, id_: Annotated[str, Path(alias='id')]) -> None:
     """

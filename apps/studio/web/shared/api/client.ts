@@ -192,7 +192,6 @@ function sentOf(path: string, { path: names = {}, query = {}, body, basedOn }: P
 }
 
 // What a response has, by its type: a value, arrays, or a file.
-// (One without content, 204, has a type all the same.)
 function contentOf(type: string, response: Response): Promise<unknown> | undefined {
   if (response.status === 204) return undefined;
   if (type.startsWith(JSON_TYPE)) return response.json();

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Response, status
 
 from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.runs.preparations import Preparation, PreparationRequest
@@ -43,7 +43,8 @@ async def keep_preparation(server: ServerDep, id_: _Id) -> Preparation:
 
 
 @router.post(
-    '/preparations/{id}/stop', status_code=status.HTTP_204_NO_CONTENT)
+    '/preparations/{id}/stop', status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response)
 async def stop_preparation(server: ServerDep, id_: _Id) -> None:
     """Cancel a preparation, unless it has ended."""
     server.preparations.stop(id_)

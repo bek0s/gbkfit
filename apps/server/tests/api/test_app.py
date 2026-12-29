@@ -55,6 +55,14 @@ def test_the_contract_is_that_of_the_api():
     assert json.loads(CONTRACT.read_text()) == openapi()
 
 
+def test_an_answer_without_content_is_of_no_type(client):
+    for path in ('/pieces/setups/disk?project=study', '/projects/study'):
+        answer = client.delete(
+            f'/api/v1{path}', headers={'if-match': '*'})
+        assert answer.status_code == 204, path
+        assert 'content-type' not in answer.headers
+
+
 def requests_of_projects():
     """
     Yield the path and a request of each route whose request names the

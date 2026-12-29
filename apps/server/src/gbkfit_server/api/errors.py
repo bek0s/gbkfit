@@ -3,13 +3,14 @@ The responses to the errors of the requests: each a problem of RFC 9457,
 of a type that programs can tell and with a message for people.
 """
 
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
+from starlette.routing import Match
 
 from gbkfit.config import error_message
 from gbkfit_server.errors import (
@@ -80,13 +81,27 @@ def answer_errors(app: FastAPI) -> None:
         app.add_exception_handler(error, _respond)
 
 
-def _respond(_: Request, error: Exception) -> JSONResponse:
+def _respond(request: Request, error: Exception) -> JSONResponse:
     """Return the response to an error."""
     info = _info_of(error)
-    headers = {'WWW-Authenticate': 'Bearer'} \
-        if info.type == 'unauthorized' else getattr(error, 'headers', None)
+    headers = {}
+    if info.status == HTTPStatus.UNAUTHORIZED:
+        headers['WWW-Authenticate'] = 'Bearer'
+    elif info.status == HTTPStatus.METHOD_NOT_ALLOWED:
+        headers['Allow'] = ', '.join(_methods_of(request))
     return JSONResponse(
         info.model_dump(mode='json'), info.status, headers, PROBLEM_JSON)
+
+
+def _methods_of(request: Request) -> list[str]:
+    """
+    Return the methods that the path of a request has: the framework
+    names those of the first of its routes alone.
+    """
+    return [
+        method for method in HTTPMethod
+        if any(route.matches({**request.scope, 'method': method})[0]
+               == Match.FULL for route in request.app.routes)]
 
 
 def _info_of(error: Exception) -> ErrorInfo:

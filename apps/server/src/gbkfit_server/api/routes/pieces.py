@@ -104,7 +104,7 @@ def rename_piece(
 
 @router.delete(
     '/pieces/{folder:folder}/{name:path}',
-    status_code=status.HTTP_204_NO_CONTENT)
+    status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 def delete_piece(
         server: ServerDep, project: str, folder: PieceFolder, name: str,
         if_match: IfMatch, with_runs: bool = False

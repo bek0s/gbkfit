@@ -38,7 +38,7 @@ test('a change says the revision that it is based on, or that it is of any', asy
 });
 
 test('an answer without content is undefined', async () => {
-  answering(new Response(null, { status: 204, headers: { 'Content-Type': 'application/json' } }));
+  answering(new Response(null, { status: 204 }));
   expect(await call('delete', '/runs/{run}', { path: { run: 'a' } })).toBeUndefined();
 });
 

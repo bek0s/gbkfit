@@ -1,6 +1,6 @@
 """The routes of the files of data of the workspace and its projects."""
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Request, Response, status
 
 from gbkfit_server.api.dependencies import ServerDep, check_idle
 from gbkfit_server.describe.data_files import (
@@ -64,7 +64,8 @@ def import_data(server: ServerDep, request: ImportRequest) -> DataFileName:
 
 
 @router.delete(
-    '/data-files/{file:path}', status_code=status.HTTP_204_NO_CONTENT)
+    '/data-files/{file:path}', status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response)
 def delete_data(server: ServerDep, file: str) -> None:
     """
     Delete a file of data of a project (of its folder data), unless the

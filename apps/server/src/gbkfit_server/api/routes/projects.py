@@ -1,6 +1,6 @@
 """The routes of the workspace: its projects."""
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
 from gbkfit_server.api.dependencies import IfMatch, ServerDep, idle
 from gbkfit_server.workspace import projects as project_folders
@@ -59,7 +59,8 @@ def rename_project(
 
 
 @router.delete(
-    '/projects/{project:path}', status_code=status.HTTP_204_NO_CONTENT)
+    '/projects/{project:path}', status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response)
 def delete_project(server: ServerDep, project: str) -> None:
     """
     Delete a project and all its files (its data and runs too); not

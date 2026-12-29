@@ -5,7 +5,7 @@ import urllib.parse
 from collections.abc import Iterator
 from typing import IO, Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 from fastapi.responses import StreamingResponse
 
 from gbkfit_server.api.arrays import ArraysResponse, arrays_of
@@ -63,7 +63,9 @@ async def run(server: ServerDep, run: str) -> RunDetail:
     return await server.details.of(run)
 
 
-@router.delete(f'/runs/{RUN}', status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    f'/runs/{RUN}', status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response)
 async def delete_run(server: ServerDep, run: str) -> None:
     """
     Delete a run with all its files, once it has ended; the comparisons
@@ -72,7 +74,9 @@ async def delete_run(server: ServerDep, run: str) -> None:
     await server.control.delete(run)
 
 
-@router.post(f'/runs/{RUN}/stop', status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    f'/runs/{RUN}/stop', status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response)
 async def stop_run(server: ServerDep, run: str, how: RunStop) -> None:
     """
     Stop a run, whoever started it: it ends with its best so far, and is
