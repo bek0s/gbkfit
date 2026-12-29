@@ -58,22 +58,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-  }
-  .needs button {
-    height: 26px;
-    padding: 0 12px;
-    border: 1px solid var(--err);
-    border-radius: 5px;
-    background: none;
-    color: var(--err);
-    font: var(--text-label);
-    cursor: pointer;
-  }
-  .needs button:hover {
-    background: color-mix(in srgb, var(--err) 10%, transparent);
-  }
-  .needs button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    --button-height: 26px;
+    --button-room: 12px;
   }
 }

@@ -476,9 +476,9 @@ export function ObservationPicture({
         {needed.length > 0 ? (
           <div className={styles.needs}>
             {needed.map(({ label, lead }) => (
-              <button key={label} type="button" onClick={lead}>
+              <Button key={label} bad onClick={lead}>
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         ) : (
