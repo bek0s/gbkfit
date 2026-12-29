@@ -44,12 +44,12 @@ const LEAST_SHARE = 0.01;
 // The kinds with the maps of a part of a model alone, but that of its light,
 // blank where it has next to none of the light: its velocities there are of a
 // tail too faint to matter
-export function partsWhereLit(models: BoardModel[], light: string, kinds: MapKind[]): MapKind[] {
-  const lights = kinds.find(({ key }) => key === light)?.maps.models;
+export function partsWhereLit(models: BoardModel[], kinds: MapKind[]): MapKind[] {
+  const lights = kinds.find(({ key }) => key === 'moment0')?.maps.models;
   const whole = lights?.[0].model;
   if (!lights || !whole || !models.some(({ part }) => part)) return kinds;
   return kinds.map((kind) => {
-    if (kind.key === light) return kind;
+    if (kind.key === 'moment0') return kind;
     const shown = kind.maps.models.map((maps, m) => {
       const own = lights[m].model;
       return models[m].part && maps.model && own

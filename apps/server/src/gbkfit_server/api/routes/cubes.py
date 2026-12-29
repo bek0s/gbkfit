@@ -18,17 +18,11 @@ from gbkfit_server.views.measures import (
 
 
 __all__ = [
-    'MOMENT_NAMES',
     'router'
 ]
 
 
 router = APIRouter()
-
-# The moment maps that the routes answer by other names than the library
-MOMENT_NAMES = dict(
-    moment0='flux', moment1='velocity', moment2='dispersion',
-    excess_kurtosis='kurtosis')
 
 
 @router.get(
@@ -109,10 +103,8 @@ def view_moments(
     channels = None if c0 is None or c1 is None else (c0, c1)
     maps = server.views.moments(
         path, hdu, snr, method, reading, data, line, error, channels)
-    return ArraysResponse(encode_arrays(
-        MomentsView(path=path, hdu=hdu), {
-            MOMENT_NAMES.get(name, name): map_
-            for name, map_ in maps.items()}))
+    return ArraysResponse(
+        encode_arrays(MomentsView(path=path, hdu=hdu), maps))
 
 
 @router.get('/views/profiles')

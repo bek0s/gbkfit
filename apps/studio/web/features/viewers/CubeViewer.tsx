@@ -19,9 +19,8 @@ import {
   SHAPE_MOMENTS,
   unitOfMoment,
   type Moment,
-  type MomentKey,
 } from '@/entities/dataset/moments';
-import type { Reading } from '@/shared/api/contract';
+import type { MomentName, Reading } from '@/shared/api/contract';
 import type { DatasetOf } from '@/shared/api/queries';
 import type { SkyFrame } from '@/shared/lib/sky';
 import { unitText } from '@/shared/lib/units';
@@ -47,7 +46,7 @@ import type { Layer } from './layers';
 import { LinePick } from './LinePick';
 import { useCubeChannel, useCubeMoment, useCubeSpectrum } from './reads';
 
-type View = 'channel' | MomentKey;
+type View = 'channel' | MomentName;
 
 // How often the spectrum of the pixel under the pointer is updated (ms)
 const HOVER_MS = 40;
@@ -167,7 +166,7 @@ export function CubeViewer({
   const map = moment ? measured : plane;
   const isEmpty = moment !== undefined && map.values?.every(Number.isNaN) === true;
   const values = isEmpty ? undefined : map.values;
-  const colours = (moment?.key === 'velocity' ? vsys : null) ?? moment?.colours ?? 'sequential';
+  const colours = (moment?.key === 'moment1' ? vsys : null) ?? moment?.colours ?? 'sequential';
   const colourRange = moment
     ? values && robustRange(values, colours)
     : layer.key === 'mask'
@@ -271,7 +270,7 @@ export function CubeViewer({
               onHover={setHover}
               label={
                 moment
-                  ? `The ${moment.key} map of the data`
+                  ? `The ${moment.title.toLowerCase()} map of the data`
                   : `A channel of the ${layer.title.toLowerCase()}`
               }
               fallback={

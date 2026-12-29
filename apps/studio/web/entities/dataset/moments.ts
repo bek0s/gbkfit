@@ -1,14 +1,12 @@
 // The moments of the spectra of a cube: as the server measures their maps, to
-// look at the cube, and as the items of a dataset of moment maps.
+// look at the cube, and as the items of a dataset of moment maps. Both have the
+// names of the library.
+import type { MomentName } from '@/shared/api/contract';
 import { unitText } from '@/shared/lib/units';
 import type { Colours } from '@/shared/map/range';
 
-export type MomentKey = 'flux' | 'velocity' | 'dispersion' | 'skewness' | 'kurtosis' | 'h3' | 'h4';
-
 export interface Moment {
-  key: MomentKey;
-  // The item of a dataset of moment maps that is the same
-  item?: string;
+  key: MomentName;
   title: string;
   about: string;
   colours: Exclude<Colours, number>;
@@ -17,8 +15,7 @@ export interface Moment {
 
 export const MOMENTS: Moment[] = [
   {
-    key: 'flux',
-    item: 'moment0',
+    key: 'moment0',
     title: 'Intensity',
     about:
       'Moment 0: the values summed over the channels, times their width. Of values per beam (e.g. Jy/beam), a surface brightness integrated over velocity; of values per pixel, a flux',
@@ -26,16 +23,14 @@ export const MOMENTS: Moment[] = [
     method: 'moments',
   },
   {
-    key: 'velocity',
-    item: 'moment1',
+    key: 'moment1',
     title: 'Velocity',
     about: 'Moment 1: the mean velocity of each spectrum',
     colours: 'median',
     method: 'moments',
   },
   {
-    key: 'dispersion',
-    item: 'moment2',
+    key: 'moment2',
     title: 'Dispersion',
     about: 'Moment 2: the dispersion of the velocities of each spectrum',
     colours: 'sequential',
@@ -49,7 +44,7 @@ export const MOMENTS: Moment[] = [
     method: 'moments',
   },
   {
-    key: 'kurtosis',
+    key: 'excess_kurtosis',
     title: 'Kurtosis',
     about:
       'Moment 4 over the dispersion to the 4th, less 3 (0 for a Gaussian): the tails of each spectrum',
@@ -79,13 +74,13 @@ export const SHAPE_MOMENTS = MOMENTS.slice(3);
 
 // The moment that an item of a dataset of moment maps is, of the first three
 export function momentOfItem(item: string): Moment | undefined {
-  return MOMENTS.find((moment) => moment.item === item);
+  return FIRST_MOMENTS.find(({ key }) => key === item);
 }
 
 // The unit of a map of a moment, by that of the values of the cube
-export function unitOfMoment(key: MomentKey, unit: string | null): string {
-  if (key === 'flux') return unit ? `${unitText(unit)} km/s` : 'km/s';
-  return key === 'velocity' || key === 'dispersion' ? 'km/s' : '';
+export function unitOfMoment(key: MomentName, unit: string | null): string {
+  if (key === 'moment0') return unit ? `${unitText(unit)} km/s` : 'km/s';
+  return key === 'moment1' || key === 'moment2' ? 'km/s' : '';
 }
 
 // The signal-to-noise ratio from which the moments of data are measured, at

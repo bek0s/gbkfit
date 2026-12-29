@@ -59,7 +59,7 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
     _, maps = read_arrays(client.get(
         f'/api/v1/views/moments/{path}', params=query | dict(snr=0)))
     assert list(maps) == [
-        'flux', 'velocity', 'dispersion', 'skewness', 'kurtosis']
+        'moment0', 'moment1', 'moment2', 'skewness', 'excess_kurtosis']
     flux, velocity, dispersion, *_ = maps.values()
     np.testing.assert_allclose(flux, 10)
     np.testing.assert_allclose(velocity, 20)
@@ -106,7 +106,7 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
     assert header['spectral'] == pytest.approx(width)
     _, maps = read_arrays(client.get(
         views.format('moments'), params=reading | dict(snr=0)))
-    np.testing.assert_allclose(maps['velocity'], width)
+    np.testing.assert_allclose(maps['moment1'], width)
     # Logarithmic wavelengths: with a rest, log velocities
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
@@ -187,7 +187,7 @@ def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):
     _, maps = read_arrays(client.get(
         '/api/v1/views/moments/study/data/line.fits',
         params=dict(hdu=0, snr=5)))
-    flux, velocity = maps['flux'], maps['velocity']
+    flux, velocity = maps['moment0'], maps['moment1']
     # The moments of the block, of its line alone; none elsewhere
     block = np.zeros((12, 12), bool)
     block[4:8, 4:8] = True
@@ -222,7 +222,7 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     _, maps = read_arrays(client.get(
         f'/api/v1/views/moments/{model_path}',
         params=dict(hdu=0, snr=5, data=data)))
-    flux = maps['flux']
+    flux = maps['moment0']
     assert np.isnan(flux[0, 0]) and np.isfinite(flux[4:8, 4:8]).all()
     # The noise of errors 10 times larger: no signal
     fits.writeto(
@@ -232,7 +232,7 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     _, maps = read_arrays(client.get(
         f'/api/v1/views/moments/{data}',
         params=dict(hdu=0, snr=5, error='study/data/large.fits')))
-    assert np.isnan(maps['flux']).all()
+    assert np.isnan(maps['moment0']).all()
     # The profiles over the 16 pixels of the block, the error of 16
     # values of 1 in each channel
     profiles = client.get('/api/v1/views/profiles', params=dict(
@@ -276,4 +276,4 @@ def test_the_moments_of_a_cube_of_wavelengths_are_of_a_rest(
     light = 299792.458
     expected = light * 2 * cdelt / centre if ctype == 'AWAV' \
         else -light * 2 * cdelt / centre
-    np.testing.assert_allclose(maps['velocity'], expected, rtol=1e-3)
+    np.testing.assert_allclose(maps['moment1'], expected, rtol=1e-3)

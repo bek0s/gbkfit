@@ -103,24 +103,24 @@ def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
     # galaxy, whatever its signal-to-noise ratio
     header, maps = moments_of_dataset(client, cube)
     assert not header['is_signal_alone']
-    np.testing.assert_array_equal(np.isfinite(maps['flux']), artefact)
+    np.testing.assert_array_equal(np.isfinite(maps['moment0']), artefact)
     header, maps = moments_of_dataset(
         client, cube | dict(mask='data/mask.fits'))
     assert header['is_signal_alone']
-    np.testing.assert_array_equal(np.isfinite(maps['flux']), galaxy)
-    assert np.nanmedian(maps['velocity']) == pytest.approx(50, abs=3)
+    np.testing.assert_array_equal(np.isfinite(maps['moment0']), galaxy)
+    assert np.nanmedian(maps['moment1']) == pytest.approx(50, abs=3)
     # The noise is that of its errors: of 10, nothing is above 5
     _, maps = moments_of_dataset(client, cube | dict(error=10))
-    assert np.isnan(maps['flux']).all()
+    assert np.isnan(maps['moment0']).all()
     # Of values cut to the brightest, none is negative to measure the
     # noise from: those kept are the signal
     header, maps = moments_of_dataset(
         client, dict(type='pixel_spectra', data='data/cut.fits'))
     assert header['is_signal_alone']
-    np.testing.assert_array_equal(np.isfinite(maps['flux']), artefact)
+    np.testing.assert_array_equal(np.isfinite(maps['moment0']), artefact)
     # Of the channels chosen, without those of the artefact
     _, maps = moments_of_dataset(client, cube, snr=0, channels=[4, 6])
-    assert np.nanmedian(maps['velocity'][galaxy]) == pytest.approx(50, abs=3)
+    assert np.nanmedian(maps['moment1'][galaxy]) == pytest.approx(50, abs=3)
     assert client.post('/api/v1/datasets/moments', json=dict(
         project='study', dataset=cube, channels=[4, 11])).status_code == 422
 
@@ -136,9 +136,9 @@ def test_the_mask_of_some_channels_is_that_of_all_of_them(client, root):
         CRPIX3=1, CUNIT3='km/s')
     cube = dict(type='pixel_spectra', data='data/cube.fits', error=1)
     _, maps = moments_of_dataset(client, cube, channels=[0, 4])
-    assert np.isnan(maps['flux']).all()
+    assert np.isnan(maps['moment0']).all()
     _, maps = moments_of_dataset(client, cube, channels=[0, 6])
-    assert np.count_nonzero(np.isfinite(maps['flux'])) == 25
+    assert np.count_nonzero(np.isfinite(maps['moment0'])) == 25
 
 
 def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(

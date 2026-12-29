@@ -220,7 +220,7 @@ export function useMomentMaps(
       key,
       title,
       unit: unitOfMoment(key, cube.model.unit || null),
-      isVelocity: key === 'velocity',
+      isVelocity: key === 'moment1',
       item,
       maps: {
         data: drawn(data),
@@ -235,7 +235,7 @@ export function useMomentMaps(
       },
     };
   });
-  return { kinds: partsWhereLit(models, 'flux', kinds), lines, line, failed: error?.message };
+  return { kinds: partsWhereLit(models, kinds), lines, line, failed: error?.message };
 }
 
 // The title of an item that is a map
@@ -261,7 +261,7 @@ export function useItemMaps(models: BoardModel[], mode: ResidualMode): MapKind[]
     key: item.item,
     title: titleOf(item.item),
     unit: unitText(item.model.unit),
-    isVelocity: momentOfItem(item.item)?.key === 'velocity',
+    isVelocity: item.item === 'moment1',
     item,
     maps: {
       data: of(item.data),
@@ -272,5 +272,5 @@ export function useItemMaps(models: BoardModel[], mode: ResidualMode): MapKind[]
       }),
     },
   }));
-  return partsWhereLit(models, 'moment0', kinds);
+  return partsWhereLit(models, kinds);
 }

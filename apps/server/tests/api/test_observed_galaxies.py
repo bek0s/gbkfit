@@ -211,7 +211,7 @@ def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
         response = client.get(
             f"/api/v1/views/moments/{info['arrays'][0]['path']}",
             params=dict(hdu=0, snr=0, **about))
-        return read_arrays(response)[1]['velocity'][4, 4]
+        return read_arrays(response)[1]['moment1'][4, 4]
 
     for line in info['lines']:
         assert velocity(line=line) == pytest.approx(30, abs=10)

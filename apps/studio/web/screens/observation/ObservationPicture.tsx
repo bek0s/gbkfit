@@ -48,6 +48,7 @@ import { usePiece } from '@/entities/piece/queries';
 import { useProject } from '@/entities/project/queries';
 import { placeIn, valueIn } from '@/features/parameters/ParamRow';
 import { LinePick } from '@/features/viewers/LinePick';
+import type { MomentName } from '@/shared/api/contract';
 import {
   useGalaxyRender,
   useMaps,
@@ -136,12 +137,7 @@ const DRAWN = [
   'region_moments',
 ];
 const SPECTRA = ['pixel_spectra', 'slit_spectra', 'region_spectra'];
-const MOMENT_MAPS: Record<Quantity, string> = {
-  intensity: 'flux',
-  velocity: 'velocity',
-  dispersion: 'dispersion',
-};
-const ITEM_MAPS: Record<Quantity, string> = {
+const MOMENT_OF: Record<Quantity, MomentName> = {
   intensity: 'moment0',
   velocity: 'moment1',
   dispersion: 'moment2',
@@ -934,7 +930,7 @@ function useObservedMaps(
   );
   const ofMoments = type === 'pixel_moments' || type === 'region_moments';
   const item = ofMoments
-    ? models.find((a) => a.item === ITEM_MAPS[quantity])
+    ? models.find((a) => a.item === MOMENT_OF[quantity])
     : type === 'pixel_brightness' && quantity === 'intensity'
       ? models.find((a) => a.item === 'brightness')
       : undefined;
@@ -952,8 +948,8 @@ function useObservedMaps(
     let values: Float32Array | undefined;
     let intensity: Float32Array | undefined;
     if (cube) {
-      values = moments.data?.get(MOMENT_MAPS[quantity]);
-      intensity = moments.data?.get('flux');
+      values = moments.data?.get(MOMENT_OF[quantity]);
+      intensity = moments.data?.get('moment0');
     } else if (seen) {
       const moments =
         spectra && momentsOfRegions(spectra.values, spectra.velocities, spectra.floors);
@@ -967,7 +963,7 @@ function useObservedMaps(
     const unit =
       quantity === 'intensity'
         ? cube || seen
-          ? unitOfMoment('flux', (cube ?? seen)!.unit)
+          ? unitOfMoment('moment0', (cube ?? seen)!.unit)
           : unitText(item?.unit)
         : 'km/s';
     const frame: SkyFrame = {
