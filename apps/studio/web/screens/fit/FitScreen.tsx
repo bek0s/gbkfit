@@ -31,6 +31,7 @@ import { valuesTable } from './resultTables';
 import { observationType, useFitRun } from './run';
 import { DeleteRunDialog, useFitRuns, useSharedChanges, type RunEntry } from './Runs';
 import { RunsBar } from './RunsBar';
+import { freeValues } from './resultValues';
 import { galaxiesOf, RunSheet, tabled, useRunResult } from './RunSheet';
 import { SetupMap } from './SetupMap';
 import { LogText, RecipeText } from './Texts';
@@ -96,8 +97,8 @@ export function FitScreen({ name }: { name: string }) {
     ],
     [problems, isBare, notes, seen],
   );
-  // (the machine: null if it has the device that the recipe names)
   const places = useMemo(() => placesOf(settled ?? {}), [settled]);
+  // (the machine: null if it has the device that the recipe names)
   const noDevice = deviceRefusal(draft.options ?? {}, useDevices().data);
   const submit = useSubmitJob();
   // (fails as the errors of the draft and of the job say)
@@ -136,6 +137,7 @@ export function FitScreen({ name }: { name: string }) {
   const ran: RunShown | null = run && {
     run,
     galaxies: galaxiesOf(run.best),
+    free: freeValues(result.values, result.groups),
     name: run.entry.number === null ? name : runFileName(name, run.entry.number),
     texts: [
       { key: 'recipe', title: 'Recipe', content: <RecipeText run={run} /> },

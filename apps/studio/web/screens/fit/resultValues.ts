@@ -4,6 +4,7 @@
 // what set it; of several, side by side, each row the same quantity in
 // all of them.
 import { usePieces, useSetupDescriptions } from '../../api/queries';
+import { significant } from '../../components/format';
 import type { MassScale } from '../../components/MassScales';
 import { keyName } from '../../components/params';
 import { isObject } from '../../components/schema';
@@ -91,6 +92,20 @@ export function valuesSoFar(best: Record<string, number>, params: { name: string
     const property = propertyOf(param?.properties ?? {}, element);
     const { title = null, radii = null } = facts.get(name) ?? {};
     return { element, param: name, title, radius: radii?.[indexOf(element)] ?? null, unit: param?.unit ?? null, period: null, value, below: null, above: null, min: limitIn(property, 'min'), max: limitIn(property, 'max'), limit: null, state: 'free' };
+  });
+}
+
+// A free value of a result as a plot names it: by its title, with the ring
+// it is of, if any, and what makes it, if others have the same title
+export type NamedValue = ResultValue & { label: string };
+
+export function freeValues(values: ResultValue[], groups: { title: string; params: { name: string }[] }[]): NamedValue[] {
+  const free = values.filter(({ state }) => state === 'free');
+  const named = free.map(({ element, title, radius }) => `${title ?? element}${radius === null ? '' : ` at ${significant(radius, 4)}″`}`);
+  return free.map((value, i) => {
+    const isAlone = named.filter((name) => name === named[i]).length === 1;
+    const group = groups.find(({ params }) => params.some(({ name }) => name === value.param));
+    return { ...value, label: isAlone || !group ? named[i] : `${named[i]}, ${group.title}` };
   });
 }
 

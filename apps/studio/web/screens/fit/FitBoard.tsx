@@ -24,6 +24,7 @@ import { plotsOf, type CurvesOf, type FitCurves } from './curves';
 import { PosteriorView } from './Posterior';
 import { ProgressView } from './Live';
 import type { Options } from './recipe';
+import type { NamedValue } from './resultValues';
 import type { FitObservation, FitRun } from './run';
 
 // The colours of the model of a fit, and of a part of it alone
@@ -78,8 +79,8 @@ function ObservedBoard({ look, path, setup, observations, model, about, name, ow
   // as another observation or another run)
   const last = useLast(observed.data);
   const shown = path !== null && last?.observation === index && last.path === path ? last : undefined;
-  const merits = (observed.data?.path === path && observed.data?.merits) || null;
   const error = useLastError(observed);
+  const merits = (observed.data?.path === path && observed.data?.merits) || null;
   const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `Observation ${i + 1}`;
   const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
   // (the part chosen, while the model has it)
@@ -206,11 +207,12 @@ export interface DraftShown {
   texts: PictureText[];
 }
 
-// A run of it (galaxies: those of its best fit), and what its table of
-// values has
+// A run of it (galaxies: those of its best fit; free: what it fitted), and
+// what its table of values has
 export interface RunShown {
   run: FitRun;
   galaxies: Options[];
+  free: NamedValue[];
   name: string;
   texts: PictureText[];
   table: () => Parameters<typeof csvText>[0];
@@ -241,7 +243,7 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
       />
     );
   }
-  const { run, galaxies, name, texts, table } = shown;
+  const { run, galaxies, free, name, texts, table } = shown;
   const isDone = run.result !== null && run.bestPath !== null && !run.isRunning;
   // (its observations: until they are read, those of the fit, which its
   // runs share, so that the views stay as the runs are looked through)
@@ -262,7 +264,7 @@ export function FitBoard({ look, draft, shown }: { look: FitLook; draft: DraftSh
           : (isDone || run.isReading) && isKnown
             ? [
                 { value: 'curves', label: 'Curves', content: isDone ? <RunCurves look={look} run={run.run!} galaxies={galaxies} name={name} /> : <div className="board-empty">Reading the run…</div> },
-                ...(posterior ? [{ value: 'posterior' as const, label: 'Posterior', content: <PosteriorView path={posterior} free={Object.keys(run.result?.solutions[0]?.free ?? {})} /> }] : []),
+                ...(posterior ? [{ value: 'posterior' as const, label: 'Posterior', content: <PosteriorView path={posterior} free={free} /> }] : []),
               ]
             : []
       }

@@ -498,9 +498,11 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .run-state-sign[data-state="queued"] { color: var(--muted); }
 
 /* the posterior of a run: a corner plot */
-.posterior { padding: 4px 14px 12px; }
-.posterior text { font: var(--text-data-small); fill: var(--muted); }
-.posterior .posterior-value { fill: var(--fg2); }
+.posterior { padding: 4px 0 12px; overflow-x: auto; }
+.posterior-corner { font: var(--text-data-small); color: var(--fg2); }
+.posterior-corner text { fill: currentColor; }
+.posterior-columns { display: grid; margin-top: 6px; text-align: center; }
+.posterior-columns b { display: block; font-weight: 400; color: var(--fg); }
 .posterior-cell { fill: none; stroke: var(--line); }
 .posterior-bar { fill: var(--accent); opacity: 0.85; }
 

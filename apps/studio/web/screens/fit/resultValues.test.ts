@@ -2,7 +2,7 @@
 // of several results side by side.
 import { expect, test } from 'vitest';
 import type { FitResult } from './result';
-import { apart, comparedValues, valuesOf, type ParamFacts } from './resultValues';
+import { apart, comparedValues, freeValues, valuesOf, type ParamFacts, type ResultValue } from './resultValues';
 
 // A result of a rotation speed for each ring, a tied and a fixed value
 function resultOf(vt: number[], units: Record<string, string> = { vt: 'km s-1' }): FitResult {
@@ -71,4 +71,16 @@ test('the rings of results are side by side by their radii', () => {
 test('values in other units are not of the same row', () => {
   const rows = comparedValues([valuesOf(resultOf([80]), new Map()), valuesOf(resultOf([80], { vt: 'm s-1' }), new Map())]);
   expect(rows.filter((row) => row.name === 'vt[0]').map((row) => row.unit)).toEqual(['km s-1', 'm s-1']);
+});
+
+test('the free values of a result are named by title, and by what makes them if titles repeat', () => {
+  const groups = [{ title: 'disk', params: [{ name: 'vt' }, { name: 'posa' }] }, { title: 'lens', params: [{ name: 'lens_posa' }] }];
+  const angle = (param: string): ResultValue => ({ element: param, param, title: 'Position angle', radius: null, unit: 'deg', period: 360, value: 0, below: null, above: null, min: null, max: null, limit: null, state: 'free' });
+  const free = freeValues([...valuesOf(resultOf([90, 100]), ringsAt([2, 4])), angle('posa'), angle('lens_posa')], groups);
+  expect(free.map(({ element, label }) => [element, label])).toEqual([
+    ['vt[0]', 'Rotation speed at 2″'],
+    ['vt[1]', 'Rotation speed at 4″'],
+    ['posa', 'Position angle, disk'],
+    ['lens_posa', 'Position angle, lens'],
+  ]);
 });
