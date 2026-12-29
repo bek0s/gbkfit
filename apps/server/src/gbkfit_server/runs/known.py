@@ -103,9 +103,7 @@ def state_of(
     # a moment
     if files == 'running' or files == 'dead' and is_ours:
         return 'stopping' if is_stopping else 'running'
-    if files == 'dead':
-        return 'stopped' if stage is None else 'failed'
-    return files
+    return 'failed' if files == 'dead' else files
 
 
 class Place(NamedTuple):
@@ -609,5 +607,5 @@ def _problem_of(known: KnownRun, facts: EndedFacts) -> str:
     if launch is not None and launch.stage == 'broke':
         return words or NEVER_STARTED
     if files is not None and files.state == 'dead':
-        return words or "it ended without a word"
+        return words or "its process ended before the fit did"
     return facts.problem or words or "it failed without a word"

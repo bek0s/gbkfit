@@ -21,7 +21,7 @@ from gbkfit_server.runs.models import (
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.projects import rename_project
 
-from stand_ins import FitsHere, write_fit
+from stand_ins import FitsHere, change_process, ended_process, write_fit
 from waiting import follow, until
 
 
@@ -201,6 +201,15 @@ def test_the_runs_of_a_project_that_moves_are_gone_from_it(root):
         [run] = (await server.runs.of('new')).runs
         assert (run.run, run.project) == ('new/runs/disk/1', 'new')
     scenario(root, act)
+
+
+def test_a_run_killed_before_the_server_began_is_said_to_have_failed(root):
+    folder = pathlib.Path(root, RUN)
+    write_fit(folder)
+    change_process(folder, id=ended_process())
+    [run] = asyncio.run(Server(root, FitsHere()).runs.of('study')).runs
+    assert (run.state, run.problem) == (
+        'failed', 'its process ended before the fit did')
 
 
 def test_the_runs_of_other_tasks_are_left_out(root):
