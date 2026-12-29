@@ -1,26 +1,44 @@
-// Whether the screen has edits not saved: what leaves it asks first (see
-// project/place), and so does the browser, as the page is closed or loaded
-// again.
-import { useEffect } from 'react';
+// What leaving the screen would lose: the edits of its parts that are not
+// saved, and the numbers typed that no field can take (see
+// ui/field/refused). What leaves it asks first (see project/place), and so
+// does the browser, as the page is closed or loaded again.
+import { useEffect, type RefObject } from 'react';
+import { createStore } from './store';
 
-// (one of each part of the screen that has edits)
-const edited = new Set<symbol>();
+export interface Refused {
+  kind: 'refused';
+  // What the number is of, and why it is none of its own
+  label: string;
+  message: string;
+  element: RefObject<HTMLElement | null>;
+}
 
-export const hasUnsaved = () => edited.size > 0;
+type Loss = { kind: 'edits' } | Refused;
 
-// (as the user leaves the screen all the same)
-export const forgetUnsaved = () => edited.clear();
+export const losses = createStore<readonly Loss[]>([]);
+
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+
+function change(next: readonly Loss[]): void {
+  losses.set(next);
+  if (next.length > 0) window.addEventListener('beforeunload', warn);
+  else window.removeEventListener('beforeunload', warn);
+}
+
+// One more, until what this returns is called
+export function addLoss(loss: Loss): () => void {
+  change([...losses.get(), loss]);
+  return () => change(losses.get().filter((other) => other !== loss));
+}
+
+// Whether leaving would lose anything (takesEdits: what leaves takes the
+// edits with it)
+export const wouldLose = (takesEdits = false): boolean =>
+  losses.get().some(({ kind }) => kind === 'refused' || !takesEdits);
+
+// As the user leaves the screen all the same
+export const forgetLosses = (): void => change([]);
 
 export function useUnsaved(isUnsaved: boolean) {
-  useEffect(() => {
-    if (!isUnsaved) return;
-    const own = Symbol();
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    edited.add(own);
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      edited.delete(own);
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [isUnsaved]);
+  useEffect(() => (isUnsaved ? addLoss({ kind: 'edits' }) : undefined), [isUnsaved]);
 }

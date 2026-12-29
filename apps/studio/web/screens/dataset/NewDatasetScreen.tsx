@@ -9,7 +9,7 @@ import { SaveButton, ScreenHead, UndoRedo } from '@/features/blocks/ScreenHead';
 import { UpdateDialog, useOlder } from '@/features/projects/OlderProject';
 import { hasError, type Problem } from '@/shared/lib/problems';
 import { isSame } from '@/shared/lib/same';
-import { forgetUnsaved, useUnsaved } from '@/shared/lib/unsaved';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
 import { ProblemField } from '@/shared/ui/state/ProblemField';
 import { useCopyConfig } from './copyConfig';
@@ -49,8 +49,7 @@ export function NewDatasetScreen() {
     },
     onSaved: (saved, shown) => {
       if (!isSame(saved, shown)) handOver({ project, name, editing: { saved, shown } });
-      forgetUnsaved();
-      go({ kind: 'block', folder: 'datasets', name });
+      go({ kind: 'block', folder: 'datasets', name }, true);
     },
   });
   const own = [...editor.problems, ...nameProblems(name, taken)];

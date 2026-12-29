@@ -6,8 +6,7 @@ import { workspace } from '@/shared/api/workspace';
 import { arrivedAt, pushEntry, replaceEntry, startEntries } from '@/shared/lib/entries';
 import { createQuestion } from '@/shared/lib/question';
 import { createStore, useStore } from '@/shared/lib/store';
-import { forgetUnsaved, hasUnsaved } from '@/shared/lib/unsaved';
-import { forgetRefused, refusedNow } from '@/shared/ui/field/refused';
+import { forgetLosses, wouldLose } from '@/shared/lib/unsaved';
 import { isBlockFolder, type Block } from './blockKinds';
 import {
   projectNow,
@@ -102,13 +101,8 @@ const anew = (project: string | null, screen: Screen): Partial<Place> => ({
   isRecalled: false,
 });
 
-function forgetEdits(): void {
-  forgetUnsaved();
-  forgetRefused();
-}
-
 function open(project: string | null, screen: Screen, isNew = false): void {
-  forgetEdits();
+  forgetLosses();
   move({ ...anew(project, screen), isNew }, true);
 }
 
@@ -119,8 +113,8 @@ export const leaving = createQuestion<null, true>();
 // numbers that no field can take, once the user says to leave them
 // (takesEdits: it takes the edits with it)
 export function leaveThen(leave: () => void, takesEdits = false): void {
-  if (refusedNow().length === 0 && (takesEdits || !hasUnsaved())) leave();
-  else void leaving.ask(null).then((leaves) => leaves && leave());
+  if (wouldLose(takesEdits)) void leaving.ask(null).then((leaves) => leaves && leave());
+  else leave();
 }
 
 // The browser went back or forth, or to an address typed. The screen of
@@ -135,19 +129,19 @@ function arrive(): void {
     move({ screen });
     return;
   }
-  if (!hasUnsaved() && refusedNow().length === 0) {
+  if (!wouldLose()) {
     move(anew(project, screen));
     return;
   }
   window.history.go(-steps);
   leaveThen(() => {
-    forgetEdits();
+    forgetLosses();
     window.history.go(steps);
   });
 }
 
-export function go(screen: Screen): void {
-  leaveThen(() => open(place.get().project, screen));
+export function go(screen: Screen, takesEdits = false): void {
+  leaveThen(() => open(place.get().project, screen), takesEdits);
 }
 
 // Open a block that the server or a schema names, if its folder has screens
