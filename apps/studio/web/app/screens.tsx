@@ -6,7 +6,6 @@ import type { SectionKey } from '@/entities/project/sections';
 import { lazyScreen, type LazyScreen } from './lazyScreen';
 
 const readDatasets = () => import('@/screens/dataset/DatasetScreen');
-const readResponses = () => import('@/screens/response/ResponseScreen');
 
 export const SECTION_SCREENS: Record<SectionKey, LazyScreen<object>> = {
   home: lazyScreen(async () => (await import('@/screens/home/Home')).Home),
@@ -31,8 +30,8 @@ export const BLOCK_SCREENS: Record<BlockFolder, LazyScreen<{ name: string }>> = 
   observations: lazyScreen(
     async () => (await import('@/screens/observation/ObservationScreen')).ObservationScreen,
   ),
-  psfs: lazyScreen(async () => (await readResponses()).PsfScreen),
-  lsfs: lazyScreen(async () => (await readResponses()).LsfScreen),
+  psfs: lazyScreen(async () => (await import('@/screens/response/PsfScreen')).PsfScreen),
+  lsfs: lazyScreen(async () => (await import('@/screens/response/LsfScreen')).LsfScreen),
   noise: lazyScreen(async () => (await import('@/screens/noise/NoiseScreen')).NoiseScreen),
   galaxies: lazyScreen(async () => (await import('@/screens/galaxy/GalaxyScreen')).GalaxyScreen),
   lenses: lazyScreen(async () => (await import('@/screens/lens/LensScreen')).LensScreen),

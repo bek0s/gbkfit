@@ -1,0 +1,179 @@
+import { useDebouncedValue } from '@mantine/hooks';
+import { useState } from 'react';
+import type { Options } from '@/entities/library/schema';
+import { useProject } from '@/entities/project/queries';
+import { useLsfView } from '@/shared/api/queries';
+import { unitText } from '@/shared/lib/units';
+import { NumberInput } from '@/shared/ui/field/NumberInput';
+import { ChoiceBox } from '@/shared/ui/field/Select';
+import { UnitMenu } from '@/shared/ui/field/UnitMenu';
+import { splitQuantity, useQuantity } from '@/shared/ui/field/useQuantity';
+import type { MenuEntry } from '@/shared/ui/overlay/entries';
+import { Row } from '@/shared/ui/sheet/Row';
+import { widthOf, type GridSource } from './drawnOn';
+import type { LsfUnits } from './lsfUnits';
+import { useGrid } from './useGrid';
+import { useObservationsWith } from './useObservationsWith';
+import { Widths } from './Widths';
+
+// The width of an LSF in km/s, as data take it, at what a block of the project
+// gives or at what is typed: the rest of a line, for widths of wavelength or
+// frequency, and the width of the channels, for those of channels. A calculator,
+// which changes nothing else.
+export function InVelocity({
+  project,
+  name,
+  options,
+  units,
+  isKnown,
+}: {
+  project: string;
+  name: string;
+  options: Options;
+  units: LsfUnits;
+  // See LsfResolution
+  isKnown: boolean;
+}) {
+  const [of, setOf] = useState<GridSource | null>(null);
+  const grid = useGrid(project, 'lsf', of);
+
+  const [typedRest, setTypedRest] = useState<string | undefined>(undefined);
+  const [typedChannel, setTypedChannel] = useState<number | undefined>(undefined);
+  const [settledRest] = useDebouncedValue(typedRest, 120);
+  const [settledChannel] = useDebouncedValue(typedChannel, 120);
+  const typing = useQuantity(
+    typedRest,
+    units.rest?.kinds ?? {},
+    setTypedRest,
+    units.rest ? [units.rest.unit] : [],
+  );
+
+  const needsRest = units.rest !== null;
+  const needsChannel = units.areOfChannels;
+  const rest = needsRest ? (of ? grid.rest : (settledRest ?? null)) : null;
+  const channel = needsChannel ? (of ? widthOf(grid.step) : (settledChannel ?? null)) : null;
+  const isReady = (!needsRest || rest !== null) && (!needsChannel || channel !== null);
+  const view = useLsfView(
+    project,
+    options,
+    { step: null, rest, unit: null, channel },
+    isReady && isKnown,
+  );
+  const lacks = [
+    ...(needsRest && rest === null ? ['no rest of a line'] : []),
+    ...(needsChannel && channel === null ? ['no channels'] : []),
+  ];
+  const why =
+    of && !grid.isPending && lacks.length > 0
+      ? `${of.name} gives ${lacks.join(' and ')}`
+      : isReady
+        ? (view.error?.message ?? null)
+        : null;
+
+  const [givenRest, givenUnit] = splitQuantity(of ? (rest ?? '') : '');
+  const placeholder = of ? 'none' : 'value';
+  return (
+    <>
+      <Row
+        label="At"
+        about="What gives what its widths need to be in km/s"
+        control={<SourceMenu project={project} name={name} of={of} onChange={setOf} />}
+      />
+      {units.rest !== null && (
+        <Row
+          label="Rest"
+          about="The rest of a line: its widths of wavelength or frequency span km/s by it"
+          unit={
+            of ? (
+              unitText(givenUnit)
+            ) : (
+              <UnitMenu
+                label="The unit of the rest"
+                unit={typing.unit}
+                kinds={units.rest.kinds}
+                onChange={typing.setUnit}
+              />
+            )
+          }
+          control={
+            <NumberInput
+              value={of ? (givenRest === '' ? undefined : Number(givenRest)) : typing.number}
+              label="The rest of a line"
+              placeholder={placeholder}
+              disabled={of !== null}
+              onChange={typing.setNumber}
+              onClear={() => typing.setNumber(undefined)}
+            />
+          }
+        />
+      )}
+      {needsChannel && (
+        <Row
+          label="Channel width"
+          about="The width of the channels of the data: its widths in pixels and its Hanning smoothing are of them"
+          unit="km/s"
+          control={
+            <NumberInput
+              value={of ? (channel ?? undefined) : typedChannel}
+              label="The width of the channels of the data"
+              placeholder={placeholder}
+              valid={(width) => width > 0}
+              allowed="above 0"
+              disabled={of !== null}
+              onChange={setTypedChannel}
+              onClear={() => setTypedChannel(undefined)}
+            />
+          }
+        />
+      )}
+      <Widths lsf={isReady && !view.error ? view.data : undefined} isVelocity why={why} />
+    </>
+  );
+}
+
+// What gives them: what is typed, or a block of the project
+function SourceMenu({
+  project,
+  name,
+  of,
+  onChange,
+}: {
+  project: string;
+  name: string;
+  of: GridSource | null;
+  onChange: (of: GridSource | null) => void;
+}) {
+  const datasets = useProject(project).data?.names.datasets ?? [];
+  const { users, others } = useObservationsWith(project, 'lsfs', name);
+  const entriesOf = (
+    section: string,
+    source: GridSource['source'],
+    names: string[],
+  ): MenuEntry[] =>
+    names.length === 0
+      ? []
+      : [
+          { section },
+          ...names.map((each) => ({
+            label: each,
+            current: of?.source === source && of.name === each,
+            onClick: () => onChange({ source, name: each }),
+          })),
+        ];
+  return (
+    <ChoiceBox
+      label="What gives what its widths need to be in km/s"
+      text={of?.name ?? 'Custom'}
+      entries={[
+        { label: 'Custom', current: of === null, onClick: () => onChange(null) },
+        ...entriesOf('Observations that use it', 'observation', users),
+        ...entriesOf(
+          users.length > 0 ? 'Other observations' : 'Observations',
+          'observation',
+          others,
+        ),
+        ...entriesOf('Datasets', 'dataset', datasets),
+      ]}
+    />
+  );
+}
