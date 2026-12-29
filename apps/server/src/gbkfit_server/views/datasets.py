@@ -22,6 +22,8 @@ from gbkfit.dataset import (
 )
 from gbkfit.units import format_unit
 from gbkfit_server.errors import Invalid
+from gbkfit_server.model import Unit
+from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.workspace.reader import load_dataset
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -29,7 +31,9 @@ from .measures import channel_range, is_signal_alone, moments_of, signal_of
 
 
 __all__ = [
+    'DatasetMapInfo',
     'DatasetMoments',
+    'DatasetMomentsInfo',
     'DatasetPicture',
     'DatasetPictureInfo',
     'Datasets'
@@ -55,6 +59,20 @@ class DatasetPictureInfo(BaseModel):
     height: int
     pixel_ratio: float
     values: list[float | None]
+
+
+class DatasetMapInfo(Arrays):
+    """A map of a dataset: the array of the name of its item."""
+    unit: Unit
+
+
+class DatasetMomentsInfo(Arrays):
+    """
+    The quick moment maps of the cube of a dataset, by their names
+    (ny, nx).
+    """
+    is_signal_alone: bool
+    """They are of all the voxels it keeps (see DatasetMoments)."""
 
 
 @dataclasses.dataclass

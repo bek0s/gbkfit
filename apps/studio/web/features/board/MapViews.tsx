@@ -245,7 +245,7 @@ export function useMomentKinds(
     picturedOf(models),
   );
   const kinds = MOMENTS.map(({ key, title }): MapKind => {
-    const of = (arrays: typeof data) => arrays?.find((array) => array.info.name === key)?.values;
+    const of = (maps: typeof data) => maps?.get(key);
     const measured = of(data);
     return {
       key,

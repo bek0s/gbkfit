@@ -18,7 +18,6 @@ from gbkfit_server.api import create_app
 from gbkfit_server.describe.devices import devices
 from gbkfit_server.errors import Cancelled, Failed, Invalid
 from gbkfit_server.events import Events
-from gbkfit_server.processes import frames
 from gbkfit_server.rendering.cube import GalaxyCubeRequest
 from gbkfit_server.rendering.maps import GalaxyRenderRequest
 from gbkfit_server.rendering.pool import RenderPool
@@ -26,6 +25,7 @@ from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.workspace import Workspace
 
+from answers import read_arrays
 from stand_ins import render_context
 from waiting import until
 
@@ -152,9 +152,7 @@ def test_a_client_renders_and_cancels(root, token):
             f"/api/v1/renders/{render['id']}/cancel").status_code == 204
         assert slow.result().status_code == 409
         response = view(DISK, DISK_VALUES)
-        assert response.status_code == 200
-        header, _ = frames.decode(response.content)
-        assert 'light' in {array['name'] for array in header['arrays']}
+        assert 'light' in read_arrays(response)[1]
 
 
 @pytest.fixture

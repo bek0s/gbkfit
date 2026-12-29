@@ -20,7 +20,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beamAt } from '@/entities/dataset/arrays';
 import type { ArrayInfo } from '@/shared/api/contract';
-import type { FrameArray } from '@/shared/api/frames';
 import {
   useChannel,
   useDatasetMoments,
@@ -271,7 +270,7 @@ export function CubeViewer({
   );
   const ofDataset = useDatasetMoments(shown !== 'channel' ? dataset : null, snr, method, channels);
   const moments = dataset ? ofDataset : ofFile;
-  const momentMaps = dataset ? ofDataset.data?.arrays : ofFile.data;
+  const momentMaps = dataset ? ofDataset.data?.maps : ofFile.data;
   const isSignalAlone = dataset !== null && ofDataset.data?.isSignalAlone === true;
   const spectrum = useSpectrum(
     layer.path,
@@ -327,17 +326,13 @@ export function CubeViewer({
     (shown === 'velocity' ? vsys : null) ??
     MOMENTS.find((m) => m.view === shown)?.colours ??
     'sequential';
-  const measured: FrameArray | undefined =
-    shown === 'channel'
-      ? plane.data?.plane
-      : momentMaps?.find((array) => array.info.name === shown);
+  const measured = shown === 'channel' ? plane.data?.values : momentMaps?.get(shown);
   // (moments of no voxel: no map, but why)
-  const isEmpty =
-    shown !== 'channel' && measured !== undefined && measured.values.every(Number.isNaN);
+  const isEmpty = shown !== 'channel' && measured !== undefined && measured.every(Number.isNaN);
   const map = isEmpty ? undefined : measured;
   // (the mask, 0 to 1; the other cubes over the range of their values)
   const range: [number, number] = (shown !== 'channel'
-    ? map && robustRange(map.values, colours)
+    ? map && robustRange(map, colours)
     : layer.key === 'mask'
       ? [0, 1]
       : plane.data?.range) ?? [0, 1];
@@ -551,7 +546,7 @@ export function CubeViewer({
                   `number ${channelText(channel)}`
                 )
               }
-              values={map?.values ?? null}
+              values={map ?? null}
               range={range}
               diverging={colours !== 'sequential'}
               unit={mapUnit(shown, layer.unit)}

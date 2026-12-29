@@ -9,8 +9,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
-from gbkfit_server.processes import frames
-
+from answers import read_arrays
 from builders import SKY_REFERENCES
 
 
@@ -261,11 +260,10 @@ def test_one_map_of_an_array_of_several_is_described_and_viewed(
     assert array['shape'] == [4, 3] and array['problems'] == []
     assert array['planes'] == ['OII-3727', 'Ha-6564', '']
     for plane in (1, 2):
-        header, data = frames.decode(client.get(
+        _, arrays = read_arrays(client.get(
             f'/api/v1/views/channel/{path}',
-            params=dict(hdu=0, channel=0, plane=plane)).content)
-        np.testing.assert_array_equal(
-            frames.arrays(header, data)[0], values[plane])
+            params=dict(hdu=0, channel=0, plane=plane)))
+        np.testing.assert_array_equal(arrays['plane'], values[plane])
     # A dataset of it
     assert client.post('/api/v1/datasets/check', json=dict(
         project='study', dataset=dict(

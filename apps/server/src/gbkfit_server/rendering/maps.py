@@ -13,10 +13,12 @@ from pydantic import BaseModel
 from gbkfit.model import Extras, Galaxy
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
+from gbkfit_server.model import Model, Point, Series
+from gbkfit_server.processes.arrays import Arrays
 from gbkfit_server.scene.placement import systemic_velocity
 
 from .context import RenderContext
-from .curves import MassScale, curves_of, mass_scales_of
+from .curves import MassScale, MassScaleInfo, curves_of, mass_scales_of
 from .extra import extra_unit, extra_values
 from .field import galaxy_centre, load_galaxy
 from .ideal import NoLight, evaluate_galaxy
@@ -24,7 +26,9 @@ from .request import galaxy_title
 
 
 __all__ = [
+    'ExtraOutputInfo',
     'GalaxyRender',
+    'GalaxyRenderInfo',
     'GalaxyRenderRequest',
     'component_maps'
 ]
@@ -40,6 +44,37 @@ _MAPS = dict(
     vx=('vxdata',),
     vy=('vydata',),
     dispersion=('ddata',))
+
+
+class ExtraOutputInfo(Model):
+    """An extra output of the evaluation of a galaxy, to ask for."""
+    name: str
+    ids: dict[str, str]
+    title: str
+    description: str
+    unit: str
+    ndim: int
+    """The number of its dimensions."""
+
+
+class GalaxyRenderInfo(Arrays):
+    """
+    A galaxy rendered: its maps by their names (ny, nx), and its curves
+    (see GalaxyRender).
+    """
+    step: float
+    """The size of the pixels; arcsec."""
+    size: int
+    """The pixels across."""
+    centre: Point
+    """That of the maps on the sky; arcsec."""
+    vsys: float | None
+    """The systemic velocity; km/s, null without one."""
+    curves: dict[str, Series]
+    problems: tuple[str, ...]
+    """Those of the curves that could not be drawn."""
+    extras: tuple[ExtraOutputInfo, ...]
+    masses: tuple[MassScaleInfo, ...]
 
 
 @dataclasses.dataclass

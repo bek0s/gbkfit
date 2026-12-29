@@ -87,8 +87,8 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
   const modelPlanes = planes.slice(0, cubes.length);
   const residualPlanes = planes.slice(cubes.length);
   const valuesOf = (kind: 'data' | 'model' | 'residual', model: number) =>
-    (kind === 'data' ? data : kind === 'model' ? modelPlanes[model] : residualPlanes[model])?.plane
-      .values;
+    (kind === 'data' ? data : kind === 'model' ? modelPlanes[model] : residualPlanes[model])
+      ?.values;
   const range = (first.data ? data : modelPlanes[0])?.range ?? null;
   const unit = unitText(first.model.unit);
   const colours = useBoardColours('cube');
@@ -97,12 +97,7 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
     ? models.map(({ key, colour }, m) => ({
         key,
         colour,
-        d: contoursOf(
-          modelPlanes[m]?.plane.values,
-          error?.plane.values,
-          shape,
-          modelPlanes[m]?.range[1] ?? 0,
-        ),
+        d: contoursOf(modelPlanes[m]?.values, error?.values, shape, modelPlanes[m]?.range[1] ?? 0),
       }))
     : [];
   const slots = slotsOf(models, {
@@ -184,13 +179,12 @@ export function CubeView({ models, several, state, onState, marks, onMarks, fiel
       {cursor && (
         <BoardReadout
           place={[placeText(field.frame, cursor), velocityText]}
-          data={first.data && (valueAt(data?.plane.values, nx, cursor) ?? NaN)}
-          error={valueAt(error?.plane.values, nx, cursor)}
+          data={first.data && (valueAt(data?.values, nx, cursor) ?? NaN)}
+          error={valueAt(error?.values, nx, cursor)}
           models={models.map((model, m) => ({
             model,
-            value: valueAt(modelPlanes[m]?.plane.values, nx, cursor),
-            sigma:
-              mode === 'sigma' ? valueAt(residualPlanes[m]?.plane.values, nx, cursor) : undefined,
+            value: valueAt(modelPlanes[m]?.values, nx, cursor),
+            sigma: mode === 'sigma' ? valueAt(residualPlanes[m]?.values, nx, cursor) : undefined,
           }))}
           unit={unit}
         />

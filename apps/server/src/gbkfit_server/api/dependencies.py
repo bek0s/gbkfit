@@ -1,11 +1,11 @@
 """
 What the routes share: the server, the end of the client of a request,
-the reading of a cube of a query, the responses of frames, and the check
-that nothing works in a folder.
+the reading of a cube of a query, and the check that nothing works in a
+folder.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import Depends, Query, Request
 
@@ -17,7 +17,6 @@ from gbkfit_server.views.cube import Reading
 
 
 __all__ = [
-    'FRAME_RESPONSES',
     'GoneDep',
     'ReadingDep',
     'ServerDep',
@@ -73,10 +72,6 @@ def _reading(
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
-
-# The responses of frames of arrays
-FRAME_RESPONSES: dict[int | str, dict[str, Any]] = {
-    200: {'content': {'application/octet-stream': {}}}}
 
 
 def check_idle(server: Server, path: str) -> None:

@@ -32,6 +32,24 @@ test('an answer without content is undefined, and a text is itself', async () =>
   expect(await call('get', '/files/{path}', { path: { path: 'a' } })).toBe('');
 });
 
+test('the arrays of an answer are named, each where its header says', async () => {
+  // (as the server lays them out: see its processes/arrays.py)
+  const said = { dtype: '<f4', arrays: [{ name: 'plane', shape: [1, 2], offset: 4 }] };
+  const text = JSON.stringify(said);
+  const header = new TextEncoder().encode(text.padEnd(Math.ceil((text.length + 4) / 8) * 8 - 4));
+  const answer = new Uint8Array(4 + header.length + 12);
+  new DataView(answer.buffer).setUint32(0, header.length, true);
+  answer.set(header, 4);
+  new Float32Array(answer.buffer, 4 + header.length).set([1, 2, 3]);
+  answering(new Response(answer, { headers: { 'Content-Type': 'application/vnd.gbkfit.arrays' } }));
+  const frame = await call('get', '/views/channel/{path}', {
+    path: { path: 'a' },
+    query: { hdu: 0, channel: 0 },
+  });
+  expect(frame.header).toEqual(said);
+  expect(frame.arrays.get('plane')).toEqual(new Float32Array([2, 3]));
+});
+
 test('an error of the server has its type and its message', async () => {
   const info = { type: 'in-use', title: 'In use', status: 409, detail: 'it runs', problems: [] };
   answering(

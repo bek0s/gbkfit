@@ -29,6 +29,7 @@ import { massCurves } from '@/entities/galaxy/curves';
 import type { ComponentTypes } from '@/entities/galaxy/parts';
 import type { Options } from '@/entities/library/schema';
 import { preference, setPreference } from '@/shared/api/preferences';
+import type { ExtraOutputInfo } from '@/shared/api/contract';
 import {
   useComponentTypes,
   useGalaxyCube,
@@ -36,7 +37,6 @@ import {
   useGalaxyExtra,
   useGalaxyVolume,
   usePV,
-  type GalaxyExtraInfo,
   type GalaxyRender,
 } from '@/shared/api/queries';
 import { frameAbout, type SkyFrame } from '@/shared/lib/sky';
@@ -564,7 +564,7 @@ function viewEntries(
 }
 
 // An extra output by its title and what it is of (e.g. its component)
-function extraLabel(extra: GalaxyExtraInfo): string {
+function extraLabel(extra: ExtraOutputInfo): string {
   const of = extra.ids.component ?? (extra.name.startsWith('total_') ? 'all' : null);
   return of ? `${extra.title} · ${of}` : extra.title;
 }

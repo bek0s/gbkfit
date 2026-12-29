@@ -5,11 +5,16 @@ from typing import Any, Literal
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
-from gbkfit_server.api.dependencies import FRAME_RESPONSES, ServerDep
+from gbkfit_server.api.arrays import ArraysResponse, arrays_of
+from gbkfit_server.api.dependencies import ServerDep
 from gbkfit_server.describe import datasets
 from gbkfit_server.model import Problem
-from gbkfit_server.processes import frames
-from gbkfit_server.views.datasets import DatasetPictureInfo
+from gbkfit_server.processes.arrays import encode_arrays
+from gbkfit_server.views.datasets import (
+    DatasetMapInfo,
+    DatasetMomentsInfo,
+    DatasetPictureInfo,
+)
 
 
 __all__ = [
@@ -108,38 +113,33 @@ def dataset_picture(
 
 
 @router.post(
-    '/datasets/map', response_class=Response, responses=FRAME_RESPONSES)
+    '/datasets/map', response_class=ArraysResponse,
+    responses=arrays_of(DatasetMapInfo))
 def dataset_map(server: ServerDep, request: DatasetMapRequest) -> Response:
     """
     Return a map of a dataset of a project as a fit has it (see
-    Datasets.map): a frame of one array, by the name of its item (ny,
-    nx; NaN where a value is left out), whose header has its unit.
+    Datasets.map), NaN where a value is left out.
     """
     values, unit = server.datasets.map(
         request.project, request.dataset, request.item)
-    return Response(
-        frames.array_frame(
-            dict(unit=unit), [(dict(name=request.item), values)]),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(
+        DatasetMapInfo(unit=unit), {request.item: values}))
 
 
 @router.post(
-    '/datasets/moments', response_class=Response, responses=FRAME_RESPONSES)
+    '/datasets/moments', response_class=ArraysResponse,
+    responses=arrays_of(DatasetMomentsInfo))
 def dataset_moments(
         server: ServerDep, request: DatasetMomentsRequest) -> Response:
     """
     Return the quick moment maps of a dataset of a cube of a project, as
-    a fit has it (see Datasets.moments), as a frame of arrays (ny, nx)
-    named so (as /views/moments), whose header says whether they are of
-    all the voxels the dataset keeps, whatever the signal-to-noise
-    ratio, as these are its signal alone (is_signal_alone; e.g. by the
-    mask of its light).
+    a fit has it (see Datasets.moments), and whether they are of all the
+    voxels it keeps, whatever the signal-to-noise ratio, as these are
+    its signal alone (e.g. by the mask of its light).
     """
     moments = server.datasets.moments(
         request.project, request.dataset, request.snr, request.method,
         request.channels)
-    return Response(
-        frames.array_frame(
-            dict(is_signal_alone=moments.is_signal_alone),
-            [(dict(name=name), data) for name, data in moments.maps.items()]),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(
+        DatasetMomentsInfo(is_signal_alone=moments.is_signal_alone),
+        moments.maps))

@@ -7,8 +7,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
-from gbkfit_server.processes import frames
-
+from answers import read_arrays
 from builders import SKY_REFERENCES, write_data
 
 
@@ -73,14 +72,9 @@ def test_the_values_of_a_dataset_are_checked(client, root):
 
 
 def moments_of_dataset(client, dataset, **options):
-    """Return the quick moment maps of a dataset, and their header."""
-    response = client.post('/api/v1/datasets/moments', json=dict(
-        project='study', dataset=dataset) | options)
-    assert response.status_code == 200, response.text
-    header, data = frames.decode(response.content)
-    names = [array['name'] for array in header['arrays']]
-    return dict(zip(
-        names, frames.arrays(header, data), strict=True)), header
+    """The header and the quick moment maps of a dataset."""
+    return read_arrays(client.post('/api/v1/datasets/moments', json=dict(
+        project='study', dataset=dataset) | options))
 
 
 def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
@@ -108,25 +102,25 @@ def test_the_moments_of_a_dataset_are_of_its_mask_errors_and_channels(
     cube = dict(type='pixel_spectra', data='data/cube.fits', error=1)
     # The signal is the artefact; that of the mask of the light, the
     # galaxy, whatever its signal-to-noise ratio
-    maps, header = moments_of_dataset(client, cube)
+    header, maps = moments_of_dataset(client, cube)
     assert not header['is_signal_alone']
     np.testing.assert_array_equal(np.isfinite(maps['flux']), artefact)
-    maps, header = moments_of_dataset(
+    header, maps = moments_of_dataset(
         client, cube | dict(mask='data/mask.fits'))
     assert header['is_signal_alone']
     np.testing.assert_array_equal(np.isfinite(maps['flux']), galaxy)
     assert np.nanmedian(maps['velocity']) == pytest.approx(50, abs=3)
     # The noise is that of its errors: of 10, nothing is above 5
-    maps, _ = moments_of_dataset(client, cube | dict(error=10))
+    _, maps = moments_of_dataset(client, cube | dict(error=10))
     assert np.isnan(maps['flux']).all()
     # Of values cut to the brightest, none is negative to measure the
     # noise from: those kept are the signal
-    maps, header = moments_of_dataset(
+    header, maps = moments_of_dataset(
         client, dict(type='pixel_spectra', data='data/cut.fits'))
     assert header['is_signal_alone']
     np.testing.assert_array_equal(np.isfinite(maps['flux']), artefact)
     # Of the channels chosen, without those of the artefact
-    maps, _ = moments_of_dataset(client, cube, snr=0, channels=[4, 6])
+    _, maps = moments_of_dataset(client, cube, snr=0, channels=[4, 6])
     assert np.nanmedian(maps['velocity'][galaxy]) == pytest.approx(50, abs=3)
     assert client.post('/api/v1/datasets/moments', json=dict(
         project='study', dataset=cube, channels=[4, 11])).status_code == 422
@@ -149,12 +143,11 @@ def test_a_map_of_a_dataset_is_without_the_values_a_fit_leaves_out(
         type='pixel_moments', moment1=dict(
             data='data/v.fits', mask='data/vmask.fits',
             error='data/verror.fits', unit='m/s')))
-    header, data = frames.decode(client.post(
-        '/api/v1/datasets/map', json=request | dict(item='moment1')).content)
-    [velocity] = frames.arrays(header, data)
+    header, arrays = read_arrays(client.post(
+        '/api/v1/datasets/map', json=request | dict(item='moment1')))
     left_out = np.zeros((3, 4), bool)
     left_out[0, 1] = left_out[2, 3] = True
-    np.testing.assert_array_equal(np.isnan(velocity), left_out)
+    np.testing.assert_array_equal(np.isnan(arrays['moment1']), left_out)
     # In the unit the fit has them in, not in that of their file
     assert header['unit'] == 'km s-1'
     assert client.post(

@@ -86,7 +86,7 @@ export function MapsViewer({
   const isData = layer.key === 'data';
   const fitted = useDatasetMap(isData ? dataset : null, map.key).data;
   const isFitted = isData && dataset !== null && fitted !== undefined;
-  const values = isFitted ? fitted.values : plane.data?.plane.values;
+  const values = isFitted ? fitted.values : plane.data?.values;
   const counted = isFitted
     ? fitted.values.reduce((n, value, i) => n + (Number.isFinite(value) && !out?.[i] ? 1 : 0), 0)
     : null;

@@ -1,27 +1,19 @@
-"""
-The routes of the renders, each in a worker (see RenderPool). Arrays are
-frames (see frames).
-"""
-
-import dataclasses
+"""The routes of the renders, each in a worker (see RenderPool)."""
 
 import numpy as np
 from fastapi import APIRouter, Response, status
 
-from gbkfit_server.api.dependencies import (
-    FRAME_RESPONSES,
-    GoneDep,
-    ServerDep,
-)
-from gbkfit_server.processes import frames
+from gbkfit_server.api.arrays import ArraysResponse, arrays_of
+from gbkfit_server.api.dependencies import GoneDep, ServerDep
+from gbkfit_server.processes.arrays import encode_arrays
 from gbkfit_server.rendering.cube import CubeRenderInfo, GalaxyCubeRequest
-from gbkfit_server.rendering.extra import GalaxyExtraRequest
+from gbkfit_server.rendering.extra import GalaxyExtraInfo, GalaxyExtraRequest
 from gbkfit_server.rendering.fit_curves import (
     FitCurvesInfo,
     RunCurvesRequest,
     SetupCurvesRequest,
 )
-from gbkfit_server.rendering.maps import GalaxyRenderRequest
+from gbkfit_server.rendering.maps import GalaxyRenderInfo, GalaxyRenderRequest
 from gbkfit_server.rendering.observed import (
     MeritsInfo,
     ObservationMeritsInfo,
@@ -35,7 +27,10 @@ from gbkfit_server.rendering.setup import (
     SetupFluxesRequest,
     SetupObservedRequest,
 )
-from gbkfit_server.rendering.volume import GalaxyVolumeRequest
+from gbkfit_server.rendering.volume import (
+    GalaxyVolumeInfo,
+    GalaxyVolumeRequest,
+)
 from gbkfit_server.scene.fluxes import FluxesInfo
 from gbkfit_server.scene.placement import PlacementInfo
 from gbkfit_server.scene.rotation import RotationInfo
@@ -51,77 +46,57 @@ router = APIRouter()
 
 
 @router.post(
-    '/views/galaxy', response_class=Response, responses=FRAME_RESPONSES)
+    '/views/galaxy', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyRenderInfo))
 async def view_galaxy(
         server: ServerDep, request: GalaxyRenderRequest,
         gone: GoneDep) -> Response:
     """
     Render a galaxy of the options of a piece of a project at values of
     its parameters, through an ideal observation (see Renders.galaxy;
-    over a field of a width and centre, if given): a frame of its maps
-    (ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and
-    '{component}/{map}'; NaN where there is no light), whose header has
-    the size of the pixels (step, arcsec), the pixels across (size), the
-    centre of its maps (x, y; arcsec), its systemic velocity (vsys;
-    km/s, null without one), its curves (by name, with 'radius'; null
-    where not defined), the problems of those that could not be drawn,
-    and the scales of the components of its mass (masses,
-    see MassScale). The render is cancelled if the client goes away
-    (see RenderPool).
+    over a field of a width and centre, if given): its maps ('light',
+    'velocity', 'vx', 'vy', 'dispersion' and '{component}/{map}'; NaN
+    where there is no light), and its curves (by name, with 'radius';
+    null where not defined). The render is cancelled if the client goes
+    away (see RenderPool).
     """
     render = await server.renders.render(request, gone)
-    header = dict(
-        step=render.step, size=render.size, centre=render.centre,
-        vsys=render.vsys, curves=render.curves, problems=render.problems,
-        extras=render.extras,
-        masses=[dataclasses.asdict(scale) for scale in render.masses])
-    arrays = [(dict(name=name), data) for name, data in render.maps.items()]
-    return Response(
-        frames.array_frame(header, arrays),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(
+        GalaxyRenderInfo.model_validate(render, from_attributes=True),
+        render.maps))
 
 
 @router.post(
-    '/views/galaxy-volume', response_class=Response, responses=FRAME_RESPONSES)
+    '/views/galaxy-volume', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyVolumeInfo))
 async def view_galaxy_volume(
         server: ServerDep, request: GalaxyVolumeRequest,
         gone: GoneDep) -> Response:
     """
-    Render the light of a galaxy in 3d, face-on (see Renders.volume): a
-    frame of one array, 'light' (nz, ny, nx), whose header has the size
-    of its voxels across (step) and along z (depth_step; arcsec) and the
-    voxel of its plane (zero). The render is cancelled if the client
-    goes away (see RenderPool).
+    Render the light of a galaxy in 3d, face-on (see Renders.volume).
+    The render is cancelled if the client goes away (see RenderPool).
     """
     volume = await server.renders.render(request, gone)
-    header = dict(
-        step=volume.step, depth_step=volume.depth_step, zero=volume.zero)
-    return Response(
-        frames.array_frame(header, [(dict(name='light'), volume.values)]),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(
+        GalaxyVolumeInfo.model_validate(volume, from_attributes=True),
+        dict(light=volume.values)))
 
 
 @router.post(
-    '/views/galaxy-extra', response_class=Response, responses=FRAME_RESPONSES)
+    '/views/galaxy-extra', response_class=ArraysResponse,
+    responses=arrays_of(GalaxyExtraInfo))
 async def view_galaxy_extra(
         server: ServerDep, request: GalaxyExtraRequest,
         gone: GoneDep) -> Response:
     """
     Render an extra output of the evaluation of a galaxy (see
-    Renders.extra): a frame of one array, its values, whose header has
-    its name, ids, title, description and unit, the size of its pixels
-    across (step) and along its depth (depth_step; null without one),
-    and the centre of its maps (x, y; arcsec). The render is cancelled
-    if the client goes away (see RenderPool).
+    Renders.extra). The render is cancelled if the client goes away
+    (see RenderPool).
     """
     extra = await server.renders.render(request, gone)
-    header = dict(
-        name=extra.name, ids=extra.ids, title=extra.title,
-        description=extra.description, unit=extra.unit, step=extra.step,
-        depth_step=extra.depth_step, centre=extra.centre)
-    return Response(
-        frames.array_frame(header, [(dict(name=extra.name), extra.values)]),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(
+        GalaxyExtraInfo.model_validate(extra, from_attributes=True),
+        {extra.name: extra.values}))
 
 
 @router.post('/views/galaxy-cube')

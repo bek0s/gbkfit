@@ -961,9 +961,8 @@ function useObservedMaps(
     let values: Float32Array | undefined;
     let intensity: Float32Array | undefined;
     if (cube) {
-      const named = (name: string) => moments.data?.find((a) => a.info.name === name)?.values;
-      values = named(MOMENT_MAPS[quantity]);
-      intensity = named('flux');
+      values = moments.data?.get(MOMENT_MAPS[quantity]);
+      intensity = moments.data?.get('flux');
     } else if (seen) {
       const moments =
         spectra && momentsOfRegions(spectra.values, spectra.velocities, spectra.floors);

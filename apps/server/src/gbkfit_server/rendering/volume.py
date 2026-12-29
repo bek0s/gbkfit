@@ -8,6 +8,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from gbkfit.model import Extras
+from gbkfit_server.processes.arrays import Arrays
 
 from .context import RenderContext
 from .ideal import evaluate_galaxy
@@ -17,8 +18,22 @@ from .request import galaxy_title
 
 __all__ = [
     'GalaxyVolume',
+    'GalaxyVolumeInfo',
     'GalaxyVolumeRequest'
 ]
+
+
+class GalaxyVolumeInfo(Arrays):
+    """
+    The light of a galaxy in 3d, face-on: the array 'light'
+    (nz, ny, nx).
+    """
+    step: float
+    """The size of the voxels across; arcsec."""
+    depth_step: float
+    """Their size along z; arcsec."""
+    zero: float
+    """The voxel of the plane of the galaxy along z."""
 
 
 @dataclasses.dataclass

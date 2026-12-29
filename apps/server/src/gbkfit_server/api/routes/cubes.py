@@ -1,17 +1,20 @@
-"""The routes of the views of cubes. Arrays are frames (see frames)."""
+"""The routes of the views of cubes."""
 
 from typing import Literal
 
 import numpy as np
 from fastapi import APIRouter, Response
 
-from gbkfit_server.api.dependencies import (
-    FRAME_RESPONSES,
-    ReadingDep,
-    ServerDep,
+from gbkfit_server.api.arrays import ArraysResponse, arrays_of
+from gbkfit_server.api.dependencies import ReadingDep, ServerDep
+from gbkfit_server.processes.arrays import encode_arrays
+from gbkfit_server.views.measures import (
+    ChannelView,
+    MomentsView,
+    ProfilesView,
+    PVView,
+    SpectrumView,
 )
-from gbkfit_server.processes import frames
-from gbkfit_server.views.measures import ProfilesView, SpectrumView
 
 
 __all__ = [
@@ -23,33 +26,25 @@ router = APIRouter()
 
 
 @router.get(
-    '/views/channel/{path:path}', response_class=Response,
-    responses=FRAME_RESPONSES)
+    '/views/channel/{path:path}', response_class=ArraysResponse,
+    responses=arrays_of(ChannelView))
 def view_channel(
         server: ServerDep, path: str, hdu: int, channel: int,
         reading: ReadingDep
 ) -> Response:
     """
     Return a channel of a cube (an array of a file of data, in the
-    orientation of the model, its spectral axis read so, see _reading)
-    as a frame of one array (ny, nx), with the number of channels of the
-    cube, the coordinate of the channel along the spectral axis and its
-    unit (null if unknown; see SpectrumView), the range of the values of
-    the cube for colours, and the least and the greatest of its values
-    (extent; null if it has none).
+    orientation of the model, its spectral axis read so, see _reading).
     """
     cube = server.views.cube(path, hdu, reading)
     plane = server.views.channel(path, hdu, channel, reading)
     spectral = None if cube.spectral is None \
         else float(cube.spectral[channel])
-    header = dict(
+    header = ChannelView(
         path=path, hdu=hdu, channel=channel,
         nchannels=cube.values.shape[0], spectral=spectral, unit=cube.unit,
-        range=list(cube.range),
-        extent=None if cube.extent is None else list(cube.extent))
-    return Response(
-        frames.array_frame(header, [({}, plane)]),
-        media_type='application/octet-stream')
+        range=cube.range, extent=cube.extent)
+    return ArraysResponse(encode_arrays(header, dict(plane=plane)))
 
 
 @router.get('/views/spectrum/{path:path}')
@@ -80,8 +75,8 @@ def view_spectrum(
 
 
 @router.get(
-    '/views/moments/{path:path}', response_class=Response,
-    responses=FRAME_RESPONSES)
+    '/views/moments/{path:path}', response_class=ArraysResponse,
+    responses=arrays_of(MomentsView))
 def view_moments(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         snr: float = 5,
@@ -92,10 +87,10 @@ def view_moments(
 ) -> Response:
     """
     Return the quick moment maps of a cube (NaN where they are not
-    defined) as a frame of arrays (ny, nx), named so, of the voxels of
-    the mask of its signal grown from seeds of signal-to-noise ratio snr
-    (0: of all of them), or, of the model of the data of the cube at the
-    path data, if given, where the data or the model has signal
+    defined), of the voxels of the mask of its signal grown from seeds
+    of signal-to-noise ratio snr (0: of all of them), or, of the model
+    of the data of the cube at the path data, if given, where the data
+    or the model has signal
     (see model_moments_of): measured as moments, its flux, velocity,
     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
     fitted to each spectrum, its h3 and h4. The noise is that of the
@@ -108,10 +103,7 @@ def view_moments(
     channels = None if c0 is None or c1 is None else (c0, c1)
     maps = server.views.moments(
         path, hdu, snr, method, reading, data, line, error, channels)
-    arrays = [(dict(name=name), data) for name, data in maps.items()]
-    return Response(
-        frames.array_frame(dict(path=path, hdu=hdu), arrays),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(MomentsView(path=path, hdu=hdu), maps))
 
 
 @router.get('/views/profiles')
@@ -160,8 +152,8 @@ def view_fits(
 
 
 @router.get(
-    '/views/pv/{path:path}', response_class=Response,
-    responses=FRAME_RESPONSES)
+    '/views/pv/{path:path}', response_class=ArraysResponse,
+    responses=arrays_of(PVView))
 def view_pv(
         server: ServerDep, path: str, hdu: int, pa: float,
         reading: ReadingDep, x: float | None = None, y: float | None = None,
@@ -171,22 +163,15 @@ def view_pv(
     Return the position-velocity diagram of a cube along a slit through
     the pixel (x, y; by default its centre) at the position angle pa
     (degrees, as the posa of the models), of the width (pixels;
-    see Views.pv): a frame of one array, 'pv' (channels, positions; NaN
-    where the slit has no pixel), whose header has the positions (pixels
-    from the centre, positive towards pa), the coordinates of the
-    channels and their unit (none without them), and the size of the
-    pixels of the cube (arcsec; none if not known); its spectral axis
+    see Views.pv), NaN where the slit has no pixel; its spectral axis
     read so (see _reading).
     """
     centre = None if x is None or y is None else (x, y)
     diagram = server.views.pv(path, hdu, pa, centre, width, reading)
     cube = server.views.cube(path, hdu, reading)
-    header = dict(
+    header = PVView(
         positions=diagram.positions.tolist(),
         spectral=diagram.velocities.tolist(),
         unit=cube.unit if cube.spectral is not None else None,
         step=cube.step)
-    return Response(
-        frames.array_frame(
-            header, [(dict(name='pv'), diagram.data.astype(np.float32))]),
-        media_type='application/octet-stream')
+    return ArraysResponse(encode_arrays(header, dict(pv=diagram.data)))

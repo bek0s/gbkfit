@@ -15,14 +15,13 @@ import type {
   ArrayInfo,
   CatalogueLine,
   DopplerConvention,
+  GalaxyRenderInfo,
   JobRequest,
-  MassScaleInfo,
   Medium,
   ProjectInfo,
   RunningInfo,
   operations,
 } from './contract';
-import { decodeFrame } from './frames';
 import { triedAgain } from './madeCubes';
 
 export const keys = {
@@ -357,23 +356,16 @@ export function useMaps(maps: MapSource[], of: string | null = null) {
       queryFn: () => readChannel(map.path, map.hdu, 0, mapReading(map)),
     })),
   });
-  return useTogether(results, of).map((channel) => channel?.plane.values);
+  return useTogether(results, of).map((channel) => channel?.values);
 }
 
 async function readChannel(path: string, hdu: number, channel: number, reading: Reading | null) {
-  const frame = decodeFrame(
-    await call('get', '/views/channel/{path}', {
-      path: { path },
-      query: { hdu, channel, ...readingQuery(reading) },
-    }),
-  );
-  const { nchannels, spectral, unit, range } = frame.header as {
-    nchannels: number;
-    spectral: number | null;
-    unit: string | null;
-    range: [number, number];
-  };
-  return { plane: frame.arrays[0], nchannels, spectral, unit, range };
+  const { header, arrays } = await call('get', '/views/channel/{path}', {
+    path: { path },
+    query: { hdu, channel, ...readingQuery(reading) },
+  });
+  const { nchannels, spectral, unit, range } = header;
+  return { values: arrays.get('plane')!, nchannels, spectral, unit, range };
 }
 
 // What the values of errors are
@@ -542,7 +534,7 @@ function momentsQuery(
     placeholderData: keepPreviousData,
     retry: triedAgain(1),
     queryFn: async () =>
-      decodeFrame(await call('get', '/views/moments/{path}', { path: { path }, query })).arrays,
+      (await call('get', '/views/moments/{path}', { path: { path }, query })).arrays,
   };
 }
 
@@ -1372,11 +1364,8 @@ export function useDatasetMoments(
     retry: false,
     queryFn: async ({ signal }) => {
       const body = { project: dataset!.project, dataset: dataset!.options, snr, method, channels };
-      const frame = decodeFrame(await call('post', '/datasets/moments', { signal, body }));
-      return {
-        arrays: frame.arrays,
-        isSignalAlone: (frame.header as { is_signal_alone: boolean }).is_signal_alone,
-      };
+      const { header, arrays } = await call('post', '/datasets/moments', { signal, body });
+      return { maps: arrays, isSignalAlone: header.is_signal_alone };
     },
   });
 }
@@ -1396,11 +1385,8 @@ export function useDatasetMap(dataset: DatasetOf | null, item: string) {
     retry: false,
     queryFn: async ({ signal }) => {
       const body = { project: dataset!.project, dataset: dataset!.options, item };
-      const frame = decodeFrame(await call('post', '/datasets/map', { signal, body }));
-      return {
-        values: frame.arrays[0].values,
-        unit: (frame.header as { unit: string | null }).unit,
-      };
+      const { header, arrays } = await call('post', '/datasets/map', { signal, body });
+      return { values: arrays.get(item)!, unit: header.unit };
     },
   });
 }
@@ -1550,30 +1536,8 @@ export function useGalaxyValuesCheck(
 // of its pixels and their number across, its curves by name (with
 // 'radius') and the problems of those not drawn; the last stays while the
 // next comes
-export interface GalaxyRender {
+export interface GalaxyRender extends GalaxyRenderInfo {
   maps: Record<string, Float32Array>;
-  size: number;
-  step: number;
-  // (the centre of its maps on the sky, x and y, arcsec)
-  centre: [number, number];
-  // (its systemic velocity, km/s; null without one)
-  vsys: number | null;
-  curves: Record<string, (number | null)[]>;
-  problems: string[];
-  // The extra outputs of its evaluation (see the library's Extras)
-  extras: GalaxyExtraInfo[];
-  // The scales of the components of its mass
-  masses: MassScaleInfo[];
-}
-
-// An extra output of the evaluation of a galaxy, as a render lists it
-export interface GalaxyExtraInfo {
-  name: string;
-  ids: Record<string, string>;
-  title: string;
-  description: string;
-  unit: string;
-  ndim: number;
 }
 
 // The light of a galaxy in 3d, face-on (see the server's
@@ -1611,17 +1575,13 @@ export function useGalaxyVolume(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async ({ signal }): Promise<GalaxyVolume> => {
-      const frame = decodeFrame(
-        await call('post', '/views/galaxy-volume', {
-          signal,
-          body: { project, galaxy: galaxy ?? {}, properties, size, label },
-        }),
-      );
-      const header = frame.header as { step: number; depth_step: number; zero: number };
-      const [array] = frame.arrays;
+      const { header, arrays } = await call('post', '/views/galaxy-volume', {
+        signal,
+        body: { project, galaxy: galaxy ?? {}, properties, size, label },
+      });
       return {
-        values: array.values,
-        shape: array.shape as [number, number, number],
+        values: arrays.get('light')!,
+        shape: header.arrays[0].shape as [number, number, number],
         step: header.step,
         depthStep: header.depth_step,
         zero: header.zero,
@@ -1665,33 +1625,22 @@ export function useGalaxyExtra(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async ({ signal }): Promise<GalaxyExtra> => {
-      const frame = decodeFrame(
-        await call('post', '/views/galaxy-extra', {
-          signal,
-          body: {
-            project,
-            galaxy: galaxy ?? {},
-            properties,
-            name: extra?.name ?? '',
-            ids: extra?.ids ?? {},
-            view,
-            size,
-            label,
-          },
-        }),
-      );
-      const header = frame.header as {
-        title: string;
-        description: string;
-        unit: string;
-        step: number;
-        depth_step: number | null;
-        centre: [number, number];
-      };
-      const [array] = frame.arrays;
+      const { header, arrays } = await call('post', '/views/galaxy-extra', {
+        signal,
+        body: {
+          project,
+          galaxy: galaxy ?? {},
+          properties,
+          name: extra?.name ?? '',
+          ids: extra?.ids ?? {},
+          view,
+          size,
+          label,
+        },
+      });
       return {
-        values: array.values,
-        shape: array.shape as number[],
+        values: arrays.get(header.name)!,
+        shape: header.arrays[0].shape,
         title: header.title,
         description: header.description,
         unit: header.unit,
@@ -1753,22 +1702,13 @@ function pvQuery(
     retry: triedAgain(0),
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<PVDiagram> => {
       const query = { hdu, pa, width, ...(centre ? { x: centre[0], y: centre[1] } : {}) };
-      const frame = decodeFrame(
-        await call('get', '/views/pv/{path}', { signal, path: { path: path ?? '' }, query }),
-      );
-      const header = frame.header as {
-        positions: number[];
-        spectral: number[];
-        unit: string | null;
-        step: number | null;
-      };
-      return {
-        values: frame.arrays[0].values,
-        positions: header.positions,
-        spectral: header.spectral,
-        unit: header.unit,
-        step: header.step,
-      };
+      const { header, arrays } = await call('get', '/views/pv/{path}', {
+        signal,
+        path: { path: path ?? '' },
+        query,
+      });
+      const { positions, spectral, unit, step } = header;
+      return { values: arrays.get('pv')!, positions, spectral, unit, step };
     },
   };
 }
@@ -1831,43 +1771,20 @@ export function useGalaxyRender(
     placeholderData: keepPreviousData,
     retry: false,
     queryFn: async ({ signal }): Promise<GalaxyRender> => {
-      const frame = decodeFrame(
-        await call('post', '/views/galaxy', {
-          signal,
-          body: {
-            project,
-            galaxy: galaxy ?? {},
-            properties,
-            view,
-            size,
-            label,
-            field: field?.width ?? null,
-            centre: field?.centre ?? null,
-          },
-        }),
-      );
-      const header = frame.header as {
-        size: number;
-        step: number;
-        centre: [number, number];
-        vsys: number | null;
-        curves: GalaxyRender['curves'];
-        problems: string[];
-        extras: GalaxyExtraInfo[];
-        masses: GalaxyRender['masses'];
-      };
-      const maps = Object.fromEntries(frame.arrays.map((a) => [String(a.info.name), a.values]));
-      return {
-        maps,
-        size: header.size,
-        step: header.step,
-        centre: header.centre,
-        vsys: header.vsys,
-        curves: header.curves,
-        problems: header.problems,
-        extras: header.extras,
-        masses: header.masses,
-      };
+      const { header, arrays } = await call('post', '/views/galaxy', {
+        signal,
+        body: {
+          project,
+          galaxy: galaxy ?? {},
+          properties,
+          view,
+          size,
+          label,
+          field: field?.width ?? null,
+          centre: field?.centre ?? null,
+        },
+      });
+      return { ...header, maps: Object.fromEntries(arrays) };
     },
   });
 }

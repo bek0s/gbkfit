@@ -8,6 +8,8 @@ from pydantic import BaseModel
 
 import gbkfit.units
 from gbkfit_server.errors import Invalid
+from gbkfit_server.model import Point
+from gbkfit_server.processes.arrays import Arrays
 
 from .context import RenderContext
 from .ideal import evaluate_galaxy
@@ -16,10 +18,29 @@ from .request import galaxy_title
 
 __all__ = [
     'GalaxyExtra',
+    'GalaxyExtraInfo',
     'GalaxyExtraRequest',
     'extra_unit',
     'extra_values'
 ]
+
+
+class GalaxyExtraInfo(Arrays):
+    """
+    An extra output of the evaluation of a galaxy: the array of its
+    name, with its values.
+    """
+    name: str
+    ids: dict[str, str]
+    title: str
+    description: str
+    unit: str
+    step: float
+    """The size of its pixels across; arcsec."""
+    depth_step: float | None
+    """Their size along its depth; arcsec, null without one."""
+    centre: Point
+    """That of its maps on the sky; arcsec."""
 
 
 @dataclasses.dataclass

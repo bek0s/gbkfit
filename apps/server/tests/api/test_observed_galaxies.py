@@ -5,8 +5,7 @@ import copy
 import numpy as np
 import pytest
 
-from gbkfit_server.processes import frames
-
+from answers import read_arrays
 from builders import RENDERED, write_data
 
 
@@ -22,10 +21,10 @@ def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
     # Its pixels on the sky: of 1 arcsec, measured from the middle
     assert array['step'] == [1, 1] and array['rpix'] == [7.5, 5.5]
     # Its map, as a channel of a cube, has the light of the disk
-    header, data = frames.decode(client.get(
+    _, arrays = read_arrays(client.get(
         f"/api/v1/views/channel/{array['path']}",
-        params=dict(hdu=0, channel=0)).content)
-    assert frames.arrays(header, data)[0].max() > 0
+        params=dict(hdu=0, channel=0)))
+    assert arrays['plane'].max() > 0
     assert info['notes'] == []
     # Out of its field: noted, by the name of the observation
     info = client.post('/api/v1/views/observed', json=dict(
@@ -47,9 +46,9 @@ def test_a_galaxy_is_observed_with_the_noise_of_its_observation(client):
         info = client.post('/api/v1/views/observed', json=dict(
             project='study', galaxy=galaxy, properties=dict(rpt_s=2),
             observation=image | options, noise=True)).json()
-        return {array['kind']: frames.arrays(*frames.decode(client.get(
+        return {array['kind']: read_arrays(client.get(
             f"/api/v1/views/channel/{array['path']}",
-            params=dict(hdu=0, channel=0)).content))[0]
+            params=dict(hdu=0, channel=0)))[1]['plane']
             for array in info['arrays']}
 
     noise = dict(type='gauss', rms=0.01)
@@ -78,9 +77,10 @@ def test_a_galaxy_is_observed_in_regions(client):
     assert [(array['kind'], array['item'], array['shape'])
             for array in info['arrays']] == [
         ('model', 'moment0', [3, 1, 1]), ('mock', 'moment0', [3, 1, 1])]
-    west, middle, east = frames.arrays(*frames.decode(client.get(
+    _, arrays = read_arrays(client.get(
         f"/api/v1/views/channel/{info['arrays'][0]['path']}",
-        params=dict(hdu=0, channel=0)).content))[0].ravel()
+        params=dict(hdu=0, channel=0)))
+    west, middle, east = arrays['plane'].ravel()
     assert middle > west > 0 and middle > east > 0
 
 
@@ -210,8 +210,7 @@ def test_the_moments_of_a_cube_of_two_lines_are_about_one(client):
         response = client.get(
             f"/api/v1/views/moments/{info['arrays'][0]['path']}",
             params=dict(hdu=0, snr=0, **about))
-        assert response.status_code == 200, response.text
-        return frames.arrays(*frames.decode(response.content))[1][4, 4]
+        return read_arrays(response)[1]['velocity'][4, 4]
 
     for line in info['lines']:
         assert velocity(line=line) == pytest.approx(30, abs=10)

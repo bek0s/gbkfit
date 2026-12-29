@@ -8,21 +8,14 @@ import copy
 import numpy as np
 import pytest
 
-from gbkfit_server.processes import frames
-
+from answers import read_arrays
 from builders import RENDERED
 
 
 def render(client, galaxy, **request):
     """The header and the maps (by name) of a render of a galaxy."""
-    response = client.post('/api/v1/views/galaxy', json=dict(
-        project='study', galaxy=galaxy) | request)
-    assert response.status_code == 200, response.text
-    header, data = frames.decode(response.content)
-    maps = dict(zip(
-        [info['name'] for info in header['arrays']],
-        frames.arrays(header, data), strict=True))
-    return header, maps
+    return read_arrays(client.post('/api/v1/views/galaxy', json=dict(
+        project='study', galaxy=galaxy) | request))
 
 
 def test_dust_dims_a_galaxy_in_its_band(client):
@@ -233,9 +226,8 @@ def test_a_galaxy_is_rendered_in_3d(client):
     response = client.post('/api/v1/views/galaxy-volume', json=dict(
         project='study', galaxy=dict(components=[thick]),
         properties=dict(gas_vpt_vt=200), size=24))
-    assert response.status_code == 200, response.text
-    header, data = frames.decode(response.content)
-    light, = frames.arrays(header, data)
+    header, arrays = read_arrays(response)
+    light = arrays['light']
     assert light.ndim == 3 and light.shape[1:] == (24, 24)
     profile = light.sum(axis=(1, 2))
     assert abs(int(profile.argmax()) - header['zero']) <= 1
@@ -272,10 +264,8 @@ def test_the_extra_outputs_of_a_galaxy_are_listed_and_rendered(client):
     response = client.post('/api/v1/views/galaxy-extra', json=dict(
         project='study', galaxy=RENDERED, properties=dict(gas_vpt_vt=200),
         size=32, name='vdata', ids=velocity['ids']))
-    assert response.status_code == 200, response.text
-    extra_header, data = frames.decode(response.content)
-    values, = frames.arrays(extra_header, data)
-    assert values.shape == (32, 32)
+    extra_header, arrays = read_arrays(response)
+    assert arrays['vdata'].shape == (32, 32)
     assert extra_header['title'] == velocity['title']
     response = client.post('/api/v1/views/galaxy-extra', json=dict(
         project='study', galaxy=RENDERED, size=32, name='none'))
@@ -334,9 +324,8 @@ def test_a_galaxy_away_from_the_origin_is_rendered_about_it(client):
                 ('extra', dict(name='vdata', ids=velocity['ids']))):
             response = client.post(
                 f'/api/v1/views/galaxy-{view}', json=request | more)
-            assert response.status_code == 200, response.text
-            header, data = frames.decode(response.content)
-            views.extend(frames.arrays(header, data))
+            header, arrays = read_arrays(response)
+            views.extend(arrays.values())
         assert header['centre'] == [x, y]
         cube = client.post('/api/v1/views/galaxy-cube', json=request).json()
         assert cube['placement']['centre'] == [x, y]
@@ -406,9 +395,8 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     # velocities, that of the other at negative ones
     response = client.get(
         f"/api/v1/views/pv/{info['path']}", params=dict(hdu=0, pa=0))
-    assert response.status_code == 200, response.text
-    header, data = frames.decode(response.content)
-    pv, = frames.arrays(header, data)
+    header, arrays = read_arrays(response)
+    pv = arrays['pv']
     positions = np.array(header['positions'])
     spectral = np.array(header['spectral'])
     assert pv.shape == (nchannels, len(positions))

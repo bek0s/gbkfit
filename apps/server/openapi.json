@@ -223,7 +223,7 @@
     "/datasets/map": {
       "post": {
         "summary": "Dataset Map",
-        "description": "Return a map of a dataset of a project as a fit has it (see\nDatasets.map): a frame of one array, by the name of its item (ny,\nnx; NaN where a value is left out), whose header has its unit.",
+        "description": "Return a map of a dataset of a project as a fit has it (see\nDatasets.map), NaN where a value is left out.",
         "operationId": "dataset_map",
         "requestBody": {
           "content": {
@@ -239,7 +239,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetMapInfo"
+                }
+              }
             }
           },
           "default": {
@@ -258,7 +262,7 @@
     "/datasets/moments": {
       "post": {
         "summary": "Dataset Moments",
-        "description": "Return the quick moment maps of a dataset of a cube of a project, as\na fit has it (see Datasets.moments), as a frame of arrays (ny, nx)\nnamed so (as /views/moments), whose header says whether they are of\nall the voxels the dataset keeps, whatever the signal-to-noise\nratio, as these are its signal alone (is_signal_alone; e.g. by the\nmask of its light).",
+        "description": "Return the quick moment maps of a dataset of a cube of a project, as\na fit has it (see Datasets.moments), and whether they are of all the\nvoxels it keeps, whatever the signal-to-noise ratio, as these are\nits signal alone (e.g. by the mask of its light).",
         "operationId": "dataset_moments",
         "requestBody": {
           "content": {
@@ -274,7 +278,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetMomentsInfo"
+                }
+              }
             }
           },
           "default": {
@@ -2660,7 +2668,7 @@
     "/views/channel/{path}": {
       "get": {
         "summary": "View Channel",
-        "description": "Return a channel of a cube (an array of a file of data, in the\norientation of the model, its spectral axis read so, see _reading)\nas a frame of one array (ny, nx), with the number of channels of the\ncube, the coordinate of the channel along the spectral axis and its\nunit (null if unknown; see SpectrumView), the range of the values of\nthe cube for colours, and the least and the greatest of its values\n(extent; null if it has none).",
+        "description": "Return a channel of a cube (an array of a file of data, in the\norientation of the model, its spectral axis read so, see _reading).",
         "operationId": "view_channel",
         "parameters": [
           {
@@ -2808,7 +2816,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelView"
+                }
+              }
             }
           },
           "default": {
@@ -2873,7 +2885,7 @@
     "/views/galaxy": {
       "post": {
         "summary": "View Galaxy",
-        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): a frame of its maps\n(ny, nx; named 'light', 'velocity', 'vx', 'vy', 'dispersion' and\n'{component}/{map}'; NaN where there is no light), whose header has\nthe size of the pixels (step, arcsec), the pixels across (size), the\ncentre of its maps (x, y; arcsec), its systemic velocity (vsys;\nkm/s, null without one), its curves (by name, with 'radius'; null\nwhere not defined), the problems of those that could not be drawn,\nand the scales of the components of its mass (masses,\nsee MassScale). The render is cancelled if the client goes away\n(see RenderPool).",
+        "description": "Render a galaxy of the options of a piece of a project at values of\nits parameters, through an ideal observation (see Renders.galaxy;\nover a field of a width and centre, if given): its maps ('light',\n'velocity', 'vx', 'vy', 'dispersion' and '{component}/{map}'; NaN\nwhere there is no light), and its curves (by name, with 'radius';\nnull where not defined). The render is cancelled if the client goes\naway (see RenderPool).",
         "operationId": "view_galaxy",
         "requestBody": {
           "content": {
@@ -2889,7 +2901,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyRenderInfo"
+                }
+              }
             }
           },
           "default": {
@@ -2947,7 +2963,7 @@
     "/views/galaxy-extra": {
       "post": {
         "summary": "View Galaxy Extra",
-        "description": "Render an extra output of the evaluation of a galaxy (see\nRenders.extra): a frame of one array, its values, whose header has\nits name, ids, title, description and unit, the size of its pixels\nacross (step) and along its depth (depth_step; null without one),\nand the centre of its maps (x, y; arcsec). The render is cancelled\nif the client goes away (see RenderPool).",
+        "description": "Render an extra output of the evaluation of a galaxy (see\nRenders.extra). The render is cancelled if the client goes away\n(see RenderPool).",
         "operationId": "view_galaxy_extra",
         "requestBody": {
           "content": {
@@ -2963,7 +2979,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyExtraInfo"
+                }
+              }
             }
           },
           "default": {
@@ -2982,7 +3002,7 @@
     "/views/galaxy-volume": {
       "post": {
         "summary": "View Galaxy Volume",
-        "description": "Render the light of a galaxy in 3d, face-on (see Renders.volume): a\nframe of one array, 'light' (nz, ny, nx), whose header has the size\nof its voxels across (step) and along z (depth_step; arcsec) and the\nvoxel of its plane (zero). The render is cancelled if the client\ngoes away (see RenderPool).",
+        "description": "Render the light of a galaxy in 3d, face-on (see Renders.volume).\nThe render is cancelled if the client goes away (see RenderPool).",
         "operationId": "view_galaxy_volume",
         "requestBody": {
           "content": {
@@ -2998,7 +3018,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyVolumeInfo"
+                }
+              }
             }
           },
           "default": {
@@ -3095,7 +3119,7 @@
     "/views/moments/{path}": {
       "get": {
         "summary": "View Moments",
-        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or, of the model of the data of the cube at the\npath data, if given, where the data or the model has signal\n(see model_moments_of): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. The noise is that of the\ncube at the path error, if given, else measured. Its spectral axis\nis read so (see _reading): its channels must be velocities; all of\nthem, or from c0 to c1 (inclusive), if given. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
+        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined), of the voxels of the mask of its signal grown from seeds\nof signal-to-noise ratio snr (0: of all of them), or, of the model\nof the data of the cube at the path data, if given, where the data\nor the model has signal\n(see model_moments_of): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. The noise is that of the\ncube at the path error, if given, else measured. Its spectral axis\nis read so (see _reading): its channels must be velocities; all of\nthem, or from c0 to c1 (inclusive), if given. Of a cube of an\nobservation, they are about one of its lines, by name, if given (see\nObservedInfo).",
         "operationId": "view_moments",
         "parameters": [
           {
@@ -3338,7 +3362,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/MomentsView"
+                }
+              }
             }
           },
           "default": {
@@ -3510,7 +3538,7 @@
     "/views/pv/{path}": {
       "get": {
         "summary": "View Pv",
-        "description": "Return the position-velocity diagram of a cube along a slit through\nthe pixel (x, y; by default its centre) at the position angle pa\n(degrees, as the posa of the models), of the width (pixels;\nsee Views.pv): a frame of one array, 'pv' (channels, positions; NaN\nwhere the slit has no pixel), whose header has the positions (pixels\nfrom the centre, positive towards pa), the coordinates of the\nchannels and their unit (none without them), and the size of the\npixels of the cube (arcsec; none if not known); its spectral axis\nread so (see _reading).",
+        "description": "Return the position-velocity diagram of a cube along a slit through\nthe pixel (x, y; by default its centre) at the position angle pa\n(degrees, as the posa of the models), of the width (pixels;\nsee Views.pv), NaN where the slit has no pixel; its spectral axis\nread so (see _reading).",
         "operationId": "view_pv",
         "parameters": [
           {
@@ -3700,7 +3728,11 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/octet-stream": {}
+              "application/vnd.gbkfit.arrays": {
+                "schema": {
+                  "$ref": "#/components/schemas/PVView"
+                }
+              }
             }
           },
           "default": {
@@ -4191,6 +4223,36 @@
   },
   "components": {
     "schemas": {
+      "ArrayEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Shape",
+            "description": "As numpy has it: the axis of the rows last, e.g. (ny, nx)."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Where its values start (bytes, from the end of the header)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "shape",
+          "offset"
+        ],
+        "title": "ArrayEntry",
+        "description": "An array of an answer."
+      },
       "ArrayInfo": {
         "properties": {
           "index": {
@@ -4596,6 +4658,110 @@
         "title": "ChannelVelocities",
         "description": "The velocities of the first and last channels of a spectral axis\n(km/s), and their convention."
       },
+      "ChannelView": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "hdu": {
+            "type": "integer",
+            "title": "Hdu"
+          },
+          "channel": {
+            "type": "integer",
+            "title": "Channel"
+          },
+          "nchannels": {
+            "type": "integer",
+            "title": "Nchannels"
+          },
+          "spectral": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral",
+            "description": "Its coordinate along the spectral axis; null if not known."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "That of the spectral axis (see SpectrumView)."
+          },
+          "range": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Range",
+            "description": "The range of the values of the cube for colours."
+          },
+          "extent": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extent",
+            "description": "The least and the greatest value of the cube; null: none."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "path",
+          "hdu",
+          "channel",
+          "nchannels",
+          "spectral",
+          "unit",
+          "range",
+          "extent"
+        ],
+        "title": "ChannelView",
+        "description": "A channel of a cube: the array 'plane' (ny, nx)."
+      },
       "ChannelsInfo": {
         "properties": {
           "first": {
@@ -4894,6 +5060,37 @@
         "title": "DatasetGivesRequest",
         "description": "A dataset to copy into an observation of a type\n(see Observations.of_dataset): the project, the dataset (a piece of\nthe project by name, or its options), and the type of the\nobservation (null for that of such data)."
       },
+      "DatasetMapInfo": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "unit"
+        ],
+        "title": "DatasetMapInfo",
+        "description": "A map of a dataset: the array of the name of its item."
+      },
       "DatasetMapRequest": {
         "properties": {
           "project": {
@@ -4925,6 +5122,39 @@
         ],
         "title": "DatasetMapRequest",
         "description": "A map of a dataset of a project to look at (see Datasets.map): the\nproject, the dataset (a piece of the project by name, or its\noptions) and the name of its item (e.g. 'moment1')."
+      },
+      "DatasetMomentsInfo": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "is_signal_alone": {
+            "type": "boolean",
+            "title": "Is Signal Alone",
+            "description": "They are of all the voxels it keeps (see DatasetMoments)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "is_signal_alone"
+        ],
+        "title": "DatasetMomentsInfo",
+        "description": "The quick moment maps of the cube of a dataset, by their names\n(ny, nx)."
       },
       "DatasetMomentsRequest": {
         "properties": {
@@ -5206,6 +5436,50 @@
           "unavailable",
           "failed"
         ]
+      },
+      "ExtraOutputInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Ids"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "ndim": {
+            "type": "integer",
+            "title": "Ndim",
+            "description": "The number of its dimensions."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "ids",
+          "title",
+          "description",
+          "unit",
+          "ndim"
+        ],
+        "title": "ExtraOutputInfo",
+        "description": "An extra output of the evaluation of a galaxy, to ask for."
       },
       "FieldInfo": {
         "properties": {
@@ -5617,6 +5891,85 @@
         "title": "FolderInfo",
         "description": "A folder: its path, and its folders and files (but the hidden ones),\nby name."
       },
+      "GalaxyExtraInfo": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Ids"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "The size of its pixels across; arcsec."
+          },
+          "depth_step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Step",
+            "description": "Their size along its depth; arcsec, null without one."
+          },
+          "centre": {
+            "$ref": "#/components/schemas/Point",
+            "description": "That of its maps on the sky; arcsec."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "name",
+          "ids",
+          "title",
+          "description",
+          "unit",
+          "step",
+          "depth_step",
+          "centre"
+        ],
+        "title": "GalaxyExtraInfo",
+        "description": "An extra output of the evaluation of a galaxy: the array of its\nname, with its values."
+      },
       "GalaxyExtraRequest": {
         "properties": {
           "project": {
@@ -5738,6 +6091,96 @@
         ],
         "title": "GalaxyInfo",
         "description": "A galaxy as the library describes it (see Galaxies.describe): its\nparameters, in its order, its problems ({severity, path, message};\npaths in the galaxy), whether it was made as a whole (else its\nparameters are those of its parts made on their own), the length\n(kpc) of an arcsec at it, if its distance has no parameters (e.g.\nfrom its redshift; in the default cosmology), and the indices of its\ncomponents that its mass moves (null if not made as a whole)."
+      },
+      "GalaxyRenderInfo": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "The size of the pixels; arcsec."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "The pixels across."
+          },
+          "centre": {
+            "$ref": "#/components/schemas/Point",
+            "description": "That of the maps on the sky; arcsec."
+          },
+          "vsys": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vsys",
+            "description": "The systemic velocity; km/s, null without one."
+          },
+          "curves": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Series"
+            },
+            "type": "object",
+            "title": "Curves"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Those of the curves that could not be drawn."
+          },
+          "extras": {
+            "items": {
+              "$ref": "#/components/schemas/ExtraOutputInfo"
+            },
+            "type": "array",
+            "title": "Extras"
+          },
+          "masses": {
+            "items": {
+              "$ref": "#/components/schemas/MassScaleInfo"
+            },
+            "type": "array",
+            "title": "Masses"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "step",
+          "size",
+          "centre",
+          "vsys",
+          "curves",
+          "problems",
+          "extras",
+          "masses"
+        ],
+        "title": "GalaxyRenderInfo",
+        "description": "A galaxy rendered: its maps by their names (ny, nx), and its curves\n(see GalaxyRender)."
       },
       "GalaxyRenderRequest": {
         "properties": {
@@ -5868,6 +6311,51 @@
         ],
         "title": "GalaxyValuesRequest",
         "description": "A galaxy to check at the values of its parameters (numbers, or lists\nof them for vectors; the defaults for those not given)."
+      },
+      "GalaxyVolumeInfo": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "The size of the voxels across; arcsec."
+          },
+          "depth_step": {
+            "type": "number",
+            "title": "Depth Step",
+            "description": "Their size along z; arcsec."
+          },
+          "zero": {
+            "type": "number",
+            "title": "Zero",
+            "description": "The voxel of the plane of the galaxy along z."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "step",
+          "depth_step",
+          "zero"
+        ],
+        "title": "GalaxyVolumeInfo",
+        "description": "The light of a galaxy in 3d, face-on: the array 'light'\n(nz, ny, nx)."
       },
       "GalaxyVolumeRequest": {
         "properties": {
@@ -6646,6 +7134,43 @@
         "title": "MeritsInfo",
         "description": "The merits of a setup evaluated (see Merits): the reduced chi-square\nof the data of its observations with data, as a fit counts it (null\nwhere not defined), and those of each of its observations, in their\norder."
       },
+      "MomentsView": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "hdu": {
+            "type": "integer",
+            "title": "Hdu"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "path",
+          "hdu"
+        ],
+        "title": "MomentsView",
+        "description": "The quick moment maps of a cube, by their names (ny, nx)."
+      },
       "ObservationInfo": {
         "properties": {
           "problems": {
@@ -7162,6 +7687,69 @@
         "title": "PSFViewInfo",
         "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
       },
+      "PVView": {
+        "properties": {
+          "dtype": {
+            "type": "string",
+            "const": "<f4",
+            "title": "Dtype",
+            "description": "The type of all their values, as numpy names it.",
+            "default": "<f4"
+          },
+          "arrays": {
+            "items": {
+              "$ref": "#/components/schemas/ArrayEntry"
+            },
+            "type": "array",
+            "title": "Arrays",
+            "default": []
+          },
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions",
+            "description": "Pixels from the centre, positive towards the angle."
+          },
+          "spectral": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Spectral",
+            "description": "The coordinates of the channels."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "That of the channels; null without coordinates."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "The size of the pixels of the cube; arcsec, null: not known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dtype",
+          "arrays",
+          "positions",
+          "spectral",
+          "unit",
+          "step"
+        ],
+        "title": "PVView",
+        "description": "A position-velocity diagram: the array 'pv' (channels, positions)."
+      },
       "ParamInfo": {
         "properties": {
           "name": {
@@ -7627,6 +8215,19 @@
         ],
         "title": "PlacementInfo",
         "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), the least and the greatest\nof those of its rings (null if they have one), its systemic velocity\nas the channels measure it (km/s) and the name of its parameter, and\nwhether they are in the field and in the channels of the observation\n(null for what it or the galaxy has not)."
+      },
+      "Point": {
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
       },
       "PreferencesInfo": {
         "properties": {
@@ -8345,6 +8946,19 @@
         "title": "SamplingInfo",
         "description": "The sampling of an observation alone, as far as the library can make\nit (null for what it has not, or cannot be made): its field on the\nsky, its channels, its slit, and its regions and their number (of\nthose of a setup, no slit and no map of the regions)."
       },
+      "Series": {
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": "array"
+      },
       "ServerInfo": {
         "properties": {
           "name": {
@@ -8848,6 +9462,16 @@
         ],
         "title": "SpectrumView",
         "description": "The spectrum of a pixel of a cube: its values (none where it has\nnone), and the coordinates of its channels along its spectral axis\nand their unit (km/s for velocities, GHz for frequencies, micron for\nwavelengths; none if its header does not give them)."
+      },
+      "Unit": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "WidthInfo": {
         "properties": {

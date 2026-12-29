@@ -9,8 +9,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
-from gbkfit_server.processes import frames
-
+from answers import read_arrays
 from builders import write_data
 
 
@@ -26,10 +25,9 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
         CTYPE4='STOKES', CRVAL4=1, CDELT4=1, CRPIX4=1))
     fits.writeto(pathlib.Path(root, 'study/data/cube.fits'), values, header)
     path, query = 'study/data/cube.fits', dict(hdu=0)
-    header, data = frames.decode(client.get(
-        f'/api/v1/views/channel/{path}', params=query | dict(channel=2)
-    ).content)
-    (channel,) = frames.arrays(header, data)
+    header, arrays = read_arrays(client.get(
+        f'/api/v1/views/channel/{path}', params=query | dict(channel=2)))
+    channel = arrays['plane']
     assert channel.shape == (3, 4) and np.all(channel == 1)
     assert (header['nchannels'], header['spectral'], header['unit']) == (
         5, 20, 'km/s')
@@ -58,20 +56,20 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
         assert client.get(
             f'/api/v1/views/spectrum/{path}', params=query | dict(errors=kind)
         ).json()['values'] == [None, None, pytest.approx(error), None, None]
-    header, data = frames.decode(client.get(
-        f'/api/v1/views/moments/{path}', params=query | dict(snr=0)).content)
-    assert [a['name'] for a in header['arrays']] == [
+    _, maps = read_arrays(client.get(
+        f'/api/v1/views/moments/{path}', params=query | dict(snr=0)))
+    assert list(maps) == [
         'flux', 'velocity', 'dispersion', 'skewness', 'kurtosis']
-    flux, velocity, dispersion, *_ = frames.arrays(header, data)
+    flux, velocity, dispersion, *_ = maps.values()
     np.testing.assert_allclose(flux, 10)
     np.testing.assert_allclose(velocity, 20)
     np.testing.assert_allclose(dispersion, 0, atol=1e-6)
     # Of a Gauss-Hermite series, h3 and h4 alone
-    header, data = frames.decode(client.get(
+    _, maps = read_arrays(client.get(
         f'/api/v1/views/moments/{path}',
-        params=query | dict(snr=0, method='gauss_hermite')).content)
-    assert [a['name'] for a in header['arrays']] == ['h3', 'h4']
-    assert all(a.shape == flux.shape for a in frames.arrays(header, data))
+        params=query | dict(snr=0, method='gauss_hermite')))
+    assert list(maps) == ['h3', 'h4']
+    assert all(a.shape == flux.shape for a in maps.values())
     assert client.get(
         f'/api/v1/views/channel/{path}', params=query | dict(channel=5)
     ).status_code == 422
@@ -102,14 +100,13 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
     assert spectrum['unit'] == 'km/s'
     assert spectrum['values'] == [0, 0, 0, 12, 0]
     assert spectrum['spectral'] == pytest.approx(width * np.arange(-2, 3))
-    header, data = frames.decode(client.get(
-        views.format('channel'), params=reading | dict(channel=3)).content)
-    (channel,) = frames.arrays(header, data)
-    assert np.all(channel == 1)
+    header, arrays = read_arrays(client.get(
+        views.format('channel'), params=reading | dict(channel=3)))
+    assert np.all(arrays['plane'] == 1)
     assert header['spectral'] == pytest.approx(width)
-    header, data = frames.decode(client.get(
-        views.format('moments'), params=reading | dict(snr=0)).content)
-    np.testing.assert_allclose(frames.arrays(header, data)[1], width)
+    _, maps = read_arrays(client.get(
+        views.format('moments'), params=reading | dict(snr=0)))
+    np.testing.assert_allclose(maps['velocity'], width)
     # Logarithmic wavelengths: with a rest, log velocities
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
@@ -167,11 +164,10 @@ def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
         CDELT2=1 / 3600, CTYPE3='VRAD', CDELT3=1000, CUNIT3='m/s'))
     fits.writeto(pathlib.Path(root, 'study/data/mom1.fits'), values, header)
-    header, data = frames.decode(client.get(
+    header, arrays = read_arrays(client.get(
         '/api/v1/views/channel/study/data/mom1.fits',
-        params=dict(hdu=0, channel=0)).content)
-    (plane,) = frames.arrays(header, data)
-    np.testing.assert_array_equal(plane, values[0])
+        params=dict(hdu=0, channel=0)))
+    np.testing.assert_array_equal(arrays['plane'], values[0])
     assert (header['nchannels'], header['spectral']) == (1, None)
     assert header['extent'] == [0, 11]
 
@@ -188,10 +184,10 @@ def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):
     fits.writeto(
         pathlib.Path(root, 'study/data/line.fits'),
         values.astype(np.float32), header)
-    header, data = frames.decode(client.get(
+    _, maps = read_arrays(client.get(
         '/api/v1/views/moments/study/data/line.fits',
-        params=dict(hdu=0, snr=5)).content)
-    flux, velocity, *_ = frames.arrays(header, data)
+        params=dict(hdu=0, snr=5)))
+    flux, velocity = maps['flux'], maps['velocity']
     # The moments of the block, of its line alone; none elsewhere
     block = np.zeros((12, 12), bool)
     block[4:8, 4:8] = True
@@ -223,20 +219,20 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
         f'study/data/{name}.fits' for name in ('line', 'model', 'error'))
     # The moments of the model in the pixels of the signal of the data:
     # none off the block, its light there left out
-    header, arrays = frames.decode(client.get(
+    _, maps = read_arrays(client.get(
         f'/api/v1/views/moments/{model_path}',
-        params=dict(hdu=0, snr=5, data=data)).content)
-    flux, *_ = frames.arrays(header, arrays)
+        params=dict(hdu=0, snr=5, data=data)))
+    flux = maps['flux']
     assert np.isnan(flux[0, 0]) and np.isfinite(flux[4:8, 4:8]).all()
     # The noise of errors 10 times larger: no signal
     fits.writeto(
         pathlib.Path(root, 'study/data/large.fits'),
         np.full((11, 12, 12), 10, np.float32), fits.getheader(
             pathlib.Path(root, 'study/data/error.fits')))
-    head, arrays = frames.decode(client.get(
+    _, maps = read_arrays(client.get(
         f'/api/v1/views/moments/{data}',
-        params=dict(hdu=0, snr=5, error='study/data/large.fits')).content)
-    assert np.isnan(frames.arrays(head, arrays)[0]).all()
+        params=dict(hdu=0, snr=5, error='study/data/large.fits')))
+    assert np.isnan(maps['flux']).all()
     # The profiles over the 16 pixels of the block, the error of 16
     # values of 1 in each channel
     profiles = client.get('/api/v1/views/profiles', params=dict(
@@ -273,12 +269,11 @@ def test_the_moments_of_a_cube_of_wavelengths_are_of_a_rest(
     response = client.get(path, params=dict(hdu=0, snr=0))
     assert response.status_code == 422
     assert "rest of a line" in response.json()['detail']
-    header, data = frames.decode(client.get(
-        path, params=dict(hdu=0, snr=0, spectral_rest=rest)).content)
-    velocity = frames.arrays(header, data)[1]
+    _, maps = read_arrays(client.get(
+        path, params=dict(hdu=0, snr=0, spectral_rest=rest)))
     # Channel 6 is 2 channels from the rest: of a wavelength 2 Angstrom
     # above, of a frequency 2e5 Hz above, as the step goes
     light = 299792.458
     expected = light * 2 * cdelt / centre if ctype == 'AWAV' \
         else -light * 2 * cdelt / centre
-    np.testing.assert_allclose(velocity, expected, rtol=1e-3)
+    np.testing.assert_allclose(maps['velocity'], expected, rtol=1e-3)

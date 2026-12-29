@@ -13,9 +13,14 @@ from pydantic import BaseModel
 import gbkfit.moments
 from gbkfit import prep
 from gbkfit_server.errors import Invalid
+from gbkfit_server.model import Unit
+from gbkfit_server.processes.arrays import Arrays
 
 
 __all__ = [
+    'ChannelView',
+    'MomentsView',
+    'PVView',
     'Profiles',
     'ProfilesView',
     'SpectrumView',
@@ -39,6 +44,42 @@ _REGIONS = 0.1
 # leaves more (e.g. of bad pixels, or without outliers) is not one
 # (see is_signal_alone)
 _LIGHT_FRACTION = 0.5
+
+
+class ChannelView(Arrays):
+    """A channel of a cube: the array 'plane' (ny, nx)."""
+    path: str
+    hdu: int
+    channel: int
+    nchannels: int
+    spectral: float | None
+    """Its coordinate along the spectral axis; null if not known."""
+    unit: Unit
+    """That of the spectral axis (see SpectrumView)."""
+    range: tuple[float, float]
+    """The range of the values of the cube for colours."""
+    extent: tuple[float, float] | None
+    """The least and the greatest value of the cube; null: none."""
+
+
+class MomentsView(Arrays):
+    """The quick moment maps of a cube, by their names (ny, nx)."""
+    path: str
+    hdu: int
+
+
+class PVView(Arrays):
+    """
+    A position-velocity diagram: the array 'pv' (channels, positions).
+    """
+    positions: tuple[float, ...]
+    """Pixels from the centre, positive towards the angle."""
+    spectral: tuple[float, ...]
+    """The coordinates of the channels."""
+    unit: Unit
+    """That of the channels; null without coordinates."""
+    step: float | None
+    """The size of the pixels of the cube; arcsec, null: not known."""
 
 
 class SpectrumView(BaseModel):

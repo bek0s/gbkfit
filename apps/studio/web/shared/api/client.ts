@@ -3,12 +3,12 @@
 // are made from it (npm run api). And the token of the server: its link
 // has it (?token=...), the page takes it out of the address, keeps it for
 // the tab, and sends it with every call.
-import type { ErrorInfo, paths } from './contract';
+import type { ArrayEntry, ErrorInfo, paths } from './contract';
 
 const ROOT = '/api/v1';
 const JSON_TYPE = 'application/json';
 const TEXT_TYPE = 'text/plain';
-const FRAME_TYPE = 'application/octet-stream';
+const ARRAYS_TYPE = 'application/vnd.gbkfit.arrays';
 const ERROR_TYPE = 'application/problem+json';
 
 type Method = 'get' | 'put' | 'post' | 'patch' | 'delete';
@@ -35,6 +35,17 @@ type Given<O> = (O extends { parameters: { path: infer V } } ? { path: V } : unk
     signal?: AbortSignal;
   };
 
+// An answer of arrays: what it says of them, and these by their names (views
+// of the bytes of the answer, not copies)
+interface Header {
+  dtype: '<f4';
+  arrays: ArrayEntry[];
+}
+interface Frame<H extends Header> {
+  header: H;
+  arrays: ReadonlyMap<string, Float32Array>;
+}
+
 type Content<O> = O extends { responses: infer R }
   ? {
       [S in keyof R]: S extends 200 | 201 | 202
@@ -46,8 +57,8 @@ type Content<O> = O extends { responses: infer R }
   : never;
 type Answer<O> = [Content<O>] extends [never]
   ? undefined
-  : Content<O> extends { [FRAME_TYPE]: unknown }
-    ? ArrayBuffer
+  : Content<O> extends { [ARRAYS_TYPE]: infer H extends Header }
+    ? Frame<H>
     : Content<O> extends { [JSON_TYPE]: infer V } | { [TEXT_TYPE]: infer V }
       ? V
       : Blob;
@@ -133,7 +144,20 @@ function contentOf(type: string, response: Response): Promise<unknown> | undefin
   if (response.status === 204) return undefined;
   if (type.startsWith(JSON_TYPE)) return response.json();
   if (type.startsWith(TEXT_TYPE)) return response.text();
-  return type === FRAME_TYPE ? response.arrayBuffer() : response.blob();
+  return type === ARRAYS_TYPE ? response.arrayBuffer().then(readFrame) : response.blob();
+}
+
+// An answer of arrays (see the server's processes/arrays.py): the length of
+// its header (4 bytes), the header, and the values of the arrays
+function readFrame(buffer: ArrayBuffer): Frame<Header> {
+  const start = 4 + new DataView(buffer).getUint32(0, true);
+  const text = new TextDecoder().decode(new Uint8Array(buffer, 4, start - 4));
+  const header = JSON.parse(text) as Header;
+  const arrays = header.arrays.map(({ name, shape, offset }) => {
+    const size = shape.reduce((product, n) => product * n, 1);
+    return [name, new Float32Array(buffer, start + offset, size)] as const;
+  });
+  return { header, arrays: new Map(arrays) };
 }
 
 function urlOf(
