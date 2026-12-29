@@ -15,6 +15,12 @@ export function datasetOf(setup: Options, index: number): unknown {
   return datasetsOf(setup)[index] ?? null;
 }
 
+// The first observation without data, null if each has its own
+export function freeObservation(setup: Options): number | null {
+  const free = itemsOf(setup, 'observations').findIndex((_, i) => datasetOf(setup, i) === null);
+  return free < 0 ? null : free;
+}
+
 // The setup with the data of its observations changed, given those of each
 export function withDatasets(setup: Options, change: (datasets: unknown[]) => unknown[]): Options {
   const count = itemsOf(setup, 'observations').length;
@@ -25,6 +31,13 @@ export function withDatasets(setup: Options, change: (datasets: unknown[]) => un
 // name, or with none
 export function withDataset(setup: Options, index: number, dataset: string | null): Options {
   return withDatasets(setup, (datasets) => datasets.with(index, dataset));
+}
+
+// The setup with a dataset of the project added: to its first observation without one, if
+// any is
+export function withDatasetAdded(setup: Options, dataset: string): Options {
+  const free = freeObservation(setup);
+  return free === null ? setup : withDataset(setup, free, dataset);
 }
 
 // The setup with the data of two observations swapped, as where a dataset is moved to

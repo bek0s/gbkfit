@@ -1,5 +1,11 @@
-import { datasetOf, withDataset, withDatasetsSwapped } from '@/entities/fit/recipe/datasets';
-import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
+import {
+  datasetOf,
+  freeObservation,
+  withDataset,
+  withDatasetAdded,
+  withDatasetsSwapped,
+} from '@/entities/fit/recipe/datasets';
+import { IN_PLACE, itemLabel, itemsOf, type Item } from '@/entities/fit/recipe/items';
 import { isObject, titled, type Options } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { DatasetThumbnail } from '@/features/viewers/DatasetThumbnail';
@@ -39,21 +45,24 @@ function AddDataset() {
   const coming = useComing();
   const all = blocks.datasets ?? [];
   const observations = itemsOf(setup, 'observations');
-  const free = observations.findIndex((_, i) => datasetOf(setup, i) === null);
+  const free = freeObservation(setup);
   const isFirst = observations.every((_, i) => datasetOf(setup, i) === null);
-  const add = (name: string) => {
-    const change = (now: Options) => withDataset(now, free, name);
-    const { piece, options } = observations[free];
+  const add = (name: string, { piece, options }: Item) => {
+    const change = (now: Options) => withDatasetAdded(now, name);
     if (isFirst) void coming(piece ?? options ?? {}, change);
     else edit(change);
   };
   const entries = (): MenuEntry[] => {
     if (observations.length === 0) return nothingToAdd('Add an observation first');
-    if (free < 0) return nothingToAdd('Each observation has its dataset');
+    if (free === null) return nothingToAdd('Each observation has its dataset');
     if (all.length === 0) return nothingToAdd('No datasets yet');
     const description =
       observations.length > 1 ? `Compared with ${itemLabel(observations[free])}` : undefined;
-    return all.map((name) => ({ label: name, description, onClick: () => add(name) }));
+    return all.map((name) => ({
+      label: name,
+      description,
+      onClick: () => add(name, observations[free]),
+    }));
   };
   return <AddMenu label="Add a dataset" entries={entries()} />;
 }
