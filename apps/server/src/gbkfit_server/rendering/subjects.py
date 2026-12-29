@@ -4,6 +4,7 @@ or some views of it (see SubjectViewsRequest).
 """
 
 import dataclasses
+from collections.abc import Callable
 
 import numpy as np
 
@@ -20,11 +21,12 @@ from gbkfit_server.workspace.subjects import (
 
 from .context import RenderContext
 from .cube import evaluate_alone
-from .evaluated import EvaluatedCubes, Evaluation
+from .evaluated import Evaluated, EvaluatedCubes, Evaluation
 from .fitted import evaluate_setup
+from .kept import LoadedModel
 from .request import galaxy_title
 from .setups import load_run, load_setup, run_key, setup_key
-from .through import evaluate_through
+from .through import evaluate_through, load_through, through_key
 
 
 __all__ = [
@@ -66,7 +68,9 @@ class SubjectRequest:
                 return setup_key(project, name, content)
             case RunModel(run=run):
                 return run_key(run)
-            case _:
+            case GalaxyThrough():
+                return through_key(self.subject)
+            case GalaxyAlone():
                 return None
 
     @property
@@ -87,30 +91,36 @@ class SubjectRequest:
             run has no best fit yet.
         """
         match self.subject:
-            case GalaxyAlone():
-                evaluated = evaluate_alone(context, self.subject)
-            case GalaxyThrough():
-                evaluated = evaluate_through(context, self.subject)
-            case SetupModel() | RunModel():
-                return self._of_loaded(context, self.subject)
-        return EvaluatedCubes(self.cubes_key, evaluated)
+            case GalaxyAlone() as subject:
+                return EvaluatedCubes(
+                    self.cubes_key, evaluate_alone(context, subject))
+            case GalaxyThrough() as subject:
+                through = load_through(context, subject)
+                return self._last_of(through, lambda: evaluate_through(
+                    context, through, subject))
+            case SetupModel() as subject:
+                setup, params = load_setup(
+                    context, subject.project, subject.name, subject.content)
+            case RunModel() as subject:
+                setup, params = load_run(context, subject.run)
+        return self._last_of(setup, lambda: evaluate_setup(
+            context, setup, params, subject.observation, subject.part))
 
-    def _of_loaded(
-            self, context: RenderContext, subject: SetupModel | RunModel
+    def _last_of(
+            self, loaded: LoadedModel, evaluate: Callable[[], Evaluated]
     ) -> EvaluatedCubes:
-        """Evaluate a setup or a run, unless that was done last."""
-        loaded, params = load_run(context, subject.run) \
-            if isinstance(subject, RunModel) else load_setup(
-                context, subject.project, subject.name, subject.content)
+        """
+        Return the last evaluation of a loaded model, evaluated now
+        unless it is of this subject.
+        """
         last = loaded.last
         if last is None or last.of != self.cubes_key \
                 or not last.files.are_current():
+            # Without the old one: there may be no room for both
             loaded.last = None
             with input_errors():
                 loaded.last = last = EvaluatedCubes(
-                    self.cubes_key, evaluate_setup(
-                        context, loaded, params, subject.observation,
-                        subject.part))
+                    self.cubes_key, evaluate())
         return last
 
 

@@ -1,7 +1,9 @@
 """
 A galaxy evaluated through an observation of its project (see
 evaluate_through): its model on the grid of the observation, through its
-instrument, and the data that it is paired with, if any.
+instrument, and the data that it is paired with, if any; and what of
+that a worker keeps for other values of its parameters (see
+LoadedThrough).
 """
 
 from collections.abc import Mapping
@@ -11,11 +13,17 @@ import numpy as np
 
 import gbkfit.setup
 from gbkfit.config import paths_relative_to
-from gbkfit.dataset import Data, dataset_parser
+from gbkfit.dataset import dataset_parser
 from gbkfit.model import Galaxy, galaxy_parser
-from gbkfit.observation import ObservationGroup, draw_mocks, observation_parser
+from gbkfit.observation import (
+    GroupPlan,
+    ObservationGroup,
+    draw_mocks,
+    observation_parser,
+)
 from gbkfit.outputs import Output
 from gbkfit.params import ParamValues
+from gbkfit.project import Project
 from gbkfit_server.describe.parameters import param_values
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Point
@@ -27,14 +35,19 @@ from gbkfit_server.workspace.reader import resolve_pieces
 from gbkfit_server.workspace.subjects import GalaxyThrough
 
 from .context import RenderContext
-from .evaluated import Evaluated, evaluated_through, items_of
+from .evaluated import Evaluated, Items, evaluated_through, items_of
 from .field import field_width, galaxy_centre
-from .notes import NotedWarnings
+from .kept import LoadedModel
+from .notes import Made
+from .request import key_of
 
 
 __all__ = [
+    'LoadedThrough',
     'evaluate_through',
-    'shifted'
+    'load_through',
+    'shifted',
+    'through_key'
 ]
 
 
@@ -43,15 +56,149 @@ __all__ = [
 _MOCK_SAMPLES = 5
 
 
-def evaluate_through(
-        context: RenderContext, subject: GalaxyThrough) -> Evaluated:
+class LoadedThrough(LoadedModel):
     """
-    Evaluate a galaxy through an observation: its model, the data, if it
-    is paired with any (they win, as in a setup: their sampling replaces
-    that of the observation), and as it would be measured once, with the
-    noise of the observation, if asked for and if it has one (the same
-    draw each time); without the offsets of the observation, which place
-    it among the others of a fit.
+    A galaxy, an observation and its data, if it is paired with any
+    (they win, as in a setup: their sampling replaces that of the
+    observation), loaded for any values of the parameters.
+
+    Parameters
+    ----------
+    project : Project
+        Their project.
+    subject : GalaxyThrough
+        What they are, by name or by their options.
+
+    Attributes
+    ----------
+    group : ObservationGroup
+        The galaxy with the observation, without the offsets that place
+        it among the others of a fit.
+    galaxy : Galaxy
+    observation : Observation
+
+    Raises
+    ------
+    ConfigError
+        If a piece is not valid, or the observation cannot see the
+        galaxy.
+    """
+
+    def __init__(self, project: Project, subject: GalaxyThrough):
+        # The dataset at the place of the observation, as a setup pairs
+        # them
+        config: dict[str, Any] = dict(
+            galaxies=[subject.content], observations=[subject.observation])
+        if subject.dataset is not None:
+            config['datasets'] = [subject.dataset]
+        resolved = resolve_pieces(project, config)
+        super().__init__(resolved.files)
+        pieces = resolved.config
+        # Alone, its own frame places the galaxy: the library refuses
+        # offsets then
+        alone = {
+            option: value for option, value
+            in pieces['observations'][0].items() if option != 'offsets'}
+        with paths_relative_to(project.path):
+            self._dataset = None if subject.dataset is None \
+                else dataset_parser.load(pieces['datasets'][0])
+            seen, = observation_parser.load([alone], dataset=[self._dataset])
+            # Its warnings are of the galaxy seen so: those of the
+            # pieces alone are their own problems
+            self._group = Made.by(lambda: ObservationGroup(
+                [galaxy_parser.load(pieces['galaxies'][0])], [seen]))
+        self.group = self._group.value
+        self.galaxy, = self.group.galaxies()
+        self.observation, = self.group.observations()
+        # Made at the first evaluation, and the plan again after one
+        # that warned: it says some warnings once
+        self._plan: Made[GroupPlan] | None = None
+        self._has_warned = False
+        self._data: Made[Items] | None = None
+
+    def evaluate(
+            self, context: RenderContext, values: ParamValues,
+            with_mock: bool, notes: list[str]
+    ) -> Items:
+        """
+        Return the arrays of its model and of its data, and of what
+        would be measured of the model once, with the noise of the
+        observation, if asked for and if it has one (the same draw each
+        time).
+
+        Parameters
+        ----------
+        context : RenderContext
+            What it is evaluated with, on the same driver each time.
+        values : dict
+            The values of its parameters.
+        with_mock : bool
+            Whether to draw that noise.
+        notes : list of str
+            Where the warnings of the library go, those of loading too.
+        """
+        if self._plan is None or self._has_warned:
+            # Without the old one: there may be no room for both
+            self._plan = None
+            self._plan = Made.by(lambda: self.group.plan(context.driver))
+        plan = self._plan.value
+
+        def evaluated() -> list[Items]:
+            mock = self._mock(context, plan, values) if with_mock else {}
+            context.tell('evaluating')
+            return [
+                self._items(gbkfit.setup.evaluation_outputs(
+                    plan, [self._dataset], None, values, model=True,
+                    residuals=False)), mock]
+        made = Made.by(evaluated)
+        self._has_warned = bool(made.notes)
+        if self._data is None:
+            self._data = Made.by(lambda: self._items(
+                gbkfit.setup.data_outputs(plan, [self._dataset])))
+        notes += [
+            *self._group.notes, *self._plan.notes, *made.notes,
+            *self._data.notes]
+        items: Items = {}
+        model, mock = made.value
+        for part in (model, self._data.value, mock):
+            for name, kinds in part.items():
+                items.setdefault(name, {}).update(kinds)
+        return items
+
+    def _mock(
+            self, context: RenderContext, plan: GroupPlan, values: ParamValues
+    ) -> Items:
+        """Return what would be measured once, if there is noise."""
+        if self.observation.noise() is None:
+            return {}
+        context.tell('drawing its noise')
+        ((mock,),) = draw_mocks(plan, values, nsamples=_MOCK_SAMPLES, seed=0)
+        return self._items({
+            item: Output(
+                item, 'mock', self.observation.output(drawn.data()),
+                dict(item=item))
+            for item, drawn in mock.items()})
+
+    def _items(self, outputs: Mapping[str, Output]) -> Items:
+        """Return the arrays of some outputs."""
+        return items_of(self.observation, outputs)
+
+
+def through_key(subject: GalaxyThrough) -> str:
+    """
+    Return the key of what a galaxy is seen through (see
+    LoadedRenderRequest), whatever its values and its shift are.
+    """
+    return key_of('through', **subject.model_dump(
+        mode='json',
+        include={'project', 'content', 'observation', 'dataset'}))
+
+
+def load_through(
+        context: RenderContext, subject: GalaxyThrough) -> LoadedThrough:
+    """
+    Return a galaxy with what it is seen through, loaded unless the
+    worker keeps them.
 
     Raises
     ------
@@ -61,58 +208,39 @@ def evaluate_through(
         If a piece is not valid, or the observation cannot see the
         galaxy.
     """
-    context.tell('setting up')
     project = context.workspace.open_project(subject.project)
-    # The dataset at the place of the observation, as a setup pairs them
-    config: dict[str, Any] = dict(
-        galaxies=[subject.content], observations=[subject.observation])
-    if subject.dataset is not None:
-        config['datasets'] = [subject.dataset]
+    with input_errors():
+        return context.loaded(
+            through_key(subject), lambda: LoadedThrough(project, subject))
+
+
+def evaluate_through(
+        context: RenderContext, loaded: LoadedThrough, subject: GalaxyThrough
+) -> Evaluated:
+    """
+    Evaluate a galaxy through an observation: its model, the data, if it
+    is paired with any, and as it would be measured, if asked for.
+
+    Raises
+    ------
+    Invalid
+        If a value is not valid.
+    """
+    seen, galaxy = loaded.observation, loaded.galaxy
     notes: list[str] = []
     with input_errors():
-        resolved = resolve_pieces(project, config)
-        pieces = resolved.config
-        with paths_relative_to(project.path):
-            data = None if subject.dataset is None \
-                else dataset_parser.load(pieces['datasets'][0])
-            # Alone, its own frame places the galaxy: the library
-            # refuses offsets then
-            alone = {
-                option: value for option, value
-                in pieces['observations'][0].items() if option != 'offsets'}
-            seen, = observation_parser.load([alone], dataset=[data])
-        # Its warnings are of the galaxy seen so: those of the pieces
-        # alone are their own problems
-        with NotedWarnings(notes):
-            with paths_relative_to(project.path):
-                galaxy = galaxy_parser.load(pieces['galaxies'][0])
-            group = ObservationGroup([galaxy], [seen])
-            values = param_values(group, subject.values)
-            shift = _shift_into(seen, galaxy, values) \
-                if subject.shift == 'into-field' else subject.shift
-            values = shifted(galaxy, values, shift)
-            plan = group.plan(context.driver)
-            mock: Mapping[str, Data] = {}
-            if subject.with_mock and seen.noise() is not None:
-                context.tell('drawing its noise')
-                ((mock,),) = draw_mocks(
-                    plan, values, nsamples=_MOCK_SAMPLES, seed=0)
-            context.tell('evaluating')
-            outputs = (
-                gbkfit.setup.evaluation_outputs(
-                    plan, [data], None, values, model=True, residuals=False)
-                | gbkfit.setup.data_outputs(plan, [data])
-                | {f'mock/{item}': Output(
-                    f'mock/{item}', 'mock', seen.output(drawn.data()),
-                    dict(item=item))
-                    for item, drawn in mock.items()})
+        values = param_values(loaded.group, subject.values)
+        shift = _shift_into(seen, galaxy, values) \
+            if subject.shift == 'into-field' else subject.shift
+        values = shifted(galaxy, values, shift)
+        items = loaded.evaluate(context, values, subject.with_mock, notes)
     # They call an observation without a name by its position
     if isinstance(subject.observation, str):
         notes = [note.replace(
-            f"'{group.observation_label(0)}'", f"'{subject.observation}'")
-            for note in notes]
+            f"'{loaded.group.observation_label(0)}'",
+            f"'{subject.observation}'") for note in notes]
     return evaluated_through(
-        seen, items_of(seen, outputs), resolved.files, notes,
+        seen, items, loaded.files, notes,
         lines=lines_in_cube(seen, galaxy, values), shift=shift,
         placement=placement_of(galaxy, values, seen))
 

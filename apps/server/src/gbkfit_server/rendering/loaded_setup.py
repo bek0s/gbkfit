@@ -8,7 +8,7 @@ import contextlib
 import dataclasses
 import os
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -33,7 +33,7 @@ from gbkfit_server.workspace.named_files import named_files
 
 from .evaluated import Items, items_of
 from .kept import LoadedModel
-from .notes import NotedWarnings
+from .notes import Made, NotedWarnings
 from .setup_source import SetupSource
 
 
@@ -57,20 +57,6 @@ class SetupParams:
     """
     space: ParamSpace
     files: FileStates
-
-
-@dataclasses.dataclass(frozen=True)
-class _Made[T]:
-    """Something made, with the warnings of the library then."""
-    value: T
-    notes: list[str]
-
-    @classmethod
-    def by(cls, make: Callable[[], T]) -> _Made[T]:
-        """Return what a function makes."""
-        notes: list[str] = []
-        with NotedWarnings(notes):
-            return cls(make(), notes)
 
 
 class LoadedSetup(LoadedModel):
@@ -122,14 +108,14 @@ class LoadedSetup(LoadedModel):
         # Made as they are first needed: the plan at the values of the
         # parameters that its lenses need, and the objective for those
         # that it solves
-        self._plan: _Made[GroupPlan] | None = None
+        self._plan: Made[GroupPlan] | None = None
         self._reference: ParamValues | None = None
-        self._objective: _Made[Objective] | None = None
+        self._objective: Made[Objective] | None = None
         self._solves: Mapping[str, Solve] | None = None
         # Whether the last evaluation warned of something
         self._has_warned = False
         # The data of each observation
-        self._data: dict[int, _Made[Items]] = {}
+        self._data: dict[int, Made[Items]] = {}
 
     def params(self, source: SetupSource) -> SetupParams:
         """
@@ -183,7 +169,7 @@ class LoadedSetup(LoadedModel):
             evaluation = objective.evaluate(values)
             return SetupEvaluation(
                 space.evaluate(free, evaluation.solved), evaluation)
-        made = _Made.by(evaluated)
+        made = Made.by(evaluated)
         self._has_warned = bool(made.notes)
         notes += made.notes
         return made.value
@@ -222,7 +208,7 @@ class LoadedSetup(LoadedModel):
                 evaluation.values, model=True,
                 residuals=evaluation.objective is not None))
         if observation not in self._data:
-            self._data[observation] = _Made.by(lambda: self._items(
+            self._data[observation] = Made.by(lambda: self._items(
                 observation, gbkfit.setup.data_outputs(
                     self.plan, self._likelihoods.datasets())))
         data = self._data[observation]
@@ -254,7 +240,7 @@ class LoadedSetup(LoadedModel):
             # Without the old one: there may be no room for both
             self._plan = self._objective = None
             with paths_relative_to(self._root):
-                self._plan = _Made.by(
+                self._plan = Made.by(
                     lambda: group.plan(driver, None, reference))
             self._reference = reference
         plan = self._plan.value
@@ -268,7 +254,7 @@ class LoadedSetup(LoadedModel):
                 objective.prepare()
                 return objective
             self._objective = None
-            self._objective = _Made.by(prepared)
+            self._objective = Made.by(prepared)
             self._solves = solves
         notes += self._objective.notes
         return plan, self._objective.value

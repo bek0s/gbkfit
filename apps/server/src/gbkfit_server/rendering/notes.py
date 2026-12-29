@@ -1,12 +1,15 @@
 """The warnings of the library during a render, as its notes."""
 
+import dataclasses
 import logging
 import threading
+from collections.abc import Callable
 
 from gbkfit_server.errors import plain_message
 
 
 __all__ = [
+    'Made',
     'NotedWarnings'
 ]
 
@@ -32,3 +35,17 @@ class NotedWarnings(logging.Handler):
 
     def __exit__(self, *_: object) -> None:
         logging.getLogger('gbkfit').removeHandler(self)
+
+
+@dataclasses.dataclass(frozen=True)
+class Made[T]:
+    """Something made, with the warnings of the library then."""
+    value: T
+    notes: list[str]
+
+    @classmethod
+    def by(cls, make: Callable[[], T]) -> Made[T]:
+        """Return what a function makes."""
+        notes: list[str] = []
+        with NotedWarnings(notes):
+            return cls(make(), notes)

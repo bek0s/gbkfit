@@ -4,7 +4,6 @@ LoadedSetup), as if they were loaded with them.
 """
 
 import copy
-import os
 import pathlib
 
 import numpy as np
@@ -20,6 +19,7 @@ from gbkfit_server.rendering.setups import load_setup, setup_key
 from gbkfit_server.workspace.workspace import Workspace
 
 from builders import write_data
+from loaded import age, assert_same
 from stand_ins import render_context
 
 
@@ -45,11 +45,6 @@ def disk(root):
         datasets=['map'])
 
 
-def age(path, when=0):
-    """Let a file be written long before it is read, at a time (s)."""
-    os.utime(path, (when, when))
-
-
 def with_values(content, **properties):
     """The options of the setup with other values of parameters."""
     return content | dict(params=['disk', dict(properties=properties)])
@@ -61,18 +56,6 @@ def evaluation_of(context, content, observation=0):
     with input_errors():
         return loaded, evaluate_setup(
             context, loaded, params, observation, None)
-
-
-def assert_same(evaluated, expected):
-    """Check that two evaluations are the same, to the bit."""
-    assert evaluated.facts == expected.facts
-    assert evaluated.items.keys() == expected.items.keys()
-    for item, kinds in expected.items.items():
-        assert evaluated.items[item].keys() == kinds.keys()
-        for kind, cube in kinds.items():
-            np.testing.assert_array_equal(
-                evaluated.items[item][kind].array, cube.array,
-                err_msg=f'{item} {kind}')
 
 
 # What is changed of parameters: a value, back again, one is fixed, one

@@ -606,18 +606,22 @@ def test_the_moments_of_a_part_are_where_the_data_have_signal(client, root):
 def test_a_model_is_evaluated_once_for_all_its_views(
         client, server, disk, monkeypatch):
     rendered, render = [], server.renders.render
-    evaluate_setup = gbkfit_server.rendering.subjects.evaluate_setup
+    subjects = gbkfit_server.rendering.subjects
 
     async def counted(request, gone=None):
         rendered.append(request.title)
         return await render(request, gone)
 
-    def counted_too(*args):
-        rendered.append('evaluated')
-        return evaluate_setup(*args)
+    def count(name):
+        evaluate = getattr(subjects, name)
+
+        def counted_too(*args):
+            rendered.append('evaluated')
+            return evaluate(*args)
+        monkeypatch.setattr(subjects, name, counted_too)
     monkeypatch.setattr(server.renders, 'render', counted)
-    monkeypatch.setattr(
-        gbkfit_server.rendering.subjects, 'evaluate_setup', counted_too)
+    count('evaluate_setup')
+    count('evaluate_through')
     of, plane = setup_of(disk), dict(view='planes', kinds=['model'])
     info, first = evaluated(client, of, plane)
     # The cubes come from its worker once they are looked at again, and
@@ -634,7 +638,9 @@ def test_a_model_is_evaluated_once_for_all_its_views(
     # What a galaxy is called changes nothing of it
     for title in ('one', 'another'):
         evaluated(client, through('image', 'disk', title=title))
-    assert rendered == ['galaxy one through image']
+    assert rendered == [
+        'galaxy one through image', 'evaluated',
+        'galaxy another through image']
     # A piece that it names changes
     path = pathlib.Path(server.workspace.root, 'study/params/disk.yaml')
     path.write_text(path.read_text(encoding='utf-8').replace(
