@@ -13,6 +13,7 @@ import type { Options } from '@/entities/library/schema';
 import { progressText } from '@/entities/run/progress';
 import { useCurvesOfGalaxies } from '@/entities/run/queries';
 import { massValuesOf, valuesSoFar, type TabledValue } from '@/entities/run/values';
+import { useResume, useStop } from '@/features/fits/runActions';
 import type { ResultValue } from '@/shared/api/contract';
 import { duration, grouped } from '@/shared/lib/format';
 import { useRemembered } from '@/shared/lib/remember';
@@ -20,7 +21,6 @@ import { Button } from '@/shared/ui/button/Button';
 import { Sheet } from '@/shared/ui/sheet/Sheet';
 import { Tabs } from '@/shared/ui/view/Tabs';
 import { FitFoot } from '../FitFoot';
-import { useResume, useStop } from './RunActions';
 import { RunStatistics } from './RunStatistics';
 import { RunValues, type MassValues } from './RunValues';
 

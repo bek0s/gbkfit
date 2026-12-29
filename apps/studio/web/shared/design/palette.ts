@@ -4,8 +4,7 @@
 // palette/), or edited by hand, and held to the floors of its audit by the
 // tests (tests/test_palette.py). Each token becomes a CSS variable of the
 // page of its name (--bg, --accent, ...; see theme.ts), in the theme and
-// scheme in use, which styles.css and the maps (ramp.ts)
-// use; and Mantine is given them too (see theme.ts).
+// scheme in use, which the styles and the maps (ramp.ts) use; and Mantine is given them too (see theme.ts).
 import palette from './themes.json';
 
 // The steps of a ramp (seq0 to seq16, div0 to div16)

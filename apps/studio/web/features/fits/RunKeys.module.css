@@ -1,0 +1,8 @@
+@layer screens {
+  /* always the room of two, so that nothing moves as a fit runs */
+  .keys {
+    display: grid;
+    grid-template-columns: 26px 26px;
+    gap: 2px;
+  }
+}

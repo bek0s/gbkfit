@@ -43,7 +43,7 @@ import { ProblemsProvider } from '@/shared/ui/state/ProblemsProvider';
 import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { DraftSheet } from './draft/DraftSheet';
 import { FitBoard, observationShown, useFitLook, type DraftShown, type RunShown } from './FitBoard';
-import { DeleteRunDialog } from './run/RunActions';
+import { DeleteRunDialog } from './run/DeleteRunDialog';
 import { RunsBar } from './run/RunsBar';
 import { RunSheet, tabled, useRunResult } from './run/RunSheet';
 import { LogText, RecipeText } from './run/Texts';

@@ -1,0 +1,199 @@
+// The fits of a project: what each fits, its galaxies and the data of its observations,
+// and with what; how many runs it has, and the lowest χ²ᵣ and BIC of them; its latest
+// run, and what runs the fit.
+import { useMemo } from 'react';
+import { useSharedChanges } from '@/entities/fit/changedSince';
+import { useSetupCheck } from '@/entities/fit/queries';
+import { datasetOf } from '@/entities/fit/recipe/datasets';
+import { IN_PLACE, itemLabel, itemsOf } from '@/entities/fit/recipe/items';
+import { deviceRefusal } from '@/entities/library/devices';
+import { useDefs, useDevices } from '@/entities/library/queries';
+import { isObject, titleOf, type Defs, type Options } from '@/entities/library/schema';
+import { usePiecesOf } from '@/entities/piece/queries';
+import { useProject } from '@/entities/project/queries';
+import { useRunsOf } from '@/entities/run/queries';
+import { nameInSentence, nameOf } from '@/entities/run/states';
+import {
+  BlockLink,
+  BlockRow,
+  BlockTable,
+  NoValue,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '@/features/blocks/BlockTable';
+import type { AnyRun } from '@/shared/api/contract';
+import { grouped, significant } from '@/shared/lib/format';
+import { hasError, type Problem } from '@/shared/lib/problems';
+import { NumberCell } from '@/shared/ui/table/Table';
+import { Cut } from '@/shared/ui/text/Cut';
+import { LatestRunCell } from './LatestRunCell';
+import { meritsOf, type Merit, type Merits } from './merits';
+import { RunKeys } from './RunKeys';
+
+const FIT_COLUMNS: Column[] = [
+  { key: 'name', title: 'Fit', by: 'name' },
+  { key: 'galaxies', title: 'Galaxies', by: 'its galaxies' },
+  { key: 'data', title: 'Datasets', by: 'the datasets it fits' },
+  { key: 'fitter', title: 'Fitter', by: 'its fitter' },
+  { key: 'runs', title: 'Runs', by: 'the number of its runs', numeric: true },
+  { key: 'chi2', title: 'Best χ²ᵣ', by: 'the lowest χ² reduced of its runs', numeric: true },
+  { key: 'bic', title: 'Best BIC', by: 'the lowest BIC of its runs', numeric: true },
+  { key: 'latest', title: 'Latest run', by: 'when its latest run started', downFirst: true },
+];
+
+export function FitTable({ project, fits }: { project: string; fits: string[] }) {
+  const defs = useDefs();
+  const info = useProject(project).data;
+  const pieces = usePiecesOf(project, 'setups');
+  const setups = useMemo(
+    () => new Map(pieces?.map(({ name, content }) => [name, content])),
+    [pieces],
+  );
+  return (
+    <BlockTable id="fits" columns={FIT_COLUMNS} names={fits} none="No fits yet">
+      {(row) => (
+        <FitRow
+          project={project}
+          setup={setups.get(row.name)}
+          defs={defs}
+          fitters={info?.names.fitters ?? []}
+          {...row}
+        />
+      )}
+    </BlockTable>
+  );
+}
+
+const NO_RUNS: AnyRun[] = [];
+const NO_PROBLEMS: Problem[] = [];
+
+// The longest list of the galaxies or the data of a fit shown whole, in characters
+const LIST_CAP = 26;
+
+function FitRow({
+  project,
+  name,
+  setup,
+  defs,
+  fitters,
+  focus,
+  onValues,
+}: {
+  project: string;
+  // Its recipe; undefined: not read yet, or it cannot be
+  setup: Options | undefined;
+  defs: Defs | undefined;
+  // The names of those of the project
+  fitters: string[];
+} & TableRow) {
+  const check = useSetupCheck(project, name).data;
+  const problems = check?.problems ?? NO_PROBLEMS;
+  const known = useRunsOf(project, name);
+  const runs = known ?? NO_RUNS;
+  const latest = runs.at(-1) ?? null;
+  const merits = meritsOf(runs);
+  const { reduced_chi2: chi2, bic } = merits.lowest;
+  // The runs of a fit share their data and their model
+  const shared = useSharedChanges(project, name, runs);
+  const devices = useDevices().data;
+
+  const options = setup ?? {};
+  const galaxies = itemsOf(options, 'galaxies').map(itemLabel).join(', ');
+  const data = itemsOf(options, 'observations')
+    .map((_, i) => {
+      const dataset = datasetOf(options, i);
+      return typeof dataset === 'string' ? dataset : isObject(dataset) ? IN_PLACE : 'none';
+    })
+    .join(', ');
+  const { fitter } = options;
+  const fitterType =
+    isObject(fitter) && typeof fitter.type === 'string'
+      ? titleOf(defs, 'fitter', fitter.type)
+      : null;
+  const fitterSort = typeof fitter === 'string' ? fitter : fitterType;
+  const created = latest !== null && 'created' in latest ? latest.created : null;
+  const row = useMemo<RowValues>(
+    () => ({
+      name,
+      galaxies,
+      data,
+      fitter: fitterSort,
+      runs: runs.length,
+      latest: timeOf(created),
+      chi2: chi2?.value ?? null,
+      bic: bic?.value ?? null,
+    }),
+    [name, galaxies, data, fitterSort, runs.length, created, chi2?.value, bic?.value],
+  );
+  useReportRow(name, row, onValues);
+  // Why it cannot run
+  const refusal = hasError(problems)
+    ? 'its errors first'
+    : shared !== null && shared.changed.length > 0
+      ? `its data or its model changed since ${shared.since}`
+      : (check?.fit_problem ?? deviceRefusal(options, devices));
+  const none = <NoValue reading={setup === undefined} />;
+  const areRunsRead = known !== undefined;
+  return (
+    <BlockRow
+      project={project}
+      folder="setups"
+      name={name}
+      focus={focus}
+      problems={problems}
+      actions={
+        <RunKeys
+          project={project}
+          name={name}
+          latest={latest}
+          refusal={refusal}
+          isChecked={check !== undefined}
+        />
+      }
+    >
+      <td>{galaxies ? <Cut max={LIST_CAP} title={galaxies} /> : none}</td>
+      <td>{data ? <Cut max={LIST_CAP} title={data} /> : none}</td>
+      <td>
+        {typeof fitter === 'string' ? (
+          <BlockLink folder="fitters" name={fitter} exists={fitters.includes(fitter)} />
+        ) : (
+          (fitterType ?? none)
+        )}
+      </td>
+      <NumberCell>{runs.length}</NumberCell>
+      <NumberCell>
+        <LowestMerit
+          of="reduced_chi2"
+          {...merits}
+          text={(value) => significant(value, 4)}
+          isRead={areRunsRead}
+        />
+      </NumberCell>
+      <NumberCell>
+        <LowestMerit of="bic" {...merits} text={grouped} isRead={areRunsRead} />
+      </NumberCell>
+      <LatestRunCell project={project} name={name} latest={latest} isRead={areRunsRead} />
+    </BlockRow>
+  );
+}
+
+// The lowest of a merit; on hover, of which run it is, and that of the latest
+function LowestMerit({
+  of,
+  last,
+  lowest,
+  text,
+  isRead,
+}: Merits & { of: Merit; text: (value: number) => string; isRead: boolean }) {
+  const least = lowest[of];
+  if (least === null) return <NoValue reading={!isRead} />;
+  const ofLast = last?.statistics[of] ?? null;
+  const note =
+    last === null || least.run === last || ofLast === null
+      ? ''
+      : `\nThe latest, ${nameInSentence(last)}: ${text(ofLast)}`;
+  return <span title={`${nameOf(least.run)}${note}`}>{text(least.value)}</span>;
+}

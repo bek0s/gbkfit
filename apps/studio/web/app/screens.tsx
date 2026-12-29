@@ -17,7 +17,7 @@ export const SECTION_SCREENS: Record<SectionKey, LazyScreen<object>> = {
     async () => (await import('@/screens/galaxy/GalaxiesOverview')).GalaxiesOverview,
   ),
   lenses: lazyScreen(async () => (await import('@/screens/lens/LensesOverview')).LensesOverview),
-  fit: lazyScreen(async () => (await import('@/screens/fit/FitsOverview')).FitsOverview),
+  fit: lazyScreen(async () => (await import('@/screens/fit/overview/FitsOverview')).FitsOverview),
   compare: lazyScreen(
     async () => (await import('@/screens/compare/CompareOverview')).CompareOverview,
   ),

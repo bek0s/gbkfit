@@ -1,0 +1,26 @@
+@layer screens {
+  /* as narrow as it is, with what runs the fit right beside it */
+  .latest,
+  .latest + td {
+    width: 1px;
+  }
+  .latest {
+    padding-right: 8px;
+  }
+  .run {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 184px;
+    vertical-align: top;
+  }
+  /* the longest of this year: the signs after them stand in a column */
+  .when {
+    min-width: 112px;
+  }
+  .changed {
+    display: inline-grid;
+    color: var(--accent-text);
+    --icon-size: 14px;
+  }
+}

@@ -1,0 +1,97 @@
+// The fitters that the fits of a project can share: the type of each and what kind of
+// fitter that is, the options that it gives, how many fits use it, and when its file last
+// changed.
+import { useMemo } from 'react';
+import { useFitterDescription } from '@/entities/fit/queries';
+import { useDefs, useLibrary } from '@/entities/library/queries';
+import { titleOf, type Defs } from '@/entities/library/schema';
+import { usePiece } from '@/entities/piece/queries';
+import { useProject, useReferences } from '@/entities/project/queries';
+import {
+  BlockRow,
+  BlockTable,
+  NoValue,
+  problemsOf,
+  TimeCell,
+  timeOf,
+  useReportRow,
+  type Column,
+  type RowValues,
+  type TableRow,
+} from '@/features/blocks/BlockTable';
+import { fitterOptionsText } from '@/features/options/fitterOptions';
+import { NumberCell } from '@/shared/ui/table/Table';
+import { Cut } from '@/shared/ui/text/Cut';
+
+const FITTER_COLUMNS: Column[] = [
+  { key: 'name', title: 'Fitter', by: 'name' },
+  { key: 'type', title: 'Type', by: 'type' },
+  { key: 'kind', title: 'Kind', by: 'kind of fitter' },
+  { key: 'options', title: 'Options given', by: 'the options given' },
+  { key: 'used', title: 'Used by', by: 'the number of fits that use it', numeric: true },
+  { key: 'modified', title: 'Modified', by: 'when its file last changed', downFirst: true },
+];
+
+export function FitterTable({ project, names }: { project: string; names: string[] }) {
+  const info = useProject(project).data;
+  const defs = useDefs();
+  const kinds = useLibrary().data?.fitter_kinds ?? [];
+  return (
+    <BlockTable id="fitters" columns={FITTER_COLUMNS} names={names} none="No fitters yet">
+      {(row) => (
+        <FitterRow
+          project={project}
+          defs={defs}
+          kindOf={(type) => kinds.find((k) => k.type === type)?.family_title ?? null}
+          modified={info?.pieceOf('fitters', row.name)?.modified ?? null}
+          {...row}
+        />
+      )}
+    </BlockTable>
+  );
+}
+
+// The longest list of the options of a fitter
+const OPTIONS_CAP = 48;
+
+function FitterRow({
+  project,
+  name,
+  defs,
+  kindOf,
+  modified,
+  focus,
+  onValues,
+}: {
+  project: string;
+  defs: Defs | undefined;
+  // The title of the family of a type of fitter
+  kindOf: (type: string) => string | null;
+  modified: string | null;
+} & TableRow) {
+  const options = usePiece(project, 'fitters', name).data?.content;
+  const described = useFitterDescription(options ? { project, content: options } : null);
+  const problems = problemsOf({ ...described, data: described.data?.problems });
+  const uses =
+    useReferences(project, 'fitters', name)?.filter((r) => r.folder === 'setups').length ?? null;
+  const type = typeof options?.type === 'string' ? options.type : null;
+  const typeTitle = type ? titleOf(defs, 'fitter', type) : null;
+  const kind = type ? kindOf(type) : null;
+  const given = options ? fitterOptionsText(defs, options) : null;
+  const time = timeOf(modified);
+  const row = useMemo<RowValues>(
+    () => ({ name, type: typeTitle, kind, options: given, used: uses, modified: time }),
+    [name, typeTitle, kind, given, uses, time],
+  );
+  useReportRow(name, row, onValues);
+  const none = <NoValue reading={options === undefined} />;
+  return (
+    <BlockRow project={project} folder="fitters" name={name} focus={focus} problems={problems}>
+      <td>{typeTitle ?? none}</td>
+      <td>{kind ?? none}</td>
+      <td>{given ? <Cut max={OPTIONS_CAP} title={given} /> : none}</td>
+      <NumberCell>{uses ?? none}</NumberCell>
+      <TimeCell time={modified} />
+    </BlockRow>
+  );
+}

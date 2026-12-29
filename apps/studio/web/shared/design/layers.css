@@ -31,6 +31,3 @@
 @import '@mantine/core/styles/Slider.css' layer(vendor);
 @import 'dockview-react/dist/styles/dockview.css' layer(vendor);
 @import './mantine.css' layer(parts);
-
-/* The rules of the screens, and of the parts that have no module yet */
-@import './styles.css' layer(screens);

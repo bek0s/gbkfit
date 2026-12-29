@@ -14,7 +14,7 @@ import { BLOCK_ICONS } from '@/features/blocks/blockIcons';
 import { useStart } from '@/features/blocks/NewBlock';
 import { useSaveNotes } from '@/features/drafts/useSaveNotes';
 import { UPDATE_FIRST, useOlder } from '@/features/projects/OlderProject';
-import { FitTable } from '@/screens/fit/FitsOverview';
+import { FitTable } from '@/features/fits/FitTable';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button/Button';
 import { Sheet, SheetLayout } from '@/shared/ui/sheet/Sheet';

@@ -3,7 +3,7 @@
 // and the roles of its text (its type scale), each a weight, a size, a
 // line height and a family. Every text of the page has a role, as the CSS
 // variable --text-<role> (a value of the property font; e.g. font:
-// var(--text-label), in styles.css), and Mantine's sizes are those of the
+// var(--text-label)), and Mantine's sizes are those of the
 // roles (see theme.ts). Two weights, 400 and 600 (some texts make their
 // role bold, e.g. a name in a list); all text in sentence case. To change
 // a font: its face here (the files of @fontsource), and its family; to

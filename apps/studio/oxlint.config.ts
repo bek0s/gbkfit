@@ -27,6 +27,7 @@ const FOLDERS = {
     'projects',
     'drafts',
     'blocks',
+    'fits',
     'board',
   ],
 };
@@ -37,9 +38,6 @@ const ABOVE = {
   screens: ['@/screens/**', '@/app/**'],
   app: ['@/app/**'],
 };
-
-// The imports that break these rules: 1, a number that only falls
-const EXCEPTIONS = [{ file: 'web/screens/home/Home.tsx', imports: '@/screens/fit/FitsOverview' }];
 
 // What a file may not import: folders out of the order, and its own folder by
 // the alias; or a path that leads out of its folder
@@ -68,10 +66,6 @@ const LAYERS: OxlintOverride[] = [
   ),
   ...rulesOf('screens/*', ABOVE.screens),
   ...rulesOf('app', ABOVE.app),
-  ...EXCEPTIONS.map(({ file, imports }) => ({
-    files: [file],
-    rules: noImports([...ABOVE.screens, `!${imports}`], '^\\.\\./'),
-  })),
   // What the page knows of things draws nothing
   {
     files: ['web/entities/**'],
