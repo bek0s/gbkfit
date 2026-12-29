@@ -20,6 +20,7 @@ from gbkfit.config import config_text
 from gbkfit_server.errors import Invalid, NotFound, refusal
 from gbkfit_server.model import Model, Options, Problem, Time
 
+from .changes import RenamedPiece
 from .comparisons import replace_runs
 from .folders import VALUED, PieceFolder
 from .names import alternatives
@@ -342,7 +343,10 @@ def rename_piece(
         if runs:
             moved = move_runs(target, runs, new)
             replace_runs(target, dict(zip(runs, moved, strict=True)))
-        return _read(workspace, target, folder, new)
+        now = _read(workspace, target, folder, new)
+        workspace.tell(target.path, renamed=RenamedPiece(
+            folder=now.folder, name=now.name, before=name))
+        return now
 
 
 def delete_piece(

@@ -8,7 +8,7 @@ import itertools
 import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
@@ -28,8 +28,7 @@ __all__ = [
     'Overviews',
     'Pair',
     'PieceSummary',
-    'Project',
-    'ProjectChanged'
+    'Project'
 ]
 
 
@@ -71,19 +70,6 @@ class Project(ProjectName):
     """In the order of their folders, then of their names."""
     links: tuple[Link, ...]
     pairs: tuple[Pair, ...]
-
-
-class ProjectChanged(Model):
-    """
-    The event of a write in a project through the server; what is
-    changed there by others (e.g. an editor) is not followed.
-    """
-    type: Literal['project'] = 'project'
-    project: str
-    revision: str | None
-    """That of the project now; null if it is no longer there."""
-    moved_from: str | None = None
-    """Its path before, if it was moved; that one is told of next."""
 
 
 class _Facts(NamedTuple):

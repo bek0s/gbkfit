@@ -14,6 +14,7 @@ import gbkfit.project
 from gbkfit_server.errors import Invalid, NotFound, Unavailable
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
+from gbkfit_server.workspace.changes import ProjectChanged, RenamedPiece
 from gbkfit_server.workspace.data import (
     delete_data,
     import_data,
@@ -178,7 +179,7 @@ def test_files_of_one_name_at_once_are_all_kept(root):
 
 def test_each_write_in_a_project_tells_its_revision(root):
     told = []
-    workspace = Workspace(root, lambda *change: told.append(change))
+    workspace = Workspace(root, told.append)
     overviews = Overviews(workspace)
 
     def heard():
@@ -187,8 +188,11 @@ def test_each_write_in_a_project_tells_its_revision(root):
         told.clear()
         return changes
 
-    def now(project='study', moved_from=None):
-        return project, overviews.read(project).revision, moved_from
+    def now(project='study', **how):
+        return ProjectChanged(
+            project=project, revision=overviews.read(project).revision, **how)
+
+    gone = ProjectChanged(project='study', revision=None)
 
     write_notes(workspace, 'study', 'notes', ANY)
     assert heard() == [now()]
@@ -197,7 +201,12 @@ def test_each_write_in_a_project_tells_its_revision(root):
     with pytest.raises(NotFound):
         delete_piece(workspace, 'study', 'psfs', 'none', ANY)
     assert heard() == []
-    delete_piece(workspace, 'study', 'galaxies', 'disk', ANY)
+    # A piece renamed, once also in the block of who asks if it is idle
+    with workspace.locked(workspace.path('study')):
+        rename_piece(workspace, 'study', 'galaxies', 'disk', 'stars', ANY)
+    assert heard() == [now(renamed=RenamedPiece(
+        folder='galaxies', name='stars', before='disk'))]
+    delete_piece(workspace, 'study', 'galaxies', 'stars', ANY)
     assert heard() == [now()]
     fits.writeto(pathlib.Path(root, 'cube.fits'), np.ones((2, 3)))
     file = import_data(workspace, 'study', 'cube.fits')
@@ -212,11 +221,11 @@ def test_each_write_in_a_project_tells_its_revision(root):
     # A project made, moved and deleted
     rename_project(workspace, 'study', 'lecture')
     assert heard() == [
-        now('lecture', moved_from='study'), ('study', None, None)]
+        now('lecture', moved_from='study'), gone]
     create_project(workspace, 'study')
     assert heard() == [now()]
     delete_project(workspace, 'study')
-    assert heard() == [('study', None, None)]
+    assert heard() == [gone]
 
 
 def test_data_sent_to_a_project_that_goes_meanwhile_make_it_not_anew(root):

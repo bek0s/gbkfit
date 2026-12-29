@@ -20,6 +20,7 @@ import gbkfit.project
 from gbkfit.config import DATA_FORMATS, FORMAT_VERSION
 from gbkfit_server.errors import Invalid, NotFound, OtherFormat
 
+from .changes import ProjectChanged, RenamedPiece
 from .revisions import project_revision
 
 
@@ -85,8 +86,7 @@ class Workspace:
         folder of data) stands for the project.
     changed : Callable, optional
         What is told of each project written in here, in the thread that
-        did: its path, its revision (see project_revision; None if it is
-        no longer there), and the path it was moved from, if it was.
+        did.
 
     Raises
     ------
@@ -96,16 +96,16 @@ class Workspace:
 
     def __init__(
             self, root: str,
-            changed: Callable[
-                [str, str | None, str | None], None] | None = None):
+            changed: Callable[[ProjectChanged], None] | None = None):
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
         self._changed = changed
         # One for each project written in, by its folder (see locked)
         self._locks: dict[str, threading.RLock] = {}
-        # Those being written in, changed by who has their lock
-        self._writing: set[str] = set()
+        # The revisions last told of those being written in, changed by
+        # who has their lock
+        self._writing: dict[str, str | None] = {}
         # A project that cannot be read says why once it is opened
         with contextlib.suppress(ValueError):
             if (project := gbkfit.project.find(self._root)) is not None:
@@ -247,24 +247,32 @@ class Workspace:
                 # In another block of its thread, which tells
                 yield project
                 return
-            self._writing.add(folder)
-            before = project_revision(folder)
+            self._writing[folder] = project_revision(folder)
             try:
                 yield project
             finally:
-                self._writing.remove(folder)
-                if project_revision(folder) != before:
+                told = self._writing.pop(folder)
+                if project_revision(folder) != told:
                     self.tell(folder)
 
-    def tell(self, folder: str, moved_from: str | None = None) -> None:
+    def tell(
+            self, folder: str, moved_from: str | None = None,
+            renamed: RenamedPiece | None = None
+    ) -> None:
         """
         Tell that the project of a folder (absolute) changed, came there
-        from another folder, or is gone (see Workspace).
+        from another folder, had a piece renamed, or is gone (see
+        ProjectChanged).
         """
+        revision = project_revision(folder)
+        if folder in self._writing:
+            self._writing[folder] = revision
         if self._changed is not None:
-            self._changed(
-                self.relative(folder), project_revision(folder),
-                None if moved_from is None else self.relative(moved_from))
+            self._changed(ProjectChanged(
+                project=self.relative(folder), revision=revision,
+                moved_from=None if moved_from is None
+                else self.relative(moved_from),
+                renamed=renamed))
 
     def check_current(self, relative: str) -> None:
         """

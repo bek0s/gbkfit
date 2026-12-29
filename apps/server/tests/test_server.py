@@ -4,7 +4,7 @@ import asyncio
 
 from gbkfit_server.server import Server
 from gbkfit_server.settings import Limits
-from gbkfit_server.workspace.overview import ProjectChanged
+from gbkfit_server.workspace.changes import ProjectChanged
 from gbkfit_server.workspace.projects import write_notes
 from gbkfit_server.workspace.revisions import ANY
 

@@ -10562,6 +10562,17 @@
             ],
             "title": "Moved From",
             "description": "Its path before, if it was moved; that one is told of next."
+          },
+          "renamed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RenamedPiece"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece that was renamed there; null: none was."
           }
         },
         "additionalProperties": false,
@@ -10570,7 +10581,8 @@
           "type",
           "project",
           "revision",
-          "moved_from"
+          "moved_from",
+          "renamed"
         ],
         "title": "ProjectChanged",
         "description": "The event of a write in a project through the server; what is\nchanged there by others (e.g. an editor) is not followed."
@@ -10885,6 +10897,32 @@
         ],
         "title": "RegionMapInfo",
         "description": "The regions of an observation of data in regions over its field: a\nmap of it (its pixels across and up), and the region of each pixel\n(x fastest; 0-based, -1: in none; the smallest of those that\noverlap)."
+      },
+      "RenamedPiece": {
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/PieceFolder"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its path in the folder, without .yaml."
+          },
+          "before": {
+            "type": "string",
+            "title": "Before",
+            "description": "Its name before."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "folder",
+          "name",
+          "before"
+        ],
+        "title": "RenamedPiece",
+        "description": "A piece (or a setup) that was renamed: by its name now."
       },
       "Render": {
         "properties": {

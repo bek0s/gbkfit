@@ -55,7 +55,8 @@ from gbkfit_server.settings import Limits
 from gbkfit_server.views.datasets import Datasets
 from gbkfit_server.views.instruments import Responses
 from gbkfit_server.views.store import Views
-from gbkfit_server.workspace.overview import Overviews, ProjectChanged
+from gbkfit_server.workspace.changes import ProjectChanged
+from gbkfit_server.workspace.overview import Overviews
 from gbkfit_server.workspace.workspace import Workspace
 
 
@@ -250,15 +251,11 @@ class Server:
                 await stack.enter_async_context(part)
             yield
 
-    def _project_changed(
-            self, project: str, revision: str | None,
-            moved_from: str | None) -> None:
+    def _project_changed(self, event: ProjectChanged) -> None:
         """
         Tell the clients that a project was written in, whichever thread
         did.
         """
-        event = ProjectChanged(
-            project=project, revision=revision, moved_from=moved_from)
         if self._loop is not None:
             self._loop.call_soon_threadsafe(self.events.publish, event)
 
