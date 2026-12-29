@@ -41,6 +41,7 @@ export function CurvesView({
   radius,
   name,
   alerts = [],
+  isStale = false,
   empty,
   children,
 }: {
@@ -51,6 +52,8 @@ export function CurvesView({
   name: string;
   // What is wrong with some of them
   alerts?: string[];
+  // Whether they are of before an error, which is among the alerts
+  isStale?: boolean;
   // What shows without any (e.g. what failed, or a wait)
   empty: ReactNode;
   // The tools of the view (e.g. what the curves are of)
@@ -86,7 +89,7 @@ export function CurvesView({
                 ].join(', ')}
                 height={height}
               >
-                <div className={styles.curves}>
+                <div className={styles.curves} data-stale={isStale || undefined}>
                   <CurvePlot curves={curves} radius={radius} unit={unit} isLog={log} empty="" />
                 </div>
               </Figure>

@@ -243,6 +243,7 @@ function Curves({
   name,
 }: {
   look: FitLook;
+  // The last ones, and why there are none now
   curves: FitCurves | undefined;
   error: Error | null;
   galaxies: Options[];
@@ -277,6 +278,8 @@ function Curves({
       plots={curves && options ? plotsOf(curves, chosen.component, options) : []}
       radius={curves?.radii ?? []}
       name={[name, 'curves', ...(choices.length > 1 ? [label(chosen)] : [])].join('-')}
+      alerts={curves && error ? [error.message] : []}
+      isStale={error !== null}
       empty={
         error ? (
           <Failure>{error.message}</Failure>
@@ -313,13 +316,13 @@ function DraftCurves({
   galaxies: Options[];
   name: string;
 }) {
-  const curves = useSetupCurves({
-    ...setup,
-    galaxy: galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
-  });
-  return (
-    <Curves look={look} curves={curves.data} error={curves.error} galaxies={galaxies} name={name} />
+  const { data, error } = useLastAnswer(
+    useSetupCurves({
+      ...setup,
+      galaxy: galaxies.length > look.curves.galaxy ? look.curves.galaxy : 0,
+    }),
   );
+  return <Curves look={look} curves={data} error={error} galaxies={galaxies} name={name} />;
 }
 
 function RunCurves({
