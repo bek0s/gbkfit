@@ -23,7 +23,7 @@ import type { AnyRun, FitCurves, RunModel, SetupDraft, SetupModel } from '@/shar
 import type { Cell } from '@/shared/lib/csv';
 import { readable, significant } from '@/shared/lib/format';
 import { saveCsv } from '@/shared/lib/save';
-import { useLast, useLastError } from '@/shared/lib/useLast';
+import { useLastAnswer } from '@/shared/lib/useLast';
 import type { MenuEntry } from '@/shared/ui/overlay/entries';
 import { Empty } from '@/shared/ui/state/Empty';
 import { Failure } from '@/shared/ui/state/Note';
@@ -105,9 +105,8 @@ function ObservedBoard({
   const evaluated = useEvaluation(whole);
   // As last evaluated while a setup changes, or has a mistake, but not as
   // another observation or another run
-  const last = useLast(evaluated.data);
+  const { data: last, error } = useLastAnswer(evaluated);
   const shown = whole && last && isSameSubject(last.of, whole) ? last : undefined;
-  const error = useLastError(evaluated);
   const statistics = whole && statisticsOf(evaluated.data, whole);
   const label = (i: number) =>
     observations[i]?.name ?? statistics?.observations[i]?.label ?? `Observation ${i + 1}`;
