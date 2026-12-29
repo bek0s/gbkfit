@@ -165,7 +165,7 @@ export function StatusBar({ connection }: { connection: Connection | null }) {
                     <ActivityLine
                       key={key}
                       name={name}
-                      state={state === 'paused' ? 'stopped' : state}
+                      state={state}
                       when={when(at)}
                       onOpen={open(run)}
                     />

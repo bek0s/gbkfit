@@ -157,7 +157,7 @@ function detailOf(
 // that waits, or cannot be read, nothing is said: the one before it is)
 const LATEST: Partial<Record<AnyRun['state'], [word: string, look: string]>> = {
   complete: ['done', 'complete'],
-  paused: ['■ stopped', 'stopped'],
+  paused: ['❚❚ paused', 'paused'],
   stopped: ['■ stopped', 'stopped'],
   starting: ['● running', 'running'],
   running: ['● running', 'running'],
