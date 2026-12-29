@@ -1,9 +1,11 @@
 """Python modules that run in processes of their own (python -m)."""
 
 import asyncio
-import collections
+import os
 import signal
 import sys
+import tempfile
+from typing import IO
 
 
 __all__ = [
@@ -11,8 +13,10 @@ __all__ = [
 ]
 
 
-# The last lines of its log that are kept, for its errors
+# The last lines of its log that are read, for its errors, and the most
+# of its end that they are looked for in (bytes)
 _LINES = 200
+_LOG_END = 1 << 16
 
 
 class ModuleProcess:
@@ -22,7 +26,9 @@ class ModuleProcess:
     Parameters
     ----------
     process : asyncio.subprocess.Process
-        The process, with pipes for its stdin and its stderr (its log).
+        The process, with a pipe for its stdin.
+    log : file
+        What its stderr (its log) is written to.
 
     Attributes
     ----------
@@ -31,13 +37,13 @@ class ModuleProcess:
         None if it is not read.
     """
 
-    def __init__(self, process: asyncio.subprocess.Process):
-        assert process.stdin is not None and process.stderr is not None
+    def __init__(self, process: asyncio.subprocess.Process, log: IO[bytes]):
+        assert process.stdin is not None
         self.stdin = process.stdin
         self.stdout = process.stdout
         self._process = process
-        self._log: collections.deque[str] = collections.deque(maxlen=_LINES)
-        self._logging = asyncio.create_task(self._read_log(process.stderr))
+        self._log = log
+        self._log_end = ''
 
     @classmethod
     async def start(
@@ -45,14 +51,22 @@ class ModuleProcess:
             stdout: int = asyncio.subprocess.DEVNULL
     ) -> ModuleProcess:
         """
-        Start a module with its arguments, in a folder. It is in a
-        session of its own: the Ctrl-C of the terminal of the server is
-        not for it.
+        Start a module with its arguments, in a folder. It does not
+        depend on the server: it is in a session of its own, as the
+        Ctrl-C of the terminal of the server is not for it, and it can
+        write its log, to a file without a name, after the server is
+        gone.
         """
-        return cls(await asyncio.create_subprocess_exec(
-            sys.executable, '-m', module, *args, cwd=cwd,
-            stdin=asyncio.subprocess.PIPE, stdout=stdout,
-            stderr=asyncio.subprocess.PIPE, start_new_session=True))
+        log = tempfile.TemporaryFile()  # noqa: SIM115
+        try:
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, '-m', module, *args, cwd=cwd,
+                stdin=asyncio.subprocess.PIPE, stdout=stdout, stderr=log,
+                start_new_session=True)
+        except BaseException:
+            log.close()
+            raise
+        return cls(process, log)
 
     @property
     def pid(self) -> int:
@@ -66,7 +80,13 @@ class ModuleProcess:
 
     def log(self) -> str:
         """Return the last lines of its log."""
-        return ''.join(self._log)
+        if not self._log.closed:
+            # Not by reading the file: the process writes where it is at
+            log = self._log.fileno()
+            start = max(0, os.fstat(log).st_size - _LOG_END)
+            end = os.pread(log, _LOG_END, start).decode(errors='replace')
+            self._log_end = ''.join(end.splitlines(keepends=True)[-_LINES:])
+        return self._log_end
 
     def interrupt(self) -> None:
         """Interrupt it, as Ctrl-C does, unless it has ended."""
@@ -79,12 +99,8 @@ class ModuleProcess:
             self._process.kill()
 
     async def wait(self) -> int:
-        """Wait for its end, and that of its log; return its status."""
+        """Wait for its end; return its status."""
         status = await self._process.wait()
-        await self._logging
+        self.log()
+        self._log.close()
         return status
-
-    async def _read_log(self, stream: asyncio.StreamReader) -> None:
-        """Read its log to its end."""
-        async for line in stream:
-            self._log.append(line.decode(errors='replace'))
