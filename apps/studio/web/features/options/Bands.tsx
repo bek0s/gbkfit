@@ -34,9 +34,9 @@ export function useProjectBands(project: string): Band[] {
 }
 
 // The rows of the band of what an observation traces: its name, and its
-// wavelength once it is named (that of the band of the name of another
-// image, if there is one, else that it had by its name before); one given by its name alone is of the section
-// bands of a setup
+// wavelength once it is named, that of the band of the name of another
+// image if there is one, else the one that it had by its name before. One
+// given by its name alone is of the section bands of a setup.
 export function BandRows({
   node,
   value,
