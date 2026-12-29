@@ -17,13 +17,13 @@ from typing import Any, Literal
 import numpy as np
 
 import gbkfit.project
-from gbkfit.config import ConfigError, error_message, paths_relative_to
+from gbkfit.config import paths_relative_to
 from gbkfit.dataset import (
     Dataset, DatasetPixelBrightness, DatasetPixelMoments, DatasetPixelSpectra,
     dataset_parser)
 from gbkfit.units import format_unit
 
-from .errors import Invalid
+from .errors import Invalid, input_errors
 from .views import channel_range, is_signal_alone, moments_of, signal_of
 from .workspace import Workspace
 
@@ -96,10 +96,12 @@ class Datasets:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the dataset cannot be read.
         """
-        data = load_dataset(self._workspace.path(project), dataset)
+        data = load_dataset(self._workspace.open_project(project), dataset)
         keys = list(data.keys())
         key = 'moment1' if 'moment1' in keys else keys[0]
         values = data[key].data()
@@ -125,7 +127,6 @@ class Datasets:
             [None if not math.isfinite(v) else float(v)
              for v in small.ravel()])
 
-
     def map(
             self, project: str, dataset: str | Mapping[str, Any], key: str
     ) -> tuple[np.ndarray, str | None]:
@@ -137,10 +138,12 @@ class Datasets:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the dataset cannot be read, or has no such map.
         """
-        data = load_dataset(self._workspace.path(project), dataset)
+        data = load_dataset(self._workspace.open_project(project), dataset)
         if key not in data.keys() or data[key].data().ndim != 2:
             raise Invalid(f"the dataset has no map {key!r}")
         unit = data[key].unit()
@@ -164,11 +167,13 @@ class Datasets:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the dataset cannot be read, is not of a cube, or has no
             such channels.
         """
-        data = load_dataset(self._workspace.path(project), dataset)
+        data = load_dataset(self._workspace.open_project(project), dataset)
         if not isinstance(data, DatasetPixelSpectra):
             raise Invalid("the dataset is not of a cube")
         spectra, grid = data['spectra'], data.grid()
@@ -185,24 +190,24 @@ class Datasets:
             is_signal_alone(values, errors))
 
 
-def load_dataset(root: str, dataset: str | Mapping[str, Any]) -> Dataset:
+def load_dataset(
+        project: gbkfit.project.Project, dataset: str | Mapping[str, Any]
+) -> Dataset:
     """
-    Return a dataset of the project of a folder: a piece of it by name,
-    or the options of one (its files relative to the project).
+    Return a dataset of a project: a piece of it by name, or the options
+    of one (its files relative to the project).
 
     Raises
     ------
     Invalid
         If the dataset cannot be read.
     """
-    try:
+    with input_errors():
         resolved = gbkfit.project.resolve(
-            dict(datasets=[dataset]), os.path.join(root, 'observe.yaml'),
-            gbkfit.project.open(root))
-        with paths_relative_to(root):
+            dict(datasets=[dataset]),
+            os.path.join(project.path, 'observe.yaml'), project)
+        with paths_relative_to(project.path):
             return dataset_parser.load(resolved.config['datasets'][0])
-    except (ConfigError, ValueError, TypeError, OSError) as e:
-        raise Invalid(error_message(e)) from e
 
 
 def _shrunk(values: np.ndarray, size: int) -> np.ndarray:

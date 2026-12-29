@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
+from gbkfit.config import error_message
 from gbkfit_server.services.errors import (
     Cancelled, Failed, Gone, Invalid, NotFound)
 from gbkfit_server.services.server import Server
@@ -108,7 +109,11 @@ def create_app(
         app.mount(f'/{name}', StaticFiles(directory=folder, html=True), name)
 
     for error, code in _ERRORS.items():
-        app.add_exception_handler(error, _responder(code))
+        app.add_exception_handler(error, _responder(code, str))
+    # Any other is a mistake of the code: once it is answered, the web
+    # server logs it with its traceback
+    app.add_exception_handler(Exception, _responder(
+        status.HTTP_500_INTERNAL_SERVER_ERROR, error_message))
     return app
 
 
@@ -135,8 +140,12 @@ def _authorize(token: str) -> Callable[[HTTPConnection], None]:
     return authorize
 
 
-def _responder(code: int) -> Callable[[Request, Exception], JSONResponse]:
-    """Return the handler of an error of the services, by its code."""
+def _responder(
+        code: int, message: Callable[[Exception], str]
+) -> Callable[[Request, Exception], JSONResponse]:
+    """
+    Return what answers an error, with a code and its message.
+    """
     def respond(_: Request, error: Exception) -> JSONResponse:
-        return JSONResponse(dict(detail=str(error)), status_code=code)
+        return JSONResponse(dict(detail=message(error)), status_code=code)
     return respond

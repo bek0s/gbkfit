@@ -3,6 +3,7 @@ Tests for the API of the server: its token, and the round trips of a
 project, a job and its run, and a live session.
 """
 
+import asyncio
 import copy
 import io
 import json
@@ -26,14 +27,10 @@ from gbkfit.model.distance import KPC_PER_ARCSEC_MPC
 from gbkfit_server.api import create_app, openapi
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid
-from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.renders import ObservedArray, _middle_channel
-from gbkfit_server.services.server import Server
 from gbkfit_server.services.views import model_moments_of
 from gbkfit_server.services.workspace import Workspace
 
-
-TOKEN = 'secret'
 
 yaml = ruamel.yaml.YAML(typ='safe')
 
@@ -62,23 +59,14 @@ def write_data(root):
         encoding='utf-8')
 
 
-@pytest.fixture
-def client(root):
-    """A client of a server of the workspace, with the token."""
-    app = create_app(Server(root, LocalExecutor()), TOKEN, {})
-    with TestClient(app, headers=dict(authorization=f'Bearer {TOKEN}')) \
-            as client:
-        yield client
-
-
-def test_the_api_needs_the_token(client):
+def test_the_api_needs_the_token(client, token):
     assert client.get('/api/v1/projects').json() == ['study']
     assert client.get(
         '/api/v1/projects', headers=dict(authorization='Bearer wrong')
     ).status_code == 401
     assert client.get(
         '/api/v1/projects', headers=dict(authorization=''),
-        params=dict(token=TOKEN)).status_code == 200
+        params=dict(token=token)).status_code == 200
     # The information of the server does not
     assert client.get('/api', headers=dict(authorization='')).json()['api'] \
         == '/api/v1'
@@ -112,10 +100,11 @@ def test_a_job_writes_a_run_whose_arrays_are_read(client, setup):
     assert client.get('/api/v1/raw/study/nothing.png').status_code == 404
 
 
-def test_a_session_evaluates_values_sent_over_a_websocket(client, setup):
+def test_a_session_evaluates_values_sent_over_a_websocket(
+        client, token, setup):
     session = client.post('/api/v1/sessions', json=dict(config=setup)).json()
     assert session['free']['incl']['value'] == 45
-    url = f"/api/v1/sessions/{session['id']}/evaluate?token={TOKEN}"
+    url = f"/api/v1/sessions/{session['id']}/evaluate?token={token}"
     with client.websocket_connect(url) as websocket:
         # The frame of the data comes first: here, none
         assert frames.decode(websocket.receive_bytes())[0]['type'] == 'ready'
@@ -132,14 +121,90 @@ def test_the_contract_is_that_of_the_api():
     assert json.loads(CONTRACT.read_text()) == openapi()
 
 
-def test_the_pages_are_served_and_the_link_leads_to_the_first(root, tmp_path):
+def requests_of_projects():
+    """
+    Yield the path and a request of each route whose request names the
+    project it works in: one that does not exist.
+    """
+    given = dict(project='gone', family='psf', path='study/params/disk.yaml')
+    contract = openapi()
+    for path, route in contract['paths'].items():
+        content = route.get('post', {}).get('requestBody', {}).get(
+            'content', {}).get('application/json')
+        if content is None:
+            continue
+        schema = contract['components']['schemas'][
+            content['schema']['$ref'].rsplit('/', 1)[-1]]
+        needed = schema.get('required', ())
+        if 'project' in needed:
+            yield path, {
+                name: given.get(name, {} if schema['properties'][name].get(
+                    'type') == 'object' else 'nothing')
+                for name in needed}
+
+
+@pytest.mark.parametrize('path, request_', [
+    pytest.param(*request, id=request[0].removeprefix('/api/v1/'))
+    for request in requests_of_projects()])
+def test_a_project_that_is_gone_is_not_found(client, path, request_):
+    response = client.post(path, json=request_)
+    assert response.status_code == 404
+    assert 'gone is not a project' in response.json()['detail']
+
+
+def test_what_a_project_that_is_gone_had_is_not_found(client):
+    for path in ('projects/gone', 'fitted/gone'):
+        response = client.get(f'/api/v1/{path}')
+        assert response.status_code == 404
+        assert 'gone is not a project' in response.json()['detail']
+    response = client.post('/api/v1/views/run-curves', json=dict(
+        run='gone/runs/disk/1'))
+    assert response.status_code == 404
+    assert 'is not a run' in response.json()['detail']
+
+
+def test_a_mistake_of_the_code_is_answered_and_raised(client, monkeypatch):
+    # It is not a mistake of the request; once it is answered, it is
+    # raised for the web server, which logs it with its traceback
+    def fail(*args):
+        raise TypeError("a mistake of the code")
+
+    monkeypatch.setattr(
+        'gbkfit_server.services.galaxies.param_values', fail)
+    request = '/api/v1/galaxies/check-values'
+    values = dict(project='study', galaxy=RENDERED)
+    with pytest.raises(TypeError, match="a mistake of the code"):
+        client.post(request, json=values)
+    quiet = TestClient(
+        client.app, headers=client.headers, raise_server_exceptions=False)
+    response = quiet.post(request, json=values)
+    assert response.status_code == 500
+    assert "a mistake of the code" in response.json()['detail']
+
+
+def test_the_renders_are_told_and_cancelled_in_the_loop(
+        server, client, monkeypatch):
+    # That of the server, in which they render: what they keep is not
+    # for other threads
+    loops = []
+    monkeypatch.setattr(server.renders, 'running', lambda: loops.append(
+        asyncio.get_running_loop()) or [])
+    monkeypatch.setattr(server.renders, 'cancel', lambda id_: loops.append(
+        asyncio.get_running_loop()))
+    assert client.get('/api/v1/renders').json() == []
+    assert client.post('/api/v1/renders/one/cancel').status_code == 204
+    assert len(loops) == 2
+
+
+def test_the_pages_are_served_and_the_link_leads_to_the_first(
+        server, token, tmp_path):
     page = tmp_path / 'page'
     page.mkdir()
     (page / 'index.html').write_text('<title>Studio</title>')
-    app = create_app(Server(root, LocalExecutor()), TOKEN, dict(studio=page))
+    app = create_app(server, token, dict(studio=page))
     with TestClient(app) as client:
-        response = client.get(f'/?token={TOKEN}', follow_redirects=False)
-        assert response.headers['location'] == f'/studio/?token={TOKEN}'
+        response = client.get(f'/?token={token}', follow_redirects=False)
+        assert response.headers['location'] == f'/studio/?token={token}'
         assert '<title>Studio</title>' in client.get('/studio/').text
         assert client.get('/api').json()['pages'] == ['studio']
 

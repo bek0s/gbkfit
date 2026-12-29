@@ -21,8 +21,8 @@ import numpy as np
 import gbkfit.project
 import gbkfit.units
 from gbkfit.config import (
-    ConfigError, ConfigProblem, collect_problems, error_message,
-    paths_relative_to, start_config, strict_mode)
+    ConfigProblem, collect_problems, paths_relative_to, start_config,
+    strict_mode)
 from gbkfit.grid import Grid, sky_positions
 from gbkfit.instrument import WIDTH_KINDS, lsf_parser, psf_parser
 from gbkfit.observation import (
@@ -31,7 +31,7 @@ from gbkfit.observation import (
 from gbkfit.setup import describe_observation
 
 from .datasets import load_dataset
-from .errors import Invalid
+from .errors import input_errors
 from .workspace import Workspace, setup_lines
 
 
@@ -190,8 +190,13 @@ class Observations:
         piece of it by name, or the options of one (with the pieces it
         names, of the project), as the library does (see
         describe_observation and ObservationDescription).
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        opened = gbkfit.project.open(self._workspace.path(project))
+        opened = self._workspace.open_project(project)
         problems, options = _resolved(opened, observation)
         made = None
         from_data = []
@@ -219,8 +224,13 @@ class Observations:
         its field, slit or regions on the sky and its channels, as far
         as the library can make it (none of them, for an observation it
         cannot make).
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        opened = gbkfit.project.open(self._workspace.path(project))
+        opened = self._workspace.open_project(project)
         _, options = _resolved(opened, observation)
         made = None if options is None else _made(opened, options)[1]
         if made is None:
@@ -243,19 +253,19 @@ class Observations:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the type is not one of an observation, or the dataset
             cannot be read, or is of another kind of data.
         """
-        data = load_dataset(self._workspace.path(project), dataset)
-        try:
+        data = load_dataset(self._workspace.open_project(project), dataset)
+        with input_errors():
             kind = _kind_of(data) if type_ is None \
                 else observation_parser.registered_class(type_)
             sampling = dict.fromkeys(
                 key for key in kind.options_from_data(data) if key != 'unit'
             ) | kind.data_options(data)
-        except (ConfigError, ValueError, TypeError, OSError) as e:
-            raise Invalid(error_message(e)) from e
         type_ = kind.type()
         beams = [data[key].beam() for key in data.keys()]
         beams = [beam for beam in beams if beam is not None]
@@ -283,8 +293,13 @@ class Observations:
         Describe a part that observations share (a PSF, an LSF or a
         noise) of the options of a piece of a project (its files
         relative to the project; see PartDescription).
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        root = self._workspace.path(project)
+        root = self._workspace.open_project(project).path
         with strict_mode(False), collect_problems() as problems, \
                 paths_relative_to(root):
             made = _PARTS[family].load(dict(part))

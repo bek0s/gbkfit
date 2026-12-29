@@ -9,6 +9,7 @@ import asyncio
 import collections
 import dataclasses
 import datetime
+import logging
 import os
 import shutil
 import signal
@@ -22,8 +23,8 @@ import gbkfit.project
 import gbkfit.setup
 import gbkfit.tasks
 from gbkfit.config import (
-    ConfigError, config_leaves, from_config, option_types, type_problem,
-    with_files)
+    ConfigError, config_leaves, error_message, from_config, option_types,
+    type_problem, with_files)
 from gbkfit.tasks.prep import PreparedFiles
 
 from .errors import Invalid, NotFound
@@ -38,6 +39,8 @@ __all__ = [
     'Jobs'
 ]
 
+
+_log = logging.getLogger(__name__)
 
 # The tasks of the jobs: those that make a run, those that continue one
 # (in the folder of their option output_dir), and those of prep, which
@@ -93,6 +96,22 @@ class Job:
         return info
 
 
+@dataclasses.dataclass
+class _Execution:
+    """
+    A job that has left the queue: its process, once it has one, and
+    whether it was asked to stop, which can be before.
+    """
+    process: Process | None = None
+    stopped: bool = False
+
+    def stop(self) -> None:
+        """Interrupt its process, or else as soon as it has one."""
+        self.stopped = True
+        if self.process is not None:
+            self.process.interrupt()
+
+
 class Jobs:
     """
     The jobs of the server.
@@ -115,8 +134,7 @@ class Jobs:
         self._events = events
         self._jobs: dict[str, Job] = {}
         self._queue: collections.deque[Job] = collections.deque()
-        self._processes: dict[str, Process] = {}
-        self._stopping: set[str] = set()
+        self._executions: dict[str, _Execution] = {}
         self._running: dict[asyncio.Task[None], Job] = {}
 
     def list(self) -> list[Job]:
@@ -200,14 +218,14 @@ class Jobs:
             return path == folder or path.startswith(folder + os.sep)
 
         return [
-            job for job in self._jobs.values()
+            job for job in self.list()
             if job.state in ('queued', 'running')
             and any(inside(value) for value in paths([job.options, job.run]))]
 
     def stop(self, id_: str) -> Job:
         """
-        Stop a job: cancel it if queued, or interrupt its process if
-        running, as Ctrl-C does (e.g. a fit ends with its best so far).
+        Stop a job: cancel it if queued, or interrupt its process, as
+        Ctrl-C does (e.g. a fit ends with its best so far).
 
         Raises
         ------
@@ -215,13 +233,11 @@ class Jobs:
             If there is no job of the id.
         """
         job = self.get(id_)
-        if job.state == 'queued':
+        if id_ in self._executions:
+            self._executions[id_].stop()
+        elif job.state == 'queued':
             self._queue.remove(job)
-            job.state, job.ended = 'cancelled', _now()
-            self._publish(job)
-        elif job.id in self._processes:
-            self._stopping.add(job.id)
-            self._processes[job.id].interrupt()
+            self._end(job, 'cancelled')
         return job
 
     def keep(self, id_: str) -> Job:
@@ -274,8 +290,8 @@ class Jobs:
         """
         for job in list(self._queue):
             self.stop(job.id)
-        for id_ in list(self._processes):
-            self.stop(id_)
+        for execution in self._executions.values():
+            execution.stop()
         await asyncio.gather(*self._running)
         for job in self._jobs.values():
             if job.preview:
@@ -294,6 +310,7 @@ class Jobs:
                 for other in self._running.values())
             if running < (1 if prepares else self._executor.capacity):
                 self._queue.remove(job)
+                self._executions[job.id] = _Execution()
                 task = asyncio.create_task(self._run(job))
                 self._running[task] = job
                 task.add_done_callback(self._ended)
@@ -304,28 +321,46 @@ class Jobs:
         self._start_queued()
 
     async def _run(self, job: Job) -> None:
-        """Run a job until it ends."""
+        """Run a job until it ends, whatever happens."""
+        execution = self._executions[job.id]
         try:
-            options = self._prepare(job)
-            process = await self._executor.start(
-                job.task, options, self._workspace.root)
+            await self._execute(job, execution)
         except (Invalid, OSError) as e:
-            job.state, job.ended, job.output = 'failed', _now(), str(e)
-            self._publish(job)
-            return
-        self._processes[job.id] = process
+            job.output = str(e)
+            self._end(job, 'failed')
+        except Exception as e:
+            _log.exception("the job %s of %s failed", job.id, job.task)
+            job.output = error_message(e)
+            self._end(job, 'failed')
+        finally:
+            del self._executions[job.id]
+
+    async def _execute(self, job: Job, execution: _Execution) -> None:
+        """
+        Run the task of a job in a process, and wait for it to end.
+        """
+        options = self._prepare(job)
+        process = await self._executor.start(
+            job.task, options, self._workspace.root)
+        execution.process = process
+        if execution.stopped:
+            process.interrupt()
         job.state, job.started = 'running', _now()
         self._publish(job)
         job.status = await process.wait()
-        del self._processes[job.id]
         job.output = process.output()
-        job.state = 'stopped' if job.id in self._stopping \
+        state: State = 'stopped' if execution.stopped \
             else 'complete' if job.status == 0 else 'failed'
-        if job.state == 'failed' and job.status < 0:
+        if state == 'failed' and job.status < 0:
             job.output = f'{job.output}\n{_killed(-job.status)}'.lstrip()
         if job.task in _PREPARE:
-            self._keep_prepared(job, options, process.result())
-        job.ended = _now()
+            state = self._keep_prepared(
+                job, state, options['output_dir'], process.result())
+        self._end(job, state)
+
+    def _end(self, job: Job, state: State) -> None:
+        """End a job, in a state."""
+        job.state, job.ended = state, _now()
         self._publish(job)
 
     def _prepare(self, job: Job) -> dict[str, Any]:
@@ -362,7 +397,7 @@ class Jobs:
                 else gbkfit.outputs.make_directory(
                     self._workspace.path(folder),
                     options.get('if_exists', 'unique'))
-        except OSError as e:
+        except (OSError, ValueError) as e:
             raise Invalid(f"cannot make the folder of the run: {e}") from e
         job.run = self._workspace.relative(path)
         return options | dict(
@@ -399,7 +434,7 @@ class Jobs:
         types = option_types(gbkfit.tasks.task_function(task))
         checked = {}
         for key, value in options.items():
-            # (an option the task does not take is the task's error)
+            # An option the task does not take is the task's error
             type_ = types.get(key)
             if type_ is not None:
                 value = self._prep_option(key, value, type_)
@@ -423,35 +458,36 @@ class Jobs:
         return value
 
     def _keep_prepared(
-            self, job: Job, options: dict[str, Any],
+            self, job: Job, state: State, folder: str,
             files: PreparedFiles | None
-    ) -> None:
+    ) -> State:
         """
-        Keep the files that a complete job of prep wrote (files, as it
-        returned them) in a folder of its own (see _prepare: its
-        options) into that of its option output_dir, as imported files
-        are kept, with the record of how they were prepared
-        (see Workspace.keep_prepared), as its files, and remove its
-        folder; of a preview, its files stay in its folder (see keep),
-        and the older previews of that output_dir go.
+        Keep the files that a job of prep wrote (files, as it returned
+        them) in a folder of its own (see _prepare), if it is complete:
+        into that of its option output_dir, as imported files are kept,
+        with the record of how they were prepared
+        (see Workspace.keep_prepared), and remove its folder; those of a
+        preview stay in its folder (see keep), and the older previews of
+        that output_dir go. Return the state it ends in: failed, if they
+        cannot be kept.
         """
-        folder = options['output_dir']
         previewed = False
         try:
-            if job.state == 'complete' and job.preview:
+            if state == 'complete' and job.preview:
                 job.files = with_files(
                     files, PreparedFiles, self._workspace.relative)
                 previewed = True
                 self._prune_previews(job)
-            elif job.state == 'complete':
+            elif state == 'complete':
                 job.files = self._workspace.keep_prepared(
                     files, self._workspace.path(job.options['output_dir']))
         except (Invalid, OSError) as e:
-            job.state = 'failed'
             job.output += f"\ncannot keep the prepared files: {e}"
+            return 'failed'
         finally:
             if not previewed:
                 shutil.rmtree(folder, ignore_errors=True)
+        return state
 
     def _prune_previews(self, job: Job) -> None:
         """

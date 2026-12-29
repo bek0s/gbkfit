@@ -36,6 +36,7 @@ minversion = '8.0'
 testpaths = ['tests']
 addopts = ['-ra', '--strict-markers', '--strict-config']
 xfail_strict = true
+markers = ['cuda: needs the cuda driver and a CUDA GPU']
 
 # The version of the repository (that of gbkfit too)
 [tool.setuptools_scm]

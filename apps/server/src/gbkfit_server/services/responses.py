@@ -16,14 +16,13 @@ import astropy.units as u
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import (
-    ConfigError, TypedParser, config_leaves, paths_relative_to)
+from gbkfit.config import TypedParser, config_leaves, paths_relative_to
 from gbkfit.grid.spectral import VelocityConvention, make_rest
 from gbkfit.instrument.lsfs import (
     LSF, VelocityChannel, ChannelLSF, UnitChannel, lsf_parser)
 from gbkfit.instrument.psfs import PSF, psf_parser
 
-from .errors import Invalid
+from .errors import Invalid, input_errors
 from .workspace import Workspace
 
 
@@ -115,12 +114,16 @@ class Responses:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the options are not those of a PSF, or one that varies
             along the spectral axis, or it needs too many pixels.
         """
         psf = self._load(psf_parser, PSF, project, options, 'PSF')
-        try:
+        # A mistake is e.g. wings far too heavy to draw, of a Moffat of
+        # a beta very close to 1
+        with input_errors(lambda e: f"cannot draw the PSF: {e}"):
             own = _own_step(psf)
             if step is None:
                 step = (own, own)
@@ -135,10 +138,6 @@ class Responses:
                         f"the PSF needs {size[0]} x {size[1]} pixels of "
                         f"{step[0]:g} x {step[1]:g} arcsec; at most {_MOST}")
             values = psf.asarray(step, size)
-        except (RuntimeError, OverflowError) as e:
-            # An overflow: the extent of wings far too heavy, e.g. of a
-            # Moffat of a beta very close to 1
-            raise Invalid(f"cannot draw the PSF: {e}") from e
         try:
             beam_area = psf.beam_area()
         # A point has none
@@ -177,6 +176,8 @@ class Responses:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the options are not those of an LSF, or one that varies
             along the spectral axis, or it needs too many channels or a
@@ -189,11 +190,9 @@ class Responses:
             if width is not None and width <= 0:
                 raise Invalid(
                     f"the width of the channels must be positive: {width}")
-        try:
+        with input_errors(str):
             axis = _KMS if unit is None else gbkfit.units.parse_unit(unit)
             convention = VelocityConvention(make_rest(rest))
-        except ValueError as e:
-            raise Invalid(str(e)) from e
         if axis != _KMS and rest is not None:
             raise Invalid(
                 f"a rest is of an axis of velocities, not of '{unit}'")
@@ -213,8 +212,12 @@ class Responses:
             return lsf.on(
                 VelocityChannel(0.0, width, convention) if axis == _KMS
                 else UnitChannel(axis, width))
-        try:
-            # (of its own scale, the first width below about 1/_ACROSS
+
+        def undrawn(error: Exception) -> str:
+            return f"cannot draw the LSF: {error}"
+
+        with input_errors(undrawn):
+            # Of its own scale, the first width below about 1/_ACROSS
             # of it that it can be drawn on: round, or a whole part of
             # the channels of the data, if given (e.g. a Hanning
             # smoothing, only on channels of which its width is a
@@ -226,8 +229,6 @@ class Responses:
                 steps = [channel / k for k in range(parts, parts + 4)]
             else:
                 steps = _round_below(on(1.0).size(1.0) / _ACROSS)
-        except (RuntimeError, ValueError) as e:
-            raise Invalid(f"cannot draw the LSF: {e}") from e
         for i, width in enumerate(steps):
             try:
                 size = on(width).size(width)
@@ -239,7 +240,7 @@ class Responses:
                     on(width).asarray(width, size), dtype=np.float32)
             except RuntimeError as e:
                 if i == len(steps) - 1:
-                    raise Invalid(f"cannot draw the LSF: {e}") from e
+                    raise Invalid(undrawn(e)) from e
                 continue
             return LSFView(
                 values, width, _fwhm(on(width), values, width), unit)
@@ -260,19 +261,18 @@ class Responses:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the options are invalid, a file is out of the workspace,
             or it varies along the spectral axis.
         """
-        folder = self._workspace.path(project)
+        folder = self._workspace.open_project(project).path
         for leaf in config_leaves(options, base):
             if leaf.kind == 'file':
                 self._workspace.path(os.path.join(project, leaf.value))
-        try:
-            with paths_relative_to(folder):
-                response = parser.load(dict(options))
-        except (ConfigError, OSError, ValueError, TypeError) as e:
-            raise Invalid(str(e)) from e
+        with input_errors(str), paths_relative_to(folder):
+            response = parser.load(dict(options))
         if response.varies():
             raise Invalid(
                 f"this {what} varies along the spectral axis; the Studio "

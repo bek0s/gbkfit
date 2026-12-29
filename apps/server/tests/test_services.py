@@ -6,6 +6,9 @@ the user.
 
 import asyncio
 import datetime
+import io
+import json
+import os
 import pathlib
 import signal
 import subprocess
@@ -24,6 +27,7 @@ from gbkfit_server.services.devices import devices
 from gbkfit_server.services.errors import Gone, Invalid, NotFound
 from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.preferences import Preferences, user_folder
+from gbkfit_server.services.runs import set_paused
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
 from gbkfit_server.services.views import Cube, KeptCubes, Views
@@ -56,6 +60,69 @@ async def ended(job, timeout=60):
             return job
         await asyncio.sleep(0.1)
     raise TimeoutError(f"job {job.id} is still {job.state}")
+
+
+def test_the_status_of_a_paused_run_is_paused_everywhere(root):
+    path = pathlib.Path(root, 'study/runs/disk/1')
+    writer = gbkfit.outputs.create(str(path), 'fit')
+    writer.write('setup.json', 'setup', dict(file='setups/disk.yaml'))
+    writer.close('interrupted')
+    server = Server(root, LocalExecutor())
+
+    def statuses():
+        [fitted] = server.comparisons.fitted('study')
+        return {
+            server.workspace.run('study/runs/disk/1')['status'],
+            server.workspace.project('study').latest['disk'], fitted.status}
+
+    assert statuses() == {'interrupted'}
+    set_paused(str(path), True)
+    assert statuses() == {'paused'}
+
+
+def test_texts_are_written_in_utf_8(root, monkeypatch):
+    # Where the encoding of texts is another by default, as on Windows
+    text_encoding = io.text_encoding
+    monkeypatch.setattr(io, 'text_encoding', lambda encoding, *args: (
+        'latin-1' if encoding is None else text_encoding(encoding, *args)))
+    server = Server(root, LocalExecutor())
+    server.workspace.write_text('study/README.md', 'σ = 8 km/s')
+    assert pathlib.Path(root, 'study/README.md').read_bytes() \
+        == 'σ = 8 km/s'.encode()
+    assert server.workspace.read_text('study/README.md') == 'σ = 8 km/s'
+
+
+@pytest.mark.parametrize('write', [
+    lambda server: server.workspace.write_text('study/README.md', 'new'),
+    lambda server: server.workspace.create_piece(
+        'study', 'comparisons', 'new', dict(runs=[])),
+    lambda server: server.workspace.update_piece(
+        'study/comparisons/old.yaml', dict(runs=[])),
+    lambda server: server.workspace.copy_piece('study/params/disk.yaml'),
+    lambda server: server.preferences.update(dict(theme='clay')),
+], ids=['notes', 'new comparison', 'comparison', 'copy', 'preferences'])
+def test_a_write_that_fails_leaves_the_files_as_they_were(
+        root, user_home, monkeypatch, write):
+    server = Server(root, LocalExecutor())
+    server.workspace.write_text('study/README.md', 'old')
+    server.workspace.create_piece(
+        'study', 'comparisons', 'old', dict(runs=['runs/disk/1']))
+    server.preferences.update(dict(theme='glacier'))
+
+    def files():
+        return {
+            path: path.read_text() for folder in (root, user_home)
+            for path in pathlib.Path(folder).rglob('*') if path.is_file()}
+
+    def fail(source, target):
+        raise OSError("the disk is full")
+
+    before = files()
+    monkeypatch.setattr(os, 'replace', fail)
+    # Said as it is, or as an error of the request
+    with pytest.raises((OSError, Invalid), match='the disk is full'):
+        write(server)
+    assert files() == before
 
 
 def test_a_file_is_described_again_only_once_it_changes(root, monkeypatch):
@@ -226,6 +293,47 @@ def test_data_are_prepared_beside_a_running_fit(root, setup):
     assert after == ['running', 'queued', 'stopped', 'running']
 
 
+class StartingExecutor(HeldExecutor):
+    """An executor whose processes take a moment to start."""
+
+    async def start(self, task, options, cwd):
+        await asyncio.sleep(0.05)
+        return await super().start(task, options, cwd)
+
+
+@pytest.mark.parametrize('closes', [False, True])
+def test_a_job_that_starts_is_stopped(root, setup, closes):
+    # By the user, or as the server closes, before it has a process
+    async def run():
+        server = Server(root, StartingExecutor())
+        job = server.jobs.submit('fit', dict(config=setup))
+        await asyncio.sleep(0.01)
+        async with asyncio.timeout(5):
+            if closes:
+                await server.close()
+            else:
+                server.jobs.stop(job.id)
+                await ended(job)
+                await server.close()
+        return job
+
+    assert asyncio.run(run()).state == 'stopped'
+
+
+def test_a_mistake_of_the_code_in_a_job_is_logged(root, setup, caplog):
+    class Executor(HeldExecutor):
+        async def start(self, task, options, cwd):
+            raise TypeError("a mistake of the code")
+
+    async def run():
+        server = Server(root, Executor())
+        return await ended(server.jobs.submit('fit', dict(config=setup)))
+
+    job = asyncio.run(run())
+    assert job.state == 'failed' and 'a mistake of the code' in job.output
+    assert 'Traceback' in caplog.text
+
+
 async def until(condition, timeout=10):
     """Wait until a condition holds."""
     for _ in range(int(timeout / 0.05)):
@@ -369,7 +477,10 @@ def test_runs_that_ended_before_are_not_events(root):
     assert asyncio.run(run()) == {'study/runs/disk/2'}
 
 
-def test_a_run_that_goes_on_reports_its_new_progress_only(root):
+@pytest.mark.parametrize('report', [
+    dict(done=3), dict(done=3, stage='a stage of a long name')],
+    ids=['shorter', 'longer'])
+def test_a_run_that_goes_on_reports_its_new_progress_only(root, report):
     path = pathlib.Path(root, 'study/runs/disk/1')
     progress = path / 'progress.jsonl'
 
@@ -385,18 +496,61 @@ def test_a_run_that_goes_on_reports_its_new_progress_only(root):
             await until(server.runs.list)
             before = server.runs.list()[0].report
             # Its file is written anew
-            progress.write_text('{"done": 3}\n')
+            progress.write_text(json.dumps(report) + '\n')
             await until(lambda: server.runs.list()[0].report)
             after = server.runs.list()[0].report
         await server.close()
         return before, after
 
-    assert asyncio.run(run()) == (None, dict(done=3))
+    assert asyncio.run(run()) == (None, report)
+
+
+def test_the_runs_are_followed_after_an_error(root, monkeypatch, caplog):
+    looks = []
+
+    def fail(path):
+        looks.append(path)
+        raise TypeError("a mistake of the code")
+
+    async def run():
+        server = Server(root, HeldExecutor())
+        server.start()
+        with monkeypatch.context() as patch:
+            patch.setattr(gbkfit.project, 'open', fail)
+            server.runs.watch('study')
+            await until(lambda: len(looks) > 1)
+        path = pathlib.Path(root, 'study/runs/disk/1')
+        with gbkfit.outputs.create(str(path), 'fit'):
+            await until(server.runs.list)
+        await server.close()
+
+    asyncio.run(run())
+    # Once, however long it fails
+    assert caplog.text.count('Traceback') == 1
+
+
+def test_what_nothing_uses_is_released_after_an_error(root, monkeypatch):
+    monkeypatch.setattr('gbkfit_server.services.server._LOOK', 0.01)
+    looks = []
+
+    def fail_once(unused):
+        looks.append(unused)
+        if len(looks) == 1:
+            raise TypeError("a mistake of the code")
+
+    async def run():
+        server = Server(root, HeldExecutor())
+        monkeypatch.setattr(server.views, 'release', fail_once)
+        server.start()
+        await until(lambda: len(looks) > 1)
+        await server.close()
+
+    asyncio.run(run())
 
 
 def test_a_job_that_waits_runs_what_it_was_submitted_with(root, setup):
-    # Its setup and a piece of it are changed while another runs: its run
-    # is of them as they were, and the next one as they are
+    # Its setup and a piece of it are changed while another runs: its
+    # run is of them as they were, and the next one as they are
     params = pathlib.Path(root, 'study/params/disk.yaml')
     text = params.read_text(encoding='utf-8')
     changed = text.replace('30', '31')

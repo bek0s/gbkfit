@@ -15,6 +15,7 @@ import gbkfit.outputs
 import gbkfit.project
 
 from .errors import Invalid
+from .text_files import write_text
 
 
 __all__ = [
@@ -49,8 +50,8 @@ def check_ended(runs: Sequence[gbkfit.project.RunRef]) -> None:
         try:
             state = gbkfit.outputs.open(run.path).state
         except ValueError:
-            # (no manifest: it is not running, or it is a job of the
-            # server that starts, which the jobs know)
+            # Without a manifest it is not running, or it is a job of
+            # the server that starts, which the jobs know
             continue
         if state == 'running':
             raise Invalid(
@@ -96,7 +97,7 @@ def move_runs(
     for run in runs:
         target = os.path.join(folder, str(run.number))
         os.rename(run.path, target)
-        # (as far from the project as before: its files hold)
+        # As far from the project as before, its files hold
         if os.path.relpath(project.path, target) \
                 != os.path.relpath(project.path, run.path):
             _lead_back(run.path, target)
@@ -118,7 +119,8 @@ def set_paused(path: str, paused: bool) -> None:
 
 def run_status(run: gbkfit.outputs.Run) -> str:
     """
-    Return the state of a run (see Run.state), or 'paused' for an
+    Return the state of a run for people: 'running', 'complete',
+    'failed' or 'interrupted' (see Run.state), or 'paused' for an
     interrupted one that is marked so (see set_paused): it is to go on.
     """
     paused = run.state == 'interrupted' and Path(run.path, _PAUSED).exists()
@@ -136,9 +138,7 @@ def _lead_back(old: str, new: str) -> None:
             continue
         root = Path(old, path.relative_to(new)).parent / match[2]
         now = os.path.relpath(os.path.normpath(root), path.parent)
-        path.write_text(
-            text[:match.start(2)] + now + text[match.end(2):],
-            encoding='utf-8')
+        write_text(path, text[:match.start(2)] + now + text[match.end(2):])
 
 
 def _prune(run: gbkfit.project.RunRef) -> None:

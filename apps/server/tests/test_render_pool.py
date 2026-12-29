@@ -2,16 +2,27 @@
 The renders of the server in their worker processes (see RenderPool): a
 long render is announced and can be stopped, a waiting one is dropped
 when its client goes, the errors of a render are those of the render,
-and a worker that renders nothing is ended.
+and a worker that renders nothing is ended; and those on a graphics
+card.
 """
 
 import asyncio
+import concurrent.futures
+import time
 
+import numpy as np
 import pytest
+from fastapi.testclient import TestClient
 
-from gbkfit_server.services.errors import Cancelled, Invalid
+from gbkfit_server.api import create_app
+from gbkfit_server.services import frames
+from gbkfit_server.services.devices import devices
+from gbkfit_server.services.errors import Cancelled, Failed, Invalid
 from gbkfit_server.services.events import Events
+from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.render_pool import RenderPool
+from gbkfit_server.services.renders import Renders
+from gbkfit_server.services.server import Server
 from gbkfit_server.services.workspace import Workspace
 
 
@@ -127,6 +138,90 @@ def test_the_errors_of_a_render_are_its_own(root):
         finally:
             await pool.close()
     asyncio.run(main())
+
+
+def test_a_mistake_of_the_code_in_a_render_is_logged(root, caplog):
+    async def main():
+        pool = RenderPool(Workspace(root), Events())
+        try:
+            with pytest.raises(Failed, match="nonsense"):
+                await pool.render(
+                    'galaxy', dict(nonsense=1), 'galaxy disk')
+        finally:
+            await pool.close()
+    asyncio.run(main())
+    assert "Traceback" in caplog.text and "nonsense" in caplog.text
+
+
+def test_a_client_renders_and_cancels(root, token):
+    # Over HTTP, in the workers of a server as it is started
+    def view(galaxy, values):
+        return client.post('/api/v1/views/galaxy', json=dict(
+            project='study', galaxy=galaxy, properties=values))
+
+    app = create_app(Server(root, LocalExecutor()), token, {})
+    with TestClient(app, headers=dict(authorization=f'Bearer {token}')) \
+            as client, concurrent.futures.ThreadPoolExecutor() as threads:
+        slow = threads.submit(view, SLOW, SLOW_VALUES)
+        while not (running := client.get('/api/v1/renders').json()):
+            assert not slow.done()
+            time.sleep(0.05)
+        [render] = running
+        assert client.post(
+            f"/api/v1/renders/{render['id']}/cancel").status_code == 204
+        assert slow.result().status_code == 409
+        response = view(DISK, DISK_VALUES)
+        assert response.status_code == 200
+        header, _ = frames.decode(response.content)
+        assert 'light' in {array['name'] for array in header['arrays']}
+
+
+@pytest.fixture
+def card():
+    """The configuration of the driver of a graphics card."""
+    cards = [
+        device.driver for device in devices()
+        if device.driver['type'] == 'cuda']
+    if not cards:
+        pytest.skip("no CUDA GPU")
+    return cards[0]
+
+
+@pytest.fixture
+def on_processor(root):
+    """The renders of the workspace on the processor."""
+    renders = Renders(Workspace(root))
+    renders.use(dict(type='host'))
+    return renders
+
+
+@pytest.mark.cuda
+def test_the_maps_of_a_card_are_those_of_the_processor(
+        root, card, on_processor):
+    on_card = Renders(Workspace(root))
+    on_card.use(card)
+    maps, expected = (
+        renders.galaxy(**render_args(DISK, DISK_VALUES)).maps
+        for renders in (on_card, on_processor))
+    assert maps.keys() == expected.keys()
+    for name, values in maps.items():
+        np.testing.assert_allclose(
+            values, expected[name], rtol=1e-3, atol=1e-3, err_msg=name)
+
+
+@pytest.mark.cuda
+def test_a_worker_renders_a_cube_on_a_card(root, card, on_processor):
+    async def main():
+        pool = RenderPool(Workspace(root), Events(), lambda: card)
+        try:
+            return await pool.render(
+                'cube', render_args(DISK, DISK_VALUES), 'cube disk')
+        finally:
+            await pool.close()
+    cube = asyncio.run(main()).cube
+    expected = on_processor.cube(**render_args(DISK, DISK_VALUES)).cube
+    np.testing.assert_allclose(
+        cube.values, expected.values, atol=1e-3 * expected.values.max())
 
 
 def test_a_worker_that_renders_nothing_is_ended(root):

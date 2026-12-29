@@ -23,7 +23,7 @@ import sys
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any
+from typing import Any, Protocol
 
 from . import frames
 from .errors import Cancelled, Failed, Invalid, NotFound, ServiceError
@@ -34,17 +34,47 @@ from .workspace import Workspace
 
 __all__ = [
     'Render',
-    'RenderPool'
+    'RenderPool',
+    'Renderer',
+    'result_of'
 ]
 
 
 _log = logging.getLogger(__name__)
 
 # The errors of a render, by the names its worker gives them
-_ERRORS: dict[str, type[Exception]] = dict(
+_ERRORS: dict[str, type[ServiceError]] = dict(
     Invalid=Invalid,
     NotFound=NotFound,
     Failed=Failed)
+
+
+class Renderer(Protocol):
+    """
+    What renders for the server (see Renders): the workers of a pool
+    (see RenderPool), which says what its methods do.
+    """
+
+    async def render(
+            self,
+            kind: str,
+            args: Mapping[str, Any],
+            what: str,
+            gone: Callable[[], Awaitable[bool]] | None = None
+    ) -> Any:
+        """Render, and return the result."""
+
+    def running(self) -> list[dict[str, Any]]:
+        """Return the renders that run long."""
+
+    def cancel(self, id_: str) -> None:
+        """Cancel a render."""
+
+    async def release(self, unused: float) -> None:
+        """Release what was not used for a time (s)."""
+
+    async def close(self) -> None:
+        """End what renders."""
 
 
 @dataclasses.dataclass(eq=False)
@@ -135,6 +165,8 @@ class RenderPool:
         self._moment = moment
         self._workers: set[_Worker] = set()
         self._starting = 0
+        # The workers that start without a render that waits for them
+        self._spares: set[asyncio.Task[None]] = set()
         self._idle: asyncio.Queue[_Worker] = asyncio.Queue()
         self._renders: dict[str, Render] = {}
         self._closed = False
@@ -286,7 +318,9 @@ class RenderPool:
         """
         if not self._closed and self._idle.empty() \
                 and len(self._workers) + self._starting < self._size:
-            asyncio.create_task(self._start_quietly())
+            spare = asyncio.create_task(self._start_quietly())
+            self._spares.add(spare)
+            spare.add_done_callback(self._spares.discard)
 
     async def _start_quietly(self) -> None:
         """Start a worker (see _start), logging why if it cannot."""
@@ -350,11 +384,10 @@ class RenderPool:
                             state='running'))
                     continue
                 if not render.result.done():
-                    if header['type'] == 'result':
-                        render.result.set_result(pickle.loads(data))
-                    else:
-                        render.result.set_exception(
-                            _ERRORS[header['error']](header['message']))
+                    try:
+                        render.result.set_result(result_of(header, data))
+                    except ServiceError as e:
+                        render.result.set_exception(e)
                 worker.render = None
                 worker.idle_since = time.monotonic()
                 self._idle.put_nowait(worker)
@@ -386,6 +419,24 @@ class RenderPool:
             render.announced = True
             self._events.publish(
                 'render', render.info() | dict(state='running'))
+
+
+def result_of(header: Mapping[str, Any], data: bytes) -> Any:
+    """
+    Return the result of a render, of the answer of its worker
+    (see render_worker).
+
+    Raises
+    ------
+    Invalid, NotFound, Failed
+        The error of the render, if it has one. A failure is logged,
+        with its traceback.
+    """
+    if header['type'] == 'result':
+        return pickle.loads(data)
+    if 'traceback' in header:
+        _log.error("a render failed\n%s", header['traceback'])
+    raise _ERRORS[header['error']](header['message'])
 
 
 def _state(result: asyncio.Future[Any]) -> str:

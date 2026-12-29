@@ -11,7 +11,6 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-import gbkfit.project
 from gbkfit.config import ConfigError, config_leaves
 from gbkfit.cosmology import DEFAULT
 from gbkfit.model import Galaxy, LineCatalogue, MassComponent
@@ -20,6 +19,7 @@ from gbkfit.params import ParamDesc, ParamSpace
 from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 
+from .errors import MISTAKES
 from .workspace import Workspace, setup_lines
 
 
@@ -76,17 +76,22 @@ class Galaxies:
         not given), and its scale (see GalaxyDescription). Of a galaxy
         not made as a whole, the parameters are those of its parts made
         on their own (see _parameters_by_part).
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        root = self._workspace.path(project)
+        opened = self._workspace.open_project(project)
         # It may name the lines that the setups of the project declare
-        lines = setup_lines(gbkfit.project.open(root))
-        description = describe_galaxy(galaxy, root, lines)
+        lines = setup_lines(opened)
+        description = describe_galaxy(galaxy, opened.path, lines)
         made = description.galaxy
         if made is not None:
             parameters, with_distance = _parameters(made), made
         else:
             parameters, with_distance = _parameters_by_part(
-                root, lines, galaxy, description.problems)
+                opened.path, lines, galaxy, description.problems)
         problems = [problem._asdict() for problem in description.problems]
         return GalaxyDescription(
             parameters, problems, made is not None,
@@ -102,15 +107,20 @@ class Galaxies:
         its parameters (see Galaxy.value_problems), each at the path of
         its option; none of a galaxy or values that are not valid, whose
         errors its description and its renders say.
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        root = self._workspace.path(project)
-        lines = setup_lines(gbkfit.project.open(root))
-        made = describe_galaxy(galaxy, root, lines).galaxy
+        opened = self._workspace.open_project(project)
+        made = describe_galaxy(
+            galaxy, opened.path, setup_lines(opened)).galaxy
         if made is None:
             return []
         try:
             problems = made.value_problems(param_values(made, properties))
-        except (ConfigError, ValueError, TypeError, RuntimeError):
+        except MISTAKES:
             return []
         return [problem._asdict() for problem in problems]
 

@@ -13,7 +13,6 @@ from typing import Any
 
 import numpy as np
 
-from gbkfit.config import ConfigError, error_message
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver import DriverHost
 from gbkfit.lensing import (
@@ -22,7 +21,7 @@ from gbkfit.lensing import (
 from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit.setup import describe_lens
 
-from .errors import Invalid
+from .errors import input_errors
 from .galaxies import param_info
 from .workspace import Workspace
 
@@ -96,7 +95,13 @@ class Lenses:
         (see LensDescription), as the library does (see describe_lens):
         each problem at its path; a lens with an error has no
         parameters.
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
+        self._workspace.open_project(project)
         description = describe_lens(lens)
         problems = [
             dict(severity=p.severity, path=list(p.path), message=p.message)
@@ -134,15 +139,16 @@ class Lenses:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the lens or the properties are invalid.
         """
-        try:
+        self._workspace.open_project(project)
+        with input_errors():
             made = _made(lens)
             values = ParamSpace.from_properties(
                 made.pdescs(), dict(properties)).evaluate()
-        except (ConfigError, ValueError, TypeError) as e:
-            raise Invalid(error_message(e)) from None
         values = {
             name: float(np.ravel(values[name])[0]) for name in made.pdescs()}
         # A piece hidden deflects nothing
@@ -180,11 +186,9 @@ class Lenses:
         axis_x = np.linspace(centre[0] - half, centre[0] + half, size)
         axis_y = np.linspace(centre[1] - half, centre[1] + half, size)
         x, y = np.meshgrid(axis_x, axis_y)
-        try:
+        # E.g. deflection maps that do not cover the field are a mistake
+        with input_errors():
             ax, ay = deflection(x.ravel(), y.ravel())
-        except ModelEvaluationError as e:
-            # E.g. deflection maps that do not cover the field
-            raise Invalid(error_message(e)) from None
         ax, ay = ax.reshape(x.shape), ay.reshape(x.shape)
 
         def mapping(

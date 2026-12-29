@@ -13,9 +13,9 @@ from typing import IO, Any
 
 import gbkfit.setup
 from gbkfit.config import (
-    FORMAT_VERSION, ConfigError, config_text, paths_relative_to, resolve_path)
+    FORMAT_VERSION, config_text, paths_relative_to, resolve_path)
 
-from .errors import Invalid, NotFound
+from .errors import NotFound, input_errors
 from .workspace import Workspace
 
 
@@ -114,10 +114,8 @@ class Recipes:
             error).
         """
         filename = self._workspace.file(path)
-        try:
+        with input_errors(str):
             read = gbkfit.setup.read_config(filename)
-        except ConfigError as e:
-            raise Invalid(str(e)) from e
         name = (read.setup or Path(filename).stem).replace('/', '-')
         files: dict[str, RecipeFile] = {}
         for leaf in list(gbkfit.setup.setup_leaves(read.config)):

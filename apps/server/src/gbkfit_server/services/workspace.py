@@ -39,9 +39,11 @@ from gbkfit.tasks.migrate import migrate
 from gbkfit.tasks.prep import (
     PreparedFiles, preparation_path, read_preparation, write_preparation)
 import gbkfit.units
+from gbkfit.utils.pathutils import write_atomic
 
 from .errors import Invalid, NotFound
 from .runs import check_ended, delete_runs, move_runs, run_status
+from .text_files import write_text
 
 
 __all__ = [
@@ -98,8 +100,7 @@ class ProjectInfo:
     8601, UTC), by folder and name; the observations paired with a
     dataset in a setup, both by name ({setup, observation, dataset}; see
     _pairs); the status of the latest run of each setup that has run
-    ('running', 'complete', 'failed' or 'interrupted'; see
-    gbkfit.outputs.Run.state), by name; and whether it is of an older
+    (see runs.run_status), by name; and whether it is of an older
     version of the format: nothing is written in it before it is
     migrated (see Workspace.migrate_project).
     """
@@ -162,7 +163,9 @@ class Workspace:
 
     @property
     def is_project(self) -> bool:
-        """Whether the folder is itself a project ('.'), its only one."""
+        """
+        Whether the folder is itself a project ('.'), its only one.
+        """
         return os.path.isfile(os.path.join(self._root, gbkfit.project.MARKER))
 
     def path(self, relative: str) -> str:
@@ -196,6 +199,34 @@ class Workspace:
                 if name not in _SKIPPED and not name.startswith('.'))
         return sorted(found)
 
+    def open_project(self, relative: str) -> gbkfit.project.Project:
+        """
+        Open a project (see gbkfit.project.open).
+
+        Raises
+        ------
+        NotFound
+            If the folder is not a project (e.g. it was renamed).
+        """
+        try:
+            return gbkfit.project.open(self.path(relative))
+        except ValueError as e:
+            raise NotFound(str(e)) from e
+
+    def open_run(self, relative: str) -> gbkfit.outputs.Run:
+        """
+        Open a run (see gbkfit.outputs.open).
+
+        Raises
+        ------
+        NotFound
+            If the folder is not a run (e.g. it was deleted).
+        """
+        try:
+            return gbkfit.outputs.open(self.path(relative))
+        except ValueError as e:
+            raise NotFound(str(e)) from e
+
     def project(self, relative: str) -> ProjectInfo:
         """
         Return a project.
@@ -205,11 +236,7 @@ class Workspace:
         NotFound
             If the folder is not a project.
         """
-        path = self.path(relative)
-        try:
-            target = gbkfit.project.open(path)
-        except ValueError as e:
-            raise NotFound(str(e)) from e
+        target = self.open_project(relative)
         pieces = {
             folder: _piece_names(target, folder)
             for folder in (*gbkfit.project.FOLDERS, *_STUDIO_PIECES)}
@@ -226,11 +253,11 @@ class Workspace:
             for source, (folder, name)
             in [*target.links(), *_comparison_links(target)]]
         return ProjectInfo(
-            self.relative(path), pieces,
+            self.relative(target.path), pieces,
             [dict(setup=run.setup, number=run.number,
                   path=self.relative(run.path)) for run in runs],
             links,
-            notes=Path(path, 'README.md').is_file(),
+            notes=Path(target.path, 'README.md').is_file(),
             files={
                 folder: {
                     name: self.relative(str(file))
@@ -304,18 +331,16 @@ class Workspace:
             If the folder or the name is invalid, or the piece exists.
         """
         self.check_current(project)
-        try:
-            target = gbkfit.project.open(self.path(project))
-        except ValueError as e:
-            raise NotFound(str(e)) from e
+        target = self.open_project(project)
         try:
             if folder not in _STUDIO_PIECES:
                 return self.relative(
                     target.create_piece(folder, name, content))
             path = _studio_file(target.path, folder, name)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open('x', encoding='utf-8') as f:
-                f.write(config_text(content or {}))
+            if path.exists():
+                raise FileExistsError(
+                    f"the project has a piece '{name}' of {folder}")
+            write_text(path, config_text(content or {}))
             return self.relative(str(path))
         except (ValueError, OSError) as e:
             raise Invalid(f"cannot create the piece '{name}': {e}") from e
@@ -333,11 +358,11 @@ class Workspace:
             If it is the workspace itself, or a run of it is running, or
             the new folder exists, or is in a project.
         """
-        source = self._project_path(relative)
+        project = self.open_project(relative)
         target = self.path(to)
-        if source == self._root:
+        if project.path == self._root:
             raise Invalid("the workspace itself cannot move")
-        check_ended(gbkfit.project.open(source).runs())
+        check_ended(project.runs())
         if os.path.exists(target):
             raise Invalid(f"'{to}' exists")
         try:
@@ -348,7 +373,7 @@ class Workspace:
             raise Invalid(
                 f"'{to}' is in the project '{self.relative(outer.path)}'")
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        os.rename(source, target)
+        os.rename(project.path, target)
         return self.project(self.relative(target))
 
     def delete_project(self, relative: str) -> None:
@@ -362,11 +387,11 @@ class Workspace:
         Invalid
             If it is the workspace itself, or a run of it is running.
         """
-        path = self._project_path(relative)
-        if path == self._root:
+        project = self.open_project(relative)
+        if project.path == self._root:
             raise Invalid("the workspace itself cannot be deleted")
-        check_ended(gbkfit.project.open(path).runs())
-        shutil.rmtree(path)
+        check_ended(project.runs())
+        shutil.rmtree(project.path)
 
     def migrate_project(self, relative: str) -> str:
         """
@@ -384,20 +409,19 @@ class Workspace:
             or it cannot be copied or rewritten: it is then as it was,
             unless the error names the copy.
         """
-        path = self._project_path(relative)
-        project = gbkfit.project.open(path)
+        project = self.open_project(relative)
         if project.version() == FORMAT_VERSION:
             raise Invalid(f"the project '{relative}' is up to date")
         check_ended(project.runs())
         refused = f"cannot update the project '{relative}'"
         try:
-            copy = _copy_beside(path)
+            copy = _copy_beside(project.path)
         except OSError as e:
             raise Invalid(f"{refused}: it cannot be copied: {e}") from e
         try:
-            migrate(path)
+            migrate(project.path)
         except (ConfigError, ValueError, OSError) as e:
-            # (refused as it is read: nothing is written yet)
+            # Refused as it is read: nothing is written yet
             if not isinstance(e, OSError) \
                     and project.version() < FORMAT_VERSION:
                 shutil.rmtree(copy)
@@ -497,8 +521,8 @@ class Workspace:
         folders = [folder]
         if folder in _VALUED and name in target.names('params'):
             folders.append('params')
-        # (a copy of a copy is another of the first; a name is taken by
-        # the values, or the runs, that it would find too)
+        # A copy of a copy is another of the first; a name is taken by
+        # the values, or the runs, that it would find too
         taken = {
             *_piece_names(target, folder),
             *(target.names('params') if folder in _VALUED else ()),
@@ -509,9 +533,9 @@ class Workspace:
             if other not in taken)
         for each in folders:
             source = _piece_path(target, each, name)
-            shutil.copyfile(
-                source,
-                source.with_name(Path(copy).name + source.suffix))
+            write_atomic(
+                str(source.with_name(Path(copy).name + source.suffix)),
+                functools.partial(shutil.copyfile, source))
         return folder, copy
 
     def update_piece(self, relative: str, content: dict[str, Any]) -> None:
@@ -530,8 +554,8 @@ class Workspace:
         if folder not in _STUDIO_PIECES:
             target.update_piece(folder, name, content)
             return
-        _studio_file(target.path, folder, name).write_text(
-            config_text(content), encoding='utf-8')
+        write_text(
+            _studio_file(target.path, folder, name), config_text(content))
 
     def delete_piece(self, relative: str, runs: bool = False) -> None:
         """
@@ -588,22 +612,6 @@ class Workspace:
             raise NotFound(f"no run '{relative}'")
         delete_runs(runs)
         _replace_runs(project, dict.fromkeys(runs))
-
-    def _project_path(self, relative: str) -> str:
-        """
-        Return the folder of a project (absolute).
-
-        Raises
-        ------
-        NotFound
-            If the folder is not a project.
-        """
-        path = self.path(relative)
-        try:
-            gbkfit.project.open(path)
-        except ValueError as e:
-            raise NotFound(str(e)) from e
-        return path
 
     def _piece_of(
             self, relative: str
@@ -808,7 +816,7 @@ class Workspace:
         Return the problems that a check finds of a dataset of a project
         (see check_dataset).
         """
-        folder = self.path(project)
+        folder = self.open_project(project).path
         for leaf in config_leaves(options, gbkfit.dataset.Dataset):
             if leaf.kind == 'file':
                 self.path(os.path.join(project, leaf.value))
@@ -913,11 +921,12 @@ class Workspace:
                 f"'{relative}' is not a file of data of a project") from e
         texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
         for text in texts:
-            # (but the records of preparations, which name their files)
+            # But the records of preparations, which name their files
             parts = text.relative_to(project).parts
             if parts[0] == 'data' or any(p.startswith('.') for p in parts):
                 continue
-            if path.name in text.read_text(errors='replace'):
+            if path.name in text.read_text(
+                    encoding='utf-8', errors='replace'):
                 raise Invalid(
                     f"'{relative}' is in use: "
                     f"{text.relative_to(project).as_posix()} names it")
@@ -1025,10 +1034,7 @@ class Workspace:
         NotFound
             If the project does not exist.
         """
-        try:
-            return Path(gbkfit.project.open(self.path(project)).path, 'data')
-        except ValueError as e:
-            raise NotFound(str(e)) from e
+        return Path(self.open_project(project).path, 'data')
 
     def _temporary_data(self, folder: Path, name: str) -> Path:
         """
@@ -1081,15 +1087,10 @@ class Workspace:
 
     def write_text(self, relative: str, text: str) -> None:
         """
-        Write the text of a file, and its folders: atomically, so that
-        readers see the old text or the new one.
+        Write the text of a file, and its folders (see text_files).
         """
         self.check_current(relative)
-        path = Path(self.path(relative))
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = _temporary(path)
-        temporary.write_text(text)
-        os.replace(temporary, path)
+        write_text(self.path(relative), text)
 
     def run(self, relative: str) -> dict[str, Any]:
         """
@@ -1101,15 +1102,12 @@ class Workspace:
         NotFound
             If the folder is not a run.
         """
-        try:
-            run = gbkfit.outputs.open(self.path(relative))
-        except ValueError as e:
-            raise NotFound(str(e)) from e
+        run = self.open_run(relative)
         sources = run_sources(run)
         try:
             project = gbkfit.project.find(run.path)
         except ValueError:
-            # (its project's marker cannot be read)
+            # The marker of its project cannot be read
             project = None
         return dict(
             path=self.relative(run.path), task=run.task, options=run.options,
@@ -1349,7 +1347,7 @@ def _replace_runs(
             continue
         now = [names.get(run, run) for run in runs]
         content = content | dict(runs=[run for run in now if run is not None])
-        path.write_text(config_text(content), encoding='utf-8')
+        write_text(path, config_text(content))
 
 
 def _types(
@@ -1454,7 +1452,7 @@ def _latest_runs(runs: Sequence[gbkfit.project.RunRef]) -> dict[str, str]:
     statuses = {}
     for name, run in latest.items():
         try:
-            statuses[name] = gbkfit.outputs.open(run.path).state
+            statuses[name] = run_status(gbkfit.outputs.open(run.path))
         except (ValueError, KeyError):
             continue
     return statuses

@@ -35,7 +35,7 @@ from gbkfit.config import ConfigError, user_problems
 from gbkfit.io import (
     SpectralReading, log_velocity_axis, read_oriented, spectral_points)
 
-from .errors import Gone, Invalid
+from .errors import Gone, Invalid, input_errors
 from .workspace import Workspace
 
 
@@ -436,10 +436,8 @@ class Views:
             centre = ((nx - 1) / 2, (ny - 1) / 2)
         spectral = np.arange(nchannels, dtype=float) \
             if cube.spectral is None else cube.spectral
-        try:
+        with input_errors(str):
             return pv_diagram(cube.values, spectral, centre, pa, width)
-        except ValueError as e:
-            raise Invalid(str(e)) from e
 
     def signal(
             self, path: str, hdu: int, snr: float,
@@ -711,7 +709,7 @@ def model_moments_of(
     """
     known = noise[np.isfinite(noise)]
     if known.size:
-        # (that of the voxels left out of the data is not known)
+        # That of the voxels left out of the data is not known
         noise = np.where(np.isfinite(noise), noise, np.median(known))
     seen = signal.any(axis=0) & (signal | (values > noise))
     maps = moments_of(values, velocities, seen, method)
@@ -792,7 +790,7 @@ def _spectral(
     if wcs is None or wcs.wcs.spec < 0:
         return None, None
     with contextlib.suppress(ValueError):
-        # (without a rest, wavelengths)
+        # Without a rest, wavelengths
         wcs = log_velocity_axis(filename, wcs)[0]
     unit = _SPECTRAL_UNITS.get(str(wcs.wcs.ctype[wcs.wcs.spec])[:4])
     if unit is None:

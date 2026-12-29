@@ -79,8 +79,13 @@ class Fitters:
         Return the problems of a fitter of the options of a piece of a
         project (its files relative to the project), each at the path of
         its option.
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        root = self._workspace.path(project)
+        root = self._workspace.open_project(project).path
         with strict_mode(False), collect_problems() as problems, \
                 paths_relative_to(root):
             fitter_parser.load(dict(fitter))

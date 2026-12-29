@@ -9,8 +9,8 @@ import dataclasses
 import os
 
 import gbkfit.outputs
-import gbkfit.project
 
+from .runs import run_status
 from .workspace import Workspace, run_datasets, run_sources
 
 
@@ -36,8 +36,9 @@ class FittedRun:
     """
     A run of a fit of a project: its folder (relative to the workspace),
     its setup and its number, the datasets that it fitted (several: a
-    joint fit), its status, whether it has a result (one stopped can
-    have one, of its best so far), and when it was made (ISO 8601).
+    joint fit), its status (see runs.run_status), whether it has a
+    result (one stopped can have one, of its best so far), and when it
+    was made (ISO 8601).
     """
     run: str
     setup: str
@@ -66,11 +67,13 @@ class Comparisons:
         Return the runs of the fits of a project, newest first, each
         with the datasets that it fitted (as its sources say, see
         gbkfit.project.Sources).
+
+        Raises
+        ------
+        NotFound
+            If the project does not exist.
         """
-        try:
-            target = gbkfit.project.open(self._workspace.path(project))
-        except ValueError:
-            return []
+        target = self._workspace.open_project(project)
         found = []
         for ref in target.runs():
             try:
@@ -87,6 +90,6 @@ class Comparisons:
                 if source is not None]
             found.append(FittedRun(
                 os.path.relpath(ref.path, self._workspace.root), ref.setup,
-                ref.number, datasets, run.state,
+                ref.number, datasets, run_status(run),
                 bool(run.products('fit_result')), run.created))
         return sorted(found, key=lambda r: r.created, reverse=True)

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import Invalid
+from .text_files import write_text
 
 
 __all__ = [
@@ -84,9 +85,6 @@ class Preferences:
         """
         Set preferences (a value of None removes its name), keeping the
         others; return them all.
-
-        The file is written whole, then moved over the old one, so that
-        it is never left half written.
         """
         values = self.read()
         for name, value in changes.items():
@@ -94,10 +92,6 @@ class Preferences:
                 values.pop(name, None)
             else:
                 values[name] = value
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        written = self.file.with_name(f'{_FILE}.new')
-        written.write_text(
-            json.dumps(values, indent=2, ensure_ascii=False) + '\n',
-            encoding='utf-8')
-        os.replace(written, self.file)
+        write_text(
+            self.file, json.dumps(values, indent=2, ensure_ascii=False) + '\n')
         return values

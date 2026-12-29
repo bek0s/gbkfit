@@ -11,13 +11,9 @@ import numpy as np
 import pytest
 import ruamel.yaml
 from astropy.io import fits
-from fastapi.testclient import TestClient
 
 import gbkfit.setup
-from gbkfit_server.api import create_app
-from gbkfit_server.services.executors import LocalExecutor
 from gbkfit_server.services.recipes import Recipes
-from gbkfit_server.services.server import Server
 from gbkfit_server.services.workspace import Workspace
 
 
@@ -51,15 +47,6 @@ def fitted(root, setup):
     yaml.dump(yaml.load(path) | dict(
         datasets=['map'], fitter=dict(type='scipy.least_squares')), path)
     return setup
-
-
-@pytest.fixture
-def client(root):
-    """A client of a server of the workspace, with the token."""
-    app = create_app(Server(root, LocalExecutor()), 'secret', {})
-    with TestClient(app, headers=dict(authorization='Bearer secret')) \
-            as client:
-        yield client
 
 
 def chi2_of(filename):

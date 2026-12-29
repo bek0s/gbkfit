@@ -8,19 +8,19 @@ followed.
 import asyncio
 import contextlib
 import dataclasses
-import json
 import math
 import os
 import time
-from collections.abc import Iterable
 from typing import Any
 
 import gbkfit.outputs
 import gbkfit.project
 
+from .background import repeat
 from .errors import Invalid
 from .events import Event, Events
 from .jobs import Jobs
+from .reports import ReportFile
 from .runs import run_status, set_paused
 from .workspace import Workspace
 
@@ -53,12 +53,12 @@ class RunningRun:
 class _Seen:
     """
     A run as it was last read: when its manifest was written (ns),
-    whether it was running, and how much of the reports of its progress
-    were read (bytes).
+    whether it was running, and the reports of its progress (None: it
+    had none yet).
     """
     written: int | None
     running: bool
-    offset: int = 0
+    reports: ReportFile | None = None
 
 
 class RunWatch:
@@ -83,15 +83,18 @@ class RunWatch:
         self._jobs = jobs
         self._events = events
         # The projects watched, each with whether its runs were looked
-        # at; the runs as last read, by folder; and those running
+        # at, and when they last were; the runs as last read, by folder;
+        # and those running
         self._projects: dict[str, bool] = {}
+        self._looked = -math.inf
         self._seen: dict[str, _Seen] = {}
         self._running: dict[str, RunningRun] = {}
         self._watching: asyncio.Task[None] | None = None
 
     def start(self) -> None:
         """Start to follow the runs."""
-        self._watching = asyncio.create_task(self._watch())
+        self._watching = asyncio.create_task(
+            repeat(self._follow, _READ, "following the runs"))
 
     async def close(self) -> None:
         """Stop following them; they go on."""
@@ -155,20 +158,18 @@ class RunWatch:
         self._events.publish('run', dict(
             run=run, status=self._workspace.run(run)['status']))
 
-    async def _watch(self) -> None:
-        """Follow the runs, until cancelled."""
-        looked = -math.inf
-        while True:
-            runs = {self._workspace.path(run) for run in self._running} | {
-                self._workspace.path(job.run) for job in self._jobs.list()
-                if job.state == 'running' and job.run is not None}
-            if (time.monotonic() - looked >= _LOOK
-                    or not all(self._projects.values())):
-                looked = time.monotonic()
-                runs |= await asyncio.to_thread(self._changed)
-            for event in await asyncio.to_thread(self._read, runs):
+    async def _follow(self) -> None:
+        """Read once what changed of the runs, and publish it."""
+        runs = {self._workspace.path(run) for run in self._running} | {
+            self._workspace.path(job.run) for job in self._jobs.list()
+            if job.state == 'running' and job.run is not None}
+        if (time.monotonic() - self._looked >= _LOOK
+                or not all(self._projects.values())):
+            self._looked = time.monotonic()
+            runs |= await asyncio.to_thread(self._changed)
+        for run in runs:
+            for event in await asyncio.to_thread(self._read, run):
                 self._events.publish(*event)
-            await asyncio.sleep(_READ)
 
     def _changed(self) -> set[str]:
         """
@@ -197,46 +198,45 @@ class RunWatch:
             self._projects[project] = True
         return changed
 
-    def _read(self, runs: Iterable[str]) -> list[Event]:
-        """Read some runs, and return the events of what changed."""
+    def _read(self, path: str) -> list[Event]:
+        """
+        Read the run in a folder, and return the events of what changed.
+        """
+        name = self._workspace.relative(path)
+        written = _written(path)
+        try:
+            run = gbkfit.outputs.open(path)
+        except ValueError:
+            # Of a job that has not written it yet, or deleted
+            if self._running.pop(name, None) is None:
+                return []
+            return [Event('run', dict(run=name, status=None))]
+        seen = self._seen.get(path)
+        now = _Seen(
+            written, run.state == 'running',
+            _report_file(run) if seen is None or seen.reports is None
+            else seen.reports)
+        if now.running and seen is not None and not seen.running:
+            # It goes on: its reports until now are of before, and it is
+            # no longer paused
+            if now.reports is not None:
+                now.reports.latest()
+            set_paused(path, False)
+        self._seen[path] = now
         events = []
-        running = dict(self._running)
-        for path in runs:
-            name = self._workspace.relative(path)
-            written = _written(path)
-            try:
-                run = gbkfit.outputs.open(path)
-            except ValueError:
-                # Of a job that has not written it yet, or deleted
-                if running.pop(name, None) is not None:
-                    events.append(Event('run', dict(run=name, status=None)))
-                continue
-            seen = self._seen.get(path)
-            now = _Seen(written, run.state == 'running')
-            if now.running and seen is not None:
-                now.offset = seen.offset
-                if not seen.running:
-                    # It goes on: its reports until now are of before,
-                    # and it is no longer paused
-                    now.offset = _size(_progress_file(run))
-                    set_paused(path, False)
-            if (seen is None or now.written != seen.written
-                    or now.running != seen.running):
-                events.append(Event(
-                    'run', dict(run=name, status=run_status(run))))
-            if now.running:
-                report, now.offset = _last_report(
-                    _progress_file(run), now.offset)
-                if report is not None:
-                    events.append(Event(
-                        'progress', dict(run=name, report=report)))
-                elif name in running:
-                    report = running[name].report
-                running[name] = RunningRun(name, run.created, report)
-            else:
-                running.pop(name, None)
-            self._seen[path] = now
-        self._running = running
+        if seen is None or (now.written, now.running) \
+                != (seen.written, seen.running):
+            events.append(Event(
+                'run', dict(run=name, status=run_status(run))))
+        if not now.running:
+            self._running.pop(name, None)
+            return events
+        report = None if now.reports is None else now.reports.latest()
+        if report is not None:
+            events.append(Event('progress', dict(run=name, report=report)))
+        elif name in self._running:
+            report = self._running[name].report
+        self._running[name] = RunningRun(name, run.created, report)
         return events
 
 
@@ -260,42 +260,9 @@ def _state(path: str) -> str | None:
         return None
 
 
-def _progress_file(run: gbkfit.outputs.Run) -> str | None:
+def _report_file(run: gbkfit.outputs.Run) -> ReportFile | None:
     """
-    Return the file of the reports of the progress of a run (JSON
-    lines); None if it has none.
+    Return the reports of the progress of a run; None if it has none.
     """
     products = run.products('progress')
-    return run.filename(products[0]) if products else None
-
-
-def _size(filename: str | None) -> int:
-    """Return the size of a file (bytes), 0 of none."""
-    try:
-        return 0 if filename is None else os.path.getsize(filename)
-    except OSError:
-        return 0
-
-
-def _last_report(
-        filename: str | None, offset: int
-) -> tuple[dict[str, Any] | None, int]:
-    """
-    Return the last report of a file of reports (JSON lines) after an
-    offset (None if there is none yet), and the offset after it. A run
-    that goes on writes its file anew: a shorter one is read from its
-    start.
-    """
-    if _size(filename) < offset:
-        offset = 0
-    try:
-        with open(filename or os.devnull, 'rb') as f:
-            f.seek(offset)
-            text = f.read()
-    except OSError:
-        return None, offset
-    # (the last line can be half written)
-    lines = text[:text.rfind(b'\n') + 1].splitlines()
-    return (
-        json.loads(lines[-1]) if lines else None,
-        offset + text.rfind(b'\n') + 1)
+    return ReportFile(run.filename(products[0])) if products else None

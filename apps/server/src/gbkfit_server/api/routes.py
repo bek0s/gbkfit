@@ -2,8 +2,8 @@
 The routes of the API (version 1): thin, over the services of the
 server. Paths are relative to its workspace. Arrays and the results of
 sessions are frames (see gbkfit_server.services.frames). The routes of
-the files run in threads (they block); those of the jobs, events and
-sessions in the event loop of their services.
+the files run in threads (they block); those of the jobs, renders,
+events and sessions in the event loop of their services.
 """
 
 import asyncio
@@ -36,7 +36,8 @@ from gbkfit.io import SpectralReading
 
 from gbkfit_server.services import frames
 from gbkfit_server.services.devices import devices as list_devices
-from gbkfit_server.services.errors import Failed, Invalid, NotFound
+from gbkfit_server.services.errors import (
+    Failed, Invalid, NotFound, input_errors)
 from gbkfit_server.services.server import Server
 from gbkfit_server.services.sessions import Latest
 from gbkfit_server.services.views import Cube, Reading
@@ -1078,7 +1079,7 @@ def _finite(value: float) -> float | None:
 
 
 @router.get('/renders')
-def renders(server: ServerDep) -> list[RenderInfo]:
+async def renders(server: ServerDep) -> list[RenderInfo]:
     """
     Return the renders that run long (see RenderPool), in the order they
     started; the events 'render' tell their changes.
@@ -1087,7 +1088,7 @@ def renders(server: ServerDep) -> list[RenderInfo]:
 
 
 @router.post('/renders/{id_}/cancel', status_code=status.HTTP_204_NO_CONTENT)
-def cancel_render(server: ServerDep, id_: str) -> None:
+async def cancel_render(server: ServerDep, id_: str) -> None:
     """Cancel a render: drop it if it waits, and stop it if it runs."""
     server.renders.cancel(id_)
 
@@ -1133,12 +1134,10 @@ def catalogue_lines(
         If the unit is not one of wavelengths or frequencies, or near is
         not a rest of them (see gbkfit's make_rest).
     """
-    try:
+    with input_errors(str):
         in_unit = None if unit is None else astropy.units.Unit(unit)
         convention = None if near is None else VelocityConvention(
             near, medium)
-    except ValueError as e:
-        raise Invalid(str(e)) from e
     if in_unit is not None \
             and in_unit.physical_type not in ('length', 'frequency'):
         raise Invalid(

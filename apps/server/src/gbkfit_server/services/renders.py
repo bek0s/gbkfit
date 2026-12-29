@@ -36,8 +36,7 @@ import gbkfit.project
 import gbkfit.setup
 import gbkfit.units
 from gbkfit.config import (
-    FORMAT_VERSION, ConfigError, config_text, error_message,
-    paths_relative_to)
+    FORMAT_VERSION, config_text, error_message, paths_relative_to)
 from gbkfit.dataset import dataset_parser
 from gbkfit.driver import Driver, DriverCuda, DriverHost
 from gbkfit.fitting import weighted_quantiles
@@ -49,7 +48,7 @@ from gbkfit.observation import (
     ObservationGroup, draw_mocks, observation_parser)
 from gbkfit.params import ParamEvaluationError, ParamSpace
 
-from .errors import Invalid
+from .errors import MISTAKES, Invalid, input_errors
 from .galaxies import param_values
 from .memory import return_memory
 from .observations import channels_of
@@ -124,8 +123,8 @@ _NROTATION = 16
 # asked for, not shown
 _MOCK_SAMPLES = 5
 
-# The most samples of the parameters of a fit of the bands of its curves,
-# and the quantiles of their bands (of 1 sigma of a Gaussian)
+# The most samples of the parameters of a fit of the bands of its
+# curves, and the quantiles of their bands (of 1 sigma of a Gaussian)
 _NSAMPLES = 100
 _BAND = (0.1587, 0.8413)
 
@@ -447,6 +446,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy or the values are not valid, or it cannot be
             rendered.
@@ -489,14 +490,14 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy or the values are not valid.
         """
         galaxy, radius, step = self._load(project, options, view, size)
-        try:
+        with input_errors():
             values = param_values(galaxy, properties)
-        except (ConfigError, ValueError, TypeError, RuntimeError) as e:
-            raise Invalid(error_message(e)) from e
         tell('drawing the curves')
         reach = radius if galaxy.components() else None
         curves, problems = _curves(galaxy, values, reach)
@@ -524,6 +525,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy or the values are not valid, or it cannot be
             rendered.
@@ -582,6 +585,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy or the values are not valid, it cannot be
             rendered, or its evaluation has no such output.
@@ -622,6 +627,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy or the values are not valid, or it cannot be
             evaluated (e.g. it has no component that emits light).
@@ -632,7 +639,9 @@ class Renders:
             if not field > 0:
                 raise Invalid(f"the field must be wider than 0; it is {field}")
             step = field / size
-        try:
+        # The mistakes of the options and of the values, and what the
+        # model cannot evaluate of them
+        with input_errors():
             values = param_values(galaxy, properties)
             centre = centre or _centre(galaxy, values)
             group = _stand_ins(galaxy, size, step, _rpix(size, step, centre))
@@ -642,10 +651,6 @@ class Renders:
             extras = Extras()
             tell('evaluating')
             plan.model_h(_oriented(galaxy, values, view), extras)
-        # A mistake of the options or the values, or of the model at
-        # them
-        except (ConfigError, ValueError, TypeError, RuntimeError) as e:
-            raise Invalid(error_message(e)) from e
         return _Evaluated(galaxy, values, extras, radius, step, centre)
 
     def cube(
@@ -670,6 +675,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy or the values are not valid, or it has no
             component that emits lines, or it cannot be rendered.
@@ -677,7 +684,7 @@ class Renders:
         tell = progress or _quiet
         tell('setting up')
         galaxy, _, step = self._load(project, options, view, size)
-        try:
+        with input_errors():
             seen = moving_lines(galaxy)
             if not seen:
                 raise Invalid(
@@ -707,8 +714,6 @@ class Renders:
                 seen=[_names(galaxy, seen)])
             tell('evaluating the cube')
             data = group.plan(self._driver()).model_h(values)[0]
-        except (ConfigError, ValueError, TypeError, RuntimeError) as e:
-            raise Invalid(error_message(e)) from e
         cube_values = np.array(data['spectra'].data, dtype=np.float32)
         velocities = low + width * np.arange(nchannels)
         own = galaxy_values(group, 0, values)
@@ -748,6 +753,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the galaxy, the observation, the dataset or the values
             are not valid, or the observation cannot see the galaxy
@@ -755,7 +762,8 @@ class Renders:
         """
         tell = progress or _quiet
         tell('setting up')
-        root = self._workspace.path(project)
+        opened = self._workspace.open_project(project)
+        root = opened.path
         notes: list[str] = []
         # The dataset at the place of the observation, as a setup pairs
         # them: the pieces resolved in place
@@ -764,13 +772,12 @@ class Renders:
             else dict(observation)])
         if dataset is not None:
             config['datasets'] = [dataset]
-        try:
+        with input_errors():
             # The notes of the picture: not those of the observation
             # and its data alone, which are their own problems,
             # see Observations.describe
             resolved = gbkfit.project.resolve(
-                config, os.path.join(root, 'observe.yaml'),
-                gbkfit.project.open(root))
+                config, os.path.join(root, 'observe.yaml'), opened)
             with paths_relative_to(root):
                 data = None if dataset is None else dataset_parser.load(
                     resolved.config['datasets'][0])
@@ -797,8 +804,6 @@ class Renders:
                         plan, [data], None, values, model=True,
                         residuals=False)
                     | gbkfit.setup.data_outputs(plan, [data]))
-        except (ConfigError, ValueError, TypeError, RuntimeError) as e:
-            raise Invalid(error_message(e)) from e
         # The notes name an observation without a name by its position
         if isinstance(observation, str):
             notes = [note.replace(
@@ -948,7 +953,7 @@ class Renders:
         """
         tell('setting up')
         filename = self._workspace.path(path)
-        try:
+        with input_errors():
             texts = _current_texts(filename) if setup is None \
                 else _model_texts(filename, setup)
             description = gbkfit.setup.describe(filename, texts)
@@ -969,8 +974,6 @@ class Renders:
                 with loaded:
                     tell('evaluating')
                     yield loaded, loaded.evaluate(space.free_reference())
-        except (ConfigError, ValueError, TypeError, RuntimeError) as e:
-            raise Invalid(error_message(e)) from e
 
     def run_curves(
             self,
@@ -991,19 +994,21 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the folder is not a run.
         Invalid
             If the run has no best fit or no such galaxy, or its
             configuration has an error.
         """
-        try:
-            record = gbkfit.outputs.open(self._workspace.path(run))
-            filename = record.filename(record.product('restart_config'))
+        record = self._workspace.open_run(run)
+        with input_errors():
+            best = record.products('restart_config')
+            if not best:
+                raise Invalid(f"the run '{run}' has no best fit")
+            filename = record.filename(best[0])
             return _fit_curves(
                 filename, _current_texts(filename), galaxy, record, samples,
                 progress or _quiet)
-        except (ConfigError, ValueError, TypeError, RuntimeError,
-                KeyError, OSError) as e:
-            raise Invalid(error_message(e)) from e
 
     def setup_curves(
             self,
@@ -1025,13 +1030,10 @@ class Renders:
             If the setup has no such galaxy, or an error.
         """
         filename = self._workspace.path(path)
-        try:
+        with input_errors():
             return _fit_curves(
                 filename, _model_texts(filename, setup), galaxy, None, 0,
                 progress or _quiet)
-        except (ConfigError, ValueError, TypeError, RuntimeError,
-                KeyError, OSError) as e:
-            raise Invalid(error_message(e)) from e
 
     def _load(
             self, project: str, options: Mapping[str, Any], view: View,
@@ -1044,6 +1046,8 @@ class Renders:
 
         Raises
         ------
+        NotFound
+            If the project does not exist.
         Invalid
             If the view or the size is not one, or the galaxy is not
             valid.
@@ -1052,13 +1056,10 @@ class Renders:
             raise Invalid(f"unknown view {view!r}")
         if not 16 <= size <= _MOST:
             raise Invalid(f"the size must be from 16 to {_MOST}; it is {size}")
-        root = self._workspace.path(project)
-        try:
-            with paths_relative_to(root):
-                galaxy = galaxy_parser.load(dict(options))
+        root = self._workspace.open_project(project).path
+        with input_errors(), paths_relative_to(root):
+            galaxy = galaxy_parser.load(dict(options))
             radius = _radius(galaxy)
-        except (ConfigError, ValueError, TypeError, RuntimeError) as e:
-            raise Invalid(error_message(e)) from e
         return galaxy, radius, 2 * _MARGIN * radius / size
 
 
@@ -1527,7 +1528,7 @@ def _major_rotation(
         speed = np.asarray(bound[rotation](radii), dtype=float)
         incl = np.radians(np.asarray(
             bound[orientation](radii, 'incl'), dtype=float))
-    except (ValueError, TypeError, RuntimeError):
+    except MISTAKES:
         return None
     vsys = middle_value(values, frame.vsys)
     line = axis_line(observation, galaxy, vsys)
@@ -1956,7 +1957,7 @@ def _mass_scales(
                 scales.append(MassScale(
                     name, f'mass_{name}', gbkfit.units.format_unit(unit),
                     *_listed(mass), within=radius))
-    except (ValueError, TypeError, RuntimeError):
+    except MISTAKES:
         return []
     return scales
 
@@ -1999,7 +2000,7 @@ def _fitted_masses(
             continue
         low, median, high = np.quantile(
             drawn[scale.name], (_BAND[0], 0.5, _BAND[1]))
-        # (one that no free parameter changes has no errors)
+        # One that no free parameter changes has no errors
         if high - low <= 1e-9 * abs(median):
             continue
         if kind == 'posterior':
@@ -2038,7 +2039,7 @@ def _curves(
     problems = []
     try:
         bound = (functions or galaxy.plan_functions()).bind(values)
-    except (ValueError, TypeError, RuntimeError) as e:
+    except MISTAKES as e:
         bound, problems = {}, [error_message(e)]
     kpc = bound.get('kpc_per_arcsec')
     if radius is None:
@@ -2063,7 +2064,7 @@ def _curves(
             for direction in GalaxyFunctions.directions(name):
                 try:
                     result = np.asarray(function(at, direction), dtype=float)
-                except (ValueError, TypeError, RuntimeError) as e:
+                except MISTAKES as e:
                     problems.append(f"{name}: {error_message(e)}")
                     break
                 # Of the directions it moves along, where it is
@@ -2073,18 +2074,14 @@ def _curves(
             continue
         try:
             result = np.asarray(function(at), dtype=float)
-        except ValueError as e:
-            # The dispersion of a disk that is not isotropic, along
-            # each direction
-            if family != 'dispersion':
+        except MISTAKES as e:
+            if family != 'dispersion' or not isinstance(e, ValueError):
                 problems.append(f"{name}: {error_message(e)}")
                 continue
+            # That of a disk that is not isotropic, along each direction
             for direction in GalaxyFunctions.directions(name):
                 curves[f'{name}:{direction}'] = _listed(
                     np.asarray(function(at, direction), dtype=float))
-            continue
-        except (TypeError, RuntimeError) as e:
-            problems.append(f"{name}: {error_message(e)}")
             continue
         curves[name] = _listed(result)
     return curves, problems

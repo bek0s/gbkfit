@@ -1,4 +1,6 @@
-"""Tests for the command gbkfit-server: how it starts, or why it cannot."""
+"""
+Tests for the command gbkfit-server: how it starts, or why it cannot.
+"""
 
 import re
 import signal

@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 from typing import Any
 
+from .background import repeat
 from .checks import Checks
 from .errors import Invalid
 from .events import Events
@@ -21,7 +22,7 @@ from .executors import Executor
 from .jobs import Jobs
 from .memory import return_memory
 from .preferences import Preferences
-from .render_pool import RenderPool
+from .render_pool import Renderer, RenderPool
 from .responses import Responses
 from .run_watch import RunWatch
 from .sessions import Sessions
@@ -54,6 +55,9 @@ class Server:
     preferences : Preferences, optional
         The preferences of the user; by default those in their folder
         (see Preferences).
+    renders : Renderer, optional
+        What renders; by default a pool of workers (see RenderPool), on
+        the device that the user prefers.
 
     Attributes
     ----------
@@ -73,13 +77,15 @@ class Server:
     observations : Observations
     setups : Setups
     recipes : Recipes
-    renders : RenderPool
+    renders : Renderer
     preferences : Preferences
     """
 
     def __init__(
             self, root: str, executor: Executor,
-            preferences: Preferences | None = None):
+            preferences: Preferences | None = None,
+            renders: Renderer | None = None
+    ):
         self.workspace = Workspace(root)
         self.events = Events()
         self.jobs = Jobs(self.workspace, executor, self.events)
@@ -98,8 +104,9 @@ class Server:
         self.recipes = Recipes(self.workspace)
         self.preferences = preferences if preferences is not None \
             else Preferences()
-        self.renders = RenderPool(
-            self.workspace, self.events, self._pictures_driver)
+        self.renders: Renderer = renders if renders is not None \
+            else RenderPool(
+                self.workspace, self.events, self._pictures_driver)
         self._releasing: asyncio.Task[None] | None = None
 
     def _pictures_driver(self) -> dict[str, Any] | None:
@@ -124,7 +131,8 @@ class Server:
         """
         self.jobs.clear_previews()
         self.runs.start()
-        self._releasing = asyncio.create_task(self._release())
+        self._releasing = asyncio.create_task(
+            repeat(self._release, _LOOK, "releasing what nothing uses"))
 
     async def close(self) -> None:
         """Close the sessions, stop the jobs, and end the renders."""
@@ -138,10 +146,8 @@ class Server:
         await self.renders.close()
 
     async def _release(self) -> None:
-        """Release what nothing uses, until cancelled."""
-        while True:
-            await asyncio.sleep(_LOOK)
-            self.views.release(_UNUSED)
-            await self.renders.release(_UNUSED)
-            await self.sessions.release(_UNUSED)
-            return_memory()
+        """Release what nothing uses."""
+        self.views.release(_UNUSED)
+        await self.renders.release(_UNUSED)
+        await self.sessions.release(_UNUSED)
+        return_memory()

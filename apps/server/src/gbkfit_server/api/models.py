@@ -190,9 +190,9 @@ class ProjectInfo(BaseModel):
     each piece last changed (ISO 8601, UTC), by folder and name, the
     observations paired with a dataset in a setup (see SetupPair), and
     the status of the latest run of each setup that has run ('running',
-    'complete', 'failed' or 'interrupted'), by name; and whether it was
-    made with an older GBKFIT: nothing is written in it before it is
-    migrated.
+    'complete', 'failed', 'interrupted' or 'paused'; see RunInfo), by
+    name; and whether it was made with an older GBKFIT: nothing is
+    written in it before it is migrated.
     """
     path: str
     pieces: dict[str, list[str]]
@@ -991,7 +991,7 @@ class FittedRunInfo(BaseModel):
     """
     A run of a fit (see Comparisons.fitted): its folder (relative to the
     workspace), its setup and number, the datasets that it fitted, its
-    status, whether it has a result, and when it was made.
+    status (see RunInfo), whether it has a result, and when it was made.
     """
     run: str
     setup: str
