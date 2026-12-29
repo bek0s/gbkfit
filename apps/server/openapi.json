@@ -8805,12 +8805,25 @@
             ],
             "title": "Family",
             "description": "That of its pieces in the schema; null: they are of no one."
+          },
+          "options": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options",
+            "description": "Where in `options_schema` those of its pieces are, e.g.\n`#/$defs/Galaxy`; null: of `comparisons`, whose one option, `runs`,\nhas the runs that are compared, each from its project (e.g.\n`runs/thin/2`)."
           }
         },
         "type": "object",
         "required": [
           "name",
-          "family"
+          "family",
+          "options"
         ],
         "title": "PieceFolderFacts",
         "description": "A folder of the pieces of a project."

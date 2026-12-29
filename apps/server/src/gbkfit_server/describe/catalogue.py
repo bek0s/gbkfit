@@ -24,7 +24,11 @@ from gbkfit.grid import (
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Model, OneOf, Options, Quantity
 from gbkfit_server.scene.axes import readable_rest, value_in
-from gbkfit_server.workspace.folders import PieceFolder
+from gbkfit_server.workspace.folders import (
+    PIECE_FOLDERS,
+    STUDIO_PIECES,
+    PieceFolder,
+)
 
 
 __all__ = [
@@ -97,6 +101,13 @@ class PieceFolderFacts(Model):
     name: PieceFolder
     family: str | None
     """That of its pieces in the schema; null: they are of no one."""
+    options: str | None
+    """
+    Where in `options_schema` those of its pieces are, e.g.
+    `#/$defs/Galaxy`; null: of `comparisons`, whose one option, `runs`,
+    has the runs that are compared, each from its project (e.g.
+    `runs/thin/2`).
+    """
 
 
 class Library(Model):
@@ -111,6 +122,12 @@ class Library(Model):
     """By their family."""
 
 
+# Where the options of the pieces of no family are in the schema
+_OPTIONS = dict(
+    galaxies='#/$defs/Galaxy', lenses='#/$defs/Lens',
+    params='#/properties/params', setups='#')
+
+
 @functools.cache
 def library() -> Library:
     """Return what the library has to choose from, made once."""
@@ -121,16 +138,23 @@ def library() -> Library:
     return Library(
         version=gbkfit.__version__,
         options_schema=gbkfit.schema(),
-        piece_folders=tuple(
-            PieceFolderFacts(
-                name=folder, family=gbkfit.project.piece_family(folder))
-            for folder in gbkfit.project.FOLDERS),
+        piece_folders=tuple(map(_folder_facts, PIECE_FOLDERS)),
         component_types={
             type_: _component_type(cls) for type_, cls in components.items()},
         fitter_kinds=tuple(sorted(
             (_fitter_kind(member.type, cast(type[Fitter], member.cls))
              for member in registered_families()['fitter'].members),
             key=lambda kind: families.index(kind.family))))
+
+
+def _folder_facts(folder: str) -> PieceFolderFacts:
+    """Return what a folder of pieces has."""
+    if folder in STUDIO_PIECES:
+        return PieceFolderFacts(name=folder, family=None, options=None)
+    family = gbkfit.project.piece_family(folder)
+    return PieceFolderFacts(
+        name=folder, family=family,
+        options=_OPTIONS[folder] if family is None else f'#/$defs/{family}')
 
 
 def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:

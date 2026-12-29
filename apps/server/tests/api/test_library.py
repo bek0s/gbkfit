@@ -104,13 +104,31 @@ def test_a_fitter_is_described(client):
     assert problem['message'].endswith('must be below nsteps (100); it is 200')
 
 
-def test_the_folders_of_pieces_are_served_with_their_families(client):
-    folders = {
-        folder['name']: folder['family']
-        for folder in client.get('/api/v1/library').json()['piece_folders']}
-    assert folders['psfs'] == 'psf'
-    assert folders['galaxies'] is None
-    assert 'setups' in folders
+def shapes(schema):
+    """Yield the shapes that the options of a schema can have."""
+    if 'oneOf' not in schema:
+        yield schema
+    for each in schema.get('oneOf', ()):
+        yield from shapes(each)
+
+
+def test_the_folders_of_pieces_are_served_with_their_options(client):
+    library = client.get('/api/v1/library').json()
+    folders = {folder.pop('name'): folder
+               for folder in library['piece_folders']}
+    assert folders['psfs'] == dict(family='psf', options='#/$defs/psf')
+    assert folders['galaxies'] == dict(family=None, options='#/$defs/Galaxy')
+    assert folders.pop('comparisons') == dict(family=None, options=None)
+    # In the schema, each has the options that a new piece starts with
+    for name, folder in folders.items():
+        schema = library['options_schema']
+        for key in folder['options'].split('/')[1:]:
+            schema = schema[key]
+        new = client.post('/api/v1/pieces', json=dict(
+            kind='template', project='study', folder=name, name='new'))
+        content = new.json()['content']
+        assert any(set(content) <= set(shape['properties'])
+                   for shape in shapes(schema)), name
 
 
 def test_the_lines_of_the_catalogue_are_served(client):
