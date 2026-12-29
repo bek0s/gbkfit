@@ -9,13 +9,17 @@ import os
 import shlex
 import zipfile
 from pathlib import Path
-from typing import IO, Any
+from typing import IO
 
 import gbkfit.setup
 from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Model, Problem
-from gbkfit_server.workspace.named_files import NamedFile, named_files
+from gbkfit_server.workspace.named_files import (
+    NamedFile,
+    named_files,
+    rename_file,
+)
 from gbkfit_server.workspace.piece_files import setup_file
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -151,7 +155,7 @@ class Exports:
             if named.path not in files:
                 files[named.path] = _recipe_file(
                     named, {file.name for file in files.values()})
-            _replace(read.config, named.option, files[named.path].name)
+            rename_file(read.config, named, files[named.path].name)
         sections = {k: v for k, v in read.config.items() if k != 'driver'}
         command = f"gbkfit-cli fit {shlex.quote(f'{name}.yaml')}"
         text = (
@@ -182,11 +186,3 @@ def _files_of(path: str) -> list[Path]:
     if os.path.isfile(path):
         return [Path(path)]
     return sorted(file for file in Path(path).rglob('*') if file.is_file())
-
-
-def _replace(config: Any, path: tuple[str | int, ...], value: str) -> None:
-    """Replace the leaf of a configuration at a path."""
-    *parents, last = path
-    for key in parents:
-        config = config[key]
-    config[last] = value

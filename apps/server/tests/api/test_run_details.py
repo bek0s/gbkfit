@@ -5,6 +5,7 @@ samples.
 
 import json
 import pathlib
+import time
 
 import numpy as np
 import pytest
@@ -16,6 +17,7 @@ import gbkfit.outputs
 from gbkfit_server.api import create_app
 from gbkfit_server.server import Server
 
+import pieces
 from answers import read_arrays
 from builders import write_pair, write_run_of
 from fit_results import fit_result
@@ -110,6 +112,42 @@ def test_a_run_whose_files_are_gone_says_which(client, rings):
     assert refused.status_code == 404
     assert refused.json()['detail'] == f"no file '{RUN}/config.yaml'"
     assert detail(client)['recipe'] is None
+
+
+@pytest.mark.usefixtures('fittable')
+def test_the_best_fit_of_a_run_is_a_setup_of_its_project(client, root):
+    client.post('/api/v1/runs', json=dict(
+        request_id='one', project='study', setup='disk'))
+    for _ in range(600):
+        if (seen := detail(client))['best_fit_recipe'] is not None:
+            break
+        time.sleep(0.1)
+    recipe = seen['best_fit_recipe']
+    assert recipe['datasets'][0]['data'] == 'data/map.fits'
+    [incl] = [
+        value for value in seen['result']['values']
+        if value['name'] == 'incl']
+    assert recipe['params']['properties']['incl']['value'] \
+        == pytest.approx(incl['value'])
+    # It can be fitted as it is, from its start
+    pieces.create(client, 'setups', 'on', recipe)
+    info = client.post('/api/v1/descriptions/setup', json=dict(
+        project='study', setup='on')).json()
+    assert info['fit_problem'] is None
+    assert [p for p in info['problems'] if p['severity'] == 'error'] == []
+    # Also of a run whose files were named from elsewhere
+    file = pathlib.Path(root, RUN, 'fit/restart.yaml')
+    config = yaml.load(file)
+    data, there = pathlib.Path(root, 'study/data/map.fits'), \
+        pathlib.Path(root, 'map.fits')
+    there.write_bytes(data.read_bytes())
+    config['root'] = '..'
+    config['datasets'][0]['data'] = '../../../data/map.fits'
+    config['datasets'][0]['mask'] = '../../../../map.fits'
+    yaml.dump(config, file)
+    [dataset] = detail(client)['best_fit_recipe']['datasets']
+    assert dataset['data'] == 'data/map.fits'
+    assert dataset['mask'] == str(there)
 
 
 @pytest.mark.usefixtures('fittable')

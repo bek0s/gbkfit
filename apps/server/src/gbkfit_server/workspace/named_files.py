@@ -16,7 +16,8 @@ from gbkfit_server.model import OptionPath
 __all__ = [
     'NamedFile',
     'named_files',
-    'named_path'
+    'named_path',
+    'rename_file'
 ]
 
 
@@ -66,3 +67,11 @@ def named_path(given: str, root: str) -> str:
     """
     with paths_relative_to(root):
         return os.path.abspath(resolve_path(given))
+
+
+def rename_file(config: Any, file: NamedFile, name: str) -> None:
+    """Give a file that a configuration names another name in it."""
+    *parents, last = file.option
+    for key in parents:
+        config = config[key]
+    config[last] = name

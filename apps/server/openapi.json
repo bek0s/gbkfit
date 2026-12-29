@@ -10820,7 +10820,7 @@
                 "type": "null"
               }
             ],
-            "description": "That whose values start at its best fit; null: it has none."
+            "description": "That whose values start at its best fit, as a setup of its project;\nnull: it has none."
           },
           "sources": {
             "$ref": "#/components/schemas/RecipeSources"

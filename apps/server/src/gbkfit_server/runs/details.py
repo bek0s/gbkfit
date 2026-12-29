@@ -27,6 +27,7 @@ from gbkfit_server.errors import (
     input_errors,
 )
 from gbkfit_server.model import Model, Options
+from gbkfit_server.workspace.named_files import named_files, rename_file
 from gbkfit_server.workspace.names import run_name_of
 from gbkfit_server.workspace.pieces import PieceText
 from gbkfit_server.workspace.run_folders import best_fit_kind, run_sources
@@ -84,7 +85,10 @@ class RunDetail(Model):
     null: it failed before it wrote one, or it cannot be read.
     """
     best_fit_recipe: Options | None
-    """That whose values start at its best fit; null: it has none."""
+    """
+    That whose values start at its best fit, as a setup of its project;
+    null: it has none.
+    """
     sources: RecipeSources
     observations: tuple[FittedObservation, ...]
     elements: tuple[FittedElement, ...]
@@ -234,7 +238,8 @@ class Details:
         return RunDetail(
             run=run, recipe=None if ran is None else ran.options,
             best_fit_recipe=None if files is None or not has_ended
-            else _best_fit_recipe(files),
+            else _best_fit_recipe(
+                files, self._workspace.path(known.place.project)),
             sources=sources, observations=_observations_of(ran, sources),
             elements=() if result is not None
             else fitted_elements(params, parameters, has_start),
@@ -298,15 +303,31 @@ def _recipe_asked(launch: Launch) -> _RanRecipe:
     return _RanRecipe(read.config, launch.setup_file, read.sources)
 
 
-def _best_fit_recipe(run: gbkfit.outputs.Run) -> Options | None:
+def _best_fit_recipe(
+        run: gbkfit.outputs.Run, project: str) -> Options | None:
     """
-    Return the recipe of a run that starts at the solution of its fit;
-    of one that ended without it, at the best point that it tried.
+    Return the recipe of a run of a project (its folder) that starts at
+    the solution of its fit; of one that ended without it, at the best
+    point that it tried. It is as a setup of the project has it: its
+    files are named from there, or in full if they are out of it.
     """
-    if (kind := best_fit_kind(run)) is not None:
-        with contextlib.suppress(Invalid):
-            return recipe_of(run, kind)
-    return None
+    if (kind := best_fit_kind(run)) is None:
+        return None
+    try:
+        recipe = recipe_of(run, kind)
+    except Invalid:
+        return None
+    del recipe['version']
+    # Of a file in a run, which says where its files are named from
+    folder = os.path.dirname(run.filename(run.product(kind)))
+    root = os.path.normpath(os.path.join(folder, recipe.pop('root', '.')))
+    if root != project:
+        for file in list(named_files(recipe, root)):
+            is_in = Path(file.path).is_relative_to(project)
+            rename_file(
+                recipe, file,
+                os.path.relpath(file.path, project) if is_in else file.path)
+    return recipe
 
 
 def _observations_of(
