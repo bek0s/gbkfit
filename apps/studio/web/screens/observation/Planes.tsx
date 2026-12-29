@@ -180,7 +180,7 @@ export function SkyPlane({
       }}
     >
       <canvas ref={canvas} aria-label="The map" data-drawing />
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <svg className="ob-marks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {picked && map && window && (
           <rect
             className="ob-mark"

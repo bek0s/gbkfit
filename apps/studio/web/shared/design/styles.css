@@ -3147,7 +3147,7 @@ tr[data-limit] .fit-line i:not([data-start]) {
   touch-action: none;
 }
 .ob-plane canvas,
-.ob-plane > svg:not([role='img']) {
+.ob-marks {
   position: absolute;
   inset: 0;
   width: 100%;
