@@ -5,18 +5,22 @@ port: unlike the storage of a browser, which is that of an address, and
 so of a port.
 """
 
+import asyncio
 import json
 import os
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
+from pydantic import ConfigDict, ValidationError
+
+from gbkfit_server.describe.devices import check_device
 from gbkfit_server.errors import Invalid
-from gbkfit_server.model import Model, Options
+from gbkfit_server.model import DeviceDriver, Model
 from gbkfit_server.workspace.text_files import write_text
 
 
 __all__ = [
+    'PreferenceValues',
     'Preferences',
     'PreferencesChanged',
     'PreferencesFile',
@@ -28,12 +32,26 @@ __all__ = [
 _FILE = 'preferences.json'
 
 
+class PreferenceValues(Model):
+    """
+    Preferences by their names: what the server itself goes by, and any
+    that its clients keep for themselves (e.g. `theme`). One that is
+    null or not there is not set.
+    """
+    model_config = ConfigDict(
+        extra='allow', json_schema_serialization_defaults_required=False)
+    pictures: DeviceDriver | None = None
+    """
+    What renders the pictures: the `driver` of one of `/devices`; not
+    set: the first graphics card, or without one the processor.
+    """
+
+
 class Preferences(Model):
     """The preferences of the user of the pages."""
     file: str
     """Where they are kept: the same for every folder served."""
-    values: Options
-    """By their name (e.g. 'theme')."""
+    values: PreferenceValues
 
 
 class PreferencesChanged(Model):
@@ -76,41 +94,48 @@ class PreferencesFile:
         Raises
         ------
         Invalid
-            If the file is not an object of JSON (e.g. edited by hand):
+            If the file is not one of preferences (e.g. edited by hand):
             it is kept, for the user to mend or delete.
         """
         try:
             text = self._path.read_text(encoding='utf-8')
         except FileNotFoundError:
-            return self._of({})
+            return self._of(PreferenceValues())
         try:
-            values = json.loads(text)
-        except json.JSONDecodeError as e:
+            return self._of(PreferenceValues.model_validate_json(text))
+        except ValidationError as e:
+            problems = '; '.join(
+                ': '.join(map(str, (*each['loc'], each['msg'])))
+                for each in e.errors())
             raise Invalid(
-                f"the preferences in {self._path} are not valid JSON ({e}); "
-                f"mend or delete the file") from None
-        if not isinstance(values, dict):
-            raise Invalid(
-                f"the preferences in {self._path} are not an object of JSON; "
-                f"mend or delete the file")
-        return self._of(values)
+                f"the preferences in {self._path} are not valid "
+                f"({problems}); mend or delete the file") from None
 
-    def update(self, changes: Mapping[str, Any]) -> Preferences:
+    async def update(self, changes: PreferenceValues) -> Preferences:
         """
-        Set preferences (a value of None removes its name), keeping the
-        others; return them all.
+        Set the preferences that are given (None: remove it), keeping
+        the others; return them all.
+
+        Raises
+        ------
+        Invalid
+            If the device of the pictures is not one of this machine, or
+            the file is not one of preferences (see read).
         """
-        values = dict(self.read().values)
-        for name, value in changes.items():
-            if value is None:
-                values.pop(name, None)
-            else:
-                values[name] = value
+        if changes.pictures is not None:
+            await asyncio.to_thread(
+                check_device, changes.pictures, ('pictures',))
+        # Nothing is awaited from here on: no other change comes between
+        values = self.read().values.model_dump() \
+            | changes.model_dump(exclude_unset=True)
+        values = {
+            name: value for name, value in values.items()
+            if value is not None}
         write_text(
             self._path,
             json.dumps(values, indent=2, ensure_ascii=False) + '\n')
-        return self._of(values)
+        return self._of(PreferenceValues(**values))
 
-    def _of(self, values: Options) -> Preferences:
+    def _of(self, values: PreferenceValues) -> Preferences:
         """Return the preferences of some values, in the file."""
         return Preferences(file=str(self._path), values=values)

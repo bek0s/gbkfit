@@ -10,7 +10,7 @@ import os
 import uuid
 from collections.abc import AsyncGenerator, Iterable
 from importlib.metadata import version
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -21,7 +21,7 @@ from gbkfit_server.describe.descriptions import Descriptions
 from gbkfit_server.describe.setup_checks import SetupCheck, check_setup
 from gbkfit_server.errors import Invalid
 from gbkfit_server.events import Events
-from gbkfit_server.model import Model
+from gbkfit_server.model import DeviceDriver, Model
 from gbkfit_server.preferences import (
     Preferences,
     PreferencesChanged,
@@ -172,7 +172,7 @@ class Server:
             else PreferencesFile()
         self.renders: Renderer = renders if renders is not None \
             else RenderPool(
-                self.workspace, self.events, self._pictures_driver,
+                self.workspace, self.events, self._renders_driver,
                 limits.renders, limits.quick, limits.model_life)
         self.setup_checks = Checker[SetupCheck](
             self.workspace, 'setups', check_setup)
@@ -219,19 +219,15 @@ class Server:
             preparations=self.preparations.all(),
             runs=self.runs.going_and_ended(), preferences=preferences)
 
-    def _pictures_driver(self) -> dict[str, Any] | None:
+    def _renders_driver(self) -> DeviceDriver | None:
         """
-        Return the driver of the renders that the user prefers (the
-        preference 'pictures', e.g. {type: cuda, device: 1}); None if
+        Return the driver of the renders that the user prefers; None if
         they prefer none, or their preferences cannot be read.
         """
         try:
-            driver = self.preferences.read().values.get('pictures')
+            return self.preferences.read().values.pictures
         except Invalid:
             return None
-        known = isinstance(driver, dict) and driver.get('type') in (
-            'host', 'cuda')
-        return driver if known else None
 
     @contextlib.asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:

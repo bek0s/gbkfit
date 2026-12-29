@@ -5,10 +5,10 @@ that it is on, and the models that are kept loaded.
 
 import functools
 import logging
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Callable
 
 from gbkfit.driver import Driver, DriverCuda, DriverHost
+from gbkfit_server.model import CardDriver, DeviceDriver
 from gbkfit_server.workspace.workspace import Workspace
 
 from .kept import KeptModels, LoadedModel
@@ -33,12 +33,11 @@ class RenderContext:
     ----------
     workspace : Workspace
         The workspace of the projects.
-    driver : Mapping of str to Any or None
-        The configuration of the driver that it is on: the host ({type:
-        host}) or a graphics card ({type: cuda, device: 1}); by default,
-        the first card, on which renders of thick components, and cubes
-        as deep as they are wide, are many times faster. Without the
-        card, it is on the host.
+    driver : ProcessorDriver, CardDriver or None
+        The driver that it is on: by default that of the first graphics
+        card, on which renders of thick components, and cubes as deep as
+        they are wide, are many times faster. Without the card, it is on
+        the host.
     tell : Callable
         What hears the stages that it reaches (e.g. 'evaluating').
     models : KeptModels
@@ -53,16 +52,15 @@ class RenderContext:
     def __init__(
             self,
             workspace: Workspace,
-            driver: Mapping[str, Any] | None,
+            driver: DeviceDriver | None,
             tell: Callable[[str], None],
             models: KeptModels
     ):
         self.workspace = workspace
         self.tell = tell
         self._models = models
-        config = driver or dict(type='cuda')
-        self._card: int | None = \
-            config.get('device', 0) if config['type'] == 'cuda' else None
+        used = driver or CardDriver(type='cuda', device=0)
+        self._card = used.device if isinstance(used, CardDriver) else None
         models.be_on(self._card)
         self._used: Driver | None = None
 

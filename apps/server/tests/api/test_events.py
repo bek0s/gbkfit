@@ -6,7 +6,11 @@ import time
 
 from gbkfit_server.api import create_app
 from gbkfit_server.events import Events
-from gbkfit_server.preferences import Preferences, PreferencesChanged
+from gbkfit_server.preferences import (
+    Preferences,
+    PreferencesChanged,
+    PreferenceValues,
+)
 
 
 async def follow(app, token, told):
@@ -35,7 +39,8 @@ def test_a_stream_begins_with_all_that_its_events_change(
         following = asyncio.create_task(follow(app, token, told))
         first = await told.get()
         server.events.publish(PreferencesChanged(
-            preferences=Preferences(file='', values=dict(theme='clay'))))
+            preferences=Preferences(
+                file='', values=PreferenceValues(theme='clay'))))
         second = await told.get()
         server.events.close()
         await following
@@ -47,9 +52,9 @@ def test_a_stream_begins_with_all_that_its_events_change(
         folder=root, name=root.rsplit('/', 1)[-1], is_project=False)
     assert first['server']['pages'] == ['studio']
     assert first['renders'] == []
-    assert first['preferences']['values'] == {}
+    assert first['preferences']['values'] == dict(pictures=None)
     assert second == dict(type='preferences', preferences=dict(
-        file='', values=dict(theme='clay')))
+        file='', values=dict(pictures=None, theme='clay')))
 
 
 def test_preferences_that_cannot_be_read_leave_the_stream(

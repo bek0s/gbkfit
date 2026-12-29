@@ -29,7 +29,7 @@ from gbkfit_server.workspace.workspace import Workspace
 
 from answers import read_arrays
 from slow_galaxy import SLOW, SLOW_VALUES
-from stand_ins import render_context
+from stand_ins import PROCESSOR, render_context
 from waiting import until
 
 
@@ -177,10 +177,10 @@ def test_a_client_renders_and_stops_it(root, token):
 
 @pytest.fixture
 def card():
-    """The configuration of the driver of a graphics card."""
+    """The driver of a graphics card."""
     cards = [
         device.driver for device in find_devices()
-        if device.driver['type'] == 'cuda']
+        if device.driver.type == 'cuda']
     if not cards:
         pytest.skip("no CUDA GPU")
     return cards[0]
@@ -189,7 +189,7 @@ def card():
 @pytest.fixture
 def on_processor(root):
     """The context of a render on the processor."""
-    return render_context(Workspace(root), dict(type='host'))
+    return render_context(Workspace(root), PROCESSOR)
 
 
 @pytest.mark.cuda

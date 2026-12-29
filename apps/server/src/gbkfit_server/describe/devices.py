@@ -10,13 +10,22 @@ from collections.abc import Mapping
 from typing import Any
 
 from gbkfit.config import missing_modules
-from gbkfit.driver import DriverCuda, DriverHost
-from gbkfit_server.model import Model, Options
+from gbkfit.driver import DriverCuda
+from gbkfit_server.errors import Invalid
+from gbkfit_server.model import (
+    CardDriver,
+    DeviceDriver,
+    Model,
+    OptionPath,
+    Problem,
+    ProcessorDriver,
+)
 
 
 __all__ = [
     'Device',
     'Memory',
+    'check_device',
     'find_devices'
 ]
 
@@ -31,7 +40,7 @@ class Memory(Model):
 class Device(Model):
     """A device of the machine of the server that evaluates models."""
     name: str
-    driver: Options
+    driver: DeviceDriver
     """The section 'driver' of a setup that runs on it."""
     memory: Memory | None
     """null: it is the processor."""
@@ -44,8 +53,31 @@ def find_devices() -> tuple[Device, ...]:
     CuPy is installed.
     """
     processor = Device(
-        name='Processor', driver=dict(type=DriverHost.type()), memory=None)
+        name='Processor', driver=ProcessorDriver(type='host'), memory=None)
     return processor, *_cards()
+
+
+def check_device(driver: DeviceDriver, path: OptionPath) -> None:
+    """
+    Check that this machine has the device of a driver.
+
+    Parameters
+    ----------
+    driver : ProcessorDriver or CardDriver
+        The driver.
+    path : tuple
+        Where it is in what was sent.
+
+    Raises
+    ------
+    Invalid
+        If it has not.
+    """
+    if isinstance(driver, CardDriver) \
+            and driver not in (card.driver for card in _cards()):
+        message = f"no graphics card {driver.device} that can be used"
+        raise Invalid(message, (Problem(
+            severity='error', path=(*path, 'device'), message=message),))
 
 
 def _cards() -> list[Device]:
@@ -68,7 +100,7 @@ def _cards() -> list[Device]:
         about = runtime.getDeviceProperties(number)
         cards.append(Device(
             name=about['name'].decode(),
-            driver=dict(type=DriverCuda.type(), device=number),
+            driver=CardDriver(type='cuda', device=number),
             memory=Memory(
                 total=about['totalGlobalMem'], free=free.get(_bus(about)))))
     return cards

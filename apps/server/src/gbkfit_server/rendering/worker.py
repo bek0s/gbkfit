@@ -5,8 +5,8 @@ a workspace, one at a time (see gbkfit_server.processes.worker):
     python -m gbkfit_server.rendering.worker WORKSPACE
 
 What it is asked is something to render (see RenderRequest), and the
-configuration of the driver that it is on (see RenderContext); what it
-answers has the models that it keeps for the next (see Rendered).
+driver that it is on (see RenderContext); what it answers has the models
+that it keeps for the next (see Rendered).
 """
 
 import functools

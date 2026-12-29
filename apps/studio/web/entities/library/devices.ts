@@ -34,8 +34,10 @@ export function deviceOf(devices: Device[], driver: Options): Device | undefined
 // Ada Generation Laptop GPU'), and its number, of one of several cards
 export function deviceName(device: Device, devices: Device[]): string {
   const name = device.name.replace(/^NVIDIA | Generation\b| Laptop GPU\b/g, '');
-  const cards = devices.filter((other) => other.driver.type === device.driver.type);
-  return cards.length > 1 ? `${name} · card ${String(device.driver.device)}` : name;
+  const cards = devices.filter(({ driver }) => driver.type === 'cuda');
+  return device.driver.type === 'cuda' && cards.length > 1
+    ? `${name} · card ${device.driver.device}`
+    : name;
 }
 
 // The memory of a graphics card, and how much of it is free (e.g.

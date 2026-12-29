@@ -23,7 +23,7 @@ from gbkfit_server.workspace.workspace import Workspace
 
 from builders import age, write_data
 from loaded import assert_same
-from stand_ins import render_context
+from stand_ins import PROCESSOR, render_context
 
 
 GOLDEN = pathlib.Path(__file__).parents[4] / 'tests' / 'data' / 'golden'
@@ -34,7 +34,7 @@ yaml = ruamel.yaml.YAML(typ='safe')
 @pytest.fixture
 def context(root):
     """The context of the renders of a worker, on the processor."""
-    return render_context(Workspace(root), dict(type='host'), KeptModels())
+    return render_context(Workspace(root), PROCESSOR, KeptModels())
 
 
 @pytest.fixture
@@ -85,7 +85,7 @@ def test_a_loaded_setup_is_as_one_loaded_anew(case, root):
     # A lens moves the planes that are laid out behind it
     filename = str(GOLDEN / case / 'config.yaml')
     golden = yaml.load(pathlib.Path(filename).read_text(encoding='utf-8'))
-    context = render_context(Workspace(root), dict(type='host'))
+    context = render_context(Workspace(root), PROCESSOR)
     properties = golden['params']['properties']
 
     def source(change):
@@ -175,7 +175,7 @@ def test_parameters_with_an_error_say_it_as_a_setup_loaded_with_them(
         said = []
         for models in (KeptModels(), context._models):
             fresh = render_context(
-                context.workspace, dict(type='host'), models)
+                context.workspace, PROCESSOR, models)
             with pytest.raises(Invalid) as refusal:
                 evaluation_of(fresh, wrong)
             said.append(str(refusal.value))

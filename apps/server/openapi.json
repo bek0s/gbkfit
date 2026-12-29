@@ -1943,7 +1943,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Options"
+                "$ref": "#/components/schemas/PreferenceValues"
               }
             }
           },
@@ -3807,6 +3807,28 @@
         "title": "Box",
         "description": "The pixels between two corners, both in it."
       },
+      "CardDriver": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "cuda",
+            "title": "Type"
+          },
+          "device": {
+            "type": "integer",
+            "title": "Device",
+            "description": "The number of the card, as CUDA counts them."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "device"
+        ],
+        "title": "CardDriver",
+        "description": "The driver of the library that uses a graphics card."
+      },
       "ChannelVelocities": {
         "properties": {
           "quantity": {
@@ -4726,7 +4748,7 @@
             "title": "Name"
           },
           "driver": {
-            "$ref": "#/components/schemas/Options",
+            "$ref": "#/components/schemas/DeviceDriver",
             "description": "The section 'driver' of a setup that runs on it."
           },
           "memory": {
@@ -4749,6 +4771,23 @@
         ],
         "title": "Device",
         "description": "A device of the machine of the server that evaluates models."
+      },
+      "DeviceDriver": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ProcessorDriver"
+          },
+          {
+            "$ref": "#/components/schemas/CardDriver"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "cuda": "#/components/schemas/CardDriver",
+            "host": "#/components/schemas/ProcessorDriver"
+          }
+        }
       },
       "DopplerConvention": {
         "type": "string",
@@ -9384,6 +9423,25 @@
         "title": "Posterior",
         "description": "The samples of the free elements of a fit, all of equal weights: the\narray 'samples', (elements, samples)."
       },
+      "PreferenceValues": {
+        "properties": {
+          "pictures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceDriver"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What renders the pictures: the `driver` of one of `/devices`; not\nset: the first graphics card, or without one the processor."
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "PreferenceValues",
+        "description": "Preferences by their names: what the server itself goes by, and any\nthat its clients keep for themselves (e.g. `theme`). One that is\nnull or not there is not set."
+      },
       "Preferences": {
         "properties": {
           "file": {
@@ -9392,8 +9450,7 @@
             "description": "Where they are kept: the same for every folder served."
           },
           "values": {
-            "$ref": "#/components/schemas/Options",
-            "description": "By their name (e.g. 'theme')."
+            "$ref": "#/components/schemas/PreferenceValues"
           }
         },
         "type": "object",
@@ -9723,6 +9780,22 @@
         ],
         "title": "Problems",
         "description": "What is described, with what is wrong with it."
+      },
+      "ProcessorDriver": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "host",
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ProcessorDriver",
+        "description": "The driver of the library that uses the processor."
       },
       "ProfilesRequest": {
         "properties": {

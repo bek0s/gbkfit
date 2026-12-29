@@ -19,7 +19,7 @@ from gbkfit_server.workspace.workspace import Workspace
 
 from builders import RENDERED, age, write_data
 from loaded import assert_same
-from stand_ins import render_context
+from stand_ins import PROCESSOR, render_context
 
 
 # The galaxy is out of its field, unless it is moved into it
@@ -47,7 +47,7 @@ def context(root):
 
 def context_of(root):
     """The context of the renders of another worker."""
-    return render_context(Workspace(root), dict(type='host'), KeptModels())
+    return render_context(Workspace(root), PROCESSOR, KeptModels())
 
 
 def through(observation, content='disk', **options):

@@ -14,10 +14,14 @@ import sys
 
 import gbkfit.outputs
 from gbkfit.config import FORMAT_VERSION
+from gbkfit_server.model import ProcessorDriver
 from gbkfit_server.processes import messages
 from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.kept import KeptModels
 from gbkfit_server.workspace.workspace import Workspace
+
+
+PROCESSOR = ProcessorDriver(type='host')
 
 
 def said(message):
@@ -50,7 +54,7 @@ class RendersHere:
         """Render, with what is said to and by a worker of the pool."""
         def work():
             with render_context(
-                    self._workspace, dict(type='host'), self._models
+                    self._workspace, PROCESSOR, self._models
             ) as context:
                 return said(said(request).render(context))
         async with self._one:

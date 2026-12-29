@@ -39,7 +39,7 @@ from gbkfit_server.errors import (
     Unavailable,
 )
 from gbkfit_server.events import Publisher
-from gbkfit_server.model import Model, Time, now
+from gbkfit_server.model import DeviceDriver, Model, Time, now
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.shared_work import Gone
 from gbkfit_server.workspace.workspace import Workspace
@@ -190,9 +190,9 @@ class RenderPool:
     events : Publisher
         The events of the server, where long renders are announced.
     driver : Callable, optional
-        A function that gives the configuration of the driver of the
-        renders, asked at each render (e.g. a preference of the user);
-        None for the default (see RenderContext).
+        A function that gives the driver of the renders, asked at each
+        render (e.g. a preference of the user); None for the default
+        (see RenderContext).
     size : int, optional
         The most workers at once (see Limits.renders).
     moment : float, optional
@@ -208,7 +208,7 @@ class RenderPool:
             self,
             workspace: Workspace,
             events: Publisher[RenderChanged],
-            driver: Callable[[], dict[str, Any] | None] = lambda: None,
+            driver: Callable[[], DeviceDriver | None] = lambda: None,
             size: int = 2,
             moment: float = 1.0,
             model_life: float = 60.0

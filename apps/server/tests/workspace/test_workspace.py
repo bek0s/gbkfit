@@ -12,6 +12,7 @@ from astropy.io import fits
 
 import gbkfit.project
 from gbkfit_server.errors import Invalid, NotFound, Unavailable
+from gbkfit_server.preferences import PreferenceValues
 from gbkfit_server.runs.executor import LocalExecutor
 from gbkfit_server.server import Server
 from gbkfit_server.workspace.changes import ProjectChanged, RenamedPiece
@@ -66,7 +67,8 @@ def test_texts_are_written_in_utf_8(root, monkeypatch):
         PieceContent(content=dict(runs=[])), ANY),
     lambda server: create_piece(server.workspace, NewFromCopy(
         project='study', folder='params', source='disk')),
-    lambda server: server.preferences.update(dict(theme='clay')),
+    lambda server: asyncio.run(
+        server.preferences.update(PreferenceValues(theme='clay'))),
 ], ids=['notes', 'new comparison', 'comparison', 'copy', 'preferences'])
 def test_a_write_that_fails_leaves_the_files_as_they_were(
         root, user_home, monkeypatch, write):
@@ -75,7 +77,7 @@ def test_a_write_that_fails_leaves_the_files_as_they_were(
     create_piece(server.workspace, NewFromContent(
         project='study', folder='comparisons', name='old',
         content=dict(runs=['runs/disk/1'])))
-    server.preferences.update(dict(theme='glacier'))
+    asyncio.run(server.preferences.update(PreferenceValues(theme='glacier')))
 
     def files():
         return {

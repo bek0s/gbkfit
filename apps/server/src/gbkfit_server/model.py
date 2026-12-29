@@ -14,6 +14,8 @@ from pydantic_core import CoreSchema, core_schema
 
 
 __all__ = [
+    'CardDriver',
+    'DeviceDriver',
     'Model',
     'OneOf',
     'OptionPath',
@@ -21,6 +23,7 @@ __all__ = [
     'Point',
     'Problem',
     'Problems',
+    'ProcessorDriver',
     'Quantity',
     'Series',
     'Time',
@@ -96,6 +99,24 @@ class Quantity(Model):
     """A number and its unit."""
     value: float
     unit: str
+
+
+class ProcessorDriver(Model):
+    """The driver of the library that uses the processor."""
+    type: Literal['host']
+
+
+class CardDriver(Model):
+    """The driver of the library that uses a graphics card."""
+    type: Literal['cuda']
+    device: int
+    """The number of the card, as CUDA counts them."""
+
+
+# That of a device of the machine, as the section 'driver' of a setup
+# has it
+type DeviceDriver = Annotated[
+    ProcessorDriver | CardDriver, Field(discriminator='type')]
 
 
 class Problem(Model):
