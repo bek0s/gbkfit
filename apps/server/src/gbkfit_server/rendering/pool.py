@@ -11,6 +11,9 @@ A render whose client goes away (e.g. it asked for a newer one) is
 cancelled: dropped if it waits; if it runs, its result is dropped once
 it comes, but a render that has run longer than the moment is stopped.
 
+The first worker starts with the server, as it takes seconds, so that
+the first picture of a page does not wait for it.
+
 A worker keeps the models that it loaded last for the next renders of
 them, which are given to it if it is free. It closes them once it has
 rendered nothing for a minute, and as a fit starts (see close_models),
@@ -315,6 +318,8 @@ class RenderPool:
 
     async def __aenter__(self) -> RenderPool:
         self._closed = False
+        # For the first render (see the module)
+        self._do(self._starts, self._start())
         return self
 
     async def __aexit__(self, *_: object) -> None:
@@ -367,7 +372,9 @@ class RenderPool:
             render.worker, render.stage = worker, 'starting'
             self._do(self._works, self._work(render, worker))
             given = True
-        room = len(self._workers) + len(self._starts) < self._size
+        # One that has started is among the workers
+        starting = sum(not start.done() for start in self._starts)
+        room = len(self._workers) + starting < self._size
         if (given or self._waiting) and not self._free and room \
                 and not self._closed:
             self._do(self._starts, self._start())

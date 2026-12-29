@@ -84,6 +84,15 @@ def pool(root, processes):
     return RenderPool(Workspace(root), Events(), size=2, model_life=60)
 
 
+def test_a_worker_is_ready_before_the_first_render(pool, processes):
+    async def main():
+        async with pool:
+            await until(lambda: len(processes) == 1)
+            assert await pool.render(Asked()) is processes[0]
+        assert processes[0].has_ended
+    asyncio.run(main())
+
+
 def test_a_render_goes_to_the_worker_that_keeps_its_model(pool, processes):
     async def main():
         async with pool:
