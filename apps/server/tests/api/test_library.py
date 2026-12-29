@@ -5,6 +5,9 @@ types of components and the lines.
 
 import pytest
 
+import gbkfit
+from gbkfit.model import LinesTracer, View, component_parser
+
 from answers import described
 
 
@@ -33,6 +36,26 @@ def test_each_type_of_component_is_given_with_its_parts(client):
         == ['kinematics', 'bands']
     assert types['continuum_point']['traits'] == {}
     assert types['continuum_point']['directions'] == []
+
+
+def test_each_type_of_component_says_its_height_and_its_depth(client):
+    types = client.get('/api/v1/library').json()['component_types']
+    assert {
+        type_['shape'] for type_ in types.values() if not type_['has_height']
+    } == {'thin_disk', 'point'}
+    particles = types['line_particles']
+    assert particles['has_height'] and not particles['has_depth']
+    # As the library evaluates the example of each in a cube; those of
+    # particles have no file
+    cube = View(spectral=True, tracer=LinesTracer())
+    examples = [
+        example for member in gbkfit.schema()['$defs']['component']['oneOf']
+        for example in member.get('examples', ())
+        if not example['type'].endswith('particles')]
+    assert len(examples) == 16
+    for example in examples:
+        assert component_parser.load(example).needs_depth(cube) \
+            == types[example['type']]['has_depth'], example['type']
 
 
 def test_the_traits_each_type_of_component_takes_are_given(client):

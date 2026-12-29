@@ -26,7 +26,6 @@ const FRAME_PARAMS = ['xpos', 'ypos', 'depth', 'vsys', 'posa', 'incl', 'wall'];
 // kinematics of a point
 const MOTION_OPTIONS = ['alignment', 'norbits', 'turns', 'seed', 'tolerance'];
 const MOTION_PARTS = ['anisotropy', 'kinematics'];
-const MOVED_SHAPES = ['jeans_spheroid', 'orbit_spheroid'];
 // Its light: its lines or bands and their unit, its self-absorption, and the
 // extinction law of its dust
 const LIGHT_PARTS = ['lines', 'bands', 'self_absorption', 'law'];
@@ -81,7 +80,8 @@ export function sectionsOf(
   const own = ownedBy(params, path, true);
   const frame = own.filter((param) => FRAME_PARAMS.some((key) => isOfKey(param, key)));
   const others = own.filter((param) => !frame.includes(param));
-  const isMoved = MOVED_SHAPES.includes(types[String(component.type)]?.shape ?? '');
+  // Of a shape with options of motion, e.g. a spheroid of orbits, they are of that
+  const isMoved = pick(MOTION_OPTIONS).length > 0;
   const frameOptions = frame.length > 0 ? pick(FRAME_OPTIONS) : [];
   const { rnodes } = propertiesOf(memberOf(defs, 'component', component.type));
   const elsewhere = [

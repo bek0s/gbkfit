@@ -28,6 +28,8 @@ export interface ViewsScope {
   isDusty: boolean;
   // Whether it is all in a plane: seen edge-on, a line
   isFlat: boolean;
+  // Whether it is drawn in voxels, which cost far more than pixels
+  hasDepth: boolean;
   curves: LastAnswer<GalaxyCurves>;
   // It as seen, small: the whole field of its maps, and which extra outputs its evaluation has
   whole: GalaxyPicture | undefined;

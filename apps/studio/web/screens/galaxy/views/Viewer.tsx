@@ -12,7 +12,6 @@ import {
   type GalaxyPicture,
   type GalaxyToDraw,
 } from '@/entities/galaxy/queries';
-import type { Options } from '@/entities/library/schema';
 import { errorText } from '@/entities/parameter/errorText';
 import type { GalaxyQuantity } from '@/shared/api/contract';
 import { extentOf } from '@/shared/lib/series';
@@ -61,36 +60,13 @@ const headOn = (width: number) => ({
 
 // The pixels across a render: about half those of the map on the screen,
 // in steps (so that a small change of the window does not render again).
-// A galaxy with depth (a thick disk, a cone, a spheroid) is rendered on a
-// grid of voxels as deep as the field is wide, whose cost grows as the
-// cube of its size: fewer pixels. While it changes (e.g. a slider is
-// moved), fewer still; as it settles, sharp again.
+// A galaxy with depth (e.g. a thick disk) is rendered on a grid of voxels
+// as deep as the field is wide, whose cost grows as the cube of its size:
+// fewer pixels. While it changes (e.g. a slider is moved), fewer still; as
+// it settles, sharp again.
 function renderSize(shown: number, deep: boolean, moving: boolean): number {
   const full = Math.min(deep ? 256 : 384, Math.max(128, Math.round(shown / 2 / 32) * 32));
   return moving ? Math.min(full, deep ? 128 : 192) : full;
-}
-
-// Whether a galaxy has depth (see renderSize)
-function hasDepth(galaxy: Options): boolean {
-  const components = Array.isArray(galaxy.components) ? galaxy.components : [galaxy.components];
-  return components.some((c) => {
-    const component = c as Options | undefined;
-    if (!component) return false;
-    const type = String(component.type);
-    return type.endsWith('thick_disk') || type.endsWith('cone') || type.endsWith('spheroid');
-  });
-}
-
-// Whether a galaxy has height (a thick disk, a cone, a spheroid,
-// particles): one of thin disks and points alone lies in a plane, and is
-// a line seen edge-on
-export function hasHeight(galaxy: Options): boolean {
-  const components = Array.isArray(galaxy.components) ? galaxy.components : [galaxy.components];
-  return components.some((c) => {
-    const component = c as Options | undefined;
-    const type = String(component?.type);
-    return component !== undefined && !type.endsWith('thin_disk') && !type.endsWith('point');
-  });
 }
 
 // (a change within this long of the last is one of a gesture: see
@@ -125,17 +101,13 @@ export function RenderMap({
   const side = Math.max(120, Math.min(width, height - 40));
   const key = JSON.stringify([galaxy, orientation]);
   const [settledKey] = useDebouncedValue(key, SETTLE_MS);
-  const size = renderSize(
-    side || 400,
-    useMemo(() => hasDepth(galaxy.content), [galaxy.content]),
-    settledKey !== key,
-  );
+  const { params, hasDepth } = useViews();
+  const size = renderSize(side || 400, hasDepth, settledKey !== key);
   const {
     data: shown,
     error,
     isStale,
   } = useLastAnswer(useGalaxyMaps({ ...galaxy, view: orientation, size }));
-  const { params } = useViews();
   const why = error && errorText(error, params);
   const n = shown?.size ?? size;
   // (face-on, the velocity on the line of sight is none: the speed in the

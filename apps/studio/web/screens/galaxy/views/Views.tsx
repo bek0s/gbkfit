@@ -20,7 +20,6 @@ import { PaneToolsProvider } from './paneTools';
 import { useDock } from './useDock';
 import { useField } from './useField';
 import { ViewBody } from './ViewBody';
-import { hasHeight } from './Viewer';
 import { ViewHead } from './ViewHead';
 import styles from './Views.module.css';
 import { ViewsBar } from './ViewsBar';
@@ -62,7 +61,8 @@ export function Views({ galaxy, why, onSeenBy, onShowAll, ...given }: ViewsProps
   const zoomOf = useField();
   const { ref: frame, width } = useElementSize();
   const isNarrow = width > 0 && width < NARROW;
-  const isFlat = galaxy !== undefined && !hasHeight(galaxy.content);
+  const kinds = componentsOf(galaxy?.content ?? {}).map(({ type }) => types?.[String(type)]);
+  const isFlat = galaxy !== undefined && !kinds.some((kind) => kind?.has_height);
   const dock = useDock({ isFlat, isNarrow });
   const isRendering = useIsFetching({ predicate: ({ queryKey: [what] }) => DRAWN.has(what) }) > 0;
   if (galaxy === undefined)
@@ -82,8 +82,9 @@ export function Views({ galaxy, why, onSeenBy, onShowAll, ...given }: ViewsProps
     galaxy,
     seenBy:
       given.seenBy !== null && given.observations.includes(given.seenBy) ? given.seenBy : null,
-    isDusty: componentsOf(galaxy.content).some((c) => types?.[String(c.type)]?.role === 'dust'),
+    isDusty: kinds.some((kind) => kind?.role === 'dust'),
     isFlat,
+    hasDepth: kinds.some((kind) => kind?.has_depth),
     whole,
     scale,
     zoomOf,

@@ -26,6 +26,7 @@ from gbkfit.grid import (
     VelocityConvention,
     air_refractive_index,
 )
+from gbkfit.model import Disk, Particles, Point
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.model import Model, OneOf, Options, Quantity
 from gbkfit_server.scene.axes import readable_rest, value_in
@@ -69,6 +70,13 @@ class ComponentType(Model):
     role_title: str
     shape: str
     shape_title: str
+    has_height: bool
+    """false: it lies in a plane; edge-on, it is a line."""
+    has_depth: bool
+    """
+    Whether its maps are of voxels along the line of sight: they cost
+    as the cube of their size, those of others as its square.
+    """
     parts: tuple[ComponentPart, ...]
     """In the order people read them; its other options are settings."""
     traits: dict[str, tuple[str, ...]]
@@ -220,6 +228,9 @@ def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:
     return ComponentType(
         role=cls.role_name, role_title=cls.role_title,
         shape=cls.shape_name, shape_title=cls.shape_title,
+        has_height=_has_height(cls),
+        # Particles have a height, but are drawn one by one
+        has_depth=_has_height(cls) and not issubclass(cls, Particles),
         parts=tuple(
             ComponentPart(option=part.option, heights=part.heights)
             for part in cls.parts()),
@@ -229,6 +240,16 @@ def _component_type(cls: type[gbkfit.model.Component]) -> ComponentType:
         directions=() if table is None else tuple(table.directions),
         dispersion_directions=() if table is None
         else tuple(table.dispersion_directions))
+
+
+def _has_height(cls: type[gbkfit.model.Component]) -> bool:
+    """
+    Check whether the components of a class reach out of a plane: disks
+    say it of themselves, and points do not.
+    """
+    if issubclass(cls, Disk):
+        return cls.has_height()
+    return not issubclass(cls, Point)
 
 
 def _fitter_kind(type_: str, cls: type[Fitter]) -> FitterKind:

@@ -4036,6 +4036,16 @@
             "type": "string",
             "title": "Shape Title"
           },
+          "has_height": {
+            "type": "boolean",
+            "title": "Has Height",
+            "description": "false: it lies in a plane; edge-on, it is a line."
+          },
+          "has_depth": {
+            "type": "boolean",
+            "title": "Has Depth",
+            "description": "Whether its maps are of voxels along the line of sight: they cost\nas the cube of their size, those of others as its square."
+          },
           "parts": {
             "items": {
               "$ref": "#/components/schemas/ComponentPart"
@@ -4077,6 +4087,8 @@
           "role_title",
           "shape",
           "shape_title",
+          "has_height",
+          "has_depth",
           "parts",
           "traits",
           "directions",
