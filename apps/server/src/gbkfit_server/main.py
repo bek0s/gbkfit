@@ -26,7 +26,7 @@ import uvicorn
 from gbkfit_server.api import create_app
 from gbkfit_server.events import Events
 from gbkfit_server.runs.executor import LocalExecutor
-from gbkfit_server.server import Server
+from gbkfit_server.server import Server, ServerEvent
 
 
 def _make_parser() -> argparse.ArgumentParser:
@@ -110,7 +110,7 @@ class _WebServer(uvicorn.Server):
     response, and a page that is open follows them for ever.
     """
 
-    def __init__(self, config: uvicorn.Config, events: Events):
+    def __init__(self, config: uvicorn.Config, events: Events[ServerEvent]):
         super().__init__(config)
         self._events = events
 

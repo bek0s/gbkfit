@@ -7,17 +7,39 @@ it tells of: server.ServerEvent names them all.
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Generator
-from typing import Any
+from typing import Protocol
 
 from gbkfit_server.model import Model
 
 
 __all__ = [
-    'Events'
+    'Events',
+    'Publisher'
 ]
 
 
-class Events:
+class Publisher[Event](Protocol):
+    """
+    The events of the server, for what publishes some of them: of the
+    types that it names, each of which the server has to have (see
+    server.ServerEvent).
+    """
+
+    @property
+    def order(self) -> int:
+        """The last of the count of the changes."""
+        ...
+
+    def count(self) -> int:
+        """Count one change more, and return its order."""
+        ...
+
+    def publish(self, event: Event) -> None:
+        """Send an event to every subscriber."""
+        ...
+
+
+class Events[Event: Model]:
     """
     The events of the server, to each of its subscribers.
 
@@ -29,7 +51,7 @@ class Events:
 
     def __init__(self) -> None:
         self.order = 0
-        self._queues: set[asyncio.Queue[Model]] = set()
+        self._queues: set[asyncio.Queue[Event]] = set()
 
     def count(self) -> int:
         """
@@ -39,18 +61,18 @@ class Events:
         self.order += 1
         return self.order
 
-    def publish(self, event: Model) -> None:
+    def publish(self, event: Event) -> None:
         """Send an event to every subscriber."""
         for queue in self._queues:
             queue.put_nowait(event)
 
     @contextlib.contextmanager
-    def subscribed(self) -> Generator[AsyncIterator[Any]]:
+    def subscribed(self) -> Generator[AsyncIterator[Event]]:
         """
         Lend the events published in the block, as they come, until they
         end (see close).
         """
-        queue: asyncio.Queue[Model] = asyncio.Queue()
+        queue: asyncio.Queue[Event] = asyncio.Queue()
         self._queues.add(queue)
         try:
             yield _taken(queue)
@@ -63,7 +85,8 @@ class Events:
             queue.shutdown()
 
 
-async def _taken(queue: asyncio.Queue[Any]) -> AsyncIterator[Any]:
+async def _taken[Event](
+        queue: asyncio.Queue[Event]) -> AsyncIterator[Event]:
     """Yield what a queue gives, until it is shut down."""
     with contextlib.suppress(asyncio.QueueShutDown):
         while True:

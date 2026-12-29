@@ -27,7 +27,7 @@ from gbkfit.config import (
 )
 from gbkfit_server.describe.data_files import PreparedFiles, prepared_files
 from gbkfit_server.errors import Invalid, NotFound, refusal
-from gbkfit_server.events import Events
+from gbkfit_server.events import Publisher
 from gbkfit_server.model import Model, Options, Time
 from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
@@ -125,12 +125,13 @@ class Preparations:
         The workspace.
     executor : Executor
         What runs the tasks.
-    events : Events
+    events : Publisher
         Where they are told (see PreparationChanged).
     """
 
     def __init__(
-            self, workspace: Workspace, executor: Executor, events: Events):
+            self, workspace: Workspace, executor: Executor,
+            events: Publisher[PreparationChanged]):
         self._workspace = workspace
         self._executor = executor
         self._events = events

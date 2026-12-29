@@ -36,7 +36,7 @@ from gbkfit_server.errors import (
     ServiceError,
     Unavailable,
 )
-from gbkfit_server.events import Events
+from gbkfit_server.events import Publisher
 from gbkfit_server.model import Model, Time
 from gbkfit_server.processes.worker import WorkerEnded, WorkerProcess
 from gbkfit_server.shared_work import Gone
@@ -183,7 +183,7 @@ class RenderPool:
     ----------
     workspace : Workspace
         The workspace, whose galaxies the workers render.
-    events : Events
+    events : Publisher
         The events of the server, where long renders are announced.
     driver : Callable, optional
         A function that gives the configuration of the driver of the
@@ -203,7 +203,7 @@ class RenderPool:
     def __init__(
             self,
             workspace: Workspace,
-            events: Events,
+            events: Publisher[RenderChanged],
             driver: Callable[[], dict[str, Any] | None] = lambda: None,
             size: int = 2,
             moment: float = 1.0,

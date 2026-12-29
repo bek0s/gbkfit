@@ -156,7 +156,7 @@ class Server:
         self._loop: asyncio.AbstractEventLoop | None = None
         self.workspace = Workspace(root, self._project_changed)
         self.overviews = Overviews(self.workspace)
-        self.events = Events()
+        self.events: Events[ServerEvent] = Events()
         self.preparations = Preparations(
             self.workspace, executor, self.events)
         self.preferences = preferences if preferences is not None \

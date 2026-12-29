@@ -54,7 +54,8 @@ A render (e.g. of a galaxy in 3d)
 An event (e.g. of a run that changed)
     A shape whose ``type`` is its name, beside what it tells of; in
     ``ServerEvent`` of ``server.py``, and what it changes in ``Snapshot``.
-    ``Events.publish`` tells it.
+    What publishes it is given a ``Publisher`` of it: ``pyright`` tells if
+    ``ServerEvent`` lacks it.
 A route
     In the module of its subject in ``api/routes``. What it takes and
     answers are shapes (see ``model.Model``) of the package that does the

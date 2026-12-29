@@ -17,7 +17,7 @@ import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.background import Repeated
 from gbkfit_server.errors import NotFound
-from gbkfit_server.events import Events
+from gbkfit_server.events import Publisher
 from gbkfit_server.workspace.run_folders import set_paused
 from gbkfit_server.workspace.workspace import Workspace
 
@@ -216,7 +216,7 @@ class KnownRuns:
     ----------
     workspace : Workspace
         The workspace.
-    events : Events
+    events : Publisher
         Where the runs are told (see RunChanged, RunDeleted and
         ProgressChanged).
 
@@ -227,7 +227,9 @@ class KnownRuns:
         was read is never older than what is known.
     """
 
-    def __init__(self, workspace: Workspace, events: Events):
+    def __init__(
+            self, workspace: Workspace,
+            events: Publisher[RunChanged | RunDeleted | ProgressChanged]):
         self._workspace = workspace
         self._events = events
         self._runs: dict[str, KnownRun] = {}
