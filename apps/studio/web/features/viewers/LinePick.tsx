@@ -2,6 +2,7 @@
 // there are several: the moments of several at once would mix them.
 import { lineShown } from '@/entities/dataset/moments';
 import { Select } from '@/shared/ui/field/Select';
+import styles from './LinePick.module.css';
 
 export function LinePick({
   lines,
@@ -15,7 +16,7 @@ export function LinePick({
   const shown = lineShown(lines, chosen);
   if (shown === null) return null;
   return (
-    <span className="line-pick">
+    <span className={styles.pick}>
       Line
       <Select
         label="The line the moments are about"

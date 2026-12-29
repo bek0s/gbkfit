@@ -1,0 +1,13 @@
+@layer screens {
+  .thumbnail {
+    display: grid;
+    place-items: center;
+    flex: none;
+    overflow: hidden;
+    border-radius: var(--thumbnail-corner, 5px);
+    background: var(--thumbnail-ground, var(--bg));
+  }
+  .thumbnail canvas {
+    image-rendering: pixelated;
+  }
+}

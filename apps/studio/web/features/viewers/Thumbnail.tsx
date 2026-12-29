@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import { useRamp } from '@/shared/design/ramp';
 import { paintRaster } from '@/shared/map/paint';
 import { robustRange } from '@/shared/map/range';
+import styles from './Thumbnail.module.css';
 
 export function Thumbnail({
   values,
@@ -36,7 +37,12 @@ export function Thumbnail({
   }, [values, width, height, diverging, ramp]);
   const scale = size / Math.max(width, height * ratio, 1);
   return (
-    <span className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }}>
+    <span
+      className={styles.thumbnail}
+      role="img"
+      aria-label={label}
+      style={{ width: size, height: size }}
+    >
       <canvas ref={canvas} style={{ width: width * scale, height: height * ratio * scale }} />
     </span>
   );

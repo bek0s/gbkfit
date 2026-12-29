@@ -3181,16 +3181,6 @@ tr[data-limit] .fit-line i:not([data-start]) {
   stroke-width: 1.8;
   vector-effect: non-scaling-stroke;
 }
-.line-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font: var(--text-label);
-}
-.line-pick [data-box] {
-  width: 140px;
-  height: 28px;
-}
 
 /* a galaxy seen by an observation (see galaxy/views/Seen.tsx): the
    notes of the library over the viewer, or why the observation cannot see
@@ -3749,17 +3739,4 @@ td.fits-latest {
 .ob-needs button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-
-/* a map drawn small (see viewers/Thumbnail) */
-.thumbnail {
-  display: grid;
-  place-items: center;
-  flex: none;
-  overflow: hidden;
-  border-radius: var(--thumbnail-corner, 5px);
-  background: var(--thumbnail-ground, var(--bg));
-}
-.thumbnail canvas {
-  image-rendering: pixelated;
 }

@@ -1,0 +1,12 @@
+@layer screens {
+  .pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: var(--text-label);
+  }
+  .pick [data-box] {
+    width: 140px;
+    height: 28px;
+  }
+}
