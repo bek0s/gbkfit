@@ -176,7 +176,8 @@ h2 { margin: 0; font: var(--text-heading); }
 .sheet-beside { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .tool-button.sheet-fold { position: absolute; z-index: 1; top: 6px; left: 9px; }
 .sheet-fold:has(+ .picture > .tool-bar:first-child) { top: 9px; }
-.sheet-fold + .picture > .tool-bar:first-child, .sheet-fold + .home-fits > .ui-table-heading { padding-left: 46px; }
+.sheet-fold + .picture > .tool-bar:first-child, .sheet-fold + .home-fits > .ui-table-heading:first-child { padding-left: 46px; }
+.sheet-fold + .home-fits > .home-first > h2 { padding-left: calc(46px - var(--in)); }
 .sheet-layout[data-folded] { grid-template-columns: minmax(0, 1fr); }
 .sheet-layout[data-folded] > .sheet { display: none; }
 

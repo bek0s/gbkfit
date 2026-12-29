@@ -29,7 +29,7 @@ export function SheetLayout({ sheet, picture, className }: { sheet: ReactNode; p
     <div className="sheet-beside">
       <button type="button" className="tool-button sheet-fold" title={fold} aria-label={fold} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
         <svg className="tool-sign" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M2.5 3h11v10h-11zM6.5 3v10" />
+          <path d={`M2.5 3h11v10h-11zM${side === 'left' ? 6.5 : 9.5} 3v10`} />
         </svg>
       </button>
       {picture}
