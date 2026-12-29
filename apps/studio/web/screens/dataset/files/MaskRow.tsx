@@ -8,19 +8,19 @@ import { dataOf, readFileOf } from './itemData';
 import type { ItemRowProps } from './ItemRows';
 
 // The mask of an item, and what it marks where it is not 0
-export function MaskRow({ project, itemKey, mapName, item, arrays, onChange }: ItemRowProps) {
+export function MaskRow({ project, itemKey, mapName, item, arrays, onEdit }: ItemRowProps) {
   const path = [itemKey, 'mask'];
   const file = readFileOf('mask', item, arrays);
   const maskKind = maskKindOf(item, arrays);
-  const setFile = (next: FileArray | undefined) => onChange?.(withFile(item, 'mask', next));
+  const setFile = (next: FileArray | undefined) => onEdit?.((now) => withFile(now, 'mask', next));
   return (
     <FileRow
       title="Mask"
       of={mapName}
       path={path}
       project={project}
-      onFile={onChange && ((next) => setFile({ file: next }))}
-      onRemove={onChange && file.chosen ? () => setFile(undefined) : undefined}
+      onFile={onEdit && ((next) => setFile({ file: next }))}
+      onRemove={onEdit && file.chosen ? () => setFile(undefined) : undefined}
     >
       {(sources) => (
         <CompanionLines
@@ -30,7 +30,7 @@ export function MaskRow({ project, itemKey, mapName, item, arrays, onChange }: I
           data={dataOf(item, arrays)}
           sources={sources}
           onFile={setFile}
-          onPlane={(plane) => onChange?.(withPlane(item, arrays, 'mask', plane))}
+          onPlane={(plane) => onEdit?.((now) => withPlane(now, arrays, 'mask', plane))}
           reading={{
             path: [itemKey, 'mask_kind'],
             fact: MASK_KINDS.find((each) => each.kind === maskKind)?.fact,
@@ -45,7 +45,7 @@ export function MaskRow({ project, itemKey, mapName, item, arrays, onChange }: I
                 }))}
                 value={maskKind}
                 label="What the mask marks where it is not 0"
-                onChange={(next) => onChange?.({ ...item, maskKind: next })}
+                onChange={(next) => onEdit?.((now) => ({ ...now, maskKind: next }))}
               />
             ),
           }}

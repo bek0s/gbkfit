@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { newDraft, withItem, withoutItem, type Draft } from './draft';
+import { newDraft, withItem, withItemEdited, withoutItem, type Draft } from './draft';
 import { EMPTY_ITEM } from './item';
 import { NO_EDITS } from './prepEdits';
 import { NO_SPECTRAL } from './spectralAxis';
@@ -22,6 +22,13 @@ test('what is said of a file starts again with another', () => {
   expect(withItem(draft, 'cube', plane)).toEqual({ ...draft, items: { cube: plane } });
   expect(withItem(draft, 'more', EMPTY_ITEM).edits).toBe(draft.edits);
   expect(newDraft('cube').edits).toBe(NO_EDITS);
+});
+
+test('an item is edited as it is by then, and none that is gone', () => {
+  const inUnit = withItemEdited(draft, 'cube', (now) => ({ ...now, unit: 'Jy/beam' }));
+  const { items } = withItemEdited(inUnit, 'cube', (now) => ({ ...now, errorValue: '0.002' }));
+  expect(items.cube).toEqual({ ...item, unit: 'Jy/beam', errorValue: '0.002' });
+  expect(withItemEdited(draft, 'moment0', () => item)).toBe(draft);
 });
 
 test('errors given are instead of those that prep would make', () => {

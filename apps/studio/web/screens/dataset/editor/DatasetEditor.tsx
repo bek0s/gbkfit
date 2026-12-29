@@ -64,10 +64,9 @@ export function DatasetEditor({
     draft.edits,
     resolved.slots.map((slot) => slot.key),
   );
-  const edit = (edits: Partial<Edits>) => state.setEdits({ ...draft.edits, ...edits });
   const { region, band } = selections.original;
   const cropToSelection = () =>
-    edit({
+    state.setEdits({
       ...(region ? cropTo(region) : {}),
       ...(band && kind === 'cube' ? { channels: [String(band[0]), String(band[1])] } : {}),
     });
@@ -87,7 +86,7 @@ export function DatasetEditor({
                 : null
             }
             edits={isPrepared ? null : draft.edits}
-            onCrop={isPrepared ? undefined : (crop) => edit(cropTo(crop))}
+            onCrop={isPrepared ? undefined : (crop) => state.setEdits(cropTo(crop))}
             selection={selections[shown]}
             onSelection={(selection) => select(shown, selection)}
             start={lastSet}
@@ -118,9 +117,13 @@ export function DatasetEditor({
           <Files
             project={project}
             resolved={resolved}
-            onItem={(key, item) => {
+            onItem={(key, edit) => {
               setLastSet(key);
-              state.setItem(key, item);
+              state.editItem(key, edit);
+            }}
+            onAdd={(key) => {
+              setLastSet(key);
+              state.addItem(key);
             }}
             onRemove={state.removeItem}
             onFootprint={state.setFootprint}

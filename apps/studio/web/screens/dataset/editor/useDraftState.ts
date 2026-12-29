@@ -1,22 +1,30 @@
 import { useState } from 'react';
-import { newDraft, withItem, withoutItem, type Draft } from '@/entities/dataset/draft';
-import type { FileArray, Item } from '@/entities/dataset/item';
+import {
+  newDraft,
+  withItem,
+  withItemEdited,
+  withoutItem,
+  type Draft,
+} from '@/entities/dataset/draft';
+import { EMPTY_ITEM, type FileArray, type Item } from '@/entities/dataset/item';
 import type { Kind } from '@/entities/dataset/kinds';
 import type { Edits } from '@/entities/dataset/prepEdits';
 import type { Spectral } from '@/entities/dataset/spectralAxis';
 import { useHistory } from '@/features/drafts/useHistory';
 import { isSame } from '@/shared/lib/same';
 
-// A draft of a kind as the user edits it, with its history
+// A draft of a kind as the user edits it, with its history. Each edit is one of the draft as it
+// is by then: a file that was being copied comes into what was edited since.
 export interface DraftState {
   kind: Kind;
   draft: Draft;
   // Another kind: a new draft of it
   setKind: (kind: Kind) => void;
-  setItem: (key: string, item: Item) => void;
+  addItem: (key: string) => void;
+  editItem: (key: string, edit: (item: Item) => Item) => void;
   removeItem: (key: string) => void;
-  setSpectral: (spectral: Spectral) => void;
-  setEdits: (edits: Edits) => void;
+  setSpectral: (changed: Partial<Spectral>) => void;
+  setEdits: (changed: Partial<Edits>) => void;
   setFootprint: (footprint: FileArray | undefined) => void;
   // What was said of the files before, of the new ones too (see useKeptOver): no step of the
   // history
@@ -37,10 +45,12 @@ export function useDraftState(startKind: Kind, startDraft: Draft): DraftState {
     kind,
     draft,
     setKind: (next) => next !== kind && edit(() => ({ kind: next, draft: newDraft(next) })),
-    setItem: (key, item) => change((now) => withItem(now, key, item)),
+    addItem: (key) => change((now) => withItem(now, key, EMPTY_ITEM)),
+    editItem: (key, edit) => change((now) => withItemEdited(now, key, edit)),
     removeItem: (key) => change((now) => withoutItem(now, key)),
-    setSpectral: (spectral) => change((now) => ({ ...now, spectral })),
-    setEdits: (edits) => change((now) => ({ ...now, edits })),
+    setSpectral: (changed) =>
+      change((now) => ({ ...now, spectral: { ...now.spectral, ...changed } })),
+    setEdits: (changed) => change((now) => ({ ...now, edits: { ...now.edits, ...changed } })),
     setFootprint: (footprint) => change((now) => ({ ...now, footprint })),
     keepOver: (said) => fill(({ kind, draft }) => ({ kind, draft: { ...draft, ...said } })),
     undo,

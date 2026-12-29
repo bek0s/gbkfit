@@ -55,7 +55,7 @@ export function SpectralFields({
   onChange,
 }: {
   resolved: Resolved;
-  onChange?: (spectral: Spectral) => void;
+  onChange?: (changed: Partial<Spectral>) => void;
 }) {
   const { draft, arrays } = resolved;
   const { spectral } = draft;
@@ -81,7 +81,7 @@ export function SpectralFields({
   if (data === undefined) return null;
   // (the axis as its header writes it)
   const axis = keptAxes(data).at(2);
-  const set = (changed: Partial<Spectral>) => onChange?.({ ...spectral, ...changed });
+  const set = (changed: Partial<Spectral>) => onChange?.(changed);
   // (another unit keeps a line of the catalogue, in that unit)
   const setUnit = (unit: string) => {
     const kept = chosen === null ? undefined : restsIn(unit).find(({ name }) => name === chosen);

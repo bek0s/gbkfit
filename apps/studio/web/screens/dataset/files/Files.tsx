@@ -5,7 +5,7 @@
 // that its text opens, or by a small control in the line. The project keeps a copy of
 // each file.
 import { presentSlots } from '@/entities/dataset/draft';
-import { EMPTY_ITEM, isEmpty, type FileArray, type Item } from '@/entities/dataset/item';
+import { isEmpty, type FileArray, type Item } from '@/entities/dataset/item';
 import { slotName, type Slot } from '@/entities/dataset/kinds';
 import type { Edits } from '@/entities/dataset/prepEdits';
 import type { Resolved } from '@/entities/dataset/resolved';
@@ -25,18 +25,20 @@ export function Files({
   project,
   resolved,
   onItem,
+  onAdd,
   onRemove,
   onFootprint,
   onEdits,
 }: {
   project: string;
   resolved: Resolved;
-  // What changes an item, and takes a map out; none: they are only read
-  onItem?: (key: string, item: Item) => void;
+  // What edits an item, adds a map and takes one out; none: they are only read
+  onItem?: (key: string, edit: (item: Item) => Item) => void;
+  onAdd?: (key: string) => void;
   onRemove?: (key: string) => void;
   onFootprint?: (file: FileArray | undefined) => void;
   // What changes the edits of the data, which the errors of a cube can come from
-  onEdits?: (edits: Edits) => void;
+  onEdits?: (changed: Partial<Edits>) => void;
 }) {
   const { kind, draft, arrays } = resolved;
   const info = useKindInfo(kind);
@@ -47,7 +49,7 @@ export function Files({
     resolved,
     slot,
     isNeeded,
-    onChange: onItem && ((item: Item) => onItem(slot.key, item)),
+    onEdit: onItem && ((edit: (item: Item) => Item) => onItem(slot.key, edit)),
   });
   const footprint = <FootprintRow project={project} resolved={resolved} onFile={onFootprint} />;
   if (kind !== 'moments')
@@ -58,9 +60,7 @@ export function Files({
             <ItemRows
               {...rowsOf(slot)}
               onMade={
-                kind === 'cube' && onEdits
-                  ? (noise) => onEdits({ ...draft.edits, noise, added: '' })
-                  : undefined
+                kind === 'cube' && onEdits ? (noise) => onEdits({ noise, added: '' }) : undefined
               }
             />
           </div>
@@ -81,14 +81,14 @@ export function Files({
       title="Files"
       note={read.length > 0 && `${read.length} ${read.length === 1 ? 'map' : 'maps'}`}
       actions={
-        onItem &&
+        onAdd &&
         absent.length > 0 && (
           <Menu
             label="Add map"
             side="end"
             entries={absent.map((slot) => ({
               label: slotName(slot),
-              onClick: () => onItem(slot.key, EMPTY_ITEM),
+              onClick: () => onAdd(slot.key),
             }))}
             target={<Button kind="small">+ Add map</Button>}
           />

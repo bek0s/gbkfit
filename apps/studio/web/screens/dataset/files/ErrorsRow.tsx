@@ -46,7 +46,7 @@ export function ErrorsRow({
   kind,
   made,
   onMade,
-  onChange,
+  onEdit,
 }: ItemRowProps & {
   // That of the dataset
   kind: Kind;
@@ -61,11 +61,11 @@ export function ErrorsRow({
   const errorKind = errorKindOf(item, arrays);
   const unit = unitText(data.array?.unit);
   const rms = data.array?.rms ?? null;
-  const setFile = (next: FileArray | undefined) => onChange?.(withFile(item, 'error', next));
-  const setValue = (next: string) => onChange?.(withErrorValue(item, next));
+  const setFile = (next: FileArray | undefined) => onEdit?.((now) => withFile(now, 'error', next));
+  const setValue = (next: string) => onEdit?.((now) => withErrorValue(now, next));
   const remove = () => {
     if (made === 'noise' && onMade) return () => onMade(false);
-    return onChange && (file.chosen || value !== null) ? () => setFile(undefined) : undefined;
+    return onEdit && (file.chosen || value !== null) ? () => setFile(undefined) : undefined;
   };
   const fromNoise: MenuEntry[] = onMade
     ? [
@@ -94,7 +94,7 @@ export function ErrorsRow({
       path={path}
       catches={[itemKey, 'error_kind']}
       project={project}
-      onFile={onChange && ((next) => setFile({ file: next }))}
+      onFile={onEdit && ((next) => setFile({ file: next }))}
       onRemove={remove()}
     >
       {(sources) => {
@@ -129,7 +129,7 @@ export function ErrorsRow({
             data={data}
             sources={sources}
             onFile={setFile}
-            onPlane={(plane) => onChange?.(withPlane(item, arrays, 'error', plane))}
+            onPlane={(plane) => onEdit?.((now) => withPlane(now, arrays, 'error', plane))}
             entries={entries}
             source={made ? MADE_FROM[made] : undefined}
             reading={{
@@ -146,12 +146,12 @@ export function ErrorsRow({
                   }))}
                   value={errorKind}
                   label="What the errors are"
-                  onChange={(next) => onChange?.({ ...item, errorKind: next })}
+                  onChange={(next) => onEdit?.((now) => ({ ...now, errorKind: next }))}
                 />
               ),
             }}
             unit={unit}
-            onUnit={() => onChange?.({ ...item, unit: data.array?.unit ?? '' })}
+            onUnit={() => onEdit?.((now) => ({ ...now, unit: data.array?.unit ?? '' }))}
           />
         );
       }}

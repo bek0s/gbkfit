@@ -10,7 +10,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { call } from '@/shared/api/client';
+import { call, upload } from '@/shared/api/client';
 import type { DataFile, Reading } from '@/shared/api/contract';
 
 const foldersKey = ['folder'];
@@ -107,11 +107,19 @@ export function useDataHeader(file: string | null, array: number) {
   });
 }
 
-// Copy a file of the workspace into a project; resolves to the copy
-export function useImportDataFile(project: string) {
+// Copy a file into a project: one of the workspace, by its path, or one of this computer, of
+// which onSent hears the fraction sent; resolves to the copy
+export function useCopyDataFile(project: string, onSent: (fraction: number) => void) {
   return useMutation({
-    mutationFn: async (path: string) => {
-      const { file } = await call('post', '/data-files', { body: { project, path } });
+    mutationFn: async (from: string | File) => {
+      const { file } =
+        typeof from === 'string'
+          ? await call('post', '/data-files', { body: { project, path: from } })
+          : await upload(
+              '/uploads/{name}',
+              { path: { name: from.name }, query: { project }, body: from },
+              onSent,
+            );
       return file;
     },
   });

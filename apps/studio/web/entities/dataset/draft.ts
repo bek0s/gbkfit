@@ -58,6 +58,13 @@ export function withItem(draft: Draft, key: string, item: Item): Draft {
     : next;
 }
 
+// A draft with one of its items edited; as it is, if that is gone since, as while a file of it
+// was copied
+export function withItemEdited(draft: Draft, key: string, edit: (item: Item) => Item): Draft {
+  const item = draft.items[key];
+  return item === undefined ? draft : withItem(draft, key, edit(item));
+}
+
 export function withoutItem(draft: Draft, key: string): Draft {
   const { [key]: _gone, ...items } = draft.items;
   return withItems(draft, items);

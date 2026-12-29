@@ -16,8 +16,8 @@ export interface ItemRowProps {
   mapName: string | undefined;
   item: Item;
   arrays: Arrays;
-  // none: it is only read
-  onChange: ((item: Item) => void) | undefined;
+  // Edits it as it is by then; none: it is only read
+  onEdit: ((edit: (item: Item) => Item) => void) | undefined;
 }
 
 // What an item of a dataset, its cube, its image or one of its maps, is read from: its
@@ -28,7 +28,7 @@ export function ItemRows({
   slot,
   others = [],
   isNeeded,
-  onChange,
+  onEdit,
   onMade,
 }: {
   project: string;
@@ -38,7 +38,7 @@ export function ItemRows({
   others?: OtherMap[];
   // Whether its data are asked for, as nothing of the dataset is given
   isNeeded: boolean;
-  onChange?: (item: Item) => void;
+  onEdit?: (edit: (item: Item) => Item) => void;
   // Has the errors of a cube made from its noise, or not
   onMade?: (isFromNoise: boolean) => void;
 }) {
@@ -49,7 +49,7 @@ export function ItemRows({
     mapName: kind === 'moments' ? slotName(slot) : undefined,
     item: draft.items[slot.key],
     arrays: arrays[slot.key] ?? NO_ARRAYS,
-    onChange,
+    onEdit,
   };
   return (
     <>

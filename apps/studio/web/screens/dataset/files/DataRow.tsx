@@ -27,7 +27,7 @@ export function DataRow({
   arrays,
   others,
   isNeeded,
-  onChange,
+  onEdit,
 }: ItemRowProps & {
   // The other maps of the dataset that have data
   others: OtherMap[];
@@ -37,7 +37,7 @@ export function DataRow({
   const path = [itemKey, 'data'];
   const unitPath = [itemKey, 'unit'];
   const file = readFileOf('data', item, arrays);
-  const setFile = (next: FileArray | undefined) => onChange?.(withFile(item, 'data', next));
+  const setFile = (next: FileArray | undefined) => onEdit?.((now) => withFile(now, 'data', next));
   // The array is on the image that the one before it was on, or else on that of another
   // map, e.g. of the same line
   const setArray = (array: DataArray) => {
@@ -54,8 +54,8 @@ export function DataRow({
       path={path}
       catches={[itemKey]}
       project={project}
-      onFile={onChange && ((next) => setFile({ file: next }))}
-      onRemove={onChange && file.chosen ? () => setFile(undefined) : undefined}
+      onFile={onEdit && ((next) => setFile({ file: next }))}
+      onRemove={onEdit && file.chosen ? () => setFile(undefined) : undefined}
     >
       {(sources) =>
         sources === null ? (
@@ -78,8 +78,8 @@ export function DataRow({
             isNeeded={isNeeded}
             onFile={(next) => setFile({ file: next })}
             onArray={setArray}
-            onPlane={(plane) => onChange?.(withPlane(item, arrays, 'data', plane))}
-            onUnit={(unit) => onChange?.({ ...item, unit })}
+            onPlane={(plane) => onEdit?.((now) => withPlane(now, arrays, 'data', plane))}
+            onUnit={(unit) => onEdit?.((now) => ({ ...now, unit }))}
           />
         )
       }

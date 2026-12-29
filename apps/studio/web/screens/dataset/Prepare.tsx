@@ -39,7 +39,7 @@ export function PrepareForm({
   onCropToSelection,
 }: {
   resolved: Resolved;
-  onEdits: (edits: Edits) => void;
+  onEdits: (changed: Partial<Edits>) => void;
   // Crops to the selection on the map and the spectrum (none: nothing
   // selected)
   onCropToSelection?: () => void;
@@ -52,9 +52,8 @@ export function PrepareForm({
     .find((data) => data !== undefined);
   if (first === undefined) return null;
   const [nx, ny, nz] = kept(first);
-  const set = (changed: Partial<Edits>) => onEdits({ ...edits, ...changed });
   const setValues = (key: string, changed: Partial<ValueEdits>) =>
-    set({
+    onEdits({
       values: { ...edits.values, [key]: { ...(edits.values[key] ?? NO_VALUE_EDITS), ...changed } },
     });
   const item = draft.items[slots[0].key];
@@ -89,8 +88,8 @@ export function PrepareForm({
           Crop to selection
         </Button>
       </div>
-      <CropRow title="x" unit="px" range={edits.x} size={nx} onChange={(x) => set({ x })} />
-      <CropRow title="y" unit="px" range={edits.y} size={ny} onChange={(y) => set({ y })} />
+      <CropRow title="x" unit="px" range={edits.x} size={nx} onChange={(x) => onEdits({ x })} />
+      <CropRow title="y" unit="px" range={edits.y} size={ny} onChange={(y) => onEdits({ y })} />
       {cube && (
         <CropRow
           title="Channels"
@@ -102,7 +101,7 @@ export function PrepareForm({
           }
           range={edits.channels}
           size={nz}
-          onChange={(channels) => set({ channels })}
+          onChange={(channels) => onEdits({ channels })}
         />
       )}
       {kind !== 'moments' && withoutErrors && (
@@ -114,7 +113,7 @@ export function PrepareForm({
                 checked={errorsMadeFrom(resolved) === 'noise'}
                 label="From the noise of each channel"
                 title="The robust noise of the negative values of each channel of the whole cube, whatever is cropped or masked"
-                onChange={(noise) => set({ noise, ...(noise ? { added: '' } : {}) })}
+                onChange={(noise) => onEdits({ noise, ...(noise ? { added: '' } : {}) })}
               />
             </div>
           )}
@@ -128,7 +127,7 @@ export function PrepareForm({
                 settled
                 placeholder="none"
                 label="Add Gaussian noise of this dispersion (e.g. to a simulation without noise); it is then the errors"
-                onChange={(added) => set({ added, ...(added.trim() ? { noise: false } : {}) })}
+                onChange={(added) => onEdits({ added, ...(added.trim() ? { noise: false } : {}) })}
               />
             }
           />
@@ -140,7 +139,7 @@ export function PrepareForm({
                   value={edits.seed}
                   placeholder="random"
                   label="The seed of the noise: the same noise from run to run"
-                  onChange={(seed) => set({ seed })}
+                  onChange={(seed) => onEdits({ seed })}
                 />
               }
             />
@@ -157,7 +156,7 @@ export function PrepareForm({
             value={edits.regions}
             placeholder="all"
             label="The number of regions kept, the largest first"
-            onChange={(regions) => set({ regions })}
+            onChange={(regions) => onEdits({ regions })}
           />
         }
       />
@@ -169,7 +168,7 @@ export function PrepareForm({
             value={edits.pixels}
             placeholder="any"
             label="The least number of pixels of a region kept"
-            onChange={(pixels) => set({ pixels })}
+            onChange={(pixels) => onEdits({ pixels })}
           />
         }
       />
@@ -180,7 +179,7 @@ export function PrepareForm({
             value={edits.ratio}
             placeholder="any"
             label="The least size of a region kept, as a fraction of the largest"
-            onChange={(ratio) => set({ ratio })}
+            onChange={(ratio) => onEdits({ ratio })}
           />
         }
       />
@@ -197,7 +196,7 @@ export function PrepareForm({
           checked={edits.minify}
           label="Crop to the pixels left"
           title="Crop the files to the box of the pixels left"
-          onChange={(minify) => set({ minify })}
+          onChange={(minify) => onEdits({ minify })}
         />
       </div>
       <Row
@@ -208,7 +207,7 @@ export function PrepareForm({
             value={edits.pad}
             placeholder="0"
             label="Pad the files by this many empty pixels on each side"
-            onChange={(pad) => set({ pad })}
+            onChange={(pad) => onEdits({ pad })}
           />
         }
       />
