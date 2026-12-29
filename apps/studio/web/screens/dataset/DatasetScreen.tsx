@@ -71,7 +71,7 @@ import { ScreenFrame, ScreenState } from '@/shared/ui/view/ScreenFrame';
 import { ToolText } from '@/shared/ui/view/ToolBar';
 import { useCopyConfig } from './copyConfig';
 import styles from './DatasetScreen.module.css';
-import { Files } from './Files';
+import { Files } from './files/Files';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
 import { PrepareForm } from './Prepare';
 import { DataProperties } from './Properties';

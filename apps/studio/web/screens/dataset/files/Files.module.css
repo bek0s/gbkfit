@@ -1,0 +1,11 @@
+@layer screens {
+  .maps {
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--line);
+    --named: 56px;
+  }
+  /* The footprint, under them */
+  .maps + * {
+    margin-top: 6px;
+  }
+}

@@ -1,0 +1,66 @@
+import {
+  errorsMadeFrom,
+  NO_ARRAYS,
+  slotName,
+  type Arrays,
+  type Item,
+  type Resolved,
+  type Slot,
+} from '@/entities/dataset/dataset';
+import { DataRow } from './DataRow';
+import { ErrorsRow } from './ErrorsRow';
+import type { OtherMap } from './itemData';
+import { MaskRow } from './MaskRow';
+
+// What each row of an item takes
+export interface ItemRowProps {
+  project: string;
+  // The key of its slot, which the paths of its problems start with
+  itemKey: string;
+  // What it is called, of a dataset of maps
+  mapName: string | undefined;
+  item: Item;
+  arrays: Arrays;
+  // none: it is only read
+  onChange: ((item: Item) => void) | undefined;
+}
+
+// What an item of a dataset, its cube, its image or one of its maps, is read from: its
+// data, their errors and their mask, a row each
+export function ItemRows({
+  project,
+  resolved,
+  slot,
+  others = [],
+  isNeeded,
+  onChange,
+  onMade,
+}: {
+  project: string;
+  resolved: Resolved;
+  slot: Slot;
+  // The other maps of the dataset that have data
+  others?: OtherMap[];
+  // Whether its data are asked for, as nothing of the dataset is given
+  isNeeded: boolean;
+  onChange?: (item: Item) => void;
+  // Has the errors of a cube made from its noise, or not
+  onMade?: (isFromNoise: boolean) => void;
+}) {
+  const { kind, draft, arrays } = resolved;
+  const row: ItemRowProps = {
+    project,
+    itemKey: slot.key,
+    mapName: kind === 'moments' ? slotName(slot) : undefined,
+    item: draft.items[slot.key],
+    arrays: arrays[slot.key] ?? NO_ARRAYS,
+    onChange,
+  };
+  return (
+    <>
+      <DataRow {...row} others={others} isNeeded={isNeeded} />
+      <ErrorsRow {...row} kind={kind} made={errorsMadeFrom(resolved)} onMade={onMade} />
+      <MaskRow {...row} />
+    </>
+  );
+}

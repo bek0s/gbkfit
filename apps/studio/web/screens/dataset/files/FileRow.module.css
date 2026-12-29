@@ -1,0 +1,14 @@
+@layer screens {
+  /* What a row is, the lines of what it reads, and what removes it */
+  .row {
+    padding: 4px 0;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: var(--named) minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .line > [data-part='remove'] {
+    margin: 0 -6px 0 8px;
+  }
+}
