@@ -31,6 +31,7 @@ from .executor import Execution, Executor
 from .files import machine_of, manifest_time
 from .known import KnownRun, KnownRuns, Launch, Place
 from .models import Run, StartRun
+from .requests import KnownRequests
 
 
 __all__ = [
@@ -69,8 +70,8 @@ class RunControl:
         self._runs = runs
         self._make_room = make_room
         self._room = asyncio.Semaphore(executor.capacity)
-        # The runs asked for, by their requests, and those being run
-        self._asked: dict[str, asyncio.Task[KnownRun]] = {}
+        # The runs asked for, and those being run
+        self._asked = KnownRequests[StartRun, asyncio.Task[KnownRun]]()
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def __aenter__(self) -> RunControl:
@@ -95,17 +96,18 @@ class RunControl:
         OtherFormat
             If the project is of an older version.
         Invalid
-            If the setup cannot be read.
+            If the setup cannot be read, or another request had the id
+            of this one.
         """
-        asked = self._asked.get(request.request_id)
+        asked = self._asked.work_of(request)
         if asked is None:
-            asked = self._asked[request.request_id] = asyncio.create_task(
-                self._start(request))
+            asked = asyncio.create_task(self._start(request))
+            self._asked.add(request, asked)
         try:
             # It goes on also if this client goes away
             known = await asyncio.shield(asked)
         except ServiceError:
-            self._asked.pop(request.request_id, None)
+            self._asked.forget(request)
             raise
         return self._runs.told(known)
 

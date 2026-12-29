@@ -128,6 +128,9 @@ def test_a_run_asked_for_twice_is_run_once(root, fits):
                 server.control.start(asked('one')),
                 server.control.start(asked('one')))
             other = await server.control.start(asked('other'))
+            # Of another setup it is a mistake of the client
+            with pytest.raises(Invalid, match="had the request_id 'one'"):
+                await server.control.start(asked('one', 'new'))
             # One that was refused can be asked for again
             with pytest.raises(NotFound, match="no setup 'new'"):
                 await server.control.start(asked('new', 'new'))

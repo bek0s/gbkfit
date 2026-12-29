@@ -33,6 +33,7 @@ from gbkfit_server.workspace.data import keep_prepared
 from gbkfit_server.workspace.workspace import Workspace
 
 from .executor import Execution, Executor
+from .requests import KnownRequests
 
 
 __all__ = [
@@ -57,7 +58,10 @@ type PreparationTask = Literal[
 class PreparationRequest(Model):
     """Files of data to prepare for a project, into its folder data."""
     request_id: str
-    """Made by the client: sent twice, they are prepared once."""
+    """
+    Made by the client: sent twice, they are prepared once. It is known
+    as long as the server runs; with another request it is refused.
+    """
     project: str
     task: PreparationTask
     options: Options
@@ -136,8 +140,7 @@ class Preparations:
         self._executor = executor
         self._events = events
         self._works: dict[str, _Work] = {}
-        # Those asked for, by their requests
-        self._asked: dict[str, _Work] = {}
+        self._asked = KnownRequests[PreparationRequest, _Work]()
         self._turn = asyncio.Semaphore()
         self._running: set[asyncio.Task[None]] = set()
 
@@ -167,9 +170,10 @@ class Preparations:
         OtherFormat
             If it is of an older version (see Workspace.check_current).
         Invalid
-            If an option is not one of the task, or not valid.
+            If an option is not one of the task, or not valid; or if
+            another request had the id of this one.
         """
-        if (asked := self._asked.get(request.request_id)) is not None:
+        if (asked := self._asked.work_of(request)) is not None:
             return asked.known
         project = self._workspace.open_project(request.project)
         self._workspace.check_current(request.project)
@@ -189,7 +193,8 @@ class Preparations:
                 self._executor, request.task, options | dict(
                     output_dir=str(folder), if_exists='overwrite'),
                 self._workspace.root))
-        self._works[id_] = self._asked[request.request_id] = work
+        self._works[id_] = work
+        self._asked.add(request, work)
         self._events.publish(PreparationChanged(preparation=work.known))
         task = asyncio.create_task(self._run(work))
         self._running.add(task)

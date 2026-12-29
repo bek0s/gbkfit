@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from gbkfit_server.errors import Invalid
 from gbkfit_server.runs.models import StartRun
 from gbkfit_server.runs.preparations import PreparationRequest
 from gbkfit_server.server import Server
@@ -55,6 +56,9 @@ def test_one_asked_for_twice_runs_once(root):
         async with server.running():
             first = server.preparations.start(asked('a'))
             again = server.preparations.start(asked('a'))
+            with pytest.raises(Invalid, match="had the request_id 'a'"):
+                server.preparations.start(asked('a').model_copy(
+                    update=dict(is_preview=True)))
             return first.id == again.id, len(server.preparations.all())
 
     assert asyncio.run(main()) == (True, 1)

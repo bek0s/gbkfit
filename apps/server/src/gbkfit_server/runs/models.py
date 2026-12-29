@@ -136,7 +136,10 @@ class Runs(Model):
 class StartRun(Model):
     """A setup to fit, as it is saved now, whatever changes later."""
     request_id: str
-    """Made by the client: sent twice, it is run once."""
+    """
+    Made by the client: sent twice, it is run once. It is known as long
+    as the server runs; with another request it is refused.
+    """
     project: str
     setup: str
 

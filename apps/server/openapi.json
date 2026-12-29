@@ -9312,7 +9312,7 @@
           "request_id": {
             "type": "string",
             "title": "Request Id",
-            "description": "Made by the client: sent twice, they are prepared once."
+            "description": "Made by the client: sent twice, they are prepared once. It is known\nas long as the server runs; with another request it is refused."
           },
           "project": {
             "type": "string",
@@ -12012,7 +12012,7 @@
           "request_id": {
             "type": "string",
             "title": "Request Id",
-            "description": "Made by the client: sent twice, it is run once."
+            "description": "Made by the client: sent twice, it is run once. It is known as long\nas the server runs; with another request it is refused."
           },
           "project": {
             "type": "string",
