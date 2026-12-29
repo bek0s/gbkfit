@@ -4,6 +4,7 @@ or some views of it (see SubjectViewsRequest).
 """
 
 import dataclasses
+import json
 from collections.abc import Callable
 
 import numpy as np
@@ -77,6 +78,18 @@ class SubjectRequest:
     def cubes_key(self) -> str:
         """What its cubes are of: all of it, but what it is called."""
         return self.subject.model_dump_json(exclude={'title'})
+
+    @property
+    def name(self) -> str:
+        """
+        What it is called by the names in it, whatever its options and
+        its values are now.
+        """
+        subject = self.subject.model_dump(
+            mode='json', exclude={'title', 'values', 'shift'})
+        return json.dumps({
+            field: value for field, value in subject.items()
+            if not isinstance(value, dict)})
 
     def render(self, context: RenderContext) -> EvaluatedCubes:
         """

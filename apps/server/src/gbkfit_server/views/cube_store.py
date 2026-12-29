@@ -14,10 +14,18 @@ __all__ = [
 ]
 
 
+# The most cubes of one model that are kept, each of other values
+_OF_A_MODEL = 4
+
+
 @dataclasses.dataclass
 class _Kept:
-    """Cubes kept, and when they were last used (time.monotonic)."""
+    """
+    Cubes kept, the model that they are of, and when they were last used
+    (time.monotonic).
+    """
     cubes: Cubes
+    model: str
     used: float
 
 
@@ -27,7 +35,8 @@ class CubeStore:
     they were made of are as they were: those last used, as many as fit
     in a number of bytes, all told, until they are released
     (see release). Those used longest ago lose what was measured of them
-    first, then they go; the last ones stay, whatever their size.
+    first, then they go; the last ones stay, whatever their size. Of a
+    model whose values change all the time, only the last few stay.
 
     Parameters
     ----------
@@ -48,7 +57,7 @@ class CubeStore:
 
     async def get(
             self, key: str, make: Callable[[Gone], Awaitable[Cubes]],
-            gone: Gone
+            gone: Gone, model: str | None = None
     ) -> Cubes:
         """
         Return cubes: those kept, or else made, once for all that ask
@@ -62,6 +71,9 @@ class CubeStore:
             What makes them, given what waits until no client is left.
         gone : Gone
             What waits until the client goes away.
+        model : str, optional
+            The model that they are of, at whatever values; None: they
+            are of nothing that has values.
 
         Raises
         ------
@@ -75,11 +87,11 @@ class CubeStore:
             is_shared = self._made.is_running(key)
             cubes = await self._made.result(key, make, gone)
             if not is_shared or cubes.files.are_current():
-                kept = _Kept(cubes, 0)
+                kept = _Kept(cubes, model or key, 0)
                 break
         kept.used = time.monotonic()
         self._kept[key] = kept
-        self._trim()
+        self._trim(kept.model)
         return kept.cubes
 
     def release(self, unused: float) -> None:
@@ -89,8 +101,15 @@ class CubeStore:
             key: kept for key, kept in self._kept.items()
             if kept.used > before}
 
-    def _trim(self) -> None:
-        """Drop what was used longest ago until the rest fits."""
+    def _trim(self, model: str) -> None:
+        """
+        Drop what was used longest ago: of a model, until a few are
+        left, and of all until the rest fits.
+        """
+        of_model = [
+            key for key, kept in self._kept.items() if kept.model == model]
+        for key in of_model[:-_OF_A_MODEL]:
+            del self._kept[key]
         while sum(
                 kept.cubes.nbytes() for kept in self._kept.values()
         ) > self._nbytes:

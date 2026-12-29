@@ -226,7 +226,8 @@ class Evaluations:
         async def evaluate(gone: Gone) -> Cubes:
             return await self._renders.render(request, gone)
 
-        cubes = await self._store.get(request.cubes_key, evaluate, gone)
+        cubes = await self._store.get(
+            request.cubes_key, evaluate, gone, request.name)
         assert isinstance(cubes, EvaluatedCubes)
         return cubes
 

@@ -26,12 +26,12 @@ class Maker:
         self._files = files
         self.made = []
 
-    async def __call__(self, key, size=1):
+    async def __call__(self, key, size=1, model=None):
         async def make(gone):
             self.made.append(key)
             array = np.zeros((1, 1, size), np.float32)
             return Cubes(key, {'array': {'data': Cube(array)}}, self._files())
-        return await self._store.get(key, make, stays)
+        return await self._store.get(key, make, stays, model)
 
 
 def test_the_cubes_kept_are_those_last_used():
@@ -55,6 +55,23 @@ def test_the_cubes_kept_are_those_last_used():
         assert await get('large') is large
         store.release(0)
         assert await get('large') is not large
+    asyncio.run(main())
+
+
+def test_a_model_whose_values_change_leaves_few_cubes():
+    async def main():
+        get = Maker(CubeStore(2 ** 20))
+        await get('other', model='halo')
+        for value in range(9):
+            await get(f'disk {value}', model='disk')
+        # The last ones are there, and those of others too
+        made = list(get.made)
+        for value in range(5, 9):
+            await get(f'disk {value}', model='disk')
+        await get('other', model='halo')
+        assert get.made == made
+        await get('disk 4', model='disk')
+        assert get.made == [*made, 'disk 4']
     asyncio.run(main())
 
 
