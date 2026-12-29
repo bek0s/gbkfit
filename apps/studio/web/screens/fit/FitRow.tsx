@@ -31,7 +31,7 @@ import type { FreeOptions } from './fitter';
 import { limitPlace } from './limits';
 
 // The characters that the boxes of a row show, at most
-const CHARS = { value: 8, limit: 7, option: 8 };
+const CHARS = { value: 7, limit: 7, option: 8 };
 
 export interface FitRowProps {
   // (solve: how the data give it, if they can: of a flux scale)

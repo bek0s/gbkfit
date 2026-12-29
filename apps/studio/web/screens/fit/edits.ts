@@ -3,7 +3,7 @@
 // own layer (in its names: a property replaced whole): what a galaxy gives
 // is changed on its own screen.
 import { useMemo, useRef } from 'react';
-import { settingOf, tiedValues, valueAt, withFreedom, withValues, type Setting } from '../../components/params';
+import { settingOf, tiedValues, withFreedom, withValues, type Setting } from '../../components/params';
 import type { EditedBlock } from '../editing';
 import { asParam } from './groups';
 import type { SetupParam } from './Recipe';
@@ -69,22 +69,6 @@ export function useParamEdits(setup: Options, draft: EditedBlock, params: SetupP
       set(param, scales.current[solved ? 'solved' : 'own'].get(param.name) ?? (solved ? { solve: param.solve } : (param.default ?? 0)));
     },
   };
-}
-
-// The setup with the best values of a run (by the elements that it fitted,
-// e.g. 'disk_vt[3]') as the values of its parameters, in the fit's own
-// layer, the rest of them as it is (e.g. their limits, or that one is
-// fixed); one tied, solved from the data or set otherwise stays so
-export function withBestOf(setup: Options, params: SetupParam[], best: Record<string, number>): Options {
-  const properties = currentProperties(setup, params);
-  return params.reduce((next, param) => {
-    const setting = settingOf(properties, param);
-    if (setting.kind !== 'fixed' && setting.kind !== 'free') return next;
-    const elements = Array.from({ length: param.size }, (_, i) => best[`${param.name}[${i}]`]);
-    const values = param.name in best ? [best[param.name]] : elements.map((value, i) => value ?? valueAt(setting.values, i) ?? 0);
-    if (!(param.name in best) && elements.every((value) => value === undefined)) return next;
-    return withOwnProperty(next, param.name, withValues(properties[param.name], asParam(param), values));
-  }, setup);
 }
 
 // The galaxies and the lenses of a fit that are pieces of the project, by

@@ -24,7 +24,6 @@ import { useEditedBlock } from '../editing';
 import { deviceRefusal } from './DeviceMenu';
 import { DraftSheet } from './DraftSheet';
 import { useFitterOptions } from './fitter';
-import { withBestOf } from './edits';
 import { FitBoard, useFitLook, type DraftShown, type RunShown } from './FitBoard';
 import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, needsSolve, withFitterOf, withSolves, withValuesOf, type Options } from './recipe';
@@ -107,10 +106,9 @@ export function FitScreen({ name }: { name: string }) {
     setAwaited(job.id);
     showRun(null);
   };
-  // (with the best values of a run alone, or with all that it had: at its
-  // best values, or at those that it started from)
-  const startFrom = (run: { best: Record<string, number> } | { recipe: Options }) => {
-    draft.edit((s) => ('best' in run ? withBestOf(s, params, run.best) : withFitterOf(withValuesOf(s, params.map((p) => p.name), run.recipe), run.recipe, sharedFitter)));
+  // (with the parameters and the fitter that a recipe of a run has)
+  const startFrom = (recipe: Options) => {
+    draft.edit((s) => withFitterOf(withValuesOf(s, params.map((p) => p.name), recipe), recipe, sharedFitter));
     show(null);
   };
   const sharedFitter = useFitterOptions(root, draft.options?.fitter);

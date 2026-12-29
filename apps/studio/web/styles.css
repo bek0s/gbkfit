@@ -424,6 +424,8 @@ tr[data-limit] .fit-line i:not([data-start]) { background: var(--warn); }
 .fit-param > :nth-child(4) { grid-column: 4; }
 .fit-param > :nth-child(5) { grid-column: 5; }
 .fit-param > .sh-num { height: 25px; }
+/* (narrow boxes: room for the 7 characters of a value) */
+@media (max-width: 1179px) { .fit-param .sh-num { padding: 0 3px; } }
 .fit-param-title { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .fit-param-title b { min-width: 0; font: var(--text-body); color: var(--fg); }
 .fit-param[data-open] > .fit-param-title b { font-weight: 600; }

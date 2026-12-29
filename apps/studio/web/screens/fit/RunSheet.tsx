@@ -2,15 +2,14 @@
 // those of the best model so far), and its statistics (see RunStatistics);
 // and at its foot, how it ended, or what it is doing, with what stops it
 // while it runs, resumes one that stopped, or takes its settings to a new
-// run. Nothing of a run can be changed.
+// run (at its best values, if it has any). Nothing of a run can be changed.
 import { upperFirst } from '@mantine/hooks';
 import { useState } from 'react';
 import { useCurvesOfGalaxies, useSchema, useSetupDescriptions, useSetupObserved } from '../../api/queries';
 import { duration, grouped } from '../../components/format';
 import { useRemembered } from '../../components/remember';
 import type { Defs } from '../../components/schema';
-import { Button, Caret } from '../../components/ui/basics';
-import { DropMenu } from '../../components/ui/overlays';
+import { Button } from '../../components/ui/basics';
 import { Sheet } from '../../components/ui/sheet';
 import { Tabs } from '../../components/ui/views';
 import { groupsOf, type Group } from './groups';
@@ -68,9 +67,8 @@ export function tabled({ values, masses }: RunResult): ResultValue[] {
   return [...values, ...masses.flatMap(massValuesOf)];
 }
 
-// (onUse: takes the best values of the run, or all that a recipe of it has,
-// to a new run)
-type OnUse = (run: { best: Record<string, number> } | { recipe: Options }) => void;
+// (onUse: takes what a recipe of the run has to a new run)
+type OnUse = (recipe: Options) => void;
 
 export function RunSheet({ run, result, onUse }: { run: FitRun; result: RunResult; onUse: OnUse }) {
   const [tab, setTab] = useRemembered<'values' | 'statistics'>('fit-run-tab', 'values');
@@ -134,24 +132,7 @@ function RunFoot({ run, onUse }: { run: FitRun; onUse: OnUse }) {
           </Button>
         )}
         {!run.isRunning && config && (
-          <DropMenu
-            label="Use in new run"
-            at="end"
-            entries={[
-              ...(best && result
-                ? [
-                    { label: 'Its best values', description: 'The limits and the fitter stay', onClick: () => onUse({ best: result.solutions[0].free }) },
-                    { label: 'Everything, at its best values', description: 'Its limits, its fitter, what was free', onClick: () => onUse({ recipe: best }) },
-                  ]
-                : []),
-              { label: 'Everything, at its start values', description: 'Its limits, its fitter, what was free', onClick: () => onUse({ recipe: config }) },
-            ]}
-            target={
-              <Button right={<Caret />}>
-                Use in new run
-              </Button>
-            }
-          />
+          <Button onClick={() => onUse(best ?? config)}>New run from this</Button>
         )}
       </span>
     </>
