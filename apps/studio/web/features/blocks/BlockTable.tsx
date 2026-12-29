@@ -289,10 +289,10 @@ export function BlockLink({
 }
 
 // What is wrong with the block of a row: that it cannot be read, or what the
-// library finds, once it has said it
+// library finds, once it has said it (none: it says nothing of such a block)
 export function problemsOf(
   piece: { error: Error | null },
-  described: { problems: Problem[] },
+  described?: { problems: Problem[] },
 ): readonly Problem[] {
-  return piece.error ? [failureOf(piece.error)] : described.problems;
+  return piece.error ? [failureOf(piece.error)] : (described?.problems ?? []);
 }

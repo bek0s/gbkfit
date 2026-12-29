@@ -2,6 +2,7 @@
 // result as its run keeps it, its best fit, and that evaluated against a
 // dataset that it fitted.
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
+import { onlyDataset } from '@/entities/comparison/comparison';
 import { evaluationQuery, type Evaluated } from '@/entities/evaluation/queries';
 import { useRunDetails } from '@/entities/run/queries';
 import type { AnyRun, FitResult, RunDetail } from '@/shared/api/contract';
@@ -83,27 +84,7 @@ export function typeOfDataset(known: Known[], dataset: string): string | null {
 // of one that it fitted alone, that of the fit, which counts its free values
 // (those of a fit of several are of no one dataset)
 export function chi2On({ result, fit, evaluation }: Known, dataset: string): number | null {
-  if (aloneOn(result) === dataset) return fit?.statistics.reduced_chi2 ?? null;
+  if (onlyDataset(result.run) === dataset) return fit?.statistics.reduced_chi2 ?? null;
   const { observations = [] } = evaluation.data?.statistics ?? {};
   return observations[observationOf(result, dataset) ?? -1]?.chi2_per_point ?? null;
-}
-
-// The dataset that a result fitted alone (null: it fitted several)
-export function aloneOn(result: CompareResult): string | null {
-  return result.datasets.length === 1 ? result.datasets[0].name : null;
-}
-
-// The best of the results that fitted a dataset alone: that of the least
-// BIC (null: not two of them have one)
-export function bestOn(known: Known[], dataset: string | null): Known | null {
-  const comparable = known.filter(
-    (k) => dataset !== null && aloneOn(k.result) === dataset && bicOf(k) !== null,
-  );
-  return comparable.length < 2
-    ? null
-    : comparable.reduce((best, k) => (bicOf(k)! < bicOf(best)! ? k : best));
-}
-
-export function bicOf(known: Known): number | null {
-  return known.fit?.statistics.bic ?? null;
 }

@@ -3,8 +3,8 @@
 // fitted (a picture of each, and what it is; it opens), and the results,
 // each the best fit of a run, in a colour of its own (that of its pictures
 // and of its curves): its fit and number, its χ² reduced and how far its
-// BIC is behind the best of those that fitted the same dataset alone (BICs
-// of other data, e.g. of a joint fit, do not compare), its fitter, when it
+// BIC is behind the best of those that fitted the same data (BICs of other
+// data, e.g. of a joint fit, do not compare), its fitter, when it
 // ran and how it ended, what hides it from the pictures, and its menu (its
 // run, or out of the comparison); what adds one, from the runs of the
 // project, by fit (those still running, or that failed, not yet). Its
@@ -16,7 +16,6 @@ import {
   comparisonOf,
   datasetNames,
   datasetsOf,
-  onlyDataset,
   resultColour,
   runFileName,
   runTitle,
@@ -27,6 +26,7 @@ import { titled, titleOf, type Defs } from '@/entities/library/schema';
 import { usePiece } from '@/entities/piece/queries';
 import { inProject, inWorkspace } from '@/entities/project/paths';
 import { go, useProjectPath } from '@/entities/project/place';
+import { bicBehind } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
 import { hasResult, signOf } from '@/entities/run/states';
 import { useBlockHead } from '@/features/blocks/BlockMenu';
@@ -261,16 +261,7 @@ function ResultsBlock({
   onChange: (runs: string[]) => void;
 }) {
   const runs = results.map((r) => r.run);
-  // (the BICs that compare with that of a result: of those that fitted the
-  // same dataset alone, its own among them; none of a joint fit)
-  const peers = (run: AnyRun | null) => {
-    const dataset = run && onlyDataset(run);
-    return dataset === null
-      ? []
-      : results.flatMap(({ fitted: other }) =>
-          other && onlyDataset(other) === dataset ? (bicOf(other) ?? []) : [],
-        );
-  };
+  const fitted = results.flatMap((r) => r.fitted ?? []);
   // (the runs that can be added, by fit: those with a result, the others greyed)
   const left = known
     .filter((run) => !runs.includes(inProject(run.run, project)))
@@ -316,7 +307,7 @@ function ResultsBlock({
           <ResultLine
             result={result}
             several={several}
-            peers={peers(result.fitted)}
+            behind={result.fitted && bicBehind(result.fitted, fitted)}
             isHidden={hidden.has(result.run)}
             defs={defs}
             onHide={() => onHide(result.run)}
@@ -331,8 +322,6 @@ function ResultsBlock({
 // When a run was made ('': it does not say)
 const createdOf = (run: AnyRun) => ('created' in run ? run.created : '');
 
-const bicOf = (run: AnyRun | null) => (run && hasResult(run) ? run.statistics.bic : null);
-
 // (of a run that is gone, its folder)
 function titleOfResult({ run, fitted }: Result): string {
   return fitted ? runTitle(fitted.setup, fitted.number) : run;
@@ -341,7 +330,7 @@ function titleOfResult({ run, fitted }: Result): string {
 function ResultLine({
   result,
   several,
-  peers,
+  behind,
   isHidden,
   defs,
   onHide,
@@ -349,7 +338,8 @@ function ResultLine({
 }: {
   result: Result;
   several: boolean;
-  peers: number[];
+  // How far its BIC is behind the best that it can be compared with (null: none can)
+  behind: number | null;
   isHidden: boolean;
   defs: Defs | undefined;
   onHide: () => void;
@@ -358,9 +348,7 @@ function ResultLine({
   const { fitted: run } = result;
   const fit = run && hasResult(run) ? run : null;
   const chi2 = fit?.statistics.reduced_chi2 ?? null;
-  const bic = bicOf(run);
   const title = titleOfResult(result);
-  const behind = bic === null || peers.length < 2 ? null : bic - Math.min(...peers);
   return (
     <div className={styles.result} data-hidden={isHidden || undefined}>
       <i className={styles.dot} style={{ background: result.colour }} aria-hidden="true" />
@@ -374,11 +362,7 @@ function ResultLine({
         )}
         {fit && (
           <span
-            title={
-              behind === null
-                ? undefined
-                : `ΔBIC: of the results that fitted ${onlyDataset(fit)} alone`
-            }
+            title={behind === null ? undefined : 'ΔBIC: of the results that fitted the same data'}
           >
             {chi2 !== null && `χ²ᵣ ${significant(chi2, 4)}, `}
             {behind !== null &&

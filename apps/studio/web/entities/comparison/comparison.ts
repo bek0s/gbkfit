@@ -83,8 +83,7 @@ export function datasetsOf(run: AnyRun): { observation: number; name: string }[]
   }));
 }
 
-// The dataset that a run fitted alone (null: a joint fit of several): the
-// χ² and the BIC of two runs compare if it is the same
+// The dataset that a run fitted alone (null: a joint fit of several)
 export function onlyDataset(run: AnyRun): string | null {
   const datasets = datasetsOf(run);
   return datasets.length === 1 ? datasets[0].name : null;

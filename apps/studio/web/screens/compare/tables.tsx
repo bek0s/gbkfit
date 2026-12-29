@@ -7,6 +7,7 @@
 import clsx from 'clsx';
 import type { CSSProperties, ReactNode } from 'react';
 import { valueGroups } from '@/entities/fit/groups';
+import { bicBehind, rankedByBic } from '@/entities/run/merits';
 import { errorsText, EVIDENCE_NOTE, evidenceText, valueText } from '@/entities/run/result';
 import { comparedTable } from '@/entities/run/tables';
 import { apart, comparedValues, type ComparedValue } from '@/entities/run/values';
@@ -20,15 +21,7 @@ import { Note } from '@/shared/ui/state/Note';
 import { Dot } from '@/shared/ui/text/Dot';
 import { FigureTitle } from '@/shared/ui/view/FigureTitle';
 import { useDifferences } from './recipes';
-import {
-  aloneOn,
-  bestOn,
-  bicOf,
-  chi2On,
-  observationOf,
-  type CompareResult,
-  type Known,
-} from './results';
+import { chi2On, observationOf, type CompareResult, type Known } from './results';
 import styles from './tables.module.css';
 import { Warned } from './Warned';
 
@@ -235,11 +228,7 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
   const ofAll = known.some((k) => k.result.datasets.length > 1)
     ? 'Of all the data that a result fitted'
     : undefined;
-  const behind = (k: Known) => {
-    const best = bestOn(known, aloneOn(k.result));
-    const bic = bicOf(k);
-    return best === null || bic === null ? null : bic - bicOf(best)!;
-  };
+  const runs = known.map((k) => k.result.run);
   const whole = (value: number) => grouped(value);
   return [
     ...datasets.map((dataset): Merit => ({
@@ -255,10 +244,8 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
     { title: 'BIC', about: ofAll, numbers: best('bic'), text: whole },
     {
       title: 'ΔBIC',
-      about: several
-        ? 'From the best of the results that fitted the same dataset alone'
-        : 'From the best',
-      numbers: of(behind),
+      about: several ? 'From the best of the results that fitted the same data' : 'From the best',
+      numbers: of((k) => bicBehind(k.result.run, runs)),
       text: (value) => (Math.round(value) === 0 ? '0' : `+${grouped(value)}`),
     },
     {
@@ -284,10 +271,10 @@ function meritsOf(known: Known[], datasets: string[]): Merit[] {
 export function ValuesTable({ known, datasets, name }: TableProps) {
   const values = comparedValues(known.map((k) => k.fit?.values ?? []));
   const several = datasets.length > 1;
-  // (what the others are compared with: the best of one dataset, else the
-  // first that has values)
-  const reference =
-    (several ? null : bestOn(known, datasets[0] ?? null)) ?? known.find((k) => k.fit) ?? null;
+  // (what the others are compared with: the best, if they can be compared,
+  // else the first that has values)
+  const best = rankedByBic(known.map((k) => k.result.run)).at(0)?.run;
+  const reference = known.find((k) => k.fit && (!best || k.result.run === best)) ?? null;
   const groups = known.flatMap((k) =>
     valueGroups(k.fit?.values ?? [], k.detail?.recipe, undefined),
   );

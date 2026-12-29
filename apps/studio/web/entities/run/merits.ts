@@ -1,0 +1,41 @@
+// Which results of runs can be compared by their merits, and which is the best of them.
+import type { AnyRun } from '@/shared/api/contract';
+import { hasResult, type FittedRun } from './states';
+
+/**
+ * Whether two runs fitted the same data the same way, over as many of their values: then
+ * their χ² and their BICs can be compared.
+ */
+export function areComparable(a: FittedRun, b: FittedRun): boolean {
+  return (
+    a === b ||
+    (a.data_revision !== null &&
+      a.data_revision === b.data_revision &&
+      a.statistics.npoints === b.statistics.npoints)
+  );
+}
+
+export interface Ranked {
+  run: FittedRun;
+  bic: number;
+}
+
+/** The runs that have a BIC, that of the least first; none if they cannot all be compared. */
+export function rankedByBic(runs: AnyRun[]): Ranked[] {
+  const ranked = runs
+    .filter(hasResult)
+    .flatMap((run) => (run.statistics.bic === null ? [] : [{ run, bic: run.statistics.bic }]));
+  return ranked.every(({ run }) => areComparable(run, ranked[0].run))
+    ? ranked.sort((a, b) => a.bic - b.bic)
+    : [];
+}
+
+/**
+ * How far the BIC of a run is behind the best of the runs that can be compared with it
+ * (null: it has none, or there is no other).
+ */
+export function bicBehind(run: AnyRun, runs: AnyRun[]): number | null {
+  if (!hasResult(run) || run.statistics.bic === null) return null;
+  const ranked = rankedByBic(runs.filter((one) => hasResult(one) && areComparable(one, run)));
+  return ranked.length < 2 ? null : run.statistics.bic - ranked[0].bic;
+}

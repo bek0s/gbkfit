@@ -7,22 +7,18 @@
 // its file last changed. A click on the head of a column sorts by it, as
 // the page remembers; each opens from its row.
 import { useMemo } from 'react';
-import {
-  comparedRuns,
-  datasetNames,
-  onlyDataset,
-  runTitle,
-} from '@/entities/comparison/comparison';
+import { comparedRuns, datasetNames, runTitle } from '@/entities/comparison/comparison';
 import { usePiece } from '@/entities/piece/queries';
 import { inWorkspace } from '@/entities/project/paths';
 import { useProjectPath } from '@/entities/project/place';
 import { useProject } from '@/entities/project/queries';
+import { rankedByBic } from '@/entities/run/merits';
 import { useRuns } from '@/entities/run/queries';
-import { hasResult } from '@/entities/run/states';
 import {
   BlockRow,
   BlockTable,
   NoValue,
+  problemsOf,
   TimeCell,
   timeOf,
   useReportRow,
@@ -75,49 +71,45 @@ function ComparisonRow({
   focus,
   onValues,
 }: { project: string; modified: string | null } & TableRow) {
-  const piece = usePiece(project, 'comparisons', name).data;
-  const runs = comparedRuns(piece?.content);
+  const piece = usePiece(project, 'comparisons', name);
+  const runs = comparedRuns(piece.data?.content);
   const known = useRuns(project);
   const found = runs.flatMap(
     (run) => known?.find((one) => one.run === inWorkspace(run, project)) ?? [],
   );
   const datasets = datasetNames(found).join(', ');
-  // (the results that fitted a dataset alone, if all of them the same)
-  const alone = found.filter((run) => onlyDataset(run) !== null);
-  const comparable = datasetNames(alone).length === 1 ? alone : [];
-  const ranked = comparable
-    .filter(hasResult)
-    .map((run) => ({
-      title: runTitle(run.setup, run.number),
-      bic: run.statistics.bic,
-      warnings: run.warnings,
-    }))
-    .filter((r) => r.bic !== null)
-    .sort((a, b) => a.bic! - b.bic!);
-  const best = ranked[0] ?? null;
-  const none = <NoValue reading={piece === undefined || known === undefined} />;
-  const next = ranked.length > 1 ? ranked[1].bic! - ranked[0].bic! : null;
+  // (the best, if its results can be compared)
+  const [first, second] = rankedByBic(found);
+  const best = first ? runTitle(first.run.setup, first.run.number) : null;
+  const next = second ? second.bic - first.bic : null;
+  const none = <NoValue reading={piece.isPending || known === undefined} />;
   const time = timeOf(modified);
   const row = useMemo<RowValues>(
     () => ({
       name,
       datasets,
       results: runs.length,
-      best: best?.title ?? null,
+      best,
       next,
       modified: time,
     }),
-    [name, datasets, runs.length, best?.title, next, time],
+    [name, datasets, runs.length, best, next, time],
   );
   useReportRow(name, row, onValues);
   return (
-    <BlockRow project={project} folder="comparisons" name={name} focus={focus} problems={[]}>
+    <BlockRow
+      project={project}
+      folder="comparisons"
+      name={name}
+      focus={focus}
+      problems={problemsOf(piece)}
+    >
       <td>{datasets || none}</td>
       <NumberCell>{runs.length}</NumberCell>
       <td>
         {best ? (
           <>
-            {best.title} <Warned warnings={best.warnings} />
+            {best} <Warned warnings={first.run.warnings} />
           </>
         ) : (
           none
